@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.analysis_ports import AnalysisHandoffPortV2
 from app.domain.agent_run.execution_result import ArtifactRef

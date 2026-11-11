@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.execution_control_context import (
+from app.application.execution.execution_control_context import (
     EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
     ExecutionScopeViolation,
     bind_execution_plan_v2,

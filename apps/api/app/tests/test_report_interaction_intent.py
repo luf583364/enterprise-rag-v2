@@ -44,7 +44,7 @@ def test_report_only_uses_existing_mode_and_preserves_explicit_choice():
 
 
 def test_online_report_starts_with_verified_content_and_formal_export_keeps_cover():
-    from app.application.report_render_service import ReportRenderService
+    from app.application.reporting.report_render_service import ReportRenderService
     from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
     from app.tests._report_export_fixtures import sample_snapshot
 
@@ -63,7 +63,7 @@ def test_online_report_starts_with_verified_content_and_formal_export_keeps_cove
 
 
 def test_period_totals_do_not_create_repetitive_distribution_pages():
-    from app.application.report_render_service import ReportRenderService
+    from app.application.reporting.report_render_service import ReportRenderService
     from app.domain.reporting.render_model import REPORT_PERIOD_TABLE_TITLES, RenderTable
     from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
     from app.tests._report_export_fixtures import sample_snapshot

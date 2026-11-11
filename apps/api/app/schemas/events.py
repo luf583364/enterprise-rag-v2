@@ -6,15 +6,18 @@ change to this contract must update, in the same PR: packages/shared-types/ +
 apps/web/src/types/events.ts + apps/web/src/utils/sseParser.ts + the regression
 cases (iron law #10 — no silent contract change).
 
-Temporary-attachment Citations are emitted only inside AnswerViewModelV1 as
-CitationItemV2.  Legacy CitationsEvent remains backward compatible and also
-accepts governed public-web references.
+Temporary-attachment and analytics Citations retain canonical versioned objects
+in final views, negotiated sections, or CitationsEvent. Legacy references remain
+readable alongside CitationItemV2 and EvidenceSafeCitationV2 without changing
+their identities or exposing backend locators.
 Network Policy v1 preferences are versioned HTTP ingress fields; no SSE event
 grants egress permission or changes the authoritative citation identity.
 
 Canonical event order on the wire:
   start → context? → route → retrieval? → (answer_delta* | table) → citations? →
   warning* → (error)? → done
+Adaptive analytics reuses V2 key_findings and metric_grid with sealed Claim/DataView
+bindings; no new SSE event or client-side calculation authority is introduced.
 Invariants the parser/tests enforce: start first, done last, no answer_delta
 after error, citations not interleaved into answer_delta.
 
@@ -28,6 +31,10 @@ negotiates `execution-task-progress.v2`, governed native primaries may emit
 `task_progress` snapshots after start and before error/done, including before
 context/route. Unnegotiated requests keep their existing event order. See
 docs/api/execution_task_progress_v2.md; snapshots never replace answer delivery.
+
+Negotiated `verified_section` events carry independently verified facts before
+the final answer; see docs/api/verified_section_stream_v1.md. They never replace
+the final result, permission checks, or authoritative citation identities.
 """
 
 from __future__ import annotations
@@ -38,11 +45,17 @@ from enum import Enum
 from typing import Annotated, Any, Literal, TypeAlias
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
 
-from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+from app.domain.agent_run.answer_view_model import AnswerViewModelV1, CitationItemV2
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
+from app.domain.agent_run.evidence_v2 import EvidenceSafeCitationV2
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
+from app.domain.agent_run.delivery_stream_v1 import DeliveryPayload
+from app.domain.agent_run.verified_section import VerifiedSectionViewV1
+from app.domain.skill_runtime.managed import ManagedSkillArtifactV1, SkillRunStatus
+from app.domain.skill_runtime.workbook import OfficeWorkbookSummaryV1
+from app.domain.skill_runtime.manifest import SkillPinV1
 from app.domain.query_routing.route_plan import SubjectChoiceViewV1
 
 AnswerViewModel: TypeAlias = Annotated[
@@ -60,8 +73,12 @@ class EventType(str, Enum):
     table = "table"
     citations = "citations"
     answer_view = "answer_view"
+    delivery_chunk = "delivery_chunk"
+    verified_section = "verified_section"
     report_summary = "report_summary"
     task_progress = "task_progress"
+    office_skill_run = "office_skill_run"
+    agent_files = "agent_files"
     warning = "warning"
     error = "error"
     done = "done"
@@ -82,6 +99,7 @@ class CitationItem(BaseModel):
     score: float | None = None
     source_span: str | None = None
     preview_text: str | None = None
+    shipment_number: str | None = Field(default=None, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
 
     @model_validator(mode="after")
     def _validate_public_web_locator(self) -> "CitationItem":
@@ -248,9 +266,25 @@ class TableEvent(BaseModel):
     source: TableSourceMeta | None = None
 
 
+def _citation_version(value):
+    return (
+        value.get("schema_version", "legacy")
+        if isinstance(value, dict)
+        else getattr(value, "schema_version", "legacy")
+    )
+
+
+WireCitation: TypeAlias = Annotated[
+    Annotated[CitationItem, Tag("legacy")]
+    | Annotated[CitationItemV2, Tag("citation-item.v2")]
+    | Annotated[EvidenceSafeCitationV2, Tag("evidence-safe-citation.v2")],
+    Discriminator(_citation_version),
+]
+
+
 class CitationsEvent(BaseModel):
     type: Literal[EventType.citations] = EventType.citations
-    items: list[CitationItem] = Field(default_factory=list)
+    items: list[WireCitation] = Field(default_factory=list)
 
 
 class AnswerViewEvent(BaseModel):
@@ -260,11 +294,100 @@ class AnswerViewEvent(BaseModel):
     view_model: AnswerViewModel
 
 
+class DeliveryChunkEvent(BaseModel):
+    """Request-local draft projection; final answer_view remains authoritative."""
+
+    model_config = {"extra": "forbid"}
+    type: Literal[EventType.delivery_chunk] = EventType.delivery_chunk
+    schema_version: Literal["delivery-stream.v1", "delivery-stream.v2"] = "delivery-stream.v1"
+    request_id: str = Field(min_length=1, max_length=256)
+    trace_id: str = Field(min_length=1, max_length=256)
+    view_model_id: str = Field(min_length=1, max_length=256)
+    sequence: int = Field(ge=1, le=4096)
+    payload: DeliveryPayload
+
+    @model_validator(mode="after")
+    def _same_request_trace(self):
+        if self.trace_id != self.request_id:
+            raise ValueError("delivery draft trace must equal request identity")
+        return self
+
+
 class TaskProgressEvent(BaseModel):
     """Opt-in V2 execution facts, after start and before done/error."""
 
     type: Literal[EventType.task_progress] = EventType.task_progress
     progress: ExecutionTaskProgressV2
+
+
+class OfficeSkillRunEventV1(BaseModel):
+    """Exact task identity and verified artifacts; never grants source access."""
+
+    type: Literal[EventType.office_skill_run] = EventType.office_skill_run
+    contract_version: Literal["office-skill-run.v1"] = "office-skill-run.v1"
+    request_id: str
+    run_id: str
+    session_id: str
+    status: SkillRunStatus
+    skill_pin: SkillPinV1
+    artifacts: tuple[ManagedSkillArtifactV1, ...] = ()
+    workbook_summary: OfficeWorkbookSummaryV1 | None = None
+    error_code: str | None = None
+
+    @model_validator(mode="after")
+    def _verified_only(self):
+        if self.status == "succeeded" and (not self.artifacts or self.error_code):
+            raise ValueError("successful office event requires verified artifacts")
+        if self.status != "succeeded" and self.artifacts:
+            raise ValueError("unverified office artifacts cannot be delivered")
+        if self.status != "succeeded" and self.workbook_summary is not None:
+            raise ValueError("unverified workbook summaries cannot be delivered")
+        return self
+
+
+class AgentFileItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    artifact_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    filename: str = Field(min_length=1, max_length=255, pattern=r"^[^\\/:\x00-\x1f]+$")
+    url: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _filename(self):
+        if not self.filename.strip() or self.filename in {".", ".."}:
+            raise ValueError("invalid agent filename")
+        return self
+
+
+class AgentFilesEvent(BaseModel):
+    """Server-registered downloads bound to one run; no facts or access grants."""
+
+    model_config = ConfigDict(extra="forbid")
+    type: Literal[EventType.agent_files] = EventType.agent_files
+    run_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    session_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    files: tuple[AgentFileItem, ...] = Field(min_length=1, max_length=16)
+
+    @model_validator(mode="after")
+    def _bound_paths(self):
+        if len({item.artifact_id for item in self.files}) != len(self.files):
+            raise ValueError("duplicate agent artifact")
+        if any(
+            item.url != f"/api/chat/agent-runs/{self.run_id}/files/{item.artifact_id}"
+            for item in self.files
+        ):
+            raise ValueError("agent download path does not match run and artifact")
+        return self
+
+
+class VerifiedSectionEvent(BaseModel):
+    type: Literal[EventType.verified_section] = EventType.verified_section
+    schema_version: Literal["verified-section-stream.v1"] = "verified-section-stream.v1"
+    request_id: str
+    trace_id: str
+    sequence: int = Field(ge=1, le=128)
+    section: VerifiedSectionViewV1
 
 
 class ReportSummaryEvent(BaseModel):
@@ -305,11 +428,14 @@ class DoneEvent(BaseModel):
     type: Literal[EventType.done] = EventType.done
     request_id: str
     latency_ms: int
+    message_id: str | None = None
 
 
 def sse(event: BaseModel) -> str:
     """Serialize a pydantic event model into an SSE block (`event:`/`data:` + blank line)."""
     etype = getattr(event, "type")
     etype = etype.value if isinstance(etype, EventType) else str(etype)
-    data = json.dumps(event.model_dump(mode="json"), ensure_ascii=False)
+    data = json.dumps(
+        event.model_dump(mode="json", exclude_none=isinstance(event, DoneEvent)), ensure_ascii=False
+    )
     return f"event: {etype}\ndata: {data}\n\n"

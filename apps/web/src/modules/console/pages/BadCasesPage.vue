@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import type { BadCaseRecord, BadCaseStatus, JsonValue } from "@/types/observability";
 
 import {
@@ -18,6 +18,8 @@ import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import { formatDateTime24 } from "@/utils/dateTime";
 
 const records = ref<BadCaseRecord[]>([]);
+const props = defineProps<{ linkedId?: string }>();
+watch(() => props.linkedId, () => void loadPage());
 const pageState = ref<PageState>("loading");
 const errorMessage = ref("");
 const selectedCaseId = ref<string | null>(null);
@@ -179,7 +181,7 @@ const nextActionText = computed(() => {
 
 watch(
   selectedCase,
-  (record) => {
+  (record, previous) => {
     if (!record) {
       return;
     }
@@ -188,7 +190,7 @@ watch(
       metadataString(record.metadata.target_module) || inferRootCause(record);
     reviewForm.value.expectedAnswer = metadataString(record.metadata.expected_answer);
     reviewForm.value.note = metadataString(record.metadata.review_note);
-    promoteMessage.value = "";
+    if (record.case_id !== previous?.case_id) promoteMessage.value = "";
   },
   { immediate: true },
 );
@@ -226,6 +228,16 @@ async function loadPage(): Promise<void> {
   try {
     records.value = await getBadCases();
     selectedCaseId.value = visibleRecords.value[0]?.case_id ?? records.value[0]?.case_id ?? null;
+    if (props.linkedId) {
+      const index = records.value.findIndex(record => record.case_id === props.linkedId);
+      if (index < 0) throw new Error("关联案例已不可用。");
+      activeTab.value = "queue";
+      statusFilter.value = "all";
+      categoryFilter.value = "all";
+      await nextTick();
+      queuePage.value = Math.floor(index / CASE_PAGE_SIZE) + 1;
+      selectedCaseId.value = props.linkedId;
+    }
     pageState.value = "ready";
   } catch (error) {
     pageState.value =
@@ -570,7 +582,7 @@ function inferRootCause(record: BadCaseRecord): string {
 </script>
 
 <template>
-  <div>
+  <div class="bad-cases-page">
     <ConsolePageHeader
       crumb="工作台"
       title="问题样本处理工作台"
@@ -589,7 +601,7 @@ function inferRootCause(record: BadCaseRecord): string {
     <section v-else-if="pageState === 'error'" class="state-panel error">
       <strong>问题样本接口不可用</strong>
       <span>{{ errorMessage }}</span>
-      <button type="button" class="ghost" @click="loadPage">重试</button>
+      <ConsoleRefreshButton label="重试" @refresh="loadPage" />
     </section>
     <section v-else-if="pageState === 'empty'" class="state-panel">暂无待处理问题样本。</section>
 
@@ -618,6 +630,7 @@ function inferRootCause(record: BadCaseRecord): string {
             <button
               type="button"
               :class="{ active: activeTab === 'queue' }"
+              :aria-pressed="activeTab === 'queue'"
               @click="switchTab('queue')"
             >
               队列
@@ -625,6 +638,7 @@ function inferRootCause(record: BadCaseRecord): string {
             <button
               type="button"
               :class="{ active: activeTab === 'candidates' }"
+              :aria-pressed="activeTab === 'candidates'"
               @click="switchTab('candidates')"
             >
               候选
@@ -660,11 +674,12 @@ function inferRootCause(record: BadCaseRecord): string {
                 type="button"
                 class="case-row"
                 :class="{ active: selectedCase?.case_id === record.case_id }"
+                :aria-pressed="selectedCase?.case_id === record.case_id"
                 @click="selectCase(record)"
               >
                 <span class="case-status-dot" :class="record.status" />
                 <div>
-                  <strong>{{ record.query }}</strong>
+                  <strong>{{ record.metadata.query_missing_from_log === true ? "原始问题未记录" : record.query }}</strong>
                   <small>{{ rootCauseLabel(caseCategory(record)) }} ·
                     {{ formatTime(record.created_at) }}</small>
                 </div>
@@ -767,151 +782,155 @@ function inferRootCause(record: BadCaseRecord): string {
           </div>
         </section>
 
-        <section class="panel current-case">
-          <template v-if="selectedCase">
-            <div class="case-head">
-              <div>
-                <StatusBadge :tone="statusTone(selectedCase.status)">
-                  {{
-                    statusLabel(selectedCase.status)
-                  }}
-                </StatusBadge>
-                <h2>{{ selectedCase.query }}</h2>
-                <p>{{ selectedCase.case_id }}</p>
+        <div class="case-detail">
+          <section class="panel current-case">
+            <template v-if="selectedCase">
+              <div class="case-head">
+                <div>
+                  <StatusBadge :tone="statusTone(selectedCase.status)">
+                    {{
+                      statusLabel(selectedCase.status)
+                    }}
+                  </StatusBadge>
+                  <h2>{{ selectedCase.metadata.query_missing_from_log === true ? "原始问题未记录" : selectedCase.query }}</h2>
+                  <p :title="selectedCase.case_id">样本 ID：{{ selectedCase.case_id }}</p>
+                  <p v-if="selectedCase.metadata.message_feedback">员工反馈状态与纠错说明见下方“根因与证据字段”；撤销反馈不撤销已完成的人工审核。</p>
+                </div>
+                <dl>
+                  <div>
+                    <dt>创建时间</dt>
+                    <dd>{{ formatTime(selectedCase.created_at) }}</dd>
+                  </div>
+                  <div>
+                    <dt>数据结构版本</dt>
+                    <dd>v{{ selectedCase.schema_version }}</dd>
+                  </div>
+                  <div>
+                    <dt>提升时间</dt>
+                    <dd>{{ formatTime(selectedCase.promoted_at) }}</dd>
+                  </div>
+                </dl>
               </div>
-              <dl>
+
+              <div class="review-grid">
+                <label>
+                  问题类型
+                  <AppSelect
+                    v-model="reviewForm.label"
+                    :options="reviewLabelOptions"
+                    aria-label="问题类型"
+                  />
+                </label>
+                <label>
+                  处理方式
+                  <AppSelect
+                    v-model="reviewForm.disposition"
+                    :options="[
+                      { value: 'promote', label: '通过隔离门后提升' },
+                      { value: 'hold', label: '暂缓，等待更多同类样本' },
+                      { value: 'reject', label: '不进入训练集' },
+                    ]"
+                    aria-label="处理方式"
+                  />
+                </label>
+                <label>
+                  根因分类
+                  <AppSelect
+                    v-model="reviewForm.rootCause"
+                    :options="rootCauseOptions"
+                    aria-label="根因分类"
+                  />
+                </label>
+                <label class="span-2">
+                  正确结果
+                  <textarea
+                    v-model="reviewForm.expectedAnswer"
+                    rows="4"
+                    placeholder="写下希望系统给出的正确回答或关键判定。提升前必须填写。"
+                  />
+                </label>
+                <label class="span-2">
+                  复核备注
+                  <textarea
+                    v-model="reviewForm.note"
+                    rows="4"
+                    placeholder="记录人工判断、复现方式、期望修复路径"
+                  />
+                </label>
+              </div>
+
+              <div class="action-strip">
                 <div>
-                  <dt>创建时间</dt>
-                  <dd>{{ formatTime(selectedCase.created_at) }}</dd>
+                  <strong>下一步动作</strong>
+                  <span>{{ nextActionText }}</span>
                 </div>
-                <div>
-                  <dt>数据结构版本</dt>
-                  <dd>v{{ selectedCase.schema_version }}</dd>
+                <div class="action-buttons">
+                  <button
+                    type="button"
+                    class="ghost"
+                    :disabled="
+                      selectedCase.status !== 'pending' || savingReview || rejecting || promoting
+                    "
+                    @click="saveReview()"
+                  >
+                    {{ savingReview ? "保存中..." : "保存标注" }}
+                  </button>
+                  <button
+                    type="button"
+                    class="ghost"
+                    :disabled="
+                      selectedCase.status !== 'pending' || savingReview || rejecting || promoting
+                    "
+                    @click="rejectSelected"
+                  >
+                    {{ rejecting ? "驳回中..." : "驳回" }}
+                  </button>
+                  <button
+                    type="button"
+                    class="primary"
+                    :disabled="!canPromoteSelected || savingReview || promoting || rejecting"
+                    @click="promoteSelected"
+                  >
+                    {{ promoting ? "提升中..." : "通过隔离门并提升" }}
+                  </button>
                 </div>
-                <div>
-                  <dt>提升时间</dt>
-                  <dd>{{ formatTime(selectedCase.promoted_at) }}</dd>
+              </div>
+              <p v-if="promoteMessage" class="promote-message">{{ promoteMessage }}</p>
+            </template>
+          </section>
+
+          <details class="panel diagnosis-panel">
+            <summary>根因与证据字段</summary>
+            <div class="panel-title">
+              <div>
+                <h3>根因与证据字段</h3>
+                <p>来自后端问题样本记录的真实元数据</p>
+              </div>
+            </div>
+
+            <template v-if="selectedCase">
+              <div class="diagnosis-card">
+                <span>当前判断</span>
+                <strong>{{ rootCauseLabel(reviewForm.rootCause) }}</strong>
+                <p>这里只记录人审意见，线上查询路径不会读取问题样本队列。</p>
+              </div>
+
+              <dl class="metadata">
+                <div v-for="row in metadataRows" :key="row.key">
+                  <dt :title="row.key">{{ row.label }}</dt>
+                  <dd>{{ row.value }}</dd>
                 </div>
               </dl>
-            </div>
 
-            <div class="review-grid">
-              <label>
-                问题类型
-                <AppSelect
-                  v-model="reviewForm.label"
-                  :options="reviewLabelOptions"
-                  aria-label="问题类型"
-                />
-              </label>
-              <label>
-                处理方式
-                <AppSelect
-                  v-model="reviewForm.disposition"
-                  :options="[
-                    { value: 'promote', label: '通过隔离门后提升' },
-                    { value: 'hold', label: '暂缓，等待更多同类样本' },
-                    { value: 'reject', label: '不进入训练集' },
-                  ]"
-                  aria-label="处理方式"
-                />
-              </label>
-              <label>
-                根因分类
-                <AppSelect
-                  v-model="reviewForm.rootCause"
-                  :options="rootCauseOptions"
-                  aria-label="根因分类"
-                />
-              </label>
-              <label class="span-2">
-                正确结果
-                <textarea
-                  v-model="reviewForm.expectedAnswer"
-                  rows="4"
-                  placeholder="写下希望系统给出的正确回答或关键判定。提升前必须填写。"
-                />
-              </label>
-              <label class="span-2">
-                复核备注
-                <textarea
-                  v-model="reviewForm.note"
-                  rows="4"
-                  placeholder="记录人工判断、复现方式、期望修复路径"
-                />
-              </label>
-            </div>
-
-            <div class="action-strip">
-              <div>
-                <strong>下一步动作</strong>
-                <span>{{ nextActionText }}</span>
+              <div class="backend-gap">
+                <strong>后续治理字段</strong>
+                <p>
+                  训练集分区、样本权重、多轮迁移和指标汇总仍由后端契约提供；当前页面不会在前端伪造这些数据。
+                </p>
               </div>
-              <div class="action-buttons">
-                <button
-                  type="button"
-                  class="ghost"
-                  :disabled="
-                    selectedCase.status !== 'pending' || savingReview || rejecting || promoting
-                  "
-                  @click="saveReview()"
-                >
-                  {{ savingReview ? "保存中..." : "保存标注" }}
-                </button>
-                <button
-                  type="button"
-                  class="ghost"
-                  :disabled="
-                    selectedCase.status !== 'pending' || savingReview || rejecting || promoting
-                  "
-                  @click="rejectSelected"
-                >
-                  {{ rejecting ? "驳回中..." : "驳回" }}
-                </button>
-                <button
-                  type="button"
-                  class="primary"
-                  :disabled="!canPromoteSelected || savingReview || promoting || rejecting"
-                  @click="promoteSelected"
-                >
-                  {{ promoting ? "提升中..." : "通过隔离门并提升" }}
-                </button>
-              </div>
-            </div>
-            <p v-if="promoteMessage" class="promote-message">{{ promoteMessage }}</p>
-          </template>
-        </section>
-
-        <aside class="panel diagnosis-panel">
-          <div class="panel-title">
-            <div>
-              <h3>根因与证据字段</h3>
-              <p>来自后端问题样本记录的真实元数据</p>
-            </div>
-          </div>
-
-          <template v-if="selectedCase">
-            <div class="diagnosis-card">
-              <span>当前判断</span>
-              <strong>{{ rootCauseLabel(reviewForm.rootCause) }}</strong>
-              <p>这里只记录人审意见，线上查询路径不会读取问题样本队列。</p>
-            </div>
-
-            <dl class="metadata">
-              <div v-for="row in metadataRows" :key="row.key">
-                <dt :title="row.key">{{ row.label }}</dt>
-                <dd>{{ row.value }}</dd>
-              </div>
-            </dl>
-
-            <div class="backend-gap">
-              <strong>后续治理字段</strong>
-              <p>
-                训练集分区、样本权重、多轮迁移和指标汇总仍由后端契约提供；当前页面不会在前端伪造这些数据。
-              </p>
-            </div>
-          </template>
-        </aside>
+            </template>
+          </details>
+        </div>
       </div>
 
       <div v-if="captureCandidate" class="capture-backdrop" role="dialog" aria-modal="true">
@@ -976,6 +995,11 @@ function inferRootCause(record: BadCaseRecord): string {
 </template>
 
 <style scoped>
+.bad-cases-page { container-type: inline-size; min-width: 0; }
+.case-detail { display: grid; gap: var(--console-section-gap); min-width: 0; }
+.diagnosis-panel > summary { cursor: pointer; font-weight: var(--weight-semibold); }
+.diagnosis-panel[open] > summary { margin-bottom: 18px; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 2px; }
 .state-panel {
   display: grid;
   gap: 10px;
@@ -984,7 +1008,7 @@ function inferRootCause(record: BadCaseRecord): string {
   padding: 28px;
   color: var(--console-text-secondary);
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
 }
 
@@ -1002,14 +1026,14 @@ function inferRootCause(record: BadCaseRecord): string {
 .case-hero article,
 .panel {
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   box-shadow: var(--console-card-shadow-soft);
 }
 
 .case-hero article {
   position: relative;
-  min-height: 112px;
+  min-height: 0;
   padding: 17px 18px;
   overflow: hidden;
   transition:
@@ -1023,16 +1047,16 @@ function inferRootCause(record: BadCaseRecord): string {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), transparent 48%);
+  background: var(--c-surface-soft);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
 
 .case-hero article:hover {
-  transform: translateY(-5px);
-  border-color: rgba(47, 109, 85, 0.42);
-  background: #fffefa;
+
+  border-color: rgba(var(--c-brand-rgb), 0.42);
+  background: var(--c-surface-soft);
   box-shadow: 0 16px 34px rgba(31, 31, 26, 0.12);
 }
 
@@ -1068,20 +1092,14 @@ function inferRootCause(record: BadCaseRecord): string {
 
 .workbench {
   display: grid;
-  grid-template-columns: minmax(260px, 310px) minmax(0, 1fr) minmax(280px, 340px);
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: var(--console-section-gap);
   align-items: stretch;
-  --bad-case-workbench-height: max(560px, calc(100vh - 250px));
 }
 
 .panel {
   min-width: 0;
   padding: 17px 18px;
-}
-
-.workbench > .panel {
-  min-height: var(--bad-case-workbench-height);
-  max-height: var(--bad-case-workbench-height);
 }
 
 .queue-panel {
@@ -1099,7 +1117,7 @@ function inferRootCause(record: BadCaseRecord): string {
 
 .current-case,
 .diagnosis-panel {
-  overflow: auto;
+  overflow-wrap: anywhere;
 }
 
 .panel-title {
@@ -1154,24 +1172,29 @@ function inferRootCause(record: BadCaseRecord): string {
   margin: 0;
 }
 
-select,
-input,
-textarea {
+select {
   width: 100%;
   color: var(--console-text-primary);
-  background: #fff;
-  border: 1px solid var(--console-border-strong);
+  background: var(--c-surface);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 9px;
 }
 
-select,
-input {
+input,
+textarea {
+  width: 100%;
+}
+
+select {
   height: 36px;
   padding: 0 10px;
 }
 
+input {
+  height: 36px;
+}
+
 textarea {
-  padding: 10px;
   resize: vertical;
 }
 
@@ -1185,9 +1208,8 @@ label {
 .case-list {
   display: grid;
   gap: 10px;
-  flex: 1;
+  align-content: start;
   min-height: 0;
-  overflow: auto;
   padding-right: 2px;
 }
 
@@ -1197,9 +1219,9 @@ label {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
 }
 
 .list-pagination span {
@@ -1210,14 +1232,14 @@ label {
 
 .case-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
   align-items: start;
   width: 100%;
   padding: 13px;
   text-align: left;
-  background: #fff;
-  border: 1px solid var(--console-border);
+  background: var(--c-surface);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 11px;
   transition:
     transform 0.2s ease,
@@ -1227,15 +1249,15 @@ label {
 }
 
 .case-row:hover {
-  transform: translateY(-4px);
-  border-color: rgba(47, 109, 85, 0.38);
-  background: #fffefa;
+
+  border-color: rgba(var(--c-brand-rgb), 0.38);
+  background: var(--c-surface-soft);
   box-shadow: 0 12px 26px rgba(31, 31, 26, 0.1);
 }
 
 .case-row.active {
   background: var(--console-primary-soft);
-  border-color: rgba(47, 109, 85, 0.48);
+  border-color: rgba(var(--c-brand-rgb), 0.48);
 }
 
 .case-status-dot {
@@ -1264,6 +1286,9 @@ label {
   font-size: var(--text-caption);
 }
 
+.case-row > .badge, .case-row > .candidate-actions { grid-column: 2; justify-self: start; }
+.case-row strong, .case-row small { overflow-wrap: anywhere; }
+.case-row strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .candidate-actions {
   display: grid;
   justify-items: end;
@@ -1272,10 +1297,10 @@ label {
 
 .case-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px;
+  grid-template-columns: 1fr;
   gap: 18px;
   padding-bottom: 18px;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 
 .case-head h2 {
@@ -1283,6 +1308,8 @@ label {
   font-size: 22px;
   line-height: 1.45;
 }
+
+.case-head > div { min-width: 0; }
 
 .case-head p {
   margin: 0;
@@ -1294,6 +1321,7 @@ label {
   white-space: nowrap;
 }
 
+.case-head dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .case-head dl,
 .metadata {
   display: grid;
@@ -1305,8 +1333,8 @@ label {
   display: grid;
   gap: 3px;
   padding: 8px 10px;
-  background: #fbfaf5;
-  border: 1px solid var(--console-border);
+  background: var(--c-surface-2);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
 }
 
@@ -1342,8 +1370,8 @@ dd {
   gap: 18px;
   margin-top: 16px;
   padding: 14px;
-  background: #f3f7f4;
-  border: 1px solid #d8e8df;
+  background: var(--c-brand-soft);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 12px;
 }
 
@@ -1387,8 +1415,8 @@ dd {
   height: 30px;
   padding: 0 12px;
   color: var(--console-text-secondary);
-  background: #fff;
-  border: 1px solid var(--console-border);
+  background: var(--c-surface);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 8px;
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
@@ -1397,7 +1425,7 @@ dd {
 .tab-switch button.active {
   color: var(--console-primary-ink);
   background: var(--console-primary-soft);
-  border-color: rgba(47, 109, 85, 0.48);
+  border-color: rgba(var(--c-brand-rgb), 0.48);
 }
 
 .primary,
@@ -1422,8 +1450,8 @@ dd {
 
 .ghost {
   color: var(--console-text-secondary);
-  background: #fff;
-  border: 1px solid var(--console-border-strong);
+  background: var(--c-surface);
+  border: var(--border-width) solid var(--console-border-strong);
 }
 
 .ghost.compact {
@@ -1453,7 +1481,7 @@ dd {
   overflow: auto;
   padding: 20px;
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   box-shadow: 0 24px 60px rgba(31, 31, 26, 0.22);
 }
@@ -1484,10 +1512,7 @@ dd {
   line-height: 1.5;
 }
 
-.diagnosis-panel {
-  position: sticky;
-  top: 12px;
-}
+.diagnosis-panel { min-width: 0; }
 
 .diagnosis-card,
 .backend-gap {
@@ -1497,8 +1522,8 @@ dd {
 
 .diagnosis-card {
   margin-bottom: 14px;
-  background: #f3f7f4;
-  border: 1px solid #d8e8df;
+  background: var(--c-brand-soft);
+  border: var(--border-width) solid var(--c-border);
 }
 
 .diagnosis-card span {
@@ -1525,13 +1550,13 @@ dd {
   grid-template-columns: 112px minmax(0, 1fr);
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 
 .backend-gap {
   margin-top: 14px;
-  background: #fffaf1;
-  border: 1px dashed #e3c989;
+  background: var(--c-warning-soft);
+  border: 1px dashed var(--c-warning);
 }
 
 .backend-gap strong {
@@ -1548,89 +1573,15 @@ dd {
   font-size: var(--text-label);
 }
 
-@media (max-width: 1280px) {
-  .case-hero,
-  .workbench,
-  .case-head,
-  .review-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .diagnosis-panel {
-    position: static;
-  }
-
-  .queue-filters {
-    grid-template-columns: 1fr;
-    width: min(100%, 320px);
-    min-width: 0;
-  }
+@container (max-width: 900px) {
+  .workbench { grid-template-columns: 260px minmax(0, 1fr); }
+  .case-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .case-hero .wide { grid-column: 1 / -1; }
+  .case-head dl { grid-template-columns: 1fr; }
 }
-
-@media (max-width: 1500px) {
-  .case-hero {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .case-hero .wide {
-    grid-column: 1 / -1;
-  }
-
-  .workbench {
-    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
-  }
-
-  .case-head {
-    grid-template-columns: 1fr;
-  }
-
-  .case-list {
-    max-height: none;
-  }
-
-  .diagnosis-panel {
-    grid-column: 1 / -1;
-    min-height: auto;
-    max-height: none;
-    position: static;
-  }
-}
-
-@media (max-width: 1280px) {
-  .case-hero,
-  .workbench,
-  .case-head,
-  .review-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .diagnosis-panel {
-    grid-column: auto;
-    position: static;
-  }
-
-  .workbench > .panel {
-    min-height: auto;
-    max-height: none;
-  }
-
-  .queue-panel {
-    overflow: visible;
-  }
-
-  .case-list {
-    max-height: 420px;
-  }
-
-  .current-case,
-  .diagnosis-panel {
-    overflow: visible;
-  }
-}
-
-@media (min-width: 1680px) {
-  .workbench {
-    grid-template-columns: minmax(290px, 340px) minmax(0, 1fr) minmax(320px, 380px);
-  }
+@container (max-width: 680px) {
+  .workbench, .review-grid, .capture-grid { grid-template-columns: 1fr; }
+  .case-list { max-height: 360px; overflow-y: auto; }
+  .action-buttons { justify-content: flex-start; }
 }
 </style>

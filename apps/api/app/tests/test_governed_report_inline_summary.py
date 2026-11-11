@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from app.application.governed_analytics_chat_primary import (
+from app.application.orchestration.governed_analytics_chat_primary import (
     _answer_with_report_artifact,
 )
-from app.application.governed_sales_delivery import _report_request_lineage_matches
+from app.application.delivery.governed_sales_delivery import _report_request_lineage_matches
 from app.domain.query_routing.analysis_directive_v2 import MetricRefV2
 from app.domain.reporting.snapshot_v3 import CreatorProvenanceV3
 from app.domain.reporting.snapshot_v4 import (

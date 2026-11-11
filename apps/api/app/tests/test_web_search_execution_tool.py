@@ -1,11 +1,13 @@
 import asyncio
 
-from app.application.agent_tools import ToolExecutionContext
-from app.application.execution_control_context import build_execution_control_context
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.plan_executor import PlanExecutor
-from app.application.web_search_execution_plan_compiler import WebSearchExecutionPlanCompiler
-from app.application.web_search_tool import WebSearchExecutionTool
+from app.application.execution.agent_tools import ToolExecutionContext
+from app.application.execution.execution_control_context import build_execution_control_context
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.execution.web_search_execution_plan_compiler import (
+    WebSearchExecutionPlanCompiler,
+)
+from app.application.execution.web_search_tool import WebSearchExecutionTool
 from app.domain.agent_run.execution_result import PublicWebResultsPayloadV1
 from app.domain.network_policy.contracts import (
     PurposeDestinationBindingV1,

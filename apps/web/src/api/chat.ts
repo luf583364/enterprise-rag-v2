@@ -1,5 +1,5 @@
 import type { ChatEvent, ChatRequest, ChatResponse } from "@/types/events";
-import { SseContractError, SseParser } from "@/utils/sseParser";
+import { SseContractError, SseParser, validateOfficeSkillRun } from "@/utils/sseParser";
 
 // Transport silence only; active task heartbeats keep server-owned budgets in charge.
 const STREAM_IDLE_TIMEOUT_MS = 90_000;
@@ -15,6 +15,8 @@ export interface StreamChatOptions {
   apiKey?: string;
   signal?: AbortSignal;
   onEvent: (event: ChatEvent) => void;
+  observeRunId?: string;
+  onRun?: (runId: string) => void;
 }
 
 export interface StreamChatResult {
@@ -54,22 +56,44 @@ export async function streamChat(
   try {
     signal.throwIfAborted();
     armTimeout();
-    const response = await fetch("/api/chat", {
-      method: "POST",
+    const url = options.observeRunId ? `/api/chat/agent-runs/${encodeURIComponent(options.observeRunId)}/events` : "/api/chat";
+    const init = {
+      method: options.observeRunId ? "GET" : "POST",
       headers: {
         Accept: "text/event-stream",
         "Content-Type": "application/json",
         ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
       },
-      body: JSON.stringify({ ...request, stream: true }),
+      body: options.observeRunId ? undefined : JSON.stringify({ ...request, stream: true }),
       signal,
-    });
+    };
+    let response = await fetch(url, init);
+    let legacyPresentation = false;
+    const onEvent = (event: ChatEvent) => {
+      options.onEvent(event);
+      if (event.type === "start" && legacyPresentation) {
+        options.onEvent({ type: "warning", code: "delivery_stream_legacy", message: "当前服务使用兼容展示；更新服务后可使用新版分段呈现。" });
+      }
+    };
+    if (!options.observeRunId && request.delivery_stream_version === "delivery-stream.v2" && response.status === 422) {
+      const detail = (await response.clone().json().catch(() => null))?.detail;
+      // Only a pre-execution schema rejection can be renegotiated; never retry an executing task.
+      if (Array.isArray(detail) && detail.length === 1 && detail[0]?.type === "literal_error"
+        && JSON.stringify(detail[0].loc) === '["body","delivery_stream_version"]'
+        && detail[0].ctx?.expected === "'delivery-stream.v1'") {
+        signal.throwIfAborted();
+        response = await fetch(url, { ...init, body: JSON.stringify({ ...request, stream: true, delivery_stream_version: "delivery-stream.v1" }) });
+        legacyPresentation = true;
+      }
+    }
 
     if (!response.ok) {
       throw new ChatApiError(await response.text(), response.status);
     }
+    const runId = response.headers.get("X-Agent-Run-ID");
+    if (runId) options.onRun?.(runId);
     if (isJsonResponse(response)) {
-      emitJsonChatResponse(request, (await response.json()) as ChatResponse, options.onEvent);
+      emitJsonChatResponse(request, (await response.json()) as ChatResponse, onEvent);
       return { status: response.status };
     }
     if (!response.body) {
@@ -79,7 +103,6 @@ export async function streamChat(
     const parser = new SseParser();
     const decoder = new TextDecoder();
     reader = response.body.getReader();
-    let unpaintedCharacters = 0;
 
     while (true) {
       armTimeout();
@@ -90,25 +113,16 @@ export async function streamChat(
       // event, so an interrupted response retains the text already received.
       const chunk = done ? `${decoder.decode()}\n\n` : decoder.decode(value, { stream: true });
       const events = parser.feed(chunk);
-      // Pace short bursts so they remain readable; increase the batch for long
-      // bursts instead of making a large answer take minutes to reveal.
-      const charactersPerFrame = Math.max(4, Math.ceil(events.reduce(
-        (total, event) => total + (event.type === "answer_delta" ? event.content.length : 0), 0,
-      ) / 120));
       for (const event of events) {
-        if (event.type !== "answer_delta" && unpaintedCharacters) {
-          await yieldForStreamPaint(signal, Math.ceil(unpaintedCharacters / charactersPerFrame));
-          unpaintedCharacters = 0;
-        }
         signal.throwIfAborted();
-        options.onEvent(event);
-        if (event.type === "answer_delta") {
-          unpaintedCharacters += event.content.length;
-          if (unpaintedCharacters >= Math.max(64, charactersPerFrame * 2)) {
-            await yieldForStreamPaint(signal, Math.ceil(unpaintedCharacters / charactersPerFrame));
-            unpaintedCharacters = 0;
-          }
+        if (event.type === "office_skill_run" && event.session_id !== (request.session_id ?? "default")) {
+          throw new SseContractError("Office task session identity changed");
         }
+        if (event.type === "agent_files" && (event.session_id !== request.session_id ||
+            event.run_id !== (options.observeRunId ?? runId))) {
+          throw new SseContractError("Agent download run identity changed");
+        }
+        onEvent(event);
         if (event.type === "done") {
           parser.finish();
           cancelReader();
@@ -129,32 +143,6 @@ export async function streamChat(
     signal.removeEventListener("abort", cancelReader);
     reader?.releaseLock();
   }
-}
-
-async function yieldForStreamPaint(signal?: AbortSignal, frames = 2): Promise<void> {
-  if (typeof document === "undefined" || document.visibilityState === "hidden" ||
-      typeof requestAnimationFrame !== "function" || signal?.aborted) return;
-  // A network read can contain the entire verified answer and done. Vue's
-  // microtask flush alone cannot paint between them. This is display pacing
-  // of received, verified text, not a model token stream or a reasoning trace.
-  await new Promise<void>((resolve) => {
-    let frame = 0;
-    const finish = () => {
-      cancelAnimationFrame(frame);
-      signal?.removeEventListener("abort", finish);
-      document.removeEventListener("visibilitychange", hidden);
-      resolve();
-    };
-    const hidden = () => { if (document.visibilityState === "hidden") finish(); };
-    signal?.addEventListener("abort", finish, { once: true });
-    document.addEventListener("visibilitychange", hidden);
-    const paint = () => {
-      if (--frames <= 0) finish();
-      else frame = requestAnimationFrame(paint);
-    };
-    frames = Math.max(2, frames);
-    frame = requestAnimationFrame(paint);
-  });
 }
 
 export async function postChat(request: OrdinaryChatRequest): Promise<ChatResponse> {
@@ -178,9 +166,11 @@ export async function postChat(request: OrdinaryChatRequest): Promise<ChatRespon
     throw new Error(await response.text());
   }
   if (isEventStreamResponse(response)) {
-    return chatResponseFromEvents(parseSseText(await response.text()));
+    return chatResponseFromEvents(parseSseText(await response.text()), request);
   }
-  return (await response.json()) as ChatResponse;
+  const result = (await response.json()) as ChatResponse;
+  validateOfficeResponse(request, result);
+  return result;
 }
 
 function isJsonResponse(response: Response): boolean {
@@ -202,6 +192,7 @@ function emitJsonChatResponse(
 }
 
 function eventsFromChatResponse(request: ChatRequest, response: ChatResponse): ChatEvent[] {
+  validateOfficeResponse(request, response);
   const requestId = response.request_id || `client-${Date.now()}`;
   const events: ChatEvent[] = [
     {
@@ -221,6 +212,8 @@ function eventsFromChatResponse(request: ChatRequest, response: ChatResponse): C
       clarification: response.clarification ?? null,
     });
   }
+
+  if (response.office_skill_run) events.push(response.office_skill_run);
 
   const table = tableEventFromResponse(response.table);
   if (table) {
@@ -256,13 +249,14 @@ function parseSseText(text: string): ChatEvent[] {
   return [...parser.feed(text), ...parser.finish()];
 }
 
-function chatResponseFromEvents(events: ChatEvent[]): ChatResponse {
+function chatResponseFromEvents(events: ChatEvent[], request: ChatRequest): ChatResponse {
   let route: ChatResponse["route"] = "";
   let table: unknown | null = null;
   let requestId = "";
   const answerParts: string[] = [];
   let citations: ChatResponse["citations"] = [];
   let clarification: ChatResponse["clarification"] = null;
+  let officeSkillRun: ChatResponse["office_skill_run"];
 
   for (const event of events) {
     if (event.type === "error") {
@@ -276,6 +270,8 @@ function chatResponseFromEvents(events: ChatEvent[]): ChatResponse {
         rows: event.rows,
         table_name: event.table_name ?? null,
       };
+    } else if (event.type === "office_skill_run") {
+      officeSkillRun = event;
     } else if (event.type === "answer_delta") {
       answerParts.push(event.content);
     } else if (event.type === "citations") {
@@ -285,12 +281,25 @@ function chatResponseFromEvents(events: ChatEvent[]): ChatResponse {
     }
   }
 
-  return {
+  const response: ChatResponse = {
     answer: answerParts.join(""),
     table,
     route,
     citations,
     request_id: requestId,
     clarification,
+    ...(officeSkillRun ? { office_skill_run: officeSkillRun } : {}),
   };
+  validateOfficeResponse(request, response);
+  return response;
+}
+
+function validateOfficeResponse(request: ChatRequest, response: ChatResponse): void {
+  const event = response.office_skill_run;
+  if (!event) return;
+  validateOfficeSkillRun(event);
+  if (event.type !== "office_skill_run" || event.request_id !== response.request_id ||
+      event.session_id !== (request.session_id ?? "default")) {
+    throw new SseContractError("Office task response identity changed");
+  }
 }

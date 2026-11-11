@@ -5,8 +5,10 @@ import io
 import pytest
 from openpyxl import load_workbook
 
-from app.application.report_render_model_builder import REPORT_RENDERER_VERSION
-from app.application.report_snapshot_v4_projection import ReportSnapshotV4RenderModelBuilder
+from app.application.delivery.report_render_model_builder import REPORT_RENDERER_VERSION
+from app.application.delivery.report_snapshot_v4_projection import (
+    ReportSnapshotV4RenderModelBuilder,
+)
 from app.domain.agent_run.analysis_output import AnalysisLimitationV1
 from app.domain.reporting.snapshot_v4 import ReportSnapshotV4
 from app.domain.reporting.template_models import ReportRenderTemplateRegistry

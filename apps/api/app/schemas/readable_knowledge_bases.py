@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.application.readable_knowledge_base_service import (
+from app.application.knowledge_base.readable_knowledge_base_service import (
     ReadableKnowledgeBaseCatalog,
 )
 

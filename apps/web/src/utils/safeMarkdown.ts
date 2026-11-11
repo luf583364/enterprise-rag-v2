@@ -27,6 +27,7 @@ const RULE_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const MATH_START_RE = /^\s*(\$\$|\\\[)/;
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
 const REPORT_ARTIFACT_LINK_RE = /^\/api\/reports\/goal-artifacts\/goal-report-[0-9a-f]{32}\/(?:preview|export\?format=html)$/;
+const AGENT_ARTIFACT_LINK_RE = /^\/api\/chat\/agent-runs\/[0-9a-f]{64}\/files\/(?:extracted|query-[0-9a-f]{24})$/;
 
 export function parseSafeMarkdown(content: string, streaming = false): SafeMarkdownBlock[] {
   const lines = String(content || "").split(/\r?\n/);
@@ -168,12 +169,32 @@ function isPendingBlockLine(line: string): boolean {
   return closing < 0 || /^[:：]?$/.test(text.slice(closing + 2).trim());
 }
 
+const INLINE_MARKER = /(`+)([^`\n]+)\1|(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|\\\[([\s\S]+?)\\\]|(?<![\\$])\$(?![\s$])([^$\n]*?\S)(?<!\\)\$(?![\d$])|\\\(([\s\S]+?)\\\)|(\*\*[^*\n]+\*\*|(?<!!)\[[^\]\n]+\]\([^\s()]+\))/g;
+
+/** Insert reading breaks only between complete sentences, never inside an inline object or quotation. */
+export function topicParagraphs(text: string): string[] {
+  if (text.length < 120 || typeof Intl.Segmenter !== "function") return [text];
+  const protectedRanges = [
+    ...text.matchAll(INLINE_MARKER),
+    ...text.matchAll(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/gu),
+  ].map(match => [match.index!, match.index! + match[0].length]);
+  const paragraphs: string[] = [];
+  let start = 0;
+  for (const sentence of new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(text)) {
+    const end = sentence.index + sentence.segment.length;
+    if (end - start < 60 || end === text.length || protectedRanges.some(([a, b]) => a < end && end < b)) continue;
+    paragraphs.push(text.slice(start, end));
+    start = end;
+  }
+  paragraphs.push(text.slice(start));
+  return paragraphs;
+}
+
 export function parseInlineMarkdown(content: string): InlineToken[] {
   const source = String(content || "");
   const tokens: InlineToken[] = [];
-  const marker = /(`+)([^`\n]+)\1|(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|\\\[([\s\S]+?)\\\]|(?<![\\$])\$(?![\s$])([^$\n]*?\S)(?<!\\)\$(?![\d$])|\\\(([\s\S]+?)\\\)|(\*\*[^*\n]+\*\*|(?<!!)\[[^\]\n]+\]\([^\s()]+\))/g;
   let cursor = 0;
-  for (const match of source.matchAll(marker)) {
+  for (const match of source.matchAll(INLINE_MARKER)) {
     const offset = match.index ?? 0;
     if (offset > cursor) tokens.push({ type: "text", content: source.slice(cursor, offset) });
     const value = match[0];
@@ -187,7 +208,7 @@ export function parseInlineMarkdown(content: string): InlineToken[] {
     } else {
       const labelEnd = value.indexOf("](");
       const href = value.slice(labelEnd + 2, -1);
-      tokens.push(REPORT_ARTIFACT_LINK_RE.test(href)
+      tokens.push((REPORT_ARTIFACT_LINK_RE.test(href) || AGENT_ARTIFACT_LINK_RE.test(href))
         ? { type: "link", content: value.slice(1, labelEnd), href }
         : { type: "text", content: value });
     }

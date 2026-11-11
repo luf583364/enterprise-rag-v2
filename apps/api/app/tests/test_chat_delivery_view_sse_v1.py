@@ -4,12 +4,12 @@ import asyncio
 from types import SimpleNamespace
 
 from app.api.chat import _consume_delivery_view
-from app.application.answer_view_projector_v1 import (
+from app.application.delivery.answer_view_projector_v1 import (
     DeterministicAnswerViewProjectorV1,
 )
-from app.application.chat_service import chat_response_from_stream
-from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
-from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
+from app.application.conversation.chat_service import chat_response_from_stream
+from app.application.delivery.delivery_planner_v1 import DeterministicDeliveryPlannerV1
+from app.application.delivery.delivery_view_stream_v1 import DeliveryViewCollectorV1
 from app.domain.agent_run.answer_view_model import ArtifactDescriptorV1
 from app.domain.observability.sink import NullSink
 from app.schemas.events import (

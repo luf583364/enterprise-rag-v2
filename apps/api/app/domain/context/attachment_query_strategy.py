@@ -10,7 +10,7 @@ from typing import Literal
 AttachmentQueryStrategy = Literal["full_text", "targeted"]
 
 _FULL_TEXT_RE = re.compile(
-    "(?:全文|整份|完整|总体|概览|概括|总结|审查|风险|核心发现|行动建议|"
+    "(?:全文|整份|完整|总体|概览|概括|总结|审查|风险|核心发现|行动建议|比较|对比|贡献|汇总|合计|前提|"
     "whole\\s+(?:document|workbook|file)|summari[sz]e|review|risks?)",
     flags=re.IGNORECASE,
 )
@@ -27,6 +27,31 @@ _HEADING_RE = re.compile(
     flags=re.IGNORECASE,
 )
 _QUESTION_RE = re.compile("(?:怎么|如何|是什么|是否|多少|哪|一二三四五六七八九十条|规定|期限|责任)")
+
+# Only an unqualified document-summary request may schedule reads without a
+# model-selected scope. A section, topic, prohibition or compound task stays
+# with the normal tool planner.
+_DOCUMENT_SUMMARY = re.compile(
+    r"(?:请|帮我|请帮我)?(?:(?P<brief>简要|简短)|详细|全面|完整)?(?:总结|概括|概述|归纳)(?:一下|下)?"
+    r"(?:(?:这份|这个|该|所选的?|上传的?|以下|整个|整份)|(?P<all_sources>全部|所有))?(?:附件|文件|文档|材料|手册|全文)"
+    r"(?:\s*[（(《](?P<filename>[^\r\n（）。！？；，、《》]+\.[\w]{1,8})[）)》])?(?:的(?:主要内容|核心内容|要点))?"
+    r"|(?:please\s+)?summari[sz]e\s+(?:(?P<all_english>all)\s+)?(?:(?:the|this|attached|entire|whole)\s+)*(?:documents?|files?|attachments?|manuals?)",
+    re.IGNORECASE,
+)
+
+
+def requests_document_summary(
+    query: str, *, multiple_sources: bool = False, include_brief: bool = True
+) -> bool:
+    match = _DOCUMENT_SUMMARY.fullmatch(query.strip().rstrip("。.!！").rstrip())
+    return bool(
+        match
+        and (include_brief or not match["brief"])
+        and (
+            not multiple_sources
+            or (not match["filename"] and (match["all_sources"] or match["all_english"]))
+        )
+    )
 
 
 @dataclass(frozen=True, slots=True)

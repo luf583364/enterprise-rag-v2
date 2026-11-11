@@ -28,6 +28,25 @@ def _history() -> list[ChatTurn]:
 
 
 @pytest.mark.parametrize(
+    "query", ["那你告诉我，公司的请假制度是什么样的", "另外，样本公司的退货政策是什么？"]
+)
+def test_conversational_connector_keeps_a_new_subject_independent(query):
+    old = [ChatTurn(role="user", content="它是什么牌号的")]
+    planner = _Planner(AssertionError("explicit subject should not call the rewrite model"))
+    plan = ConversationQueryAgent(planner).plan(query, old, old)
+    assert plan.action == "pass_through"
+    assert plan.effective_query == query
+    assert planner.calls == 0
+
+
+def test_conversational_connector_preserves_a_referenced_order():
+    old = [ChatTurn(role="user", content="订单 RD12345678")]
+    plan = ConversationQueryAgent().plan("那这笔订单的牌号是什么？", old, old)
+    assert plan.action == "rewrite"
+    assert "RD12345678" in plan.effective_query
+
+
+@pytest.mark.parametrize(
     "query", ["他是谁", "它的作者是谁啊？介绍一下他的生平", "它的生产基地在哪里？"]
 )
 def test_recent_planner_consumes_the_same_selected_memory_as_the_resolver(query):

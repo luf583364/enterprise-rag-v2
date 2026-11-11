@@ -249,11 +249,7 @@ WHERE ROWNUM <= 120
 """.strip()
 
 
-def _build_lf_sales_monthly_sql(metric_expression: str) -> str:
-    """Build one fixed LF sales template from a server-owned metric expression."""
-
-    return f"""
-WITH header_variants (
+LF_SALES_FACT_CTES = """WITH header_variants (
     order_num,
     order_date,
     order_type,
@@ -298,7 +294,12 @@ consistent_orders (
     FROM header_variants h
     JOIN variant_counts v ON v.order_num = h.order_num
     WHERE v.variant_count = 1
-)
+)"""
+
+
+def _build_lf_sales_monthly_sql(metric_expression: str) -> str:
+    """Build one fixed LF sales template from a server-owned metric expression."""
+    return f"""{LF_SALES_FACT_CTES}
 SELECT lf_month AS lf_month,
        lf_value AS lf_value
 FROM (
@@ -407,11 +408,7 @@ END
 """.strip()
 
 
-def _build_lf_logistics_monthly_sql(metric_expression: str) -> str:
-    """Build one fixed LF logistics template from a server-owned expression."""
-
-    return f"""
-WITH shipment_variants (
+LF_LOGISTICS_FACT_CTES = """WITH shipment_variants (
     express_num,
     order_num,
     transport_tonne,
@@ -456,7 +453,12 @@ consistent_shipments (
     FROM shipment_variants s
     JOIN variant_counts v ON v.express_num = s.express_num
     WHERE v.variant_count = 1
-),
+)"""
+
+
+def _build_lf_logistics_monthly_sql(metric_expression: str) -> str:
+    """Build one fixed LF logistics template from a server-owned expression."""
+    return f"""{LF_LOGISTICS_FACT_CTES},
 parsed_shipments (
     express_num,
     transport_tonne,

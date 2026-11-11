@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from app.application.operation_review_service import OperationReviewService
+from app.application.observability.operation_review_service import OperationReviewService
 from app.domain.observability.badcase import BadCaseStore
 from app.domain.observability.models import QueryLogRecord
 from app.domain.observability.operation_snapshot import (

@@ -13,10 +13,19 @@ tables, citations, metrics, or other blocks from Markdown after refresh.
 MessageStructuredResultV2
   version = "message-structured-result.v2"
   answer_view_model: AnswerViewModelV1
+  shipment_followup?: string | null
 ```
 
 The complete `AnswerViewModelV1` contract is defined in
 `docs/api/answer_view_model_v1.md`.
+
+The optional `shipment_followup` field is defined by the
+[attachment/shipment decision](../decisions/2026-11-07-order-shipment-detail-and-resume.md).
+With the mixed-request flag enabled, the view belongs to the independently
+verified attachment summary. The sibling field contains the governed shipment
+result or its missing-condition/access notice. Clients render it after the
+summary and include it when copying. A missing shipment result keeps the whole
+request limited. Existing records omit this field.
 
 ## Write and read rules
 
@@ -54,7 +63,15 @@ table/citation rendering.
 If Delivery was attempted but no closed view could be produced, the stream
 emits `warning(code="delivery_view_unavailable")` and retains the complete
 legacy answer. Composite requests are not allowed to publish one partial
-sub-result as the final view.
+sub-result as the final view, except the explicitly scoped attachment/shipment
+profile above, which preserves both requirements through the sibling field and
+the request's progress/pending-task state.
+
+That profile uses the existing warning codes `MIXED_TASK_ORDER_REQUIRED` and
+`MIXED_TASK_SHIPMENT_UNDELIVERED` for safe notices, or
+`route(reason="mixed_shipment_result")` followed by verified answer deltas
+for a same-turn shipment result. History stores the explicit sibling field,
+without inferring the split from text.
 
 ## Hydration equivalence
 

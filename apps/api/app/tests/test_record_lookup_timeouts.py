@@ -7,8 +7,10 @@ from unittest.mock import Mock
 import anyio
 import pytest
 
-from app.application.agent_tools import BusinessLookupTool
-from app.application.governed_record_lookup_primary import GovernedRecordLookupPrimaryError
+from app.application.execution.agent_tools import BusinessLookupTool
+from app.application.orchestration.governed_record_lookup_primary import (
+    GovernedRecordLookupPrimaryError,
+)
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.tests.test_agent_tools import _context
 from app.tests.test_governed_record_lookup_primary import _request, _runtime, ORDER
@@ -86,8 +88,10 @@ def test_cancellation_before_worker_start_does_not_leak_query_capacity():
 
 
 def test_single_and_composite_entries_share_one_database_capacity_limit():
-    from app.application.governed_record_lookup_primary import GovernedRecordLookupPrimary
-    from app.application.governed_knowledge_record_composite_primary import (
+    from app.application.orchestration.governed_record_lookup_primary import (
+        GovernedRecordLookupPrimary,
+    )
+    from app.application.orchestration.governed_knowledge_record_composite_primary import (
         GovernedKnowledgeRecordCompositePrimary,
     )
     from app.tests.test_governed_knowledge_record_composite_primary import (

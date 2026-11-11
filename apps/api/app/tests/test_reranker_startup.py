@@ -147,7 +147,7 @@ def test_disabled_or_shadow_reranker_is_not_loaded_by_api_startup(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, enabled: bool, shadow: bool
 ) -> None:
     from app import main
-    from app.application import container as wiring
+    from app.application.bootstrap import container as wiring
     from app.infrastructure.rerank.factory import build_reranker
     from app.infrastructure.storage.file_store import FileStore
 

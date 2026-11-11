@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from app.application.attachment_primary_dispatcher import (
+from app.application.orchestration.attachment_primary_dispatcher import (
     AttachmentPrimaryDispatcher,
     AttachmentPrimaryDispatcherError,
     AttachmentPrimaryResultV1,

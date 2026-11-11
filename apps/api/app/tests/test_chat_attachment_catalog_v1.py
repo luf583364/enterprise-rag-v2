@@ -11,9 +11,11 @@ from sqlalchemy import select
 
 from app.api.auth import require_authenticated_or_api_key
 from app.api.chat_attachment_assets import router, service as api_service
-from app.application.chat_attachment_catalog_service import ChatAttachmentCatalogService
-from app.application.chat_attachment_job_service import ChatAttachmentJobService
-from app.application.chat_attachment_service import ChatAttachmentService
+from app.application.conversation.chat_attachment_catalog_service import (
+    ChatAttachmentCatalogService,
+)
+from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
 from app.core.flags import require_flag
 from app.domain.context.chat_attachment import ChatAttachmentNotFound, ChatAttachmentRecord
 from app.infrastructure.persistence.db import Base, make_engine, make_session_factory
@@ -340,7 +342,7 @@ def test_expired_staging_cleanup_and_live_writer_protection(rig):
 
 
 def test_retained_catalog_marker_blocks_permanent_account_purge():
-    from app.application.identity_service import PurgeBlocked
+    from app.application.access.identity_service import PurgeBlocked
     from app.tests.test_user_account_lifecycle import _create_user, _service_bundle
 
     identity, sessions = _service_bundle()

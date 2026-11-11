@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_validator, model_serializer
 
 from app.domain.agent_run.execution_plan import ExecutionPlan, validate_execution_plan_structure
 from app.domain.agent_run.goal_execution_resolution import GoalExecutionResolutionV2
@@ -71,11 +71,21 @@ class GoalCompilationDecisionV1(ContractModel):
         "delivery_only",
     ]
     node_id: str | None = None
+    reason_code: Literal["RELATION_NOT_APPROVED", "RELATION_AMBIGUOUS"] | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_reason(self, handler):
+        data = handler(self)
+        if self.reason_code is None:
+            data.pop("reason_code", None)
+        return data
 
     @model_validator(mode="after")
     def _node_only_when_scheduled(self) -> "GoalCompilationDecisionV1":
         if (self.disposition == "scheduled") != (self.node_id is not None):
             raise ValueError("only scheduled Goals may own an execution node")
+        if self.reason_code and self.disposition != "unavailable":
+            raise ValueError("relation compilation reason requires an unavailable decision")
         return self
 
 
@@ -169,6 +179,17 @@ class GoalExecutionPlanCompilationV1(ContractModel):
                 raise ValueError("typed result input source identity mismatch")
             for node in self.plan.nodes:
                 scope = by_scope[node.node_id]
+                relation_inputs = {
+                    key: value for key, value in node.inputs.items() if key.startswith("relation:")
+                }
+                if any(
+                    key.removeprefix("relation:") not in node.depends_on
+                    or not isinstance(value, str)
+                    or len(value) != 64
+                    or any(c not in "0123456789abcdef" for c in value)
+                    for key, value in relation_inputs.items()
+                ):
+                    raise ValueError("relation versions must bind declared predecessor nodes")
                 if (
                     node.capability_id != scope.capability_id
                     or node.requirement_ids != [scope.requirement_id]
@@ -186,7 +207,7 @@ class GoalExecutionPlanCompilationV1(ContractModel):
                     or scope.parent_grant_hash != self.resolution.grant_hash
                     or scope.goal_id not in by_binding
                     or scope.goal_grant_hash != by_binding[scope.goal_id].goal_grant_hash
-                    or set(node.inputs)
+                    or set(node.inputs) - set(relation_inputs)
                     != (
                         {"query", "order_range_query"}
                         if scope.capability_id == "business_order_range_lookup"

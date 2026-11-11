@@ -12,6 +12,8 @@ from app.domain.context.resolver import (
     _GREETING_RE,
     _SUBJECT_PREDICATE_RE,
     _is_subjectless_followup,
+    _condition_edit,
+    _replacement_query,
 )
 from app.domain.context.assembly import (
     AtomicContextBlockV1,
@@ -19,6 +21,7 @@ from app.domain.context.assembly import (
     assemble_atomic_context,
 )
 from app.domain.tokens.estimator import estimate_tokens
+from app.domain.query_routing.lf_metric_intent import is_metric_only_reply
 from app.schemas.chat import ChatTurn
 
 _TOPIC_SWITCH_RE = re.compile(r"^(换个话题|换个问题|另外问|不聊这个|重新问)")
@@ -150,6 +153,9 @@ def _select_relevant_rounds(
     if _TOPIC_SWITCH_RE.match(current_query):
         return [], "topic_switch", "explicit_topic_switch"
 
+    if _condition_edit(current_query, None)[0] or _replacement_query(current_query, None)[0]:
+        return _latest_user_edit_chain(rounds), "continuation", "explicit_condition_edit_chain"
+
     history_entities = set().union(*(memory_round.entities for memory_round in rounds))
     overlapping = {entity for entity in history_entities if entity in current_query}
     if _SUBJECT_PREDICATE_RE.search(current_query) and not overlapping:
@@ -163,10 +169,25 @@ def _select_relevant_rounds(
         if matched:
             return matched, "entity", "entity_overlap"
     if any(pronoun in current_query for pronoun in _PRONOUNS):
-        return [rounds[-1]], "pronoun", "pronoun_uses_latest_round"
+        return _latest_user_edit_chain(rounds), "pronoun", "pronoun_uses_latest_round"
     if _is_subjectless_followup(current_query):
-        return [rounds[-1]], "continuation", "subjectless_followup"
-    return [rounds[-1]], "recent", "conservative_latest_round"
+        return _latest_user_edit_chain(rounds), "continuation", "subjectless_followup"
+    return _latest_user_edit_chain(rounds), "recent", "conservative_latest_round"
+
+
+def _latest_user_edit_chain(rounds: list[_MemoryRound]) -> list[_MemoryRound]:
+    start = len(rounds) - 1
+    while start > 0:
+        previous = rounds[start].turns[0].content
+        if not (
+            _condition_edit(previous, None)[0]
+            or _replacement_query(previous, None)[0]
+            or is_metric_only_reply(previous)
+        ):
+            break
+        start -= 1
+    # A selected edit depends on its user-authored base, within the existing window/budget.
+    return rounds[start:]
 
 
 def _build_rounds(window: list[ChatTurn]) -> list[_MemoryRound]:

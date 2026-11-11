@@ -10,7 +10,7 @@ merged or nested tables are therefore left as raw matrices with empty
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterator
+from typing import BinaryIO, Iterator
 
 import docx
 from docx.oxml.table import CT_Tbl
@@ -35,7 +35,7 @@ class DocxParserReal:
         return content_type.lower() in _DOCX_TYPES or file_name.lower().endswith(".docx")
 
     def parse(
-        self, path: str, *, file_id: str, file_name: str, content_type: str
+        self, path: str | BinaryIO, *, file_id: str, file_name: str, content_type: str
     ) -> ParsedDocument:
         document = docx.Document(path)
         document_title = _document_title(document, file_name)
@@ -77,6 +77,7 @@ class DocxParserReal:
             tables.append(
                 ParsedTable(
                     table_id=f"{file_id}:t{table_index}",
+                    preceding_block_count=len(blocks),
                     raw_matrix=raw_matrix,
                     merged_ranges=[],
                     title_candidates=title_candidates,

@@ -116,7 +116,7 @@ def test_p9_1_db_password_resolved_via_secret_provider() -> None:
 def test_p9_2_row_filter_injected_per_role_and_validated() -> None:
     """Role-specific row filters are validated like catalog SQL, bound as
     parameters, ANDed into the query, and default-empty keeps SQL unchanged."""
-    from app.application.db_service import DbService
+    from app.application.data_services.db_service import DbService
     from app.domain.db.catalog import build_query_catalog
 
     catalog = build_query_catalog(
@@ -152,7 +152,7 @@ def test_p9_2_row_filter_injected_per_role_and_validated() -> None:
 def test_p9_3_role_field_matrix_prunes_columns() -> None:
     """Configured role_fields prune columns; unconfigured roles keep current
     behavior; unknown fields fail at catalog build."""
-    from app.application.db_service import DbService
+    from app.application.data_services.db_service import DbService
     from app.domain.db.catalog import build_query_catalog
     from app.domain.db.executor import InMemorySqlExecutor
 
@@ -179,7 +179,7 @@ def test_p9_3_role_field_matrix_prunes_columns() -> None:
 def test_p9_4_denied_audit_visible_before_return(tmp_path) -> None:
     """With outbox and a broken sink, policy-denied audit is durable in outbox
     before query() returns."""
-    from app.application.db_service import DbService
+    from app.application.data_services.db_service import DbService
     from app.core.app_config import QueryCatalogItemConfig
     from app.domain.db.catalog import build_query_catalog
     from app.domain.db.executor import InMemorySqlExecutor

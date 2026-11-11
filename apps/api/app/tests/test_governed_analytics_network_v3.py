@@ -7,30 +7,32 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.artifact_resolver import (
+from app.application.orchestration.artifact_resolver import (
     ArtifactAccessContextV3,
     ArtifactIntegrityError,
     RequestScopedArtifactResolver,
 )
-from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.governed_analytics_chat_primary import (
+from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.orchestration.governed_analytics_chat_primary import (
     GovernedAnalyticsChatPrimary,
     request_catalog_for_execution_input,
 )
-from app.application.governed_analytics_five_layer_nodes_v4 import (
+from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import (
     GovernedAnalyticsAnalysisNodeV4,
     GovernedAnalyticsDeliveryNodeV4,
     GovernedAnalyticsEvidenceNodeV4,
     GovernedAnalyticsExecutionNodeV4,
 )
-from app.application.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
-from app.application.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
-from app.application.analytics_explanation import AnalyticsExplanationService
+from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
+from app.application.orchestration.governed_sales_artifact_codecs import (
+    governed_analytics_artifact_codecs,
+)
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.analysis.analytics_explanation import AnalyticsExplanationService
 from app.tests.test_analytics_explanation import Completion
-from app.application.plan_executor import PlanExecutor
-from app.application.route_plan_service import RoutePlanService
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
 from app.domain.agent_run.state_v3 import AgentRunStateV3

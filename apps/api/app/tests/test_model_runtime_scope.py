@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.config import FeatureFlags, Settings
-from app.application.model_runtime_stream import model_runtime_stream
+from app.application.model_access.model_runtime_stream import model_runtime_stream
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.retrieval.evidence import EvidencePack
 from app.infrastructure.llm import factory, model_runtime_scope as scopes
@@ -296,7 +296,7 @@ def test_policy_denial_never_invokes_provider_fallback():
 
 
 def test_auxiliary_title_rewrite_and_decompose_preserve_policy_denial():
-    from app.application.conversation_title_service import ConversationTitleService
+    from app.application.conversation.conversation_title_service import ConversationTitleService
     from app.domain.context.decomposer import LlmQuestionDecomposer
     from app.domain.context.rewriter import LlmQueryRewriter
     from app.schemas.chat import ChatTurn
@@ -319,7 +319,7 @@ def test_auxiliary_title_rewrite_and_decompose_preserve_policy_denial():
 
 
 def test_real_answer_retrieval_pool_preserves_published_scope():
-    from app.application.answer_service import AnswerService
+    from app.application.orchestration.answer_service import AnswerService
     from app.tests.test_multi_kb_parallel_retrieval import _ConcurrentPinnedRetrieval, _snapshot
 
     proxy = scopes.PurposeModelProxy("answer")
@@ -340,7 +340,7 @@ def test_real_answer_retrieval_pool_preserves_published_scope():
 
 
 def test_real_claim_verifier_pool_preserves_scope_and_denials():
-    from app.application.claim_verifier_v2 import ClaimVerifierV2
+    from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
     from app.tests.test_claim_verifier_v2 import _candidate_set, _semantic_claim
     from app.tests._analysis_v2_fixtures import attachment_input
 

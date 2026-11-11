@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.application.container import (
+from app.application.bootstrap.container import (
     Container,
     build_entity_registry_admin_service,
     build_entity_registry_runtime,
@@ -17,17 +17,22 @@ from app.application.container import (
     select_query_understanding_runtime,
     validate_query_routing_runtime_dependencies,
 )
-from app.application.entity_registry_service import EntityDraftChange, EntityRegistryService
-from app.application.entity_registry_approval_catalog import DenyAllEntityRegistryFields
+from app.application.data_services.entity_registry_service import (
+    EntityDraftChange,
+    EntityRegistryService,
+)
+from app.application.data_services.entity_registry_approval_catalog import (
+    DenyAllEntityRegistryFields,
+)
 from app.domain.entity_registry.models import EntityAlias, EntitySourceBinding
-from app.application.knowledge_scope_registry_provider import (
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
     StaticScopeRegistryProvider,
     V2GrantBackedKnowledgeScopeRegistryProvider,
 )
-from app.application.versioned_scope_registry_provider import (
+from app.application.query_routing.versioned_scope_registry_provider import (
     VersionedEntityScopeRegistryProvider,
 )
-from app.application.entity_execution_filter_compiler import EntityExecutionFilterCompiler
+from app.application.execution.entity_execution_filter_compiler import EntityExecutionFilterCompiler
 from app.core.config import FeatureFlags, Settings
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.table_facts.models import ApprovedMapping, TableSchemaMappingCandidate
@@ -40,33 +45,45 @@ from app.infrastructure.persistence.sqlite_entity_registry_store import (
 from app.infrastructure.persistence.sqlite_knowledge_base_change_store import (
     SqliteKnowledgeBaseChangeStore,
 )
-from app.application.knowledge_base_change_service import KnowledgeBaseChangeService
-from app.application.knowledge_base_operations_service import KnowledgeBaseOperationsService
-from app.application.knowledge_base_profile_index_artifact_store import (
+from app.application.knowledge_base.knowledge_base_change_service import KnowledgeBaseChangeService
+from app.application.knowledge_base.knowledge_base_operations_service import (
+    KnowledgeBaseOperationsService,
+)
+from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import (
     FileSystemProfileIndexArtifactStore,
 )
-from app.application.knowledge_base_profile_index_builder import (
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
     KnowledgeBaseProfileIndexBuilder,
 )
-from app.application.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
-from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuilder
-from app.application.embedding_snapshot_readiness import (
+from app.application.query_routing.knowledge_base_semantic_selector import (
+    KnowledgeBaseSemanticSelector,
+)
+from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuilder
+from app.application.knowledge_base.embedding_snapshot_readiness import (
     KnowledgeBaseEmbeddingSnapshotReadiness,
 )
-from app.application.knowledge_base_release_builder import KnowledgeBaseReleaseBuilder
-from app.application.knowledge_base_release_service import KnowledgeBaseReleaseService
-from app.application.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
+from app.application.knowledge_base.knowledge_base_release_builder import (
+    KnowledgeBaseReleaseBuilder,
+)
+from app.application.knowledge_base.knowledge_base_release_service import (
+    KnowledgeBaseReleaseService,
+)
+from app.application.knowledge_base.knowledge_base_release_validator import (
+    KnowledgeBaseReleaseValidator,
+)
 from app.infrastructure.persistence.sqlite_knowledge_base_version_store import (
     SqliteKnowledgeBaseVersionStore,
 )
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.eligible_knowledge_base_resolver import EligibleKnowledgeBaseResolver
-from app.application.knowledge_base_snapshot_artifact_resolver import (
+from app.application.query_routing.eligible_knowledge_base_resolver import (
+    EligibleKnowledgeBaseResolver,
+)
+from app.application.knowledge_base.knowledge_base_snapshot_artifact_resolver import (
     DescriptorKnowledgeBaseSnapshotArtifactResolver,
 )
-from app.application.knowledge_base_evidence_membership import (
+from app.application.evidence.knowledge_base_evidence_membership import (
     ExactKnowledgeBaseEvidenceMembershipVerifier,
 )
 from app.infrastructure.persistence.sqlite_authorized_knowledge_base_snapshot_source import (
@@ -651,8 +668,8 @@ def test_release_pipeline_wires_sqlite_store_and_service(tmp_path: Path):
     revision_store = FileStore(tmp_path / "raw")
 
     with (
-        patch("app.application.container.get_settings", return_value=runtime_settings),
-        patch("app.application.container.FileStore", return_value=revision_store),
+        patch("app.application.bootstrap.container.get_settings", return_value=runtime_settings),
+        patch("app.application.bootstrap.container.FileStore", return_value=revision_store),
     ):
         container = Container()
 
@@ -718,7 +735,7 @@ def test_resource_authorization_runtime_wires_v2_provider_only_in_isolated_enfor
     )
     runtime_settings = SimpleNamespace(**settings.model_dump(), flags=flags)
 
-    with patch("app.application.container.get_settings", return_value=runtime_settings):
+    with patch("app.application.bootstrap.container.get_settings", return_value=runtime_settings):
         enforce = Container()
 
     assert enforce.resource_authorization_runtime_mode == "enforce"
@@ -733,7 +750,7 @@ def test_resource_authorization_runtime_wires_v2_provider_only_in_isolated_enfor
         resource_authorization_runtime_mode="shadow",
     )
     rollback_settings = SimpleNamespace(**settings.model_dump(), flags=rollback_flags)
-    with patch("app.application.container.get_settings", return_value=rollback_settings):
+    with patch("app.application.bootstrap.container.get_settings", return_value=rollback_settings):
         shadow = Container()
 
     assert shadow.resource_authorization_runtime_mode == "shadow"
@@ -772,8 +789,8 @@ def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(
     revision_store = FileStore(tmp_path / "raw")
 
     with (
-        patch("app.application.container.get_settings", return_value=runtime_settings),
-        patch("app.application.container.FileStore", return_value=revision_store),
+        patch("app.application.bootstrap.container.get_settings", return_value=runtime_settings),
+        patch("app.application.bootstrap.container.FileStore", return_value=revision_store),
     ):
         container = Container()
 
@@ -849,10 +866,13 @@ def test_semantic_routing_wires_builder_and_reader_without_profile_chat_rerank(
     embedding = _SemanticEmbedding()
 
     with (
-        patch("app.application.container.get_settings", return_value=runtime_settings),
-        patch("app.application.container.FileStore", return_value=FileStore(tmp_path / "raw")),
+        patch("app.application.bootstrap.container.get_settings", return_value=runtime_settings),
         patch(
-            "app.application.container.build_embedding_provider",
+            "app.application.bootstrap.container.FileStore",
+            return_value=FileStore(tmp_path / "raw"),
+        ),
+        patch(
+            "app.application.bootstrap.container.build_embedding_provider",
             return_value=embedding,
         ),
     ):
@@ -878,7 +898,7 @@ def test_snapshot_pinning_off_does_not_construct_snapshot_runtime(tmp_path: Path
         flags=FeatureFlags(_env_file=None),
     )
 
-    with patch("app.application.container.get_settings", return_value=runtime_settings):
+    with patch("app.application.bootstrap.container.get_settings", return_value=runtime_settings):
         container = Container()
 
     assert container.knowledge_base_snapshot_pinning_enabled is False

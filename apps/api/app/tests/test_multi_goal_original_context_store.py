@@ -8,15 +8,15 @@ from datetime import timedelta, timezone
 import pytest
 from sqlalchemy import select
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.authorized_scope_service import (
+from app.application.access.authorized_scope_service import (
     AuthorizedScopeService,
     GoalDocumentAuthorizationDecisionV1,
     GoalDocumentReplyPreflightV1,
 )
-from app.application.route_clarification_service import RouteClarificationService
+from app.application.query_routing.route_clarification_service import RouteClarificationService
 from app.tests.test_multi_goal_route_plan_composition import _service as _route_service
 from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
 from app.domain.query_routing.continuation_context import (
@@ -401,8 +401,10 @@ def test_v4_continuation_grant_binds_new_request_not_original(tmp_path) -> None:
     assert route.request_ref.request_id == current.request_context.request_id
     assert route.continuation_context.original_request_id == original.request_context.request_id
     assert [item.requirement_id for item in route.goals] == ["req:1", "req:2"]
-    from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-    from app.application.multi_goal_execution_context import GoalToolExecutionContext
+    from app.application.query_routing.multi_goal_route_plan_validator import (
+        MultiGoalRoutePlanValidator,
+    )
+    from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
     from app.tests.test_multi_goal_execution_plan_compiler import _compiler
 
     assert (

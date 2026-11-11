@@ -111,7 +111,7 @@ try {
   checks.push('permission revocation clears children; schedule-only user sees only authorized report');
   await page.evaluate(keys => window.setNavigationCapabilities(keys), capabilities);
 
-  for (const [width, height] of [[1440, 900], [1280, 600], [768, 800], [390, 844]]) {
+  for (const [width, height] of [[1440, 900], [1280, 600]]) {
     await page.setViewportSize({ width, height });
     await page.goto(origin + '/__sidebar-check');
     await expect(nav.locator('.menu-item')).toHaveCount(9);

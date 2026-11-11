@@ -8,11 +8,12 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.api.chat import chat
-from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
-from app.application.query_envelope_service import (
+from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
+from app.application.query_routing.query_envelope_service import (
     QueryEnvelopeNetworkContextRequired,
     QueryEnvelopeService,
 )
+from app.core.config import FeatureFlags
 from app.domain.identity.models import UserRole
 from app.domain.network_policy.contracts import ResolvedNetworkContextV1
 from app.domain.query_routing.query_envelope import QueryEnvelopeV3, has_historical_analysis_ref
@@ -176,7 +177,7 @@ def test_mode_requests_fail_before_touching_any_legacy_provider(fields, status, 
                 ChatRequest(message="synthetic", **fields),
                 role="analyst",
                 container=NoProviderAccess(),
-                settings=SimpleNamespace(flags=SimpleNamespace(network_modes_v1=False)),
+                settings=SimpleNamespace(flags=FeatureFlags(_env_file=None)),
                 principal=None,
             )
         )

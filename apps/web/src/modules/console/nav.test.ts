@@ -25,12 +25,23 @@ const managementCapabilities = [
 ] satisfies CapabilityKey[];
 
 describe("类型化导航注册表", () => {
+  it("数据服务沿用平台管理能力，普通运行查看者不可见", () => {
+    const labels = (capabilities: CapabilityKey[]) => primaryNavigationForCapabilities(capabilities)
+      .flatMap(group => group.items).map(item => item.label);
+    expect(labels(["system.runtime.read"])).not.toContain("数据服务");
+    expect(labels(["system.platform.manage"])).toContain("数据服务");
+    const items = primaryNavigationForCapabilities(["system.platform.manage"]).flatMap(group => group.items);
+    expect(items.find(item => item.id === "data-services")?.icon).toBe("data-services");
+    expect(items.find(item => item.id === "data-services")?.icon).not.toBe(items.find(item => item.id === "platform")?.icon);
+  });
+
   it("把运行与质量拆成两个任务分组", () => {
     const groups = consoleNavigationAreas.operations.groups;
     expect(groups.map((group) => group.title)).toEqual(["运行", "质量"]);
     expect(groups.flatMap((group) => group.items).map(({ label, to }) => ({ label, to }))).toEqual([
       { label: "运行总览", to: "/admin/overview" },
       { label: "请求诊断", to: "/admin/traces" },
+      { label: "回答反馈", to: "/admin/answer-feedback" },
       { label: "问题闭环", to: "/admin/bad-cases" },
     ]);
   });
@@ -41,6 +52,7 @@ describe("类型化导航注册表", () => {
         group.items.map((item) => item.label),
       ),
     ).toEqual([
+      "数据服务",
       "数据源",
       "知识库运行健康",
       "数据字典",
@@ -49,12 +61,13 @@ describe("类型化导航注册表", () => {
       "角色管理",
       "权限诊断",
       "权限策略",
+      "企业技能",
       "模型配置",
       "报告导出",
       "定时报告",
       "报告通知",
     ]);
-    expect(allConsoleNavigationItems).toHaveLength(15);
+    expect(allConsoleNavigationItems).toHaveLength(18);
   });
 
   it("按四个任务分组展示导航，管理入口仍按 Capability 显示", () => {
@@ -77,6 +90,7 @@ describe("类型化导航注册表", () => {
       "报告导出",
       "定时报告",
       "报告通知",
+      "数据服务",
       "运行与质量",
       "组织与权限",
       "平台配置",

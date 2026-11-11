@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.application.ingestion_service import IngestionService
-from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.ingestion.ingestion_service import IngestionService
+from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IllegalTransition, IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.base import (
     ParsedDocument,

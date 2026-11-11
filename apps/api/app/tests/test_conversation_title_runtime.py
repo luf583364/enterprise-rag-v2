@@ -11,12 +11,12 @@ from sqlalchemy import select
 from app.api import conversation_title_runtime as api
 from app.api import sessions as sessions_api
 from app.api.auth import require_authenticated_or_api_key
-from app.application.container import get_container
-from app.application.chat_model_sources import NETWORK_MESSAGE_SOURCES_KEY
-from app.application.conversation_title_service import ConversationTitleService
-from app.application.model_request_runtime import ModelRequestRuntime
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.session_message_service import SessionMessageService
+from app.application.bootstrap.container import get_container
+from app.application.model_access.chat_model_sources import NETWORK_MESSAGE_SOURCES_KEY
+from app.application.conversation.conversation_title_service import ConversationTitleService
+from app.application.model_access.model_request_runtime import ModelRequestRuntime
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.config import get_settings
 from app.core.flags import require_flag
 from app.domain.network_policy.contracts import TurnAdmissionV1
@@ -262,6 +262,26 @@ def test_real_title_route_returns_published_title_and_sanitized_denial(title):
         assert response.status_code == 409
         assert response.json() == {"detail": {"code": "network_title_source_unavailable"}}
         assert len(h.title_client.calls) == 1
+        session_id = h.context.conversation_session_id
+        title_before = next(
+            s.title for s in h.messages.list_sessions() if s.session_id == session_id
+        )
+        path = f"/api/sessions/{session_id}/generated-title"
+
+        def generate():
+            return client.post(
+                path,
+                params={"expected_title": title_before},
+                json={"first_message": h.prepared.request.message},
+            )
+
+        assert generate().json()["title"] == "Synthetic title"
+        assert (
+            next(s.title for s in h.messages.list_sessions() if s.session_id == session_id)
+            == "Synthetic title"
+        )
+        h.messages.rename_session(session_id, "人工标题")
+        assert generate().json()["title"] == "人工标题"
 
 
 @pytest.mark.parametrize(

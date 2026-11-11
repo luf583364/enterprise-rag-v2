@@ -9,7 +9,7 @@ from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.application.evidence_citation_catalog_v1 import (
+from app.application.evidence.evidence_citation_catalog_v1 import (
     EvidenceCitationCatalogBuilderV1,
 )
 from app.infrastructure.persistence.db import make_engine, make_session_factory

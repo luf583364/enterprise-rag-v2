@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.report_data_readiness import (
+from app.application.reporting.report_data_readiness import (
     ReportDataBindingV1,
     ReportDataReadinessDecisionV1,
     ReportDataReadinessRequestV1,

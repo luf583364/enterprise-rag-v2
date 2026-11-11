@@ -30,7 +30,7 @@ def test_hmac_token_locked() -> None:
     """Iron law #8 in executable form: keyed, stable, and provably NOT a bare
     hash of the value (fixed-format identifiers must not be brute-forceable
     from the export)."""
-    from app.application.trace_export import hmac_token
+    from app.application.observability.trace_export import hmac_token
 
     token = hmac_token("key-1", "RD0792504250068")
     assert token == hmac_token("key-1", "RD0792504250068")  # stable

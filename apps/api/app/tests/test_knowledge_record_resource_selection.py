@@ -2,7 +2,9 @@
 
 import pytest
 
-from app.application.authorized_resource_routing_service import AuthorizedResourceRoutingError
+from app.application.execution.authorized_resource_routing_service import (
+    AuthorizedResourceRoutingError,
+)
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.domain.query_routing.route_plan import GoalSpec
 from app.domain.query_routing.scope_grant import KNOWLEDGE_RECORD_GOAL_TYPES

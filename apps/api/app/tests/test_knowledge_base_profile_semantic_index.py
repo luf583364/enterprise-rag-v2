@@ -7,16 +7,16 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.application.knowledge_base_profile_index_artifact_store import (
+from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import (
     FileSystemProfileIndexArtifactStore,
 )
-from app.application.knowledge_base_profile_index_builder import (
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
     KnowledgeBaseProfileIndexBuilder,
     OpenedProfileIndexArtifact,
     ProfileIndexBuildRequest,
     ProfileIndexSemanticRecord,
 )
-from app.application.knowledge_base_profile_semantic_index import (
+from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
     FileSystemKnowledgeBaseProfileSemanticIndex,
     ProfileSemanticIndexError,
 )

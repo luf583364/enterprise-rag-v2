@@ -2,11 +2,12 @@ import { AnalyticsApiError, type AnalyticsRequestOptions } from "@/api/analytics
 import { ChatApiError, streamChat } from "@/api/chat";
 import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
 import { SseContractError } from "@/utils/sseParser";
+import type { OfficeSkillSelectionV1, InstructionSkillSelectionV1 } from "@shared/chat";
 import type {
   ChatEvent,
   ChatTurn,
   ClarificationResume,
-  CitationItem,
+  WireCitation,
   ErrorEvent,
   ResourceSelectionTrace,
   TableEvent,
@@ -93,6 +94,7 @@ export async function freezeAnalysisReport(
 }
 
 export interface BusinessTurnRequest {
+  reasoningEffort?: import("@shared/modelAccess").ReasoningEffort | null;
   message: string;
   sessionId: string;
   history: ChatTurn[];
@@ -105,10 +107,14 @@ export interface BusinessTurnRequest {
   attachmentAnalysisRefresh?: boolean;
   clarificationResume?: ClarificationResume;
   requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2;
+  skillSelection?: OfficeSkillSelectionV1;
+  instructionSkillSelection?: InstructionSkillSelectionV1;
   networkBinding?: SessionNetworkBindingV1;
 }
 
 export interface BusinessTurnOptions {
+  observeRunId?: string;
+  onRun?: (runId: string) => void;
   apiKey?: string;
   signal?: AbortSignal;
   onStatus?: (status: BusinessExecutionStatus) => void;
@@ -139,7 +145,7 @@ async function runChatTurn(
   const warnings: WarningEvent[] = [];
   const errors: ErrorEvent[] = [];
   const tables: TableEvent[] = [];
-  let citations: CitationItem[] = [];
+  let citations: WireCitation[] = [];
   let requestId = "";
   let serverLatency = 0;
   options.onStatus?.("querying");
@@ -148,12 +154,15 @@ async function runChatTurn(
     const { status } = await streamChat(
       {
         message: request.message,
+        ...(request.reasoningEffort != null ? { reasoning_effort: request.reasoningEffort } : {}),
         session_id: request.sessionId,
         history: request.history,
         stream: true,
         workspace_mode: "auto",
         execution_progress_version: "execution-task-progress.v2",
         report_delivery_progress_version: "report-delivery-progress.v1",
+        delivery_stream_version: "delivery-stream.v2",
+        verified_section_stream_version: "verified-section-stream.v1",
         client_correlation_id: request.clientCorrelationId,
         expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],
@@ -161,6 +170,8 @@ async function runChatTurn(
         clarification_resume: request.clarificationResume,
         delivery_preference: request.requestedAnalysisOutputRef ? "report" : "answer",
         requested_analysis_output_ref: request.requestedAnalysisOutputRef,
+        ...(request.skillSelection ? { skill_selection: request.skillSelection } : {}),
+        ...(request.instructionSkillSelection ? { instruction_skill_selection: request.instructionSkillSelection } : {}),
         ...(request.networkBinding ? {
           network_contract_version: "network-policy.v1" as const,
           answer_method: request.networkBinding.answer_method,
@@ -170,6 +181,8 @@ async function runChatTurn(
       {
         apiKey: options.apiKey,
         signal: options.signal,
+        observeRunId: options.observeRunId,
+        onRun: options.onRun,
         onEvent: (event) => {
           events.push(event);
           options.onChatEvent?.(event);
@@ -196,9 +209,15 @@ async function runChatTurn(
     // facts and never infers an engine from a separate preflight decision.
     const terminalError = errors.at(-1) ?? null;
     const answerText = answerParts.join("");
-    const answerView = [...events].reverse().find((event) => event.type === "answer_view");
-    const terminalRoute = [...events].reverse().find((event) => event.type === "route");
-    const capability = terminalRoute?.route === "clarify" ? "clarify" : chatCapability(request.message, table, warnings);
+    const latestFirst = [...events].reverse();
+    const answerView = latestFirst.find((event) => event.type === "answer_view");
+    const terminalRoute = latestFirst.find((event) => event.type === "route");
+    const finalProgress = latestFirst.find((event) => event.type === "task_progress")?.progress;
+    const compositeFailed = terminalRoute?.reason === "multi_goal_delivery_v1"
+      && (finalProgress?.status === "failed" || finalProgress?.status === "refused");
+    const hasBusinessRows = citations.some((item) => item.source_type === "db_row");
+    const capability = terminalRoute?.route === "clarify" ? "clarify"
+      : chatCapability(request.message, table, warnings, terminalRoute?.route === "db" || hasBusinessRows);
     const routeRejected = isRouteFailure(terminalRoute);
     const responseStatus = routeRejected && terminalRoute?.terminal_stage === "authorization"
       ? "permission_denied"
@@ -206,9 +225,9 @@ async function runChatTurn(
       ? "failed"
       : routeRejected
         ? "failed"
-        : answerView && ["refused", "failed"].includes(answerView.view_model.status)
+        : compositeFailed || (answerView && ["refused", "failed"].includes(answerView.view_model.status))
           ? "failed"
-          : isRouteCancellation(terminalRoute) ? "success" : chatStatus(capability, table, warnings, answerView?.view_model);
+          : isRouteCancellation(terminalRoute) ? "success" : chatStatus(capability, table, warnings, hasBusinessRows, answerView?.view_model);
     return {
       kind: table ? "lookup" : "text",
       capability,
@@ -261,9 +280,10 @@ function chatCapability(
   message: string,
   table: TableEvent | null,
   warnings: WarningEvent[],
+  hasBusinessRoute: boolean,
 ): BusinessCapability {
   if (table?.source?.source_kind === "analytics") return "descriptive_analytics";
-  if (table || ORDER_ID_RE.test(message)) return "business_lookup";
+  if (table || hasBusinessRoute || ORDER_ID_RE.test(message)) return "business_lookup";
   if (warnings.some((warning) => warning.code.includes("clarif"))) return "clarify";
   if (message.trim().length <= 1) return "clarify";
   return "general_chat";
@@ -273,15 +293,16 @@ function chatStatus(
   capability: BusinessCapability,
   table: TableEvent | null,
   warnings: WarningEvent[],
+  hasBusinessRows: boolean,
   answerView?: AnswerViewModel,
 ): BusinessExecutionStatus {
   const hasAnswerView = Boolean(answerView && ["ready", "partial"].includes(answerView.status));
   const warningStatus = statusFromWarnings(
     warnings.map((warning) => warning.code),
-    Boolean(table) || hasAnswerView,
+    Boolean(table) || hasAnswerView || hasBusinessRows,
   );
   if (warningStatus !== "success") return warningStatus;
-  if (capability === "business_lookup" && !table && !(hasAnswerView &&
+  if (capability === "business_lookup" && !table && !hasBusinessRows && !(hasAnswerView &&
       answerView?.blocks.some((block) => block.kind === "data_table" && block.rows.length > 0))) {
     return "no_data";
   }

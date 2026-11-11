@@ -1,7 +1,7 @@
-from app.application.analysis_state_projector import project_analysis_state
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.analysis.analysis_state_projector import project_analysis_state
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.tests._analysis_v2_fixtures import (
     comparison_input,
     metric_envelope,

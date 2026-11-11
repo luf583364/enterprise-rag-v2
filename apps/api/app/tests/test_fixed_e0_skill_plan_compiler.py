@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from app.application.fixed_e0_skill_plan_compiler import (
+from app.application.execution.fixed_e0_skill_plan_compiler import (
     FixedE0SkillCompileError,
     FixedE0SkillPlanCompiler,
     build_fixed_e0_skill_plan_compiler,
 )
-from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
+from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
 from app.core.config import FeatureFlags
 from app.domain.agent_run.execution_result import RequestRef, RuntimeRef
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
@@ -230,10 +230,10 @@ def test_compile_request_is_immutable_hash_sealed_and_server_scope_bound() -> No
 
 def test_p2_compiler_does_not_import_an_executor_tool_model_or_resolver() -> None:
     source = (
-        Path(__file__).parents[1] / "application" / "fixed_e0_skill_plan_compiler.py"
+        Path(__file__).parents[1] / "application" / "execution" / "fixed_e0_skill_plan_compiler.py"
     ).read_text(encoding="utf-8")
 
-    assert "from app.application.plan_executor import" not in source
+    assert "from app.application.execution.plan_executor import" not in source
     assert "from app.domain.agent_run.plan_executor import" not in source
     assert "from app.application.agent_tool import" not in source
     assert "CurrentOrchestrationRuntime" not in source

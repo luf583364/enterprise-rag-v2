@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.knowledge_base_model_task_scope import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.knowledge_base.knowledge_base_model_task_scope import (
     KnowledgeBaseCandidateDocumentModelScopeFactory,
     KnowledgeBaseDocumentModelTaskV1,
     KnowledgeBaseDocumentSourceBindingV1,

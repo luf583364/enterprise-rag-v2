@@ -74,7 +74,7 @@ const dots = computed(() =>
   min-height: 44px;
   padding: 7px 8px;
   border: 0;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
   border-radius: 5px;
   background: transparent;
   color: var(--console-text-primary);
@@ -109,13 +109,5 @@ const dots = computed(() =>
 .route-list b {
   font-size: 15px;
   font-variant-numeric: tabular-nums;
-}
-@media (max-width: 520px) {
-  .waffle-wrap {
-    grid-template-columns: 1fr;
-  }
-  .waffle {
-    margin: 0 auto;
-  }
 }
 </style>

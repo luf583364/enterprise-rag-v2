@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.agent_run.execution_result import (
     BusinessRecord,
     BusinessRecordsPayload,

@@ -22,8 +22,8 @@ sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 
 def main() -> None:
-    from app.application.chat_service import _project_primary_citation
-    from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+    from app.application.conversation.chat_service import _project_primary_citation
+    from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
     from app.tests.test_p6_report_artifact_http_auth import PASSWORD, http_case
 
     output = (ROOT / "artifacts" / "p6-report-browser" / uuid4().hex[:12]).resolve()

@@ -8,9 +8,12 @@ from typing import Any
 
 import pytest
 
-from app.application import answer_service as answer_service_module
-from app.application.answer_service import AnswerService, AuthorizedResourceRetrievalError
-from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+from app.application.orchestration import answer_service as answer_service_module
+from app.application.orchestration.answer_service import (
+    AnswerService,
+    AuthorizedResourceRetrievalError,
+)
+from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.domain.knowledge_base.errors import (
     KnowledgeBaseRealtimeAccessDenied,
     KnowledgeBaseSnapshotError,
@@ -413,7 +416,7 @@ def test_post_retrieval_access_revalidation_happens_before_fusion_and_generation
         raise AssertionError("RRF must not run after access revocation")
 
     monkeypatch.setattr(
-        "app.application.answer_service.reciprocal_rank_fusion",
+        "app.application.orchestration.answer_service.reciprocal_rank_fusion",
         forbidden_fusion,
     )
     grant, bindings = _guard_context(("kb-a", "kb-b"))

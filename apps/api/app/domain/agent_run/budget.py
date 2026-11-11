@@ -125,10 +125,16 @@ class ExecutionBudgetController:
         budget: AgentExecutionBudget,
         *,
         now_ms: Callable[[], int] | None = None,
+        started_at_ms: int | None = None,
     ) -> None:
         self._budget = budget
         self._now_ms = now_ms or _monotonic_ms
-        self._started_at_ms = self._now_ms()
+        current_ms = self._now_ms()
+        if started_at_ms is not None and (
+            type(started_at_ms) is not int or started_at_ms > current_ms
+        ):
+            raise ValueError("execution start must be an integer no later than now")
+        self._started_at_ms = current_ms if started_at_ms is None else started_at_ms
         self._lock = Lock()
         self._state = "active"
         self._reason_code: str | None = None
@@ -170,6 +176,15 @@ class ExecutionBudgetController:
             if self._state == "active":
                 self._state = "cancelled"
                 self._reason_code = reason_code
+            return self._snapshot_unlocked()
+
+    def limit(self, reason_code: str) -> ExecutionBudgetSnapshot:
+        """Close the existing authority for a surrounding run's bounded limit."""
+        if not reason_code.strip():
+            raise ValueError("limit reason code must not be blank")
+        with self._lock:
+            if self._state == "active":
+                self._limit(reason_code)
             return self._snapshot_unlocked()
 
     def snapshot(self) -> ExecutionBudgetSnapshot:

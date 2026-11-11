@@ -9,8 +9,10 @@ from sqlalchemy.exc import OperationalError
 
 from app.api import network_grants as api
 from app.api.knowledge_bases import get_readable_knowledge_base_service
-from app.application.container import get_container
-from app.application.readable_knowledge_base_service import ReadableKnowledgeBaseService
+from app.application.bootstrap.container import get_container
+from app.application.knowledge_base.readable_knowledge_base_service import (
+    ReadableKnowledgeBaseService,
+)
 from app.core.config import FeatureFlags, get_settings
 from app.infrastructure.persistence.sqlite_chat_attachment_catalog import (
     SqliteChatAttachmentCatalog,

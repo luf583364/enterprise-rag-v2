@@ -7,8 +7,10 @@ import time
 
 import pytest
 
-from app.application.database_query_access import DatabaseQueryAccessDenied
-from app.application.governed_record_lookup_primary import GovernedRecordLookupPrimaryError
+from app.application.access.database_query_access import DatabaseQueryAccessDenied
+from app.application.orchestration.governed_record_lookup_primary import (
+    GovernedRecordLookupPrimaryError,
+)
 from app.tests.test_governed_knowledge_record_composite_primary import _runtime
 from app.tests.test_knowledge_record_node_authorization import composite_fixture
 

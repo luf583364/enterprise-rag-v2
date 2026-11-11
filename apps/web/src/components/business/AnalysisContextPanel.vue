@@ -113,7 +113,7 @@ function listLabel(values: string[]): string {
 }
 
 .context-panel header p {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   letter-spacing: 0.13em;
@@ -132,7 +132,7 @@ function listLabel(values: string[]): string {
 }
 
 .context-panel dl > div {
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
   padding: 11px 0;
 }
 

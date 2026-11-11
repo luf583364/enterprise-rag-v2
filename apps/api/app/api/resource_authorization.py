@@ -8,9 +8,9 @@ from pathlib import Path as FileSystemPath
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 
 from app.api.auth import require_session_capability
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.container import get_container
-from app.application.resource_authorization_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.bootstrap.container import get_container
+from app.application.access.resource_authorization_service import (
     ResourceAuthorizationForbidden,
     ResourceAuthorizationService,
 )

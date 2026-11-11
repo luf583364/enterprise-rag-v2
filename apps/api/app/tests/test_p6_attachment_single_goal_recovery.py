@@ -6,11 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.route_plan_service import RoutePlanService
-from app.application.temporary_attachment_execution_plan_compiler import (
+from app.application.query_routing.route_plan_service import RoutePlanService
+from app.application.execution.temporary_attachment_execution_plan_compiler import (
     AttachmentFullTextExecutionPlanCompiler,
 )
-from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.query_routing.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
 from app.domain.context.temporary_attachment_scope import (
     TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
     TEMPORARY_ATTACHMENT_TARGETED_GOAL,
@@ -31,6 +33,108 @@ from app.tests.test_temporary_attachment_scope_resolver import _entry, _OwnedMan
 
 REF = "att_" + "a" * 32
 QUERY = "分析上传的考勤截图。"
+
+
+def test_selected_attachment_capability_reuses_native_scope_without_second_model_route():
+    routing, model, store, resolver, envelope, packet = _case(
+        response=AssertionError("duplicate routing")
+    )
+    result = routing.route(packet=packet, envelope=envelope, attachment_capability=True)
+    assert result.status == "proceed"
+    assert result.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+    assert not model.calls and store.calls == [(REF, "user-1", "session-1")]
+    routing._authorized_scope_enabled = False
+    assert (
+        routing.route(packet=packet, envelope=envelope, attachment_capability=True).status
+        != "proceed"
+    )
+
+
+def test_attachment_capability_cannot_broaden_to_business_identifiers():
+    routing, model, store, resolver, envelope, packet = _case(query="查询RD123456789012订单")
+    result = routing.route(packet=packet, envelope=envelope, attachment_capability=True)
+    assert result.reason_codes == ("ATTACHMENT_CAPABILITY_SCOPE_INVALID",)
+    assert not model.calls and not store.calls
+
+
+def test_prepared_missing_answer_uses_existing_evidence_goal_and_normal_scope_grant():
+    query = "这份材料能确认2025年实际完成了多少次设备点检吗？请按已有材料核对；如果没有对应实际记录，就明确说明不能确认及缺少什么，不要把其他年份或计划值当成答案，也不要反复查找没有新增信息的内容。"
+    routing, model, store, _, envelope, packet = _case(
+        response=AssertionError("prepared candidate must not rerun understanding"),
+        query=query,
+        targeted=True,
+    )
+    legacy = routing.route(packet=packet, envelope=envelope, attachment_capability=True)
+    assert legacy.goals[0].goal_type == TEMPORARY_ATTACHMENT_TARGETED_GOAL
+    planning = RoutePlanService(
+        goal_routing=routing,
+        validator=RoutePlanValidator(routing._goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+        multi_goal_route_entry_enabled=True,
+        analysis_directive_enabled=True,
+    )
+    planned = planning.plan(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=True,
+        attachment_candidate_verification=True,
+    )
+    assert planned.status == "planned"
+    assert planned.plan.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+    assert planned.plan.goals[0].standalone_query == query
+    assert planned.grant.attachment_refs == (REF,)
+    assert not model.calls and all(call == (REF, "user-1", "session-1") for call in store.calls)
+    routing._authorized_scope_enabled = False
+    assert (
+        routing.route(
+            packet=packet,
+            envelope=envelope,
+            attachment_capability=True,
+            attachment_candidate_verification=True,
+        ).status
+        != "proceed"
+    )
+
+
+@pytest.mark.parametrize("capability,full", [(False, True), (True, False)])
+def test_prepared_candidate_mode_cannot_enable_capability_or_fulltext_flag(capability, full):
+    routing, model, store, _, envelope, packet = _case(full=full, targeted=True)
+    result = routing.route(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=capability,
+        attachment_candidate_verification=True,
+    )
+    assert result.status == "reject"
+    assert result.reason_codes == ("ATTACHMENT_CANDIDATE_VERIFICATION_UNAVAILABLE",)
+    assert not model.calls and not store.calls
+
+
+def test_prepared_candidate_mode_keeps_business_and_mixed_resource_guards():
+    routing, model, store, _, envelope, packet = _case(query="查询RD123456789012订单")
+    assert routing.route(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=True,
+        attachment_candidate_verification=True,
+    ).reason_codes == ("ATTACHMENT_CAPABILITY_SCOPE_INVALID",)
+    routing, model, store, _, envelope, packet = _case()
+    envelope = envelope.model_copy(
+        update={
+            "requested_resources": RequestedResources(
+                selection_mode="scoped", attachment_refs=(REF,), knowledge_base_ids=("kb-foreign",)
+            )
+        }
+    )
+    assert routing.route(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=True,
+        attachment_candidate_verification=True,
+    ).reason_codes == ("ATTACHMENT_CAPABILITY_SCOPE_INVALID",)
+    assert not model.calls and not store.calls
 
 
 class _Model:
@@ -303,11 +407,19 @@ def test_model_rewrite_cannot_replace_the_original_native_execution_query(rewrit
     assert model.calls == [(QUERY, [], True)]
 
 
-def test_lineage_records_original_v2_artifact_once_before_native_authorization():
+@pytest.mark.parametrize("capability,continuation", [(False, False), (False, True), (True, True)])
+def test_lineage_records_original_v2_artifact_once_before_native_authorization(
+    capability, continuation
+):
     routing, model, _, _, envelope, packet = _case()
+    routing.attachment_shipment_continuation_enabled = continuation
     sink = _Sink()
     result = routing.route(
-        packet=packet, envelope=envelope, lineage=TraceLineageRecorder(sink, request_id="req-1")
+        packet=packet,
+        envelope=envelope,
+        lineage=TraceLineageRecorder(sink, request_id="req-1"),
+        attachment_capability=capability,
+        attachment_candidate_verification=capability,
     )
     assert result.status == "proceed"
     assert [span.name for span in sink.spans] == [

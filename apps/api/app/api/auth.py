@@ -10,12 +10,12 @@ from urllib.parse import urlsplit
 
 from fastapi import Depends, Header, HTTPException, Request, status
 
-from app.application.effective_capability_service import (
+from app.application.access.effective_capability_service import (
     AuthorizationContext,
     CapabilityDenied,
     CapabilityNotRegistered,
 )
-from app.application.identity_service import IdentityService
+from app.application.access.identity_service import IdentityService
 from app.core.config import (
     Settings,
     deployment_api_key_configured,
@@ -28,7 +28,7 @@ from app.domain.authorization.capabilities import (
     capabilities_for_roles,
     is_registered_capability,
 )
-from app.application.legacy_authorization_policy_adapter import LEGACY_AUTHORIZATION_POLICY
+from app.application.access.legacy_authorization_policy_adapter import LEGACY_AUTHORIZATION_POLICY
 from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.identity_store import IdentityStore

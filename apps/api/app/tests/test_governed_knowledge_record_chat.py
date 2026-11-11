@@ -5,13 +5,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_resource_routing_service import (
+from app.application.execution.authorized_resource_routing_service import (
     AuthorizedResourceRoutingService,
     ResourceRoutingDecision,
 )
-from app.application.chat_service import run_chat_stream
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.domain.agent_run.resource_selection import (
     ResourceSelectionCandidate,
     ResourceSelectionPlan,
@@ -79,7 +79,8 @@ def _chat(
 ):
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service._sales_logistics_primary_interlock_required", lambda _: False
+        "app.application.conversation.chat_service._sales_logistics_primary_interlock_required",
+        lambda _: False,
     )
     runtime, request, sql, retrieval, completion, audit, state = _runtime(
         failure=failure, revoke=revoke

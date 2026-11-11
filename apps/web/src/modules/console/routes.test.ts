@@ -8,14 +8,15 @@ function child(path: string): RouteRecordRaw | undefined {
 }
 
 describe("运行观测路由", () => {
-  it("注册精简后的三个常驻页面", () => {
+  it("注册运行与质量的常驻页面", () => {
     expect(
-      ["overview", "traces", "bad-cases"].map((path) => child(path)?.meta?.title),
-    ).toEqual(["运行总览", "请求诊断", "问题闭环"]);
+      ["overview", "traces", "answer-feedback", "bad-cases"].map((path) => child(path)?.meta?.title),
+    ).toEqual(["运行总览", "请求诊断", "回答反馈", "问题闭环"]);
   });
 
   it("把真实治理页面放入系统治理二级导航", () => {
     for (const path of [
+      "data-services",
       "datasources",
       "knowledge-bases",
       "query-catalog",
@@ -40,6 +41,8 @@ describe("运行观测路由", () => {
   });
 
   it("把页面所需 Capability 写入路由 meta", () => {
+    expect(child("data-services")?.meta?.requiredAnyCapabilities).toEqual(["system.platform.manage"]);
+    expect(child("data-services")?.component).toBeTypeOf("function");
     expect(child("users")?.meta?.requiredAnyCapabilities).toEqual(["identity.user.read"]);
     expect(child("roles")?.meta?.requiredAnyCapabilities).toEqual(["system.platform.manage"]);
     expect(child("query-catalog")?.meta?.requiredAnyCapabilities).toEqual([

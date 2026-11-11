@@ -29,7 +29,7 @@ class SqliteOutboxStore:
         """Insert an OutboxRow (created_at=now ISO, attempts=0) and COMMIT
         before returning. Returns the row id. kind ∈ {audit, release_op,
         trace_export} — new kinds require a dispatch entry in
-        application/outbox_worker.py (loud KeyError there, not silent drop)."""
+        application/observability/outbox_worker.py (loud KeyError there, not silent drop)."""
         if kind not in _ALLOWED_KINDS:
             raise KeyError(f"unknown outbox kind: {kind}")
         with self._sessions() as session:

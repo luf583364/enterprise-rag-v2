@@ -3,16 +3,16 @@
 import json
 from datetime import timedelta
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
-from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
-from app.application.knowledge_semantic_analysis import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.analysis.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
+from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.delivery.delivery_planner_v1 import DeterministicDeliveryPlannerV1
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.knowledge_inventory import document_inventory_facets
 from app.domain.agent_run.analysis_verification import AnalysisSnapshotBuildResultV2

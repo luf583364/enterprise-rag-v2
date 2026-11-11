@@ -21,6 +21,8 @@ from pydantic import (
     model_serializer,
 )
 from app.domain.agent_run.analytics_explanation import AnalyticsExplanationV1
+from app.domain.agent_run.claims import VerifiedClaimV2
+from app.domain.agent_run.analytics_explanation import analysis_finding_claims
 
 from app.domain.agent_run.analysis_output import (
     AnalysisLimitationV1,
@@ -31,6 +33,7 @@ from app.domain.agent_run.analysis_output import (
     VerifiedDataColumnV1,
 )
 from app.domain.agent_run.analysis_input_v2 import ANALYSIS_INPUT_V2_SCHEMA_VERSION
+from app.domain.agent_run.analysis_input_v3 import ANALYSIS_INPUT_V3_SCHEMA_VERSION
 from app.domain.agent_run.claims_v3 import (
     CalculationLineageV3,
     ComparisonMatrixV3,
@@ -289,6 +292,7 @@ class _AnalysisOutputPayloadV2(ContractModel):
     data_as_of: datetime | None = None
     produced_at: datetime
     explanation: AnalyticsExplanationV1 | None = None
+    findings: tuple[VerifiedClaimV2, ...] = Field(default_factory=tuple, max_length=12)
 
     @model_serializer(mode="wrap")
     def _legacy_hash_shape(self, handler):
@@ -296,6 +300,8 @@ class _AnalysisOutputPayloadV2(ContractModel):
         # Old stored V2 artifacts must retain their original bytes and hashes.
         if self.explanation is None:
             payload.pop("explanation", None)
+        if not self.findings:
+            payload.pop("findings", None)
         return payload
 
     @field_validator("data_as_of", "produced_at")
@@ -307,6 +313,22 @@ class _AnalysisOutputPayloadV2(ContractModel):
 
     @model_validator(mode="after")
     def _v1_outcome_semantics_and_v2_refs_are_closed(self) -> "_AnalysisOutputPayloadV2":
+        if self.findings:
+            if self.verified_snapshot is None or self.findings != analysis_finding_claims(
+                self.verified_snapshot, self.explanation
+            ):
+                raise ValueError("Analysis findings must exactly match verified calculations")
+            view_calculations = {
+                cell.calculation_id
+                for view in self.verified_data_views
+                for row in view.rows
+                for cell in row.cells
+            }
+            if any(
+                item.calculation_ref is not None and item.calculation_ref not in view_calculations
+                for item in self.findings
+            ):
+                raise ValueError("Analysis finding requires a verified DataView")
         if self.explanation is not None:
             if self.verified_snapshot is None:
                 raise ValueError("explanation requires a verified snapshot")
@@ -350,9 +372,11 @@ class _AnalysisOutputPayloadV2(ContractModel):
             if (
                 self.analysis_input_ref is None
                 or self.analysis_input_ref.artifact_schema_version
-                != ANALYSIS_INPUT_V2_SCHEMA_VERSION
+                not in {ANALYSIS_INPUT_V2_SCHEMA_VERSION, ANALYSIS_INPUT_V3_SCHEMA_VERSION}
+                or self.analysis_input_ref.artifact_schema_version
+                != self.verified_snapshot.analysis_input.schema_version
             ):
-                raise ValueError("Analysis output requires analysis-input.v2")
+                raise ValueError("Analysis output requires its verified V2 or V3 Analysis Input")
             closure_pairs = (
                 (self.request_ref, self.verified_snapshot.request_ref, "request"),
                 (self.plan_ref, self.verified_snapshot.plan_ref, "plan"),
@@ -549,6 +573,23 @@ def _cell_value_is_verified(
 ) -> bool:
     if cell.calculation_id is not None:
         calculation = calculations.get(cell.calculation_id)
+        if calculation is not None and view.title_key.startswith("analysis.summary."):
+            observations = tuple(
+                evidence_items[key].candidate.content.observation
+                for key in calculation.input_evidence_ids
+            )
+            metric_versions = {
+                (item.metric_id, item.metric_definition_version) for item in observations
+            }
+            if (
+                metric_versions != {(cell.metric_id, cell.metric_definition_version)}
+                or column.semantic_field_id != cell.metric_id
+                or column.unit != calculation.unit
+                or column.column_id != calculation.formula_id
+                or cell.period_start != min(item.period_start for item in observations)
+                or cell.period_end != max(item.period_end for item in observations)
+            ):
+                return False
         return bool(
             calculation is not None
             and cell.calculation_id in view.source_calculation_ids

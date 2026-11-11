@@ -1,10 +1,15 @@
 // SSE event contract — FROZEN 2026-06-26. Canonical source; keep in lockstep
 // with apps/api/app/schemas/events.py (iron law #10: no silent contract change).
 // Event name decided: `answer_delta` (not `delta`).
-// Temporary-attachment Citations live only in AnswerViewModelV1.citations.
-// Legacy CitationsEvent also supports governed public-web links.
+// Canonical CitationItemV2/EvidenceSafeCitationV2 objects survive views, sections and CitationsEvent.
+// Legacy CitationsEvent objects remain readable without remapping canonical IDs.
 // AnswerViewModelV2 may carry one ReportSnapshotV4-bound inline KPI summary.
 import type { AnswerViewModel } from "./answer-view-model";
+import type { CitationItemV2, EvidenceSafeCitationV2, KeyFindingItemV1 } from "./answer-view-model";
+import type { DeliveryChunkEvent } from "./delivery-stream";
+import type { AgentFilesEvent, OfficeSkillRunEventV1 } from "./chat";
+export type { AgentFilesEvent, OfficeSkillRunEventV1 } from "./chat";
+export type { DeliveryChunkEvent } from "./delivery-stream";
 
 export type EventType =
   | "start"
@@ -15,8 +20,12 @@ export type EventType =
   | "table"
   | "citations"
   | "answer_view"
+  | "delivery_chunk"
+  | "verified_section"
   | "report_summary"
   | "task_progress"
+  | "office_skill_run"
+  | "agent_files"
   | "warning"
   | "error"
   | "done";
@@ -38,6 +47,7 @@ export type RouteTerminalStage =
   | "delivery";
 
 export interface CitationItem {
+  shipment_number?: string | null;
   citation_id: string;
   source_type: "table_fact" | "chunk" | "db_row" | "public_web";
   file_id?: string | null;
@@ -48,6 +58,9 @@ export interface CitationItem {
   source_span?: string | null;
   preview_text?: string | null;
 }
+
+// Transport the Evidence-owned analytics object without creating a second citation identity.
+export type WireCitation = CitationItem | CitationItemV2 | EvidenceSafeCitationV2;
 
 export interface StartEvent {
   type: "start";
@@ -144,7 +157,7 @@ export interface TableSourceMeta {
 }
 export interface CitationsEvent {
   type: "citations";
-  items: CitationItem[];
+  items: WireCitation[];
 }
 export interface AnswerViewEvent {
   type: "answer_view";
@@ -163,12 +176,45 @@ export interface ExecutionTaskProgressV2 {
   plan_revision: number;
   phase: "planning" | "execution" | "evidence" | "analysis" | "delivery";
   status: "running" | "completed" | "limited" | "refused" | "failed" | "cancelled";
+  started_at?: string | null;
+  elapsed_ms?: number | null;
+  operations?: ExecutionOperationProgressV2[];
+  omitted_operation_count?: number;
   nodes: {
     node_id: string;
     ordinal: number;
     status: "pending" | "running" | "completed" | "failed" | "cancelled" | "blocked";
   }[];
 }
+export interface ExecutionOperationProgressV2 {
+  operation_id: string;
+  ordinal: number;
+  kind: "read" | "query" | "analyze" | "verify" | "write";
+  status: "pending" | "running" | "completed" | "failed" | "cancelled" | "blocked";
+  label: string;
+  detail?: string | null;
+  source_ref?: string | null;
+  source_name?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  elapsed_ms?: number | null;
+  reason_code?: string | null;
+}
+export interface VerifiedSectionEvent {
+  type: "verified_section";
+  schema_version: "verified-section-stream.v1";
+  request_id: string;
+  trace_id: string;
+  sequence: number;
+  section: {
+    schema_version: "verified-section-view.v1";
+    section_id: string;
+    analysis_input_ref: { artifact_id: string; revision: number; artifact_hash: string };
+    finding: KeyFindingItemV1;
+    citations: CitationItemV2[];
+  };
+}
+
 export interface TaskProgressEvent {
   type: "task_progress";
   progress: ExecutionTaskProgressV2;
@@ -185,6 +231,7 @@ export interface ErrorEvent {
 }
 export interface DoneEvent {
   type: "done";
+  message_id?: string | null;
   request_id: string;
   latency_ms: number;
 }
@@ -198,8 +245,12 @@ export type ChatEvent =
   | TableEvent
   | CitationsEvent
   | AnswerViewEvent
+  | DeliveryChunkEvent
+  | VerifiedSectionEvent
   | ReportSummaryEvent
   | TaskProgressEvent
+  | OfficeSkillRunEventV1
+  | AgentFilesEvent
   | WarningEvent
   | ErrorEvent
   | DoneEvent;

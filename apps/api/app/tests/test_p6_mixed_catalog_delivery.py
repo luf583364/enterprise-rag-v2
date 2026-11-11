@@ -5,12 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.knowledge_semantic_analysis import (
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.execution_result import Freshness
 from app.domain.evidence.goal_admission_context import GoalDocumentAdmissionContextV1
@@ -31,7 +31,7 @@ from app.tests.test_multi_goal_runtime_handoff import (
 def test_catalog_and_verified_fact_share_delivery_without_borrowing_citations(
     tmp_path, monkeypatch, known
 ):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
 
     _enable_shared_context(monkeypatch)
     registry = GoalRegistry(

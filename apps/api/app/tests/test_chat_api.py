@@ -8,9 +8,9 @@ from openpyxl import Workbook
 
 from app.api.auth import resolve_role
 from app.api.chat import resolve_chat_memory_principal
-from app.application.db_service import DbService
-from app.application.container import Container, get_container
-from app.application.document_rag_primary_runtime import DocumentRagPrimaryError
+from app.application.data_services.db_service import DbService
+from app.application.bootstrap.container import Container, get_container
+from app.application.orchestration.document_rag_primary_runtime import DocumentRagPrimaryError
 from app.api.citations import citation_items_from_evidence
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
 from app.core.config import Settings, get_settings
@@ -36,6 +36,7 @@ _CITATION_KEYS = {
     "score",
     "source_span",
     "preview_text",
+    "shipment_number",
 }
 
 

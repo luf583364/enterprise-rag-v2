@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from app.application.model_access_runtime import ModelAccessRuntime
+from app.application.model_access.model_access_runtime import ModelAccessRuntime
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.infrastructure.embedding.model_access_provider import PublishedEmbeddingProvider

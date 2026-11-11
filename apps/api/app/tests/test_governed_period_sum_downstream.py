@@ -5,8 +5,8 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from app.application.governed_sales_analysis import with_period_sum_calculation
-from app.application.governed_sales_delivery import project_governed_answer_blocks_v2
+from app.application.analysis.governed_sales_analysis import with_period_sum_calculation
+from app.application.delivery.governed_sales_delivery import project_governed_answer_blocks_v2
 from app.domain.agent_run.analysis_output import AnalysisLimitationV1
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.answer_view_model_v2 import (

@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import func, select, text
 
-from app.application.knowledge_base_retention_service import (
+from app.application.knowledge_base.knowledge_base_retention_service import (
     DEFAULT_REQUEST_RETENTION_WINDOW,
     KNOWLEDGE_BASE_RETENTION_PERIOD,
     KnowledgeBaseGcCollectionReceiptV1,

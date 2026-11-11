@@ -10,28 +10,28 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.database_query_access import DatabaseQueryAccessFactory
-from app.application.database_source_catalog import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.access.database_query_access import DatabaseQueryAccessFactory
+from app.application.data_services.database_source_catalog import (
     database_query_source_bindings,
     with_database_query_sources,
 )
-from app.application.db_service import DbService
-from app.application.effective_capability_service import EffectiveCapabilityService
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.goal_routing_service import GoalRoutingService
-from app.application.governed_record_lookup_primary import (
+from app.application.data_services.db_service import DbService
+from app.application.access.effective_capability_service import EffectiveCapabilityService
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.goal_routing_service import GoalRoutingService
+from app.application.orchestration.governed_record_lookup_primary import (
     GovernedRecordLookupPrimary,
     GovernedRecordLookupPrimaryError,
 )
-from app.application.knowledge_scope_registry_provider import (
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
     V2GrantBackedKnowledgeScopeRegistryProvider,
 )
-from app.application.query_envelope_service import QueryEnvelopeService
-from app.application.resource_authorization_runtime_service import (
+from app.application.query_routing.query_envelope_service import QueryEnvelopeService
+from app.application.access.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
 )
-from app.application.route_plan_service import RoutePlanService
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.app_config import DatabaseSlotConfig, QueryCatalogItemConfig
 from app.domain.agent_run.understanding import SemanticUnderstanding
 from app.domain.db.catalog import build_query_catalog

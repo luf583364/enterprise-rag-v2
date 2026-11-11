@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
+from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.schemas.chat import ChatRequest
 from app.schemas.chat_ingress import RequestedResourcesInput

@@ -2,6 +2,7 @@
 
 import base64
 import io
+import json
 from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -16,16 +17,17 @@ from sqlalchemy.exc import OperationalError
 
 from app.api import model_access as api
 from app.api.auth import get_identity_service, require_authenticated
-from app.application.effective_capability_service import (
+from app.application.access.effective_capability_service import (
     AuthorizationContext,
     EffectiveCapabilityService,
 )
-from app.application.model_access_service import (
+from app.application.model_access.model_access_service import (
     FrozenEmbeddingSnapshotResolver,
     ModelAccessService,
 )
 from app.core.config import FeatureFlags, get_settings
 from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
+from app.domain.model_access.contracts import CatalogEntryV1
 from app.domain.model_access.embedding_snapshots import (
     EmbeddingSnapshotActivationTargetV1,
     EmbeddingSnapshotReadinessError,
@@ -75,7 +77,17 @@ class SyntheticProbe:
 
     def discover(self, connection, policy, secret, authorize):
         self._call("discover", secret, authorize)
-        return ["synthetic-model", "synthetic-model-2"]
+        return [
+            CatalogEntryV1(
+                provider_key=connection["provider_key"],
+                model_id=name,
+                display_name=name,
+                source="discovered",
+                account_listed=True,
+                needs_review=False,
+            )
+            for name in ["synthetic-model", "synthetic-model-2"]
+        ]
 
 
 @pytest.fixture
@@ -250,6 +262,28 @@ def _save(h):
     return _ok(h.client.put(PREFIX + "/draft", json=_new_draft()))
 
 
+def test_reasoning_default_is_saved_versioned_and_rejects_unsupported_level(harness):
+    h = harness
+    payload = _new_draft()
+    connection = payload["connections"][0]
+    connection["input"].update(provider_key="glm", adapter_id="glm")
+    connection["models"][0].update(model_id="glm-5.3", reasoning_effort="high")
+    saved = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    assert saved["models"][0]["reasoning_effort"] == "high"
+    retained = _write_back(saved, bind=False)
+    retained["connections"][0]["input"] = connection["input"]
+    retained["connections"][0]["models"][0]["reasoning_effort"] = "max"
+    updated = _ok(h.client.put(PREFIX + "/draft", json=retained))
+    assert updated["models"][0]["revision"] == saved["models"][0]["revision"] + 1
+    assert updated["models"][0]["reasoning_effort"] == "max"
+    retained["expected_revision"] = updated["revision"]
+    retained["connections"][0]["models"][0]["reasoning_effort"] = "none"
+    rejected = h.client.put(PREFIX + "/draft", json=retained)
+    assert rejected.status_code == 422
+    assert "MODEL_REASONING_UNSUPPORTED" in rejected.text
+    assert _ok(h.client.get(PREFIX + "/draft"))["models"][0]["reasoning_effort"] == "max"
+
+
 def _saved_test(draft):
     connection = draft["connections"][0]
     return {
@@ -284,6 +318,156 @@ def _publish(h, draft, activation=0):
             "expected_activation_revision": activation,
             "change_reason": "Synthetic acceptance",
         },
+    )
+
+
+def test_published_flash_attachment_reasoning_preserves_basic_probe_and_draft_isolation(
+    harness, record_property
+):
+    from app.application.model_access.model_access_runtime import ModelAccessRuntime
+    from app.domain.agent_run.attachment_semantic_analysis_ports import (
+        AttachmentSemanticCompletionRequest,
+    )
+    from app.infrastructure.llm.model_access_generator import PublishedModelGenerator
+    from app.infrastructure.llm.model_access_probe import ModelAccessProbe
+
+    h = harness
+    h.service.required_purposes = ("attachment_analysis",)
+    destination = DestinationPolicy(
+        destination_id="approved-model",
+        destination_revision=1,
+        display_name="Synthetic DeepSeek",
+        network_mode="connected",
+        base_url="https://api.deepseek.com",
+    )
+    h.service.destinations["approved-model"] = destination
+    payload = _new_draft()
+    connection_input = payload["connections"][0]["input"]
+    connection_input.update(provider_key="deepseek", base_url=destination.base_url)
+    model_input = payload["connections"][0]["models"][0]
+    model_input.update(model_id="deepseek-flash", display_name="DeepSeek Flash")
+    model_input["capabilities"]["structured_output"] = True
+    initial = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    assert initial["models"][0].get("reasoning_effort") is None
+
+    def edit(draft, effort):
+        body = _write_back(draft)
+        body["connections"][0]["input"] = connection_input
+        body["connections"][0]["models"][0]["reasoning_effort"] = effort
+        body["purpose_bindings"][0]["purpose_id"] = "attachment_analysis"
+        return _ok(h.client.put(PREFIX + "/draft", json=body))
+
+    saved = edit(initial, "high")
+    assert saved["revision"] == initial["revision"] + 1
+    assert saved["models"][0]["revision"] == initial["models"][0]["revision"] + 1
+    assert _ok(h.client.get(PREFIX + "/draft"))["models"][0]["reasoning_effort"] == "high"
+
+    class Transport:
+        def __init__(self):
+            self.content = '{"ok":"true"}'
+            self.calls = []
+
+        def request_json(
+            self, policy, url, *, authorize, headers, payload, timeout=None, max_bytes=None
+        ):
+            authorize()
+            assert policy == destination and url == destination.base_url + "/chat/completions"
+            assert headers == {"Authorization": f"Bearer {SECRET}"}
+            self.calls.append((payload, timeout))
+            return {"choices": [{"finish_reason": "stop", "message": {"content": self.content}}]}
+
+    transport = Transport()
+    h.service.probe = ModelAccessProbe(transport)
+    probe_request = _saved_test(saved) | {
+        "model_id": "deepseek-flash",
+        "purpose_id": "attachment_analysis",
+    }
+    assert (
+        _ok(h.client.post(PREFIX + "/connection-tests", json=probe_request))["status"] == "failed"
+    )
+    transport.content = '{"ok":true}'
+    assert (
+        _ok(h.client.post(PREFIX + "/connection-tests", json=probe_request))["status"] == "passed"
+    )
+    for probe_payload, _ in transport.calls:
+        assert probe_payload["messages"] == [
+            {"role": "user", "content": 'Return JSON {"ok":true}.'}
+        ]
+        assert probe_payload["response_format"] == {"type": "json_object"}
+        assert probe_payload["thinking"] == {"type": "disabled"}
+        assert probe_payload["max_tokens"] == 64 and "reasoning_effort" not in probe_payload
+    assert len(transport.calls) == 2
+    validation = _ok(
+        h.client.post(
+            PREFIX + "/draft/validate", json={**SCHEMA, "expected_revision": saved["revision"]}
+        )
+    )
+    assert validation["status"] == "ready" and not validation["issues"]
+    published = _ok(_publish(h, saved))
+    assert published["release"]["models"][0]["reasoning_effort"] == "high"
+
+    runtime = ModelAccessRuntime(h.store, h.scope, (destination,))
+    prompt = "Verify the same source and return JSON."
+    authorized = []
+
+    def verify(operation):
+        snapshot = runtime.freeze()
+        assert snapshot.release.release_id == published["state"]["active_release_id"]
+        connection, model, binding = snapshot.model_binding("attachment_analysis", "cloud")
+        assert model.reasoning_effort == "high" and binding.model_revision == model.revision
+        generator = PublishedModelGenerator(
+            connection,
+            model,
+            binding,
+            runtime.destination(connection),
+            secret=lambda: runtime.secret(snapshot, connection),
+            authorize=authorized.append,
+            client=transport,
+        )
+        request = AttachmentSemanticCompletionRequest(
+            operation=operation,
+            prompt=prompt,
+            max_output_tokens=97,
+            timeout_ms=2000,
+        )
+        assert generator.complete(request) == '{"ok":true}'
+        actual, timeout = transport.calls[-1]
+        assert actual["model"] == "deepseek-flash"
+        assert actual["messages"] == [{"role": "user", "content": prompt}]
+        assert actual["response_format"] == {"type": "json_object"}
+        assert actual["thinking"] == {"type": "enabled"} and actual["reasoning_effort"] == "high"
+        assert "temperature" not in actual
+        assert actual["max_tokens"] == 97 and 0 < timeout <= 2
+
+    verify("verification_reduce")
+    unpublished = edit(saved, "max")
+    assert unpublished["models"][0]["reasoning_effort"] == "max"
+    assert unpublished["models"][0]["revision"] == saved["models"][0]["revision"] + 1
+    assert _ok(h.client.get(PREFIX + "/state")) == published["state"]
+    verify("verification_repair")
+    assert len(transport.calls) == 4 and authorized and set(authorized) == {prompt}
+    record_property(
+        "scope",
+        "Real configuration API and publication in temporary SQLite; fake provider transport",
+    )
+    record_property(
+        "request_payloads",
+        json.dumps(
+            [
+                {"phase": phase, "payload": request_payload, "timeout_seconds": timeout}
+                for phase, (request_payload, timeout) in zip(
+                    (
+                        "strict_probe_rejected",
+                        "basic_probe_passed",
+                        "verification_reduce",
+                        "verification_repair",
+                    ),
+                    transport.calls,
+                    strict=True,
+                )
+            ],
+            ensure_ascii=False,
+        ),
     )
 
 
@@ -555,6 +739,59 @@ def test_compatible_directory_preserves_destination_and_adapter_validation(harne
     assert len(h.probe.calls) == 1
 
 
+def test_kimi_account_catalog_uses_approved_v1_endpoint_without_saving_or_publishing(harness):
+    from app.infrastructure.llm.model_access_probe import ModelAccessProbe
+
+    h = harness
+    h.service.destinations["moonshot-cn-official"] = DestinationPolicy(
+        destination_id="moonshot-cn-official",
+        destination_revision=1,
+        display_name="Kimi 中国站官方 API",
+        network_mode="connected",
+        base_url="https://api.moonshot.cn/v1",
+    )
+    calls = []
+
+    class Transport:
+        def request_json(self, policy, url, *, authorize, method, headers):
+            authorize()
+            policy.check_url(url)
+            assert url == "https://api.moonshot.cn/v1/models" and method == "GET"
+            assert headers == {"Authorization": f"Bearer {SECRET}"}
+            calls.append(url)
+            return {"data": [{"id": "synthetic-kimi", "object": "model", "owned_by": "moonshot"}]}
+
+    h.service.probe = ModelAccessProbe(Transport())
+    request = {
+        **SCHEMA,
+        "connection_input": {
+            **_input(),
+            "provider_key": "moonshot",
+            "destination_id": "moonshot-cn-official",
+            "base_url": "https://api.moonshot.cn/v1",
+        },
+        "credential": {"action": "replace", "value": SECRET},
+    }
+    denied = deepcopy(request)
+    denied["connection_input"]["base_url"] = "https://api.moonshot.cn.example.test/v1"
+    assert h.client.post(PREFIX + "/catalog/refresh", json=denied).status_code == 403
+    denied = deepcopy(request)
+    denied["connection_input"]["destination_revision"] = 2
+    assert h.client.post(PREFIX + "/catalog/refresh", json=denied).status_code == 403
+    assert calls == []
+    result = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    assert result["refresh_state"] == "fresh"
+    assert [
+        (entry["provider_key"], entry["model_id"])
+        for entry in result["entries"]
+        if entry["account_listed"]
+    ] == [("moonshot", "synthetic-kimi")]
+    assert result["entries"][0]["metadata"] is None
+    assert calls == ["https://api.moonshot.cn/v1/models"]
+    assert h.store.get_draft(h.scope) is None
+    assert _ok(h.client.get(PREFIX + "/state"))["active_release_id"] is None
+
+
 def test_unknown_destination_permissions_and_revocation_make_zero_provider_calls(harness):
     h = harness
     bad = _new_draft()
@@ -602,6 +839,73 @@ def test_catalog_refresh_failure_preserves_last_success_and_does_not_publish(har
         )
     )
     assert fetched == stale
+    assert _ok(h.client.get(PREFIX + "/draft")) == draft
+    assert _ok(h.client.get(PREFIX + "/state"))["active_release_id"] is None
+
+
+def test_catalog_refresh_updates_same_id_name_through_real_probe_without_changing_draft(harness):
+    from app.infrastructure.llm.model_access_probe import ModelAccessProbe
+
+    h = harness
+    h.service.destinations["approved-model"] = DestinationPolicy(
+        destination_id="approved-model",
+        destination_revision=1,
+        display_name="Synthetic DeepSeek",
+        network_mode="connected",
+        base_url="https://api.deepseek.com",
+    )
+    payload = _new_draft()
+    payload["connections"][0]["input"].update(
+        provider_key="deepseek", base_url="https://api.deepseek.com"
+    )
+    draft = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    request = _saved_test(draft)
+    request.pop("model_id")
+    request.pop("purpose_id")
+
+    class Transport:
+        label = "DeepSeek-V4.1-Flash-1017"
+        calls = 0
+
+        def request_json(self, policy, url, *, authorize, method, headers):
+            authorize()
+            assert url == policy.base_url + "/models" and method == "GET"
+            assert headers == {"Authorization": f"Bearer {SECRET}"}
+            self.calls += 1
+            return {"data": [{"id": "deepseek-flash", "name": self.label}]}
+
+    transport = Transport()
+    h.service.probe = ModelAccessProbe(transport)
+    first = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    transport.label = "DeepSeek-V4.1-Flash-1103"
+    refreshed = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    assert sum(entry["model_id"] == "deepseek-flash" for entry in refreshed["entries"]) == 1
+    assert refreshed["entries"][0]["metadata"]["context_tokens"] == 1048576
+    assert refreshed["entries"][0]["model_kind"] == "chat"
+    assert "quick_start/pricing" in refreshed["entries"][0]["metadata_source_ref"]
+    assert first["entries"][0]["display_name"] == "DeepSeek-V4.1-Flash-1017"
+    assert refreshed["entries"][0]["display_name"] == "DeepSeek-V4.1-Flash-1103"
+    assert (
+        refreshed["entries"][0]["model_id"] == first["entries"][0]["model_id"] == "deepseek-flash"
+    )
+    assert refreshed["catalog_version"] != first["catalog_version"]
+    assert (
+        _ok(
+            h.client.get(
+                PREFIX + "/catalog",
+                params={
+                    "provider_key": "deepseek",
+                    "connection_id": draft["connections"][0]["connection_id"],
+                },
+            )
+        )
+        == refreshed
+    )
+    transport.label = "invalid\nname"
+    stale = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    assert stale["refresh_state"] == "stale" and stale["entries"] == refreshed["entries"]
+    assert stale["error_code"] == "MODEL_PROVIDER_REJECTED"
+    assert transport.calls == 3
     assert _ok(h.client.get(PREFIX + "/draft")) == draft
     assert _ok(h.client.get(PREFIX + "/state"))["active_release_id"] is None
 
@@ -905,6 +1209,45 @@ def test_unsaved_account_catalog_is_ephemeral_and_does_not_leak_to_another_admin
     )
     assert failed["refresh_state"] == "failed"
     assert failed["entries"] == initial["entries"]
+
+
+def test_deepseek_registration_allows_ephemeral_discovery_without_publishing(harness):
+    h = harness
+    policy = DestinationPolicy(
+        destination_id="deepseek-official",
+        destination_revision=1,
+        display_name="DeepSeek official API",
+        network_mode="connected",
+        base_url="https://api.deepseek.com",
+    )
+    request = {
+        **SCHEMA,
+        "connection_input": _input()
+        | {
+            "provider_key": "deepseek",
+            "destination_id": policy.destination_id,
+            "base_url": policy.base_url,
+        },
+        "credential": {"action": "replace", "value": SECRET},
+    }
+    denied = h.client.post(PREFIX + "/catalog/refresh", json=request)
+    assert denied.status_code == 403
+    assert not h.probe.calls
+    h.service.destinations[policy.destination_id] = policy
+    listed = _ok(h.client.get(PREFIX + "/destinations"))
+    assert any(item["destination_id"] == policy.destination_id for item in listed)
+    assert all("allowed_ip_ranges" not in item for item in listed)
+    result = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    assert result["refresh_state"] == "fresh"
+    assert any(item["model_id"] == "synthetic-model" for item in result["entries"])
+    assert len(h.probe.calls) == 1
+    assert h.store.get_draft(h.scope) is None
+    assert h.store.get_state(h.scope)["active_release_id"] is None
+    for change in ({"destination_revision": 2}, {"base_url": "https://api.deepseek.com.evil.test"}):
+        changed = deepcopy(request)
+        changed["connection_input"].update(change)
+        assert h.client.post(PREFIX + "/catalog/refresh", json=changed).status_code == 403
+        assert len(h.probe.calls) == 1
 
 
 def test_disabled_bound_search_prevents_release_even_with_valid_cloud_model(harness):

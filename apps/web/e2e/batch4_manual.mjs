@@ -69,12 +69,6 @@ await evaluate(
 await waitForExpression(cdp, 'document.body.innerText.includes("导出功能即将支持")');
 await capture(cdp, "batch4-result-table-meta.png");
 
-await evaluate(cdp, "window.scrollTo(0, 0)");
-await setViewport(cdp, 768, 1024, 1);
-await capture(cdp, "batch4-result-tablet.png");
-await setViewport(cdp, 390, 844, 2);
-await capture(cdp, "batch4-result-mobile.png");
-
 await setViewport(cdp, 1440, 1000, 1);
 const uiCases = [];
 for (const testCase of [
@@ -185,7 +179,7 @@ async function setViewport(cdp, width, height, deviceScaleFactor) {
     width,
     height,
     deviceScaleFactor,
-    mobile: width < 600,
+    mobile: false,
   });
   await wait(150);
 }

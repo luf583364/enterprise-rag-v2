@@ -5,10 +5,10 @@ import io
 
 from openpyxl import load_workbook
 
-from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
-from app.application.report_delivery_export_v1 import ReportDeliveryExportServiceV1
-from app.application.report_delivery_snapshot_v1 import ReportDeliverySnapshotProjectorV1
-from app.application.report_render_service import ReportRenderService
+from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
+from app.application.delivery.report_delivery_export_v1 import ReportDeliveryExportServiceV1
+from app.application.delivery.report_delivery_snapshot_v1 import ReportDeliverySnapshotProjectorV1
+from app.application.reporting.report_render_service import ReportRenderService
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.tests.test_delivery_planner_v1 import _delivery_case
 

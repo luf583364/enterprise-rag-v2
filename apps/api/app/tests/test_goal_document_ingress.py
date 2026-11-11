@@ -4,13 +4,16 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler, EvidenceIngressError
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.goal_continuation_service import goal_semantics_hash, restore_completed_goals
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.evidence.evidence_assembler import EvidenceAssembler, EvidenceIngressError
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.conversation.goal_continuation_service import (
+    goal_semantics_hash,
+    restore_completed_goals,
+)
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_result import DocumentExcerpt, DocumentExcerptsPayload
 from app.domain.agent_run.goal_execution_result import (
     GoalExecutionBatchV1,

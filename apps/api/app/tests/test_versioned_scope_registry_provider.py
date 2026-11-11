@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from app.application.goal_routing_service import GoalRoutingService
-from app.application.knowledge_scope_registry_provider import (
+from app.application.query_routing.goal_routing_service import GoalRoutingService
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
     ActiveKnowledgeScopeRegistryProvider,
     StaticScopeRegistryProvider,
 )
-from app.application.runtime_snapshot_provider import RuntimeSnapshotProvider
-from app.application.versioned_scope_registry_provider import (
+from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotProvider
+from app.application.query_routing.versioned_scope_registry_provider import (
     VersionedEntityScopeRegistryProvider,
     VersionedScopeRegistryUnavailable,
 )

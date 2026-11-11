@@ -5,6 +5,12 @@
 Accepted for local validation on 2026-07-21. Customer production activation
 requires owner-approved sales date, amount, status and row-policy bindings.
 
+2026-10-26 amendment: ordinary natural-language QueryEnvelope requests use
+[the owner-approved trusted request-time reference](2026-10-26-business-relative-time-reference-proposed.md).
+This replaces the source-cutoff clock rule below for user calendar intent.
+Data coverage, explicit ranges, fixed snapshots and the existing feature flag
+remain unchanged; this amendment does not authorize new metrics or data access.
+
 ## Context
 
 Business users naturally write ranges such as `2020年3月5号-3月10号的销售数据`.

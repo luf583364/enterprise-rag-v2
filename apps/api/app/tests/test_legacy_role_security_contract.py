@@ -7,8 +7,8 @@ import re
 
 
 _SECURITY_MODULES = (
-    "app/application/department_membership_service.py",
-    "app/application/knowledge_base_access_admin_service.py",
+    "app/application/access/department_membership_service.py",
+    "app/application/access/knowledge_base_access_admin_service.py",
     "app/api/operations.py",
     "app/infrastructure/persistence/sqlite_knowledge_scope_authorization_reader.py",
 )

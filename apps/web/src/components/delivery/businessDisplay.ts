@@ -1,7 +1,12 @@
+import { compactDecimal } from "./decimalDisplay";
+
 const businessLabels: Record<string, string> = {
   "delivery.limitations": "数据范围与限制",
   "delivery.citations": "数据来源",
   "delivery.period_sum_metrics": "期间指标",
+  "delivery.metrics.primary": "核心指标概览",
+  "delivery.metrics.supplementary": "变化与补充统计",
+  "delivery.metrics.quarters": "季度对照",
   category: "类别",
   requirement: "要求",
   "metric.sales_order_count": "销售订单数",
@@ -44,4 +49,15 @@ export function businessDisplayValue(value: string, metricId: string): string {
   if (metricId === "shipment_count") return value.replace(/^([-+]?\d[\d,]*(?:\.\d+)?) count$/, "$1 票");
   if (metricId === "delivery_quantity_total") return value.replace(/^([-+]?\d[\d,]*(?:\.\d+)?) tonne$/, "$1 吨");
   return value;
+}
+
+export function compactMetricValue(item: { value: unknown; unit?: string | null; formatted_value: string; metric_id: string }): string {
+  const full = businessDisplayValue(item.formatted_value, item.metric_id);
+  if (item.unit !== "CNY") return full;
+  const display = compactDecimal(item.value);
+  return display.scale ? `${display.value} ${display.scale}元` : full;
+}
+
+export function businessDisplayUnit(unit?: string | null): string {
+  return ({ CNY: "元", tonne: "吨", percent: "%" } as Record<string, string>)[unit ?? ""] ?? unit ?? "";
 }

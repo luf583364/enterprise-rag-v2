@@ -321,8 +321,8 @@ async def test_adapter_preserves_real_api_authentication_and_flag_off_compatibil
 
     from app.api.auth import get_identity_service
     from app.api.knowledge_bases import router
-    from app.application.container import get_container
-    from app.application.effective_capability_service import AuthorizationContext
+    from app.application.bootstrap.container import get_container
+    from app.application.access.effective_capability_service import AuthorizationContext
     from app.core.config import get_settings
     from app.domain.identity.models import UserStatus
     from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry

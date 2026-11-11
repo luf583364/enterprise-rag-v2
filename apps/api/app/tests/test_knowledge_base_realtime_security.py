@@ -9,11 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.artifact_resolver import (
+from app.application.orchestration.artifact_resolver import (
     KnowledgeBaseSnapshotDocumentLineageInspection,
     ResolvedKnowledgeBaseRetrievalArtifacts,
 )
-from app.application.knowledge_base_access_guard import (
+from app.application.access.knowledge_base_access_guard import (
     CurrentKnowledgeBaseAuthorizationState,
     DefaultKnowledgeBaseAccessGuard,
     KnowledgeBaseAccessApproval,
@@ -21,7 +21,7 @@ from app.application.knowledge_base_access_guard import (
     KnowledgeBaseSourceBinding,
     ScopeRegistryCurrentKnowledgeBaseAuthorizationReader,
 )
-from app.application.retrieval_service import RetrievalService
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.domain.knowledge_base.documents import ContentVersionManifestItem
 from app.domain.knowledge_base.errors import KnowledgeBaseRealtimeAccessDenied
 from app.domain.knowledge_base.ports import (

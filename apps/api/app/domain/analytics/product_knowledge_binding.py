@@ -31,8 +31,7 @@ class ProductKnowledgeRegistry(BaseModel):
                 raise ValueError(f"duplicate product_master_id: {product.product_master_id}")
             master_ids.add(product.product_master_id)
             for source_id in product.source_product_ids:
-                normalized = normalize_product_token(source_id)
-                owner = source_ids.setdefault(normalized, product.product_master_id)
+                owner = source_ids.setdefault(source_id, product.product_master_id)
                 if owner != product.product_master_id:
                     raise ValueError(f"source product id belongs to multiple products: {source_id}")
             for alias in product.mention_tokens:
@@ -68,8 +67,11 @@ class ProductKnowledgeRegistry(BaseModel):
         candidates = [
             product
             for product in self.products
-            if (source_product_id and product.matches_source_id(source_product_id))
-            or product.is_mentioned_in(text)
+            if (
+                product.matches_source_id(source_product_id)
+                if source_product_id is not None
+                else product.is_mentioned_in(text)
+            )
         ]
         candidates = list({item.product_master_id: item for item in candidates}.values())
         if not candidates:
@@ -97,6 +99,15 @@ class ProductKnowledgeRegistry(BaseModel):
             candidate_ids=[identity.product_master_id],
             reason="product_identity_enabled",
         )
+
+    def resolve_source_exact(self, value: str) -> ProductIdentity:
+        # Database product labels must not become substring searches across the registry.
+        matches = [p for p in self.products if p.matches_source_id(value)]
+        if len(matches) != 1:
+            raise ValueError("PRODUCT_BINDING_AMBIGUOUS" if matches else "PRODUCT_BINDING_MISSING")
+        if not matches[0].enabled:
+            raise ValueError("PRODUCT_BINDING_NOT_ENABLED")
+        return matches[0]
 
 
 def resolve_registry_path(value: str | Path | None, *, repo_root: Path) -> Path | None:

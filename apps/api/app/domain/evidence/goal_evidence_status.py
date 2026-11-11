@@ -6,6 +6,7 @@ from pydantic import Field, model_validator
 
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+from app.domain.agent_run.goal_selection import SelectionCoverageContextV1
 
 
 class GoalEvidenceStatusV1(ContractModel):
@@ -92,8 +93,7 @@ class GoalEvidenceStatusBatchV1(ContractModel):
         )
         if (
             self.request_id != self.trace_id
-            or tuple(item.ordinal for item in self.entries)
-            != tuple(range(1, len(self.entries) + 1))
+            or tuple(item.ordinal for item in self.entries) != self._expected_ordinals()
             or len({item.requirement_id for item in self.entries}) != len(self.entries)
             or len({item.goal_id for item in self.entries if item.goal_id is not None})
             != sum(item.goal_id is not None for item in self.entries)
@@ -103,4 +103,38 @@ class GoalEvidenceStatusBatchV1(ContractModel):
             != canonical_sha256(self.model_dump(mode="json", exclude={"content_hash"}))
         ):
             raise ValueError("Goal Evidence status batch is not closed")
+        return self
+
+    def _expected_ordinals(self):
+        return tuple(range(1, len(self.entries) + 1))
+
+
+class GoalEvidenceStatusBatchV2(GoalEvidenceStatusBatchV1):
+    """Only selected original requirements; deferred work is not a failure."""
+
+    schema_version: Literal["goal-evidence-status-batch.v2"] = "goal-evidence-status-batch.v2"
+    selection_context: SelectionCoverageContextV1
+
+    @classmethod
+    def build(cls, **values):
+        payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
+        return cls(
+            **payload,
+            content_hash=canonical_sha256(cls.model_construct(**payload).model_dump(mode="json")),
+        )
+
+    def _expected_ordinals(self):
+        return tuple(sorted({entry.ordinal for entry in self.entries}))
+
+    @model_validator(mode="after")
+    def _selection_is_closed(self):
+        context = self.selection_context
+        if (
+            self.route_hash != context.parent_route_ref.artifact_hash
+            or self.grant_hash != context.parent_grant_ref.artifact_hash
+            or self.compilation_hash != context.parent_compilation_ref.artifact_hash
+            or {(item.goal_id, item.requirement_id) for item in self.entries}
+            != {(ref.goal_id, ref.requirement_id) for ref in context.requirement_refs}
+        ):
+            raise ValueError("GOAL_SELECTION_STATUS_COVERAGE_MISMATCH")
         return self

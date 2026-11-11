@@ -26,11 +26,11 @@ from app.api.chat_attachments import (
     _to_item_response,
     _to_job_response,
 )
-from app.application.chat_attachment_service import MAX_CHAT_ATTACHMENT_BYTES
-from app.application.container import Container, get_container
-from app.application.model_access_runtime import PurposeModelUnavailable
-from app.application.model_access_service import ModelAccessError
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.conversation.chat_attachment_service import MAX_CHAT_ATTACHMENT_BYTES
+from app.application.bootstrap.container import Container, get_container
+from app.application.model_access.model_access_runtime import PurposeModelUnavailable
+from app.application.model_access.model_access_service import ModelAccessError
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.context.chat_attachment import ChatAttachmentNotFound, ChatAttachmentRejected

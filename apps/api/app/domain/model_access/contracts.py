@@ -19,6 +19,8 @@ from app.domain.model_access.embedding_snapshots import (
     ModelAccessEmbeddingSnapshotBindingV1,
 )
 
+from app.domain.model_access.reasoning import ReasoningEffort, reasoning_levels
+
 ObjectId = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 AssetId = Annotated[
     str, StringConstraints(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
@@ -30,6 +32,7 @@ InitialRevision = Annotated[int, Field(strict=True, ge=0)]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 PurposeId = Literal[
     "answer",
+    "analysis_planning",
     "question_decompose",
     "query_rewrite",
     "conversation_title",
@@ -191,6 +194,7 @@ class MetadataProvenanceV1(MetadataProvenanceWriteV1):
 
 
 class ModelEntryWriteV1(ModelAccessDTO):
+    reasoning_effort: ReasoningEffort | None = None
     model_entry_id: ObjectId | None = None
     model_id: ObjectId
     display_name: DisplayName
@@ -200,6 +204,7 @@ class ModelEntryWriteV1(ModelAccessDTO):
 
 
 class ModelEntryV1(ModelAccessDTO):
+    reasoning_effort: ReasoningEffort | None = None
     model_entry_id: ObjectId
     revision: Revision
     connection_id: ObjectId
@@ -213,11 +218,22 @@ class ModelEntryV1(ModelAccessDTO):
 
 
 class CatalogEntryV1(ModelAccessDTO):
+    reasoning_levels: tuple[ReasoningEffort, ...] = ()
+
+    @model_validator(mode="after")
+    def supported_reasoning(self) -> Self:
+        object.__setattr__(
+            self, "reasoning_levels", reasoning_levels(self.provider_key, self.model_id)
+        )
+        return self
+
     provider_key: ObjectId
     model_id: ObjectId
     display_name: DisplayName
     source: Literal["builtin", "discovered", "manual"]
     metadata: ModelCapabilitiesV1 | None = None
+    model_kind: ModelKind | None = None
+    metadata_source_ref: Annotated[str, StringConstraints(max_length=2048)] | None = None
     account_listed: bool
     last_seen_at: AwareDatetime | None = None
     needs_review: bool
@@ -277,7 +293,7 @@ class ConnectionWriteV1(ModelAccessDTO):
 class ModelAccessDraftWriteV1(ModelAccessRequestV1):
     expected_revision: InitialRevision
     connections: tuple[ConnectionWriteV1, ...] = Field(max_length=100)
-    purpose_bindings: tuple[PurposeBindingWriteV1, ...] = Field(max_length=26)
+    purpose_bindings: tuple[PurposeBindingWriteV1, ...] = Field(max_length=28)
     search_service: SearchServiceWriteV1 | None = None
 
 
@@ -287,7 +303,7 @@ class ModelAccessDraftV1(ModelAccessDTO):
     base_release_id: ObjectId | None = None
     connections: tuple[ConnectionDraftV1, ...] = Field(default=(), max_length=100)
     models: tuple[ModelEntryV1, ...] = Field(default=(), max_length=1000)
-    purpose_bindings: tuple[PurposeBindingV1, ...] = Field(default=(), max_length=26)
+    purpose_bindings: tuple[PurposeBindingV1, ...] = Field(default=(), max_length=28)
     search_service: SearchServiceConfigV1 | None = None
     validation_state: ValidationState
     updated_at: AwareDatetime
@@ -301,7 +317,7 @@ class ModelAccessReleaseV1(ModelAccessDTO):
     previous_release_id: ObjectId | None = None
     connections: tuple[ConnectionDraftV1, ...] = Field(max_length=100)
     models: tuple[ModelEntryV1, ...] = Field(max_length=1000)
-    purpose_bindings: tuple[PurposeBindingV1, ...] = Field(max_length=26)
+    purpose_bindings: tuple[PurposeBindingV1, ...] = Field(max_length=28)
     search_service: SearchServiceConfigV1 | None = None
     change_reason: Reason
 

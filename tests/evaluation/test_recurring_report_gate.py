@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from app.application.report_artifact_scope_authorizer import ReportArtifactScopeDenied
-from app.application.report_schedule_coordinator import (
+from app.application.access.report_artifact_scope_authorizer import ReportArtifactScopeDenied
+from app.application.reporting.report_schedule_coordinator import (
     ReportScheduleCoordinator,
     ScheduledReportGenerationResultV1,
 )
-from app.application.report_version_service import ReportVersionService
+from app.application.reporting.report_version_service import ReportVersionService
 from app.domain.reporting.definition_v1 import StandardReportDefinitionV1
 from app.domain.reporting.request_plan_v1 import ReportingPeriodRequestV1
 from app.domain.reporting.schedule_v1 import (

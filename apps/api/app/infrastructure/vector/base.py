@@ -11,11 +11,13 @@ from __future__ import annotations
 import hashlib
 import json
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.retrieval.request_context import RetrievalRequestContext
+from app.domain.retrieval.business_terms import mask_distinct_terms, matches_term, query_qualifiers
 
 
 class VectorRecord(BaseModel):
@@ -27,6 +29,23 @@ class VectorRecord(BaseModel):
 class ScoredRecord(BaseModel):
     record: VectorRecord
     score: float
+
+
+def term_candidates(
+    records: Iterable[VectorRecord], query: str, terms: tuple[str, ...], top_k: int
+) -> list[ScoredRecord]:
+    qualifiers = query_qualifiers(query, terms).casefold()
+    pairs = {pair for a, b in zip(qualifiers, qualifiers[1:]) if (pair := a + b).isalnum()}
+    scored = []
+    for record in records:
+        text = mask_distinct_terms(record.text, record.metadata.get("kb_id", "")).casefold()
+        if matches_term(text, terms):
+            heading = text.partition("\n")[0]
+            overlap = sum(pair in text for pair in pairs) / max(1, len(pairs))
+            score = overlap + (0.1 if matches_term(heading, terms) else 0.0)
+            scored.append(ScoredRecord(record=record, score=score))
+    scored.sort(key=lambda hit: (-hit.score, hit.record.id))
+    return scored[:top_k]
 
 
 class VectorRecordArtifactInspection(BaseModel):
@@ -162,6 +181,18 @@ class VectorStore(ABC):
         where: dict[str, Any] | None = None,
     ) -> list[ScoredRecord]:
         """Return exact generic identifier matches without provider semantics."""
+
+    def query_terms(
+        self,
+        collection: str,
+        query: str,
+        terms: tuple[str, ...],
+        *,
+        top_k: int,
+        where: dict[str, Any],
+    ) -> list[ScoredRecord]:
+        """Legacy stores without term lookup keep their existing dense recall."""
+        return []
 
     @abstractmethod
     def delete_by_file(self, collection: str, file_id: str, *, kb_id: str | None = None) -> int: ...

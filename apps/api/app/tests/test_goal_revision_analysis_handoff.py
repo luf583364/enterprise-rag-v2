@@ -6,19 +6,19 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.evidence_assembler import EvidenceAssembler, EvidenceIngressError
-from app.application.goal_analysis_handoff import build_goal_analysis_request_v4
-from app.application.goal_delivery_projection import (
+from app.application.evidence.evidence_assembler import EvidenceAssembler, EvidenceIngressError
+from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request_v4
+from app.application.delivery.goal_delivery_projection import (
     build_goal_delivery_request_v4,
     project_goal_delivery,
     render_goal_delivery_text,
 )
-from app.application.goal_document_analysis import analyze_goal_documents
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.knowledge_semantic_analysis import KnowledgeQuestionAnswerStrategy
+from app.application.analysis.goal_document_analysis import analyze_goal_documents
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.analysis.knowledge_semantic_analysis import KnowledgeQuestionAnswerStrategy
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
 from app.domain.agent_run.goal_revision_analysis_request import (
@@ -32,8 +32,8 @@ from app.domain.evidence.goal_revision_full_text import govern_goal_revision_ful
 from app.domain.knowledge_base.business_date_review import DocumentBusinessDateReviewV1
 from app.tests.test_authorized_knowledge_base_snapshot import NOW
 from app.tests.test_knowledge_revision_full_text import _case
-from app.application.route_plan_service import RoutePlanningResult
-from app.application.knowledge_semantic_analysis import KnowledgeSemanticEntailmentVerifier
+from app.application.query_routing.route_plan_service import RoutePlanningResult
+from app.application.analysis.knowledge_semantic_analysis import KnowledgeSemanticEntailmentVerifier
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.schemas.chat import ChatRequest
 from app.schemas.events import CitationsEvent, DoneEvent, RouteEvent
@@ -200,7 +200,9 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(
     assert len(delivery.citation_catalog) == 1
     assert "complete source" in render_goal_delivery_text(delivery)
     assert delivery.citation_catalog[0] == claim_item.citation
-    from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+    from app.application.delivery.goal_composite_delivery_projection import (
+        GoalCompositeDeliveryProjectionV1,
+    )
 
     composite = GoalCompositeDeliveryProjectionV1.build(
         route_plan=handoff.route,
@@ -211,7 +213,7 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(
     )
     assert composite.outcome == ("partial" if content_only else "ready")
     assert composite.citation_catalog == delivery.citation_catalog
-    from app.application.goal_composite_delivery_projection import (
+    from app.application.delivery.goal_composite_delivery_projection import (
         render_goal_composite_delivery_text,
     )
 
@@ -334,7 +336,7 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(
     ],
 )
 def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeypatch, mode):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
 
     _enable_shared_context(monkeypatch)
     binary = mode.startswith("binary-")

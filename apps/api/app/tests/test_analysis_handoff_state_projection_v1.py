@@ -2,8 +2,8 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.analysis_handoff_service import AnalysisHandoffService
-from app.application.analysis_handoff_state_projector import (
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffService
+from app.application.analysis.analysis_handoff_state_projector import (
     project_analysis_handoff_state,
 )
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV1

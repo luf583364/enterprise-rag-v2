@@ -6,19 +6,26 @@ from pathlib import Path
 
 import pytest
 
-from app.application.attachment_targeted_primary_runtime import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.orchestration.attachment_targeted_primary_runtime import (
     AttachmentTargetedPrimaryError,
     AttachmentTargetedPrimaryRuntime,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
-from app.application.plan_executor import PlanExecutor
-from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
-from app.application.temporary_attachment_targeted_plan_compiler import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_orchestrator import (
+    ExecutionEvidenceOrchestrator,
+)
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
+from app.application.execution.temporary_attachment_targeted_plan_compiler import (
     AttachmentTargetedExecutionPlanCompiler,
 )
-from app.application.temporary_attachment_targeted_tool import TemporaryAttachmentTargetedTool
+from app.application.execution.temporary_attachment_targeted_tool import (
+    TemporaryAttachmentTargetedTool,
+)
 from app.domain.agent_run.execution_result import RuntimeRef
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.plan_validator import PlanValidator
@@ -33,7 +40,6 @@ from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.ingestion.parsers.base import ParsedBlock, ParsedDocument
-from app.domain.query_routing.analysis_directive import AnalysisDirective, AnalysisDirectiveDecision
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import (
     ActorContext,
@@ -192,23 +198,9 @@ def _route_and_grant(query: str = QUERY):
             ),
         }
     )
-    directive = AnalysisDirective(
-        directive_id="directive-targeted-primary",
-        analysis_kind="grounded_answer",
-        resolved_query=query,
-        goal_refs=(route.goals[0].goal_type,),
-        subject_refs=ATTACHMENT_REFS,
-        requested_output_shapes=("answer",),
-    )
-    directive_decision = AnalysisDirectiveDecision(
-        decision_id="directive-decision-targeted-primary",
-        route_plan_id=route.route_plan_id,
-        route_plan_revision=route.revision,
-        outcome="ready",
-        directive_ref=directive.to_ref(),
-        reason_codes=("ANALYSIS_DIRECTIVE_ROUTING_READY",),
-    )
-    return envelope, packet, route, grant, directive, directive_decision
+    built = AnalysisDirectiveService().build(route)
+    assert built.directive is not None and built.decision.outcome == "ready"
+    return envelope, packet, route, grant, built.directive, built.decision
 
 
 def _runtime(
@@ -263,6 +255,8 @@ def test_targeted_primary_uses_signed_request_query_and_returns_minimal_hit_subs
     history_revision: int,
 ) -> None:
     envelope, packet, route, grant, directive, decision = _route_and_grant()
+    assert directive.goal_refs == (route.goals[0].goal_id,)
+    assert route.goals[0].goal_id != route.goals[0].goal_type
     envelope = envelope.model_copy(
         update={
             "conversation_context": envelope.conversation_context.model_copy(
@@ -371,3 +365,54 @@ def test_targeted_primary_classifies_invalid_directive_as_routing(tmp_path: Path
 
     assert captured.value.code == "ATTACHMENT_TARGETED_PRIMARY_DIRECTIVE_INVALID"
     assert captured.value.terminal_stage == "routing"
+
+
+@pytest.mark.parametrize("invalid_ref", ["goal-other", "knowledge.attachment_targeted_question"])
+def test_targeted_directive_rejects_foreign_id_and_goal_type_as_id(
+    tmp_path: Path,
+    invalid_ref: str,
+) -> None:
+    _, _, route, _, directive, decision = _route_and_grant()
+    directive = directive.model_copy(update={"goal_refs": (invalid_ref,)})
+    decision = decision.model_copy(update={"directive_ref": directive.to_ref()})
+    with pytest.raises(AttachmentTargetedPrimaryError) as captured:
+        _runtime(_store(tmp_path))._resolve_directive(
+            route,
+            analysis_directive=directive,
+            analysis_directive_decision=decision,
+        )
+    assert captured.value.code == "ATTACHMENT_TARGETED_PRIMARY_DIRECTIVE_INVALID"
+    assert captured.value.execution_invoked is False
+
+
+@pytest.mark.parametrize(
+    "foreign_type", ["knowledge.question_answer", "knowledge.attachment_full_text_analysis"]
+)
+def test_targeted_directive_rejects_other_goal_type_even_when_id_matches(
+    tmp_path: Path,
+    foreign_type: str,
+) -> None:
+    _, _, route, _, directive, decision = _route_and_grant()
+    route = route.model_copy(
+        update={
+            "goals": (route.goals[0].model_copy(update={"goal_type": foreign_type}),),
+        }
+    )
+    with pytest.raises(AttachmentTargetedPrimaryError) as captured:
+        _runtime(_store(tmp_path))._resolve_directive(
+            route,
+            analysis_directive=directive,
+            analysis_directive_decision=decision,
+        )
+    assert captured.value.code == "ATTACHMENT_TARGETED_PRIMARY_DIRECTIVE_INVALID"
+
+
+def test_targeted_directive_builder_fallback_uses_instance_id(tmp_path: Path) -> None:
+    _, _, route, _, _, _ = _route_and_grant()
+    directive, decision = _runtime(_store(tmp_path))._resolve_directive(
+        route,
+        analysis_directive=None,
+        analysis_directive_decision=None,
+    )
+    assert decision.outcome == "ready"
+    assert directive.goal_refs == (route.goals[0].goal_id,)

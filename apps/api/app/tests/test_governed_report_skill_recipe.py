@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app.application.report_render_model_builder import ReportRenderHashMismatch
+from app.application.delivery.report_render_model_builder import ReportRenderHashMismatch
 
 PACKAGE = Path(__file__).resolve().parents[4] / "packages/report-skills/report-generate-governed"
 spec = importlib.util.spec_from_file_location(

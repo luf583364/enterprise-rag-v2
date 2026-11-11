@@ -7,14 +7,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 
 from app.api.auth import require_session_capability
-from app.application.container import Container, get_container
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.operation_snapshot_service import (
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.observability.operation_snapshot_service import (
     OperationSnapshotNotFound,
     OperationSnapshotService,
     OperationSnapshotUnavailable,
 )
-from app.application.operation_review_service import OperationReviewService
+from app.application.observability.operation_review_service import OperationReviewService
 from app.core.flags import require_flag
 from app.domain.observability.operation_snapshot import OperationSnapshotV1
 from app.domain.observability.operation_review import OperationReviewV1

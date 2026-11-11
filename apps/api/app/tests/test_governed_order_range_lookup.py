@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from app.application.goal_business_evidence import build_goal_business_evidence
-from app.application.plan_executor import PlanExecutor
+from app.application.evidence.goal_business_evidence import build_goal_business_evidence
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_result import OrderRangeRecordsPayloadV1
 from app.domain.agent_run.goal_business_analysis import analyze_goal_business
 from app.domain.agent_run.goal_business_delivery import project_goal_business
@@ -184,7 +184,7 @@ def test_range_parameter_tampering_and_profile_change_are_rejected():
     with pytest.raises(ValueError):
         OrderRangeQueryV1.model_validate(tampered)
     tool._factory.range_profile_version = "lf-other-version"
-    from app.application.database_query_access import DatabaseQueryAccessDenied
+    from app.application.access.database_query_access import DatabaseQueryAccessDenied
 
     with pytest.raises(DatabaseQueryAccessDenied):
         access.revalidate()
@@ -260,7 +260,7 @@ async def test_range_evidence_rejects_tampering_after_execution(fault):
     else:
         catalog = tool._factory.access_factory.catalog
         catalog._items[-1] = replace(catalog._items[-1], sensitive_fields=("order_total",))
-    from app.application.database_query_access import DatabaseQueryAccessDenied
+    from app.application.access.database_query_access import DatabaseQueryAccessDenied
 
     with pytest.raises((ValueError, DatabaseQueryAccessDenied)):
         changed = GoalToolResultV1.build(
@@ -282,10 +282,14 @@ async def test_range_evidence_rejects_tampering_after_execution(fault):
 
 def test_range_chat_uses_existing_delivery_and_citation_events(monkeypatch):
     from datetime import datetime
-    from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-    from app.application.goal_execution_resolver import GoalExecutionResolver
-    from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-    from app.application.route_plan_service import RoutePlanningResult
+    from app.application.orchestration.current_orchestration_runtime import (
+        CurrentOrchestrationRuntime,
+    )
+    from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+    from app.application.query_routing.multi_goal_route_plan_validator import (
+        MultiGoalRoutePlanValidator,
+    )
+    from app.application.query_routing.route_plan_service import RoutePlanningResult
     from app.domain.query_routing.route_plan_validator import RoutePlanValidator
     from app.schemas.chat import ChatRequest
     from app.schemas.events import CitationsEvent
@@ -306,7 +310,7 @@ def test_range_chat_uses_existing_delivery_and_citation_events(monkeypatch):
         def now(cls, tz=None):
             return NOW if tz is not None else NOW.replace(tzinfo=None)
 
-    monkeypatch.setattr("app.application.chat_service.datetime", Clock)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", Clock)
 
     class RouteService(_FixedRoutePlanService):
         def terminate_multi_goal_handoff(self, _handoff):
@@ -414,7 +418,7 @@ def test_month_then_year_continuation_closes_the_same_typed_sql_parameters(monke
 
 
 def test_range_policy_and_source_templates_do_not_accept_unreviewed_overrides():
-    from app.application.database_query_access import DatabaseQueryAccessDenied
+    from app.application.access.database_query_access import DatabaseQueryAccessDenied
     from app.domain.db.catalog import QueryCatalog
 
     handoff, context, tool, *_ = _range_case()

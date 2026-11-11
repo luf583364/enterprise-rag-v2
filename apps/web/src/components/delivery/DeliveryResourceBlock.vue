@@ -9,7 +9,7 @@ import type {
   DeliveryActionV1,
 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1 }>();
+const props = defineProps<{ block: AnswerBlockV1; interrupted?: boolean }>();
 const emit = defineEmits<{ action: [action: DeliveryActionV1] }>();
 const artifact = computed(() =>
   props.block.kind === "artifact" ? (props.block as ArtifactBlockV1) : null,
@@ -30,11 +30,11 @@ function actionIcon(action: DeliveryActionV1) {
   <section v-if="artifact" class="artifact-block" :aria-labelledby="`${block.block_id}-title`">
     <span class="artifact-mark"><FileText :size="20" /></span>
     <div>
-      <p>已冻结正式报告</p>
+      <p>{{ artifact.status === "ready" ? "报告已就绪" : artifact.status === "failed" ? "报告生成失败" : "报告正在准备" }}</p>
       <h2 :id="`${block.block_id}-title`">{{ artifact.title }}</h2>
-      <small>{{ artifact.status === "ready" ? "可预览并下载" : "正在准备" }}</small>
+      <small>{{ artifact.status === "ready" ? "可用操作见下方" : artifact.status === "failed" ? "当前没有可用文件。" : "文件就绪后显示可用操作。" }}</small>
     </div>
-    <ShieldCheck :size="18" class="shield" aria-label="报告已冻结" />
+    <ShieldCheck v-if="artifact.status === 'ready'" :size="18" class="shield" aria-label="报告已就绪" />
   </section>
 
   <section v-else-if="actions" class="actions-block" :aria-labelledby="`${block.block_id}-title`">
@@ -43,8 +43,8 @@ function actionIcon(action: DeliveryActionV1) {
       v-for="action in actions.actions"
       :key="action.action_id"
       type="button"
-      :disabled="!action.enabled"
-      :title="!action.enabled ? action.disabled_reason || '当前操作不可用' : action.label"
+      :disabled="interrupted || !action.enabled"
+      :title="interrupted ? '回答尚未完整接收，暂不可导出' : !action.enabled ? action.disabled_reason || '当前操作不可用' : action.label"
       @click="emit('action', action)"
     >
       <component :is="actionIcon(action)" :size="15" />
@@ -73,7 +73,7 @@ function actionIcon(action: DeliveryActionV1) {
   place-items: center;
   border-radius: 10px;
   background: var(--c-surface);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .artifact-block p,
@@ -94,7 +94,7 @@ function actionIcon(action: DeliveryActionV1) {
 }
 
 .shield {
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .actions-block {
@@ -108,7 +108,7 @@ function actionIcon(action: DeliveryActionV1) {
   min-height: 36px;
   align-items: center;
   gap: 7px;
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 9px;
   background: var(--c-surface);
   padding: 0 12px;

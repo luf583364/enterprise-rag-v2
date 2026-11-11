@@ -20,7 +20,9 @@ class UnsupportedDocument(ValueError):
 
 
 class ParserRouter:
-    def __init__(self, parsers: list[DocumentParser] | None = None) -> None:
+    def __init__(
+        self, parsers: list[DocumentParser] | None = None, *, allow_csv: bool = False
+    ) -> None:
         # Text-first default parsers only. Structured/OCR PDF parsers are future
         # opt-in paths until their parse() implementations exist.
         self._parsers = (
@@ -33,6 +35,10 @@ class ParserRouter:
                 TextParser(),
             ]
         )
+        if allow_csv:
+            from app.domain.ingestion.parsers.csv_parser import CsvParser
+
+            self._parsers = [CsvParser(), *self._parsers]
 
     def select(self, content_type: str, file_name: str) -> DocumentParser:
         for parser in self._parsers:

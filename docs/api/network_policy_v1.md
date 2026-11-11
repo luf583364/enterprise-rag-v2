@@ -84,7 +84,7 @@ V3 继承 V1 的合法字段，并允许可选 `requested_analysis_output_ref`�
 
 回答方式是当前会话的可更新设置，不增加另一套 transcript 或摘要服务。模式切换保留原 `conversation_session_id`、标题和消息历史；只有用户点击“新建会话”才创建新的会话记录。页面取消切换或更新失败时保留原选择和草稿。
 
-现有 `POST /api/sessions` 的受控版本增加可选 `network_preference`：`{contract_version: "network-policy.v1", answer_method, answer_model_entry_id?, expected_availability_revision}`。`answer_model_entry_id` 只能引用当前发布、同一回答连接内由服务端列出的 chat 模型；它不携带密钥、不扩大接收方或资料授权，只覆盖 `answer` 用途。服务端核验当前可用性，原子创建 owned session 和首个 `SessionNetworkBindingV1`；不可用时不创建半成品。`PUT /api/sessions/{session_id}/network-binding` 接收同一偏好和 `expected_binding_revision`（未绑定历史会话传 `0`），在原会话下建立首个绑定或追加下一绑定版本。两类请求均执行严格版本字段校验。
+现有 `POST /api/sessions` 的受控版本增加可选 `network_preference`：`{contract_version: "network-policy.v1", answer_method, answer_model_entry_id?, expected_availability_revision}`。按2026-10-25负责人批准修订，`answer_model_entry_id` 可引用当前发布中由服务端列出的不同连接的 chat 模型；只覆盖 `answer` 用途，不携带密钥或自动授予资料外发权。切换时服务端按实际所选连接重建接收方集合与 hash，辅助用途不自动改绑，来源许可仍按目标接收方及用途核对。服务端核验当前可用性，原子创建 owned session 和首个 `SessionNetworkBindingV1`；不可用时不创建半成品。`PUT /api/sessions/{session_id}/network-binding` 接收同一偏好和 `expected_binding_revision`（未绑定历史会话传 `0`），在原会话下建立首个绑定或追加下一绑定版本。两类请求均执行严格版本字段校验。
 
 受控创建或切换成功的 `SessionDTO.network_binding` 返回当前有效版本；兼容会话此字段为空。显式 `network_preference: null`、未知顶层字段或偏好内未知字段均返回 422，不转入旧创建路径。客户端提供 `session_id` 时仍须通过数据库唯一性检查；冲突返回 409。工作区一旦持久化切换标记，关闭开关也不能创建缺少网络偏好的旧式会话。
 
@@ -173,9 +173,11 @@ OCR 每次调用只携带一页 `EgressCallV1.media: OcrPageMediaV1`：`source` 
 
 搜索供应商只提供候选资料。Evidence 适配器生成现有 Evidence/Citation 身份并评估充分性，Analysis 生成并验证结论，Delivery 展示原有引用及部分失败。网页正文抓取也检查 HTTPS、DNS/实际目标 IP、重定向和下载上限，禁止私网、loopback、link-local、metadata 及认证页面；供应商密钥从不转发至结果 URL。首个具体协议在候选 model-access 合同中列出，管理员决定真实接收方。
 
+2026-10-27：现有联网问答的 Analysis 使用 `AnalysisStrategyPort` 接入问题相关原文选取。`WebAnswerCompletionRequest` 为内部有界 JSON 选取协议（`operation=web_answer_selection`、prompt、timeout_ms、max_output_tokens），复用已发布 `answer` 用途，不注册第二个联网工具或模型链。输入仅当前已治理 public-web Evidence 和当前问题；出站公开来源绑定该 bundle 与问题的哈希，实际模型目的地和请求上下文仍逐边界复核。输出仅原证据 ID 与连续原文，程序核对来源 URL 主机、完整原文支持以及原有 ClaimScope；标题、链接仍出自 Evidence。一次调用，无自动修复重试或二次模型核验；空选择为 `WEB_SEARCH_ANSWER_UNCONFIRMED`，供应商/授权失败不得装成无证据。该修复复用现有三个开关与既定预算，不改变 DTO/SSE；尚未实现本节所述可选公开正文读取。
+
 ## 7. 可用性、错误与前端同步
 
-`GET /api/model-access/v1/availability?session_id=…` 返回 `contract_version: model-access.v1, availability_revision, default_answer_method|null, methods[]`。每项包含 `answer_method, available, reason_code|null, recipients[{destination_id, destination_revision, display_name, service_host, purposes[]}], model_summary[], answer_model_options[]`；模型选项只列出当前发布中与默认回答模型属于同一连接且通过回答能力校验的 chat 模型。已存在会话另返回 `network_binding_revision`。地址仅返回不带凭据和路径参数的展示主机，选项也不返回密钥或连接地址。此读取不触发供应商调用；发送前仍重新验证，目录状态不能充当许可。
+`GET /api/model-access/v1/availability?session_id=…` 返回 `contract_version: model-access.v1, availability_revision, default_answer_method|null, methods[]`。每项包含 `answer_method, available, reason_code|null, recipients[{destination_id, destination_revision, display_name, service_host, purposes[]}], model_summary[], answer_model_options[]`；模型选项列出当前发布中通过回答能力、用途预算、目的地/网络模式、凭据与当前账号检查的 chat 模型，不再要求与默认回答模型属于同一连接；供应商和 logo 来自每个选项自己的连接。草稿、停用、失效或专用 OCR/Embedding/Rerank 模型不进入回答选择器。已存在会话另返回 `network_binding_revision`，当前回答方式的 `recipients/model_summary` 按该会话选择的模型生成；未选模型及其他回答方式按默认绑定生成。地址仅返回不带凭据和路径参数的展示主机，选项也不返回密钥或连接地址。此读取不触发供应商调用；发送前仍重新验证，目录状态不能充当许可。前端打开选择器重新读取本接口，保留当前选择；旧 revision 仍拒绝，不自动重发。
 
 `availability_revision` 覆盖当前授权、接收方和发布状态；过期返回 `409 network_availability_changed`，前端刷新并保留草稿，不自动向新接收方重发。新会话流程必须显示包括辅助服务在内的接收方。
 
@@ -246,3 +248,54 @@ answer 阶段遇到政策拒绝同样记 authorization/reject，不保留误导�
 隔离用合成数据、fake adapters 与 HTTP transport 计数；真实供应商验证仅使用管理员选定目的地与获准公开/合成资料。未部署内网模型时，只能验收内网拒绝与隔离，不能宣称真实内网回答效果通过。
 
 启用第三批还须覆盖上传入口：`chat_attachments.py` 创建后台任务后会在发送聊天前解析文件并可能执行 OCR。应在接收上传/创建任务前绑定受控会话及发布版本，在解析/OCR/Embedding/分析的实际调用前重新检查，不能等待 `/api/chat` 才处理外发许可。没有许可时可保留明确等待授权的本地上传状态，不启动云端处理。
+## Dynamic Analysis：可信合成规划输入（2026-10-21 已批准）
+
+新增内部来源 `synthetic_tool_observation`、`SyntheticPlanningInputV1` 和 `SyntheticPlanningPermitV1`。
+只用于独立 `analysis_planning`，不加入公共 document/attachment Grant 来源选择，也不改变真实数据库根禁止外发的规则。
+网络合同仅承载身份、完整引用的 canonical hash、授权版本、步数、有效期及完整 prompt 的 SHA-256；
+完整执行制品由应用层原 RequestScopedArtifactResolver 精确解析，网络层不依赖执行层 DTO。
+
+可信桥先证明固定内置 producer/dataset、原 Anchor/Directive/目录及实际签发 ToolResult/Observation；
+不能以 synthetic 标签、客户端 hash 或自报 profile 取得许可。完整 prompt 只含白名单语义、期间、预算和安全观察；
+不带原始问题、历史、业务来源信息、原始行、Grant 或凭据。来源必须是本次精确合成投影；真实/混合根和隐藏父链一律拒绝。
+许可绑定实际上下文/用途/目的地/输入 hash，且不超过原 deadline、Grant、revalidate 和已发布绑定 timeout；fresh 检查不会延寿。
+
+原 API composition 复核主开关、owned session、当前 registry/source version 和查询规则权限；
+原 ModelRequestRuntime 在 secret 与 HTTP 前重取可信来源，并继续执行目的地、token/byte/deadline 和强制审计。
+关闭 `FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1` 并重启后不再允许新规划调用，普通聊天及原网络许可保留。
+合成机制验证不等于真实规划模型或真实业务验收；Oracle 数据仍不外发。
+
+
+## D1 业务规划本机输入合同（默认禁用）
+
+新增内部 SourceKind `business_tool_observation`，不新增通用外发授权API，不允许通过既有文档/附件
+授权表单签发本用途许可。BusinessPlanningApprovalV1 固定 input_contract、context、binding、
+request_ref_hash、scope_grant_hash、runtime_lineage_hash、issued_at/expires_at、max_call_seconds；
+后者来自获准发布绑定，不能扩大父请求时限。Approval 只能由服务端权限提供方当前读取，默认无提供方。
+BusinessPlanningInputV1 保存 source、approval_hash、planner_request_hash、prompt_hash、authorized_until；
+source.content_hash 为完整投影身份哈希。BusinessPlanningPermitV1 将两者绑定到实际 EgressCall。
+
+仅 analysis_planning + intranet + 已批准字面量loopback、显式端口及精确host IP范围可以通过；私网地址、
+localhost名称、宽CIDR和cloud均不足。模型/目的地/凭据/发布版本及接收方集合继续经原网络控制检查。
+调用前后重查当前许可、原数据权限和source，撤销/漂移/过期拒绝；日志/遥测不保留数值或prompt。
+既有SQLite审计事务增加四种哈希记录，审计失败禁止发送。真实许可与接收方D2尚未批准，本批无真实发送。
+
+## 2026-10-25 增量：对话附件模型企业预授权
+
+依据 [附件企业预授权 ADR](../decisions/2026-10-25-attachment-model-preauthorization-v1.md)。本节只替代适用对话附件必须持有精确文件许可的批准依据；其他来源、独立审批管理能力、实际传输门禁和原有特殊许可不变。
+
+`FF_V2_ATTACHMENT_MODEL_PREAUTH_V1` 默认 false；`ATTACHMENT_MODEL_PREAUTH_RULES` 默认为空，服务端 Settings 解析为最多 100 条 `AttachmentModelPreauthorizationRuleV1`。每条含 `policy_id, revision, approval_ref, workspace_id, data_profile_version, destination_id, destination_revision, purposes`；作用域精确匹配，不支持 `*`。用途只接受已有 `answer / attachment_analysis / ocr / query_understanding / query_rewrite / question_decompose / embedding`，非空、去重且规范排序。不接受客户端或模型声明企业已批准。
+
+用途并非全部自动启用：每条规则必须明确列出批准用途，接收方与版本仍须匹配当前发布及会话绑定。附件生成/校验使用 `attachment_analysis`，Office 模型使用 `answer`，后台原件识别使用 `ocr`；带历史附件来源的路由和定向检索可能分别需要路由三用途、`embedding`。不得由 answer 的许可推导其他用途或其他接收方。知识库、数据库、联网搜索、业务规划的原有许可不在本增量内。
+
+`NetworkPolicyFactsV1.attachment_preauthorizations` 默认空，来源为部署配置。仅可信来源解析器核实的、当前请求范围内、当前可读、无父来源的原件可匹配；必须具有标准原件 ID 和原件 sha256 版本。ID 前缀本身不证明可信。派生文本沿原有完整父来源校验，混合来源逐项通过；一项失败仍拒绝该调用。
+
+精确命中企业规则的原件可跳过其文件 grant 查询；其直接派生文本仅在全部父来源已命中时跳过无用查询。授权不提前返回成功：身份/用途、源版本/读取权、接收方当前状态、明显凭据、预算与必要审计仍逐次执行。未命中规则的来源使用原有许可语义。
+
+`NetworkAvailabilityV1` 增加 optional/null `attachment_preauthorization`。有值时形状为 `{schema_version:"attachment-model-preauthorization.v1",policy_hash,recipients:[{destination_id,destination_revision,purposes}]}`，只是当前 scope、当前账号可用 cloud 方法与有效配置的交集，不包含批准记录正文或凭据。已有绑定会话还须通过当前真实接收方集合 hash 与会话绑定一致性检查（含选择的 answer 模型）；非 cloud、不一致或无法解析时不给提示，未绑定登录准备不受此额外条件影响。该投影参与 `availability_revision`；新客户端缺失字段沿用旧路径，旧客户端可以忽略字段。它不是令牌，不能作为后端放行输入；QueryEnvelope、RoutePlan、SSE 不变。
+
+登录后或进入对话时可异步读取并复用投影，同身份/同会话请求去重；退出或身份/会话绑定改变失效。实际发送前继续核实当前身份、来源和接收方，不能沿用登录时的授权结果。准备失败不视为允许，也不触发模型调用。
+
+审计复用 `record_decision` 的原事务，新增 `attachment_policy / attachment_policy_sources / attachment_policy_destination` 元数据记录，绑定政策、来源和接收方摘要以及原 request/trace/call。无新表、无自动生成文件 grant，不假造文件批准人，不保存正文。调用被其他门禁拒绝时，记录到政策匹配不代表最终允许。
+
+企业政策与文件 grant 是独立批准依据。撤销某条 grant 不会取消仍有效的企业政策；关闭新开关只是回到旧 grant 路径，不代表全部禁止外发。紧急禁用接收方继续阻止后续发送，已发内容不能撤回。文件正常更新后按真实新版本自动判断，陈旧来源身份仍拒绝。配置变更必须核对实际进程加载，不将磁盘更新当成共享生效。

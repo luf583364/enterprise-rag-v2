@@ -15,7 +15,7 @@ import getpass
 import sys
 
 from app.api.auth import _identity_service
-from app.application.identity_service import DuplicateUsername
+from app.application.access.identity_service import DuplicateUsername
 from app.core.config import get_settings
 
 

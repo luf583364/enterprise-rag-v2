@@ -4,13 +4,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.current_five_layer_runtime import (
+from app.application.orchestration.current_five_layer_runtime import (
     CurrentFiveLayerRuntime,
     FiveLayerCancellationRequested,
     FiveLayerScopeExpired,
     FiveLayerTransitionLimitExceeded,
 )
-from app.application.five_layer_runtime import (
+from app.application.orchestration.five_layer_runtime import (
     FiveLayerRunOptions,
     FiveLayerRuntime,
 )
@@ -387,7 +387,8 @@ def test_current_macro_runtime_stops_before_a_cancelled_run_dispatches() -> None
 
 
 def test_macro_contract_and_current_runtime_are_framework_neutral() -> None:
-    from app.application import current_five_layer_runtime, five_layer_runtime
+    from app.application.orchestration import current_five_layer_runtime
+    from app.application.orchestration import five_layer_runtime
     from app.domain.agent_run import state_v2
 
     source = "\n".join(

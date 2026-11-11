@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.application.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.domain.agent_run.goal_execution_resolution import (
     GoalExecutionResolution,
     target_for_goal_types,

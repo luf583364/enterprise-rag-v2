@@ -15,7 +15,7 @@ withDefaults(
   align-items: center;
   height: 20px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   font-size: var(--text-caption);
   white-space: nowrap;
 }

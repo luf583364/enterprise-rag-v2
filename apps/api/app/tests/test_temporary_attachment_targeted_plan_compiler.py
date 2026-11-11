@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.temporary_attachment_targeted_plan_compiler import (
+from app.application.execution.temporary_attachment_targeted_plan_compiler import (
     AttachmentTargetedExecutionCompileError,
     AttachmentTargetedExecutionPlanCompiler,
 )

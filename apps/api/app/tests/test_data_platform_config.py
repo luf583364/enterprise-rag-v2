@@ -11,7 +11,7 @@ from app.tests._configuration_surface_fixtures import (
 
 
 def test_published_rule_hash_changes_with_its_execution_template(monkeypatch):
-    from app.application import data_platform_runtime as runtime
+    from app.application.data_services import data_platform_runtime as runtime
 
     original = runtime.lf_acceptance_execution_shape
     before = {rule.rule_id: rule.definition_hash for rule in runtime.published_sales_query_rules()}

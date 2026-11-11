@@ -6,10 +6,11 @@ from app.api.citations import (
     citation_items_from_document_excerpts,
     citation_items_from_evidence,
 )
-from app.application.tool_payload_adapters import evidence_pack_to_document_excerpts
+from app.application.execution.tool_payload_adapters import evidence_pack_to_document_excerpts
 from app.domain.evidence.citation_mapper import canonical_citations_from_evidence
 from app.domain.db.models import DbResultDTO
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.schemas.events import CitationItem
 
 
 def _items() -> list[EvidenceItem]:
@@ -32,7 +33,7 @@ def test_api_delegates_to_the_canonical_citation_projection() -> None:
     canonical = canonical_citations_from_evidence(_items())
     wire = citation_items_from_evidence(_items())
 
-    assert [item.model_dump() for item in wire] == [item.model_dump() for item in canonical]
+    assert wire == [CitationItem.model_validate(item.model_dump()) for item in canonical]
     assert wire[0].citation_id == "c1"
     assert wire[0].score == 0.9123
     assert len(wire[0].preview_text or "") == 160
@@ -81,6 +82,7 @@ def test_db_citation_uses_the_same_governed_typed_projection() -> None:
             "table_id": None,
             "score": None,
             "source_span": "row:1",
+            "shipment_number": None,
             "preview_text": "order_no=SAFE-001; sale_date=2020-03-05; amount=12.30",
         }
     ]

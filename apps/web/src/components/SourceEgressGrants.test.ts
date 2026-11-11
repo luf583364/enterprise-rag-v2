@@ -82,6 +82,8 @@ describe("file source egress grant controls", () => {
     vi.mocked(networkGrantsApi.setStatus).mockResolvedValueOnce({ ...grant, status: "REVOKED", revision: 6, revoked_by: "owner" });
     await panel.revoke(grant);
     expect(panel.grants.value[0]).toMatchObject({ status: "REVOKED", revision: 6 });
+    expect(panel.notice.value).toContain("若企业预授权仍适用");
+    expect(panel.notice.value).toContain("已发送内容无法撤回");
   });
 
   it("clears private sources and ignores a late approval after identity changes", async () => {

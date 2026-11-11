@@ -8,9 +8,11 @@ from starlette.routing import Match
 
 from app.api.auth import get_identity_service
 from app.api.console import require_knowledge_runtime_actor, runtime_router
-from app.application.identity_service import IdentityService
-from app.application.knowledge_base_runtime_service import KnowledgeBaseRuntimeService
-from app.application.overview_service import OverviewService
+from app.application.access.identity_service import IdentityService
+from app.application.knowledge_base.knowledge_base_runtime_service import (
+    KnowledgeBaseRuntimeService,
+)
+from app.application.observability.overview_service import OverviewService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.identity.models import UserRole
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry

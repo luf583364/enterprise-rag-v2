@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.domain.observability.badcase import BadCaseRecord
@@ -293,6 +293,26 @@ class DatasourceInfo(CamelModel):
 
 
 class ExportRequest(CamelModel):
-    kind: Literal["badcases", "queries", "audit"]
-    fmt: Literal["jsonl", "csv"] = "jsonl"
+    kind: Literal["badcases", "queries", "audit", "operation_snapshot"]
+    fmt: Literal["jsonl", "csv", "json"] = "jsonl"
     limit: int = 1000
+    request_id: str | None = Field(
+        default=None, min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,255}$"
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def diagnostic_fields(cls, data):
+        if isinstance(data, dict) and data.get("kind") == "operation_snapshot":
+            if set(data) - {"kind", "fmt", "request_id", "requestId"}:
+                raise ValueError("operation_snapshot accepts only kind, fmt and requestId")
+        return data
+
+    @model_validator(mode="after")
+    def diagnostic_shape(self):
+        if self.kind == "operation_snapshot":
+            if self.fmt != "json" or self.request_id is None:
+                raise ValueError("operation_snapshot requires one requestId and JSON format")
+        elif self.fmt == "json" or self.request_id is not None:
+            raise ValueError("requestId and JSON are reserved for operation_snapshot")
+        return self

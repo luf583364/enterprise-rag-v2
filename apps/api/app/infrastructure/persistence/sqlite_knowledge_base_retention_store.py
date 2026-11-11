@@ -7,7 +7,7 @@ from typing import Literal
 
 from sqlalchemy import func, or_, select
 
-from app.application.knowledge_base_retention_service import (
+from app.application.knowledge_base.knowledge_base_retention_service import (
     KNOWLEDGE_BASE_RETENTION_PERIOD,
     KnowledgeBaseGcArtifactTargetV1,
     KnowledgeBaseGcAuthorizationV1,

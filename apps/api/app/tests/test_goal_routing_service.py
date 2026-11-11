@@ -5,16 +5,18 @@ from typing import Literal
 
 import pytest
 
-from app.application.goal_routing_service import (
+from app.application.query_routing.goal_routing_service import (
     GoalRoutingService,
     _execution_compatibility,
 )
-from app.application.report_request_resolver import (
+from app.application.reporting.report_request_resolver import (
     REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,
     ReportRequestResolver,
 )
-from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
-from app.application.route_plan_service import RoutePlanService
+from app.application.conversation.legacy_execution_intent_adapter import (
+    LegacyExecutionIntentAdapter,
+)
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.understanding import SemanticUnderstanding
@@ -267,6 +269,36 @@ def _analysis_response() -> dict:
     for field in ("report_kind", "report_family", "report_period", "period_mode"):
         response.pop(field)
     return response
+
+
+def test_calendar_half_comparison_resolves_before_goals_are_constructed() -> None:
+    from app.domain.agent_run.resolver import DeterministicResolver
+    from app.domain.agent_run.understanding import UnderstandingCandidate
+
+    query = "对比2025年上半年和下半年的销售额。"
+    response = _analysis_response()
+    response["time_expression"] = "2025年"
+    response["goal_candidates"][0].update(
+        goal_type="business.comparison", standalone_query=query, time_expression="2025年"
+    )
+    candidate = UnderstandingCandidate.model_validate(response)
+    resolved = DeterministicResolver(reference_date=date(2025, 12, 31)).resolve(
+        candidate, _packet(query)
+    )
+    goals = _service(_Model(response))._build_goals(
+        request_id="half-year-comparison",
+        candidate=candidate,
+        resolved=resolved,
+        attachment_refs=(),
+    )
+
+    assert len(goals) == 1
+    assert not isinstance(goals[0], str)
+    assert goals[0].goal_type == "business.comparison"
+    assert any(ref.startswith("slot:comparison_basis:") for ref in goals[0].resolved_slot_refs)
+    assert resolved.time_range.start == date(2025, 1, 1)
+    assert resolved.time_range.end == date(2025, 12, 31)
+    assert resolved.comparison_time_range is None
 
 
 def test_report_goal_declares_only_the_governed_report_scope_blocker() -> None:
@@ -664,7 +696,7 @@ def test_missing_tzdata_uses_safe_fixed_offset_at_local_date_boundary(
         raise ZoneInfoNotFoundError
 
     monkeypatch.setattr(
-        "app.application.goal_routing_service.ZoneInfo",
+        "app.application.query_routing.goal_routing_service.ZoneInfo",
         missing_zoneinfo,
     )
     result = _service(
@@ -694,7 +726,7 @@ def test_missing_tzdata_for_dst_zone_returns_controlled_clarification(
         raise ZoneInfoNotFoundError
 
     monkeypatch.setattr(
-        "app.application.goal_routing_service.ZoneInfo",
+        "app.application.query_routing.goal_routing_service.ZoneInfo",
         missing_zoneinfo,
     )
     result = _service(
@@ -1672,7 +1704,8 @@ def test_fixed_sales_monthly_goal_sets_report_delivery_for_legacy_answer_default
     ],
 )
 def test_lf_semantic_scope_preserves_execution_source_versions(metric, monkeypatch):
-    from app.application import lf_analytics_request, lf_runtime_closure
+    from app.application.data_services import lf_analytics_request
+    from app.application.data_services import lf_runtime_closure
 
     query = f"2025年6月{metric}"
     selection = lf_analytics_request.select_lf_analytics_request(query)
@@ -2172,7 +2205,7 @@ def test_v2_single_conversation_preserves_authorized_zero_tool_route(query) -> N
     assert "DIRECT_ANSWER_NO_TOOLS" in planned.reason_codes
 
     # V2-only semantics must not be silently dropped into the direct path.
-    from app.application.goal_routing_service import _single_social_v2_candidate
+    from app.application.query_routing.goal_routing_service import _single_social_v2_candidate
     from app.domain.agent_run.understanding import UnderstandingCandidateV2
     from copy import deepcopy
 

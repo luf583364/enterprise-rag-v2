@@ -26,7 +26,7 @@ if str(API_ROOT) not in sys.path:
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-from app.application.report_render_service import ReportRenderService
+from app.application.reporting.report_render_service import ReportRenderService
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.reporting.snapshot import (
     ReportNarrativeSnapshotV1,

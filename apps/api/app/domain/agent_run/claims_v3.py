@@ -19,6 +19,11 @@ from app.domain.agent_run.analysis_input_v2 import (
     ANALYSIS_INPUT_V2_SCHEMA_VERSION,
     AnalysisInputV2,
 )
+from app.domain.agent_run.analysis_input_v3 import (
+    AnalysisInput,
+    AnalysisInputV3,
+    revalidate_analysis_input,
+)
 from app.domain.agent_run.analysis_candidates import AnalysisCandidateSetV2
 from app.domain.agent_run.analysis_verification_v3 import (
     ANALYSIS_VERIFICATION_RESULT_V3_SCHEMA_VERSION,
@@ -43,8 +48,10 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.analytics.monthly_summary import (
     PREFIX as MONTHLY_SUMMARY_PREFIX,
+    HALF_PREFIX,
     SALES_METRICS,
     monthly_statistics,
+    calendar_half_statistics,
 )
 
 GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION = "governed-evidence-bundle.v2"
@@ -244,7 +251,7 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
     scope_grant_ref: ScopeGrantRef
     runtime_lineage_ref: RuntimeLineageRefV1
     analysis_input_ref: VersionedArtifactRefV1
-    analysis_input: AnalysisInputV2
+    analysis_input: AnalysisInput
     candidate_set: AnalysisCandidateSetV2
     verification_result_ref: VersionedArtifactRefV1
     evidence_bundle_ref: VersionedArtifactRefV1
@@ -261,7 +268,7 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
     @field_validator("analysis_input", mode="before")
     @classmethod
     def _revalidate_analysis_input_instance(cls, value: object) -> object:
-        if isinstance(value, AnalysisInputV2):
+        if isinstance(value, (AnalysisInputV2, AnalysisInputV3)):
             return value.model_dump(mode="python", round_trip=True)
         return value
 
@@ -293,17 +300,17 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
         expected_versions = (
             (
                 self.analysis_input_ref,
-                ANALYSIS_INPUT_V2_SCHEMA_VERSION,
+                self.analysis_input.schema_version,
                 "Analysis Input",
             ),
             (
                 self.evidence_bundle_ref,
-                GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
+                self.analysis_input.evidence.schema_version,
                 "Evidence Bundle",
             ),
             (
                 self.sufficiency_decision_ref,
-                EVIDENCE_SUFFICIENCY_DECISION_V2_SCHEMA_VERSION,
+                self.analysis_input.sufficiency_decision.schema_version,
                 "Evidence Sufficiency Decision",
             ),
             (
@@ -486,7 +493,7 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             item
             for item in self.calculations
             if item.calculation_kind == "registered_formula"
-            and not item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
+            and not item.formula_id.startswith((MONTHLY_SUMMARY_PREFIX, HALF_PREFIX))
         )
         if comparison_calculations:
             if any(
@@ -501,7 +508,7 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             if calculation.calculation_kind == "registered_formula":
                 if (
                     calculation.formula_id not in _PERIOD_COMPARISON_FORMULA_IDS
-                    and not calculation.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
+                    and not calculation.formula_id.startswith((MONTHLY_SUMMARY_PREFIX, HALF_PREFIX))
                 ):
                     raise ValueError("registered Analysis formula is not approved")
                 continue
@@ -511,7 +518,9 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
                 )
             self._validate_period_sum(calculation)
         summary_calculations = tuple(
-            item for item in self.calculations if item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
+            item
+            for item in self.calculations
+            if item.formula_id.startswith((MONTHLY_SUMMARY_PREFIX, HALF_PREFIX))
         )
         if summary_calculations:
             self._validate_monthly_summary(summary_calculations)
@@ -541,6 +550,11 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             tuple((item.period_start, item.value_decimal) for item in observations),
             unit=anchor.unit,
         )
+        if self.analysis_input.directive.period_comparison == "calendar_halves":
+            expected += calendar_half_statistics(
+                tuple((item.period_start, item.value_decimal) for item in observations),
+                unit=anchor.unit,
+            )
         actual = tuple(
             (item.formula_id, item.result_decimal, item.unit, item.input_evidence_ids)
             for item in calculations
@@ -601,10 +615,11 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
         observations = tuple(item.candidate.content.observation for item in ordered)
         if not observations:
             raise ValueError("period_sum requires monthly Evidence observations")
+        source_query_refs = self._coverage_source_query_refs(requirement)
         if any(
             observation.metric_id != calculation.formula_id
             or observation.metric_definition_version != requirement.metric_definition_version
-            or observation.source_query_ref != requirement.source_query_ref
+            or observation.source_query_ref not in source_query_refs
             or tuple(observation.filter_policy_refs)
             != tuple(requirement.required_filter_policy_refs)
             or observation.null_state != "present"
@@ -820,10 +835,25 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             for item in observations
         ):
             raise ValueError("period comparison requires complete natural months")
+        same_source_query = baseline.source_query_ref == current.source_query_ref
+        if isinstance(self.analysis_input, AnalysisInputV3):
+            coverage = tuple(
+                item
+                for item in self.analysis_input.evidence.requirement_coverage
+                if item.metric_id == baseline.metric_id
+            )
+            if (
+                len(coverage) != 1
+                or coverage[0].status not in {"covered", "limited"}
+                or not set(evidence_ids) <= set(coverage[0].matching_item_ids)
+            ):
+                raise ValueError("period comparison requires one verified source coverage group")
+            sources = self._coverage_source_query_refs(coverage[0])
+            same_source_query = all(item.source_query_ref in sources for item in observations)
         if (
             baseline.metric_id != current.metric_id
             or baseline.metric_definition_version != current.metric_definition_version
-            or (not is_report_v2 and baseline.source_query_ref != current.source_query_ref)
+            or (not is_report_v2 and not same_source_query)
             or baseline.filter_policy_refs != current.filter_policy_refs
             or baseline.unit_code != current.unit_code
             or baseline.unit_semantics_status != current.unit_semantics_status
@@ -864,9 +894,22 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
         if percent.result_decimal != expected_percent or percent.unit != "percent":
             raise ValueError("period percent change does not match governed observations")
 
+    def _coverage_source_query_refs(self, requirement) -> tuple[VersionedArtifactRefV1, ...]:
+        if isinstance(self.analysis_input, AnalysisInputV2):
+            return (requirement.source_query_ref,)
+        # BundleV3 already proved this ordered group has one exact governed source.
+        expected = tuple(
+            spec.to_ref()
+            for spec in self.analysis_input.evidence.query_specs
+            if requirement.metric_id in spec.metric_ids
+        )
+        if requirement.source_query_refs != expected:
+            raise ValueError("Analysis coverage sources must equal the verified QuerySpec group")
+        return expected
+
 
 class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
-    """Self-verifying immutable delivery source for the V2 analytics chain."""
+    """Self-verifying immutable delivery source for governed analytics."""
 
     schema_version: Literal[VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION] = (
         VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION
@@ -878,6 +921,8 @@ class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
         values.pop("schema_version", None)
         values.pop("content_hash", None)
         payload = VerifiedAnalysisSnapshotPayloadV3(**values)
+        if isinstance(payload.analysis_input, AnalysisInputV3):
+            return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
         return cls.model_construct(
             **payload.__dict__,
             schema_version=VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION,
@@ -888,14 +933,14 @@ class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
     def create_from_analysis_input(
         cls,
         *,
-        analysis_input: AnalysisInputV2,
+        analysis_input: AnalysisInput,
         candidates: AnalysisCandidateSetV2,
         verification_result_ref: VersionedArtifactRefV1,
         **values: object,
     ) -> "VerifiedAnalysisSnapshotV3":
         """Create only from one resolved Evidence -> Analysis handoff."""
 
-        resolved_input = AnalysisInputV2.model_validate(analysis_input.model_dump())
+        resolved_input = revalidate_analysis_input(analysis_input)
         resolved_candidates = AnalysisCandidateSetV2.model_validate(candidates.model_dump())
         verification = verify_analysis_facts_v3(
             resolved_input,

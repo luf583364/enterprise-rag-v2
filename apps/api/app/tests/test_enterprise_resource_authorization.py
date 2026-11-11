@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.application.knowledge_scope_registry_provider import (
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
     V2GrantBackedKnowledgeScopeRegistryProvider,
 )
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
@@ -272,8 +272,10 @@ def test_capability_key_alone_cannot_impersonate_super_admin():
 
 def test_database_explanation_uses_same_authority_and_keeps_kb_ids_separate():
     sessions, identities, (admin, user, _), kbs, store, resolver = _stack()
-    from app.application.effective_access_explain_service import EffectiveAccessExplainService
-    from app.application.effective_capability_service import AuthorizationContext
+    from app.application.access.effective_access_explain_service import (
+        EffectiveAccessExplainService,
+    )
+    from app.application.access.effective_capability_service import AuthorizationContext
     from app.domain.identity.models import UserStatus
     from app.tests.test_effective_access_explain_service import _Available
 
@@ -387,7 +389,9 @@ def test_registry_preserves_only_authorized_database_bindings_and_exact_capabili
 
 
 def test_database_explanation_distinguishes_disabled_source_from_unknown_source():
-    from app.application.effective_access_explain_service import EffectiveAccessExplainService
+    from app.application.access.effective_access_explain_service import (
+        EffectiveAccessExplainService,
+    )
     from app.tests.test_access_review_service import _actor
     from app.tests.test_effective_access_explain_service import _Available
 
@@ -427,7 +431,7 @@ def test_database_explanation_distinguishes_disabled_source_from_unknown_source(
 
 
 def test_access_review_recognizes_effective_super_role_and_flag_rollback():
-    from app.application.access_review_service import AccessReviewService
+    from app.application.access.access_review_service import AccessReviewService
     from app.infrastructure.persistence.sqlite_access_review_reader import SqliteAccessReviewReader
     from app.tests.test_access_review_service import _actor
 

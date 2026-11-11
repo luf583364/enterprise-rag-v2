@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.agent_run.execution_result import (
     AttachmentRetrievedChunkFactV1,
     AttachmentTargetedRetrievalPayloadV1,

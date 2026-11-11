@@ -29,7 +29,7 @@ def test_p8_0_per_kb_collection_routing(tmp_path: Path) -> None:
     """Active-version KBs read/write their version collection; KBs without
     versions continue to use kb_default; reprocess/delete-style file operations
     touch the resolved collection rather than legacy."""
-    from app.application.ingestion_service import IngestionService
+    from app.application.ingestion.ingestion_service import IngestionService
     from app.domain.ingestion.models import IngestionJob
     from app.domain.knowledge_base.index_registry import LEGACY_COLLECTION
     from app.domain.retrieval.planner import RetrievalIndexBinding, RetrievalPlanner
@@ -162,8 +162,8 @@ def test_p8_1_version_lifecycle_exactly_one_active(tmp_path: Path) -> None:
 def test_p8_2_rebuild_job_and_validation_report(tmp_path: Path) -> None:
     """Rebuild creates a new ready version in a new collection, leaves the old
     collection untouched, and stores per-file counts plus sample hit comparison."""
-    from app.application.index_rebuild_service import IndexRebuildService
-    from app.application.ingestion_service import IngestionService
+    from app.application.ingestion.index_rebuild_service import IndexRebuildService
+    from app.application.ingestion.ingestion_service import IngestionService
     from app.domain.ingestion.job_store import InMemoryIngestionJobStore
     from app.domain.ingestion.models import IngestionJob
     from app.domain.knowledge_base.index_registry import LEGACY_COLLECTION
@@ -229,8 +229,8 @@ def test_p8_2_rebuild_job_and_validation_report(tmp_path: Path) -> None:
 def test_p8_3_manifest_carries_real_index_versions(tmp_path: Path, monkeypatch) -> None:
     """Release manifest index_map uses active index ids; KBs without versions
     map to 'legacy'; manifest_hash still verifies with the existing formula."""
-    from app.application.container import get_container
-    from app.application.release_service import compute_manifest_hash
+    from app.application.bootstrap.container import get_container
+    from app.application.observability.release_service import compute_manifest_hash
     from app.core import app_config, config
     from app.domain.knowledge_base.index_registry import IndexVersionRegistry
     from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

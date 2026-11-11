@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { ArrowUpRight, Globe2, RefreshCw, Search, ShieldCheck } from "@lucide/vue";
+import { ArrowUpRight, Globe2, Search, ShieldCheck } from "@lucide/vue";
 import type { EChartsCoreOption } from "echarts/core";
 import type { ForeignTradeSnapshot, TradeBuyer, TradeCohort } from "@shared/foreignTrade";
 import { foreignTradeApi } from "@/api/foreignTrade";
@@ -29,7 +30,7 @@ const generatedAt = computed(() => snapshot.value ? new Date(snapshot.value.gene
 const colors = computed(() => {
   void colorTheme.value;
   const css = getComputedStyle(document.documentElement);
-  return { brand: css.getPropertyValue("--c-brand").trim(), text: css.getPropertyValue("--c-text-sub").trim(), border: css.getPropertyValue("--c-border").trim() };
+  return { brand: css.getPropertyValue("--c-brand-link").trim(), text: css.getPropertyValue("--c-text-sub").trim(), border: css.getPropertyValue("--c-border").trim() };
 });
 const chart = computed<EChartsCoreOption>(() => ({
   animation: false, color: [colors.value.brand],
@@ -113,7 +114,7 @@ onBeforeUnmount(() => {
   <main class="trade-page" :aria-busy="loading">
     <header class="trade-header">
       <div><p class="trade-eyebrow"><Globe2 :size="15" aria-hidden="true" /> 市场与客户观察</p><h1>外贸数据库</h1><p>从采购记录寻找客户线索，用原始证据判断跟进价值。</p></div>
-      <button class="trade-button" type="button" :disabled="loading || !canRead" @click="load"><RefreshCw :size="16" aria-hidden="true" />{{ loading ? '正在读取' : '刷新快照' }}</button>
+      <ConsoleRefreshButton :disabled="loading || !canRead" :loading="loading" label="刷新快照" @refresh="load" />
     </header>
     <p v-if="!canRead" class="trade-state" role="status">外贸数据目前仅向系统管理员开放。</p>
     <p v-else-if="error" class="trade-state trade-error" role="alert">{{ error }}</p>
@@ -146,7 +147,7 @@ onBeforeUnmount(() => {
         </aside>
       </div>
       <section class="trade-panel trade-buyers">
-        <header><div><h2>值得核查的采购方</h2><p>按最近记录日期、记录数排序 · 当前范围前 {{ cohort.displayed_buyers }} 个候选 · 搜索仅覆盖此列表</p></div><label class="trade-search"><Search :size="16" aria-hidden="true" /><input v-model="search" aria-label="搜索当前候选名单" placeholder="搜索当前名单中的企业" type="search" /></label></header>
+        <header><div><h2>值得核查的采购方</h2><p>按最近记录日期、记录数排序 · 当前范围前 {{ cohort.displayed_buyers }} 个候选 · 搜索仅覆盖此列表</p></div><label class="trade-search field-shell"><Search :size="16" aria-hidden="true" /><input v-model="search" aria-label="搜索当前候选名单" placeholder="搜索当前名单中的企业" type="search" /></label></header>
         <p v-if="!buyers.length" class="trade-state" role="status">{{ search ? '当前候选名单没有匹配项；这不代表全量数据中不存在该企业。' : '此范围没有可识别的采购方记录。' }}</p>
         <div v-else class="trade-table-wrap"><table>
           <thead><tr><th>采购方 / 身份依据</th><th>最近记录</th><th>活跃月数</th><th>记录数 / 条</th><th>关联供应方</th><th>核查证据</th></tr></thead>
@@ -177,29 +178,28 @@ onBeforeUnmount(() => {
 .trade-header,.trade-panel>header { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 h1,h2,p { margin: 0; } h1 { font-size: 27px; letter-spacing: -.7px; margin: 6px 0; } h2 { font-size: 17px; }
 .trade-header p,.trade-panel header p { color: var(--c-text-sub); font-size: 13px; line-height: 1.7; }
-.trade-eyebrow { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--c-brand)!important; }
-button,input { font: inherit; } button { cursor: pointer; } button:disabled { opacity: .55; cursor: wait; }
-.trade-button { display: inline-flex; gap: 8px; align-items: center; justify-content: center; padding: 10px 15px; border: 1px solid var(--c-border-strong); border-radius: 8px; background: var(--c-surface); color: var(--c-text); white-space: nowrap; }
-button:focus-visible,input:focus-visible,summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 3px; }
+.trade-eyebrow { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--c-brand-link)!important; }
+button { font: inherit; } button { cursor: pointer; } button:disabled { opacity: .55; cursor: wait; }
+.trade-button { display: inline-flex; gap: 8px; align-items: center; justify-content: center; padding: 10px 15px; border: var(--border-width) solid var(--c-border-strong); border-radius: 8px; background: var(--c-surface); color: var(--c-text); white-space: nowrap; }
+button:focus-visible,summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 3px; }
 .trade-provenance { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; font-size: 12px; color: var(--c-text-sub); }
-.trade-provenance span:first-child { display: inline-flex; gap: 7px; align-items: center; color: var(--c-brand); }
-.trade-scope { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1px; background: var(--c-border); border: 1px solid var(--c-border); border-radius: 10px; overflow: hidden; }
+.trade-provenance span:first-child { display: inline-flex; gap: 7px; align-items: center; color: var(--c-brand-link); }
+.trade-scope { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1px; background: var(--c-border); border: var(--border-width) solid var(--c-border); border-radius: 10px; overflow: hidden; }
 .trade-scope button { background: var(--c-surface); color: var(--c-text-sub); padding: 15px 20px; border: 0; text-align: left; border-bottom: 3px solid transparent; }
-.trade-scope button[aria-pressed=true] { background: var(--c-brand-soft); color: var(--c-brand); border-bottom-color: var(--c-brand); }
+.trade-scope button[aria-pressed=true] { background: var(--c-brand-soft); color: var(--c-brand-link); border-bottom-color: var(--c-brand); }
 .trade-scope span { display: block; font-size: 13px; margin-bottom: 7px; }.trade-scope strong { font-size: 22px; font-variant-numeric: tabular-nums; }.trade-scope small { font-size: 12px; font-weight: 400; }
-.trade-context { display: flex; gap: 14px; align-items: baseline; font-size: 13px; line-height: 1.7; }.trade-context strong { color: var(--c-brand); white-space: nowrap; }.trade-context p { color: var(--c-text-sub); }
-.trade-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-bottom: 1px solid var(--c-border); padding-bottom: 22px; }
-.trade-metrics article { display: grid; gap: 8px; padding: 0 22px; border-left: 1px solid var(--c-border); }.trade-metrics article:first-child { padding-left: 0; border: 0; }
+.trade-context { display: flex; gap: 14px; align-items: baseline; font-size: 13px; line-height: 1.7; }.trade-context strong { color: var(--c-brand-link); white-space: nowrap; }.trade-context p { color: var(--c-text-sub); }
+.trade-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-bottom: var(--border-width) solid var(--c-border); padding-bottom: 22px; }
+.trade-metrics article { display: grid; gap: 8px; padding: 0 22px; border-left: var(--border-width) solid var(--c-border); }.trade-metrics article:first-child { padding-left: 0; border: 0; }
 .trade-metrics span,.trade-metrics small { font-size: 12px; color: var(--c-text-sub); }.trade-metrics strong { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .trade-analysis { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(280px,1fr); gap: 20px; }
-.trade-panel { border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface); padding: 20px 22px; min-width: 0; }
+.trade-panel { border: var(--border-width) solid var(--c-border); border-radius: 10px; background: var(--c-surface); padding: 20px 22px; min-width: 0; }
 .trade-tag { background: var(--c-surface-2); color: var(--c-text-sub); padding: 4px 8px; border-radius: 5px; white-space: nowrap; font-size: 12px; }
 .trade-note { font-size: 12px; color: var(--c-text-sub); line-height: 1.7; }
-.trade-guide ol { padding: 0 0 0 22px; margin: 24px 0 18px; }.trade-guide li { padding-left: 7px; margin-bottom: 19px; font-size: 13px; }.trade-guide li::marker { color: var(--c-brand); font-weight: 600; }.trade-guide li p { color: var(--c-text-sub); margin-top: 6px; line-height: 1.8; }
-.trade-search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--c-border-strong); padding: 8px 11px; border-radius: 7px; color: var(--c-text-sub); }.trade-search input { border: 0; outline: none; background: transparent; color: var(--c-text); width: 210px; font-size: 13px; }
-.trade-table-wrap { margin-top: 20px; overflow: auto; max-height: 560px; }table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }th { color: var(--c-text-sub); background: var(--c-surface-2); font-weight: 500; white-space: nowrap; position: sticky; top: 0; }td,th { padding: 13px 12px; border-bottom: 1px solid var(--c-border); }td { font-variant-numeric: tabular-nums; }td:first-child { min-width: 250px; max-width: 460px; overflow-wrap: anywhere; }td small { display: block; color: var(--c-text-sub); font-size: 11px; margin-top: 5px; }td button { border: 0; color: var(--c-brand); background: transparent; white-space: nowrap; padding: 6px; }.selected { background: var(--c-brand-soft); }
-.trade-evidence article { border-top: 1px solid var(--c-border); padding-top: 18px; margin-top: 18px; }.trade-evidence article div { display: flex; gap: 18px; font-size: 13px; }.trade-evidence article p { margin: 12px 0; line-height: 1.8; overflow-wrap: anywhere; font-size: 13px; }.trade-evidence small { display: block; color: var(--c-text-sub); margin-top: 6px; overflow-wrap: anywhere; }
-summary { cursor: pointer; font-size: 13px; color: var(--c-brand); padding: 10px 0; }.trade-limitations { color: var(--c-text-sub); font-size: 12px; line-height: 1.9; }.trade-limitations p { overflow-wrap: anywhere; }code { font-size: 11px; }.trade-month-table { max-height: 230px; overflow: auto; }.trade-state { background: var(--c-surface); padding: 28px; border: 1px solid var(--c-border); border-radius: 8px; color: var(--c-text-sub); }.trade-error { color: var(--c-danger); }
+.trade-guide ol { padding: 0 0 0 22px; margin: 24px 0 18px; }.trade-guide li { padding-left: 7px; margin-bottom: 19px; font-size: 13px; }.trade-guide li::marker { color: var(--c-brand-link); font-weight: 600; }.trade-guide li p { color: var(--c-text-sub); margin-top: 6px; line-height: 1.8; }
+.trade-search { display: flex; align-items: center; gap: 8px; padding: 8px 11px; color: var(--c-text-sub); }.trade-search input { width: 210px; }
+.trade-table-wrap { margin-top: 20px; overflow: auto; max-height: 560px; }table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }th { color: var(--c-text-sub); background: var(--c-surface-2); font-weight: 500; white-space: nowrap; position: sticky; top: 0; }td,th { padding: 13px 12px; border-bottom: var(--border-width) solid var(--c-border); }td { font-variant-numeric: tabular-nums; }td:first-child { min-width: 250px; max-width: 460px; overflow-wrap: anywhere; }td small { display: block; color: var(--c-text-sub); font-size: 11px; margin-top: 5px; }td button { border: 0; color: var(--c-brand-link); background: transparent; white-space: nowrap; padding: 6px; }.selected { background: var(--c-brand-soft); }
+.trade-evidence article { border-top: var(--border-width) solid var(--c-border); padding-top: 18px; margin-top: 18px; }.trade-evidence article div { display: flex; gap: 18px; font-size: 13px; }.trade-evidence article p { margin: 12px 0; line-height: 1.8; overflow-wrap: anywhere; font-size: 13px; }.trade-evidence small { display: block; color: var(--c-text-sub); margin-top: 6px; overflow-wrap: anywhere; }
+summary { cursor: pointer; font-size: 13px; color: var(--c-brand-link); padding: 10px 0; }.trade-limitations { color: var(--c-text-sub); font-size: 12px; line-height: 1.9; }.trade-limitations p { overflow-wrap: anywhere; }code { font-size: 11px; }.trade-month-table { max-height: 230px; overflow: auto; }.trade-state { background: var(--c-surface); padding: 28px; border: var(--border-width) solid var(--c-border); border-radius: 8px; color: var(--c-text-sub); }.trade-error { color: var(--c-danger); }
 @media(max-width:1100px) { .trade-analysis { grid-template-columns: 1fr; }.trade-guide ol { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; }.trade-panel>header { flex-wrap: wrap; } }
-@media(max-width:700px) { .trade-page { padding: 18px 14px; gap: 16px; }.trade-header { align-items: flex-start; }h1 { font-size: 22px; }.trade-scope,.trade-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }.trade-metrics { gap: 20px; }.trade-metrics article { padding: 0 12px; }.trade-scope button { padding: 12px; }.trade-panel { padding: 16px; }.trade-guide ol { display: block; }.trade-context { display: block; }.trade-search,.trade-search input { width: 100%; }.trade-evidence article div { flex-wrap: wrap; } }
 </style>

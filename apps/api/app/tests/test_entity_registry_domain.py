@@ -5,7 +5,7 @@ from typing import Iterable
 import pytest
 from pydantic import ValidationError
 
-from app.application.entity_registry_approval_catalog import (
+from app.application.data_services.entity_registry_approval_catalog import (
     DenyAllEntityRegistryFields,
     P0SalesAnalyticsApprovedEntityFields,
 )

@@ -10,11 +10,13 @@ import docx
 import fitz
 import pytest
 
-from app.application.execution_control_context import ExecutionScopeViolation
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
+from app.application.evidence.goal_revision_full_text_evidence import (
+    build_goal_revision_full_text_evidence,
+)
 from app.domain.evidence.goal_revision_full_text import (
     GoalRevisionBlobProofV2,
     GoalRevisionBlobProofV3,
@@ -58,7 +60,7 @@ DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 def test_raw_tool_errors_are_not_promoted_to_document_failure_messages(
     status, capability, code, expected
 ):
-    from app.application.goal_evidence_status import _status_for_goal
+    from app.application.evidence.goal_evidence_status import _status_for_goal
 
     result = SimpleNamespace(status=status, capability_id=capability, error_code=code)
     assert _status_for_goal(

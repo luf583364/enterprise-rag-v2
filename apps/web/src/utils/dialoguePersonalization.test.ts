@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDialoguePersonalization } from "./dialoguePersonalization";
+import { buildDialoguePersonalization, getDialogueStarters } from "./dialoguePersonalization";
 
 describe("dialogue personalization", () => {
+  it.each([
+    [true, true, ["knowledge", "attachment", "analytics"]],
+    [true, false, ["knowledge", "attachment"]],
+    [false, true, ["attachment", "analytics"]],
+    [false, false, ["attachment"]],
+  ] as const)("offers only authorized knowledge/analytics starters (%s, %s)", (canUseKnowledge, canUseAnalytics, ids) => {
+    expect(getDialogueStarters({ canUseKnowledge, canUseAnalytics }).map(item => item.id)).toEqual(ids);
+  });
+
   it("shows knowledge-only guidance for an HR viewer without sales language", () => {
     const guide = buildDialoguePersonalization({
       departmentName: "人事部",

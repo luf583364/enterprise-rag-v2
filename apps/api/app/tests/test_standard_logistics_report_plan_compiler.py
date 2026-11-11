@@ -4,12 +4,12 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.application.governed_standard_report_coordinator import _metric_sources
-from app.application.standard_logistics_report_plan_compiler import (
+from app.application.reporting.governed_standard_report_coordinator import _metric_sources
+from app.application.execution.standard_logistics_report_plan_compiler import (
     LOGISTICS_STANDARD_REPORT_QUERY_IDS,
     compile_standard_logistics_report_plan,
 )
-from app.application.standard_sales_report_plan_compiler import (
+from app.application.execution.standard_sales_report_plan_compiler import (
     ReportMetricCompilationSource,
 )
 from app.domain.agent_run.planning import MAX_EXECUTION_ELAPSED_MS

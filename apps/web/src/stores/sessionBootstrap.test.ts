@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { create, list, listMessages, rename, suggestTitle } = vi.hoisted(() => ({
+const { create, list, listMessages, rename, generateTitle } = vi.hoisted(() => ({
   create: vi.fn(),
   list: vi.fn(),
   listMessages: vi.fn(),
   rename: vi.fn(),
-  suggestTitle: vi.fn(),
+  generateTitle: vi.fn(),
 }));
 
 vi.mock("@/api/sessions", async (importOriginal) => ({
@@ -21,7 +21,7 @@ vi.mock("@/api/sessions", async (importOriginal) => ({
     listMessages,
     remove: vi.fn(),
     rename,
-    suggestTitle,
+    generateTitle,
   },
 }));
 
@@ -78,8 +78,8 @@ describe("authenticated session bootstrap", () => {
     listMessages.mockResolvedValue([]);
     rename.mockReset();
     rename.mockResolvedValue({});
-    suggestTitle.mockReset();
-    suggestTitle.mockResolvedValue({ title: "考勤文件要点", source: "model" });
+    generateTitle.mockReset();
+    generateTitle.mockResolvedValue({ title: "考勤文件要点", source: "model" });
   });
 
   it("does not request session state before authentication completes", async () => {
@@ -171,12 +171,12 @@ describe("authenticated session bootstrap", () => {
 
     expect(applied).toBe(true);
     expect(created.title).toBe("考勤文件要点");
-    expect(suggestTitle).toHaveBeenCalledWith(
+    expect(generateTitle).toHaveBeenCalledWith(
       created.id,
-      { first_message: "请分析考勤4.png，并按文件概述、核心内容和重要结论输出" },
+      "请分析考勤4.png，并按文件概述、核心内容和重要结论输出", title,
       "",
     );
-    expect(rename).toHaveBeenCalledWith(created.id, { title: "考勤文件要点" }, "");
+    expect(rename).not.toHaveBeenCalled();
 
     list.mockResolvedValueOnce([{
       session_id: created.id, session_type: "dialogue", title: "考勤文件要点",
@@ -196,7 +196,7 @@ describe("authenticated session bootstrap", () => {
     const created = sessions.createSession("dialogue");
     await vi.waitFor(() => expect(sessions.isPersistedSession(created.id)).toBe(true));
     let resolveSuggestion!: (value: { title: string; source: "model" }) => void;
-    suggestTitle.mockReturnValueOnce(
+    generateTitle.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveSuggestion = resolve;
       }),
@@ -206,7 +206,7 @@ describe("authenticated session bootstrap", () => {
       "请总结人事制度",
       created.title,
     );
-    await vi.waitFor(() => expect(suggestTitle).toHaveBeenCalled());
+    await vi.waitFor(() => expect(generateTitle).toHaveBeenCalled());
 
     sessions.renameSession(created.id, "我手动设置的标题");
     resolveSuggestion({ title: "人事制度总结", source: "model" });

@@ -790,55 +790,7 @@ class EvidenceSufficiencyDecisionV2(ContractModel):
             or self.bundle_ref.artifact_hash != self.bundle_hash
         ):
             raise ValueError("sufficiency decision must bind the exact V2 Bundle")
-        _assert_unique(
-            (item.requirement_id for item in self.requirement_coverage),
-            "decision coverage requirements",
-        )
-        _assert_unique(self.unresolved_requirement_ids, "unresolved requirement ids")
-        _assert_unique(self.reason_codes, "sufficiency reason codes")
-        expected_requirements_hash = canonical_sha256(
-            tuple(
-                sorted(
-                    (item.requirement_id, item.requirement_hash)
-                    for item in self.requirement_coverage
-                )
-            )
-        )
-        if self.requirements_hash != expected_requirements_hash:
-            raise ValueError("sufficiency requirements hash mismatch")
-        unresolved = {
-            item.requirement_id for item in self.requirement_coverage if item.status != "covered"
-        }
-        if self.outcome == "sufficient" and (unresolved or self.unresolved_requirement_ids):
-            raise ValueError("sufficient decision requires complete coverage")
-        if self.outcome in {"delta_required", "stop_with_limitations"} and (
-            set(self.unresolved_requirement_ids) != unresolved
-        ):
-            raise ValueError("unresolved requirements must match coverage")
-        expected_action = {
-            "sufficient": "continue_to_analysis",
-            "delta_required": "request_bounded_delta",
-            "stop_with_limitations": "continue_to_analysis_limited",
-            "refused": "refuse",
-        }[self.outcome]
-        if self.next_action.action != expected_action:
-            raise ValueError("sufficiency outcome does not match NextAction")
-        if (self.outcome == "delta_required") != (self.bounded_delta is not None):
-            raise ValueError("only delta_required carries one bounded delta")
-        if self.bounded_delta is not None:
-            delta = self.bounded_delta
-            if (
-                delta.request_ref != self.request_ref
-                or delta.plan_ref != self.plan_ref
-                or delta.scope_grant_ref != self.scope_grant_ref
-                or delta.runtime_lineage_ref != self.runtime_lineage_ref
-                or delta.directive_ref != self.directive_ref
-            ):
-                raise ValueError("bounded delta cannot broaden or change Evidence scope")
-            if set(delta.unresolved_requirement_ids) != set(self.unresolved_requirement_ids):
-                raise ValueError("bounded delta requirements must match unresolved coverage")
-            if self.assessed_at >= self.scope_grant_ref.expires_at:
-                raise ValueError("bounded delta requires an unexpired ScopeGrant")
+        _require_sufficiency_decision_shape(self)
         return self
 
     @property
@@ -881,23 +833,7 @@ class _EvidenceCitationCatalogPayloadV2(ContractModel):
             raise ValueError("Citation Catalog Bundle ref must match the embedded V2 Bundle")
         if self.bundle_ref.artifact_schema_version != GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION:
             raise ValueError("Citation Catalog requires a governed-evidence-bundle.v2 ref")
-        _assert_unique((item.citation_id for item in self.citations), "citation ids")
-        _assert_unique((item.evidence_id for item in self.citations), "citation Evidence ids")
-        evidence_by_id = {item.evidence_id: item for item in self.bundle.items}
-        citation_evidence_ids = {item.evidence_id for item in self.citations}
-        if citation_evidence_ids != set(evidence_by_id):
-            raise ValueError("Citation Catalog must map every Bundle Evidence ID exactly once")
-        label_by_grain = {
-            "sales_order_head": "sales_order_analytics",
-            "sales_order_item": "sales_order_item_analytics",
-            "logistics_shipment": "logistics_shipment_analytics",
-            "order_shipment_relation": "order_shipment_bridge_analytics",
-        }
-        for citation in self.citations:
-            grain = evidence_by_id[citation.evidence_id].candidate.content.observation.fact_grain
-            expected_label = label_by_grain.get(grain)
-            if expected_label is None or citation.source_label_key != expected_label:
-                raise ValueError("Citation semantic label must match Evidence fact grain")
+        _require_citation_bijection(self.bundle.items, self.citations)
         return self
 
 
@@ -943,6 +879,81 @@ class EvidenceCitationCatalogV2(_EvidenceCitationCatalogPayloadV2):
             revision=self.revision,
             artifact_hash=self.content_hash,
         )
+
+
+def _require_sufficiency_decision_shape(decision) -> None:
+    _assert_unique(
+        (item.requirement_id for item in decision.requirement_coverage),
+        "decision coverage requirements",
+    )
+    _assert_unique(decision.unresolved_requirement_ids, "unresolved requirement ids")
+    _assert_unique(decision.reason_codes, "sufficiency reason codes")
+    expected_requirements_hash = canonical_sha256(
+        tuple(
+            sorted(
+                (item.requirement_id, item.requirement_hash)
+                for item in decision.requirement_coverage
+            )
+        )
+    )
+    if decision.requirements_hash != expected_requirements_hash:
+        raise ValueError("sufficiency requirements hash mismatch")
+    unresolved = {
+        item.requirement_id for item in decision.requirement_coverage if item.status != "covered"
+    }
+    if decision.outcome == "sufficient" and (unresolved or decision.unresolved_requirement_ids):
+        raise ValueError("sufficient decision requires complete coverage")
+    if decision.outcome in {"delta_required", "stop_with_limitations"} and (
+        set(decision.unresolved_requirement_ids) != unresolved
+    ):
+        raise ValueError("unresolved requirements must match coverage")
+    expected_action = {
+        "sufficient": "continue_to_analysis",
+        "delta_required": "request_bounded_delta",
+        "stop_with_limitations": "continue_to_analysis_limited",
+        "refused": "refuse",
+    }[decision.outcome]
+    if decision.next_action.action != expected_action:
+        raise ValueError("sufficiency outcome does not match NextAction")
+    if (decision.outcome == "delta_required") != (decision.bounded_delta is not None):
+        raise ValueError("only delta_required carries one bounded delta")
+    if decision.bounded_delta is not None:
+        delta = decision.bounded_delta
+        if (
+            delta.request_ref != decision.request_ref
+            or delta.plan_ref != decision.plan_ref
+            or delta.scope_grant_ref != decision.scope_grant_ref
+            or delta.runtime_lineage_ref != decision.runtime_lineage_ref
+            or delta.directive_ref != decision.directive_ref
+        ):
+            raise ValueError("bounded delta cannot broaden or change Evidence scope")
+        if set(delta.unresolved_requirement_ids) != set(decision.unresolved_requirement_ids):
+            raise ValueError("bounded delta requirements must match unresolved coverage")
+        if decision.assessed_at >= decision.scope_grant_ref.expires_at:
+            raise ValueError("bounded delta requires an unexpired ScopeGrant")
+
+
+def _require_citation_bijection(
+    items: tuple[GovernedEvidenceItemV2, ...],
+    citations: tuple[EvidenceSafeCitationV2, ...],
+) -> None:
+    _assert_unique((item.citation_id for item in citations), "citation ids")
+    _assert_unique((item.evidence_id for item in citations), "citation Evidence ids")
+    evidence_by_id = {item.evidence_id: item for item in items}
+    citation_evidence_ids = {item.evidence_id for item in citations}
+    if citation_evidence_ids != set(evidence_by_id):
+        raise ValueError("Citation Catalog must map every Bundle Evidence ID exactly once")
+    label_by_grain = {
+        "sales_order_head": "sales_order_analytics",
+        "sales_order_item": "sales_order_item_analytics",
+        "logistics_shipment": "logistics_shipment_analytics",
+        "order_shipment_relation": "order_shipment_bridge_analytics",
+    }
+    for citation in citations:
+        grain = evidence_by_id[citation.evidence_id].candidate.content.observation.fact_grain
+        expected_label = label_by_grain.get(grain)
+        if expected_label is None or citation.source_label_key != expected_label:
+            raise ValueError("Citation semantic label must match Evidence fact grain")
 
 
 def _content_matches_requirement(

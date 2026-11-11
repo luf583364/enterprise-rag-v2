@@ -4,8 +4,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.reports import router, require_report_read
-from app.application.container import get_container
-from app.application.report_artifact_scope_authorizer import ReportArtifactScopeAuthorizer
+from app.application.bootstrap.container import get_container
+from app.application.access.report_artifact_scope_authorizer import ReportArtifactScopeAuthorizer
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.tests._report_export_fixtures import export_context, report_authorization, report_principal
 
@@ -53,7 +53,7 @@ def test_report_task_api_is_owner_scoped_payload_free_cancellable_and_switchable
 def test_restored_summary_rechecks_current_source_permission_before_exposing_values(tmp_path):
     from app.tests.test_report_snapshot_v4_projection import _v4
     from app.tests.test_governed_sales_delivery import _deliver
-    from app.application.governed_sales_delivery import build_report_answer_view
+    from app.application.delivery.governed_sales_delivery import build_report_answer_view
 
     snapshot, output, catalog, plan = _v4()
     _, answer, _ = _deliver(output, catalog=catalog)

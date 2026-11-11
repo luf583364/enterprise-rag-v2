@@ -1,6 +1,7 @@
 """Durable rule switches; canonical resource grants remain the sole ACL authority."""
 
 from datetime import UTC, datetime
+import re
 from uuid import uuid4
 
 from app.domain.knowledge_base.access_grants import KnowledgeBaseGovernanceValidationError
@@ -33,6 +34,7 @@ class SqliteDataQueryRuleStore:
         stage: str,
         outcome: str,
         authorization_revision: int,
+        subject_ref: str | None = None,
     ) -> None:
         fields = ((rule_id, 128), (actor_id, 64), (request_id, 128), (stage, 64), (outcome, 64))
         if (
@@ -42,6 +44,13 @@ class SqliteDataQueryRuleStore:
             )
             or type(authorization_revision) is not int
             or authorization_revision < 0
+            or (
+                subject_ref is not None
+                and (
+                    not isinstance(subject_ref, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", subject_ref)
+                )
+            )
         ):
             raise AuditPersistenceError()
         try:
@@ -57,6 +66,7 @@ class SqliteDataQueryRuleStore:
                             "request_id": request_id,
                             "stage": stage,
                             "outcome": outcome,
+                            **({"subject_ref": subject_ref} if subject_ref is not None else {}),
                         },
                         authorization_revision=authorization_revision,
                         created_at=datetime.now(UTC),

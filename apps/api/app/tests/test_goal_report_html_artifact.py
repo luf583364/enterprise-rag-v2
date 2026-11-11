@@ -6,18 +6,20 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select, text
 
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.db_service import DbService
-from app.application.goal_business_evidence import build_goal_business_evidence
-from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.goal_report_artifact_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.data_services.db_service import DbService
+from app.application.evidence.goal_business_evidence import build_goal_business_evidence
+from app.application.delivery.goal_composite_delivery_projection import (
+    GoalCompositeDeliveryProjectionV1,
+)
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.reporting.goal_report_artifact_service import (
     GoalReportArtifactDenied,
     GoalReportArtifactUnavailable,
 )
-from app.application.goal_report_html import render_goal_report_html
-from app.application.plan_executor import PlanExecutor
-from app.application.report_service import ReportService
+from app.application.delivery.goal_report_html import render_goal_report_html
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.reporting.report_service import ReportService
 from app.domain.agent_run.goal_business_analysis import analyze_goal_business
 from app.domain.agent_run.goal_business_delivery import project_goal_business
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1, GoalToolResultV1

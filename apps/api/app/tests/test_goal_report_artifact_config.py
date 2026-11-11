@@ -61,7 +61,7 @@ def test_artifact_local_enabled_and_example_mirrors_remain_explicitly_off():
 
 @pytest.mark.parametrize("enabled", [False, True])
 def test_container_injects_scope_checker_only_for_enabled_artifacts(monkeypatch, tmp_path, enabled):
-    from app.application.container import Container
+    from app.application.bootstrap.container import Container
     from app.tests.test_knowledge_base_snapshot_config import _snapshot_pinning_runtime_values
 
     class Checker:
@@ -70,7 +70,7 @@ def test_container_injects_scope_checker_only_for_enabled_artifacts(monkeypatch,
 
     monkeypatch.setitem(
         sys.modules,
-        "app.application.goal_report_artifact_scope_checker",
+        "app.application.reporting.goal_report_artifact_scope_checker",
         SimpleNamespace(CurrentGoalReportArtifactScopeChecker=Checker),
     )
     monkeypatch.setenv("PERSISTENCE_BACKEND", "sqlite")

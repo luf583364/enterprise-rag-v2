@@ -5,10 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator, model_serializer
 
 from app.domain.agent_run.analysis_output import AnalysisOutputEnvelopeV1
 from app.domain.agent_run.analysis_verification import AnalysisSnapshotBuildResultV2
+from app.domain.agent_run.attachment_request_coverage import AttachmentRequestCoverageV1
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel
@@ -30,6 +31,14 @@ class AttachmentFullTextVerifiedAnalysisV1(ContractModel):
     analysis_output: AnalysisOutputEnvelopeV1
     attachment_refs: tuple[ContractId, ...] = Field(min_length=1, max_length=64)
     created_at: datetime
+    request_coverage: AttachmentRequestCoverageV1 | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_coverage(self, handler):
+        value = handler(self)
+        if self.request_coverage is None:
+            value.pop("request_coverage", None)
+        return value
 
     @field_validator("created_at")
     @classmethod
@@ -48,6 +57,20 @@ class AttachmentFullTextVerifiedAnalysisV1(ContractModel):
             raise ValueError("attachment Analysis Verification ref mismatch")
 
         snapshot = self.snapshot_result.snapshot
+        if self.request_coverage is not None:
+            coverage = self.request_coverage
+            if (
+                coverage.analysis_input_hash != self.analysis_input_ref.artifact_hash
+                or coverage.candidate_set_hash != self.candidate_set_ref.artifact_hash
+            ):
+                raise ValueError("attachment request coverage lineage mismatch")
+            known = {
+                item.claim_id for item in (*snapshot.verified_claims, *snapshot.rejected_claims)
+            }
+            if any(not set(item.claim_ids) <= known for item in coverage.items):
+                raise ValueError(
+                    "attachment request coverage references undeclared snapshot claims"
+                )
         expected_snapshot_ref = ArtifactRef(
             artifact_id=snapshot.verified_snapshot_id,
             revision=1,

@@ -29,10 +29,10 @@ from fastapi import (
 
 from app.api import upload_security
 from app.api.auth import get_identity_service, optional_authenticated_or_api_key
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.identity_service import IdentityService
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.identity_service import IdentityService
 from app.api.upload_security import UploadRejected, UploadValidation
-from app.application.container import Container, get_container
+from app.application.bootstrap.container import Container, get_container
 from app.core.config import get_settings
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal, UserStatus

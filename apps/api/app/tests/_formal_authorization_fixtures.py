@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.domain.identity.models import UserStatus
 from app.infrastructure.persistence.identity_store import IdentityStore
 from app.infrastructure.persistence.tables import RoleRow, UserRoleAssignmentRow, UserRow

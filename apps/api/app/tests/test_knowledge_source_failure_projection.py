@@ -4,14 +4,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.document_rag_primary_runtime import DocumentRagPrimaryError
-from app.application.execution_evidence_shadow import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.orchestration.document_rag_primary_runtime import DocumentRagPrimaryError
+from app.application.orchestration.execution_evidence_shadow import (
     _knowledge_observation_for_kb,
     _merged_projection_status,
     capture_capability_result,
 )
-from app.application.legacy_capability_projector import LegacyCapabilityProjector
+from app.application.conversation.legacy_capability_projector import LegacyCapabilityProjector
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.tests.test_document_rag_primary_runtime import _runtime
 from app.tests.test_route_plan_fixtures import _env, _packet

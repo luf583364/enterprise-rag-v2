@@ -135,8 +135,7 @@ class GoalAnalysisBatchV1(ContractModel):
             self.request_id != self.trace_id
             or self.handoff_at.tzinfo is None
             or self.handoff_at.utcoffset() is None
-            or tuple(entry.ordinal for entry in self.entries)
-            != tuple(range(1, len(self.entries) + 1))
+            or tuple(entry.ordinal for entry in self.entries) != self._expected_ordinals()
             or len({entry.goal_id for entry in self.entries if entry.goal_id is not None})
             != sum(entry.goal_id is not None for entry in self.entries)
             or len({entry.requirement_id for entry in self.entries}) != len(self.entries)
@@ -153,7 +152,10 @@ class GoalAnalysisBatchV1(ContractModel):
             raise ValueError("Goal Analysis batch is not closed")
         known = {entry.goal_id for entry in self.entries}
         dependencies = {entry.goal_id: entry.depends_on_goal_ids for entry in self.entries}
-        if any(not set(items) <= known for items in dependencies.values()):
+        if any(
+            not set(items) <= known | self._external_dependency_ids()
+            for items in dependencies.values()
+        ):
             raise ValueError("Goal Analysis dependency is unknown")
         visiting: set[str] = set()
         visited: set[str] = set()
@@ -165,13 +167,20 @@ class GoalAnalysisBatchV1(ContractModel):
                 return
             visiting.add(goal_id)
             for dependency_id in dependencies[goal_id]:
-                visit(dependency_id)
+                if dependency_id in dependencies:
+                    visit(dependency_id)
             visiting.remove(goal_id)
             visited.add(goal_id)
 
         for goal_id in dependencies:
             visit(goal_id)
         return self
+
+    def _expected_ordinals(self):
+        return tuple(range(1, len(self.entries) + 1))
+
+    def _external_dependency_ids(self):
+        return set()
 
 
 class GoalAnalysisResultV2(GoalAnalysisResultV1):

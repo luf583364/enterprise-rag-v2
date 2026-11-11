@@ -13,6 +13,7 @@ from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.network_policy.targets import DestinationPolicy
+from app.domain.network_policy.contracts import AttachmentModelPreauthorizationRuleV1
 
 # repo root = enterprise-rag-v2/ (this file is apps/api/app/core/config.py)
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -34,6 +35,8 @@ class FeatureFlags(BaseSettings):
     )
 
     chat_api: bool = False
+    bounded_chat_agent_v1: bool = False
+    bounded_goal_selection_v1: bool = False
     # Owner-approved content-only answers; dates stay unknown and explicitly limited.
     knowledge_undated_content_v1: bool = False
     knowledge_content_topic_match_v1: bool = False
@@ -52,6 +55,8 @@ class FeatureFlags(BaseSettings):
     # Read-only projection of environment answer models; never imports credentials.
     model_environment_sync_v1: bool = False
     network_modes_v1: bool = False
+    # Deployment-scoped attachment use; all source and per-call network checks remain mandatory.
+    attachment_model_preauth_v1: bool = False
     # Per-conversation answer-model selection over the existing controlled
     # session binding; disabling it returns new requests to the published default.
     conversation_model_selection: bool = False
@@ -165,11 +170,21 @@ class FeatureFlags(BaseSettings):
     controlled_data_api_v1: bool = False
     # Existing LF logistics metrics through the shared query/rule boundaries.
     controlled_logistics_data_v1: bool = False
+    lf_order_shipment_detail_v1: bool = False
+    lf_order_grade_detail_v1: bool = False
+    product_linkage_v1: bool = False
+    attachment_shipment_continuation_v1: bool = False
     foreign_trade_dashboard_v1: bool = False
     # BI 与聊天月度解读；只消费本次已验证证据，关闭恢复原期间合计。
     sales_bi_summary_v1: bool = False
+    # 自适应分析/DataView/同年半年比较；仅本次核验结果，关闭恢复原完整投影。
+    analysis_delivery_composition_v1: bool = False
     analytics_explanation_v1: bool = False
     analytics_summary_egress_v1: bool = False
+    # One execution loop; business inputs additionally require the local-only gate below.
+    dynamic_analysis_execution_v1: bool = False
+    # Local-only approved monthly planning inputs; no production approval issuer by default.
+    business_planning_inputs_v1: bool = False
     # Canonical per-rule grants and lifecycle; never bypasses source or field controls.
     data_query_rule_access_v1: bool = False
     # 自定义角色归档/恢复/归档内删除；仅角色控制面，不放宽平台管理权限或审计。
@@ -205,6 +220,10 @@ class FeatureFlags(BaseSettings):
     # data, knowledge bases, or model output; off restores ordinary chat.
     current_time_direct_answer_v1: bool = False
     observability: bool = False
+    operation_recording_required_v1: bool = False
+    message_feedback_v1: bool = False
+    notification_center_v1: bool = False
+    operation_snapshot_export_v1: bool = False
     # Private, short-lived Fixed E0 evaluation scope proof. Requires ordinary
     # observability and governed selected scope; off writes no private record.
     # QR-04 typed parent-child lineage. Requires the observability sink; it
@@ -228,6 +247,7 @@ class FeatureFlags(BaseSettings):
     # immutable releases on the governed registry; drafts never enter Query
     # Routing. Requires SQLite, QueryEnvelope, GoalRouting and ScopeGrant.
     entity_registry_v1: bool = False
+    entity_associations_v1: bool = False
     # Exposes only the owner-approved sales-customer logical field to the
     # entity-registry administration UI and validation/compiler boundary. It
     # never exposes physical database details or enables arbitrary filters;
@@ -330,6 +350,9 @@ class FeatureFlags(BaseSettings):
     # persists the same model for hydration. Off retains the complete legacy
     # text/table/citation path.
     delivery_view_sse_v1: bool = False
+    # Delivery-only item streaming of verified views; off retains one final view.
+    delivery_incremental_sse_v1: bool = False
+    verified_section_sse_v1: bool = False
     # First-batch document RAG Primary cutover. It reuses one authorized
     # retrieval result, then requires governed Evidence, Analysis and Delivery
     # before user-visible output. It does not depend on Shadow comparison or
@@ -355,6 +378,17 @@ class FeatureFlags(BaseSettings):
     # code-published safe metadata through an existing runtime-read boundary;
     # off removes this surface and never affects authorization or execution.
     skill_catalog_v1: bool = False
+    # Managed versions/publication/grants; disabled hides all managed catalog mutations.
+    managed_skills_v1: bool = False
+    office_trial_acceptance_v1: bool = False
+    office_natural_language_plan_v1: bool = False
+    managed_instruction_skills_v1: bool = False
+    # Explicit Office tasks only; requires a pinned networkless worker and current source/model grants.
+    office_skill_execution_v1: bool = False
+    # Approved table plans only; source/model grants and byte verification remain mandatory.
+    office_table_processing_v1: bool = False
+    office_workbook_copy_v1: bool = False
+    office_structured_meeting_v1: bool = False
     # Read-only, session-authorized chat prompt shortcuts. Off removes the menu
     # endpoint; neither state changes routing priority or execution authority.
     chat_skill_shortcuts_v1: bool = False
@@ -586,6 +620,15 @@ class FeatureFlags(BaseSettings):
                 "FF_V2_MULTI_GOAL_EXECUTION_V1 requires multi_goal_route_entry_v1 "
                 "and goal_execution_resolution_v1"
             )
+        if self.bounded_goal_selection_v1 and not (
+            self.bounded_chat_agent_v1
+            and self.multi_goal_execution_v1
+            and self.knowledge_semantic_analysis_v1
+        ):
+            raise ValueError(
+                "FF_V2_BOUNDED_GOAL_SELECTION_V1 requires bounded_chat_agent_v1, "
+                "multi_goal_execution_v1 and knowledge_semantic_analysis_v1"
+            )
         if self.goal_execution_feedback_v1 and not self.multi_goal_execution_v1:
             raise ValueError("FF_V2_GOAL_EXECUTION_FEEDBACK_V1 requires multi_goal_execution_v1")
         if self.goal_execution_adaptive_recovery_v1 and not self.goal_execution_feedback_v1:
@@ -693,6 +736,16 @@ class FeatureFlags(BaseSettings):
                 raise ValueError(
                     "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true requires " + ",".join(missing)
                 )
+        if self.verified_section_sse_v1 and not (
+            self.execution_progress_sse_v1 and self.delivery_view_sse_v1
+        ):
+            raise ValueError(
+                "FF_V2_VERIFIED_SECTION_SSE_V1 requires execution progress and delivery view SSE"
+            )
+        if self.delivery_incremental_sse_v1 and not self.delivery_view_sse_v1:
+            raise ValueError(
+                "FF_V2_DELIVERY_INCREMENTAL_SSE_V1 requires FF_V2_DELIVERY_VIEW_SSE_V1"
+            )
         if self.sales_report_interaction_v1 and not (
             self.governed_standard_reports_v1
             and self.execution_progress_sse_v1
@@ -733,8 +786,41 @@ class FeatureFlags(BaseSettings):
             )
         if self.controlled_logistics_data_v1 and not self.controlled_data_api_v1:
             raise ValueError("FF_V2_CONTROLLED_LOGISTICS_DATA_V1 requires controlled data API")
+        if self.lf_order_shipment_detail_v1 and not (
+            self.controlled_logistics_data_v1 and self.goal_result_binding_v1
+        ):
+            raise ValueError(
+                "FF_V2_LF_ORDER_SHIPMENT_DETAIL_V1 requires controlled logistics data and Goal result binding"
+            )
+        if self.lf_order_grade_detail_v1 and not (
+            self.lf_order_shipment_detail_v1
+            and self.multi_goal_route_entry_v1
+            and self.server_session_memory
+        ):
+            raise ValueError(
+                "FF_V2_LF_ORDER_GRADE_DETAIL_V1 requires LF detail, multi-Goal routing and owned server memory"
+            )
+        if self.product_linkage_v1 and not (
+            self.lf_order_grade_detail_v1 and self.goal_result_binding_v1
+        ):
+            raise ValueError("FF_V2_PRODUCT_LINKAGE_V1 requires LF grade and Goal result binding")
+        if self.attachment_shipment_continuation_v1 and not (
+            self.lf_order_shipment_detail_v1
+            and self.chat_attachment_full_text_analysis_v1
+            and self.multi_goal_route_entry_v1
+            and self.pending_route_state
+        ):
+            raise ValueError(
+                "FF_V2_ATTACHMENT_SHIPMENT_CONTINUATION_V1 requires detail, native attachment and route clarification"
+            )
         if self.sales_bi_summary_v1 and not self.controlled_data_api_v1:
             raise ValueError("FF_V2_SALES_BI_SUMMARY_V1 requires controlled data API")
+        if self.analysis_delivery_composition_v1 and not (
+            self.sales_bi_summary_v1 and self.delivery_view_model_v1
+        ):
+            raise ValueError(
+                "FF_V2_ANALYSIS_DELIVERY_COMPOSITION_V1 requires monthly summary and DeliveryView"
+            )
         if self.analytics_explanation_v1 and not (
             self.sales_bi_summary_v1 and self.network_modes_v1 and self.model_access_v1
         ):
@@ -744,6 +830,14 @@ class FeatureFlags(BaseSettings):
         if self.analytics_summary_egress_v1 and not self.analytics_explanation_v1:
             raise ValueError(
                 "FF_V2_ANALYTICS_SUMMARY_EGRESS_V1 requires verified analytics explanation"
+            )
+        if self.business_planning_inputs_v1 and not self.dynamic_analysis_execution_v1:
+            raise ValueError("business planning inputs requires dynamic_analysis_execution_v1")
+        if self.dynamic_analysis_execution_v1 and not (
+            self.model_access_v1 and self.network_modes_v1
+        ):
+            raise ValueError(
+                "FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1 requires published model access and network modes"
             )
         return self
 
@@ -800,9 +894,14 @@ class Settings(BaseSettings):
     # Canonical single-organization subject used by knowledge-base QUERY
     # grants. It is server-owned and is never accepted from an API payload.
     canonical_organization_id: str = "organization-default"
+    office_agent_image: str = "enterprise-rag-dsh:0.2.1rc2"
+    office_artifact_root: Path = _REPO_ROOT / "data" / "office_artifacts"
     model_access_encryption_key: SecretStr = Field(default=SecretStr(""), exclude=True)
     model_access_encryption_key_id: str = "model-access-key-v1"
     model_access_destinations: tuple[DestinationPolicy, ...] = Field(default=(), max_length=64)
+    attachment_model_preauth_rules: tuple[AttachmentModelPreauthorizationRuleV1, ...] = Field(
+        default=(), max_length=100
+    )
     # QR-03 is inert unless the feature flag is also enabled. Shadow compares
     # safe projections while keeping client history authoritative; primary
     # makes the owned server session the only context source and writer.

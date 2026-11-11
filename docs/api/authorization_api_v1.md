@@ -11,6 +11,8 @@
 
 本文定义正式 Role、RoleCapability、多角色 Assignment、Access Context 与管理 API。Capability 定义的唯一权威仍是 `app/domain/authorization/capabilities.py::CAPABILITY_CATALOG`；数据库只保存 Role 到已注册 key 的绑定。
 
+2026-10-22 负责人确认：`viewer` 及继承只读基础能力的 `analyst` 默认增加 `network.external_model.use`，让知识查询可使用已发布云端回答模型。现有库通过迁移 `20261022_0057` 同步；不隐含资源访问、资料外发、联网搜索或模型管理权限，冻结 admin/super_admin 绑定不变。依据与回退见[只读知识问答决策](../decisions/2026-10-22-knowledge-reader-cloud-dialogue.md)。
+
 ## 1. 当前用户 Access Context
 
 ```http

@@ -5,11 +5,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.governed_ad_hoc_report_coordinator import (
+from app.application.reporting.governed_ad_hoc_report_coordinator import (
     GovernedAdHocReportCoordinator,
 )
-from app.application.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
-from app.application.current_historical_analysis_scope import historical_sales_query_rule_ids
+from app.application.orchestration.governed_analytics_chat_primary import (
+    GovernedAnalyticsChatPrimary,
+)
+from app.application.access.current_historical_analysis_scope import historical_sales_query_rule_ids
 from app.domain.agent_run.governed_analytics_query_spec import GovernedAnalyticsQuerySpecV2
 from app.domain.db.catalog import LF_SALES_SOURCE_ID
 
@@ -42,7 +44,7 @@ def test_historical_sales_rule_comes_from_typed_evidence_not_followup_text():
 
 
 def test_logistics_history_requires_typed_logistics_rules_and_current_permission():
-    from app.application.data_platform_runtime import CurrentDataQueryRuleAccess
+    from app.application.data_services.data_platform_runtime import CurrentDataQueryRuleAccess
     from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
 
     historical = artifact(source_id=LF_LOGISTICS_SOURCE_ID, metric_ids=("shipment_count",))
@@ -130,7 +132,7 @@ def test_primary_propagates_guard_for_all_coordinator_attachment_orders(order):
 def test_historical_rule_is_rechecked_before_save_and_before_delivery(
     tmp_path, monkeypatch, denied_check, expected_saves
 ):
-    from app.application.report_service import ReportService
+    from app.application.reporting.report_service import ReportService
     from app.tests.test_historical_analysis_artifacts import (
         test_ad_hoc_coordinator_uses_historical_closure_without_execution,
     )
@@ -154,7 +156,7 @@ def test_historical_rule_is_rechecked_before_save_and_before_delivery(
 
     # The extraction test covers LF provenance; reuse the full hash-closed historical fixture for lifecycle checks.
     monkeypatch.setattr(
-        "app.application.governed_ad_hoc_report_coordinator.historical_sales_query_rule_ids",
+        "app.application.reporting.governed_ad_hoc_report_coordinator.historical_sales_query_rule_ids",
         lambda _, **kwargs: ("sales_amount_total",),
     )
     monkeypatch.setattr(GovernedAdHocReportCoordinator, "__init__", guarded_init)
@@ -167,7 +169,7 @@ def test_historical_rule_is_rechecked_before_save_and_before_delivery(
 
 @pytest.mark.parametrize("action", ["report.list", "report.preview", "report.export"])
 def test_historical_reads_recheck_current_rule_and_hide_revoked_artifacts(tmp_path, action):
-    from app.application.historical_analysis_access import (
+    from app.application.access.historical_analysis_access import (
         HistoricalAnalysisAccessService,
         HistoricalAnalysisAccessDenied,
     )

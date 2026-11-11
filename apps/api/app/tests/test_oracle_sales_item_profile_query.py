@@ -7,7 +7,7 @@ from hashlib import sha256
 import pytest
 from pydantic import ValidationError
 
-from app.application.oracle_sales_item_profile_query import (
+from app.application.data_services.oracle_sales_item_profile_query import (
     OracleSalesItemProfileObservationV1,
     OracleSalesItemProfileQueryAdapter,
     OracleSalesItemProfileQueryError,

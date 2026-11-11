@@ -6,16 +6,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.knowledge_semantic_analysis import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
@@ -42,7 +44,7 @@ from app.tests.test_route_plan_cutover import (
 def _setup(
     tmp_path, monkeypatch, query, source_text, *, transient=False, persistent=False, adaptive=False
 ):
-    import app.application.chat_service as chat
+    import app.application.conversation.chat_service as chat
 
     registry = GoalRegistry(
         registry_version="test-v1",
@@ -132,7 +134,7 @@ def _setup(
     monkeypatch.setattr(runtime_fixtures, "_Retrieval", Retrieval)
     handoff, _, retrieval, tool = runtime_fixtures._handoff_runtime(tmp_path)
     if adaptive:
-        from app.application.goal_knowledge_search_tool import GoalKnowledgeSearchTool
+        from app.application.execution.goal_knowledge_search_tool import GoalKnowledgeSearchTool
 
         tool = GoalKnowledgeSearchTool(
             tool._tool,
@@ -267,6 +269,55 @@ def test_company_questions_use_one_knowledge_goal_and_verified_delivery(
     assert not runtime._goal_replay
 
 
+@pytest.mark.parametrize(
+    ("has_process", "allow_partial"), [(False, True), (True, True), (False, False)]
+)
+def test_one_policy_goal_with_two_answer_requirements(
+    tmp_path, monkeypatch, has_process, allow_partial
+):
+    import app.application.conversation.chat_service as chat
+
+    query = "公司的年假有几天？具体怎么申请？"
+    days = "合成制度规定每年可休8天。"
+    process = "向值班组提交申请表。"
+    source = days + (process if has_process else "")
+    handoff, runtime, retrieval = _setup(tmp_path, monkeypatch, query, source)
+    monkeypatch.setattr(_FixedRoutePlanService, "subject_clarification_enabled", True)
+    settings = chat.get_settings()
+    monkeypatch.setattr(
+        chat,
+        "get_settings",
+        lambda: SimpleNamespace(
+            flags=settings.flags.model_copy(update={"goal_analysis_quality_v1": True})
+        ),
+    )
+
+    class PolicyCompletion(_Completion):
+        def complete(self, request):
+            if "ANSWER_COVERAGE" in request.prompt:
+                payload = json.loads(request.prompt.rsplit("\n", 1)[-1])
+                assert payload["USER_QUESTION"] == query
+                return json.dumps(
+                    {
+                        "outcome": "complete" if has_process else "incomplete",
+                        "claim_ids": [c["claim_id"] for c in payload["CLAIMS"]],
+                    }
+                )
+            return super().complete(request)
+
+    events = _chat(
+        handoff, runtime, PolicyCompletion(source), goal_fact_partial_delivery_enabled=allow_partial
+    )
+    text = _answer_text(events)
+    assert len(handoff.route.goals) == retrieval.attempts == 1
+    assert (days in text) == (has_process or allow_partial)
+    assert (process in text) == has_process
+    assert ("部分回答" in text) == (not has_process and allow_partial)
+    assert any(event.items for event in events if isinstance(event, CitationsEvent)) == (
+        has_process or allow_partial
+    )
+
+
 def test_persistent_retrieval_failure_stops_before_answer_generation(tmp_path, monkeypatch):
     handoff, runtime, retrieval = _setup(
         tmp_path, monkeypatch, "介绍一下样本材料公司", "不能泄漏的合成检索正文", persistent=True
@@ -287,7 +338,7 @@ async def test_recovery_revalidates_current_access_before_a_second_read(
     monkeypatch,
     changed,
 ):
-    from app.application.execution_control_context import ExecutionScopeViolation
+    from app.application.execution.execution_control_context import ExecutionScopeViolation
     from app.domain.retrieval.snapshot_validation import SnapshotEvidenceMismatch
 
     handoff, runtime, retrieval = _setup(

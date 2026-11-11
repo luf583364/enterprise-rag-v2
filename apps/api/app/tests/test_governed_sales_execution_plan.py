@@ -4,21 +4,21 @@ from datetime import date, datetime
 
 import pytest
 
-from app.application.analysis_directive_service import (
+from app.application.query_routing.analysis_directive_service import (
     AnalysisDirectiveBuildResultV2,
     _v2_decision_id,
     _v2_directive_id,
 )
-from app.application.governed_monthly_sales_execution import (
+from app.application.execution.governed_monthly_sales_execution import (
     compile_governed_monthly_sales_execution,
 )
-from app.application.governed_sales_execution_plan import (
+from app.application.execution.governed_sales_execution_plan import (
     ANALYTICS_OBSERVATION_EVIDENCE_KIND,
     _business_date,
     compile_governed_sales_execution_plan,
     route_time_scope_to_execution_bounds,
 )
-from app.application.standard_sales_report_plan_compiler import (
+from app.application.execution.standard_sales_report_plan_compiler import (
     compile_ad_hoc_report_no_execution,
 )
 from app.domain.agent_run.governed_analytics_policy import P0_SALES_METRIC_IDS

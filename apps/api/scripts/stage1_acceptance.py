@@ -8,7 +8,7 @@ import math
 import time
 from pathlib import Path
 
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
 
 DATABASE = Path(__file__).resolve().parents[1] / "data" / "lf_ceshi_analytics.db"
 QUESTIONS = (

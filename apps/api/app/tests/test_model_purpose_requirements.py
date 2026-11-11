@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from app.application.model_purpose_requirements import (
+from app.application.model_access.model_purpose_requirements import (
     required_model_publication_purposes,
     required_model_purposes,
 )

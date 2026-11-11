@@ -6,14 +6,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.knowledge_semantic_analysis import (
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
     _close_table_citations,
     _Failure,
 )
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.execution_result import (
     BusinessRecord,
     BusinessRecordsPayload,

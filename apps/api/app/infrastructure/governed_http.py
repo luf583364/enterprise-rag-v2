@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import ipaddress
 import json
+import logging
 import socket
 import ssl
 import time
@@ -23,6 +24,7 @@ from app.domain.network_policy.errors import EgressPolicyDenied
 # Saturation fails closed. Process shutdown may still wait for OS DNS timeout.
 _DNS_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="governed-dns")
 _DNS_SLOTS = BoundedSemaphore(4)
+logger = logging.getLogger(__name__)
 
 
 def _resolve(host: str, port: int, timeout: float) -> list:
@@ -89,6 +91,28 @@ class _PinnedHTTPSConnection(_PinnedHTTPConnection):
 class GovernedHttpClient:
     """No ambient proxy or automatic retries; each call requires fresh authority."""
 
+    def __init__(self, *, request_id: str | None = None) -> None:
+        self.request_id = request_id
+
+    def _log_failure(
+        self,
+        error: ProviderRequestFailed,
+        *,
+        stage: str,
+        started: float,
+        response_bytes: int,
+    ) -> None:
+        # Never log URL, headers, payload, response content or raw exception text.
+        logger.warning(
+            "governed HTTP failed stage=%s elapsed_ms=%d response_bytes=%d code=%s http_status=%s",
+            stage,
+            max(0, int((time.monotonic() - started) * 1000)),
+            response_bytes,
+            error.code,
+            error.http_status,
+            extra={"request_id": self.request_id},
+        )
+
     def request_bytes(self, policy: DestinationPolicy, url: str, **kwargs) -> bytes:
         """Exact bounded response bytes through the same pinned transport."""
         return b"".join(self._request_chunks(policy, url, **kwargs))
@@ -99,15 +123,20 @@ class GovernedHttpClient:
         url: str,
         **kwargs,
     ) -> dict:
+        started = time.monotonic()
+        body = b""
         try:
-            value = json.loads(b"".join(self._request_chunks(policy, url, **kwargs)))
+            body = b"".join(self._request_chunks(policy, url, **kwargs))
+            value = json.loads(body)
             if not isinstance(value, dict):
                 raise ValueError()
             return value
         except (ValueError, UnicodeError) as exc:
             if isinstance(exc, DestinationDenied):
                 raise
-            raise ProviderRequestFailed() from None
+            failure = ProviderRequestFailed()
+            self._log_failure(failure, stage="decode", started=started, response_bytes=len(body))
+            raise failure from None
 
     def stream_json(
         self,
@@ -120,11 +149,14 @@ class GovernedHttpClient:
         """Parse bounded streaming frames over the very same pinned transport."""
         if protocol not in {"sse", "ndjson"}:
             raise ValueError("unsupported stream protocol")
-        deadline = time.monotonic() + kwargs.get("timeout", 10)
+        started = time.monotonic()
+        deadline = started + kwargs.get("timeout", 10)
         chunks = self._request_chunks(policy, url, **kwargs)
         pending, event_data = b"", []
+        response_bytes = 0
         try:
             for chunk in chunks:
+                response_bytes += len(chunk)
                 pending += chunk
                 while b"\n" in pending:
                     line, pending = pending.split(b"\n", 1)
@@ -141,7 +173,11 @@ class GovernedHttpClient:
                     elif not line.strip():
                         continue
                     if time.monotonic() >= deadline:
-                        raise ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
+                        failure = ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
+                        self._log_failure(
+                            failure, stage="decode", started=started, response_bytes=response_bytes
+                        )
+                        raise failure
                     value = json.loads(line)
                     if not isinstance(value, dict):
                         raise ValueError()
@@ -149,7 +185,11 @@ class GovernedHttpClient:
             if protocol == "sse":
                 # A dropped stream is not a completed answer, even if earlier
                 # text was valid. The caller must not silently retry that text.
-                raise ProviderRequestFailed("MODEL_STREAM_INCOMPLETE")
+                failure = ProviderRequestFailed("MODEL_STREAM_INCOMPLETE")
+                self._log_failure(
+                    failure, stage="decode", started=started, response_bytes=response_bytes
+                )
+                raise failure
             if pending.strip():
                 value = json.loads(pending)
                 if not isinstance(value, dict):
@@ -158,7 +198,11 @@ class GovernedHttpClient:
         except (ValueError, UnicodeError) as exc:
             if isinstance(exc, DestinationDenied):
                 raise
-            raise ProviderRequestFailed() from None
+            failure = ProviderRequestFailed()
+            self._log_failure(
+                failure, stage="decode", started=started, response_bytes=response_bytes
+            )
+            raise failure from None
         finally:
             chunks.close()
 
@@ -178,10 +222,12 @@ class GovernedHttpClient:
             raise ValueError("invalid HTTP budget")
         if method not in {"GET", "POST"}:
             raise ValueError("unsupported HTTP method")
-        deadline = time.monotonic() + timeout
+        started = time.monotonic()
+        deadline = started + timeout
         host, port = policy.check_url(url)
         authorize()
         timed_out = Event()
+        stage, size = "dns", 0
         try:
             addresses = _resolve(host, port, deadline - time.monotonic())
             if not addresses:
@@ -200,6 +246,7 @@ class GovernedHttpClient:
             response = None
             try:
                 authorize()
+                stage = "prepare"
                 request_headers = {"Accept": "application/json", **(headers or {})}
                 if any(
                     name.lower() in {"host", "connection", "transfer-encoding", "content-length"}
@@ -219,6 +266,8 @@ class GovernedHttpClient:
                 connection.timeout = deadline - time.monotonic()
                 if connection.timeout <= 0:
                     raise TimeoutError()
+                # connect includes TCP and TLS; neither is a model response wait.
+                stage = "connect"
                 connection.connect()
                 transport_socket = connection.sock
 
@@ -239,7 +288,9 @@ class GovernedHttpClient:
                 timer.daemon = True
                 timer.start()
                 path = (parts.path or "/") + ("?" + parts.query if parts.query else "")
+                stage = "send"
                 connection.request(method, path, body=body, headers=request_headers)
+                stage = "headers"
                 response = connection.getresponse()
                 if response.status != 200:
                     # In particular, never follow Location with a provider key.
@@ -253,7 +304,7 @@ class GovernedHttpClient:
                         raise ProviderRequestFailed()
                     if content_length > max_bytes:
                         raise ProviderRequestFailed("MODEL_RESPONSE_TOO_LARGE")
-                size = 0
+                stage = "body"
                 while True:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
@@ -279,11 +330,19 @@ class GovernedHttpClient:
                 connection.close()
         except EgressPolicyDenied:
             raise
+        except ProviderRequestFailed as exc:
+            self._log_failure(exc, stage=stage, started=started, response_bytes=size)
+            raise
         except (TimeoutError, socket.timeout):
-            raise ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT") from None
+            failure = ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
+            self._log_failure(failure, stage=stage, started=started, response_bytes=size)
+            raise failure from None
         except (OSError, http.client.HTTPException, ValueError) as exc:
             if isinstance(exc, DestinationDenied):
                 raise
             if timed_out.is_set():
-                raise ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT") from None
-            raise ProviderRequestFailed() from None
+                failure = ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
+            else:
+                failure = ProviderRequestFailed()
+            self._log_failure(failure, stage=stage, started=started, response_bytes=size)
+            raise failure from None

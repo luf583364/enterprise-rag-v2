@@ -116,11 +116,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .action-menu { position: relative; display: inline-block; text-align: left; }
-.action-menu__trigger { display: inline-flex; min-height: 32px; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface); color: var(--c-text-sub); font-size: var(--text-label); font-weight: var(--weight-semibold); }
-.action-menu__trigger:hover,.action-menu__trigger:focus-visible { border-color: var(--c-brand); color: var(--c-brand-link); outline: 0; }
-.action-menu__panel { position: fixed; z-index: 60; display: grid; width: min(210px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; gap: 3px; padding: 6px; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface); box-shadow: var(--panel-shadow); }
-.action-menu__panel button { display: grid; gap: 2px; width: 100%; padding: 8px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--c-text); text-align: left; }
-.action-menu__panel button:hover:not(:disabled),.action-menu__panel button:focus-visible { background: var(--c-brand-soft); outline: 0; }
+.action-menu__trigger { display: inline-flex; min-height: 32px; align-items: center; gap: 5px; padding: 0 9px; border: var(--border-width) solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text-sub); font-size: var(--text-label); font-weight: var(--weight-semibold); }
+@media (hover: hover) { .action-menu__trigger:hover { border-color: var(--c-brand); color: var(--c-brand-link); } }
+.action-menu__trigger:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+.action-menu__panel { position: fixed; z-index: 60; display: grid; width: min(210px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; gap: 3px; padding: 4px; border: 0; border-radius: var(--r-lg); background: var(--c-surface); box-shadow: var(--elevation-panel); }
+.action-menu__panel button { display: grid; gap: 2px; width: 100%; padding: 8px 9px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--c-text); text-align: left; }
+@media (hover: hover) { .action-menu__panel button:hover:not(:disabled) { background: var(--c-brand-soft); } }
+.action-menu__panel button:focus-visible { background: var(--c-brand-soft); outline: var(--focus-outline); outline-offset: -2px; }
 .action-menu__panel button.danger { color: var(--c-danger); }
 .action-menu__panel button:disabled { cursor: not-allowed; color: var(--c-text-muted); opacity: .72; }
 .action-menu__panel strong { font-size: var(--text-label); font-weight: var(--weight-semibold); }

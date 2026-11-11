@@ -200,6 +200,7 @@ export interface DeliveryCapabilityV1 {
   enabled: boolean;
   disabled_reason?: string | null;
 }
+export const ATTACHMENT_DEMAND_OUTPUT_CAPABILITY = "attachment-demand-output.v1";
 export interface AnswerViewModelV1 {
   schema_version: "answer-view-model.v1";
   view_model_id: string;

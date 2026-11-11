@@ -4,7 +4,7 @@ import threading
 import anyio
 import pytest
 
-from app.application.execution_progress import (
+from app.application.execution.execution_progress import (
     ExecutionProgress,
     ObservedResult,
     observe_phase,

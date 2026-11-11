@@ -20,6 +20,7 @@ from app.domain.query_routing.pending_state import (
     PendingRouteStateV4,
     PendingRouteStateV5,
     PendingRouteStateV6,
+    PendingAttachmentShipmentV7,
     PendingRouteStateConflict,
     PendingRouteStateUnavailable,
 )
@@ -267,7 +268,9 @@ class SqlitePendingRouteStore:
         new_token_hash: str,
         now: datetime,
     ) -> PendingRouteStateV2:
-        if not isinstance(state, PendingRouteStateV2) or state.is_expired(now):
+        if not isinstance(
+            state, (PendingRouteStateV2, PendingAttachmentShipmentV7)
+        ) or state.is_expired(now):
             raise PendingRouteStateUnavailable("pending state unavailable")
         if new_token_hash == state.resume_token_hash:
             raise PendingRouteStateConflict("resume credential must change")
@@ -508,6 +511,8 @@ def _state(row: PendingRouteStateRow) -> PendingRouteState:
         state = PendingRouteStateV5.model_validate(payload)
     elif version == "pending-route-state.v6":
         state = PendingRouteStateV6.model_validate(payload)
+    elif version == "pending-route-state.v7":
+        state = PendingAttachmentShipmentV7.model_validate(payload)
     else:
         raise PendingRouteStateUnavailable("unsupported pending state version")
     if state.state_hash != row.state_hash or state.resume_token_hash != row.resume_token_hash:

@@ -6,8 +6,8 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import select
 
-from app.application.chat_attachment_job_service import ChatAttachmentJobService
-from app.application.chat_attachment_service import ChatAttachmentService
+from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
 from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.context.chat_attachment_job import (
     ChatAttachmentJobConflict,

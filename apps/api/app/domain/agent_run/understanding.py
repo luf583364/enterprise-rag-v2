@@ -28,6 +28,7 @@ from app.domain.agent_run.models import ContextPacket
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.query_routing.goal_registry import DocumentAnswerPurpose, GoalOutputIntent
 from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
+from app.domain.query_routing.query_envelope import DeliveryPreference
 
 # Explicit document slots remain untrusted names until the authorized catalog binds them.
 _EXPLICIT_FULLTEXT_FILENAME = re.compile(
@@ -50,6 +51,41 @@ class DeliverableSpec(BaseModel):
     report_type: str | None = None
     report_detail: Literal["summary", "full"] = "summary"
     export_formats: list[Literal["pdf", "xlsx"]] = Field(default_factory=list)
+
+
+def requested_export_formats(query: str) -> tuple[str, ...]:
+    formats = []
+    for clause in re.split(r"[，。；,;！!？?]", query):
+        if not re.search(r"导出|输出|生成|保存|下载|做成|转成|制作", clause):
+            continue
+        if re.search(r"不要|不需要|不用|无需|别", clause):
+            continue
+        for name, expression in (("xlsx", r"Excel|xlsx"), ("pdf", r"PDF")):
+            if re.search(expression, clause, re.I) and name not in formats:
+                formats.append(name)
+    return tuple(formats)
+
+
+def resolved_candidate_delivery(
+    candidate: UnderstandingCandidateV2, preference: DeliveryPreference, query: str
+) -> DeliveryPreference:
+    """Bind candidate delivery to verified request text; this grants no execution capability."""
+    formats = tuple(candidate.deliverable_spec.export_formats)
+    if not set(formats).issubset({*requested_export_formats(query), *preference.export_formats}):
+        raise MultiGoalUnderstandingError("DELIVERY_INTENT_SOURCE_MISMATCH")
+    report = any(g.goal_type == "delivery.report_request" for g in candidate.goal_candidates)
+    mode = (
+        "report"
+        if report
+        else (candidate.desired_output if preference.mode == "answer" else preference.mode)
+    )
+    if mode == "report" and not report:
+        mode = "analysis" if candidate.desired_output == "analysis" else "answer"
+    return DeliveryPreference(
+        mode=mode,
+        stream=preference.stream,
+        export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))),
+    )
 
 
 class SlotCandidate(BaseModel):
@@ -395,6 +431,7 @@ class SemanticUnderstanding:
                     packet.effective_query,
                     packet.selected_turns,
                     semantic_goals=semantic_goals,
+                    **({"attachment_context": True} if attachment_context else {}),
                 )
                 if semantic_goals is not None
                 else (

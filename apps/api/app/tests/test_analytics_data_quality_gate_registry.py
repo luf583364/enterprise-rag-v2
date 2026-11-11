@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from app.application import analytics_data_quality_gate_registry as gate_registry_module
-from app.application.analytics_data_quality_gate_registry import (
+from app.application.data_services import (
+    analytics_data_quality_gate_registry as gate_registry_module,
+)
+from app.application.data_services.analytics_data_quality_gate_registry import (
     AnalyticsDataQualityGateRegistryError,
     FileSystemAnalyticsDataQualityGateRegistry,
 )

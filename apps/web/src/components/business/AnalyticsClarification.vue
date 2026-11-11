@@ -36,7 +36,7 @@ const emit = defineEmits<{ select: [message: string] }>();
 .clarification {
   display: grid;
   gap: 14px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 14px;
   background: var(--c-surface);
   padding: 16px;
@@ -46,7 +46,7 @@ const emit = defineEmits<{ select: [message: string] }>();
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  color: var(--c-brand);
+  color: var(--c-brand-link);
 }
 
 .clarification__copy p {
@@ -65,7 +65,7 @@ const emit = defineEmits<{ select: [message: string] }>();
   border: 1px solid color-mix(in srgb, var(--c-brand) 35%, var(--c-border));
   border-radius: 999px;
   background: var(--c-brand-soft);
-  color: var(--c-brand);
+  color: var(--c-brand-link);
   padding: 8px 12px;
   font-weight: var(--weight-semibold);
 }

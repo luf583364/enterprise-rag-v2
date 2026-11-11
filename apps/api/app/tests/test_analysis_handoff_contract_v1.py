@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.analysis_handoff_service import AnalysisHandoffService
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffService
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffResultV1
 from app.tests._evidence_ingress_fixtures import NOW
 from app.tests.test_analysis_contract_v1 import (

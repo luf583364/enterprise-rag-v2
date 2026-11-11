@@ -1,4 +1,5 @@
 import json
+import pytest
 
 from app.domain.retrieval.evidence import EvidencePack
 from app.infrastructure.llm.generator import GLMConfig, GLMGenerator, OllamaConfig, OllamaGenerator
@@ -125,7 +126,8 @@ def test_glm_stream_captures_stop_and_ignores_malformed_usage(monkeypatch):
     assert usage == {"finish_reason": "stop", "model": "glm-4-flash"}
 
 
-def test_glm_thinking_disabled_is_sent_in_request(monkeypatch):
+@pytest.mark.parametrize("model_id", ["glm-5.1", "glm-5.2", "glm-5.3"])
+def test_glm_thinking_disabled_is_sent_in_request(monkeypatch, model_id):
     # glm-5.1 thinks by default; hidden reasoning burns max_tokens and truncated
     # the visible answer. thinking_type="disabled" must reach the request body.
     captured: dict = {}
@@ -136,12 +138,13 @@ def test_glm_thinking_disabled_is_sent_in_request(monkeypatch):
 
     monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
     generator = GLMGenerator(
-        GLMConfig(
-            api_key="k", model="glm-5.1", base_url="http://glm.test", thinking_type="disabled"
-        )
+        GLMConfig(api_key="k", model=model_id, base_url="http://glm.test", thinking_type="disabled")
     )
     list(generator.stream_generate("prompt", EvidencePack(query="q")))
-    assert captured["body"]["thinking"] == {"type": "disabled"}
+    assert captured["body"]["thinking"] == {
+        "type": "enabled" if model_id == "glm-5.3" else "disabled"
+    }
+    assert captured["body"].get("reasoning_effort") == ("low" if model_id == "glm-5.3" else None)
 
 
 def test_glm_thinking_omitted_when_unset(monkeypatch):

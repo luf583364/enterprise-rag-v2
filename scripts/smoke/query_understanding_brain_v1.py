@@ -20,7 +20,7 @@ API_ROOT = REPO_ROOT / "apps" / "api"
 if str(API_ROOT) not in sys.path:
     sys.path.insert(0, str(API_ROOT))
 
-from app.application.legacy_execution_intent_adapter import (  # noqa: E402
+from app.application.conversation.legacy_execution_intent_adapter import (  # noqa: E402
     LegacyExecutionIntentDenied,
     legacy_route_for_goal_types,
 )

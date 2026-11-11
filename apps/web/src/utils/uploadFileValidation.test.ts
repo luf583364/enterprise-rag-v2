@@ -7,6 +7,14 @@ function file(name: string, size: number): File {
 }
 
 describe("validateUploadFile", () => {
+  it("opens CSV only for explicitly opted-in chat callers", () => {
+    expect(validateUploadFile(file("data.csv", 12))).not.toBeNull();
+    expect(validateUploadFile(file("data.csv", 12), { allowCsv: false })).not.toBeNull();
+    expect(validateUploadFile(file("data.CSV", 12), { allowCsv: true })).toBeNull();
+    expect(validateUploadFile(file("data.csv", 0), { allowCsv: true })).toBe("文件内容为空");
+    expect(validateUploadFile(file("data.csv", 50 * 1024 * 1024 + 1), { allowCsv: true })).toBe("文件不能超过 50 MB");
+    expect(UPLOAD_FILE_ACCEPT).not.toContain(".csv");
+  });
   it.each(["png", "jpg", "jpeg", "pdf", "docx", "xlsx", "txt", "md"])(
     "accepts .%s files",
     (suffix) => {

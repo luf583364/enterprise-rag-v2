@@ -90,7 +90,7 @@ try {
   async function choose(id){
     const ids=['original','slate','apricot','violet'];
     await page.locator('.theme-picker__trigger').click();
-    await page.getByRole('menuitemradio').nth(ids.indexOf(id)).click();
+    await page.locator('.theme-picker__option').nth(ids.indexOf(id)).click();
     await page.waitForFunction(id=>document.documentElement.dataset.colorTheme===id,id);
     await page.waitForTimeout(240); // Let the existing button color transition settle before snapshots.
   }
@@ -114,6 +114,9 @@ try {
   await page.goto(origin+'/__theme-suite?route=/login');
   await page.locator('.auth-card').waitFor();
   await check('Login: four palettes, form draft and original decoration persist',async()=>{
+    assert.equal(await page.locator('.background-toggle').getAttribute('aria-pressed'),'false');
+    assert.equal(await page.locator('.login-background').count(),0);
+    await page.locator('.background-toggle').click();
     await page.getByPlaceholder('请输入账号').fill('theme-preview');
     await page.getByPlaceholder('请输入密码').fill('not-a-real-password');
     for(const id of ['original','slate','apricot','violet']){
@@ -132,14 +135,15 @@ try {
   await check('Picker keyboard, Escape, outside click and reload persistence',async()=>{
     const trigger=page.locator('.theme-picker__trigger');
     await trigger.focus();await page.keyboard.press('ArrowDown');
-    assert.equal(await page.getByRole('menuitemradio').count(),4);
+    const paletteCount = await page.evaluate(async () => (await import('/src/composables/useColorTheme.ts')).COLOR_THEMES.length);
+    assert.equal(await page.locator('.theme-picker__option').count(),paletteCount);
     await page.keyboard.press('Home');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.colorTheme),'slate');
     assert(await trigger.evaluate(el=>el===document.activeElement));
     await trigger.click();await page.keyboard.press('Escape');
-    assert.equal(await page.getByRole('menu').count(),0);
+    assert.equal(await page.getByRole('dialog', { name: '选择配色' }).count(),0);
     await trigger.click();await page.locator('h2').click();
-    assert.equal(await page.getByRole('menu').count(),0);
+    assert.equal(await page.getByRole('dialog', { name: '选择配色' }).count(),0);
     await page.reload();await page.locator('.auth-card').waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.colorTheme),'slate');
   });

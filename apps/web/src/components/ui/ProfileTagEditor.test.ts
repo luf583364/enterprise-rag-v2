@@ -45,6 +45,6 @@ describe("ProfileTagEditor", () => {
     expect(source).toContain("compositionend");
     expect(source).toContain("<fieldset");
     expect(source).toContain('aria-live="polite"');
-    expect(source).toContain('class="profile-tag-list"');
+    expect(source).toContain('class="profile-tag-list field-shell"');
   });
 });

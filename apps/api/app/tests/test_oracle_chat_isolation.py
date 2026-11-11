@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import require_authenticated_or_api_key
 from app.api.sessions import resolve_session_principal
-from app.application import container as container_module
-from app.application.session_message_service import SessionMessageService
+from app.application.bootstrap import container as container_module
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.app_config import AppConfig, DatabaseSlotConfig
 from app.core.config import get_settings
 from app.domain.db.catalog import QueryCatalog

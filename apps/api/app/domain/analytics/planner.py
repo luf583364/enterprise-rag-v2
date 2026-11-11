@@ -154,8 +154,10 @@ def comparison_time_range(plan: AnalyticsQueryPlan) -> TimeRange | None:
         start = _shift_year(current.start, -1)
         end = _shift_year(current.end, -1)
     else:
-        start = _shift_month(current.start, -1)
-        end = _shift_month(current.end, -1)
+        # 环比 follows the selected calendar period; a quarter is not one month.
+        months = {"quarter": 3, "half_year": 6, "year": 12}.get(current.period_type, 1)
+        start = _shift_month(current.start, -months)
+        end = _shift_month(current.end, -months)
         if current.end.day == calendar.monthrange(current.end.year, current.end.month)[1]:
             end = end.replace(day=calendar.monthrange(end.year, end.month)[1])
     return TimeRange(

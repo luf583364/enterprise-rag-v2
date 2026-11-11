@@ -22,6 +22,7 @@ def test_legacy_public_web_citation_requires_safe_https_locator() -> None:
         "table_id": None,
         "score": None,
         "source_span": "https://docs.python.org/3/",
+        "shipment_number": None,
         "preview_text": "Python documentation.",
     }
 

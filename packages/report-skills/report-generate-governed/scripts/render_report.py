@@ -15,7 +15,7 @@ API_ROOT = Path(__file__).resolve().parents[4] / "apps" / "api"
 if str(API_ROOT) not in sys.path:
     sys.path.insert(0, str(API_ROOT))
 
-from app.application.report_render_service import ReportRenderService
+from app.application.reporting.report_render_service import ReportRenderService
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.reporting.snapshot import ReportNarrativeSnapshotV1, ReportSnapshot
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer

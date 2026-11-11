@@ -3,12 +3,14 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from app.application.plan_executor import PlanExecutor
-from app.application.temporary_attachment_full_text_tool import (
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.execution.temporary_attachment_full_text_tool import (
     TEMPORARY_ATTACHMENT_SOURCE_ID,
     TemporaryAttachmentFullTextTool,
 )
-from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.query_routing.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.agent_run.execution_result import AttachmentChunkFactsPayloadV1
 from app.domain.context.attachment_analysis import project_attachment_manifest

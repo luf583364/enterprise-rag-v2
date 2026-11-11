@@ -14,19 +14,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps" / "api"))
 from app.tests.test_attachment_full_text_analysis import _request, _two_chunk_request
 from app.tests.test_attachment_semantic_analysis_strategy import QueueCompletion
 from app.tests._evidence_ingress_fixtures import NOW
-from app.application.attachment_semantic_analysis_strategy import (
+from app.application.analysis.attachment_semantic_analysis_strategy import (
     AttachmentSemanticAnalysisStrategy,
 )
-from app.application.attachment_semantic_entailment_verifier import (
+from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
-from app.application.attachment_full_text_analysis import (
+from app.application.analysis.attachment_full_text_analysis import (
     AttachmentFullTextAnalysisCoordinator,
 )
-from app.application.attachment_full_text_delivery import (
+from app.application.delivery.attachment_full_text_delivery import (
     AttachmentFullTextDeliveryCoordinator,
 )
-from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 
 
 def main():

@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.application.oracle_sales_profile_query import (
+from app.application.data_services.oracle_sales_profile_query import (
     OracleSalesProfileObservationV1,
     OracleSalesProfileQueryAdapter,
     OracleSalesProfileQueryError,
@@ -196,7 +196,7 @@ def test_adapter_rejects_compiled_query_db_slot_tampering(monkeypatch) -> None:
 
     approved = compile_registered_readonly_query(catalog, ORACLE_SALES_PROFILE_QUERY_ID, {})
     monkeypatch.setattr(
-        "app.application.oracle_sales_profile_query.compile_registered_readonly_query",
+        "app.application.data_services.oracle_sales_profile_query.compile_registered_readonly_query",
         lambda *_args, **_kwargs: approved.model_copy(update={"db_slot": "express_db"}),
     )
     adapter = OracleSalesProfileQueryAdapter(catalog=catalog, executor=executor)

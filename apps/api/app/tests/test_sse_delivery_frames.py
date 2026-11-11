@@ -5,7 +5,11 @@ import json
 
 import pytest
 
-from app.application.sse import _enforce_and_serialize, _with_initial_start, answer_delta_chunks
+from app.application.delivery.sse import (
+    _enforce_and_serialize,
+    _with_initial_start,
+    answer_delta_chunks,
+)
 from app.schemas.events import AnswerDeltaEvent, DoneEvent, ErrorEvent, StartEvent
 
 

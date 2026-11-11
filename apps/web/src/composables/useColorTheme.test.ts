@@ -99,11 +99,21 @@ describe("palette token contract", () => {
   };
 
   it("keeps the original palette as the default without overriding dimensions or status roles", () => {
-    expect(token(originalTokens, "--c-bg")).toBe("#f7f5ef");
+    expect(token(originalTokens, "--c-bg")).toBe("#f7f8fa");
     expect(token(originalTokens, "--c-brand")).toBe("#2f6d55");
     expect(paletteTokens).not.toContain('[data-color-theme="original"]');
     expect(paletteTokens).not.toMatch(/--(?:sidebar|workspace-sidebar|workspace-pad|workspace-gap|topbar|app-topbar|r-|sp-|motion-|c-success|c-danger|c-warning)/);
     expect(paletteTokens).not.toContain("@keyframes");
+  });
+
+  it("keeps status text readable on status badges and separates text from pale brand fills", () => {
+    for (const status of ["success", "warning", "danger", "info"]) {
+      expect(contrast(token(originalTokens, `--c-${status}`)!, token(originalTokens, `--c-${status}-soft`)!)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const { id } of COLOR_THEMES) {
+      const overrides = paletteTokens.match(new RegExp(`:root\\[data-color-theme="${id}"\\]\\s*\\{([^}]+)\\}`))?.[1] ?? "";
+      expect(contrast(token(overrides, "--c-brand-link") ?? token(originalTokens, "--c-brand-link")!, token(overrides, "--c-brand-soft") ?? token(originalTokens, "--c-brand-soft")!)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it.each(COLOR_THEMES)("keeps $id primary action text above AA contrast", ({ id }) => {
@@ -115,20 +125,24 @@ describe("palette token contract", () => {
     }
   });
 
-  it.each(COLOR_THEMES.filter((theme) => theme.id !== "original"))("keeps new $id text readable on its warm surfaces", ({ id }) => {
-    const overrides = paletteTokens.match(new RegExp(`:root\\[data-color-theme="${id}"\\]\\s*\\{([^}]+)\\}`))![1];
-    for (const role of ["--c-text", "--c-text-sub", "--c-text-muted", "--c-brand-link"]) {
-      for (const surface of ["--c-bg", "--c-surface", "--c-surface-2"]) {
-        expect(contrast(token(overrides, role)!, token(overrides, surface)!)).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  });
+  // Mirrors CSS color-mix(in srgb, brand 10%, white) for all persisted themes.
+  const soft = (brand: string) => '#' + brand.slice(1).match(/../g)!.map(channel =>
+    Math.round(Number.parseInt(channel, 16) * .1 + 255 * .9).toString(16).padStart(2, '0')).join('');
 
-  it.each(COLOR_THEMES.filter((theme) => theme.id !== "original"))("gives $id a stronger interactive contrast role", ({ id }) => {
-    const overrides = paletteTokens.match(new RegExp(`:root\\[data-color-theme="${id}"\\]\\s*\\{([^}]+)\\}`))![1];
-    expect(token(overrides, "--c-interactive-hover")).toBeTruthy();
-    expect(token(overrides, "--c-interactive-border")).toBeTruthy();
-    expect(contrast(token(overrides, "--c-interactive-border")!, token(overrides, "--c-bg")!)).toBeGreaterThanOrEqual(2);
+  it.each(COLOR_THEMES)("keeps $id text and selected labels readable on neutral surfaces", ({ id }) => {
+    const overrides = paletteTokens.match(new RegExp(`:root\\[data-color-theme="${id}"\\]\\s*\\{([^}]+)\\}`))?.[1] ?? "";
+    const value = (name: string) => token(overrides, name) ?? token(originalTokens, name)!;
+    for (const role of ["--c-text", "--c-text-sub", "--c-text-muted", "--c-brand-link", "--c-brand-deep"]) {
+      for (const surface of ["--c-bg", "--c-surface", "--c-surface-2"]) {
+        expect(contrast(value(role), value(surface))).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(value(role), soft(value("--c-brand")))).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(overrides).not.toMatch(/--c-(?:bg|surface|text)(?:-|:)/);
+    expect(contrast(value("--c-interactive-border"), value("--c-bg"))).toBeGreaterThanOrEqual(2);
+    const rgb = value("--c-brand").slice(1).match(/../g)!.map(channel => Number.parseInt(channel, 16));
+    const rgbCss = (overrides || originalTokens).match(/--c-brand-rgb:\s*([^;]+)/)?.[1];
+    expect(rgbCss?.split(",").map(Number)).toEqual(rgb);
   });
 });
 

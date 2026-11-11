@@ -3,8 +3,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.application.report_snapshot_v4_export import ReportSnapshotV4ExportService
-from app.application.report_snapshot_v4_projection import (
+from app.application.delivery.report_snapshot_v4_export import ReportSnapshotV4ExportService
+from app.application.delivery.report_snapshot_v4_projection import (
     ReportSnapshotV4RenderModelBuilder,
     _tables,
     build_report_presentation_v4,

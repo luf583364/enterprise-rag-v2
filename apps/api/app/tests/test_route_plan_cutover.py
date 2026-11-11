@@ -6,14 +6,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.answer_service import AnswerResult
-from app.application.chat_service import _capture_system_terminal_badcase, run_chat_stream
-from app.application.legacy_execution_intent_adapter import (
+from app.application.orchestration.answer_service import AnswerResult
+from app.application.conversation.chat_service import (
+    _capture_system_terminal_badcase,
+    run_chat_stream,
+)
+from app.application.conversation.legacy_execution_intent_adapter import (
     LegacyExecutionIntentAdapter,
     LegacyExecutionIntentDenied,
 )
-from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
-from app.application.model_runtime_stream import model_runtime_stream
+from app.application.query_routing.route_plan_service import RoutePlanService, RoutePlanningResult
+from app.application.model_access.model_runtime_stream import model_runtime_stream
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.network_policy.targets import DestinationDenied
 from app.domain.query_routing.route_plan import ClarificationRequest
@@ -188,7 +191,9 @@ def test_main_cutover_uses_route_plan_execution_intent(monkeypatch) -> None:
     def forbidden_legacy_route(*_args, **_kwargs):
         raise AssertionError("authoritative RoutePlan must not recompute the old route")
 
-    monkeypatch.setattr("app.application.chat_service.decide_route", forbidden_legacy_route)
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service.decide_route", forbidden_legacy_route
+    )
     result = _planned_proceed()
     answers = _AnswerService()
 
@@ -650,7 +655,7 @@ def test_main_route_plan_build_failure_is_terminal_without_legacy_execution(
 ) -> None:
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(flags=SimpleNamespace(sales_logistics_analytics_v1=True)),
     )
     forbidden = _ForbiddenTool()
@@ -695,7 +700,9 @@ def test_main_route_plan_build_failure_is_terminal_without_legacy_execution(
 
 def test_main_path_records_route_plan_and_adapter_once_on_the_same_trace(monkeypatch) -> None:
     _enable_shared_context(monkeypatch)
-    monkeypatch.setattr("app.application.chat_service._trace_lineage_enabled", lambda: True)
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._trace_lineage_enabled", lambda: True
+    )
     sink = _CaptureSink()
     service = RoutePlanService(
         goal_routing=_FakeGoalRouting(_proceed()),
@@ -730,7 +737,7 @@ def test_attachment_full_text_primary_bypasses_legacy_adapter_and_emits_delivery
 ) -> None:
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 chat_attachment_full_text_analysis_v1=True,
@@ -791,7 +798,7 @@ def test_attachment_full_text_primary_failure_is_terminal_without_legacy_fallbac
 ) -> None:
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 chat_attachment_full_text_analysis_v1=True,
@@ -863,7 +870,7 @@ def test_attachment_delivery_view_consumer_failure_is_projected_as_delivery(
 ) -> None:
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 chat_attachment_full_text_analysis_v1=True,
@@ -1056,7 +1063,7 @@ def test_fixed_e0_cockpit_primary_uses_existing_sse_and_bypasses_legacy_executio
 ) -> None:
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 skill_fixed_e0_chat_primary_v1=True,
@@ -1148,7 +1155,7 @@ def test_fixed_e0_cockpit_primary_uses_existing_sse_and_bypasses_legacy_executio
 def test_fixed_e0_cockpit_primary_failure_is_terminal_without_legacy_fallback(monkeypatch) -> None:
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 skill_fixed_e0_chat_primary_v1=True,
@@ -1205,7 +1212,7 @@ def test_fixed_e0_cockpit_primary_failure_is_terminal_without_legacy_fallback(mo
 def test_fixed_e0_cockpit_switch_off_keeps_the_existing_document_path(monkeypatch) -> None:
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 skill_fixed_e0_chat_primary_v1=False,
@@ -1278,9 +1285,11 @@ def _reject():
 
 
 def _enable_shared_context(monkeypatch) -> None:
-    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
+    )
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
 

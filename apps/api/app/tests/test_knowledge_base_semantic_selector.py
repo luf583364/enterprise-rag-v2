@@ -5,20 +5,20 @@ from pathlib import Path
 
 import pytest
 
-from app.application.knowledge_base_operations_service import (
+from app.application.knowledge_base.knowledge_base_operations_service import (
     KnowledgeBaseOperationsService,
     KnowledgeBaseProfileIndexBuildOperationRequest,
 )
-from app.application.knowledge_base_profile_index_artifact_store import (
+from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import (
     FileSystemProfileIndexArtifactStore,
 )
-from app.application.knowledge_base_profile_index_builder import (
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
     KnowledgeBaseProfileIndexBuilder,
 )
-from app.application.knowledge_base_profile_semantic_index import (
+from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
     FileSystemKnowledgeBaseProfileSemanticIndex,
 )
-from app.application.knowledge_base_semantic_selector import (
+from app.application.query_routing.knowledge_base_semantic_selector import (
     KnowledgeBaseSemanticSelector,
     KnowledgeBaseSemanticSelectorError,
 )

@@ -3,8 +3,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select, text
 
-from app.application.data_query_rule_service import DataQueryRuleService
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.data_services.data_query_rule_service import DataQueryRuleService
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.domain.identity.models import UserStatus
 from app.domain.knowledge_base.access_grants import (
     GrantStatus,
@@ -37,12 +37,27 @@ RULES = tuple(
 )
 
 
-def stack(*, logistics=False):
+def stack(*, logistics=False, details=False):
     sessions, identities, (admin, user, other), *_ = _stack()
     rules = RULES
     sources = ("sales_db",)
+    if details:
+        from app.domain.db.lf_order_detail import GRADE_DETAIL, SALES_DETAIL
+
+        rules += tuple(
+            DataQueryRuleDefinition(
+                rule_id=rule,
+                source_id="sales_db",
+                display_name="销售明细",
+                metric_id="",
+                query_id=rule,
+            )
+            for rule in (SALES_DETAIL, GRADE_DETAIL)
+        )
     if logistics:
-        from app.application.data_platform_runtime import published_logistics_query_rules
+        from app.application.data_services.data_platform_runtime import (
+            published_logistics_query_rules,
+        )
         from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
 
         rules += published_logistics_query_rules()
@@ -80,6 +95,50 @@ def actor(user, *, manage=False):
             else ("business.analytics.execute",)
         ),
         1,
+    )
+
+
+@pytest.mark.parametrize("rule_id", ["lf_customer_order_detail_v1", "lf_order_grade_detail_v1"])
+def test_detail_uses_current_protected_role_even_if_ordinary_user_has_explicit_grants(rule_id):
+    _, identities, admin, user, grants, resolver, _, service = stack(details=True)
+    now = datetime.now(UTC)
+    for kind, resource in (
+        (ResourceType.DATABASE_SOURCE, "sales_db"),
+        (ResourceType.DATA_QUERY_RULE, rule_id),
+    ):
+        grants.upsert_grant(
+            resource,
+            actor_id=admin.user_id,
+            subject_type=GrantSubjectType.USER,
+            subject_id=user.user_id,
+            resource_type=kind,
+            status=GrantStatus.ACTIVE,
+            valid_until=now + timedelta(days=1),
+            grant_reason="Synthetic historical direct grant",
+            expected_revision=-1,
+        )
+    with pytest.raises(PermissionError):
+        service.require_query(actor=actor(user), rule_id=rule_id)
+    assert rule_id not in resolver.resolve(actor_id=user.user_id).data_query_rule_ids()
+    assert not any(r.rule_id == rule_id for r in service.list_rules(actor=actor(user)))
+    with pytest.raises(KnowledgeBaseGovernanceValidationError, match="protected_role_only"):
+        grant(service, admin, user, rule_id)
+    identities.roles.assign_role(
+        user_id=user.user_id,
+        role_id="builtin:super_admin",
+        valid_from=now,
+        valid_until=now + timedelta(hours=1),
+        expected_role_version=1,
+        actor_user_id=admin.user_id,
+        reason="Temporary detail test",
+        now=now,
+    )
+    assert service.require_query(actor=actor(user), rule_id=rule_id).can_execute
+    assert (
+        rule_id
+        not in resolver.resolve(
+            actor_id=user.user_id, evaluated_at=now + timedelta(hours=2)
+        ).data_query_rule_ids()
     )
 
 
@@ -280,7 +339,7 @@ def test_state_cas_definition_hash_restart_disabled_and_immutable_audit():
 
 
 def test_access_review_keeps_expired_rule_resource_identity():
-    from app.application.access_review_service import AccessReviewService
+    from app.application.access.access_review_service import AccessReviewService
     from app.infrastructure.persistence.sqlite_access_review_reader import SqliteAccessReviewReader
     from app.tests.test_access_review_service import _actor
 

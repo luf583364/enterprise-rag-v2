@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   create: vi.fn(),
   appendMessage: vi.fn(),
   memoryCapability: vi.fn(),
-  suggestTitle: vi.fn(),
+  generateTitle: vi.fn(),
   rename: vi.fn(),
   remove: vi.fn(),
   runBusinessTurn: vi.fn(),
@@ -458,7 +458,7 @@ describe("chat identity and request lifecycle", () => {
     const sessions = useSessionsStore();
     await sessions.ensureHydrated();
     const suggestion = deferred<{ title: string }>();
-    api.suggestTitle.mockReturnValueOnce(suggestion.promise);
+    api.generateTitle.mockReturnValueOnce(suggestion.promise);
     const pending = sessions.generateTitleFromFirstMessage(
       "A-session",
       "private A prompt",

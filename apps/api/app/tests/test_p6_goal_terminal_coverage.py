@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.knowledge_base.business_date_review import DocumentBusinessDateReviewV1
@@ -60,8 +60,8 @@ def test_fulltext_stage_failure_keeps_both_requirements_without_facts_or_citatio
         def terminate_multi_goal_handoff(self, _handoff):
             return None
 
-    monkeypatch.setattr("app.application.chat_service.datetime", Clock)
-    with caplog.at_level(logging.ERROR, logger="app.application.chat_service"):
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", Clock)
+    with caplog.at_level(logging.ERROR, logger="app.application.conversation.chat_service"):
         events = _collect(
             ChatRequest(message=handoff.envelope.query_input.raw_query),
             query_envelope=handoff.envelope,

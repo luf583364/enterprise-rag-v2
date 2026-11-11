@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.application.answer_service import AnswerService
-from app.application.retrieval_service import RetrievalService
+from app.application.orchestration.answer_service import AnswerService
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.core.config import FeatureFlags
 from app.domain.retrieval.evidence import EvidenceItem
 from app.domain.retrieval.planner import RetrievalPlanner

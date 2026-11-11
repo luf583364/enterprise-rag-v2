@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { businessDisplayLabel, businessDisplayValue } from "./businessDisplay";
+import { businessDisplayLabel, businessDisplayValue, compactMetricValue } from "./businessDisplay";
 
 describe("delivery business display labels", () => {
+  it("shortens currency for reading while preserving the exact formatted value", () => {
+    const item = { value: '14204779443.7500', unit: 'CNY', formatted_value: '14204779443.7500 CNY', metric_id: 'sales_amount_total' };
+    expect(compactMetricValue(item)).toBe('142.05 亿元');
+    expect(item.formatted_value).toBe('14204779443.7500 CNY');
+    expect(compactMetricValue({ ...item, unit: null })).toBe('14,204,779,443.7500 元');
+  });
   it("formats approved CNY strings without losing precision or inventing a currency", () => {
     expect(businessDisplayValue("9007199254740993.0100 CNY", "sales_amount_total"))
       .toBe("9,007,199,254,740,993.0100 元");

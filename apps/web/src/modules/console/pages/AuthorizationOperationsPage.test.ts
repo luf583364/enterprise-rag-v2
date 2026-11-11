@@ -52,8 +52,8 @@ describe("AuthorizationOperationsPage", () => {
     expect(source).not.toContain("{{ finding.code }}");
   });
 
-  it("paginates review findings client-side in pages of twenty", () => {
-    expect(source).toContain("const REVIEW_PAGE_SIZE = 20;");
+  it("paginates review findings client-side in pages of ten", () => {
+    expect(source).toContain("const REVIEW_PAGE_SIZE = 10;");
     expect(source).toContain("const reviewPage = ref(1);");
     expect(source).toContain("const reviewPageCount = computed(");
     expect(source).toContain("const pagedFindings = computed(");

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from app.application.ingestion_service import IngestionService
+from app.application.ingestion.ingestion_service import IngestionService
 from app.core.config import FeatureFlags, Settings
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.markdown_parser import MarkdownParser, parse_markdown_blocks

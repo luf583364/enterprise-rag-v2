@@ -16,6 +16,7 @@ from app.domain.agent_run.execution_result import (
 )
 from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.agent_run.goal_selection import GoalExecutionSelectionBatchV1
 from app.domain.agent_run.goal_continuation import (
     GoalContinuationCheckpointV2,
     GoalContinuationRefV1,
@@ -111,14 +112,14 @@ class GoalDocumentAdmissionContextV1(ContractModel):
         self,
         processing: GoalDocumentProcessingV1,
         *,
-        batch: GoalExecutionBatchV1,
+        batch: GoalExecutionBatchV1 | GoalExecutionSelectionBatchV1,
         grant: AuthorizedScopeGrantV3,
         route: RoutePlanV3,
         scopes: tuple[GoalKnowledgeScopeV1, ...],
     ) -> None:
         # A canonical hash alone cannot attest that a verifier ran. The trusted
         # Execution producer must additionally supply the actual receipt.
-        if type(batch) is not GoalExecutionBatchV1:
+        if type(batch) not in {GoalExecutionBatchV1, GoalExecutionSelectionBatchV1}:
             raise ValueError("GOAL_ADMISSION_ORIGINAL_MEMBERSHIP_UNAVAILABLE")
         self._require_processing(processing, batch=batch, grant=grant, route=route, scopes=scopes)
 

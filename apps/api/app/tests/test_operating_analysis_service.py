@@ -1,6 +1,6 @@
 from datetime import date
 
-from app.application.operating_analysis_service import OperatingAnalysisService
+from app.application.analysis.operating_analysis_service import OperatingAnalysisService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
 from app.domain.agent_run.understanding import DeliverableSpec, UnderstandingCandidate

@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.application.goal_document_analysis import analyze_goal_documents
-from app.application.knowledge_semantic_analysis import (
+from app.application.analysis.goal_document_analysis import analyze_goal_documents
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
     _BoundedCompletion,
@@ -161,6 +161,17 @@ def test_required_dimensions_cannot_be_declared_complete_by_model(request_case):
     assert len(completion.requests) == 2
 
 
+def test_coverage_checks_facts_without_requiring_delivery_citation_markup(request_case):
+    def coverage(request):
+        assert "server-side evidence-reference validation" in request.prompt
+        assert "their absence from CLAIMS text is not a missing factual aspect" in request.prompt
+        return respond()(request)
+
+    completion = Completion(respond(), respond(), coverage)
+    result = analyze(request_case, completion, quality_v1=True)
+    assert result.outcome == "verified" and result.verified_claims
+
+
 @pytest.mark.parametrize("output", ["not-json", '{"outcome":"complete","claim_ids":["foreign"]}'])
 def test_invalid_coverage_is_operational_failure_without_facts(request_case, output):
     completion = Completion(respond(), respond(), output)
@@ -291,7 +302,7 @@ def test_quality_flag_default_and_rollout_mirrors(monkeypatch, flag):
 def test_limited_answer_reaches_delivery_with_original_citations(delivery_case):
     from types import SimpleNamespace
 
-    from app.application.goal_delivery_projection import (
+    from app.application.delivery.goal_delivery_projection import (
         project_goal_delivery,
         render_goal_delivery_text,
     )
@@ -355,7 +366,7 @@ def test_fact_delivery_preserves_independent_answer_only_for_plain_missing_conte
     reason,
     expected,
 ):
-    from app.application.goal_delivery_projection import project_goal_delivery
+    from app.application.delivery.goal_delivery_projection import project_goal_delivery
     from app.domain.agent_run.goal_analysis_result import GoalAnalysisBatchV3, GoalAnalysisResultV3
     from app.domain.agent_run.goal_delivery import GoalDeliveryRequestV3
 
@@ -408,7 +419,7 @@ def test_fact_delivery_preserves_independent_answer_only_for_plain_missing_conte
     "query", ["Introduce this company", "What advantages does its product have?"]
 )
 def test_quality_flag_is_wired_through_chat(tmp_path, monkeypatch, query):
-    import app.application.chat_service as chat
+    import app.application.conversation.chat_service as chat
     from types import SimpleNamespace
     from app.tests.test_goal_feedback_knowledge_runtime import _setup, _chat
     from app.tests.test_route_plan_cutover import _answer_text

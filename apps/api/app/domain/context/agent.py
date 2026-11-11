@@ -9,6 +9,8 @@ from app.domain.context.query_plan import QueryPlan, history_recall_plan, preser
 from app.domain.context.resolver import (
     _last_substantive_user_message,
     _replacement_query,
+    _condition_edit,
+    has_independent_subject_after_cue,
     resolve_context,
 )
 from app.domain.db.slots import extract_slots
@@ -81,7 +83,7 @@ class ConversationQueryAgent:
         if resolution.dialogue_act == "clarify":
             if slots.query_type != "unknown":
                 return self._pass_through(raw_query, rule_hit="db_intent")
-            if _replacement_query(raw_query, None)[0]:
+            if _replacement_query(raw_query, None)[0] or _condition_edit(raw_query, None)[0]:
                 return self._clarify(raw_query, rule_hit="unresolved_context_replacement")
             # A short feedback turn (for example, "答案不正确") is not a
             # malformed request. Give the constrained JSON planner one chance
@@ -128,6 +130,16 @@ class ConversationQueryAgent:
                 rule_hit="resolver_context",
                 reason_tags=[resolution.dialogue_act],
             )
+        if resolution.dialogue_act == "new_question" and has_independent_subject_after_cue(
+            raw_query
+        ):
+            return self._pass_through(raw_query, rule_hit="explicit_new_subject")
+        if (
+            resolution.dialogue_act == "new_question"
+            and slots.query_type != "unknown"
+            and not _CONTEXT_DEPENDENT_RE.search(raw_query)
+        ):
+            return self._pass_through(raw_query, rule_hit="db_intent")
         if not resolution.must_retrieve or not recent_memory:
             return self._pass_through(
                 raw_query,

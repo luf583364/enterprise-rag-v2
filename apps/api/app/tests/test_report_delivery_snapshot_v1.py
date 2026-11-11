@@ -3,14 +3,14 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
-from app.application.report_delivery_snapshot_v1 import (
+from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
+from app.application.delivery.report_delivery_snapshot_v1 import (
     REPORT_DELIVERY_SNAPSHOT_V1,
     REPORT_DELIVERY_SNAPSHOT_V2,
     ReportDeliveryProjectionError,
     ReportDeliverySnapshotProjectorV1,
 )
-from app.application.report_service import ReportService
+from app.application.reporting.report_service import ReportService
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.delivery_ports import ReportDeliverySnapshotProjectorPort
 from app.domain.query_routing.hashing import canonical_sha256

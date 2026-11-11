@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
-from app.application.governed_sales_delivery import project_governed_answer_blocks_v2
-from app.application.server_memory_service import ServerMemoryService
+from app.application.delivery.delivery_view_stream_v1 import DeliveryViewCollectorV1
+from app.application.delivery.governed_sales_delivery import project_governed_answer_blocks_v2
+from app.application.conversation.server_memory_service import ServerMemoryService
 from app.core.config import Settings
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2, MetricGridBlockV2
@@ -110,7 +110,11 @@ def test_existing_structured_result_v2_restores_answer_view_model_v2() -> None:
     assert restored.attachment_analysis_request is None
     assert restored.model_dump(mode="json") == {
         **payload,
+        "agent_files": None,
         "attachment_analysis_request": None,
+        "execution_progress": None,
+        "office_skill_run": None,
+        "shipment_followup": None,
     }
 
 

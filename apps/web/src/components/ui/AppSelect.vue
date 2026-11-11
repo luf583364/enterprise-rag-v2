@@ -308,25 +308,25 @@ onBeforeUnmount(() => {
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  min-height: var(--control-height);
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1px solid rgba(var(--c-brand-rgb), 0.24);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--c-surface) 96%, transparent);
+  border: var(--border-width) solid var(--c-border-strong);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
   color: var(--c-text);
   padding: 0 12px 0 14px;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   line-height: 1.35;
   text-align: left;
-  box-shadow: 0 1px 2px rgba(36, 35, 31, 0.025);
+  box-shadow: none;
 }
 
 .app-select--small .app-select__trigger {
-  min-height: 34px;
-  border-radius: 11px;
+  min-height: var(--control-height);
+  border-radius: var(--r-md);
   padding-inline: 11px 10px;
   font-size: var(--text-caption);
 }
@@ -344,12 +344,13 @@ onBeforeUnmount(() => {
   background: var(--c-surface);
 }
 
-.app-select__trigger:focus-visible,
 .is-open .app-select__trigger {
   border-color: var(--c-brand-link);
   outline: 0;
   box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.12);
 }
+
+.app-select__trigger:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
 
 .is-invalid .app-select__trigger {
   border-color: var(--c-danger);
@@ -392,11 +393,11 @@ onBeforeUnmount(() => {
   gap: 3px;
   overflow-x: hidden;
   overflow-y: auto;
-  border: 1px solid var(--c-border);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--c-surface) 99%, transparent);
-  padding: 6px;
-  box-shadow: 0 16px 38px rgba(36, 35, 31, 0.16), 0 2px 8px rgba(36, 35, 31, 0.07);
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  padding: 4px;
+  box-shadow: var(--elevation-panel);
   animation: app-select-enter 0.14s ease-out;
 }
 
@@ -408,7 +409,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: transparent;
   color: var(--c-text);
   padding: 8px 10px;

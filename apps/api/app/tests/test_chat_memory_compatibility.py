@@ -1,8 +1,8 @@
 import asyncio
 from types import SimpleNamespace
 
-from app.application.answer_service import AnswerResult
-from app.application.chat_service import run_chat_stream
+from app.application.orchestration.answer_service import AnswerResult
+from app.application.conversation.chat_service import run_chat_stream
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.chat import ChatRequest, ChatTurn
@@ -40,9 +40,11 @@ class _AnswerService:
 
 
 def test_shared_context_keeps_rag_memory_log_and_event_contract(monkeypatch, tmp_path) -> None:
-    from app.application import chat_service
+    from app.application.conversation import chat_service
     from app.api.citations import citation_items_from_evidence
-    from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+    from app.application.conversation.legacy_execution_intent_adapter import (
+        LegacyExecutionIntentAdapter,
+    )
     from app.domain.context import tool as context_tool
     from app.tests.test_route_plan_cutover import _planned_proceed
     from app.tests.test_route_plan_fixtures import NOW, _env, _validator
@@ -126,7 +128,7 @@ def test_shared_context_keeps_rag_memory_log_and_event_contract(monkeypatch, tmp
 
 
 def test_shared_context_is_passed_to_business_before_workspace_execution(monkeypatch) -> None:
-    from app.application import chat_service
+    from app.application.conversation import chat_service
 
     class _BusinessService:
         def __init__(self) -> None:
@@ -169,7 +171,7 @@ def test_shared_context_is_passed_to_business_before_workspace_execution(monkeyp
 
 
 def test_conversation_memory_actions_need_their_own_explicit_gate(monkeypatch) -> None:
-    from app.application import chat_service
+    from app.application.conversation import chat_service
 
     monkeypatch.setattr(
         chat_service,
@@ -188,7 +190,7 @@ def test_conversation_memory_actions_need_their_own_explicit_gate(monkeypatch) -
 
 
 def test_disabled_memory_actions_keep_business_on_the_legacy_context_path(monkeypatch) -> None:
-    from app.application import chat_service
+    from app.application.conversation import chat_service
 
     class _BusinessService:
         def __init__(self) -> None:

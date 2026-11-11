@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from app.application.release_service import compute_manifest_hash, current_release_id
+from app.application.observability.release_service import compute_manifest_hash, current_release_id
 
 
 def _load_snapshot_module():
@@ -53,7 +53,7 @@ def test_p6_manifest_carries_versions_and_hash_covers_them(tmp_path: Path) -> No
 
 
 def test_p6_chat_query_log_carries_release_id(tmp_path: Path) -> None:
-    from app.application.chat_service import run_chat
+    from app.application.conversation.chat_service import run_chat
     from app.infrastructure.observability.jsonl_sink import JsonlSink
     from app.schemas.chat import ChatRequest
 
@@ -71,7 +71,7 @@ def test_p6_chat_query_log_carries_release_id(tmp_path: Path) -> None:
 
 
 def test_p6_db_audit_carries_release_id(tmp_path: Path) -> None:
-    from app.application.db_service import DbService
+    from app.application.data_services.db_service import DbService
     from app.domain.db.executor import InMemorySqlExecutor
     from app.infrastructure.observability.jsonl_sink import JsonlSink
 
@@ -90,7 +90,7 @@ def test_p6_db_audit_carries_release_id(tmp_path: Path) -> None:
 
 
 def test_p6_no_release_environment_degrades_to_none(tmp_path: Path) -> None:
-    from app.application.chat_service import run_chat
+    from app.application.conversation.chat_service import run_chat
     from app.infrastructure.observability.jsonl_sink import JsonlSink
     from app.schemas.chat import ChatRequest
 
@@ -119,7 +119,7 @@ def test_p6_container_pins_active_release_at_init(
 
     config.get_settings.cache_clear()
     try:
-        from app.application.container import Container
+        from app.application.bootstrap.container import Container
 
         assert Container().release_id == active_id
     finally:

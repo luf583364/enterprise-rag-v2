@@ -13,6 +13,7 @@ from app.domain.agent_run.analysis_output_v2 import ANALYSIS_OUTPUT_ENVELOPE_V2
 from app.domain.agent_run.claims_v3 import VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION
 from app.domain.agent_run.delivery_v2 import DELIVERY_PLAN_V2
 from app.domain.agent_run.evidence_v2 import EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION
+from app.domain.agent_run.evidence_v3 import EVIDENCE_CITATION_CATALOG_V3_SCHEMA_VERSION
 from app.domain.agent_run.execution_result import RequestRef
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.query_routing.analysis_directive_v2 import DimensionRefV2, MetricRefV2
@@ -318,14 +319,18 @@ class _ReportSnapshotPayloadV4(ContractModel):
             ),
             (
                 self.citation_catalog_refs,
-                EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+                (
+                    EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+                    EVIDENCE_CITATION_CATALOG_V3_SCHEMA_VERSION,
+                ),
                 "Citation",
             ),
             (self.delivery_plan_refs, DELIVERY_PLAN_V2, "Delivery"),
         )
         for refs, expected_schema, label in expected_schemas:
-            if any(item.artifact_schema_version != expected_schema for item in refs):
-                raise ValueError(f"Report Snapshot v4 {label} refs require {expected_schema}")
+            allowed = expected_schema if isinstance(expected_schema, tuple) else (expected_schema,)
+            if any(item.artifact_schema_version not in allowed for item in refs):
+                raise ValueError(f"Report Snapshot v4 {label} refs require {' or '.join(allowed)}")
         for label, refs in (
             ("source report snapshot", self.source_report_snapshot_refs),
             ("AnalysisOutput", self.analysis_output_refs),

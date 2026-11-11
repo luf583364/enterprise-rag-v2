@@ -11,13 +11,13 @@ from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 import app.api.auth as auth_api
-from app.application.effective_capability_service import (
+from app.application.access.effective_capability_service import (
     AuthorizationContext,
     CapabilityDenied,
     CapabilityNotRegistered,
     EffectiveCapabilityService,
 )
-from app.application.identity_service import (
+from app.application.access.identity_service import (
     AdministratorRequired,
     IdentityService,
     LastAdminRequired,

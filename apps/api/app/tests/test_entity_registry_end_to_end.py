@@ -4,19 +4,21 @@ import json
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from app.application.entity_execution_filter_compiler import EntityExecutionFilterCompiler
-from app.application.entity_registry_service import (
+from app.application.execution.entity_execution_filter_compiler import EntityExecutionFilterCompiler
+from app.application.data_services.entity_registry_service import (
     EntityDraftChange,
     EntityRegistryService,
 )
-from app.application.execution_control_context import (
+from app.application.execution.execution_control_context import (
     bind_execution_plan,
     build_execution_control_context,
 )
-from app.application.goal_routing_service import GoalRoutingService
-from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
-from app.application.runtime_snapshot_provider import RuntimeSnapshotProvider
-from app.application.versioned_scope_registry_provider import (
+from app.application.query_routing.goal_routing_service import GoalRoutingService
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
+from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotProvider
+from app.application.query_routing.versioned_scope_registry_provider import (
     VersionedEntityScopeRegistryProvider,
 )
 from app.core.app_config import AppConfig

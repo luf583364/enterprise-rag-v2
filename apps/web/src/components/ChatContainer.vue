@@ -23,6 +23,9 @@ const props = withDefaults(
     pendingClarification?: { messageId: string; expiresAt: string } | null;
     canFocusComposer?: boolean;
     relatedConcepts?: Record<string, { label: string; prompt: string }[]>;
+    reportMode?: boolean;
+    readingPaused?: boolean;
+    focusMessageId?: string;
   }>(),
   {
     sessionId: "",
@@ -58,11 +61,13 @@ watch(
 );
 const bottomAnchorRef = ref<HTMLElement | null>(null);
 const shouldStickToBottom = ref(true);
+const readerPaused = ref(false);
 const showScrollBottomButton = ref(false);
 const navigatorOpen = ref(false);
 const navigatorToggleRef = ref<HTMLButtonElement | null>(null);
 const activeMessageId = ref("");
 const BOTTOM_THRESHOLD = 120;
+let lastScrollTop = 0;
 let previousMessageCount = props.messages.length;
 const messageElements = new Map<string, HTMLElement>();
 const navigatorEntries = computed(() => {
@@ -91,14 +96,43 @@ const activeNavigatorIndex = computed(() => navigatorEntries.value.findIndex(
 
 onMounted(() => {
   void scrollToBottomIfNeeded(true);
+  document.addEventListener("selectionchange", onSelectionChange);
 });
-onBeforeUnmount(() => messageElements.clear());
+onBeforeUnmount(() => {
+  messageElements.clear();
+  document.removeEventListener("selectionchange", onSelectionChange);
+});
+
+function pauseFollowing(): void {
+  readerPaused.value = true;
+  shouldStickToBottom.value = false;
+  const el = scrollRef.value;
+  if (el) lastScrollTop = el.scrollTop;
+  showScrollBottomButton.value = Boolean(el && el.scrollHeight - el.clientHeight - el.scrollTop >= BOTTOM_THRESHOLD);
+}
+function onSelectionChange(): void {
+  const selection = window.getSelection();
+  if (selection?.toString() && selection.anchorNode && scrollRef.value?.contains(selection.anchorNode)) pauseFollowing();
+}
+function onReadingKey(event: KeyboardEvent): void {
+  if (["PageUp", "Home", "ArrowUp"].includes(event.key)) pauseFollowing();
+}
+watch(() => props.readingPaused, paused => { if (paused) pauseFollowing(); });
 
 function updateScrollState(): void {
   const el = scrollRef.value;
   if (!el) return;
-  shouldStickToBottom.value = el.scrollHeight - el.clientHeight - el.scrollTop < BOTTOM_THRESHOLD;
-  showScrollBottomButton.value = !shouldStickToBottom.value;
+  const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
+  const movedDown = el.scrollTop > lastScrollTop;
+  // Touch and scrollbar movement may not produce wheel/key events. Even a
+  // small upward movement means the reader, not the stream, owns this position.
+  if (el.scrollTop < lastScrollTop) readerPaused.value = true;
+  lastScrollTop = el.scrollTop;
+  const selection = window.getSelection();
+  const selecting = Boolean(selection?.toString() && selection.anchorNode && el.contains(selection.anchorNode));
+  if (movedDown && distance < 4 && !selecting && !props.readingPaused) readerPaused.value = false;
+  shouldStickToBottom.value = !readerPaused.value && distance < BOTTOM_THRESHOLD;
+  showScrollBottomButton.value = distance >= BOTTOM_THRESHOLD;
   const readingLine = el.getBoundingClientRect().top + el.clientHeight * 0.28;
   let current = navigatorEntries.value[0]?.id ?? "";
   for (const entry of navigatorMessages.value) {
@@ -130,8 +164,7 @@ function navigateToMessage(messageId: string): void {
     + scrollContainer.scrollTop;
   activeMessageId.value = messageId;
   // Stop following the stream immediately; the scroll event may arrive later.
-  shouldStickToBottom.value = false;
-  showScrollBottomButton.value = true;
+  pauseFollowing();
   scrollContainer.scrollTo({
     top: Math.max(0, offset - scrollContainer.clientHeight * 0.28),
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -146,7 +179,7 @@ function previewText(message: ChatMessage): string {
 watch(
   () => props.messages.length,
   async (nextCount) => {
-    const forceScroll = nextCount > previousMessageCount;
+    const forceScroll = nextCount > previousMessageCount && !readerPaused.value;
     previousMessageCount = nextCount;
     await scrollToBottomIfNeeded(forceScroll);
   },
@@ -156,8 +189,9 @@ watch(
 // smaller than the previously viewed session, so the length watcher above
 // must not decide whether the new conversation opens at its latest message.
 watch(
-  () => props.messages,
+  () => props.sessionId,
   async () => {
+    readerPaused.value = false;
     previousMessageCount = props.messages.length;
     await scrollToBottomIfNeeded(true);
   },
@@ -168,7 +202,7 @@ watch(
     props.messages
       .map((message) => {
         const citationLength = Array.isArray(message.citations) ? message.citations.length : 0;
-        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table ? 1 : 0}:${message.executionProgress?.sequence ?? 0}`;
+        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table?.rows.length ?? 0}:${message.answerView?.content_hash ?? ''}:${message.deliveryDraft?.sequence ?? 0}:${message.verifiedSections?.length ?? 0}:${message.executionProgress?.sequence ?? 0}`;
       })
       .join("|"),
   async () => {
@@ -178,6 +212,10 @@ watch(
 
 async function scrollToBottomIfNeeded(force = false): Promise<void> {
   await nextTick();
+  if (props.focusMessageId && focusedNotification === `${props.sessionId}:${props.focusMessageId}` && readerPaused.value) {
+    updateScrollState();
+    return;
+  }
   if (!force && !shouldStickToBottom.value) {
     updateScrollState();
     return;
@@ -186,7 +224,21 @@ async function scrollToBottomIfNeeded(force = false): Promise<void> {
   scrollToBottom("auto");
 }
 
+let focusedNotification = "";
+watch(() => [props.sessionId, props.focusMessageId, props.messages.map(m => m.persistedMessageId || m.id).join(",")], async () => {
+  if (!props.focusMessageId) { focusedNotification = ""; return; }
+  const target = `${props.sessionId}:${props.focusMessageId}`;
+  if (focusedNotification === target) return;
+  const message = props.messages.find(m => m.id === props.focusMessageId || m.persistedMessageId === props.focusMessageId);
+  if (!message) return;
+  await nextTick();
+  if (`${props.sessionId}:${props.focusMessageId}` !== target) return;
+  focusedNotification = target;
+  navigateToMessage(message.id);
+}, { immediate: true, flush: "post" });
+
 function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
+  readerPaused.value = false;
   const scrollContainer = scrollRef.value;
   if (scrollContainer) {
     scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior });
@@ -200,8 +252,9 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 
 <template>
   <section class="chat-container" @keydown.esc="navigatorOpen && closeNavigator()">
-    <div v-if="showConversationNavigator" class="conversation-toolbar">
-      <button ref="navigatorToggleRef" type="button" class="directory-toggle"
+    <div v-if="showConversationNavigator || $slots.toolbar" class="conversation-toolbar">
+      <slot name="toolbar" />
+      <button v-if="showConversationNavigator" ref="navigatorToggleRef" type="button" class="directory-toggle"
         :aria-expanded="navigatorOpen" :aria-controls="navigatorId" @click="navigatorOpen = !navigatorOpen">
         <List :size="16" aria-hidden="true" /> 对话目录
         <span class="directory-count">{{ navigatorEntries.length }}<span class="sr-only"> 个问题</span></span>
@@ -209,7 +262,10 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
       </button>
     </div>
     <div class="conversation-body">
-    <div ref="scrollRef" class="chat-scroll" @scroll="updateScrollState">
+    <div ref="scrollRef" class="chat-scroll" tabindex="0" aria-label="对话内容"
+      @scroll="updateScrollState" @wheel.passive="$event.deltaY < 0 && pauseFollowing()"
+      @keydown="onReadingKey"
+      @pointerdown="$event.target === $event.currentTarget && pauseFollowing()">
     <div class="message-list">
       <div
         v-for="message in messages"
@@ -224,7 +280,9 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
           :user="auth.user"
           :related-concepts="relatedConcepts?.[message.id]"
           :active="message.id === activeAssistantId"
+          :report-mode="reportMode"
           @text-revealed="scrollToBottomIfNeeded()"
+          @reading-interaction="pauseFollowing()"
           :subject-choice="subjectChoice?.messageId === message.id ? subjectChoice : null"
           :submitting="submitting"
               :clarification="pendingClarification?.messageId === message.id ? pendingClarification : null"
@@ -247,7 +305,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
       class="scroll-bottom-btn"
       @click="scrollToBottom('smooth')"
     >
-      到底部
+      回到最新输出
     </button>
     <aside v-if="showConversationNavigator && navigatorOpen" :id="navigatorId" class="conversation-navigator" aria-label="对话目录">
       <header class="conversation-navigator__header">
@@ -307,8 +365,8 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 }
 
 .chat-container { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
-.conversation-toolbar { display: flex; justify-content: flex-end; padding: 10px 24px 8px; }
-.directory-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; border: 1px solid var(--c-border); border-radius: var(--r-pill); background: var(--c-surface-soft); color: var(--c-text-sub); padding: 5px 12px; font-size: var(--text-caption); cursor: pointer; }
+.conversation-toolbar { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; min-height: 64px; padding: 12px var(--workspace-pad-x); border-bottom: var(--border-width) solid var(--c-border); }
+.directory-toggle { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 36px; border: var(--border-width) solid var(--c-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--c-text-sub); padding: 5px 12px; font-size: var(--text-caption); cursor: pointer; }
 .directory-toggle:hover, .directory-toggle[aria-expanded="true"] { color: var(--c-brand-link); background: var(--c-brand-soft); border-color: transparent; }
 .directory-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--c-brand) 9%, var(--c-surface-soft)); color: var(--c-brand-deep); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .directory-toggle[aria-expanded="true"] .directory-chevron { transform: rotate(180deg); }
@@ -331,7 +389,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   background: var(--c-surface-soft);
   box-shadow: 0 12px 36px rgb(36 38 33 / 12%);
 }
-.conversation-navigator__header { display: flex; flex: none; align-items: center; justify-content: space-between; min-height: 68px; margin: 0 20px; border-bottom: 1px solid var(--c-border); }
+.conversation-navigator__header { display: flex; flex: none; align-items: center; justify-content: space-between; min-height: 68px; margin: 0 20px; border-bottom: var(--border-width) solid var(--c-border); }
 .conversation-navigator__header > div { display: flex; align-items: baseline; gap: 10px; }
 .conversation-navigator__header strong { color: var(--c-text); font-size: var(--text-body); font-weight: var(--weight-semibold); }
 .conversation-navigator__header span { color: var(--c-text-sub); font-size: var(--text-caption); }
@@ -351,12 +409,12 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .conversation-navigator__children button { width: 100%; min-height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); padding: 6px 10px; text-align: left; cursor: pointer; }
 .conversation-navigator__children button:hover, .conversation-navigator__children .is-active { background: var(--c-brand-soft); color: var(--c-brand-deep); }
 .continuation-label { display: block; font-size: var(--text-caption); color: var(--c-text-muted); }
-.conversation-navigator__footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0 20px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.conversation-navigator__footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0 20px; border-top: var(--border-width) solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .directory-keyboard-hint { display: inline-flex; align-items: center; gap: 6px; }
-.directory-keyboard-hint kbd { border: 1px solid var(--c-border); border-radius: 4px; padding: 0 4px; font: inherit; line-height: 17px; }
+.directory-keyboard-hint kbd { border: var(--border-width) solid var(--c-border); border-radius: 4px; padding: 0 4px; font: inherit; line-height: 17px; }
 button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 @container (max-width: 600px) {
-  .conversation-toolbar { padding-right: 16px; }
+  .conversation-toolbar { flex-wrap: wrap; }
   .directory-toggle { min-height: 44px; }
   .conversation-navigator { top: 65px; right: 12px; width: min(304px, calc(100% - 24px)); max-height: calc(100% - 77px); }
   .conversation-navigator__header, .conversation-navigator__footer { margin-inline: 16px; }
@@ -392,13 +450,4 @@ button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
   background: var(--c-brand-soft);
 }
 
-@media (max-width: 900px) {
-  .message-list {
-    padding: 12px 0 24px;
-  }
-
-  .scroll-bottom-btn {
-    right: 14px;
-  }
-}
 </style>

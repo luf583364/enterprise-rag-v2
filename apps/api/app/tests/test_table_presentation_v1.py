@@ -3,7 +3,7 @@ from pathlib import Path
 import yaml
 import pytest
 
-from app.application.chat_service import _table_event_from_db
+from app.application.conversation.chat_service import _table_event_from_db
 from app.core.app_config import load_app_config
 from app.core.config import FeatureFlags
 from app.domain.db.catalog import build_query_catalog

@@ -5,8 +5,10 @@ from hashlib import sha256
 
 import pytest
 
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.query_routing.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
 from app.domain.network_policy.contracts import EgressGrantStatusWriteV1
 from app.infrastructure.storage.catalog_chat_attachment_store import CatalogChatAttachmentStore
 from app.tests.test_network_grants_api import (
@@ -132,7 +134,7 @@ def test_original_and_derived_reads_revalidate_current_file_and_scope(original, 
         else:
             path.unlink()
     # Ready deletion is also rejected by the existing manifest resolver first.
-    from app.application.temporary_attachment_scope_resolver import (
+    from app.application.query_routing.temporary_attachment_scope_resolver import (
         TemporaryAttachmentScopeResolutionError,
     )
 

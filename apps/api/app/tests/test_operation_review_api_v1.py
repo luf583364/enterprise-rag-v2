@@ -8,9 +8,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service
-from app.application.effective_capability_service import AuthorizationContext, CapabilityDenied
+from app.application.access.effective_capability_service import (
+    AuthorizationContext,
+    CapabilityDenied,
+)
 from app.api.operations import get_operation_review_service, router
-from app.application.operation_snapshot_service import OperationSnapshotNotFound
+from app.application.observability.operation_snapshot_service import OperationSnapshotNotFound
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.authorization.capabilities import capabilities_for_roles

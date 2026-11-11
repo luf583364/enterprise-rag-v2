@@ -5,18 +5,24 @@ import json
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.analysis_shadow_runner import AnalysisShadowRunner
-from app.application.business_record_data_view_projector import BusinessRecordDataViewProjector
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.db_service import DbService
-from app.application.delivery_shadow_v1 import DeliveryShadowV1
-from app.application.governed_knowledge_record_composite_primary import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.analysis.analysis_shadow_runner import AnalysisShadowRunner
+from app.application.analysis.business_record_data_view_projector import (
+    BusinessRecordDataViewProjector,
+)
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.data_services.db_service import DbService
+from app.application.delivery.delivery_shadow_v1 import DeliveryShadowV1
+from app.application.orchestration.governed_knowledge_record_composite_primary import (
     GovernedKnowledgeRecordCompositePrimary,
 )
-from app.application.governed_record_lookup_primary import GovernedRecordLookupPrimaryError
-from app.application.knowledge_record_analysis_strategy import KnowledgeRecordAnalysisStrategy
-from app.application.knowledge_semantic_analysis import (
+from app.application.orchestration.governed_record_lookup_primary import (
+    GovernedRecordLookupPrimaryError,
+)
+from app.application.analysis.knowledge_record_analysis_strategy import (
+    KnowledgeRecordAnalysisStrategy,
+)
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
@@ -385,7 +391,7 @@ def test_selected_published_knowledge_nodes_share_the_parent_grant_and_one_db_ex
 
 
 def test_both_successful_tools_still_refuse_when_evidence_admission_rejects_rules(monkeypatch):
-    from app.application import governed_record_lookup_primary as record
+    from app.application.orchestration import governed_record_lookup_primary as record
 
     original = record._record_admission_policy
 

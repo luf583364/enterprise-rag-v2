@@ -5,6 +5,14 @@
 Accepted for local validation on 2026-07-21. Customer activation still
 requires an owner-approved source cutoff/business calendar and metric binding.
 
+2026-10-26 amendment: the owner approved
+[the request-time reference decision](2026-10-26-business-relative-time-reference-proposed.md).
+For ordinary natural-language requests entering QueryEnvelope, relative dates
+use the trusted received_at in the declared timezone. This supersedes the
+source-cutoff reference below for that path; source cutoff still describes
+data coverage, and explicit offline references and frozen snapshots remain unchanged.
+The historical decision below is retained for provenance, not as a competing clock rule.
+
 ## Context
 
 Users express business periods as `上个月`, `去年`, `前年`, `上季度` and

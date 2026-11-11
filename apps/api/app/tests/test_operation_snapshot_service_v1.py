@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from app.application.operation_snapshot_service import (
+from app.application.observability.operation_snapshot_service import (
     OperationSnapshotNotFound,
     OperationSnapshotService,
     OperationSnapshotUnavailable,

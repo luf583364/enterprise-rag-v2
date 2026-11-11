@@ -3,11 +3,15 @@
 import json
 from datetime import date
 
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.route_plan_service import RoutePlanService
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.multi_goal_execution_plan_compiler import (
+    MultiGoalExecutionPlanCompiler,
+)
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.resolver import DeterministicResolver
 from app.domain.agent_run.understanding import parse_understanding_candidate_v2
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator

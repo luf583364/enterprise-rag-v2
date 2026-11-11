@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.report_render_service import ReportRenderService
+from app.application.reporting.report_render_service import ReportRenderService
 from app.domain.reporting.render_model import RenderTable
 from app.infrastructure.reporting.html_renderer import _dimension_sections, _narrative_view
 from app.tests._report_export_fixtures import sample_snapshot

@@ -11,6 +11,7 @@ from PIL import Image
 from app.domain.network_policy.targets import DestinationPolicy
 from app.infrastructure.governed_http import ProviderRequestFailed
 from app.infrastructure.llm.model_access_probe import ModelAccessProbe
+from app.infrastructure.llm.generator import _apply_chat_protocol
 
 
 class SyntheticTransport:
@@ -54,6 +55,26 @@ def reply_with_content(adapter, content):
     )
 
 
+@pytest.mark.parametrize("purpose", ["answer", "query_understanding", "attachment_analysis"])
+def test_glm_53_probe_uses_supported_thinking_without_changing_call_budget(purpose):
+    probe, connection, policy, transport = setup_probe(
+        "glm", reply_with_content("glm", '{"ok":true}')
+    )
+    original_request = transport.request_json
+
+    def require_supported_protocol(*args, **kwargs):
+        payload = kwargs["payload"]
+        if payload.get("thinking") != {"type": "enabled"}:
+            raise ProviderRequestFailed(http_status=400)
+        assert payload["reasoning_effort"] == "low"
+        assert payload["max_tokens"] == 64
+        return original_request(*args, **kwargs)
+
+    transport.request_json = require_supported_protocol
+    probe.test(connection, policy, "synthetic-secret", "glm-5.3", purpose, lambda: None)
+    assert len(transport.calls) == 1
+
+
 @pytest.mark.parametrize("adapter", ["glm", "ollama", "openai_compatible"])
 def test_chat_probe_uses_fixed_synthetic_input_and_adapter_protocol(adapter):
     probe, connection, policy, transport = setup_probe(adapter, reply_with_content(adapter, "OK"))
@@ -78,6 +99,43 @@ def test_chat_probe_uses_fixed_synthetic_input_and_adapter_protocol(adapter):
         assert request["payload"]["think"] is False
     else:
         assert request["payload"]["max_tokens"] == 64
+
+
+@pytest.mark.parametrize("purpose", ["answer", "query_understanding", "attachment_analysis"])
+def test_kimi_probe_preserves_small_budget_for_answer_instead_of_reasoning(purpose):
+    probe, connection, policy, transport = setup_probe("openai_compatible", {})
+    connection["provider_key"] = "moonshot"
+    original_request = transport.request_json
+
+    def reply_for_protocol(*args, **kwargs):
+        payload = kwargs["payload"]
+        transport.reply = reply_with_content(
+            "openai_compatible",
+            '{"ok":true}' if payload.get("thinking") == {"type": "disabled"} else "",
+        )
+        assert "temperature" not in payload
+        return original_request(*args, **kwargs)
+
+    transport.request_json = reply_for_protocol
+    probe.test(connection, policy, "synthetic-secret", "kimi-k2.6", purpose, lambda: None)
+    assert len(transport.calls) == 1
+    assert transport.calls[0][1]["payload"]["max_tokens"] == 64
+
+
+@pytest.mark.parametrize(
+    "provider,model",
+    [
+        ("openai", "kimi-k2.6"),
+        ("moonshot", "unknown"),
+        ("moonshot", "kimi-k2.7-code"),
+        ("moonshot", "kimi-k3"),
+    ],
+)
+def test_kimi_protocol_does_not_infer_options_for_other_models(provider, model):
+    payload = {"model": model, "max_tokens": 64, "temperature": 0}
+    original = dict(payload)
+    _apply_chat_protocol(payload, provider)
+    assert payload == original
 
 
 @pytest.mark.parametrize("adapter", ["glm", "ollama", "openai_compatible"])
@@ -219,6 +277,111 @@ def test_unsupported_discovery_does_not_guess_endpoint():
     assert transport.calls == []
 
 
+def test_deepseek_discovery_reuses_the_governed_authenticated_models_endpoint():
+    probe, connection, policy, transport = setup_probe(
+        "openai_compatible", {"data": [{"id": "deepseek-chat"}]}
+    )
+    connection["provider_key"] = "deepseek"
+    authorized = []
+    entries = probe.discover(connection, policy, "synthetic-key", lambda: authorized.append(True))
+    assert [(entry.model_id, entry.display_name) for entry in entries] == [
+        ("deepseek-chat", "deepseek-chat")
+    ]
+    assert authorized == [True]
+    url, request = transport.calls[0]
+    assert url == connection["base_url"] + "/models"
+    assert request["method"] == "GET"
+    assert request["headers"] == {"Authorization": "Bearer synthetic-key"}
+
+
+@pytest.mark.parametrize("label", [None, "", "  ", "DeepSeek-V4.1-Flash-1103"])
+def test_discovery_keeps_provider_name_separate_from_callable_id(label):
+    probe, connection, policy, _ = setup_probe(
+        "openai_compatible", {"data": [{"id": "deepseek-flash", "name": label}]}
+    )
+    connection["provider_key"] = "deepseek"
+    entry = probe.discover(connection, policy, "synthetic-key", lambda: None)[0]
+    assert entry.model_id == "deepseek-flash"
+    assert entry.display_name == ((label.strip() if label else "") or "deepseek-flash")
+    assert entry.metadata.context_tokens == 1048576
+
+
+def test_deepseek_discovery_prefers_live_declared_capacity_and_keeps_unknown_models_unknown():
+    rows = [
+        {
+            "id": "deepseek-flash",
+            "context_window": 800000,
+            "max_output_tokens": 32000,
+            "input_modalities": ["text"],
+        },
+        {"id": "deepseek-v4-pro"},
+        {"id": "future-model"},
+    ]
+    probe, connection, policy, _ = setup_probe("openai_compatible", {"data": rows})
+    connection["provider_key"] = "deepseek"
+    flash, pro, unknown = probe.discover(connection, policy, "synthetic-key", lambda: None)
+    assert flash.model_kind == pro.model_kind == "chat"
+    assert flash.metadata.context_tokens == 800000 and flash.metadata.max_output_tokens == 32000
+    assert flash.metadata.vision is False and pro.metadata.vision is False
+    assert (
+        flash.metadata.streaming is True
+        and flash.metadata.structured_output is True
+        and flash.metadata.tool_calls is True
+    )
+    assert (
+        "/models" in flash.metadata_source_ref and "checked 2026-10-25" in flash.metadata_source_ref
+    )
+    assert unknown.metadata is None and unknown.model_kind is None
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"context_window": True},
+        {"max_output_tokens": 0},
+        {"max_output_tokens": -1},
+        {"context_window": "1000000"},
+        {"context_window": 1.5},
+        {"context_window": 2**53},
+        {"context_window": 100, "max_output_tokens": 200},
+        {"input_modalities": "image"},
+        {"input_modalities": []},
+        {"input_modalities": ["unknown"]},
+    ],
+)
+def test_deepseek_discovery_rejects_invalid_capability_metadata(fields):
+    probe, connection, policy, _ = setup_probe(
+        "openai_compatible", {"data": [{"id": "deepseek-flash", **fields}]}
+    )
+    connection["provider_key"] = "deepseek"
+    with pytest.raises(ProviderRequestFailed):
+        probe.discover(connection, policy, "synthetic-key", lambda: None)
+
+
+def test_documented_defaults_are_typed_candidates_not_verified_account_entitlements():
+    from app.domain.model_access.catalog import builtin_catalog
+    from app.domain.model_access.contracts import CatalogSnapshotV1
+
+    snapshot = CatalogSnapshotV1.model_validate(builtin_catalog("deepseek"))
+    flash, pro = snapshot.entries
+    assert flash.metadata.vision is True and pro.metadata.vision is False
+    assert flash.metadata.context_tokens == 1048576 and flash.metadata.max_output_tokens == 393216
+    assert all(
+        not entry.account_listed and entry.needs_review and entry.model_kind == "chat"
+        for entry in snapshot.entries
+    )
+    assert "quick_start/pricing" in flash.metadata_source_ref
+
+
+@pytest.mark.parametrize("label", [42, ["name"], "x" * 121, "name\nsecret", "name\x7f"])
+def test_discovery_rejects_invalid_provider_names(label):
+    probe, connection, policy, _ = setup_probe(
+        "openai_compatible", {"data": [{"id": "deepseek-flash", "name": label}]}
+    )
+    with pytest.raises(ProviderRequestFailed):
+        probe.discover(connection, policy, "synthetic-key", lambda: None)
+
+
 def test_transport_failure_remains_sanitized_and_is_not_success():
     probe, connection, policy, _ = setup_probe(
         "glm", ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
@@ -236,6 +399,7 @@ def test_glm_ocr_probe_sends_only_fixed_public_png_and_checks_recognized_text():
     url, request = transport.calls[0]
     assert url.endswith("/layout_parsing")
     assert request["payload"]["model"] == "configured-ocr"
+    assert 30 < request["timeout"] <= 60
     assert request["payload"]["file"].startswith("data:image/png;base64,")
     with Image.open(BytesIO(base64.b64decode(request["payload"]["file"].split(",")[1]))) as image:
         assert image.size == (512, 128) and image.info == {}
@@ -258,6 +422,15 @@ def test_ocr_probe_requires_fixed_image_text_not_merely_http_success(reply):
     probe, connection, policy, _ = setup_probe("glm", reply)
     with pytest.raises(ProviderRequestFailed):
         probe.test(connection, policy, "synthetic-secret", "ocr", "ocr", lambda: None)
+
+
+def test_ocr_probe_timeout_still_fails_without_retry():
+    probe, connection, policy, transport = setup_probe(
+        "glm", ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
+    )
+    with pytest.raises(ProviderRequestFailed, match="MODEL_PROVIDER_TIMEOUT"):
+        probe.test(connection, policy, "synthetic-secret", "ocr", "ocr", lambda: None)
+    assert len(transport.calls) == 1
 
 
 def test_ocr_probe_authority_denial_never_calls_provider():

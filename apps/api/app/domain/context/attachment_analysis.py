@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -14,6 +15,11 @@ from app.domain.tokens.estimator import estimate_tokens
 MANIFEST_SCHEMA = "attachment-analysis-manifest.v1"
 CHUNKER_VERSION = "attachment-structural-chunker.v1"
 PARSER_CONTRACT_VERSION = "document-parser-contract.v1"
+
+
+def chunk_ordinal(attachment_ref: str, chunk_id: str) -> int | None:
+    match = re.fullmatch(re.escape(attachment_ref) + r":chunk:([1-9][0-9]*):[0-9a-f]{16}", chunk_id)
+    return int(match[1]) if match else None
 
 
 class AttachmentSourceLocatorV1(BaseModel):
@@ -100,45 +106,57 @@ def project_attachment_manifest(
     parser_version: str = PARSER_CONTRACT_VERSION,
     max_chars: int = 200_000,
 ) -> AttachmentAnalysisManifestV1:
-    segments: list[AttachmentSegmentV1] = []
-    for block in document.blocks:
+    positioned: list[tuple[int, AttachmentSegmentV1]] = []
+    for index, block in enumerate(document.blocks, start=1):
         text = block.text.strip()
         if not text:
             continue
-        segments.append(
-            AttachmentSegmentV1(
-                segment_id=f"block:{block.block_id}",
-                kind="text",
-                text=text,
-                locator=AttachmentSourceLocatorV1(
-                    page=block.page,
-                    heading_path=tuple(block.heading_path),
-                    source_span=block.source_span,
+        positioned.append(
+            (
+                index,
+                AttachmentSegmentV1(
+                    segment_id=f"block:{block.block_id}",
+                    kind="text",
+                    text=text,
+                    locator=AttachmentSourceLocatorV1(
+                        page=block.page,
+                        heading_path=tuple(block.heading_path),
+                        source_span=block.source_span,
+                    ),
                 ),
             )
         )
     for table in document.tables:
         sheet_name = table.context.sheet_name if table.context is not None else None
         rows = table.raw_matrix or [list(row.cells.values()) for row in table.rows]
+        preceding = getattr(table, "preceding_block_count", None)
+        position = len(document.blocks) if preceding is None else preceding
         for row_index, row in enumerate(rows, start=1):
-            text = " | ".join(str(cell).strip() for cell in row).strip(" |")
-            if not text:
+            cells = ["" if cell is None else str(cell).strip() for cell in row]
+            if not any(cells):
                 continue
-            segments.append(
-                AttachmentSegmentV1(
-                    segment_id=f"table:{table.table_id}:row:{row_index}",
-                    kind="table_row",
-                    text=text,
-                    locator=AttachmentSourceLocatorV1(
-                        page=table.page,
-                        sheet_name=sheet_name,
-                        table_id=table.table_id,
-                        row_start=row_index,
-                        row_end=row_index,
-                        source_span=f"table:{table.table_id}:row:{row_index}",
+            text = " | ".join(cells)
+            positioned.append(
+                (
+                    position,
+                    AttachmentSegmentV1(
+                        segment_id=f"table:{table.table_id}:row:{row_index}",
+                        kind="table_row",
+                        text=text,
+                        locator=AttachmentSourceLocatorV1(
+                            page=table.page,
+                            sheet_name=sheet_name,
+                            table_id=table.table_id,
+                            row_start=row_index,
+                            row_end=row_index,
+                            source_span=f"table:{table.table_id}:row:{row_index}",
+                        ),
                     ),
                 )
             )
+    # Stable ordering keeps consecutive tables and their rows together after
+    # the preceding paragraph. Older parsers supply no position and keep their order.
+    segments = [segment for _, segment in sorted(positioned, key=lambda item: item[0])]
     bounded: list[AttachmentSegmentV1] = []
     remaining = max(max_chars, 0)
     for segment in segments:
@@ -174,6 +192,7 @@ def build_attachment_chunks(
     if target_tokens < 128:
         raise ValueError("attachment chunk target must be at least 128 tokens")
     chunks: list[AttachmentChunkV1] = []
+    manifest_hash = manifest.manifest_hash
     for segment in manifest.segments:
         parts = _split_segment(segment.text, target_tokens=target_tokens)
         offset = 0
@@ -188,7 +207,7 @@ def build_attachment_chunks(
             content_hash = _sha256(part)
             chunk_identity = canonical_sha256(
                 {
-                    "manifest_hash": manifest.manifest_hash,
+                    "manifest_hash": manifest_hash,
                     "chunker_version": CHUNKER_VERSION,
                     "target_tokens": target_tokens,
                     "ordinal": ordinal,

@@ -17,8 +17,12 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { renderedAnswerText } from "@/utils/copyPlainText";
 import { formatDateTime24 } from "@/utils/dateTime";
+import { parseSafeMarkdown } from "@/utils/safeMarkdown";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
 import { citationPresentation } from "./citationPresentation";
+import { ATTACHMENT_DEMAND_OUTPUT_CAPABILITY } from "@shared/answer-view-model";
+import { businessDisplayLabel } from "./businessDisplay";
+import { attachmentReadingTitle } from "./attachmentReading";
 import type { SourceCitation } from "@/utils/citationSources";
 import type {
   AnswerBlockV1,
@@ -37,6 +41,9 @@ const props = withDefaults(
     compactSources?: boolean;
     externalSources?: boolean;
     artifactInterrupted?: boolean;
+    reportMode?: boolean;
+    resourcesOnly?: boolean;
+    externalStatus?: boolean;
   }>(),
   {
     viewModel: null,
@@ -49,7 +56,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ action: [action: DeliveryActionV1]; openSource: [citation: SourceCitation] }>();
 const answerElement = ref<HTMLElement | null>(null);
-defineExpose({ copyText: () => renderedAnswerText(answerElement.value) });
+defineExpose({ copyText: () => renderedAnswerText(answerElement.value, props.viewModel?.citations ?? []) });
 
 const orderedBlocks = computed(() => {
   const blocks = [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order);
@@ -63,18 +70,38 @@ const inlineReportSummary = computed(() =>
     ? (props.viewModel.report_summary ?? null)
     : null,
 );
-const bodyBlocks = computed(() => orderedBlocks.value.filter(block =>
-  (!props.externalSources || block.kind !== "citations") &&
-  (!props.artifactInterrupted || !(block.kind === "artifact" && block.status === "pending" || block.kind === "actions" && block.actions.every(action => !action.enabled)))));
-const isAttachmentDocument = computed(
-  () =>
-    props.viewModel?.schema_version === "answer-view-model.v1" &&
-    props.viewModel.citations.length > 0 &&
-    props.viewModel.citations.every((citation) => citation.source_type === "temporary_attachment"),
-);
-const showStatus = computed(
-  () => !isAttachmentDocument.value,
-);
+const demandOutput = computed(() => props.viewModel?.capabilities.some(c =>
+  c.capability_id === ATTACHMENT_DEMAND_OUTPUT_CAPABILITY && c.enabled) ?? false);
+// Historical views keep their original document contract; new views use explicit Delivery order.
+const isAttachmentDocument = computed(() => !demandOutput.value
+  && props.viewModel?.schema_version === "answer-view-model.v1"
+  && (props.viewModel.capabilities.some(c => c.capability_id === "attachment-document.v2" && c.enabled)
+    || props.viewModel.citations.length > 0 && props.viewModel.citations.every(c => c.source_type === "temporary_attachment")));
+function availableAction(action: DeliveryActionV1): boolean {
+  const format = action.action_type === "open_artifact" ? "html" : action.action_type.replace("export_", "");
+  return !props.artifactInterrupted && action.enabled
+    && ["open_artifact", "export_pdf", "export_xlsx", "export_csv"].includes(action.action_type)
+    && Boolean(props.viewModel?.artifacts.some(a => a.artifact_id === action.target_artifact_id && a.status === "ready"
+      && a.available_formats.some(available => available === format)));
+}
+const bodyBlocks = computed(() => orderedBlocks.value.flatMap<AnswerBlockV1 | AnswerBlockV2>(block => {
+  if ((props.resourcesOnly && !["artifact", "actions"].includes(block.kind))
+    || (props.externalSources && block.kind === "citations")) return [];
+  if (block.kind === "actions") {
+    const actions = block.actions.filter(availableAction);
+    return actions.length ? [{ ...block, actions }] : [];
+  }
+  return [block];
+}));
+const showStatus = computed(() => !props.externalStatus && !isAttachmentDocument.value && !props.resourcesOnly);
+const readingTitle = computed(() => props.resourcesOnly ? "" : attachmentReadingTitle(props.viewModel));
+function compactTopic(block: AnswerBlockV1 | AnswerBlockV2) {
+  if (block.kind !== "key_findings" || block.visibility === "details" || block.items.length !== 1) return false;
+  const item = block.items[0];
+  if (item.statement_kind !== "fact" || item.text.length > 180) return false;
+  const [title, body, ...more] = parseSafeMarkdown(item.text);
+  return title?.type === "heading" && body?.type === "paragraph" && !more.length;
+}
 const statusLabel = computed(() => {
   if (props.viewModel?.status === "partial") return "部分交付";
   if (props.viewModel?.status === "refused") return "已拒绝";
@@ -107,6 +134,15 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
 }
 
 function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
+  if (demandOutput.value) {
+    const readingBlocks = bodyBlocks.value.filter(b => ["summary", "key_findings", "data_table"].includes(b.kind));
+    return { contentMode: true, readingLayout: Boolean(readingTitle.value), compact: props.compactSources,
+      ...(block.kind === "summary" ? { lead: readingBlocks.length > 1 && readingBlocks[0] === block } : {}) };
+  }
+  if (props.reportMode && !isAttachmentDocument.value) return {
+    reportMode: true,
+    interrupted: props.artifactInterrupted,
+  };
   const sourceProps = block.kind === "citations" ? {
     compact: props.compactSources, ...(props.viewModel ? citationPresentation(props.viewModel) : {}),
   } : {};
@@ -130,15 +166,17 @@ function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
 }
 
 function isDisclosure(block: AnswerBlockV1 | AnswerBlockV2): boolean {
-  return isAttachmentDocument.value && (
-    (block.kind === "summary" && block.label === "文件概览") ||
-    (block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind))
-  );
+  if (demandOutput.value) return block.visibility === "details";
+  if (block.visibility === "details" && block.kind === "metric_grid") return true;
+  if (props.reportMode && block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind)) return true;
+  return isAttachmentDocument.value && block.visibility === "details"
+    && ["summary", "key_findings", "data_table"].includes(block.kind);
 }
 
 async function handleAction(action: DeliveryActionV1): Promise<void> {
+  if (!availableAction(action)) return;
   emit("action", action);
-  if (!action.enabled || !action.target_artifact_id) return;
+  if (!action.target_artifact_id) return;
   const auth = useAuthStore();
   if (!auth.isAuthenticated) {
     actionStatus.value = "登录会话已失效，请重新登录后操作报告。";
@@ -229,7 +267,8 @@ async function waitForArtifact(
   <section
     ref="answerElement"
     class="answer-view"
-    :class="{ 'is-document': isAttachmentDocument }"
+    :data-resources-only="resourcesOnly ? '' : undefined"
+    :class="{ 'is-document': isAttachmentDocument, 'is-report': reportMode && !demandOutput, 'is-reading': readingTitle }"
     :aria-label="isAttachmentDocument ? '附件分析报告' : '结构化交付结果'"
   >
     <div v-if="state === 'loading'" class="renderer-state" role="status" aria-live="polite">
@@ -251,19 +290,19 @@ async function waitForArtifact(
     </div>
 
     <template v-else>
-      <header v-if="showStatus || (dataAsOf && !isAttachmentDocument)" class="view-meta">
+      <header v-if="showStatus" class="view-meta">
         <div>
-          <span v-if="showStatus" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
+          <span v-if="showStatus" data-copy-omit :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
           <p v-if="dataAsOf">数据截止：{{ dataAsOf }}</p>
         </div>
       </header>
 
-      <aside v-if="viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
+      <aside v-if="!externalStatus && !resourcesOnly && viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
         <ShieldAlert :size="17" />
         结果已生成；使用时请留意下方的数据范围与限制。
       </aside>
       <aside
-        v-else-if="viewModel.status === 'failed'"
+        v-else-if="!externalStatus && !resourcesOnly && viewModel.status === 'failed'"
         class="delivery-notice is-failed"
         role="alert"
       >
@@ -272,7 +311,7 @@ async function waitForArtifact(
       </aside>
 
       <section
-        v-if="inlineReportSummary"
+        v-if="!resourcesOnly && inlineReportSummary"
         class="report-inline-summary"
         aria-label="报表核心指标"
       >
@@ -301,6 +340,10 @@ async function waitForArtifact(
         </ul>
       </section>
 
+      <header v-if="readingTitle" class="reading-head">
+        <h2>{{ readingTitle }}</h2>
+        <span v-if="externalStatus && viewModel.status === 'partial'">部分交付</span>
+      </header>
       <div class="block-stack">
         <div v-if="failedReportArtifact" class="report-retry" role="status">
           <span>分析结果已保留，报告文件未生成。</span>
@@ -309,20 +352,21 @@ async function waitForArtifact(
         </div>
         <component :is="isDisclosure(block) ? 'details' : 'div'"
           v-for="block in bodyBlocks" :key="block.block_id" class="delivery-section"
-          :class="{ 'document-disclosure': isDisclosure(block), 'delivery-section--sources': compactSources && block.kind === 'citations' }">
-          <summary v-if="isDisclosure(block)">{{ block.label || "查看详情" }}</summary>
+          :class="{ 'document-disclosure': isDisclosure(block), 'reading-topic': readingTitle && compactTopic(block), 'delivery-section--sources': compactSources && block.kind === 'citations' }">
+          <summary v-if="isDisclosure(block)">{{ businessDisplayLabel(block.label, "查看详情") }}</summary>
           <component
             :is="resolveDeliveryBlockComponent(renderableBlockKind(block), viewModel.schema_version)"
             :block="block"
             :schema-version="viewModel.schema_version"
-            :citations="viewModel.citations"
+            :citations="demandOutput && externalSources && ['summary', 'key_findings'].includes(block.kind) ? [] : viewModel.citations"
             v-bind="documentBlockProps(block)"
+            :interrupted="artifactInterrupted"
             @action="handleAction($event)"
             @open-source="emit('openSource', $event)"
           />
         </component>
       </div>
-      <footer v-if="isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
+      <footer v-if="!externalStatus && !resourcesOnly && isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
         <span v-if="viewModel.status !== 'ready'" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
         <span v-if="viewModel.status === 'partial'">本次仅展示已核验内容。</span>
         <span v-if="dataAsOf">数据截止：{{ dataAsOf }}</span>
@@ -435,7 +479,7 @@ async function waitForArtifact(
   display: grid;
   gap: 12px;
   margin-bottom: 16px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: var(--r-lg);
   background: var(--panel-bg-soft);
   padding: 16px;
@@ -501,6 +545,26 @@ async function waitForArtifact(
   gap: 0;
 }
 
+.is-reading { container-type: inline-size; }
+.reading-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0 0 12px; }
+.reading-head h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--c-text); font-size: clamp(1.5rem, 3.2cqi, 2.1rem); line-height: 1.35; }
+.reading-head span { flex: none; background: var(--c-warning-soft); color: var(--c-warning); padding: 3px 10px; border-radius: var(--r-pill); font-size: var(--text-caption); }
+.is-reading .block-stack { gap: 24px 32px; }
+.is-reading .delivery-section { min-width: 0; margin: 0; }
+.is-reading :deep(.topic-prose h3) { font-size: var(--text-section); }
+.is-reading :deep(.is-lead) { border: 0; padding: 0; }
+.is-reading :deep(.is-lead .safe-markdown) { font-size: calc(var(--text-chat) + 2px); line-height: 1.7; }
+.is-reading :deep(.topic-prose strong) { color: var(--c-brand-deep); font-weight: var(--weight-semibold); }
+.is-reading :deep(.result-table) { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.is-reading :deep(.result-table__head) { padding: 0 0 10px; background: transparent; }
+.is-reading :deep(.result-table__head strong) { color: var(--c-text); font-size: var(--text-section); }
+.is-reading :deep(.result-table thead th) { background: var(--c-brand-soft); }
+@container (min-width: 680px) {
+  .is-reading .block-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .is-reading .delivery-section { grid-column: 1 / -1; }
+  .is-reading .reading-topic:has(+ .reading-topic), .is-reading .reading-topic + .reading-topic { grid-column: auto; border-top: var(--border-width) solid var(--c-border); padding-top: 10px; }
+}
+
 .is-document .block-stack {
   gap: 24px;
   font-size: var(--text-chat);
@@ -509,7 +573,7 @@ async function waitForArtifact(
 
 .delivery-section { min-width: 0; }
 .is-document .delivery-section + .delivery-section--sources { margin-top: -24px; }
-.document-disclosure { border-block: 1px solid var(--c-border); padding: 12px 0; }
+.document-disclosure { border-block: var(--border-width) solid var(--c-border); padding: 12px 0; }
 .document-disclosure > summary { cursor: pointer; color: var(--c-text-sub); font-size: var(--text-label); font-weight: var(--weight-semibold); }
 .document-disclosure > summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 4px; }
 .document-disclosure[open] > summary { margin-bottom: 16px; }
@@ -525,7 +589,7 @@ async function waitForArtifact(
 .report-retry {
   margin-top: 10px;
   padding: 6px 12px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: var(--r-sm);
   color: var(--c-text);
   background: var(--panel-bg);
@@ -572,20 +636,6 @@ async function waitForArtifact(
   }
 }
 
-@media (max-width: 720px) {
-  .view-meta,
-  .view-meta > div {
-    align-items: flex-start;
-  }
-
-  .view-meta {
-    flex-direction: column;
-  }
-
-  .view-meta > div {
-    flex-wrap: wrap;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .spinner {

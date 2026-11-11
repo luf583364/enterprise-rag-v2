@@ -25,8 +25,8 @@ from app.api.auth import (
     require_session_capability,
     require_trusted_origin,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.runtime_snapshot_provider import RuntimeSnapshotUnavailable
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotUnavailable
 from app.domain.authorization.capabilities import KNOWLEDGE_QUERY_CAPABILITY
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
@@ -40,15 +40,18 @@ from app.domain.query_routing.pending_task import PendingTaskViewV1, RecoverPend
 from app.domain.query_routing.query_envelope import QueryEnvelope
 from app.schemas.chat_ingress import ChatIngressRequest
 from app.schemas.events import RouteClarificationEvent
-from app.application.container import Container, get_container
-from app.application.conversation_title_service import ConversationTitleService
-from app.application.session_message_service import SessionMessageService
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.model_access_service import ModelAccessError
+from app.application.bootstrap.container import Container, get_container
+from app.application.conversation.conversation_title_service import (
+    ConversationTitleService,
+    local_display_title,
+)
+from app.application.conversation.session_message_service import SessionMessageService
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.model_access.model_access_service import ModelAccessError
 from app.infrastructure.model_access_secrets import ModelAccessSecretUnavailable
 from app.infrastructure.persistence.sqlite_model_access_store import ModelAccessStoreError
 from app.infrastructure.persistence.sqlite_network_policy_store import SQLiteNetworkPolicyStore
-from app.application.server_memory_service import (
+from app.application.conversation.server_memory_service import (
     ServerMemoryConfigurationError,
     effective_server_memory_mode,
 )
@@ -81,6 +84,12 @@ from app.schemas.sessions import (
     SessionType,
     UpdateSessionNetworkBindingRequest,
 )
+from app.domain.observability.message_feedback import (
+    MessageFeedbackError,
+    MessageFeedbackState,
+    MessageFeedbackWrite,
+)
+from app.application.access.identity_service import IdentityService
 
 router = APIRouter(
     prefix="/api/sessions",
@@ -91,6 +100,107 @@ router = APIRouter(
 T = TypeVar("T")
 logger = logging.getLogger(__name__)
 require_pending_task_actor = require_session_capability(KNOWLEDGE_QUERY_CAPABILITY)
+
+
+def _feedback_target(container, actor, session_id, message_id):
+    store = getattr(container, "badcase_store", None)
+    if not callable(getattr(store, "feedback_request_id", None)):
+        raise HTTPException(503, detail={"code": "feedback_unavailable"})
+    request_id = store.feedback_request_id(
+        actor_id=actor.actor_id, session_id=session_id, message_id=message_id
+    )
+    # Client-created historical messages cannot confer ownership of a runtime request.
+    reader = getattr(container.observability_sink, "read_query", None)
+    if reader is None:
+        raise HTTPException(503, detail={"code": "feedback_unavailable"})
+    record = reader(request_id=request_id)
+    if (
+        record is None
+        or record.record_source != "runtime"
+        or record.actor_id != actor.actor_id
+        or record.session_id != session_id
+    ):
+        raise MessageFeedbackError("feedback_message_unavailable", 404)
+    return store
+
+
+@router.get("/{session_id}/messages/{message_id}/feedback", response_model=MessageFeedbackState)
+def read_message_feedback(
+    session_id: str,
+    message_id: str,
+    response: Response,
+    actor: AuthorizationContext = Depends(require_pending_task_actor),
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
+) -> MessageFeedbackState:
+    response.headers.update({"Cache-Control": "no-store", "Vary": "Cookie"})
+    if not settings.flags.message_feedback_v1:
+        return MessageFeedbackState(enabled=False)
+    try:
+        store = _feedback_target(container, actor, session_id, message_id)
+        return MessageFeedbackState(
+            enabled=True,
+            feedback=store.read_feedback(
+                actor_id=actor.actor_id,
+                session_id=session_id,
+                message_id=message_id,
+            ),
+        )
+    except MessageFeedbackError as exc:
+        raise HTTPException(exc.status, detail={"code": exc.code}) from None
+    except (SQLAlchemyError, OSError):
+        raise HTTPException(503, detail={"code": "feedback_unavailable"}) from None
+
+
+@router.put(
+    "/{session_id}/messages/{message_id}/feedback",
+    response_model=MessageFeedbackState,
+    dependencies=[Depends(require_flag("message_feedback_v1"))],
+)
+def write_message_feedback(
+    session_id: str,
+    message_id: str,
+    payload: MessageFeedbackWrite,
+    request: Request,
+    response: Response,
+    actor: AuthorizationContext = Depends(require_pending_task_actor),
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
+    identity: IdentityService = Depends(get_identity_service),
+) -> MessageFeedbackState:
+    require_trusted_origin(request, settings)
+    response.headers.update({"Cache-Control": "no-store", "Vary": "Cookie"})
+    try:
+        store = _feedback_target(container, actor, session_id, message_id)
+        return MessageFeedbackState(
+            enabled=True,
+            feedback=store.save_feedback(
+                actor_id=actor.actor_id,
+                session_id=session_id,
+                message_id=message_id,
+                payload=payload,
+            ),
+        )
+    except MessageFeedbackError as exc:
+        try:
+            identity.store.record_activity(
+                user_id=actor.actor_id,
+                username=actor.actor_username,
+                actor_user_id=actor.actor_id,
+                action="message_feedback_rejected",
+                module="feedback",
+                outcome="denied",
+                metadata={"code": exc.code, "ownership_verified": exc.status != 404},
+            )
+        except Exception:
+            raise HTTPException(503, detail={"code": "feedback_unavailable"}) from None
+        raise HTTPException(
+            exc.status,
+            detail={"code": exc.code},
+            headers={"Retry-After": "60"} if exc.status == 429 else None,
+        ) from None
+    except (SQLAlchemyError, OSError):
+        raise HTTPException(503, detail={"code": "feedback_unavailable"}) from None
 
 
 def resolve_session_principal(
@@ -128,7 +238,10 @@ def get_session_message_service(
     # that dependency-injection shape while routing every operation through the
     # new store/service boundary.
     if store is None and getattr(container, "state_sessions", None) is not None:
-        store = SqliteSessionMessageStore(container.state_sessions)
+        store = SqliteSessionMessageStore(
+            container.state_sessions,
+            turn_lease_seconds=settings.session_memory_turn_lease_seconds,
+        )
     if store is None:
         raise HTTPException(
             status_code=status.HTTP_501_NOT_IMPLEMENTED,
@@ -189,6 +302,7 @@ def _to_message_dto(
                     "attachment_analysis_reuse_key",
                     "_network_model_sources",
                     "_conversation_outcome",
+                    "_request_binding_digest",
                 }
             }
             or None
@@ -260,8 +374,26 @@ def list_sessions(
             )
         except SQLAlchemyError:
             raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
+    title_inputs = (
+        service.first_title_inputs(
+            [
+                item.session_id
+                for item in records
+                if item.session_type == "dialogue" and not item.title
+            ]
+        )
+        if principal is not None and settings.flags.conversation_title_generation_v1
+        else {}
+    )
     return [
-        _to_session_dto(item).model_copy(update={"network_binding": bindings.get(item.session_id)})
+        _to_session_dto(item).model_copy(
+            update={
+                "network_binding": bindings.get(item.session_id),
+                "display_title": local_display_title(*title_inputs[item.session_id])
+                if item.session_id in title_inputs
+                else None,
+            }
+        )
         for item in records
     ]
 
@@ -415,6 +547,26 @@ def suggest_conversation_title(
     ):
         raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
     return ConversationTitleSuggestionDTO(title=suggestion.title, source=suggestion.source)
+
+
+@router.post(
+    "/{session_id}/generated-title",
+    response_model=SessionDTO,
+    dependencies=[Depends(require_flag("conversation_title_generation_v1"))],
+)
+def save_generated_title(
+    session_id: str,
+    expected_title: str = Query(max_length=256),
+    suggestion: ConversationTitleSuggestionDTO = Depends(suggest_conversation_title),
+    service: SessionMessageService = Depends(get_session_message_service),
+) -> SessionDTO:
+    return _to_session_dto(
+        _run(
+            lambda: service.rename_session(
+                session_id, suggestion.title, expected_title=expected_title
+            )
+        )
+    )
 
 
 @router.delete("/{session_id}", status_code=204)

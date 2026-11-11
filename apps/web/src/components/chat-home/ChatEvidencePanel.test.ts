@@ -81,6 +81,20 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(stepText(html, "执行处理")).not.toContain("等待");
   });
 
+  it("corrects the legacy composite route label using only verified database citations", async () => {
+    const legacy = { ...route("doc"), reason: "multi_goal_delivery_v1" };
+    const retrieval = { type: "retrieval", planner: "goal_execution_plan.v1",
+      vector_hits: 0, table_fact_hits: 0, rerank_hits: 0 } as const;
+    const html = await renderPanel(trace({ route: legacy, retrieval, latencyMs: 20 }), assistant({
+      status: "complete", citations: [{ citation_id: "db:1", source_type: "db_row", source_span: "row:1" }],
+      executionProgress: { schema_version: "execution-task-progress.v2", request_id: "request-1",
+        agent_run_id: "run-1", sequence: 1, plan_revision: 1, phase: "delivery", status: "completed",
+        nodes: [{ node_id: "step-0123456789abcdef", ordinal: 1, status: "completed" }] },
+    }));
+    expect(html).toContain("业务数据查询");
+    expect(html).not.toContain("向量 0 / 表事实 0 / 重排 0");
+  });
+
   it("shows an early policy refusal at routing with its reason outside technical details", async () => {
     const message = "本次问题或历史对话涉及的资料尚未获准用于当前云端处理。";
     const html = await renderPanel(

@@ -6,7 +6,9 @@ from copy import deepcopy
 
 import pytest
 
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.route_plan import (
     GoalSpecV2,

@@ -8,16 +8,21 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.goal_continuation_service import capture_completed_goals, goal_semantics_hash
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.orchestration_runtime import GoalExecutionOutcomeV1
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.conversation.goal_continuation_service import (
+    capture_completed_goals,
+    goal_semantics_hash,
+)
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.evidence.goal_revision_full_text_evidence import (
+    build_goal_revision_full_text_evidence,
+)
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.orchestration.orchestration_runtime import GoalExecutionOutcomeV1
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.execution_result import DocumentExcerptsPayload
 from app.domain.agent_run.goal_continuation import (
     CompletedGoalRecordV1,
@@ -402,8 +407,8 @@ async def test_new_fulltext_in_v2_mixed_batch_reaches_original_view_with_termina
 def test_fresh_v2_fulltext_runs_executor_during_formal_chat_and_delivers_only_current_source(
     monkeypatch,
 ):
-    import app.application.chat_service as chat_service
-    from app.application.knowledge_semantic_analysis import (
+    import app.application.conversation.chat_service as chat_service
+    from app.application.analysis.knowledge_semantic_analysis import (
         KnowledgeQuestionAnswerStrategy,
         KnowledgeSemanticEntailmentVerifier,
     )
@@ -513,7 +518,7 @@ def test_fresh_v2_fulltext_runs_executor_during_formal_chat_and_delivers_only_cu
 
 
 def test_fulltext_format_failure_keeps_real_catalog_success_in_formal_chat(monkeypatch):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.domain.evidence.normalizers import default_normalizer_registry
     from app.schemas.chat import ChatRequest
     from app.schemas.events import CitationsEvent, DoneEvent, RouteEvent

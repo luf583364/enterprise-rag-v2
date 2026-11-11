@@ -26,16 +26,16 @@ from app.domain.analytics.data_quality import (  # noqa: E402
 from app.domain.analytics.source_binding import (  # noqa: E402
     P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2,
 )
-from app.application.analytics_data_profile_registry import (  # noqa: E402
+from app.application.data_services.analytics_data_profile_registry import (  # noqa: E402
     FileSystemAnalyticsDataProfileRegistry,
 )
-from app.application.analytics_data_quality_gate_registry import (  # noqa: E402
+from app.application.data_services.analytics_data_quality_gate_registry import (  # noqa: E402
     FileSystemAnalyticsDataQualityGateRegistry,
 )
-from app.application.analytics_source_binding_registry import (  # noqa: E402
+from app.application.data_services.analytics_source_binding_registry import (  # noqa: E402
     FileSystemAnalyticsSourceBindingRegistry,
 )
-from app.application.oracle_sales_profile_query import (  # noqa: E402
+from app.application.data_services.oracle_sales_profile_query import (  # noqa: E402
     GovernedOracleSalesProfileQuery,
     OracleSalesProfileObservationV1,
     OracleSalesProfileQueryError,
@@ -350,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--revision", type=int, default=1)
     args = parser.parse_args(arguments)
 
-    from app.application.oracle_sales_profile_query import (
+    from app.application.data_services.oracle_sales_profile_query import (
         OracleSalesProfileQueryAdapter,
     )
     from app.core.app_config import get_app_config

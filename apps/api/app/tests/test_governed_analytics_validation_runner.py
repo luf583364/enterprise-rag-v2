@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
-from app.application.five_layer_runtime import FiveLayerRunControlV3
-from app.application.governed_analytics_validation_runner import (
+from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
+from app.application.orchestration.five_layer_runtime import FiveLayerRunControlV3
+from app.application.orchestration.governed_analytics_validation_runner import (
     GovernedAnalyticsValidationRunner,
 )
 from app.domain.agent_run.artifact_schema_versions import (
@@ -102,6 +102,6 @@ async def test_validation_runner_stops_before_persistence_without_effects() -> N
 
 
 def test_stop_boundary_is_default_off_for_existing_runtime_callers() -> None:
-    from app.application.five_layer_runtime import FiveLayerRunOptions
+    from app.application.orchestration.five_layer_runtime import FiveLayerRunOptions
 
     assert FiveLayerRunOptions(thread_id="run-existing").stop_before_action is None

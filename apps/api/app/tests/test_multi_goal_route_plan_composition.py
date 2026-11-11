@@ -7,11 +7,11 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.route_plan_service import (
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.query_routing.route_plan_service import (
     MultiGoalRouteCompositionUnavailable,
     RoutePlanService,
 )

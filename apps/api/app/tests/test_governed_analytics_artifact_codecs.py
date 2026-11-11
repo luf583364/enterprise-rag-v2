@@ -1,7 +1,7 @@
-from app.application.governed_analytics_execution_input_v2 import (
+from app.application.execution.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
 )
-from app.application.governed_sales_artifact_codecs import (
+from app.application.orchestration.governed_sales_artifact_codecs import (
     ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND,
     governed_analytics_artifact_codecs,
     governed_sales_artifact_codecs,

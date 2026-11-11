@@ -5,26 +5,40 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
-from app.application.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
-from app.application.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
-from app.application.attachment_semantic_entailment_verifier import (
+from app.application.analysis.attachment_full_text_analysis import (
+    AttachmentFullTextAnalysisCoordinator,
+)
+from app.application.delivery.attachment_full_text_delivery import (
+    AttachmentFullTextDeliveryCoordinator,
+)
+from app.application.analysis.attachment_semantic_analysis_strategy import (
+    AttachmentSemanticAnalysisStrategy,
+)
+from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
-from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.tests._evidence_ingress_fixtures import NOW
-from app.tests.test_attachment_full_text_analysis import _request, _two_chunk_request
+from app.tests.test_attachment_full_text_analysis import (
+    _request,
+    _two_chunk_request,
+    _CoverageQueueCompletion,
+)
 from app.tests.test_attachment_execution_evidence_contract import _payload
 from app.tests.test_attachment_semantic_analysis_strategy import QueueCompletion
-from app.application.attachment_semantic_failures import attachment_failure_message
+from app.application.analysis.attachment_semantic_failures import attachment_failure_message
+from app.application.analysis.analysis_output_adapter_v1 import _attachment_check_summary
+from types import SimpleNamespace
 
 
 def _run(request, proposals, verdicts):
     proposal = QueueCompletion(json.dumps({"claims": proposals}))
-    verifier = QueueCompletion(*verdicts)
+    verifier = _CoverageQueueCompletion(*verdicts)
     analysis = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(proposal),
-        verifier=ClaimVerifierV2(semantic_verifier=AttachmentSemanticEntailmentVerifier(verifier)),
+        verifier=ClaimVerifierV2(
+            semantic_verifier=AttachmentSemanticEntailmentVerifier(verifier, max_output_tokens=4096)
+        ),
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
     assert analysis.artifact is not None
     delivery = AttachmentFullTextDeliveryCoordinator().deliver(
@@ -43,6 +57,17 @@ def _run(request, proposals, verdicts):
     [
         ("egress_source_denied", "ATTACHMENT_SOURCE_EGRESS_DENIED", "许可不可用或已到期"),
         ("MODEL_PROVIDER_TIMEOUT", "ATTACHMENT_SEMANTIC_PROPOSAL_TIMEOUT", "响应超时"),
+        (
+            "MODEL_STREAM_INCOMPLETE",
+            "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INCOMPLETE",
+            "未返回完整正文",
+        ),
+        (
+            "MODEL_OUTPUT_TRUNCATED",
+            "ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED",
+            "输出长度上限",
+        ),
+        ("MODEL_PROVIDER_REJECTED", "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_REJECTED", "服务拒绝"),
     ],
 )
 def test_attachment_failure_category_survives_analysis_and_public_projection(
@@ -63,6 +88,20 @@ def test_public_attachment_failure_never_echoes_unrecognized_details():
         ("ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_RESPONSE_INVALID",)
     )
     assert "响应超时" in attachment_failure_message(("ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT",))
+
+
+def test_partial_explanation_counts_candidate_verdicts_not_notice_lines():
+    reasons = [
+        "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        *["ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"] * 3,
+    ]
+    snapshot = SimpleNamespace(
+        rejected_claims=[SimpleNamespace(reason_code=reason) for reason in reasons]
+    )
+    assert (
+        _attachment_check_summary(snapshot)
+        == "1 项缺少原文支持；3 项未取得有效核验回执。相关内容未交付。"
+    )
 
 
 def test_detailed_summary_survives_proposal_verification_and_delivery_in_reading_order():
@@ -116,13 +155,13 @@ def test_detailed_summary_survives_proposal_verification_and_delivery_in_reading
     assert [finding.text for finding in content[2].items] == findings
     assert content[3].items[0].text == action
     assert (
-        len(verifier.requests) == 5
-    )  # Both summary paragraphs share one independently verified claim.
+        len(verifier.requests) == 6
+    )  # One coverage call; both summary paragraphs share one verified claim.
     assert analysis.artifact.snapshot_result.snapshot.rejected_claims == ()
 
 
 def _support(evidence_id):
-    return json.dumps({"outcome": "supported", "evidence_ids": [evidence_id]})
+    return json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"})
 
 
 def _finding(item):
@@ -151,7 +190,7 @@ def test_verified_fact_does_not_validate_new_facts_in_interpretation(role, text)
         [_support(item.evidence_id), json.dumps({"outcome": "unsupported", "evidence_ids": []})],
     )
 
-    assert len(verifier.requests) == 2
+    assert len(verifier.requests) == 3  # Coverage plus two independent truth checks.
     assert text not in view.model_dump_json()
     assert all(
         claim.text != text for claim in analysis.artifact.snapshot_result.snapshot.verified_claims
@@ -202,5 +241,5 @@ def test_supported_interpretation_still_gets_independent_verification(role):
         [_finding(item), {"role": role, "text": text, "evidence_ids": [item.evidence_id]}],
         [_support(item.evidence_id), _support(item.evidence_id)],
     )
-    assert len(verifier.requests) == 2
+    assert len(verifier.requests) == 3  # Coverage plus two independent truth checks.
     assert text in view.model_dump_json()

@@ -8,12 +8,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.artifact_resolver import RequestScopedArtifactResolver
-from app.application.chat_service import _sales_logistics_primary_interlock_required
-from app.application.goal_routing_service import _single_lf_sales_v2_candidate
-from app.application.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
-from app.application.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
-from app.application.route_plan_service import RoutePlanService
+from app.application.orchestration.artifact_resolver import RequestScopedArtifactResolver
+from app.application.conversation.chat_service import _sales_logistics_primary_interlock_required
+from app.application.query_routing.goal_routing_service import _single_lf_sales_v2_candidate
+from app.application.orchestration.governed_analytics_chat_primary import (
+    GovernedAnalyticsChatPrimary,
+)
+from app.application.orchestration.governed_sales_artifact_codecs import (
+    governed_analytics_artifact_codecs,
+)
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.understanding import UnderstandingCandidateV2
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
@@ -89,19 +93,37 @@ def test_logistics_v2_projection_uses_logistics_scope_and_the_same_rule_guard(qu
     assert "LF_SINGLE_GOAL_V2_VERIFIED" in result.reason_codes
 
 
+@pytest.mark.parametrize(
+    "query,metric",
+    [
+        ("查询2025年每个月的销售订单数，逐月列出结果。", "sales_order_count"),
+        ("查询2025年每个月的实际出库配送吨数，并说明单位。", "delivery_quantity_total"),
+    ],
+)
+def test_monthly_list_keeps_the_approved_metric_path_and_authorization(query, metric):
+    payload = _candidate(query)
+    payload["goal_candidates"][0]["output_intent"] = "list"
+    checked = []
+    routing = _routing(payload, logistics=True, guard=lambda envelope, rules: checked.append(rules))
+    result = routing.route(packet=_packet(query), envelope=_envelope(query))
+    assert result.status == "proceed"
+    assert "LF_SINGLE_GOAL_V2_VERIFIED" in result.reason_codes
+    assert checked == [(metric,)]
+
+
 @pytest.mark.parametrize("time_shape", ["none", "slots", "per_goal"])
 def test_v2_natural_language_single_metric_uses_real_route_plan_and_shared_lf_primary(
     monkeypatch, time_shape
 ):
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(flags=SimpleNamespace(sales_logistics_analytics_v1=True)),
     )
     _, closure, *_ = _fixture(monkeypatch, "sales_amount_total_by_month")
     checks = []
     understood = []
     monkeypatch.setattr(
-        "app.application.goal_routing_service._record_candidate",
+        "app.application.query_routing.goal_routing_service._record_candidate",
         lambda lineage, candidate: understood.append(candidate),
     )
     payload = _candidate()
@@ -290,8 +312,8 @@ def test_server_owned_rewrite_uses_effective_query_without_second_memory_read():
     assert "LF_SINGLE_GOAL_V2_VERIFIED" in result.reason_codes
 
 
-@pytest.mark.parametrize("model_year,projects", [(2024, True), (2025, False)])
-def test_relative_time_uses_source_cutoff_instead_of_request_year(model_year, projects):
+@pytest.mark.parametrize("model_year,projects", [(2024, False), (2025, True)])
+def test_relative_time_uses_request_year_instead_of_source_cutoff(model_year, projects):
     query = "统计去年销售总额"
     payload = _candidate(query)
     payload["time_expression"] = f"{model_year}年"
@@ -306,5 +328,5 @@ def test_relative_time_uses_source_cutoff_instead_of_request_year(model_year, pr
     result = service.route(packet=_packet(query), envelope=envelope)
     assert ("LF_SINGLE_GOAL_V2_VERIFIED" in getattr(result, "reason_codes", ())) is projects
     if projects:
-        assert result.resolved.time_range.start == date(2024, 1, 1)
-        assert result.resolved.time_range.end == date(2024, 12, 31)
+        assert result.resolved.time_range.start == date(2025, 1, 1)
+        assert result.resolved.time_range.end == date(2025, 12, 31)

@@ -4,7 +4,7 @@ import type {
   BusinessAnalyticsResponse,
   StructuredAnalysisResult,
 } from "./analytics";
-import type { CitationItem, TablePresentationMeta } from "./events";
+import type { WireCitation, TablePresentationMeta } from "./events";
 import type { WorkspaceRoute } from "./workspace-routing";
 
 export type BusinessCapability =
@@ -71,7 +71,7 @@ export interface BusinessMessagePayload {
   raw_response: unknown;
   workspace_route?: WorkspaceRoute;
   workspace_trace_id?: string;
-  citations?: CitationItem[];
+  citations?: WireCitation[];
 }
 
 export interface BusinessAnalysisContext {

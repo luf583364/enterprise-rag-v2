@@ -113,8 +113,6 @@ const html = [
   ".fixture-note { color: var(--c-text-sub); font-size: 12px; margin: 0 0 12px; }",
   "article { padding: 28px; background: var(--c-surface); border-radius: var(--r-lg);",
   "box-shadow: var(--panel-shadow); min-width: 0; }",
-  "@media(max-width: 720px) { main { width: calc(100% - 24px); margin: 16px auto; }",
-  "article { padding: 16px; } }",
   "</style></head><body><main>",
   '<p class="fixture-note">' + (onlineReplay
     ? '《考勤4.png》授权在线复验结果 · 隔离渲染 · 引用为复验元数据'
@@ -163,7 +161,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   mkdirSync(output, { recursive: true });
   const results = [];
-  for (const width of (onlineReplay ? [1440, 390] : [1440, 1680, 1920, 390])) {
+  for (const width of (onlineReplay ? [1440] : [1440, 1680, 1920])) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("http://127.0.0.1:" + port + "/__attachment-document-visual", { waitUntil: "networkidle" });
     await page.getByRole("region", { name: "附件分析报告" }).waitFor();

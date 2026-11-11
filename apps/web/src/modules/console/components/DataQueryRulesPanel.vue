@@ -260,11 +260,11 @@ onBeforeUnmount(() => { listController?.abort(); clearSelection(); });
 </template>
 
 <style scoped>
-.access-panel { margin-bottom: 24px; padding: 24px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); }
+.access-panel { margin-bottom: 24px; padding: 24px; background: var(--console-card-bg); border: var(--border-width) solid var(--console-border); border-radius: var(--console-card-radius); }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; } h2 { margin: 0; font-size: var(--text-section); }
 p, .rule-context { color: var(--console-text-secondary); line-height: 1.6; }.rule-context { display: grid; gap: 6px; margin: 16px 0; padding: 16px; background: var(--console-primary-soft); border-radius: 10px; font-size: var(--text-label); }
-fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: 20px 0; padding: 16px; border: 1px solid var(--console-border); border-radius: 10px; }
-label { display: grid; gap: 7px; font-size: var(--text-label); } input, button { min-height: 36px; max-width: 100%; padding: 7px 10px; border: 1px solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); color: inherit; font: inherit; }
-button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; } button:focus-visible, input:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
-.reason { flex: 1 1 220px; }.table-wrap { overflow: auto; } table { width: 100%; border-collapse: collapse; font-size: var(--text-label); } th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--console-border); }.error { color: var(--console-danger); }
+fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: 20px 0; padding: 16px; border: var(--border-width) solid var(--console-border); border-radius: 10px; }
+label { display: grid; gap: 7px; font-size: var(--text-label); } input { min-height: 36px; max-width: 100%; } button { min-height: 36px; max-width: 100%; padding: 7px 10px; border: var(--border-width) solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); color: inherit; font: inherit; }
+button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; } button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
+.reason { flex: 1 1 220px; }.table-wrap { overflow: auto; } table { width: 100%; border-collapse: collapse; font-size: var(--text-label); } th, td { padding: 12px; text-align: left; border-bottom: var(--border-width) solid var(--console-border); }.error { color: var(--console-danger); }
 </style>

@@ -6,16 +6,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.authorized_scope_service import (
+from app.application.access.authorized_scope_service import (
     AuthorizedScopeService,
     MultiGoalAuthorizationUnavailable,
     MultiGoalDocumentSubjectsUnresolved,
 )
-from app.application.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.evidence.goal_revision_full_text_evidence import (
+    build_goal_revision_full_text_evidence,
+)
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.domain.query_routing.route_plan_validator import RoutePlanValidationError
@@ -24,7 +28,7 @@ from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.understanding import parse_understanding_candidate_v2
 from app.domain.agent_run.resolver import resolve_goal_document_subjects
 import json
-from app.application.execution_control_context import ExecutionScopeViolation
+from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.tests.test_authorized_knowledge_base_snapshot import NOW, FakeSnapshotSource
 from app.tests.test_knowledge_revision_full_text import GOALS, _case as _fulltext
 from app.tests.test_multi_goal_document_authorization import (

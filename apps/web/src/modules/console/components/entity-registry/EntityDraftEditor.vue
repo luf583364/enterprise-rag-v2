@@ -424,7 +424,7 @@ function submit(): void {
   place-items: center;
   padding: 24px;
   background: rgba(26, 28, 25, 0.42);
-  backdrop-filter: blur(3px);
+
 }
 .editor {
   display: grid;
@@ -498,32 +498,17 @@ label {
 input,
 textarea {
   width: 100%;
-  padding: 10px 11px;
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  outline: 0;
-  background: #fff;
-  color: var(--console-text-primary);
 }
 textarea {
   resize: vertical;
-}
-input:focus,
-textarea:focus {
-  border-color: var(--console-primary);
-  box-shadow: 0 0 0 3px rgba(47, 109, 85, 0.1);
-}
-input:disabled {
-  background: var(--console-page-bg);
-  color: var(--console-text-muted);
 }
 .automation-summary {
   display: flex;
   gap: 11px;
   padding: 13px 14px;
-  border: 1px solid rgba(47, 109, 85, 0.16);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.16);
   border-radius: 10px;
-  background: linear-gradient(120deg, var(--console-primary-soft), #fbfcf8);
+  background: var(--console-surface-subtle);
   color: var(--console-primary-ink);
 }
 .automation-summary > svg {
@@ -548,9 +533,9 @@ input:disabled {
   justify-content: space-between;
   width: 100%;
   padding: 12px 13px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--console-text-secondary);
   text-align: left;
 }
@@ -578,7 +563,7 @@ input:disabled {
   display: grid;
   gap: 12px;
   padding: 15px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
 }
 .bindings header p {
@@ -612,7 +597,7 @@ input:disabled {
   padding: 5px 8px;
   color: var(--console-text-secondary);
   background: var(--console-page-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 8px;
   font-size: var(--text-caption);
 }
@@ -626,7 +611,7 @@ input:disabled {
 .source-catalog-item em {
   padding: 2px 5px;
   color: var(--console-text-muted);
-  background: #f0eee7;
+  background: var(--c-surface-2);
   border-radius: 999px;
   font-style: normal;
 }
@@ -704,22 +689,13 @@ input:disabled {
   opacity: 0.45;
 }
 .ghost {
-  border: 1px solid var(--console-border);
-  background: #fff;
+  border: var(--border-width) solid var(--console-border);
+  background: var(--c-surface);
   color: var(--console-text-secondary);
 }
 @media (prefers-reduced-motion: reduce) {
   .advanced-toggle svg {
     transition: none;
-  }
-}
-@media (max-width: 700px) {
-  .quick-fields,
-  .binding-row {
-    grid-template-columns: 1fr;
-  }
-  .remove {
-    width: 100%;
   }
 }
 </style>

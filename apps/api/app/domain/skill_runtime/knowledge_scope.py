@@ -101,8 +101,8 @@ class GoalKnowledgeScopeV1(KnowledgeSkillScopeV1):
                 )
                 or set(goal.knowledge_base_ids)
                 != {ref.kb_id for ref in self.snapshot.knowledge_bases}
-                or goal.row_policy_refs != grant.row_policy_refs
-                or goal.field_policy_refs != grant.field_policy_refs
+                or not set(goal.row_policy_refs) <= set(grant.row_policy_refs)
+                or not set(goal.field_policy_refs) <= set(grant.field_policy_refs)
             )
         ):
             raise ValueError("Goal retrieval scope mismatch")

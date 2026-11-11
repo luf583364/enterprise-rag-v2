@@ -16,8 +16,8 @@ from openpyxl import Workbook
 from sqlalchemy import select
 
 from app import __version__
-from app.application.chat_attachment_job_service import ChatAttachmentJobService
-from app.application.chat_attachment_service import ChatAttachmentService
+from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
 from app.core.config import Settings
 from app.domain.context.attachment_analysis import AttachmentAnalysisManifestV1
 from app.domain.ingestion.parsers.advanced import AdvancedPdfParser
@@ -93,7 +93,11 @@ def public_office_original(request):
         workbook.save(stream)
         workbook.close()
         content_type = XLSX_TYPE
-        expected_text = ["Item | Units | Uncached formula", "Public Alpha | 7", "Public Beta | 11"]
+        expected_text = [
+            "Item | Units | Uncached formula",
+            "Public Alpha | 7 | ",
+            "Public Beta | 11 | ",
+        ]
     return extension, content_type, stream.getvalue(), expected_text
 
 

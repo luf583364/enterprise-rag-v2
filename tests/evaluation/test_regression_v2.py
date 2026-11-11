@@ -68,8 +68,8 @@ def test_coverage_has_p0_per_critical_group():
 def run_case(case: dict) -> dict:
     """Drive the current V2 chat pipeline and return observed behavior."""
 
-    from app.application import chat_service
-    from app.application.container import Container
+    from app.application.conversation import chat_service
+    from app.application.bootstrap.container import Container
     from app.schemas.chat import ChatRequest, ChatTurn
 
     container = Container()

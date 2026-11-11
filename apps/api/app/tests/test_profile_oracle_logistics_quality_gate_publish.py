@@ -8,11 +8,11 @@ import sys
 
 import pytest
 
-from app.application.analytics_data_profile_registry import (
+from app.application.data_services.analytics_data_profile_registry import (
     AnalyticsDataProfileRegistryError,
     FileSystemAnalyticsDataProfileRegistry,
 )
-from app.application.analytics_data_quality_gate_registry import (
+from app.application.data_services.analytics_data_quality_gate_registry import (
     FileSystemAnalyticsDataQualityGateRegistry,
 )
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1

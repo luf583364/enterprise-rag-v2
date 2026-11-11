@@ -13,10 +13,10 @@ import json
 from dataclasses import dataclass
 from uuid import uuid4
 
-from app.application.container import get_container
-from app.application.effective_capability_service import EffectiveCapabilityService
-from app.application.model_access_runtime import ModelAccessRuntime
-from app.application.runtime_snapshot_provider import _version
+from app.application.bootstrap.container import get_container
+from app.application.access.effective_capability_service import EffectiveCapabilityService
+from app.application.model_access.model_access_runtime import ModelAccessRuntime
+from app.application.observability.runtime_snapshot_provider import _version
 from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.identity.models import UserStatus

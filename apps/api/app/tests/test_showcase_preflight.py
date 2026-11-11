@@ -182,7 +182,7 @@ def test_showcase_account_is_stable_reusable_and_managed_through_identity_servic
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.application.identity_service import IdentityService, InvalidCredentials
+    from app.application.access.identity_service import IdentityService, InvalidCredentials
     from app.core import config as app_config
     from app.domain.identity.models import UserStatus
     from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

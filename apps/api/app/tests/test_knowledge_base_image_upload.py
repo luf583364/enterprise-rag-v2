@@ -17,8 +17,8 @@ from app.api.auth import (
     optional_authenticated_or_api_key,
     require_authenticated_or_api_key,
 )
-from app.application.container import Container, get_container
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.core.config import Settings
 from app.core.flags import require_flag
 from app.domain.authorization.capabilities import capabilities_for_roles

@@ -3,8 +3,8 @@ from __future__ import annotations
 import sqlite3
 from copy import deepcopy
 
-from app.application.report_render_model_builder import ReportRenderModelBuilder
-from app.application.report_render_service import ReportRenderService
+from app.application.delivery.report_render_model_builder import ReportRenderModelBuilder
+from app.application.reporting.report_render_service import ReportRenderService
 from app.domain.reporting.snapshot import report_governance_snapshot, snapshot_content_hash
 from app.tests._report_export_fixtures import sample_snapshot
 

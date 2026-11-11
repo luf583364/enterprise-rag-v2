@@ -17,7 +17,7 @@ for import_root in (REPO_ROOT, API_ROOT):
     if str(import_root) not in sys.path:
         sys.path.insert(0, str(import_root))
 
-from app.application.identity_service import IdentityError, IdentityService  # noqa: E402
+from app.application.access.identity_service import IdentityError, IdentityService  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.domain.identity.models import StoredUser, UserStatus  # noqa: E402
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory  # noqa: E402

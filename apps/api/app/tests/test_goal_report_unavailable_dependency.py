@@ -5,20 +5,26 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.db_service import DbService
-from app.application.goal_business_evidence import build_goal_business_evidence
-from app.application.goal_business_lookup_tool import GoalBusinessLookupTool
-from app.application.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
-from app.application.goal_database_query_access import GoalDatabaseQueryAccessFactory
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
-from app.application.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
-from app.application.route_plan_service import RoutePlanService
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.data_services.db_service import DbService
+from app.application.evidence.goal_business_evidence import build_goal_business_evidence
+from app.application.execution.goal_business_lookup_tool import GoalBusinessLookupTool
+from app.application.delivery.goal_composite_delivery_projection import (
+    GoalCompositeDeliveryProjectionV1,
+)
+from app.application.access.goal_database_query_access import GoalDatabaseQueryAccessFactory
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.execution.multi_goal_execution_plan_compiler import (
+    MultiGoalExecutionPlanCompiler,
+)
+from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.app_config import DatabaseSlotConfig
 from app.domain.agent_run.goal_business_analysis import analyze_goal_business
 from app.domain.agent_run.goal_business_delivery import project_goal_business

@@ -5,8 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import BaseModel
 
-from app.application.artifact_resolver import ArtifactAccessContextV3
-from app.application.current_five_layer_runtime import (
+from app.application.orchestration.artifact_resolver import ArtifactAccessContextV3
+from app.application.orchestration.current_five_layer_runtime import (
     CurrentFiveLayerRuntime,
     FiveLayerCancellationRequested,
     FiveLayerRuntimeError,
@@ -15,7 +15,7 @@ from app.application.current_five_layer_runtime import (
     FiveLayerScopeExpired,
     FiveLayerTransitionLimitExceeded,
 )
-from app.application.five_layer_runtime import (
+from app.application.orchestration.five_layer_runtime import (
     FiveLayerRunControlV3,
     FiveLayerRunOptions,
     FiveLayerRuntimeV3,
@@ -806,7 +806,7 @@ def test_owner_run_cancellation_predicate_is_the_single_macro_boundary() -> None
 
 
 def test_v3_release_uses_exact_runtime_lineage_and_dispatch_loop_is_unique() -> None:
-    from app.application import current_five_layer_runtime
+    from app.application.orchestration import current_five_layer_runtime
 
     state = _route_ready_state()
     runtime, resolver = _runtime_v3(nodes_v3=_nodes_v3([]))

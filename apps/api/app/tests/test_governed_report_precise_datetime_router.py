@@ -7,15 +7,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.agent_tools import ToolExecutionContextV2
-from app.application.execution_control_context import (
+from app.application.execution.agent_tools import ToolExecutionContextV2
+from app.application.execution.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
-from app.application.governed_analytics_chat_primary import request_catalog_for_execution_input
-from app.application.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
-from app.application.lf_runtime_closure import ResolvedLfRuntimeClosure
-from app.application.plan_executor import PlanExecutor
+from app.application.orchestration.governed_analytics_chat_primary import (
+    request_catalog_for_execution_input,
+)
+from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
+from app.application.data_services.lf_runtime_closure import ResolvedLfRuntimeClosure
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_plan import ExecutionPlan
 from app.domain.agent_run.execution_result import RequestRef
 from app.domain.db.catalog import QueryCatalog

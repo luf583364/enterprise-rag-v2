@@ -151,3 +151,62 @@ def test_execution_cancellation_callback_failure_does_not_block_other_callbacks(
     assert cancellation.is_cancelled is True
     assert cancellation.reason_code == "OWNER_CANCELLED"
     assert calls == ["failed", "completed"]
+
+
+def test_explicit_start_keeps_elapsed_before_controller_construction() -> None:
+    controller = ExecutionBudgetController(
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
+        now_ms=lambda: 1000,
+        started_at_ms=700,
+    )
+    assert controller.snapshot().elapsed_ms == 300
+    controller.reserve("knowledge_search")
+
+
+@pytest.mark.parametrize("started_at", [1001, True, 1.5, "900"])
+def test_explicit_start_rejects_future_or_non_integer_origins(started_at) -> None:
+    with pytest.raises(ValueError):
+        ExecutionBudgetController(
+            AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
+            now_ms=lambda: 1000,
+            started_at_ms=started_at,
+        )
+
+
+def test_public_limit_is_terminal_and_first_reason_wins() -> None:
+    controller = ExecutionBudgetController(
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
+        now_ms=lambda: 1000,
+    )
+    original = controller.limit("MODEL_STEP_LIMIT_EXHAUSTED")
+    assert original.state == "limited"
+    assert controller.limit("LATE_LIMIT").reason_code == original.reason_code
+    assert controller.cancel("LATE_CANCEL").state == "limited"
+    with pytest.raises(BudgetExceededError):
+        controller.reserve("knowledge_search")
+
+
+def test_public_limit_preserves_cancellation_and_rejects_blank_reason() -> None:
+    controller = ExecutionBudgetController(
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
+        now_ms=lambda: 1000,
+    )
+    with pytest.raises(ValueError):
+        controller.limit("  ")
+    assert controller.snapshot().state == "active"
+    controller.cancel("OWNER_CANCELLED")
+    assert controller.limit("LATE_LIMIT").state == "cancelled"
+    assert controller.snapshot().reason_code == "OWNER_CANCELLED"
+
+
+def test_expired_explicit_start_refuses_dispatch_and_keeps_actual_elapsed() -> None:
+    controller = ExecutionBudgetController(
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
+        now_ms=lambda: 2000,
+        started_at_ms=700,
+    )
+    with pytest.raises(BudgetExceededError):
+        controller.reserve("knowledge_search")
+    value = controller.snapshot()
+    assert value.state == "limited" and value.total_calls == 0
+    assert value.elapsed_ms == 1300

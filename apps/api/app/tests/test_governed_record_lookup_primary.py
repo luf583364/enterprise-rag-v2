@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.database_query_access import DatabaseQueryAccessDenied
-from app.application.db_service import DbService
-from app.application.governed_record_lookup_primary import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.access.database_query_access import DatabaseQueryAccessDenied
+from app.application.data_services.db_service import DbService
+from app.application.orchestration.governed_record_lookup_primary import (
     GovernedRecordLookupPrimary,
     GovernedRecordLookupPrimaryError,
     _record_admission_policy,

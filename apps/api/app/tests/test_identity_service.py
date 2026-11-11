@@ -1,6 +1,6 @@
 import pytest
 
-from app.application.identity_service import (
+from app.application.access.identity_service import (
     DuplicateUsername,
     IdentityService,
     InvalidCredentials,

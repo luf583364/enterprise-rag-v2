@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.route_clarification_service import RouteClarificationService
-from app.application.authorized_scope_service import AuthorizedScopeService
+from app.application.query_routing.route_clarification_service import RouteClarificationService
+from app.application.access.authorized_scope_service import AuthorizedScopeService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.resolver import ResolvedGoalsV1
 from app.domain.agent_run.understanding import UnmappedRequirementV1

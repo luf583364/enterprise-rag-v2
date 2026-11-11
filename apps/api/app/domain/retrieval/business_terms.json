@@ -1,0 +1,4 @@
+{
+  "policy-v2": {"equivalents": [["年休假", "年假"]], "distinct": ["新年假期", "过年假期"]},
+  "PP": {"equivalents": [["聚丙烯", "PP"]], "distinct": ["聚丙烯腈"]}
+}

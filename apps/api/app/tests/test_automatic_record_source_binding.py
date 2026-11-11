@@ -5,17 +5,19 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.application.authorized_resource_routing_service import (
+from app.application.execution.authorized_resource_routing_service import (
     AuthorizedResourceRoutingError,
     AuthorizedResourceRoutingService,
 )
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.container import validate_query_routing_runtime_dependencies
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.goal_routing_service import GoalRoutingService
-from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
-from app.application.query_envelope_service import QueryEnvelopeService
-from app.application.route_plan_service import RoutePlanService
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.bootstrap.container import validate_query_routing_runtime_dependencies
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.goal_routing_service import GoalRoutingService
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
+from app.application.query_routing.query_envelope_service import QueryEnvelopeService
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.config import FeatureFlags
 from app.domain.agent_run.understanding import SemanticUnderstanding
 from app.domain.db.slots import extract_slots
@@ -264,7 +266,7 @@ def test_flag_defaults_off_and_configuration_surfaces_agree(monkeypatch):
 
 
 def test_registered_catalog_support_changes_configuration_version():
-    from app.application.runtime_snapshot_provider import _safe_configuration
+    from app.application.observability.runtime_snapshot_provider import _safe_configuration
     from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
 
     before = AppConfig()
@@ -357,7 +359,7 @@ def test_file_lookup_realtime_guard_checks_current_dual_capabilities_and_scope(s
 def test_realtime_reader_projects_lookup_only_when_current_role_has_both_capabilities(capabilities):
     from datetime import timedelta
     from types import SimpleNamespace
-    from app.application.knowledge_base_access_guard import (
+    from app.application.access.knowledge_base_access_guard import (
         ScopeRegistryCurrentKnowledgeBaseAuthorizationReader,
     )
 

@@ -1,6 +1,6 @@
 import pytest
 
-from app.application.answer_view_projector_v1 import (
+from app.application.delivery.answer_view_projector_v1 import (
     DeterministicAnswerViewProjectorV1,
 )
 from app.domain.agent_run.delivery_ports import AnswerViewProjectorPort

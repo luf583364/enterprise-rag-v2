@@ -525,6 +525,7 @@ P2 先建独立案例与失败测试；P3 理解；P4 逐目标解析/授权/澄
   `KNOWLEDGE_ANSWER_REQUIRES_CLARIFICATION`，不冒充 missing_fact/insufficient 或权限拒绝。
 - allow_limited 缺项：Goal 的事实仍 verified，附 `KNOWLEDGE_ANSWER_INCOMPLETE` limitation；
   Batch 和 Delivery 总体为 partial，正文必须标出未答全，依赖完整回答的报告不得视其为已完成前提。
+- 普通知识事实问答在原 v1 文档证据交接中，若所有 Goal 均独立、已就绪，且当前已准入事实部分交付，`answer` Goal 的指令选择 `allow_limited`。关闭事实部分交付时恢复 `strict`。事实仍逐条核验，覆盖检查只比较已核验结论和原问题。依赖任务、报告、附件及记录查询沿用各自合同。
 - 只有原因集合完全由上述缺项码及 `GOAL_ANALYSIS_FAILED` 组成的失败，才允许与独立成功
   Goal 部分交付。主体事实 v3 同样适用；任何额外安全/核验/运行失败仍保持原 fail-closed 规则。
 - `KNOWLEDGE_ANSWER_CONFLICT` 是拒绝；`KNOWLEDGE_ANSWER_COVERAGE_INVALID` 和

@@ -71,6 +71,97 @@ class FakeClient:
             self.closed = True
 
 
+@pytest.mark.parametrize(
+    "operation,binding_cap",
+    [
+        ("verification_reduce", 2048),
+        ("verification_repair", 2048),
+        ("verification_reduce", 8192),
+        ("proposal_map", 2048),
+        ("verification_reduce", 300),
+    ],
+)
+def test_pro_attachment_verification_keeps_published_limits_without_forced_thinking(
+    operation, binding_cap
+):
+    client = FakeClient(
+        {
+            "choices": [
+                {
+                    "finish_reason": "stop",
+                    "message": {
+                        "content": "{}",
+                        "reasoning_content": "must not be returned",
+                    },
+                }
+            ]
+        }
+    )
+    model = adapter(
+        "openai_compatible",
+        client=client,
+        purpose="attachment_analysis",
+        model_id="deepseek-v4-pro",
+        provider_key="deepseek",
+        model_output_cap=8000,
+        binding_output_cap=binding_cap,
+    )
+    _, published_output, published_timeout_ms = model.verification_limits()
+    assert published_timeout_ms == 60_000
+    request_output = 512 if operation == "proposal_map" else published_output
+    assert (
+        model.complete(AttachmentSemanticCompletionRequest(operation, "JSON", request_output, 1000))
+        == "{}"
+    )
+    wire = client.calls[0][1]["payload"]
+    assert wire["thinking"] == {"type": "disabled"}
+    assert wire["max_tokens"] == min(request_output, binding_cap)
+    assert "reasoning_content" not in wire["messages"][0]
+
+
+def test_attachment_batch_cap_reaches_transport_with_same_published_binding():
+    from app.application.analysis.attachment_semantic_entailment_verifier import (
+        AttachmentSemanticEntailmentVerifier,
+    )
+    from app.application.analysis.attachment_verification_alignment import minimum_response
+    from app.tests.test_attachment_semantic_entailment_verifier import _claim
+
+    class AlignmentClient(FakeClient):
+        def request_json(self, policy, url, **kwargs):
+            prompt = kwargs["payload"]["messages"][0]["content"]
+            data = json.loads(
+                prompt.split("VERIFICATION_DATA_START\n")[1].split("\nVERIFICATION_DATA_END")[0]
+            )
+            self.responses = {
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": minimum_response(data["review_units"], "fact")},
+                    }
+                ]
+            }
+            return super().request_json(policy, url, **kwargs)
+
+    client = AlignmentClient({})
+    model = adapter(
+        "openai_compatible",
+        client=client,
+        purpose="attachment_analysis",
+        model_id="deepseek-flash",
+        provider_key="deepseek",
+        model_output_cap=8000,
+        binding_output_cap=6000,
+    )
+    verifier = AttachmentSemanticEntailmentVerifier(
+        model, max_input_tokens=None, max_output_tokens=None, max_duration_ms=None
+    )
+    source, claim = _claim()
+    assert verifier.verify(claim, source.evidence).outcome == "supported"
+    wire = client.calls[0][1]["payload"]
+    assert 0 < wire["max_tokens"] < 6000
+    assert wire["thinking"] == {"type": "disabled"}
+
+
 def adapter(
     adapter_id="glm",
     *,
@@ -80,6 +171,10 @@ def adapter(
     destination=None,
     authorize=lambda _: None,
     secret=lambda: "synthetic-secret",
+    model_id="configured-model",
+    provider_key=None,
+    model_output_cap=1000,
+    binding_output_cap=300,
 ):
     destination = destination or DestinationPolicy(
         destination_id="destination-1",
@@ -92,7 +187,8 @@ def adapter(
         connection_id="connection-1",
         revision=1,
         display_name="Synthetic",
-        provider_key="openai" if adapter_id == "openai_compatible" else adapter_id,
+        provider_key=provider_key
+        or ("openai" if adapter_id == "openai_compatible" else adapter_id),
         adapter_id=adapter_id,
         service_kind="model",
         base_url=destination.base_url,
@@ -107,12 +203,12 @@ def adapter(
         model_entry_id="model-1",
         revision=2,
         connection_id=connection.connection_id,
-        model_id="configured-model",
+        model_id=model_id,
         display_name="Published model",
         model_kind="chat",
         capabilities={
             "context_tokens": 16000,
-            "max_output_tokens": 1000,
+            "max_output_tokens": model_output_cap,
             "streaming": streaming,
             "structured_output": True,
         },
@@ -126,7 +222,7 @@ def adapter(
         model_entry_id=model.model_entry_id,
         model_revision=model.revision,
         timeout_seconds=60,
-        max_output_tokens=300,
+        max_output_tokens=binding_output_cap,
     )
     return PublishedModelGenerator(
         connection, model, binding, destination, secret=secret, authorize=authorize, client=client
@@ -146,6 +242,91 @@ def full_reply(adapter_id="glm", text="Synthetic answer", reason="stop"):
         "choices": [{"message": {"content": text}, "finish_reason": reason}],
         "usage": {"prompt_tokens": 20, "completion_tokens": 10},
     }
+
+
+@pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+@pytest.mark.parametrize("method", ["complete", "generate"])
+def test_deepseek_structured_calls_reserve_small_budget_for_json(model_id, method):
+    client = FakeClient(full_reply(text='{"ok":true}'))
+    model = adapter(
+        "openai_compatible",
+        client=client,
+        provider_key="deepseek",
+        model_id=model_id,
+        purpose="attachment_analysis",
+    )
+    if method == "complete":
+        model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Return JSON", 64, 1000))
+    else:
+        model.generate("Return JSON", EVIDENCE, max_tokens=64)
+    payload = client.calls[0][1]["payload"]
+    assert payload["thinking"] == {"type": "disabled"}
+    assert payload["max_tokens"] == 64
+    assert payload["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize(
+    "provider,model_id,purpose",
+    [
+        ("deepseek", "deepseek-flash", "answer"),
+        ("deepseek", "unknown", "attachment_analysis"),
+        ("openai", "deepseek-flash", "attachment_analysis"),
+    ],
+)
+def test_deepseek_structured_protocol_does_not_change_other_calls(provider, model_id, purpose):
+    client = FakeClient(full_reply(text='{"ok":true}'))
+    model = adapter(
+        "openai_compatible",
+        client=client,
+        provider_key=provider,
+        model_id=model_id,
+        purpose=purpose,
+    )
+    model.generate("Return JSON", EVIDENCE, max_tokens=64)
+    assert "thinking" not in client.calls[0][1]["payload"]
+
+
+@pytest.mark.parametrize(
+    "text,reason,code",
+    [
+        ("", "length", "MODEL_OUTPUT_TRUNCATED"),
+        ("   ", "length", "MODEL_OUTPUT_TRUNCATED"),
+        ("   ", "stop", "MODEL_STREAM_INCOMPLETE"),
+    ],
+)
+def test_empty_structured_response_preserves_provider_finish_reason(text, reason, code):
+    model = adapter(
+        client=FakeClient(full_reply(text=text, reason=reason)), purpose="attachment_analysis"
+    )
+    with pytest.raises(LLMGenerationError, match=code):
+        model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Return JSON", 64, 1000))
+
+
+@pytest.mark.parametrize("model_id", ["glm-5.3", "glm-5.2", "glm-5.1", "future-model"])
+@pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
+def test_model_protocol_is_shared_across_calls_without_changing_budget(model_id, method):
+    response = full_reply(text='{"ok":true}')
+    if method == "stream_generate":
+        response = [
+            {"choices": [{"delta": {"reasoning_content": "private reasoning"}}]},
+            {"choices": [{"delta": {"content": '{"ok":true}'}, "finish_reason": "stop"}]},
+        ]
+    client = FakeClient(response)
+    model = adapter(client=client, model_id=model_id)
+    if method == "complete":
+        result = model.complete(
+            AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000)
+        )
+    elif method == "stream_generate":
+        result = "".join(model.stream_generate("Prompt", EVIDENCE, max_tokens=64))
+    else:
+        result = model.generate("Prompt", EVIDENCE, max_tokens=64)
+    assert result == '{"ok":true}'
+    payload = client.calls[0][1]["payload"]
+    assert payload["max_tokens"] == 64
+    assert payload["thinking"] == {"type": "enabled" if model_id == "glm-5.3" else "disabled"}
+    assert payload.get("reasoning_effort") == ("low" if model_id == "glm-5.3" else None)
+    assert len(client.calls) == 1
 
 
 @pytest.mark.parametrize("provider", ["glm", "ollama", "openai_compatible"])
@@ -173,6 +354,54 @@ def test_full_prompt_and_minimum_published_and_call_budget_reach_provider(provid
     )
     assert usage["prompt_tokens"] == 20 and usage["completion_tokens"] == 10
     assert usage["model"] == "configured-model" and usage["streaming"] is False
+
+
+@pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
+def test_kimi_answer_and_structured_paths_share_compatible_parameters(method):
+    response = full_reply(text='{"ok":true}')
+    if method == "stream_generate":
+        response = [{"choices": [{"delta": {"content": '{"ok":true}'}, "finish_reason": "stop"}]}]
+    client = FakeClient(response)
+    model = adapter(
+        "openai_compatible", client=client, model_id="kimi-k2.6", provider_key="moonshot"
+    )
+    if method == "complete":
+        result = model.complete(
+            AttachmentSemanticCompletionRequest("proposal_map", "Prompt", 64, 1000)
+        )
+    elif method == "stream_generate":
+        result = "".join(model.stream_generate("Prompt", EVIDENCE, max_tokens=64))
+    else:
+        result = model.generate("Prompt", EVIDENCE, max_tokens=64)
+    assert result == '{"ok":true}'
+    payload = client.calls[0][1]["payload"]
+    assert payload["thinking"] == {"type": "disabled"}
+    assert "temperature" not in payload
+    assert payload["max_tokens"] == 64
+    assert len(client.calls) == 1
+
+
+def test_kimi_tool_turn_keeps_full_scope_and_budget_after_worker_sampling_options():
+    from app.tests.test_office_model_broker import model, reply, request
+
+    seen = []
+    response = reply(tool=False)
+    response["model"] = "kimi-k2.6"
+    generator, client = model(
+        adapter_id="openai_compatible",
+        provider_key="moonshot",
+        model_id="kimi-k2.6",
+        response=response,
+        authorize=seen.append,
+    )
+    value = {**request(), "model": "kimi-k2.6", "temperature": 0.0}
+    generator.complete_tool_turn(value, timeout=1)
+    payload = client.calls[0][1]["payload"]
+    assert payload["thinking"] == {"type": "disabled"} and "temperature" not in payload
+    assert payload["max_tokens"] == value["max_tokens"] == 128
+    assert payload["messages"] == value["messages"] and payload["tools"] == value["tools"]
+    assert len(seen) == 2 and seen[0] == seen[1]
+    assert len(client.calls) == 1
 
 
 @pytest.mark.parametrize("provider", ["glm", "ollama", "openai_compatible"])

@@ -14,7 +14,8 @@ from app.domain.context.chat_attachment import ChatAttachmentNotFound
 _REF = re.compile(r"att_[0-9a-f]{32}\Z")
 _NAMES = {"metadata.json", "content.txt", "analysis_manifest.json", "retrieval_index.json"}
 _NAMES.update(
-    f"original{s}" for s in (".png", ".jpg", ".jpeg", ".pdf", ".docx", ".xlsx", ".txt", ".md")
+    f"original{s}"
+    for s in (".png", ".jpg", ".jpeg", ".pdf", ".docx", ".xlsx", ".txt", ".md", ".csv")
 )
 DEFAULT_ROOT = Path(__file__).resolve().parents[5] / "data" / "chat_attachments"
 

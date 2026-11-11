@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.application.eligible_knowledge_base_resolver import (
+from app.application.query_routing.eligible_knowledge_base_resolver import (
     EligibleKnowledgeBaseResolver,
     EligibleKnowledgeBaseResolverError,
     build_retrieval_targets,

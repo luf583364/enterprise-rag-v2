@@ -1,11 +1,18 @@
 """Exact scalar Analysis over policy-protected per-order Evidence."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import goal_entry_analysis
+
+
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_validator, model_serializer
+from app.domain.agent_run.product_trend_analysis import analyze_product_trend
+from app.domain.entity_registry.relations import ResultRelationProofV1
 
 from app.domain.agent_run.execution_result import BusinessRecordsPayload, OrderRangeRecordsPayloadV1
+from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES
 from app.domain.evidence.citation_mapper import CitationProjection
 from app.domain.evidence.goal_business_records import (
     GoalBusinessEvidenceBatchV1,
@@ -27,17 +34,34 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
     evidence_ids: tuple[ContractId, ...] = ()
     citations: tuple[CitationProjection, ...] = ()
     limitation_codes: tuple[ContractId, ...] = ()
+    trend_insights: tuple[str, ...] = ()
+    relation_proofs: tuple[ResultRelationProofV1, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def _compatible_dump(self, handler):
+        data = handler(self)
+        if not self.trend_insights:
+            data.pop("trend_insights", None)
+        if not self.relation_proofs:
+            data.pop("relation_proofs", None)
+        return data
 
     @property
     def has_known_gaps(self) -> bool:
         """Available records do not imply complete requested fields or rows."""
         return bool(self.payload is not None and self.payload.missing_fields) or (
-            "RESULT_TRUNCATED" in self.limitation_codes
+            bool(
+                {"RESULT_TRUNCATED", "LF_ORDER_GRADE_UNREGISTERED"}.intersection(
+                    self.limitation_codes
+                )
+            )
         )
 
     @model_validator(mode="after")
     def _closed(self):
         count = len(self.payload.records) if self.payload is not None else 0
+        if self.trend_insights != analyze_product_trend(self.payload):
+            raise ValueError("PRODUCT_TREND_ANALYSIS_MISMATCH")
         if (
             (self.outcome == "ready")
             != (bool(count) or isinstance(self.payload, OrderRangeRecordsPayloadV1))
@@ -94,6 +118,7 @@ class GoalBusinessAnalysisBatchV2(GoalBusinessAnalysisBatchV1):
     entries: tuple[GoalBusinessAnalysisEntryV2, ...] = Field(min_length=1, max_length=32)
 
 
+@observe_result("analysis.goal_business", goal_entry_analysis)
 def analyze_goal_business(
     evidence: GoalBusinessEvidenceBatchV1,
     route: RoutePlanV3,
@@ -157,6 +182,7 @@ def analyze_goal_business(
         if (
             goal is None
             or goal.goal_type != "business.order.lookup"
+            and goal.goal_type not in DETAIL_GOAL_RULES
             or (goal.ordinal, goal.requirement_id) != (entry.ordinal, entry.requirement_id)
         ):
             raise ValueError("GOAL_BUSINESS_ANALYSIS_GOAL_MISMATCH")
@@ -180,6 +206,8 @@ def analyze_goal_business(
                 evidence_ids=entry.evidence_ids,
                 citations=entry.citations,
                 limitation_codes=entry.limitation_codes,
+                trend_insights=analyze_product_trend(entry.payload),
+                relation_proofs=entry.relation_proofs,
             )
         )
     return batch_type.build(

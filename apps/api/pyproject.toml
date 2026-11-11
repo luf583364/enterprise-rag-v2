@@ -10,6 +10,10 @@ dependencies = [
     "anyio>=4.4",
     # Reviewed local version; macro graph only, no persistence or remote tracing.
     "langgraph==1.0.4",
+    "langchain==1.0.0",
+    "langgraph-checkpoint-sqlite==3.0.0",
+    # The 3.0.0 checkpoint saver calls Connection.is_alive(), removed in aiosqlite 0.22.
+    "aiosqlite>=0.20,<0.22",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
@@ -29,7 +33,8 @@ dependencies = [
     "matplotlib>=3.8",
     "openpyxl>=3.1",
     "python-docx>=1.1",
-    "PyMuPDF>=1.24",
+    # Office PDF verification relies on the verified 1.x strict table geometry.
+    "PyMuPDF>=1.24,<2",
     "playwright>=1.57,<2",
     "PyYAML>=6.0",
     # QR-05 restricted Replay Store: authenticated encryption at rest.
@@ -70,6 +75,7 @@ build-backend = "setuptools.build_meta"
 include = ["app*"]
 
 [tool.setuptools.package-data]
+"app.domain.retrieval" = ["business_terms.json"]
 "app.infrastructure.reporting" = [
     "templates/*/*.j2",
     "templates/*/*.css",

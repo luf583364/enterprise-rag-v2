@@ -2,7 +2,7 @@ from pathlib import Path
 
 import yaml
 
-from app.application.db_service import DbService
+from app.application.data_services.db_service import DbService
 from app.core.app_config import load_app_config
 from app.core.config import FeatureFlags
 from app.domain.db.catalog import build_query_catalog

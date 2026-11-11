@@ -49,7 +49,14 @@ api:
     dir: logs/query_log
     answer_preview_chars: 600
 
+# 审计镜像：精确附件企业预授权规则；运行源为根 .env，空集合不授权。
+attachment_model_preauth_rules: []
+
 feature_flags:
+  # 有界聊天工具循环：依赖受控模型、会话及既有只读查询和附件授权；关闭恢复原聊天路径，保留任务记录。
+  bounded_chat_agent_v1: false
+  # 原计划知识节点选择；仅原授权范围，依赖有界Agent/多目标/证据核验，关闭恢复完整委托；仅审计镜像。
+  bounded_goal_selection_v1: false
   # 主体澄清续问；依赖多目标执行、pending 加密存储、主题匹配与语义核验；不扩大权限；关闭恢复原拒绝。本文件仅镜像，实际由根 .env 控制。
   subject_clarification_v1: false
   # 逐主体交付已核验事实并列明事实缺口；依赖主体澄清及既有 Evidence 准入，不扩大资料权限；关闭恢复原合同与整体拒绝。
@@ -70,6 +77,8 @@ feature_flags:
   model_environment_sync_v1: false
   # 回答方式与外发控制：依赖接入中心、资料版本许可及所有辅助出口检查；关闭后受控会话仍拒绝不安全兼容路径。
   network_modes_v1: false
+  # 附件企业预授权：依赖模型接入、网络控制和精确部署规则；仅可读对话附件；关闭恢复逐文件许可，示例默认关闭。
+  attachment_model_preauth_v1: false
   # 会话回答模型选择：依赖模型配置与回答方式绑定；仅保存已发布模型标识，不接触密钥或扩大资料外发范围；关闭后新请求使用已发布默认回答模型。
   conversation_model_selection: false
   # 互联网搜索：依赖网络控制、独立搜索连接及权限；只发送准入关键词，关闭后不执行搜索。
@@ -144,14 +153,28 @@ feature_flags:
   controlled_data_api_v1: false
   # 物流月度票数与配送量；依赖共享 API、规则授权及 LF 只读物流闭包，仅授权聚合；关闭并重启停止新入口，保留历史限制。真实开关来自 .env。
   controlled_logistics_data_v1: false
+  # 订单与运单登记明细；依赖 LF 受控物流与 Goal 结果绑定，仅受保护超级管理员使用；关闭并重启停止新明细入口。
+  lf_order_shipment_detail_v1: false
+  # 依赖 LF 明细、多目标路由及服务端会话，只开放受保护超级管理员。
+  lf_order_grade_detail_v1: false
+  # 产品联动依赖牌号与结果绑定；逐源授权，关闭恢复独立查询。
+  product_linkage_v1: false
+  # 附件摘要与运单目标分别授权并续接；依赖登记明细、原生附件及待补条件存储，关闭并重启停止混合续接。
+  attachment_shipment_continuation_v1: false
   # 外贸离线观察看板：依赖已发布快照和管理员会话；仅读取外贸数据，关闭停止交付。
   foreign_trade_dashboard_v1: false
   # 销售 BI 与聊天月度解读；依赖受控查询，只消费本次授权证据；关闭恢复原合计，需重启。 仅审计镜像。
   sales_bi_summary_v1: false
+  # 自适应分析交付；依赖受控数据、月度摘要及DeliveryView，仅核验结果与同年半年比较；不扩大权限或出网，关闭并重启恢复原投影。
+  analysis_delivery_composition_v1: false
   # 月度解读依赖汇总、网络模式及发布模型，不扩大数据出网；关闭并重启恢复确定性摘要。
   analytics_explanation_v1: false
   # 受控月度汇总外发依赖解读、当前查询授权及审计；不含明细；关闭并重启恢复原拒绝策略。
   analytics_summary_egress_v1: false
+  # 动态分析开发接线已提供但暂不启用；启用依赖独立规划模型、模型接入与网络控制，缺少规划模型不得借用 answer；Oracle 业务数据不外发，关闭保持原路径。
+  dynamic_analysis_execution_v1: false
+  # 本机业务规划输入适配；依赖动态循环及逐请求字段/接收方许可，仅月度聚合，默认关闭，关闭恢复原合成限定路径。
+  business_planning_inputs_v1: false
   # 规则授权、启停和明确单指标 V2 适配；依赖企业授权、迁移与 LF 链；关闭管理及新适配，既有收紧保留。
   data_query_rule_access_v1: false
   # 角色归档/恢复/归档内删除；依赖0056与平台管理权限，不扩大数据权限；关闭不恢复旧授权，需同步.env并重启。
@@ -171,6 +194,14 @@ feature_flags:
   # 当前日期/时间只使用受信请求时间与时区；不访问客户数据、知识库或模型，安全模板默认关闭。
   current_time_direct_answer_v1: false
   observability: false
+  # 对话诊断强制落盘；依赖 observability，仅记录状态与引用；关闭恢复尽力记录。
+  operation_recording_required_v1: false
+  # 本人完整消息反馈；依赖0058迁移、会话主记忆和审计；关闭保留数据并继续清理到期文本。
+  # 全局通知中心；依赖 SQLite 0060 迁移和登录身份，仅投影本人任务、授权报告及正式公告；关闭恢复报告铃铛，不删除通知记录。
+  notification_center_v1: false
+  message_feedback_v1: false
+  # 管理员单请求诊断JSON；依赖运行快照和账户审计；不包含正文/密钥，关闭后停止该导出。
+  operation_snapshot_export_v1: false
   trace_lineage: false
   restricted_replay: false
   # AN-05 Routing 正式 AnalysisDirective；依赖 QueryEnvelope/GoalRouting/RoutePlan，只发布语义意图和安全引用，不读取 Evidence；安全模板默认关闭。
@@ -181,6 +212,10 @@ feature_flags:
   governed_report_narratives_v1: false
   # D5 最终交付视图 SSE/持久化；依赖 D3 Delivery View Model，不新增数据访问，安全模板默认关闭。
   delivery_view_sse_v1: false
+  # 已验证交付逐项 SSE；依赖最终视图 SSE，不扩大数据访问；关闭恢复完整交付，安全默认关闭。
+  delivery_incremental_sse_v1: false
+  # 分段核验交付，依赖执行进度与交付视图；保留权限/证据校验，关闭恢复完整交付。
+  verified_section_sse_v1: false
   # 文档 RAG 五层主链接管；依赖可信路由、AnalysisDirective 与 Delivery ViewModel，不依赖 Shadow/比较存储/结构化 SSE；只复用一次已授权检索结果，安全模板默认关闭。
   document_rag_primary_v1: false
   # QR-06 可信请求信封；依赖认证会话和运行版本，只冻结安全引用且不访问客户库；关闭后使用旧入口。
@@ -191,6 +226,8 @@ feature_flags:
   query_understanding_brain_v1: false
   # 版本化实体字典；依赖 SQLite/QueryEnvelope/GoalRouting/ScopeGrant，只读取管理员发布的不可变逻辑实体绑定并进入路由/授权/逻辑过滤编译；不连接业务数据库，安全模板默认关闭并恢复 YAML 注册表。
   entity_registry_v1: false
+  # 关联管理依赖实体注册与迁移 0061；不扩大查询权限，关闭后保留历史定义。
+  entity_associations_v1: false
   # 销售客户实体绑定目录；依赖实体字典与受治理销售来源，只暴露已审批逻辑字段；安全默认关闭，关闭时字段目录 fail-closed。
   entity_registry_sales_customer_binding_v1: false
   # 统一聊天入口；依赖 QueryEnvelope/GLM-5.1/GoalRouting/ScopeGrant/Pending/RoutePlan，只提交非权威偏好且不访问客户数据；关闭后回滚旧预检入口。
@@ -252,6 +289,22 @@ feature_flags:
   kb_runtime_console: false
   # 安全模板默认关闭；仅管理员运行态目录读取内置、固定的 E0 Skill 安全摘要，不执行或解析 Skill。
   skill_catalog_v1: false
+  # 企业技能版本/发布/授权控制面；依赖会话身份和迁移，不扩大资料权限；关闭隐藏入口。
+  managed_skills_v1: false
+  # 标准指令技能：依赖受管技能、实名会话和模型出网控制；仅处理本次文本，不授予工具或数据权限；关闭后保留 Office 原路径。
+  managed_instruction_skills_v1: false
+  # 显式办公任务经五层主链调用受控DSH Agent；依赖当前资料/模型出网授权和预装隔离镜像；Worker无提供方密钥；关闭拒绝新任务及后续交付。
+  office_skill_execution_v1: false
+  # 表格处理依赖企业技能/受控办公执行，仅授权选区；关闭拒绝新表格任务。
+  office_table_processing_v1: false
+  # 办公发布人工验收；依赖目录与原件授权，不扩权；关闭保留记录，旧发布策略恢复需维护批准。
+  office_trial_acceptance_v1: false
+  # 表格自然语言准备；依赖办公执行、语义模型及原件权限，不扩选区；关闭恢复手工计划、保留提案。
+  office_natural_language_plan_v1: false
+  # 完整副本依赖表格验证与固定copy镜像，关闭拒绝副本模式，不扩大权限。
+  office_workbook_copy_v1: false
+  # 会议结构化核验：依赖办公/模型授权，不扩大来源和预算，关闭回退摘录。
+  office_structured_meeting_v1: false
   # 聊天 / 技能提问快捷入口：依赖原知识 Skill 聊天路径与当前授权活跃 Release；只读元数据、选择只填提问示例，关闭后保留原聊天路径。
   chat_skill_shortcuts_v1: false
   # 标准 Skill 包检查与已审核工件读取；仅显式目录和封印字节，不执行脚本或自动安装；关闭恢复内置目录。

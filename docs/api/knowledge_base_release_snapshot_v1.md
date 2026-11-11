@@ -280,6 +280,10 @@ token，并只连接 loopback origin；不接受自报 actor、`--all` 或部署
 
 ### 页面一键发布
 
+2026-11-05 管理状态投影修复：当前活动版本与候选改动分别呈现。有 active Release 且存在新候选时显示“已发布 · 待更新”；候选 enabled 开关不冒充当前已生效的检索开关。发布状态不能代替账号授权或索引健康检查；并发读取的 active/candidate 身份不一致时显示状态未知。
+
+`knowledge-base-document-catalog.v1` 增补可选、缺省为空的 `duplicate_content_groups: string[][]`。每组只包含同一获准 KB 当前清单中内容 hash 相同的至少两个文档 ID，顺序确定；不同名字不影响内容匹配，同名而 hash 不同不算重复。管理页仅提示核对历史副本，不自动删除、停用或激活，不改变现有新上传同内容拒绝机制，也不跨 KB 或授权范围合并。该字段不含正文、存储路径或连接信息。
+
 管理页面通过 `GET /api/admin/knowledge-base-operations/kb/{kb_id}/publish-readiness`
 读取服务端观察到的活动 Release、row version、`candidate_content_version_id`、
 `candidate_content_manifest_hash`、候选/活动文档数和首次画像要求。随后可调用

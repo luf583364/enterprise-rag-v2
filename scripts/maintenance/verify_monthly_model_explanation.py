@@ -58,8 +58,8 @@ def main():
         assert Path(proc.cwd()).resolve() == ROOT / "apps/api"
         touched = (ROOT / ".env", *(
             ROOT / name for name in (
-                "apps/api/app/application/analytics_summary_scope.py",
-                "apps/api/app/application/analytics_explanation.py",
+                "apps/api/app/application/analysis/analytics_summary_scope.py",
+                "apps/api/app/application/analysis/analytics_explanation.py",
                 "apps/api/app/api/chat_model_runtime.py",
                 "apps/api/app/domain/network_policy/policy.py",
             )

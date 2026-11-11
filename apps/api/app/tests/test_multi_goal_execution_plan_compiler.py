@@ -5,9 +5,11 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.multi_goal_execution_plan_compiler import (
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
+from app.application.execution.multi_goal_execution_plan_compiler import (
     GoalPlanCompilationError,
     MultiGoalExecutionPlanCompiler,
 )
@@ -173,11 +175,11 @@ def test_node_scope_hash_cannot_be_silently_rewritten() -> None:
 
 @pytest.mark.anyio
 async def test_report_dependency_is_retained_for_verified_analysis_not_executed_as_tool():
-    from app.application.authorized_scope_service import AuthorizedScopeService
-    from app.application.goal_evidence_status import build_goal_evidence_status_batch
-    from app.application.multi_goal_execution_context import GoalToolExecutionContext
-    from app.application.plan_executor import PlanExecutor
-    from app.application.route_plan_service import RoutePlanService
+    from app.application.access.authorized_scope_service import AuthorizedScopeService
+    from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+    from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+    from app.application.execution.plan_executor import PlanExecutor
+    from app.application.query_routing.route_plan_service import RoutePlanService
     from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
     from app.tests.test_authorized_scope_grant import _registry
@@ -309,7 +311,7 @@ async def test_report_dependency_is_retained_for_verified_analysis_not_executed_
     )
     assert [entry.outcome for entry in status.entries] == ["failed", "blocked"]
     assert all(not entry.evidence_ids and not entry.citation_ids for entry in status.entries)
-    from app.application.chat_service import _goal_unexecuted_status_message
+    from app.application.conversation.chat_service import _goal_unexecuted_status_message
 
     message = _goal_unexecuted_status_message(unavailable, route, grant)
     assert "1. 当前没有已批准的执行能力" in message

@@ -5,11 +5,11 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -131,23 +131,25 @@ def test_every_acceptance_case_points_to_a_real_executable_guard() -> None:
 
 def test_all_frozen_acceptance_guards_execute_without_skip_or_failure() -> None:
     nodeids = _validated_guard_nodeids(_cases())
-    short_basetemp = REPOSITORY_ROOT / ".tmp" / f"kb-acceptance-guards-{os.getpid()}"
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            *nodeids,
-            "-q",
-            f"--basetemp={short_basetemp}",
-            "-rA",
-        ],
-        cwd=REPOSITORY_ROOT,
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=180,
-    )
+    # Nested worktrees can exceed Windows hard-link path limits even under .tmp.
+    # Only the fixture location changes; the frozen guard list remains exact.
+    with TemporaryDirectory(prefix="kb-guards-") as temporary:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                *nodeids,
+                "-q",
+                f"--basetemp={Path(temporary) / 'run'}",
+                "-rA",
+            ],
+            cwd=REPOSITORY_ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
     output = f"{result.stdout}\n{result.stderr}"
     _assert_guard_run_clean(returncode=result.returncode, output=output)
 

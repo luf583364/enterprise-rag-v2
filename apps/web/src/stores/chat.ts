@@ -8,7 +8,7 @@ import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type {
   ChatEvent,
-  CitationItem,
+  WireCitation,
   ContextEvent,
   RetrievalEvent,
   RouteEvent,
@@ -22,6 +22,8 @@ import type {
 } from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
+  agentFilesFromStructuredResult,
+  executionProgressFromStructuredResult,
   attachmentRefsFromStructuredResult,
   structuredResultFromMessage,
   tableFromStructuredResult,
@@ -30,13 +32,16 @@ import { chatMessageStatus, completedChatHistory, isRouteFailure } from "@/utils
 import { activeClarificationResume, isRetryableClarificationFailure, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
-import type { ExecutionTaskProgressV2 } from "@shared/events";
+import type { ExecutionTaskProgressV2, VerifiedSectionEvent } from "@shared/events";
+import type { DeliveryDraft } from "@/utils/deliveryStream";
+import type { AgentFilesEvent, OfficeSkillRunEventV1 } from "@shared/chat";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
 export type MessageActivity = "retrieving";
 
 export interface ChatMessage {
+  persistedMessageId?: string;
   attachmentRefs?: string[];
   attachmentAnalysisRequest?: { message: string; attachment_refs: string[] } | null;
   id: string;
@@ -47,11 +52,16 @@ export interface ChatMessage {
   status?: MessageStatus;
   activity?: MessageActivity;
   traceSnapshot?: TraceState | null;
-  citations: CitationItem[];
+  citations: WireCitation[];
   table?: TableEvent | null;
   business?: BusinessMessagePayload | null;
   answerView?: AnswerViewModel | null;
+  shipmentFollowup?: string | null;
+  deliveryDraft?: DeliveryDraft | null;
+  verifiedSections?: VerifiedSectionEvent[];
   executionProgress?: ExecutionTaskProgressV2;
+  officeSkillRun?: OfficeSkillRunEventV1;
+  agentFiles?: AgentFilesEvent;
 }
 
 export interface TraceState {
@@ -136,7 +146,7 @@ export const useChatStore = defineStore("chat", () => {
     message: {
       role: MessageRole;
       content: string;
-      citations?: CitationItem[];
+      citations?: WireCitation[];
       structuredResult?: MessageStructuredResultDTO | null;
       requestId?: string;
     },
@@ -312,6 +322,9 @@ export const useChatStore = defineStore("chat", () => {
 
   function applyEvent(event: ChatEvent): void {
     switch (event.type) {
+      case "agent_files":
+        if (event.session_id === activeStreamSessionId) patchAssistant({ agentFiles: event });
+        break;
       case "start":
         trace.value.requestId = event.request_id;
         trace.value.sessionId = event.session_id;
@@ -343,6 +356,7 @@ export const useChatStore = defineStore("chat", () => {
         syncAssistantTrace();
         break;
       case "answer_delta":
+        if (trace.value.route?.reason === "mixed_shipment_result") patchAssistant({ shipmentFollowup: event.content });
         if (isRetrievalProgressDelta(event.content)) {
           patchAssistant({ activity: "retrieving" });
           break;
@@ -373,6 +387,9 @@ export const useChatStore = defineStore("chat", () => {
         break;
       }
       case "warning":
+        if (["MIXED_TASK_ORDER_REQUIRED", "MIXED_TASK_SHIPMENT_UNDELIVERED"].includes(event.code)) {
+          patchAssistant({ shipmentFollowup: event.message });
+        }
         trace.value.warnings.push(event);
         syncAssistantTrace();
         break;
@@ -387,6 +404,7 @@ export const useChatStore = defineStore("chat", () => {
         sealAssistant("error");
         break;
       case "done":
+        if (event.message_id) patchAssistant({ persistedMessageId: event.message_id });
         trace.value.requestId = event.request_id;
         trace.value.latencyMs = event.latency_ms;
         syncAssistantTrace();
@@ -589,6 +607,7 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
   return {
     id: dto.message_id,
+    persistedMessageId: dto.message_id,
     role: dto.role,
     content: dto.content,
     createdAt: dto.created_at,
@@ -596,6 +615,8 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     status: chatMessageStatus(dto.delivery_status, answerView?.status),
     citations: dto.citations ?? [],
     answerView,
+    executionProgress: executionProgressFromStructuredResult(dto.structured_result, dto.request_id),
+    agentFiles: dto.role === "assistant" ? agentFilesFromStructuredResult(dto.structured_result, dto.session_id) : undefined,
     attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     table: tableFromStructuredResult(dto.structured_result),
   };

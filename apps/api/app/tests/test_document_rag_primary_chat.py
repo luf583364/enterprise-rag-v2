@@ -6,27 +6,29 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.analysis_passive_shadow import AnalysisPassiveShadow
-from app.application.analysis_shadow_runner import AnalysisShadowRunner
-from app.application.answer_service import AnswerStream
-from app.application.chat_service import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.orchestration.analysis_passive_shadow import AnalysisPassiveShadow
+from app.application.analysis.analysis_shadow_runner import AnalysisShadowRunner
+from app.application.orchestration.answer_service import AnswerStream
+from app.application.conversation.chat_service import (
     RETRIEVAL_PROGRESS_TEXT,
     _run_doc_answer,
     run_chat_stream,
 )
-from app.application.delivery_shadow_v1 import DeliveryShadowV1
-from app.application.document_rag_primary_runtime import (
+from app.application.delivery.delivery_shadow_v1 import DeliveryShadowV1
+from app.application.orchestration.document_rag_primary_runtime import (
     DocumentRagPrimaryError,
     DocumentRagPrimaryRuntime,
 )
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_shadow import (
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_shadow import (
     ExecutionEvidenceShadow,
     capture_capability_result,
 )
-from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
-from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+from app.application.conversation.legacy_execution_intent_adapter import (
+    LegacyExecutionIntentAdapter,
+)
 from app.domain.context.resolver import resolve_context
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.knowledge_base.errors import KnowledgeBaseRealtimeAccessDenied
@@ -133,11 +135,11 @@ def test_document_route_publishes_one_primary_view_and_compatibility_projection(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.application.chat_service._shared_context_tool_enabled",
+        "app.application.conversation.chat_service._shared_context_tool_enabled",
         lambda: True,
     )
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
     service = _CountingAnswerService()
@@ -198,11 +200,11 @@ def test_document_primary_succeeds_without_delivery_view_sse_consumer(
     """The optional structured-view publisher must not gate compatible delivery."""
 
     monkeypatch.setattr(
-        "app.application.chat_service._shared_context_tool_enabled",
+        "app.application.conversation.chat_service._shared_context_tool_enabled",
         lambda: True,
     )
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
     service = _CountingAnswerService()
@@ -258,11 +260,11 @@ def test_document_route_fails_closed_before_legacy_answer_when_primary_rejects(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.application.chat_service._shared_context_tool_enabled",
+        "app.application.conversation.chat_service._shared_context_tool_enabled",
         lambda: True,
     )
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
     service = _CountingAnswerService()
@@ -304,11 +306,11 @@ def test_document_route_fails_closed_before_legacy_answer_when_primary_rejects(
 
 def test_document_route_fails_closed_when_primary_runtime_is_missing(monkeypatch) -> None:
     monkeypatch.setattr(
-        "app.application.chat_service._shared_context_tool_enabled",
+        "app.application.conversation.chat_service._shared_context_tool_enabled",
         lambda: True,
     )
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
     service = _CountingAnswerService()
@@ -447,11 +449,11 @@ def test_guard3_or_private_store_failure_emits_no_answer_or_citations(failure: s
 @pytest.mark.parametrize("route", ["doc", "hybrid"])
 def test_pinned_chat_never_exposes_progress_or_hybrid_bypass(monkeypatch, route: str) -> None:
     monkeypatch.setattr(
-        "app.application.chat_service._shared_context_tool_enabled",
+        "app.application.conversation.chat_service._shared_context_tool_enabled",
         lambda: True,
     )
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled",
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
     )
     service = _CountingAnswerService()

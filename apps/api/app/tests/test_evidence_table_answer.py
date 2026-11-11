@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from app.application.answer_service import AnswerResult
-from app.application.chat_service import run_chat_stream
+from app.application.orchestration.answer_service import AnswerResult
+from app.application.conversation.chat_service import run_chat_stream
 from app.domain.db.models import DbResultDTO
 from app.domain.generation.evidence_table import render_evidence_table_answer
 from app.domain.generation.structured_answers import render_structured_answer

@@ -18,6 +18,12 @@
 
 SemanticIndex 没有 publish 方法，不能建立第二条发布路径。历史上只包含 member/hash 的 v1 artifact 仍可供 Release 校验，但不能被当作语义索引打开。
 
+### 首次发布的候选来源绑定（2026-10-27 修复）
+
+已发布库重建画像索引仍从当前 active Release 解析 ProfileVersion/ContentVersion。首次发布尚无 active Release，`publish_pending_content` 在人工确认 ProfileVersion 后，将已核对的候选内容通过内部 `ProfileIndexFirstReleaseSource`（`profile-index-first-release-source.v1`）交给同一个 factory：kb/profile ID、profile hash、content ID/manifest hash、expected row version。此对象不是 HTTP 请求字段，也不能由客户端指定；只允许一个精确 member，并要求 KB head 仍为空。不得从“最新内容”或全局索引猜测来源。
+
+factory 在构造时核对该绑定，在实际 Embedding 外发与持久化前继续核对空 head/row version、批准画像 hash、ready 内容 manifest、活跃 document/revision/hash、当前账号/登录状态、`knowledge.release.manage` 及联网时的 `network.external_model.use`、逐原件版本/目标/Embedding 用途许可。任何变化拒绝；后续文档索引、Release 校验和乐观锁激活流程不变。未传内部绑定的直接 build-profile-index 请求仍要求已有 active Release，不为任意草稿开放首发捷径。无需新增开关、API/SSE 或数据库迁移，复用现有发布流水线控制。
+
 ## 安全画像文档
 
 Schema：`knowledge-base-profile-routing-document.v1`

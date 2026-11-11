@@ -153,3 +153,30 @@ export interface SubjectFactResultV1 {
 
 export type GoalFactAnalysisOutcomeV3 = "verified" | "partial" | "insufficient" | "refused" | "failed";
 export type GoalFactDeliveryOutcomeV3 = "ready" | "partial" | "insufficient" | "refused" | "failed";
+
+/** Canonical Claim value object reused by optional AnalysisOutputEnvelopeV2.findings. */
+export interface VerifiedClaimV2 {
+  schema_version: "verified-claim.v2";
+  claim_id: string;
+  statement_kind: "fact" | "calculation" | "comparison" | "inference" | "recommendation";
+  text: string;
+  dimension_id?: string;
+  scope: {
+    schema_version: "claim-scope.v2";
+    subject_refs: string[];
+    entity_refs: string[];
+    period_start: string | null;
+    period_end: string | null;
+    data_as_of: string | null;
+  };
+  evidence_refs: Array<{
+    schema_version: "evidence-reference.v2";
+    evidence_id: string;
+    evidence_hash: string;
+    requirement_id: string;
+  }>;
+  calculation_ref: string | null;
+  comparison_matrix_ref: string | null;
+  premise_claim_ids: string[];
+  verification_reason_code: string;
+}

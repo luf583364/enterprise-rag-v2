@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.knowledge_base_profile_index_builder import (
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
     OpenedProfileIndexArtifact,
     ProfileIndexSemanticRecord,
 )
-from app.application.knowledge_base_profile_semantic_index import (
+from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
     FileSystemKnowledgeBaseProfileSemanticIndex,
     ProfileSemanticIndexError,
 )

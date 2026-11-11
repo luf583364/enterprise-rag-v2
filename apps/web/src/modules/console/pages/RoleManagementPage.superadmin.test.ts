@@ -6,14 +6,14 @@ import { authorizationApi } from "@/api/authorization";
 import type { RoleDetail, RoleMember } from "@/types/authorization";
 
 const mocks = vi.hoisted(() => ({ capabilities: new Set<string>() }));
-vi.mock("vue", async (load) => ({ ...await load<typeof import("vue")>(), useSSRContext: () => ({ modules: new Set<string>() }), onMounted: vi.fn() }));
+vi.mock("vue", async (load) => ({ ...await load<typeof import("vue")>(), useSSRContext: () => ({ modules: new Set<string>() }), onMounted: vi.fn(), onBeforeUnmount: vi.fn() }));
 vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ hasCapability: (key: string) => mocks.capabilities.has(key), loadAccessContext: vi.fn() }) }));
 vi.mock("@/api/identity", () => ({ identityApi: { listUsers: vi.fn(async () => ({ items: [{ user_id: "person-1", status: "ACTIVE" }] })) } }));
 vi.mock("@/api/authorization", async (load) => ({ ...await load<typeof import("@/api/authorization")>(), authorizationApi: { assignUserRole: vi.fn(), listRoles: vi.fn(async () => ({ items: [] })), listCapabilities: vi.fn(async () => []) } }));
 interface State {
   selectedRole: Ref<RoleDetail | null>; assignmentOpen: Ref<boolean>;
-  activeTab: Ref<"overview" | "capabilities" | "members">; members: Ref<RoleMember[]>;
+  activeTab: Ref<"capabilities" | "members">; members: Ref<RoleMember[]>;
   assignment: { user_id: string; reason: string }; openAssignment: () => Promise<void>; submitAssignment: () => Promise<void>;
 }
 const scopes: ReturnType<typeof effectScope>[] = [];
@@ -46,12 +46,14 @@ describe("role workspace presentation", () => {
     return renderToString(createSSRApp({ ...Page, setup: () => state }));
   }
 
-  it("keeps the revision next to the heading on every tab without an overview-only frame", async () => {
+  it("keeps the role revision and protection in the summary on both tabs", async () => {
     const state = setup();
-    for (const tab of ["overview", "capabilities", "members"] as const) {
+    for (const tab of ["capabilities", "members"] as const) {
       state.activeTab.value = tab;
       const html = await render(state);
-      expect(html).toMatch(/class="role-title"[^>]*><h2[^>]*>超级管理员<\/h2><span[^>]*class="role-version"[^>]*aria-label="角色版本 v7"[^>]*>v7<\/span>/);
+      expect(html).toContain("超级管理员</h2>");
+      expect(html).toContain('aria-label="角色版本 v7"');
+      expect(html).toContain("受保护");
       expect(html).not.toContain("is-overview");
       expect(html).not.toContain("<dt>版本</dt>");
     }
@@ -66,10 +68,10 @@ describe("role workspace presentation", () => {
     } as RoleMember];
     let html = await render(state);
     const headers = [...html.matchAll(/<th\b[^>]*scope="col"[^>]*>(.*?)<\/th>/g)].map(match => match[1]);
-    expect(headers).toEqual(["人员", "分配状态", "有效期", "分配原因", "操作"]);
+    expect(headers).toEqual(["人员", "账号状态", "分配状态", "有效期", "分配原因", "操作"]);
     expect(html).toContain("未生效");
     expect(html).toContain("2026-10-16T09:00:00+08:00");
-    expect(html).toContain("至 2026-12-31T18:00:00+08:00");
+    expect(html).toContain("至 2026-12-31 18:00:00");
     expect(html).toContain('aria-label="撤销 本机管理员 的角色"');
     mocks.capabilities.delete("identity.role.assign");
     const readOnlyState = setup();

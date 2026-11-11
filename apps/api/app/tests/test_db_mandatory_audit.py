@@ -5,10 +5,10 @@ import logging
 
 import pytest
 
-from app.application.db_service import DbService
-from app.application.agent_tools import BusinessLookupTool
-from app.application.outbox_worker import drain
-from app.application.plan_executor import PlanExecutor
+from app.application.data_services.db_service import DbService
+from app.application.execution.agent_tools import BusinessLookupTool
+from app.application.observability.outbox_worker import drain
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.db.catalog import build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor

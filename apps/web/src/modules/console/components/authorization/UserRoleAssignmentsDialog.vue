@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { X } from "@lucide/vue";
 import { authorizationApi, AuthorizationApiError } from "@/api/authorization";
@@ -124,7 +125,7 @@ function keepFocus(event: KeyboardEvent): void {
     <div class="ai-console role-assignment-backdrop" @click.self="close">
       <section class="role-assignment-dialog" role="dialog" aria-modal="true" :aria-label="`${user.display_name}的角色分配`" @keydown.tab="keepFocus" @keydown.esc.stop.prevent="close">
         <header><div><h2>管理角色</h2><p>{{ user.display_name }} · @{{ user.username }}</p></div><button ref="closeButton" class="ghost" type="button" aria-label="关闭角色分配" :disabled="busy" @click="close"><X :size="18" /></button></header>
-        <div v-if="error" class="error" role="alert">{{ error }} <button v-if="!busy && !loading && canManage" class="ghost" type="button" @click="load">重新读取</button></div>
+        <div v-if="error" class="error" role="alert">{{ error }} <ConsoleRefreshButton v-if="!busy && !loading && canManage" :loading="loading" label="重新读取" @refresh="load" /></div>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
         <p v-if="loading" role="status">正在读取角色分配…</p>
         <template v-else-if="overview">
@@ -168,12 +169,12 @@ function keepFocus(event: KeyboardEvent): void {
 
 <style scoped>
 .role-assignment-backdrop { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: var(--sp-5); background: rgb(25 27 24 / 40%); }
-.role-assignment-dialog { width: min(860px, 100%); min-width: 0; max-height: calc(100dvh - 40px); overflow: auto; display: grid; gap: var(--sp-4); padding: var(--sp-5); border-radius: var(--r-lg); background: var(--c-surface); box-shadow: var(--panel-shadow); }
+.role-assignment-dialog { width: min(860px, 100%); min-width: 0; max-height: calc(100dvh - 40px); overflow: auto; display: grid; gap: var(--sp-4); padding: var(--sp-5); border-radius: var(--r-lg); background: var(--c-surface); box-shadow: var(--elevation-panel); }
 header, footer { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); } footer { justify-content: flex-end; } h2, h3, p { margin: 0; } h2 { font-size: var(--text-section); } h3 { font-size: var(--text-body); } header p, small { color: var(--c-text-sub); font-size: var(--text-caption); }
-small { display: block; overflow-wrap: anywhere; } label, .assign-form, .revoke-preview { display: grid; gap: var(--sp-2); } .assign-form, .revoke-preview { padding-top: var(--sp-4); border-top: 1px solid var(--c-border); }
-.dates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); } .assignment-table { max-height: 280px; overflow: auto; } table { width: 100%; border-collapse: collapse; text-align: left; } th, td { padding: var(--sp-3); border-bottom: 1px solid var(--c-border); vertical-align: top; } th { color: var(--c-text-sub); font-size: var(--text-caption); }
-button, input { min-height: 36px; border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); font: inherit; } input { width: 100%; border: 1px solid var(--c-border-strong); background: var(--c-surface); color: var(--c-text); } button:disabled { opacity: .5; cursor: default; } .primary { border: 0; background: var(--c-brand); color: var(--c-on-brand); } .ghost { border: 1px solid var(--c-border); background: var(--c-surface); color: var(--c-text-sub); } .remove { border: 0; background: transparent; color: var(--c-danger); white-space: nowrap; }
-button:not(:disabled) { cursor: pointer; } button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+small { display: block; overflow-wrap: anywhere; } label, .assign-form, .revoke-preview { display: grid; gap: var(--sp-2); } .assign-form, .revoke-preview { padding-top: var(--sp-4); border-top: var(--border-width) solid var(--c-border); }
+.dates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); } .assignment-table { max-height: 280px; overflow: auto; } table { width: 100%; border-collapse: collapse; text-align: left; } th, td { padding: var(--sp-3); border-bottom: var(--border-width) solid var(--c-border); vertical-align: top; } th { color: var(--c-text-sub); font-size: var(--text-caption); }
+button { min-height: 36px; border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); font: inherit; }
+input { min-height: 36px; } input { width: 100%; } button:disabled { opacity: .5; cursor: default; } .primary { border: 0; background: var(--c-brand); color: var(--c-on-brand); } .ghost { border: var(--border-width) solid var(--c-border); background: var(--c-surface); color: var(--c-text-sub); } .remove { border: 0; background: transparent; color: var(--c-danger); white-space: nowrap; }
+button:not(:disabled) { cursor: pointer; } button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 .error, .notice { padding: var(--sp-3); border-radius: var(--r-md); } .error { color: var(--c-danger); background: var(--c-danger-soft); } .notice { color: var(--c-success); background: var(--c-success-soft); }
-@media (max-width: 620px) { .dates { grid-template-columns: 1fr; } .role-assignment-dialog { padding: var(--sp-4); } th, td { padding: var(--sp-2); } }
 </style>

@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app.application.container import get_container
+from app.application.bootstrap.container import get_container
 from app.main import app
 
 client = TestClient(app)
@@ -51,7 +51,7 @@ def test_spans_route_locked(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_dbservice_without_outbox_unchanged(tmp_path: Path) -> None:
     """No outbox injected: audit is written directly to the sink exactly as
     before P7, so memory-backend environments and pre-P7 tests keep working."""
-    from app.application.db_service import DbService
+    from app.application.data_services.db_service import DbService
     from app.domain.db.executor import InMemorySqlExecutor
     from app.infrastructure.observability.jsonl_sink import JsonlSink
 
@@ -68,8 +68,8 @@ def test_dbservice_without_outbox_unchanged(tmp_path: Path) -> None:
 def test_p7_1_outbox_write_before_return_and_drain(tmp_path: Path) -> None:
     """SqliteOutboxStore commits before return; delivery failures stay pending;
     a later drain delivers; restart sees durable delivered state."""
-    from app.application.db_service import DbService
-    from app.application.outbox_worker import drain
+    from app.application.data_services.db_service import DbService
+    from app.application.observability.outbox_worker import drain
     from app.domain.db.executor import InMemorySqlExecutor
     from app.infrastructure.observability.jsonl_sink import JsonlSink
     from app.infrastructure.observability.outbox import SqliteOutboxStore
@@ -111,7 +111,7 @@ def test_p7_1_outbox_write_before_return_and_drain(tmp_path: Path) -> None:
 def test_p7_2_retired_doc_fallback_does_not_persist_unverified_evidence(
     tmp_path: Path,
 ) -> None:
-    from app.application.chat_service import ChatStreamError, run_chat
+    from app.application.conversation.chat_service import ChatStreamError, run_chat
     from app.infrastructure.observability.evidence_store import SqliteEvidenceStore
     from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
     from app.schemas.chat import ChatRequest
@@ -268,7 +268,7 @@ def test_p7_3_audit_reader_full_detail_and_retention(tmp_path: Path) -> None:
 def test_p7_4_spans_recorded_at_stage_boundaries(tmp_path: Path) -> None:
     """run_chat records real execution-time SpanRecords, API serves them
     start-ordered, and NullSink remains a no-op degrade path."""
-    from app.application.chat_service import run_chat
+    from app.application.conversation.chat_service import run_chat
     from app.domain.observability.sink import NullSink
     from app.infrastructure.observability.jsonl_sink import JsonlSink
     from app.schemas.chat import ChatRequest
@@ -325,7 +325,7 @@ class _BrokenSink:
 
 class _DocAnswerService:
     def answer(self, query: str, kb_id: str, *, company: str | None = None):
-        from app.application.answer_service import AnswerResult
+        from app.application.orchestration.answer_service import AnswerResult
         from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 
         item = EvidenceItem(
@@ -347,7 +347,7 @@ class _DocAnswerService:
 
 def _enable_observability_with_container(container) -> None:
     from app.api.observability import require_audit_read
-    from app.application.effective_capability_service import AuthorizationContext
+    from app.application.access.effective_capability_service import AuthorizationContext
     from app.core.config import Settings, get_settings
     from app.core.flags import require_flag
     from app.domain.authorization.capabilities import AUDIT_READ_CAPABILITY

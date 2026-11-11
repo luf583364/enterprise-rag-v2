@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from app.application.ingestion_status_reconciliation import reconcile_stale_ingestion_jobs
+from app.application.ingestion.ingestion_status_reconciliation import reconcile_stale_ingestion_jobs
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.infrastructure.vector.base import VectorRecord

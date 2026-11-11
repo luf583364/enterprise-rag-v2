@@ -8,9 +8,11 @@ from types import SimpleNamespace
 import pytest
 import anyio
 
-from app.application.answer_service import AnswerStream
-from app.application.authorized_resource_routing_service import AuthorizedResourceRoutingError
-from app.application.chat_service import (
+from app.application.orchestration.answer_service import AnswerStream
+from app.application.execution.authorized_resource_routing_service import (
+    AuthorizedResourceRoutingError,
+)
+from app.application.conversation.chat_service import (
     _answer_events_from_chunks,
     _generate_reply,
     _merge_document_evidence,
@@ -19,7 +21,9 @@ from app.application.chat_service import (
     _run_hybrid_answer,
     run_chat_stream,
 )
-from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+from app.application.conversation.legacy_execution_intent_adapter import (
+    LegacyExecutionIntentAdapter,
+)
 from app.domain.context.resolver import resolve_context
 from app.domain.db.models import DbResultDTO
 from app.domain.query.classifier import classify_query
@@ -91,9 +95,12 @@ def test_blocking_chat_calls_never_run_on_event_loop(path, monkeypatch):
         slow_call()
         raise AuthorizedResourceRoutingError("KNOWLEDGE_BASE_SEMANTIC_SELECTION_UNAVAILABLE")
 
-    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled", lambda: True
+        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
+    )
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
+        lambda: True,
     )
 
     async def collect():
@@ -155,9 +162,12 @@ def test_blocking_chat_calls_never_run_on_event_loop(path, monkeypatch):
 def test_resource_routing_failure_explains_cause_without_retrieval(
     code, expected_text, monkeypatch
 ):
-    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled", lambda: True
+        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
+    )
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
+        lambda: True,
     )
 
     def unavailable(**_kwargs):
@@ -360,7 +370,7 @@ def test_document_partial_view_is_visible_on_sse(status):
 def test_attachment_partial_view_is_visible_on_sse(status, goal_type, monkeypatch):
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 chat_attachment_full_text_analysis_v1=True,

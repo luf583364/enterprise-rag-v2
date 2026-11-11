@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
 from app.api.reports import require_report_export, require_report_read
-from app.application.container import get_container
-from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
+from app.application.bootstrap.container import get_container
+from app.application.reporting.report_service import ReportService, SmokeAnalyticsPlanExecutor
 from app.domain.reporting.snapshot import ReportRequest
 from app.domain.reporting.snapshot_v4 import ReportSnapshotV4
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

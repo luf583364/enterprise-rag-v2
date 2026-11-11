@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.application.container import get_container
+from app.application.bootstrap.container import get_container
 
 router = APIRouter(tags=["health"])
 

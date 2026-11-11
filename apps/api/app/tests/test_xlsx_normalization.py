@@ -11,7 +11,7 @@ from openpyxl import Workbook
 
 from app.domain.ingestion.parsers.xlsx_parser import XlsxParser
 from app.domain.ingestion.normalization import DeterministicDocumentNormalizer
-from app.application.ingestion_evidence_builder import IngestionEvidenceBuilder
+from app.application.ingestion.ingestion_evidence_builder import IngestionEvidenceBuilder
 from app.domain.ingestion.models import IngestionJob
 from app.domain.ingestion.xlsx_normalization import (
     XlsxResourceLimitExceeded,

@@ -1,5 +1,9 @@
 """Citation-free presentation of Evidence-backed catalog metadata."""
 
+from app.domain.observability.sink import observe_result
+from app.domain.observability.operation_result_projection import stage_result
+
+
 import re
 from datetime import datetime
 from html import escape
@@ -120,6 +124,7 @@ class GoalCatalogDeliveryProjectionV2(GoalCatalogDeliveryProjectionV1):
         return cls(**payload, content_hash=canonical_sha256(normalized))
 
 
+@observe_result("delivery.goal_catalog", lambda result: stage_result("delivery", result.outcome))
 def project_goal_catalog(
     analysis: GoalCatalogAnalysisBatchV1 | GoalCatalogAnalysisBatchV2,
     grant: AuthorizedScopeGrantV3,

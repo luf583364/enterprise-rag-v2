@@ -6,18 +6,18 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.governed_analytics_execution_v2 import (
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.execution.governed_analytics_execution_v2 import (
     compile_governed_lf_analytics_execution_v2,
 )
-from app.application.governed_sales_analysis import (
+from app.application.analysis.governed_sales_analysis import (
     GovernedSalesAnalysisCoordinator,
     calculate_two_period_change,
     with_two_month_comparison,
 )
-from app.application.governed_sales_delivery import project_governed_answer_blocks_v2
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.delivery.governed_sales_delivery import project_governed_answer_blocks_v2
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.claims_v3 import (
     PERIOD_ABSOLUTE_CHANGE_FORMULA_ID,
     PERIOD_PERCENT_CHANGE_FORMULA_ID,

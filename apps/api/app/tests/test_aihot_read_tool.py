@@ -7,23 +7,27 @@ from types import SimpleNamespace
 import pytest
 import anyio
 
-from app.application.aihot_read_tool import AIHotReadError, AIHotReadTool, decode_aihot_result
-from app.application.plan_executor import PlanExecutor
-from app.application.external_news_evidence import build_external_news_evidence
-from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
-from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
-from app.application.execution_control_context import ExecutionScopeViolation
+from app.application.execution.aihot_read_tool import (
+    AIHotReadError,
+    AIHotReadTool,
+    decode_aihot_result,
+)
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.evidence.external_news_evidence import build_external_news_evidence
+from app.application.delivery.delivery_planner_v1 import DeterministicDeliveryPlannerV1
+from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
+from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.domain.analysis.external_news import analyze_external_news
 from app.domain.agent_run.delivery_v1 import DeliveryPlanRequestV1, DeliveryRequestV1
-from app.application.published_skill_catalog_provider import (
+from app.application.skills.published_skill_catalog_provider import (
     PublishedSkillArtifact,
     PublishedSkillCatalogProvider,
 )
-from app.application.reviewed_skill_plan_compiler import (
+from app.application.execution.reviewed_skill_plan_compiler import (
     AIHOT_PLAN_TEMPLATE_V1,
     ReviewedSkillPlanCompiler,
 )
-from app.application.skill_package_inspection import inspect_skill_package
+from app.application.skills.skill_package_inspection import inspect_skill_package
 from app.domain.agent_run.execution_result import RequestRef, RuntimeRef
 from app.domain.agent_run.registry import AgentRunRegistry, SourceRegistration
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
@@ -676,7 +680,7 @@ def test_duplicate_json_is_rejected():
 
 
 def test_disabled_compilation_preserves_builtin_catalog(tmp_path):
-    from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
+    from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
 
     builtin = get_builtin_skill_catalog_provider().get_release()
     _, _, compiler, args, state = _fixture(tmp_path)
@@ -823,7 +827,7 @@ def test_catalog_cannot_cross_application_or_policy_release(tmp_path):
 
 def test_published_catalog_can_preserve_a_builtin_v1_exact_pin(tmp_path):
     from dataclasses import replace
-    from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
+    from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
 
     provider, _, _, _, state = _fixture(tmp_path)
     builtin = get_builtin_skill_catalog_provider()

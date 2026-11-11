@@ -1,5 +1,9 @@
 # Model Access v1（候选合同）
 
+2026-11-04 推理等级补充：模型草稿/发布条目增加可选 `reasoning_effort: none|low|high|max|null`，null 保留原策略。服务端按供应商与精确型号校验；目录及回答模型选项返回 `reasoning_levels`，回答模型选项同时返回已发布默认值。当前支持 DeepSeek flash/v4-pro 四档、GLM-5.3 三档（无 none）。修改默认值递增模型修订，仍须按原流程发布。
+
+`ChatRequest.reasoning_effort` 同为可选字段，仅覆盖该请求当前回答模型；null 使用模型发布默认值。该字段属于原任务语义绑定，恢复不可更换。其他用途不继承聊天覆盖。受控工具消息增加有长度限制、仅 assistant 可携带的 `reasoning_content`；仅显式启用推理的模型响应保留该字段以续接工具调用，不向用户答案、SSE 或普通历史暴露。原来源授权及上下文/输出/超时预算保持。实现与验收见[推理等级报告](../reports/reasoning-selection-20261104/report.md)。
+
 2026-10-16 展示补充：`availability.methods[].answer_model_options[]` 增加可选的
 `provider_key`、`provider_display_name`（连接展示名）、`logo_asset_id`。只投影现有已发布、
 当前账号和回答方式可用的聊天模型；不改变候选范围、用途分配或资料外发授权。
@@ -10,6 +14,18 @@
 
 设置页按 PC 展示紧凑默认模型行、可搜索厂商列表和内联连接编辑，查看场景只切换视图；保存草稿、保存后测试、发布、
 冲突保护和回退沿用原控制面。聊天选择只影响后续发送，不据当前选择补写历史模型归属。
+
+2026-11-02 默认模型保存修复：设置页选择默认对话模型后，自动通过既有版本化草稿接口保存，
+刷新后从草稿恢复；保存失败保留输入并明确提示未保存，支持重试。默认模型行就近显示待发布状态及发布入口，
+发布仍复用既有权限、验证、探针和版本冲突检查，成功发布后新会话生效。专用用途覆盖、分析规划独立分配及其它网络模式保持原规则。
+负责人同日明确：默认回答模型变更发布或回退后，当前打开的会话也切换到该默认模型。
+前端刷新 availability，再通过既有会话 network-binding 更新接口同步实际模型；名称、图标及下一次发送均读取该绑定。
+在途回答完成后再同步；同步失败明确提示并保留原绑定和草稿，不伪装图标已切换，也不自动重发历史请求。
+
+2026-10-26 Kimi 接入修订：经[官方目录接口](https://platform.kimi.com/docs/api/list-models)核对，
+`moonshot` 复用既有 `openai_compatible` 的鉴权目录读取；中国站已登记接收方时请求
+`https://api.moonshot.cn/v1/models`。目录发现不赋予模型能力、用途或资料外发许可，不预填未经验证的容量。
+地址仍由部署清单批准，前端只识别该清单内的官方 origin；未知代理保持手动选择。
 
 2026-10-16 目录补充：DeepSeek、通义千问/百炼、豆包/火山方舟、Kimi/Moonshot、MiniMax、
 硅基流动、Gemini、OpenRouter 登记为既有 `openai_compatible` 的兼容服务商；没有新增原生
@@ -52,7 +68,7 @@ REST/SSE 字段。实际目的地仍须部署允许，保存、测试和发布�
 | `ModelEntryV1` | `model_entry_id,revision,connection_id,model_id,display_name,model_kind,capabilities,metadata_provenance,catalog_presence,validation_state`；实际 model_id 1..256 字符，和显示名称分开 |
 | `ModelCapabilitiesV1` | `context_tokens?,max_output_tokens?,streaming?,vision?,structured_output?,tool_calls?,embedding_dimensions?,embedding_space_id?`；token/维度为正整数，布尔未知为 null |
 | `MetadataProvenanceV1` | `source=builtin/official/admin_confirmed,source_ref?,confirmed_by?,confirmed_at,catalog_version?`；管理员确认值须记录服务端 actor，官方引用仅作文本展示，不自动抓取任意 URL |
-| `CatalogEntryV1` | `provider_key,model_id,display_name,source=builtin/discovered/manual,metadata?,account_listed,last_seen_at?,needs_review`；仅是候选，不自动生成用途绑定 |
+| `CatalogEntryV1` | `provider_key,model_id,display_name,source=builtin/discovered/manual,metadata?,model_kind?,metadata_source_ref?,account_listed,last_seen_at?,needs_review`；可选类型与能力依据仅用于预填；仅是候选，不自动生成用途绑定 |
 | `CatalogSnapshotV1` | `catalog_version,entries,updated_at?,refresh_state=never/fresh/stale/failed/unsupported,last_success_at?,error_code?`；失败保留最后成功条目 |
 | `DestinationSummaryV1` | `destination_id,destination_revision,display_name,network_mode,base_url`；只公开管理员配置需要的摘要，不返回允许 IP 段、凭据或其他部署细节 |
 | `PurposeBindingV1` | `purpose_id,network_mode=intranet/connected,model_entry_id,model_revision,timeout_seconds,max_output_tokens?,required_capabilities`；绑定只能引用同一发布快照内型号 |
@@ -87,7 +103,7 @@ Embedding 或工具调用。搜索按用户最新要求优先验证本机浏览�
 |---|---|
 | `answer` | `build_llm_generator`，chat |
 | `question_decompose` | `build_question_decomposer`，chat |
-| `query_rewrite` | `build_query_rewriter`，chat |
+| `query_rewrite` | `build_query_rewriter`，chat；已发布 `structured_output=true` 时使用 JSON 协议完成历史依赖判断、主体回复分类和改写，未知/false 保持文本兼容；不新增用途准入要求 |
 | `conversation_title` | `build_conversation_title_generator`，chat |
 | `query_understanding` | `build_semantic_understander`，chat + structured_output |
 | `workspace_intent` | `build_workspace_intent_fallback`，chat |
@@ -156,6 +172,18 @@ model_id?,purpose_id?,latency_ms?,error_code?}`。fingerprint 为不透明服务
 本次测试，测试记录不保存密钥；保存时服务端验证当前输入匹配记录。测试有效期候选 15 分钟，
 不证明余额、长期可用性或完整模型容量。UI 可先测试再保存，保存后还须显式发布；运行可用性另行判定。
 
+2026-11-04 探针边界澄清：上述配置匹配指列明的连接与受测能力。`purpose_id` 选择固定合成
+协议（普通回答、JSON、embedding等），并不重放拟发布用途的完整参数。当前探针没有接收模型
+条目的 `reasoning_effort`，其指纹也不含该默认值、用途超时或输出额度；它验证基础连接及固定
+输入的响应能力，不证明某推理等级已被供应商接受，更不证明附件语义准确性。推理默认值仍经
+草稿修订和显式发布进入运行；按用途执行的实际请求载荷与真实任务必须另留证，不能把基础
+探针的 passed 复用为推理配置验收。固定 `{"ok":true}` 的严格布尔检查保持不变。
+
+显式推理等级通过既有共享协议函数统一应用；省略/null 保留供应商旧默认分支。工具调用仍保留
+已批准的私有推理历史续接及角色、大小、来源检查，启用 DeepSeek 推理时不允许强制工具选择。
+推理默认值属于模型条目，同条目的所有用途均会读取它；仅验证某一用途时，不能把修改共享
+条目默认值描述为“只改该用途”。复用既有独立模型条目与用途绑定可隔离配置，不新增用途覆盖字段。
+
 `DraftValidationResultV1={draft_revision,status:ready/validation_failed,issues:[{code,field_path}]}`。
 校验问题只含已知字段路径和脱敏码，不回显输入值。连接测试同时支持已有凭据引用和一次性新凭据，
 没有读回完整密钥的路由；一次性输入提交/取消后清空，禁止浏览器持久化或埋点。
@@ -164,6 +192,31 @@ model_id?,purpose_id?,latency_ms?,error_code?}`。fingerprint 为不透明服务
 限制候选为每次 10 秒、最多 1000 条、响应 1 MiB、ID 256 字符、显示名 120 字符；超限拒绝新快照，
 保留最后成功目录并标 stale。远程值为不可信文本。目录消失仅标 needs_review，不删除配置、不切换
 用途、不覆盖发布预算；手动 ID 经过相同测试/兼容校验。刷新不提供任意 endpoint 后缀或请求头。
+
+2026-10-25 名称保留修复：已声明支持 `/models` 的适配器将实际 `id` 与可选 `name`
+分别映射至既有 `CatalogEntryV1.model_id/display_name`；同一 ID 的名称更新替换当前目录
+条目，不当成新增型号。未提供或空名称回退 ID，不按日期、静态映射或模型回答推断版本。
+非法类型、控制字符和超长名称拒绝本次快照，沿用 stale/failed 语义。Ollama 的 `name`
+仍按其协议作为调用 ID。目录刷新可更新本次表单中尚未保存、仍使用上次目录名称的选项；
+自定义名称和已保存/发布的配置不自动改写。此修复复用现有字段与批准地址，不新增 DTO、
+抓取站点、后台轮询、模型测试或自动发布。
+
+2026-10-25 能力预填修订：目录新增可选 `model_kind`（已有 ModelKind 枚举）和
+`metadata_source_ref`（最长2048字符）；旧缓存或旧客户端可以省略，模型写入/发布合同不变。
+已核对型号复用维护目录提供已知 `ModelCapabilitiesV1`、类型及带核对日期的官方资料依据。
+DeepSeek `/models` 实际返回的 `context_window`、`max_output_tokens`、`input_modalities`
+分别映射上下文、输出上限和图片理解，优先于文档预设；显式 null 的数值保持未知。
+数值必须为正安全整数，输出小于上下文；模态必须为非空 text/image 列表。非法值拒绝新快照，
+不回退为“支持”。未知型号没有依据的能力保持未知；不同供应商不复用 DeepSeek 的字段解释。
+
+首版预设范围：DeepSeek Flash/Pro 的类型、上下文、输出、流式、JSON、工具与图片能力；
+现有 GLM 文本目录的已核对容量及类型。详见维护目录的精确型号和来源，未覆盖型号不猜测。
+新选模型和能力完全空白的同类型编辑草稿可以自动填入；已有非空设置（包括 false）不自动覆盖。
+“应用目录建议值”显式替换当前表单的类型、能力及依据；改为未知 ID 清空旧能力。
+stale/failed 目录不提供预填；编辑模式读取既有目录并按原权限获取最新目录，不执行推理探针。
+目录值只写入当前表单，保存才提交原草稿接口；服务端仍按原规则记录确认人、时间与
+`admin_confirmed` 来源，客户端不能将建议伪装成已验证能力。用途、任务额度、连接测试、
+出网授权和显式发布门禁不变；模型最大输出不等于每次任务的输出预算。
 
 搜索初版默认上限候选：调用 10 秒、结果 5 条（最大 10）、正文 5 页、单页 1 MiB、总计 5 MiB。
 部署可收紧。搜索 connection 使用相同保存、合成测试、发布流程，独立凭据不得从聊天连接继承；
@@ -259,3 +312,25 @@ SSRF/DNS/redirect 零调用、搜索配置独立、四主题及抽屉焦点、�
 同步为启动配置的只读投影：每次打开页面/重新加载自动获取，修改 `.env` 或本地 YAML 后重启服务再刷新。无模型探针、凭据导入、草稿保存、发布、网络许可变更或周期任务，仅写入原有操作审计。环境配置不会混入可编辑草稿，因此重复读取不产生重复连接、不覆盖管理配置；正式发布的使用仍由原运行开关及网络授权控制。
 
 前端读取设 5 秒超时，单独处理同步失败，保留已有管理配置和编辑操作，明确提示失败并允许重新加载；身份切换清空元数据，旧身份的异步结果不能回填。配置存在只显示“已识别/未测试”，不显示“连接成功”。回退时关闭同步开关并重启；数据库、旧模型选择及发布历史保持原行为。
+## Dynamic Analysis：独立规划用途（2026-10-21 已批准）
+
+`analysis_planning` 复用现有 PurposeBinding、结构化 complete、已发布 ModelSnapshot、目的地与网络审计。
+它只产生当前一步候选，不代替 Execution 授权或 Evidence；不继承 `answer` 绑定或输入许可。
+PurposeId 共 14 项，两种网络模式的三处绑定容量同步为 28；旧 release 没有规划绑定仍可运行原聊天。
+接入中心提供同风格的独立用途行；默认聊天批量分配跳过该用途，包括未绑定、与 answer 同型号或不同型号的情况。
+运行时缺少显式发布的规划绑定、结构化能力或可信合成来源均拒绝，不 fallback、不自动发布/激活。
+用户切换回答模型不能更改此用途，也不能改变 Embedding 或索引。
+
+规划输入是批准的服务器合成观察投影，详见 [合同建议](../decisions/2026-10-21-analysis-planning-synthetic-input-proposal.md)
+及 [Execution Loop](execution_loop_v1.md)。主开关 `FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1` 默认关闭；
+本机配置为 true，仍需有效模型/网络/当前查询权限与 owned session，开关不构成外发许可。
+
+## 有界 Agent 的工具参数语法反馈（2026-11-02）
+
+`ToolTurnRequestV1`、`ToolFunctionV1` 及既有工具历史保持严格 JSON object 校验，不允许把非法参数作为可执行调用重新提交。Published tool transport 先验证完整响应外壳、model、工具名称/id、重复/复用身份、数量、finish_reason、usage 和原输出预算，再判断参数；单个调用的 JSON 语法错误，或确认其它结构/数值策略均通过、只剩重复键错误时，可抛出 `InvalidToolArgumentsError`。该异常继承 `LLMGenerationError`，对普通 Office 调用仍为原 `MODEL_PROVIDER_REJECTED`，不在 transport 内重试。
+
+其有界 `ToolArgumentSyntaxDiagnosticV1` 保留既有名称与字段，包含 `name`、`id`、原样 `arguments`（最多 262144 字符）、`error`（最多 200 字符，仅解析错误及位置）。2026-11-03 的真实重复键失败补齐同一恢复机制：重复键参数仍被拒绝，不采用首值/末值，不删除 null 或改写任何字段；只返回未执行的原样诊断，要求模型重生完整参数。分类检查保留全部键值对，不把选值后的对象交给工具。NaN/非有限数值、非 object、深度、权限、未知工具、并行、身份复用、截断或预算错误继续终止，包含与重复键并存的结构/数值错误；不猜修、不截断、不执行。
+
+只有 `BoundedAgentModel` 捕获此精确异常，产生明确 `executed=false/untrusted=true` 的诊断正文和内部 `bounded_tool_arguments_invalid` 标记；有效 tool_calls 为空。原始非法文本作为不可信历史内容保留，`invalid_tool_calls` 与内部标记不作为工具字段外发。模型计数仍扣一次，原操作记录 failed/invalid_tool_arguments；用户进度只给简短错误说明，不展示参数内容。
+
+原 create_agent 的 after_model 可据内部标记在原剩余预算内返回 model，追加固定纠错提示；不另建循环、不增加模型次数或请求期限。无预算则准确失败，已有通过核验的部分是否交付仍由原 partial 合同决定。完整历史再次经过原输入授权与预算检查，取消、期限和权限失败不能触发该反馈重试。此机制不改变 thinking/reasoning 协议配置。

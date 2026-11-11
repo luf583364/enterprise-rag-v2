@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from fastapi import Depends
 
 from app.api.auth import require_authenticated_or_api_key
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.report_service import ReportService
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.reporting.report_service import ReportService
 from app.domain.authorization.capabilities import capabilities_for_roles
 from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
 from app.domain.reporting.snapshot import ReportSnapshot, snapshot_content_hash

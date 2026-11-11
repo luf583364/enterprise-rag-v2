@@ -198,14 +198,14 @@ const tooltipLeft = computed(() => {
 .key-line {
   width: 18px;
   height: 2px;
-  background: #2f6d55;
+  background: var(--c-brand-link);
 }
 .key-line--dark {
-  background: #343c38;
+  background: var(--c-text);
 }
 .key-line--muted {
-  background: #9a9e98;
-  border-top: 1px dashed #fff;
+  background: var(--c-text-muted);
+  border-top: 1px dashed var(--c-surface);
 }
 .chart-canvas {
   position: relative;
@@ -219,7 +219,7 @@ const tooltipLeft = computed(() => {
   overflow: visible;
 }
 .grid-lines line {
-  stroke: #ece7dc;
+  stroke: var(--c-border);
   stroke-width: 1;
 }
 .grid-lines line:nth-child(n + 7) {
@@ -239,15 +239,15 @@ const tooltipLeft = computed(() => {
   vector-effect: non-scaling-stroke;
 }
 .series--requests {
-  stroke: #2f6d55;
+  stroke: var(--c-brand-link);
   stroke-width: 2.4;
 }
 .series--p95 {
-  stroke: #343c38;
+  stroke: var(--c-text);
   stroke-width: 2;
 }
 .series--average {
-  stroke: #9a9e98;
+  stroke: var(--c-text-muted);
   stroke-width: 1.8;
   stroke-dasharray: 5 5;
 }
@@ -256,16 +256,16 @@ const tooltipLeft = computed(() => {
   stroke-width: 2;
 }
 .point--requests {
-  fill: #fffefa;
-  stroke: #2f6d55;
+  fill: var(--c-surface);
+  stroke: var(--c-brand-link);
 }
 .point--p95 {
-  fill: #343c38;
-  stroke: #fffefa;
+  fill: var(--c-text);
+  stroke: var(--c-surface);
 }
 .point--average {
-  fill: #fffefa;
-  stroke: #9a9e98;
+  fill: var(--c-surface);
+  stroke: var(--c-text-muted);
 }
 .focus-column {
   outline: none;
@@ -275,7 +275,7 @@ const tooltipLeft = computed(() => {
   stroke-width: 4;
 }
 .focus-line {
-  stroke: #6f6a60;
+  stroke: var(--c-text-sub);
   stroke-dasharray: 3 4;
   opacity: 0.6;
 }
@@ -287,9 +287,9 @@ const tooltipLeft = computed(() => {
   min-width: 154px;
   padding: 10px 12px;
   transform: translateX(-50%);
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 7px;
-  background: rgba(255, 254, 250, 0.98);
+  background: var(--c-surface);
   box-shadow: 0 12px 28px rgba(31, 31, 26, 0.12);
   color: var(--console-text-secondary);
   font-size: var(--text-caption);
@@ -301,7 +301,7 @@ const tooltipLeft = computed(() => {
 }
 .data-details {
   margin-top: 4px;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
   padding-top: 10px;
   color: var(--console-text-secondary);
   font-size: var(--text-caption);
@@ -326,24 +326,11 @@ table {
 th,
 td {
   padding: 7px 10px;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
   text-align: left;
 }
 th {
   color: var(--console-text-primary);
   font-weight: var(--weight-semibold);
-}
-@media (max-width: 900px) {
-  .chart-key {
-    justify-content: flex-start;
-    margin: 0 0 8px;
-  }
-  .chart-svg {
-    min-width: 680px;
-  }
-  .chart-canvas {
-    overflow-x: auto;
-    padding-bottom: 4px;
-  }
 }
 </style>

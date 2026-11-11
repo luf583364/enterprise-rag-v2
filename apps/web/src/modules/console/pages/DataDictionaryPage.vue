@@ -70,7 +70,8 @@ const entityTypes = computed(() =>
   ),
 );
 const canPublish = computed(() =>
-  Boolean(drafts.value.length && validation.value?.valid && !busyAction.value),
+  Boolean(drafts.value.length && validation.value?.valid && !busyAction.value
+    && !overview.value?.preview.changed_association_ids?.length),
 );
 
 onMounted(() => {
@@ -208,6 +209,7 @@ async function confirmPublish(): Promise<void> {
         drafts.value.map((draft) => [draft.entity_id, draft.revision]),
       ),
       expected_active_release_id: overview.value.runtime_state?.active_release_id ?? null,
+      expected_association_revisions: overview.value.preview.association_revisions ?? {},
     });
     publishConfirmOpen.value = false;
     noticeMessage.value = `实体字典版本 v${result.release.release_version} 已发布并激活。`;
@@ -331,10 +333,14 @@ function formatDate(value: string | null | undefined): string {
       <AlertTriangle :size="24" />
       <strong>实体字典接口不可用</strong>
       <span>{{ errorMessage }}</span>
-      <button type="button" class="ghost" @click="loadPage">重试</button>
+      <ConsoleRefreshButton label="重试" @refresh="loadPage" />
     </section>
 
     <template v-else-if="overview">
+      <p v-if="overview?.preview.changed_association_ids?.length" class="notice" role="status">
+        还有 {{ overview.preview.changed_association_ids.length }} 项关联变更，
+        请到 <a href="/admin/data-services">数据服务的关联管理</a> 核对后统一发布。
+      </p>
       <p v-if="noticeMessage" class="notice" role="status" aria-live="polite">
         <CheckCircle2 :size="16" />{{ noticeMessage }}
         <button type="button" aria-label="关闭成功提示" @click="noticeMessage = ''">
@@ -738,8 +744,8 @@ function formatDate(value: string | null | undefined): string {
 }
 .ghost,
 .rollback {
-  border: 1px solid var(--console-border);
-  background: #fff;
+  border: var(--border-width) solid var(--console-border);
+  background: var(--c-surface);
   color: var(--console-text-secondary);
 }
 .primary:disabled,
@@ -755,7 +761,7 @@ function formatDate(value: string | null | undefined): string {
   padding: 30px;
   text-align: center;
   color: var(--console-text-secondary);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
 }
@@ -794,7 +800,7 @@ function formatDate(value: string | null | undefined): string {
   gap: 11px;
   align-items: start;
   padding: 13px 15px;
-  border: 1px solid rgba(47, 109, 85, 0.15);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.15);
   border-radius: 10px;
   color: var(--console-primary-ink);
   background: var(--console-primary-soft);
@@ -822,7 +828,7 @@ function formatDate(value: string | null | undefined): string {
   gap: 4px;
   min-height: 96px;
   padding: 16px 17px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
   background: var(--console-card-bg);
   box-shadow: var(--console-card-shadow-soft);
@@ -847,7 +853,7 @@ function formatDate(value: string | null | undefined): string {
 }
 .panel {
   overflow: hidden;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
   box-shadow: var(--console-card-shadow-soft);
@@ -859,7 +865,7 @@ function formatDate(value: string | null | undefined): string {
   gap: 14px;
   min-height: 65px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 .panel-head h2,
 .confirm-dialog h2 {
@@ -888,7 +894,7 @@ table {
 th {
   padding: 10px 13px;
   color: var(--console-text-muted);
-  background: #fbfaf6;
+  background: var(--c-surface-2);
   font-size: var(--text-caption);
   text-align: left;
   letter-spacing: 0.04em;
@@ -897,7 +903,7 @@ th {
 td {
   padding: 12px 13px;
   color: var(--console-text-secondary);
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
   font-size: var(--text-caption);
   vertical-align: top;
 }
@@ -911,7 +917,7 @@ td small {
   color: var(--console-text-muted);
 }
 tbody tr:hover td {
-  background: #fdfcf8;
+  background: var(--c-surface-soft);
 }
 .actions {
   text-align: right;
@@ -968,7 +974,7 @@ tbody tr:hover td {
 .change-summary {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 .change-summary span {
   padding: 13px 10px;
@@ -977,7 +983,7 @@ tbody tr:hover td {
   font-size: var(--text-caption);
 }
 .change-summary span + span {
-  border-left: 1px solid var(--console-border);
+  border-left: var(--border-width) solid var(--console-border);
 }
 .change-summary strong {
   display: block;
@@ -1056,7 +1062,7 @@ tbody tr:hover td {
   place-items: center;
   padding: 24px;
   background: rgba(26, 28, 25, 0.42);
-  backdrop-filter: blur(3px);
+
 }
 .confirm-dialog {
   display: grid;
@@ -1091,14 +1097,14 @@ tbody tr:hover td {
   display: grid;
   grid-template-columns: 1fr 1fr;
   margin: 0;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 9px;
 }
 .confirm-dialog dl div {
   padding: 11px;
 }
 .confirm-dialog dl div + div {
-  border-left: 1px solid var(--console-border);
+  border-left: var(--border-width) solid var(--console-border);
 }
 .confirm-dialog dt {
   color: var(--console-text-muted);
@@ -1119,15 +1125,7 @@ tbody tr:hover td {
 }
 .confirm-dialog textarea {
   width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  outline: 0;
   resize: vertical;
-}
-.confirm-dialog textarea:focus {
-  border-color: var(--console-primary);
-  box-shadow: 0 0 0 3px rgba(47, 109, 85, 0.1);
 }
 .confirm-dialog > footer {
   justify-content: flex-end;
@@ -1138,18 +1136,6 @@ tbody tr:hover td {
   }
   .workspace-grid {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 680px) {
-  .metrics {
-    grid-template-columns: 1fr;
-  }
-  .confirm-dialog dl {
-    grid-template-columns: 1fr;
-  }
-  .confirm-dialog dl div + div {
-    border-top: 1px solid var(--console-border);
-    border-left: 0;
   }
 }
 </style>

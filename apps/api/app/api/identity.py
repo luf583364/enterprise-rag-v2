@@ -14,8 +14,8 @@ from app.api.auth import (
     require_authenticated,
     require_trusted_origin,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.identity_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.identity_service import (
     AdministratorRequired,
     DuplicateUsername,
     IdentityService,

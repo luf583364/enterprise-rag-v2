@@ -6,12 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.api.auth import get_authorization_context, require_capability
 from app.api.knowledge_bases import get_readable_knowledge_base_service
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.readable_knowledge_base_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.knowledge_base.readable_knowledge_base_service import (
     ReadableKnowledgeBaseService,
     ReadableKnowledgeBaseUnavailable,
 )
-from app.application.skill_catalog_provider import (
+from app.application.skills.skill_catalog_provider import (
     BuiltInSkillCatalogProvider,
     get_builtin_skill_catalog_provider,
 )

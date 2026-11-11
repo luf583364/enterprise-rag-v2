@@ -9,19 +9,21 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.application.execution_control_context import ExecutionScopeViolation
-from app.application.goal_continuation_service import (
+from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.application.conversation.goal_continuation_service import (
     capture_completed_goals,
     goal_semantics_hash,
     verify_continuation_receipts,
 )
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.plan_executor import PlanExecutor
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.multi_goal_execution_context import GoalToolBinding
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
+from app.application.execution.multi_goal_execution_context import GoalToolBinding
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.goal_continuation import (

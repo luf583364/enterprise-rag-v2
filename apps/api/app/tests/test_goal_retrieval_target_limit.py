@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.agent_tools import KnowledgeSearchTool
+from app.application.execution.agent_tools import KnowledgeSearchTool
 from app.domain.agent_run.goal_execution_plan import GoalNodeScopeBindingV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3, GoalScopeGrantV1

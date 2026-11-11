@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed } from "vue";
-import { AlertCircle, CalendarDays, FileText, RefreshCw, ShieldCheck, X } from "@lucide/vue";
+import { AlertCircle, CalendarDays, FileText, ShieldCheck, X } from "@lucide/vue";
 
 type PreviewStatus = "idle" | "loading" | "ready" | "failed";
 
@@ -88,7 +89,7 @@ const formattedDataAsOf = computed(() => {
           <AlertCircle :size="30" />
           <strong>报告预览未能完成</strong>
           <p>{{ error || "请稍后重试。" }}</p>
-          <button type="button" @click="emit('retry')"><RefreshCw :size="15" /> 重新加载</button>
+          <ConsoleRefreshButton label="重新加载" @refresh="emit('retry')" />
         </div>
 
         <div v-else-if="status === 'ready' && html" class="report-preview-drawer__document">
@@ -115,7 +116,7 @@ const formattedDataAsOf = computed(() => {
   display: flex;
   justify-content: flex-end;
   background: rgba(25, 29, 26, 0.38);
-  backdrop-filter: blur(2px);
+
 }
 
 .report-preview-drawer {
@@ -133,7 +134,7 @@ const formattedDataAsOf = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   background: var(--c-surface-soft);
   padding: 18px 22px;
 }
@@ -184,7 +185,7 @@ const formattedDataAsOf = computed(() => {
   width: 34px;
   height: 34px;
   place-items: center;
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 9px;
   background: var(--c-surface);
   color: var(--c-text-sub);
@@ -193,7 +194,7 @@ const formattedDataAsOf = computed(() => {
 .report-preview-drawer__context {
   flex-wrap: wrap;
   gap: 8px 18px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   background: var(--c-surface-soft);
   padding: 9px 22px;
   color: var(--c-text-sub);
@@ -250,18 +251,6 @@ const formattedDataAsOf = computed(() => {
   color: var(--c-danger);
 }
 
-.report-preview-drawer__state button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--c-border-strong);
-  border-radius: 9px;
-  background: var(--c-surface);
-  padding: 8px 13px;
-  color: var(--c-text);
-  font-weight: var(--weight-semibold);
-}
-
 .report-preview-drawer__spinner {
   width: 28px;
   height: 28px;
@@ -305,21 +294,4 @@ const formattedDataAsOf = computed(() => {
   }
 }
 
-@media (max-width: 720px) {
-  .report-preview-drawer {
-    width: 100%;
-  }
-
-  .report-preview-drawer__header {
-    padding: 14px 16px;
-  }
-
-  .report-preview-drawer__context {
-    padding-inline: 16px;
-  }
-
-  .report-preview-drawer__document {
-    padding: 8px;
-  }
-}
 </style>

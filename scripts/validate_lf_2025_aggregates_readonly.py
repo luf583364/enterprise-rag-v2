@@ -17,7 +17,7 @@ for path in (REPO_ROOT, API_ROOT):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from app.application.lf_runtime_closure import (  # noqa: E402
+from app.application.data_services.lf_runtime_closure import (  # noqa: E402
     LfOracleSchemaFingerprintPreflight,
 )
 from app.core.app_config import get_app_config  # noqa: E402

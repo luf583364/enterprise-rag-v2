@@ -2,7 +2,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from app.application.chat_attachment_service import ChatAttachmentService
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
 from app.infrastructure.storage.chat_attachment_store import FileChatAttachmentStore
 from app.schemas.chat_attachment_catalog import CatalogQuery
 from app.tests import test_chat_attachment_catalog_v1 as catalog_fixtures

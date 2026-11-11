@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.chat_service import run_chat_stream
-from app.application.execution_progress import observe_phase
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.execution.execution_progress import observe_phase
 from app.schemas.chat import ChatRequest
 from app.schemas.events import (
     AnswerDeltaEvent,
@@ -271,7 +271,7 @@ def test_primary_failure_delivers_its_reason_and_done_through_the_real_sse_bound
     goal_type,
     progress_enabled,
 ) -> None:
-    from app.application.sse import _with_initial_start
+    from app.application.delivery.sse import _with_initial_start
 
     _configure(monkeypatch, enabled=True, progress_enabled=progress_enabled)
     legacy = _CountingBusinessService()
@@ -394,7 +394,7 @@ def test_unreadable_flag_with_a_target_plan_fails_closed(monkeypatch) -> None:
     def _settings_failure():
         raise RuntimeError("configuration unavailable")
 
-    monkeypatch.setattr("app.application.chat_service.get_settings", _settings_failure)
+    monkeypatch.setattr("app.application.conversation.chat_service.get_settings", _settings_failure)
     service = _CountingBusinessService()
 
     events = _collect(
@@ -410,7 +410,7 @@ def test_unreadable_flag_with_a_target_plan_fails_closed(monkeypatch) -> None:
 def test_missing_flag_attribute_is_not_treated_as_explicitly_disabled(monkeypatch) -> None:
     _configure(monkeypatch, enabled=True)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(flags=SimpleNamespace()),
     )
     service = _CountingBusinessService()
@@ -426,7 +426,7 @@ def test_missing_flag_attribute_is_not_treated_as_explicitly_disabled(monkeypatc
 
 def _configure(monkeypatch, *, enabled: bool, progress_enabled: bool = False) -> None:
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 sales_logistics_analytics_v1=enabled,
@@ -434,9 +434,12 @@ def _configure(monkeypatch, *, enabled: bool, progress_enabled: bool = False) ->
             )
         ),
     )
-    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.chat_service._conversation_memory_actions_enabled", lambda: True
+        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
+    )
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
+        lambda: True,
     )
 
 

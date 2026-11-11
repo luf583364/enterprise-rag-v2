@@ -15,6 +15,10 @@ ToolName = Literal[
     "descriptive_analytics",
     "business_lookup",
     "business_order_range_lookup",
+    "lf_customer_order_detail_v1",
+    "lf_order_shipment_detail_v1",
+    "lf_order_grade_detail_v1",
+    "lf_product_sales_trend_v1",
     "knowledge_search",
     "knowledge_catalog",
     "knowledge_document_full_text",
@@ -22,6 +26,8 @@ ToolName = Literal[
     "attachment_targeted_retrieval",
     "report_generate",
     "web_search",
+    "office_skill_execute",
+    "office.workbook.inspect_structure.v1",
 ]
 
 MAX_EXECUTION_ELAPSED_MS = 120_000

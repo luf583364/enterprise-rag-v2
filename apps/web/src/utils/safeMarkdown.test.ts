@@ -142,6 +142,16 @@ c &= d\end{aligned}` });
     }
   });
 
+  it("allows owned agent file links without arbitrary paths or query strings", () => {
+    const base = `/api/chat/agent-runs/${"a".repeat(64)}/files/`;
+    for (const file of ["extracted", `query-${"b".repeat(24)}`]) {
+      expect(parseInlineMarkdown(`[下载](${base}${file})`)).toEqual([{type:"link",content:"下载",href:base+file}]);
+    }
+    for (const file of ["../state.json","extracted?token=x","%65xtracted","extracted/","other"]) {
+      expect(parseInlineMarkdown(`[下载](${base}${file})`).some(t=>t.type==="link")).toBe(false);
+    }
+  });
+
   it("retains code, emphasis, images and citation text around report links", () => {
     const href = "/api/reports/goal-artifacts/goal-report-0123456789abcdef0123456789abcdef/preview";
     expect(parseInlineMarkdown(`**重点** \`[示例](${href})\` 【1】 [预览](${href})`)).toEqual([

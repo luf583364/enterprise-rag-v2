@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StringConstraints,
     field_validator,
     model_serializer,
     model_validator,
@@ -235,6 +236,11 @@ class VerifiedClaimV2(ContractModel):
         return self
 
 
+UnsupportedSummary = Annotated[
+    str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)
+]
+
+
 class ClaimRejectionV2(ContractModel):
     schema_version: Literal[CLAIM_REJECTION_V2_SCHEMA_VERSION] = CLAIM_REJECTION_V2_SCHEMA_VERSION
     claim_id: ContractId
@@ -242,6 +248,14 @@ class ClaimRejectionV2(ContractModel):
     text: str = Field(min_length=1, max_length=16_000)
     reason_code: NonEmptyStr
     evidence_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=256)
+    unsupported_summary: UnsupportedSummary | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_summary(self, handler):
+        value = handler(self)
+        if self.unsupported_summary is None:
+            value.pop("unsupported_summary", None)
+        return value
 
     @model_validator(mode="after")
     def _evidence_ids_are_unique(self) -> "ClaimRejectionV2":

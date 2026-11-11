@@ -10,7 +10,7 @@ function contentComponents(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((item) => {
     const path = join(directory, item.name);
     if (item.isDirectory()) return contentComponents(path);
-    return item.name.endsWith(".vue") && item.name !== "TracesPage.vue" ? [path] : [];
+    return item.name.endsWith(".vue") ? [path] : [];
   });
 }
 

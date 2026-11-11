@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.application.lf_acceptance_publication import (
+from app.application.data_services.lf_acceptance_publication import (
     LfLogisticsAggregateObservation,
     LfSalesAggregateObservation,
     build_lf_logistics_data_profile,

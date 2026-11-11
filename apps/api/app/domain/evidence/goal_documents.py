@@ -8,6 +8,8 @@ from pydantic import Field, model_validator
 from app.domain.agent_run.execution_result import DocumentExcerptsPayload
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.agent_run.goal_selection import GoalExecutionSelectionBatchV1
+from app.domain.agent_run.goal_selection import SelectionCoverageContextV1, compilation_ref
 from app.domain.agent_run.goal_continuation import GoalContinuationRefV1, GoalExecutionBatchV2
 from app.domain.evidence.candidates import DocumentSupportContent
 from app.domain.evidence.normalizers import document_support_contents
@@ -57,20 +59,42 @@ class GoalDocumentProcessingV1(ContractModel):
 
 
 def _normalize_goal_documents(
-    batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
+    batch: GoalExecutionBatchV1 | GoalExecutionBatchV2 | GoalExecutionSelectionBatchV1,
     *,
     compilation: GoalExecutionPlanCompilationV1,
     grant: AuthorizedScopeGrantV3,
     scopes: tuple[GoalKnowledgeScopeV1, ...],
     assessed_at: datetime,
+    selection_context: SelectionCoverageContextV1 | None = None,
 ) -> GoalDocumentProcessingV1:
     """Pure, explicit new ingress. No old Grant cast, source IO, or inferred provenance."""
     # Internal normalization after assembler verifies V2 original proof. Not a public ingress port.
-    if type(batch) not in {GoalExecutionBatchV1, GoalExecutionBatchV2}:
+    if type(batch) not in {
+        GoalExecutionBatchV1,
+        GoalExecutionBatchV2,
+        GoalExecutionSelectionBatchV1,
+    }:
         raise ValueError("GOAL_EVIDENCE_BATCH_VERSION_UNSUPPORTED")
     batch = type(batch).model_validate(batch.model_dump())
     compilation = GoalExecutionPlanCompilationV1.model_validate(compilation.model_dump())
     grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump())
+    if type(batch) is GoalExecutionSelectionBatchV1:
+        if type(selection_context) is not SelectionCoverageContextV1:
+            raise ValueError("GOAL_SELECTION_COVERAGE_REQUIRED")
+        selection_context = SelectionCoverageContextV1.model_validate(
+            selection_context.model_dump(mode="json")
+        )
+        if (
+            selection_context.parent_compilation_ref != compilation_ref(compilation)
+            or selection_context.parent_grant_ref.artifact_hash != grant.grant_hash
+            or selection_context.parent_route_ref.artifact_hash
+            != compilation.resolution.route_plan_hash
+            or selection_context.selection_ref != batch.selection_ref
+            or selection_context.selected_goal_ids != batch.selected_goal_ids
+        ):
+            raise ValueError("GOAL_SELECTION_NORMALIZATION_MISMATCH")
+    elif selection_context is not None:
+        raise ValueError("GOAL_SELECTION_UNEXPECTED_COVERAGE")
     if assessed_at.tzinfo is None or assessed_at.utcoffset() is None:
         raise ValueError("GOAL_EVIDENCE_CLOCK_INVALID")
     expiry = min(filter(None, (grant.expires_at, grant.authorization_revalidate_at)))
@@ -108,7 +132,18 @@ def _normalize_goal_documents(
         )
         or batch.max_calls != plan.max_calls
         or batch.max_elapsed_ms != plan.max_elapsed_ms
-        or tuple(r.node_id for r in batch.results) != tuple(n.node_id for n in plan.nodes)
+        or tuple(r.node_id for r in batch.results)
+        != tuple(
+            n.node_id
+            for n in plan.nodes
+            if type(batch) is not GoalExecutionSelectionBatchV1
+            or n.node_id
+            in {
+                decision.node_id
+                for decision in compilation.decisions
+                if decision.goal_id in batch.selected_goal_ids
+            }
+        )
     ):
         raise ValueError("GOAL_EVIDENCE_PLAN_OR_BATCH_MISMATCH")
     if any(r.status == "denied" for r in batch.results):
