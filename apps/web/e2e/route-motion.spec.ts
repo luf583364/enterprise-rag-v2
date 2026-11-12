@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const CAPABILITIES = [
   "identity.user.read",
@@ -23,6 +23,26 @@ interface RouteMotionSample {
   path: string;
   stageWidth: number;
   transform: string | null;
+}
+
+async function recordIconPlayback(item: Locator): Promise<void> {
+  await item.evaluate((element) => {
+    const attribute = "data-icon-animation-iterations";
+    element.removeAttribute(attribute);
+    function onStart(event: AnimationEvent): void {
+      if (!(event.target instanceof SVGElement)) return;
+      const icon = event.target.closest("svg");
+      if (!icon) return;
+      const iterations = [icon, ...icon.querySelectorAll("*")].flatMap((part) => {
+        const style = getComputedStyle(part);
+        return style.animationName === "none" ? [] : style.animationIterationCount.split(", ");
+      });
+      element.setAttribute(attribute, iterations.join(","));
+      element.removeEventListener("animationstart", onStart);
+    }
+    // The menu item survives while Vue replaces the SVG to replay its animation.
+    element.addEventListener("animationstart", onStart);
+  });
 }
 
 async function mockWorkspace(page: Page): Promise<void> {
@@ -204,15 +224,17 @@ test("primary navigation plays semantic icon feedback once and repeats on anothe
   await page.goto("/");
   const knowledge = page.locator('a.menu-item[href="/knowledge"]');
   await expect(knowledge.locator("path:nth-child(6)")).toHaveCSS("opacity", "0");
+  await recordIconPlayback(knowledge);
   await knowledge.focus(); await page.keyboard.press("Enter");
   await expect(knowledge).toHaveAttribute("aria-current", "page");
-  await expect.poll(() => knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  await expect(knowledge).toHaveAttribute("data-icon-animation-iterations", /^1(,1)*$/);
   await expect(knowledge.locator("path:nth-child(6)")).toHaveCSS("opacity", "1");
   await expect.poll(() => knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
   await knowledge.locator(".navigation-icon").evaluate(el => { el.setAttribute("data-before-replay", "true"); });
+  await recordIconPlayback(knowledge);
   await knowledge.click();
   await expect(knowledge.locator('[data-before-replay]')).toHaveCount(0);
-  await expect.poll(() => knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  await expect(knowledge).toHaveAttribute("data-icon-animation-iterations", /^1(,1)*$/);
   await expect.poll(() => knowledge.locator(".navigation-icon").evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
   await expect(page.getByRole("heading", { name: "可访问知识库", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("knowledge-selected.png") });
@@ -220,12 +242,12 @@ test("primary navigation plays semantic icon feedback once and repeats on anothe
   const icons = ["home", "dialogue", "sales-bi", "logistics-bi", "foreign-trade", "exports", "schedules", "notifications", "data-services", "operations", "organization", "platform"];
   for (const icon of icons) {
     const link = page.locator(`.menu-item:has(.navigation-icon--${icon})`);
+    await recordIconPlayback(link);
     await link.click();
     const glyph = link.locator(".navigation-icon");
-    await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+    await expect(link).toHaveAttribute("data-icon-animation-iterations", /^1(,1)*$/);
     const geometry = await glyph.boundingBox();
     expect(geometry?.width).toBe(18); expect(geometry?.height).toBe(18);
-    expect(await glyph.evaluate(el => el.getAnimations({ subtree: true }).every(animation => animation.effect?.getTiming().iterations === 1))).toBe(true);
   }
   await expect(knowledge.locator("path:nth-child(6)")).toHaveCSS("opacity", "0");
 });
@@ -266,19 +288,22 @@ test("each secondary menu has its own distinct one-shot icon and repeatable feed
       const glyph = link.locator(".submenu-icon svg");
       const identity = await glyph.evaluate(el => [...el.classList].find(name => /^lucide-.*-icon$/.test(name)));
       expect(primaryGlyphs).not.toContain(identity);
+      await recordIconPlayback(link);
       await link.click();
       await expect(link).toHaveAttribute("aria-current", "page");
-      await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
-      expect(await glyph.evaluate(el => el.getAnimations({ subtree: true }).every(animation => animation.effect?.getTiming().iterations === 1))).toBe(true);
+      await expect(link).toHaveAttribute("data-icon-animation-iterations", /^1(,1)*$/);
       const size = await glyph.evaluate(el => ({ width: el.getAttribute("width"), height: el.getAttribute("height") }));
       expect(size).toEqual({ width: "17", height: "17" });
       checked += 1;
     }
     const last = links.at(-1)!;
     const glyph = last.locator(".submenu-icon svg");
+    await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
     await glyph.evaluate(el => el.setAttribute("data-before-replay", "true"));
+    await recordIconPlayback(last);
     await last.focus(); await page.keyboard.press("Enter");
     await expect(last.locator("[data-before-replay]")).toHaveCount(0);
+    await expect(last).toHaveAttribute("data-icon-animation-iterations", /^1(,1)*$/);
     await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
     await page.locator(".sidebar").screenshot({ path: testInfo.outputPath(`submenu-${group}.png`) });
   }
