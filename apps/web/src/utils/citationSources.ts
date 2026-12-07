@@ -3,13 +3,23 @@ import type { CitationItemV2, EvidenceSafeCitationV2 } from "@shared/answer-view
 
 export type SourceCitation = CitationItem | CitationItemV2 | EvidenceSafeCitationV2;
 
+const ANALYTICS_CITATION_LABELS = new Set([
+  "sales_order_analytics", "sales_order_item_analytics", "logistics_shipment_analytics", "order_shipment_bridge_analytics",
+]);
+const ANALYTICS_CITATION_FIELDS = new Set(["schema_version", "citation_id", "evidence_id", "source_type", "source_label_key"]);
+const DELIVERY_CITATION_FIELDS = new Set([
+  "schema_version", "citation_id", "evidence_id", "source_type", "file_id", "file_name", "page", "table_id", "source_span", "preview_text", "score",
+]);
+
 export function isDeliveryCitation(value: unknown, version: "answer-view-model.v1" | "answer-view-model.v2"): boolean {
   if (!value || typeof value !== "object") return false;
   const c = value as Record<string, unknown>;
   const hasId = (id: unknown) => typeof id === "string" && id.length > 0 && id.length <= 256;
   if (!hasId(c.citation_id) || !hasId(c.evidence_id)) return false;
-  if (version === "answer-view-model.v2") return c.schema_version === "evidence-safe-citation.v2" && c.source_type === "analytics";
-  return c.schema_version === "citation-item.v2" && ["table_fact", "chunk", "db_row", "analytics_snapshot", "temporary_attachment", "public_web"].includes(String(c.source_type)) &&
+  if (version === "answer-view-model.v2") return c.schema_version === "evidence-safe-citation.v2" && c.source_type === "analytics" &&
+    ANALYTICS_CITATION_LABELS.has(String(c.source_label_key)) && Object.keys(c).every(key => ANALYTICS_CITATION_FIELDS.has(key));
+  return c.schema_version === "citation-item.v2" && Object.keys(c).every(key => DELIVERY_CITATION_FIELDS.has(key)) &&
+    ["table_fact", "chunk", "db_row", "analytics_snapshot", "temporary_attachment", "public_web"].includes(String(c.source_type)) &&
     (c.source_type !== "temporary_attachment" || hasId(c.file_id)) &&
     (c.source_type !== "public_web" || typeof c.file_name === "string" && Boolean(c.file_name.trim()) && typeof c.source_span === "string" && Boolean(safeCitationHttpsUrl(c.source_span)));
 }

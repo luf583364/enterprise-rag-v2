@@ -287,7 +287,7 @@ const tooltipLeft = computed(() => {
   min-width: 154px;
   padding: 10px 12px;
   transform: translateX(-50%);
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 7px;
   background: var(--c-surface);
   box-shadow: 0 12px 28px rgba(31, 31, 26, 0.12);
@@ -301,7 +301,7 @@ const tooltipLeft = computed(() => {
 }
 .data-details {
   margin-top: 4px;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
   padding-top: 10px;
   color: var(--console-text-secondary);
   font-size: var(--text-caption);
@@ -326,7 +326,7 @@ table {
 th,
 td {
   padding: 7px 10px;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
   text-align: left;
 }
 th {

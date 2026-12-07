@@ -267,7 +267,7 @@ onBeforeUnmount(() => catalogController?.abort());
   flex: none;
   justify-content: space-between;
   gap: var(--sp-3);
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   background: rgba(255, 254, 250, 0.78);
   color: var(--c-text-muted);
   padding: 9px 18px;
@@ -323,7 +323,7 @@ onBeforeUnmount(() => catalogController?.abort());
   grid-template-columns: 38px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: var(--r-lg);
   background: var(--c-surface-soft);
   padding: 11px;
@@ -382,7 +382,7 @@ onBeforeUnmount(() => catalogController?.abort());
 }
 
 .icon-button {
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   background: var(--c-surface-soft);
   color: var(--c-brand-link);
 }

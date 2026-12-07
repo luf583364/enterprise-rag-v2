@@ -1,4 +1,5 @@
 import { createPinia, setActivePinia } from "pinia";
+import { nextTick } from "vue";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { IdentityUser } from "@/types/identity";
 import type { SessionDTO } from "@/types/sessions";
@@ -10,6 +11,7 @@ import { runBusinessTurn } from "@/api/business";
 import { useDialogueStore } from "./dialogue";
 import { useAuthStore } from "./auth";
 import { useSessionsStore } from "./sessions";
+import { sectionEvent } from "@/utils/__fixtures__/verifiedSection";
 
 vi.mock("@/api/business", () => ({ runBusinessTurn: vi.fn() }));
 vi.mock("@/api/networkPolicy", async (original) => ({
@@ -76,6 +78,123 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("controlled dialogue context", () => {
+  it("sends selected reasoning effort and clears it when switching sessions", async () => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
+    const { store } = await fixture();
+    store.reasoningEffort = "max";
+    await store.sendMessage("Explain this synthetic example");
+    expect(vi.mocked(runBusinessTurn).mock.calls.at(-1)?.[0].reasoningEffort).toBe("max");
+    store.selectSession("another-session");
+    await nextTick();
+    expect(store.reasoningEffort).toBeNull();
+  });
+  it.each(["completed", "failed"] as const)("retains actual %s process records across duplicates and history reopen", async status => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
+    const { store } = await fixture();
+    const progress = { schema_version: "execution-task-progress.v2" as const, request_id: "request",
+      agent_run_id: "process-run", sequence: 2, plan_revision: 0, phase: "execution" as const, status,
+      nodes: [], elapsed_ms: 1200, operations: [{ operation_id: "op-0123456789abcdef", ordinal: 1,
+        kind: "read" as const, status, label: "Read selected source", elapsed_ms: 1200 }] };
+    vi.mocked(runBusinessTurn).mockImplementationOnce(async (_request, options = {}) => {
+      options.onRun?.("process-run");
+      options.onChatEvent?.({ type: "start", request_id: "request", session_id: store.sessionId, timestamp: "now" });
+      options.onChatEvent?.({ type: "task_progress", progress: { ...progress, sequence: 1, status: "running" } });
+      options.onChatEvent?.({ type: "task_progress", progress });
+      options.onChatEvent?.({ type: "task_progress", progress });
+      options.onChatEvent?.({ type: "task_progress", progress: { ...progress, sequence: 3, status: "running", operations: [] } });
+      expect(store.messages.find(m => m.role === "assistant")?.executionProgress).toEqual(progress);
+      return result(status === "failed" ? 500 : 200);
+    });
+    await store.sendMessage("Read and verify");
+    vi.mocked(sessionsApi.listMessages).mockResolvedValue([{ message_id: "saved-process", session_id: store.sessionId,
+      role: status === "failed" ? "user" : "assistant", content: "Read and verify", citations: [], request_id: "request", created_at: "now",
+      ordinal: 1, session_revision: 1, idempotent_replay: false, delivery_status: status === "failed" ? "failed" : "complete", error_code: null,
+      structured_result: { version: "message-structured-result.v1", blocks: [], execution_progress: progress } }]);
+    setActivePinia(createPinia());
+    const reopened = await fixture();
+    await vi.waitFor(() => expect(reopened.store.messages.find(m => m.id === "saved-process")?.executionProgress).toEqual(progress));
+  });
+
+  it("retains server file delivery on the current run and restores it from history", async () => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
+    const { store } = await fixture();
+    const files = { type: "agent_files" as const, run_id: "files-run", session_id: store.sessionId,
+      files: [{ artifact_id: "file-1", filename: "actions.xlsx", sha256: "a".repeat(64),
+        url: "/api/chat/agent-runs/files-run/files/file-1" }] };
+    vi.mocked(runBusinessTurn).mockImplementationOnce(async (_request, options = {}) => {
+      options.onRun?.("files-run");
+      options.onChatEvent?.({ type: "start", request_id: "request", session_id: store.sessionId, timestamp: "now" });
+      options.onChatEvent?.(files);
+      return result();
+    });
+    await store.sendMessage("Export the suggestions.");
+    expect(store.messages.find(message => message.role === "assistant")?.agentFiles).toEqual(files);
+    const sessionId = store.sessionId;
+    vi.mocked(sessionsApi.listMessages).mockResolvedValue([{ message_id: "saved", session_id: sessionId,
+      role: "assistant", content: "Created", citations: [], request_id: "request", created_at: "now",
+      ordinal: 2, session_revision: 2, idempotent_replay: false, delivery_status: "complete", error_code: null,
+      structured_result: { version: "message-structured-result.v1", blocks: [], agent_files: files } }]);
+    setActivePinia(createPinia());
+    const reopened = await fixture();
+    await vi.waitFor(() => expect(reopened.store.messages.find(message => message.id === "saved")?.agentFiles).toEqual(files));
+  });
+
+  it.each([false, true])("renders verified sections during analysis and clears them at termination (failure=%s)", async failed => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
+    const { store } = await fixture();
+    let finish!: (value: BusinessMessagePayload) => void;
+    vi.mocked(runBusinessTurn).mockImplementationOnce((_request, options = {}) => {
+      options.onChatEvent?.({ type: "start", request_id: "request", session_id: store.sessionId, timestamp: "2026-11-02T00:00:00Z" });
+      options.onChatEvent?.(sectionEvent());
+      options.onChatEvent?.(sectionEvent("foreign-request"));
+      return new Promise(resolve => { finish = resolve; });
+    });
+    const pending = store.sendMessage("分析并核验资料");
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const assistant = () => store.messages.find(message => message.role === "assistant")!;
+    expect(assistant().status).toBe("streaming");
+    expect(assistant().verifiedSections).toHaveLength(1);
+    finish(failed ? { ...result(200, "analysis_failed"), status: "failed" } : result());
+    await pending;
+    expect(assistant().status).toBe(failed ? "error" : "complete");
+    expect(assistant().verifiedSections).toBeUndefined();
+    expect(assistant().content).not.toContain("已核验的事实");
+  });
+
+  it("waits for the current answer before synchronizing the default for the next request", async () => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([{ ...remote(), network_binding: { ...remote().network_binding!, answer_model_entry_id: "old-model" } }]);
+    const { store } = await fixture();
+    let finish!: (value: BusinessMessagePayload) => void;
+    vi.mocked(runBusinessTurn).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const request = store.sendMessage("当前回答");
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    vi.mocked(fetchNetworkAvailability).mockResolvedValue({ ...availability, methods: availability.methods.map(method => ({
+      ...method, answer_model_options: method.answer_method === "cloud" ? [{ model_entry_id: "new-model", model_id: "new", display_name: "新模型", is_default: true }] : [],
+    })) });
+    expect(await store.syncDefaultAnswerModel()).toBe(true);
+    expect(sessionsApi.updateNetworkBinding).not.toHaveBeenCalled();
+    expect(store.networkBinding?.answer_model_entry_id).toBe("old-model");
+    finish(result()); await request;
+    await vi.waitFor(() => expect(store.networkBinding?.answer_model_entry_id).toBe("new-model"));
+    expect(sessionsApi.updateNetworkBinding).toHaveBeenCalledOnce();
+  });
+  it.each([false, true])("synchronizes the published default on the current session and preserves failed bindings (%s)", async fail => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([{ ...remote(), network_binding: { ...remote().network_binding!, answer_model_entry_id: "old-model" } }]);
+    const { store } = await fixture();
+    store.draft = "保留草稿";
+    vi.mocked(fetchNetworkAvailability).mockResolvedValue({ ...availability, availability_revision: "new-publication", methods: availability.methods.map(method => ({
+      ...method, answer_model_options: method.answer_method === "cloud" ? [{ model_entry_id: "new-model", model_id: "deepseek-flash", display_name: "DeepSeek", provider_key: "deepseek", is_default: true }] : [],
+    })) });
+    if (fail) vi.mocked(sessionsApi.updateNetworkBinding).mockRejectedValueOnce(new SessionsApiError("conflict", 409));
+    expect(await store.syncDefaultAnswerModel()).toBe(!fail);
+    expect(store.networkBinding?.answer_model_entry_id).toBe(fail ? "old-model" : "new-model");
+    expect(store.draft).toBe("保留草稿");
+    expect(sessionsApi.create).not.toHaveBeenCalled();
+    if (!fail) {
+      await store.sendMessage("下一次发送");
+      expect(runBusinessTurn).toHaveBeenCalledWith(expect.objectContaining({ networkBinding: expect.objectContaining({ answer_model_entry_id: "new-model", revision: 2 }) }), expect.anything());
+    }
+  });
   it("keeps queued text when its bound mode changes, and retries through current server checks", async () => {
     vi.mocked(sessionsApi.list).mockResolvedValue([remote("A")]);
     const { store, sessions } = await fixture();

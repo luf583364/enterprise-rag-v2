@@ -21,6 +21,25 @@ function started(requestId: string) {
 }
 
 describe.each(cases)("Delivery stream cross-language $view.schema_version", ({ view, chunks }) => {
+  it.each([
+    [{ capability_id: "x", enabled: false }],
+    [{ capability_id: "x", enabled: true, disabled_reason: "disabled" }],
+    [{ capability_id: "x", enabled: true, extra: true }],
+    [{ capability_id: "x", enabled: true }, { capability_id: "x", enabled: true }],
+  ].map(capabilities => ({ capabilities })))("rejects invalid v2 capability metadata %j", ({ capabilities }) => {
+    const begin = chunks[0];
+    expect(() => applyDeliveryChunk(null, { ...begin, schema_version: "delivery-stream.v2",
+      payload: { ...begin.payload, capabilities } } as DeliveryChunkEvent, view.request_id)).toThrow();
+  });
+  it("retains explicit presentation capabilities and rejects a changed final presentation", () => {
+    const capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
+    let draft: DeliveryDraft | null = null;
+    for (const event of chunks) draft = applyDeliveryChunk(draft, { ...event, schema_version: "delivery-stream.v2",
+      payload: event.payload.operation === "begin" ? { ...event.payload, capabilities } : event.payload }, view.request_id);
+    expect(draft!.manifest.capabilities).toEqual(capabilities);
+    expect(() => requireDeliveryFinal(draft!, { ...view, capabilities })).not.toThrow();
+    expect(() => requireDeliveryFinal(draft!, { ...view, capabilities: [] })).toThrow();
+  });
   it("reconstructs every original value, citation, binding and exact Decimal without a fake ViewModel", () => {
     let draft: DeliveryDraft | null = null;
     const parser = started(view.request_id);

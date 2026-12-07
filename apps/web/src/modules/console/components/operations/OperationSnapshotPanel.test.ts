@@ -10,8 +10,8 @@ const source = readFileSync(
 describe("OperationSnapshotPanel", () => {
   it("renders only the typed payload-free snapshot projection", () => {
     expect(source).toContain("OperationSnapshotDto");
-    expect(source).toContain("OperationStageRail");
-    expect(source).toContain(':stages="snapshot.stages"');
+    expect(source).toContain("运行快照");
+    expect(source).toContain("snapshot.stages");
     expect(source).toContain('aria-live="polite"');
     expect(source).not.toContain("QueryLogRecord");
     expect(source).not.toContain("getTraceQueries");

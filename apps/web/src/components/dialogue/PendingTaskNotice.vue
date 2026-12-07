@@ -2,15 +2,10 @@
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import type { PendingTaskSummaryV1 } from "@shared/pending-task";
 import { formatDateTime24 } from "@/utils/dateTime";
+import { goalLabels } from "./dialogueActivity";
 
 defineProps<{ task: PendingTaskSummaryV1 | null; error: string; busy: boolean; ready: boolean; disabled: boolean }>();
 const emit = defineEmits<{ resume: []; refresh: []; focus: [] }>();
-const goalLabels: Record<string, string> = {
-  "business.order.lookup": "订单记录查询", "business.descriptive_analysis": "业务分析",
-  "business.comparison": "业务比较", "knowledge.question_answer": "知识问答",
-  "knowledge.document_catalog": "查找资料", "knowledge.document_full_text": "读取文档",
-  "delivery.report_request": "生成报告",
-};
 const slotLabels: Record<string, string> = {
   business_identifier: "业务编号", order_identifier: "订单号", entity: "查询对象",
   subject_identity: "主体名称", document_identity: "文档名称", time_scope: "时间范围",
@@ -19,9 +14,9 @@ const slotLabels: Record<string, string> = {
 </script>
 
 <template>
-  <section v-if="task || error" class="pending-task-notice" role="status" aria-live="polite" :aria-busy="busy">
+  <section v-if="task || error" class="pending-task-notice" :class="{ 'pending-task-notice--inline': error && !task }" role="status" aria-live="polite" :aria-busy="busy">
     <div>
-      <strong>{{ task ? '有一个问题可以继续' : '任务状态' }}</strong>
+      <strong v-if="task">有一个问题可以继续</strong>
       <span v-for="goal in task?.goals ?? []" :key="goal.ordinal" class="task-label">
         第 {{ goal.ordinal }} 项 · {{ goalLabels[goal.goal_type] ?? '当前任务' }}
         <span v-if="goal.missing_requirements.length">（{{ [...new Set(goal.missing_requirements.map(slot => slotLabels[slot] ?? '补充说明'))].join('、') }}）</span>
@@ -39,12 +34,14 @@ const slotLabels: Record<string, string> = {
 </template>
 
 <style scoped>
-.pending-task-notice { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 12px auto; padding: 14px 18px; width: min(calc(100% - 40px), var(--chat-reading-width, 980px)); box-sizing: border-box; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface); color: var(--c-text); font-size: var(--text-body); }
+.pending-task-notice { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 12px auto; padding: 14px 18px; width: min(calc(100% - 40px), var(--chat-reading-width, 980px)); box-sizing: border-box; border: var(--border-width) solid var(--c-border); border-radius: 10px; background: var(--c-surface); color: var(--c-text); font-size: var(--text-body); }
 .task-label { margin-left: 16px; color: var(--c-text-sub); }
 .pending-task-notice p { margin: 6px 0; line-height: 1.6; }
 .pending-task-notice small { color: var(--c-text-muted); }
 .pending-task-actions { flex-shrink: 0; }
-button { padding: 8px 12px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface-2); color: var(--c-text); font: inherit; cursor: pointer; }
+.pending-task-notice--inline { width: min(calc(100% - 2 * var(--workspace-pad-x)), var(--chat-content-width)); margin: 6px auto 0; padding: 2px 0; border: 0; color: var(--c-text-sub); font-size: var(--text-label); }
+.pending-task-notice--inline p { margin: 0; }
+button { padding: 8px 12px; border: var(--border-width) solid var(--c-border); border-radius: 7px; background: var(--c-surface-2); color: var(--c-text); font: inherit; cursor: pointer; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 </style>

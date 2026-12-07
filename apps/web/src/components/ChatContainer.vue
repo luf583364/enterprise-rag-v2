@@ -8,7 +8,6 @@ import { useAuthStore } from "@/stores/auth";
 import type { ChatMessage } from "@/stores/chat";
 import type { ChatAttachmentItem } from "@/types/chatAttachments";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
-import type { RouteClarification } from "@/types/events";
 
 const props = withDefaults(
   defineProps<{
@@ -16,22 +15,16 @@ const props = withDefaults(
     sessionId?: string;
     attachments?: ChatAttachmentItem[];
     showConversationNavigator?: boolean;
-    subjectChoice?: (NonNullable<RouteClarification["subject_choice"]> & {
-      messageId: string; pendingId: string; expiresAt: string;
-    }) | null;
     submitting?: boolean;
-    pendingClarification?: { messageId: string; expiresAt: string } | null;
-    canFocusComposer?: boolean;
     relatedConcepts?: Record<string, { label: string; prompt: string }[]>;
     reportMode?: boolean;
     readingPaused?: boolean;
+    focusMessageId?: string;
   }>(),
   {
     sessionId: "",
     attachments: () => [],
     showConversationNavigator: false,
-    pendingClarification: null,
-    canFocusComposer: false,
   },
 );
 
@@ -41,12 +34,12 @@ const emit = defineEmits<{
   openProcessing: [message: ChatMessage];
   businessPrompt: [message: string];
   reanalyzeAttachment: [message: ChatMessage];
-  subjectChoice: [payload: { pendingId: string; optionId: string }];
-  focusComposer: [];
 }>();
 
 const scrollRef = ref<HTMLElement | null>(null);
 const auth = useAuthStore();
+const auditScope = computed(() => auth.hasCapability("system.audit.read")
+  ? `${auth.identityRevision}/${auth.accessContext?.authorization_revision}` : undefined);
 const activeAssistantId = ref<string | null>(null);
 watch(
   () => [props.submitting, props.messages[props.messages.length - 1]?.id, props.messages[props.messages.length - 1]?.status] as const,
@@ -123,6 +116,9 @@ function updateScrollState(): void {
   if (!el) return;
   const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
   const movedDown = el.scrollTop > lastScrollTop;
+  // Touch and scrollbar movement may not produce wheel/key events. Even a
+  // small upward movement means the reader, not the stream, owns this position.
+  if (el.scrollTop < lastScrollTop) readerPaused.value = true;
   lastScrollTop = el.scrollTop;
   const selection = window.getSelection();
   const selecting = Boolean(selection?.toString() && selection.anchorNode && el.contains(selection.anchorNode));
@@ -198,7 +194,7 @@ watch(
     props.messages
       .map((message) => {
         const citationLength = Array.isArray(message.citations) ? message.citations.length : 0;
-        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table?.rows.length ?? 0}:${message.answerView?.content_hash ?? ''}:${message.deliveryDraft?.sequence ?? 0}:${message.executionProgress?.sequence ?? 0}`;
+        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table?.rows.length ?? 0}:${message.answerView?.content_hash ?? ''}:${message.deliveryDraft?.sequence ?? 0}:${message.verifiedSections?.length ?? 0}:${message.executionProgress?.sequence ?? 0}`;
       })
       .join("|"),
   async () => {
@@ -208,6 +204,10 @@ watch(
 
 async function scrollToBottomIfNeeded(force = false): Promise<void> {
   await nextTick();
+  if (props.focusMessageId && focusedNotification === `${props.sessionId}:${props.focusMessageId}` && readerPaused.value) {
+    updateScrollState();
+    return;
+  }
   if (!force && !shouldStickToBottom.value) {
     updateScrollState();
     return;
@@ -215,6 +215,19 @@ async function scrollToBottomIfNeeded(force = false): Promise<void> {
   // Streaming updates must not restart a smooth-scroll animation on every character.
   scrollToBottom("auto");
 }
+
+let focusedNotification = "";
+watch(() => [props.sessionId, props.focusMessageId, props.messages.map(m => m.persistedMessageId || m.id).join(",")], async () => {
+  if (!props.focusMessageId) { focusedNotification = ""; return; }
+  const target = `${props.sessionId}:${props.focusMessageId}`;
+  if (focusedNotification === target) return;
+  const message = props.messages.find(m => m.id === props.focusMessageId || m.persistedMessageId === props.focusMessageId);
+  if (!message) return;
+  await nextTick();
+  if (`${props.sessionId}:${props.focusMessageId}` !== target) return;
+  focusedNotification = target;
+  navigateToMessage(message.id);
+}, { immediate: true, flush: "post" });
 
 function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   readerPaused.value = false;
@@ -257,21 +270,18 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
           :session-id="sessionId"
           :attachments="attachments"
           :user="auth.user"
+          :audit-scope="auditScope"
           :related-concepts="relatedConcepts?.[message.id]"
           :active="message.id === activeAssistantId"
           :report-mode="reportMode"
           @text-revealed="scrollToBottomIfNeeded()"
-          :subject-choice="subjectChoice?.messageId === message.id ? subjectChoice : null"
+          @reading-interaction="pauseFollowing()"
           :submitting="submitting"
-              :clarification="pendingClarification?.messageId === message.id ? pendingClarification : null"
-              :can-focus-composer="canFocusComposer"
           @open-citation-source="emit('openCitationSource', $event)"
           @preview-citation-source="emit('previewCitationSource', $event)"
           @open-processing="emit('openProcessing', $event)"
           @business-prompt="emit('businessPrompt', $event)"
           @reanalyze-attachment="emit('reanalyzeAttachment', $event)"
-          @subject-choice="emit('subjectChoice', $event)"
-              @focus-composer="emit('focusComposer')"
         />
       </div>
     </div>
@@ -343,8 +353,8 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 }
 
 .chat-container { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
-.conversation-toolbar { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; min-height: 64px; padding: 12px var(--workspace-pad-x); border-bottom: 1px solid var(--c-border); }
-.directory-toggle { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 36px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--c-text-sub); padding: 5px 12px; font-size: var(--text-caption); cursor: pointer; }
+.conversation-toolbar { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; min-height: 52px; padding: 8px max(var(--workspace-pad-x), calc((100% - var(--chat-content-width)) / 2)); border-bottom: var(--border-width) solid var(--c-border); }
+.directory-toggle { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 36px; border: var(--border-width) solid var(--c-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--c-text-sub); padding: 5px 12px; font-size: var(--text-caption); cursor: pointer; }
 .directory-toggle:hover, .directory-toggle[aria-expanded="true"] { color: var(--c-brand-link); background: var(--c-brand-soft); border-color: transparent; }
 .directory-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--c-brand) 9%, var(--c-surface-soft)); color: var(--c-brand-deep); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .directory-toggle[aria-expanded="true"] .directory-chevron { transform: rotate(180deg); }
@@ -352,8 +362,8 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .conversation-navigator {
   position: absolute;
   z-index: 9;
-  top: 59px;
-  right: 24px;
+  top: 50px;
+  right: max(var(--workspace-pad-x), calc((100% - var(--chat-content-width)) / 2));
   display: flex;
   flex-direction: column;
   width: min(304px, calc(100% - 48px));
@@ -367,7 +377,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   background: var(--c-surface-soft);
   box-shadow: 0 12px 36px rgb(36 38 33 / 12%);
 }
-.conversation-navigator__header { display: flex; flex: none; align-items: center; justify-content: space-between; min-height: 68px; margin: 0 20px; border-bottom: 1px solid var(--c-border); }
+.conversation-navigator__header { display: flex; flex: none; align-items: center; justify-content: space-between; min-height: 68px; margin: 0 20px; border-bottom: var(--border-width) solid var(--c-border); }
 .conversation-navigator__header > div { display: flex; align-items: baseline; gap: 10px; }
 .conversation-navigator__header strong { color: var(--c-text); font-size: var(--text-body); font-weight: var(--weight-semibold); }
 .conversation-navigator__header span { color: var(--c-text-sub); font-size: var(--text-caption); }
@@ -387,9 +397,9 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .conversation-navigator__children button { width: 100%; min-height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--c-text-sub); padding: 6px 10px; text-align: left; cursor: pointer; }
 .conversation-navigator__children button:hover, .conversation-navigator__children .is-active { background: var(--c-brand-soft); color: var(--c-brand-deep); }
 .continuation-label { display: block; font-size: var(--text-caption); color: var(--c-text-muted); }
-.conversation-navigator__footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0 20px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.conversation-navigator__footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0 20px; border-top: var(--border-width) solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .directory-keyboard-hint { display: inline-flex; align-items: center; gap: 6px; }
-.directory-keyboard-hint kbd { border: 1px solid var(--c-border); border-radius: 4px; padding: 0 4px; font: inherit; line-height: 17px; }
+.directory-keyboard-hint kbd { border: var(--border-width) solid var(--c-border); border-radius: 4px; padding: 0 4px; font: inherit; line-height: 17px; }
 button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
 @container (max-width: 600px) {
   .conversation-toolbar { flex-wrap: wrap; }

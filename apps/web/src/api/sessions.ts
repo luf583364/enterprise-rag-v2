@@ -93,6 +93,9 @@ export const sessionsApi = {
       req,
       apiKey,
     ),
+  generateTitle: (sessionId: string, firstMessage: string, expectedTitle: string, apiKey?: string) =>
+    send<SessionDTO>(`/api/sessions/${encodeURIComponent(sessionId)}/generated-title?expected_title=${encodeURIComponent(expectedTitle)}`,
+      "POST", { first_message: firstMessage }, apiKey),
   remove: (sessionId: string, apiKey?: string) =>
     send<void>(`/api/sessions/${sessionId}`, "DELETE", undefined, apiKey),
   listMessages: (sessionId: string, apiKey?: string) =>

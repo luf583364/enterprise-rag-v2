@@ -588,7 +588,7 @@ function navigateTab(event: KeyboardEvent, tab: DetailTab): void {
     <div v-if="canManageRoles" class="role-workspace">
       <aside class="role-list panel" aria-label="角色目录" :aria-busy="loading">
         <h2>角色目录 <span v-if="!loading && !error" class="count">{{ roles.length }}</span></h2>
-        <label class="role-search"><Search :size="17" aria-hidden="true" /><input v-model="roleSearch" type="search" aria-label="搜索角色" placeholder="搜索角色名称或标识"></label>
+        <label class="role-search field-shell"><Search :size="17" aria-hidden="true" /><input v-model="roleSearch" type="search" aria-label="搜索角色" placeholder="搜索角色名称或标识"></label>
         <p v-if="loading" class="empty" role="status">正在加载角色目录…</p>
         <nav v-else aria-label="选择角色">
           <button
@@ -733,14 +733,13 @@ function navigateTab(event: KeyboardEvent, tab: DetailTab): void {
 .role-page :deep(.page-header) { margin-bottom: 4px; }
 .role-workspace { display: grid; grid-template-columns: 256px minmax(0, 1fr); align-items: stretch; gap: 20px; height: clamp(560px, calc(100dvh - 240px), 900px); }
 .role-workspace > .panel { height: 100%; min-height: 0; transition: none; }
-.panel { min-width: 0; border: 1px solid var(--console-border); border-radius: 10px; background: var(--console-card-bg); }
+.panel { min-width: 0; border: var(--border-width) solid var(--console-border); border-radius: 10px; background: var(--console-card-bg); }
 .role-list { display: grid; grid-template-rows: auto auto minmax(0, 1fr); align-content: start; gap: 12px; padding: 16px 12px 12px; overflow: hidden; }
 .role-list h2 { display: flex; align-items: center; gap: 10px; margin: 0 4px; font-size: var(--text-section); }
 .count { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; padding: 1px 8px; border-radius: 12px; background: var(--console-neutral-soft); color: var(--console-text-primary); font-size: var(--text-label); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
-.role-search { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--console-control-height); padding: 0 10px; border: 1px solid var(--console-border); border-radius: 8px; color: var(--console-text-secondary); }
+.role-search { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--console-control-height); padding: 0 10px; color: var(--console-text-secondary); }
 .role-search svg { flex: none; }
-.role-search input { width: 100%; min-width: 0; padding: 8px 0; border: 0; outline: none; background: transparent; color: var(--console-text-primary); font: inherit; font-size: var(--text-label); }
-.role-search:focus-within { outline: var(--focus-outline); outline-offset: 2px; }
+.role-search input { width: 100%; min-width: 0; }
 .role-list nav { display: grid; align-content: start; gap: 4px; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
 .role-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 64px; padding: 10px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
 .role-row:hover { background: var(--console-neutral-soft); }
@@ -768,7 +767,7 @@ function navigateTab(event: KeyboardEvent, tab: DetailTab): void {
 .role-description { margin: 0; color: var(--console-text-secondary); font-size: var(--text-body); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .role-description.is-collapsed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .text-button { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--console-primary-ink); font: inherit; font-size: var(--text-label); cursor: pointer; }
-.role-tabs-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 0 24px; border-block: 1px solid var(--console-border); }
+.role-tabs-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 0 24px; border-block: var(--border-width) solid var(--console-border); }
 .tabs { display: flex; gap: 20px; }
 .tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 10px 2px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--console-text-secondary); font: inherit; font-weight: var(--weight-semibold); cursor: pointer; }
 .tabs button.active { border-bottom-color: var(--console-primary); color: var(--console-text-primary); }
@@ -780,10 +779,10 @@ function navigateTab(event: KeyboardEvent, tab: DetailTab): void {
 .capability-panel header p, .members-panel header p { margin: 0; color: var(--console-text-muted); font-size: var(--text-label); }
 .role-readonly { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--console-text-secondary); font-size: var(--text-label); }
 .save-capabilities { justify-self: end; }
-.member-table-scroll { min-width: 0; overflow-x: auto; border: 1px solid var(--console-border); border-radius: 8px; }
+.member-table-scroll { min-width: 0; overflow-x: auto; border: var(--border-width) solid var(--console-border); border-radius: 8px; }
 .member-table { width: 100%; min-width: 850px; table-layout: fixed; border-collapse: collapse; font-size: var(--text-body); }
 .member-person-column { width: 22%; }.member-account-column, .member-status-column { width: 12%; }.member-validity-column { width: 23%; }.member-reason-column { width: 21%; }.member-action-column { width: 10%; }
-.member-table th, .member-table td { padding: 10px 14px; border-bottom: 1px solid var(--console-border); vertical-align: middle; text-align: left; }
+.member-table th, .member-table td { padding: 10px 14px; border-bottom: var(--border-width) solid var(--console-border); vertical-align: middle; text-align: left; }
 .member-table th { height: 40px; background: var(--console-neutral-soft); color: var(--console-text-primary); font-weight: var(--weight-semibold); white-space: nowrap; }
 .member-table td { height: 56px; padding-block: 8px; color: var(--console-text-secondary); }
 .member-table tr:last-child td { border-bottom: 0; }
@@ -817,8 +816,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .modal-backdrop { position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(25,27,24,.4); }
 .modal { display: grid; gap: 14px; width: min(720px,100%); max-height: calc(100vh - 44px); overflow: auto; padding: 22px; border-radius: 14px; background: var(--c-surface); box-shadow: 0 28px 80px rgba(23,24,22,.24); }
 .modal.compact { width: min(520px,100%); }.modal header { display: flex; justify-content: space-between; gap: 12px; }.modal header h2 { margin: 3px 0 0; }.modal header > button { width: 30px; height: 30px; border: 0; border-radius: 7px; }
-.modal label { display: grid; gap: 6px; color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-semibold); }.modal input, .modal textarea { border: 1px solid var(--console-border); border-radius: 8px; padding: 9px 10px; }.modal footer { display: flex; justify-content: flex-end; gap: 8px; }
+.modal label { display: grid; gap: 6px; color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-semibold); }.modal footer { display: flex; justify-content: flex-end; gap: 8px; }
 .date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .preview-allow, .preview-deny { padding: 10px; border-radius: 8px; }.preview-allow { background: var(--console-success-soft); color: var(--console-success); }.preview-deny { background: var(--console-danger-soft); color: var(--console-danger); }.preview-modal ul { margin: 0; padding-left: 20px; color: var(--console-danger); }
-.preview-modal dl { display: grid; grid-template-columns: 130px minmax(0,1fr); gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--console-border); border-radius: 8px; }.preview-modal dt { color: var(--console-text-muted); }.preview-modal dd { margin: 0; overflow-wrap: anywhere; }
+.preview-modal dl { display: grid; grid-template-columns: 130px minmax(0,1fr); gap: 10px; margin: 0; padding: 14px; border: var(--border-width) solid var(--console-border); border-radius: 8px; }.preview-modal dt { color: var(--console-text-muted); }.preview-modal dd { margin: 0; overflow-wrap: anywhere; }
 </style>

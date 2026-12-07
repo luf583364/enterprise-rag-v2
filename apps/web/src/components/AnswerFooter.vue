@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { BookOpen, Check, Copy, ThumbsDown, ThumbsUp } from "@lucide/vue";
 import CitationBadges from "./CitationBadges.vue";
@@ -14,6 +13,7 @@ import { formatMessageTimestamp } from "@/utils/dateTime";
 import { sessionsApi, SessionsApiError } from "@/api/sessions";
 import type { MessageFeedback, FeedbackReason, FeedbackValue } from "@shared/message-feedback";
 import AppSelect from "./ui/AppSelect.vue";
+import { feedbackReasons } from "@/utils/feedbackReasons";
 
 const props = defineProps<{
   message: ChatMessage;
@@ -30,8 +30,14 @@ const emit = defineEmits<{
   reanalyze: [];
 }>();
 const ready = computed(() => props.message.status !== "streaming");
-const citations = computed(() => !ready.value ? [] : props.message.answerView
-  ? footerCitations(props.message.answerView) : props.message.deliveryDraft?.manifest.citations ?? props.message.citations);
+const citations = computed(() => {
+  if (!ready.value) return [];
+  const primary = props.message.answerView ? footerCitations(props.message.answerView)
+    : props.message.deliveryDraft?.manifest.citations ?? props.message.citations;
+  if (!props.message.shipmentFollowup) return primary;
+  const known = new Set(primary.map(item => item.citation_id));
+  return [...primary, ...props.message.citations.filter(item => !known.has(item.citation_id))];
+});
 const sourceProps = computed(() => props.message.answerView ? citationPresentation(props.message.answerView) : {});
 const sourceCount = computed(() => groupCitationSources(citations.value).length);
 const concepts = computed(() => ready.value ? props.relatedConcepts ?? [] : []);
@@ -59,9 +65,7 @@ const feedbackReason = ref<FeedbackReason | "">("");
 const feedbackCorrection = ref("");
 const feedbackError = ref("");
 const reasonOptions = [
-  { value: "", label: "选择原因（可选）" }, { value: "incorrect", label: "回答不准确" },
-  { value: "incomplete", label: "回答不完整" }, { value: "outdated", label: "信息过时" },
-  { value: "citation", label: "引用有问题" }, { value: "other", label: "其他" },
+  { value: "", label: "选择原因（可选）" }, ...Object.entries(feedbackReasons).map(([value, label]) => ({ value, label })),
 ];
 let feedbackLoad = 0;
 function applyFeedback(value: MessageFeedback | null): void {
@@ -70,7 +74,7 @@ function applyFeedback(value: MessageFeedback | null): void {
   feedbackReason.value = value?.reason ?? "";
   feedbackCorrection.value = value?.correction ?? "";
 }
-watch(() => [props.sessionId, props.message.id, props.message.requestId, props.message.status], () => {
+watch(() => [props.sessionId, props.message.id, props.message.persistedMessageId, props.message.requestId, props.message.status], () => {
   void loadFeedback();
 }, { immediate: true });
 async function loadFeedback(): Promise<void> {
@@ -97,7 +101,6 @@ async function loadFeedback(): Promise<void> {
   } catch {
     if (version !== feedbackLoad) return;
     feedbackMode.value = "unavailable";
-    feedbackError.value = "反馈暂不可用，可重试加载。";
   }
 }
 const notice = ref("");
@@ -123,7 +126,16 @@ async function copy(): Promise<void> {
   copyTimer = setTimeout(() => { copyState.value = "idle"; }, 1800);
 }
 async function mark(value: "like" | "dislike"): Promise<void> {
-  if (feedbackBusy.value || feedbackMode.value === "loading" || feedbackMode.value === "unavailable") return;
+  if (feedbackBusy.value || feedbackMode.value === "loading") return;
+  if (feedbackMode.value === "unavailable") {
+    const version = feedbackLoad + 1;
+    await loadFeedback();
+    if (version !== feedbackLoad) return;
+    if (feedbackMode.value === "unavailable") {
+      feedbackError.value = "反馈服务暂不可用，本次评价未提交。";
+      return;
+    }
+  }
   if (feedbackMode.value === "saved") {
     await submitFeedback(feedback.value === value ? "withdrawn" : value);
     return;
@@ -186,7 +198,7 @@ function selectAction(id: string): void {
       <button
         type="button" class="answer-footer__action" :aria-label="feedbackMode === 'local' ? '赞同（仅本页，不提交后台）' : '赞同回答'"
         :title="feedbackMode === 'local' ? '仅本页标记，再次点击撤销' : '赞同回答，再次点击撤销'" :aria-pressed="feedback === 'like'"
-        :disabled="feedbackBusy || feedbackMode === 'loading' || feedbackMode === 'unavailable'"
+        :disabled="feedbackBusy || feedbackMode === 'loading'"
         :class="{ 'is-selected': feedback === 'like' }" @click="mark('like')"
       >
         <ThumbsUp :size="15" aria-hidden="true" />
@@ -194,7 +206,7 @@ function selectAction(id: string): void {
       <button
         type="button" class="answer-footer__action" :aria-label="feedbackMode === 'local' ? '反对（仅本页，不提交后台）' : '反馈回答问题'"
         :title="feedbackMode === 'local' ? '仅本页标记，再次点击撤销' : '反馈问题，再次点击撤销'" :aria-pressed="feedback === 'dislike'"
-        :disabled="feedbackBusy || feedbackMode === 'loading' || feedbackMode === 'unavailable'"
+        :disabled="feedbackBusy || feedbackMode === 'loading'"
         :class="{ 'is-selected': feedback === 'dislike' }" @click="mark('dislike')"
       >
         <ThumbsDown :size="15" aria-hidden="true" />
@@ -211,7 +223,7 @@ function selectAction(id: string): void {
         <button type="submit" class="btn" :disabled="feedbackBusy">保存说明</button>
       </form>
     </details>
-    <p v-if="feedbackError" role="alert">{{ feedbackError }} <ConsoleRefreshButton v-if="feedbackMode === 'unavailable'" label="重试加载" @refresh="loadFeedback" /></p>
+    <p v-if="feedbackError" role="alert">{{ feedbackError }}</p>
     <p class="sr-only" role="status" aria-live="polite">{{ notice }}</p>
   </footer>
 </template>
@@ -220,7 +232,7 @@ function selectAction(id: string): void {
 .feedback-details { max-width: 520px; color: var(--c-text-sub); font-size: var(--text-caption); }
 .feedback-details summary { cursor: pointer; }
 .feedback-details form { display: grid; gap: 8px; margin-top: 8px; }
-.feedback-details textarea { width: 100%; resize: vertical; padding: 10px; color: var(--c-text); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 8px; }
+.feedback-details textarea { width: 100%; resize: vertical; }
 .answer-footer { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; min-width: 0; margin-top: 15px; }
 .answer-footer__left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .answer-footer__source-label { color: var(--c-text-sub); font-size: var(--text-caption); }
@@ -230,7 +242,7 @@ function selectAction(id: string): void {
 .answer-footer__left :deep(.related-concepts .source-capsule) { background: var(--c-info-soft); color: color-mix(in srgb, var(--c-info) 80%, var(--c-text)); }
 .answer-footer__left :deep(.source-capsule-anchor:has(.capsule-toggle.is-expanded)) { order: -1; }
 .answer-footer__left :deep(.related-concepts > span:first-child) { white-space: nowrap; }
-.answer-footer__right { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.answer-footer__right { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; transition: opacity var(--motion-fast) ease; }
 .answer-footer__timestamp { margin-left: auto; color: var(--c-text-sub); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .answer-footer__action, .answer-footer__right :deep(.action-menu__trigger) { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--c-text-sub); cursor: pointer; }
 .answer-footer__action:hover:not(:disabled), .answer-footer__action.is-selected, .answer-footer__right :deep(.action-menu__trigger:hover) { color: var(--c-brand-link); }

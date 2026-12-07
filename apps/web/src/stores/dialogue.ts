@@ -1,15 +1,17 @@
+import type { ReasoningEffort } from "@shared/modelAccess";
 import { defineStore } from "pinia";
 import { applyDeliveryChunk } from "@/utils/deliveryStream";
+import { appendVerifiedSection } from "@/utils/verifiedSections";
 import { computed, ref, shallowRef, watch } from "vue";
 import { runBusinessTurn } from "@/api/business";
-import type { OfficeSkillSelectionV1, InstructionSkillSelectionV1 } from "@shared/chat";
+import { AGENT_SCOPE_CHANGED } from "@/api/chat";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, NetworkAvailabilityV1 } from "@shared/networkPolicy";
 import { useAuthStore } from "@/stores/auth";
 import { useSessionsStore } from "@/stores/sessions";
-import type { ChatMessage, TraceState } from "@/stores/chat";
-import type { ChatEvent, CitationItem } from "@/types/events";
+import { revokedChatDelivery, type ChatMessage, type TraceState } from "@/stores/chat";
+import type { ChatEvent, WireCitation } from "@/types/events";
 import type {
   MessageDTO,
   MessageStructuredResultDTO,
@@ -17,11 +19,14 @@ import type {
 } from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
+  agentFilesFromStructuredResult,
+  executionProgressFromStructuredResult,
   attachmentRefsFromStructuredResult,
   structuredResultFromMessage,
+  supervisorProjectionsFromStructuredResult,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
-import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
+import { chatMessageStatus, completedChatHistory, restoredChatTransportError } from "@/utils/chatHistory";
 import { activeClarificationResume, isRetryableClarificationFailure, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
 import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
@@ -44,6 +49,7 @@ type DialogueRun = {
   answerStarted: boolean;
   clientMessageWritesAllowed: boolean;
   reportRequested?: boolean;
+  agentRunId?: string;
 };
 
 export type QueuedDialogueMessage = {
@@ -58,11 +64,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const auth = useAuthStore();
   const sessions = useSessionsStore();
   const sessionId = ref(DEFAULT_DIALOGUE_SESSION_ID);
+  const reasoningEffort = ref<ReasoningEffort | null>(null);
   const networkAvailability = ref<NetworkAvailabilityV1 | null>(null);
   const networkState = ref<"unknown" | "loading" | "ready" | "off" | "error">("unknown");
   const networkError = ref("");
   const networkChanging = ref(false);
+  const defaultModelSyncSession = ref<string | null>(null);
   const networkBinding = computed(() => sessions.sessions.find(item => item.id === sessionId.value)?.networkBinding ?? null);
+  watch(() => [sessionId.value, auth.identityRevision, networkBinding.value?.answer_model_entry_id, networkBinding.value?.answer_method], () => { reasoningEffort.value = null; });
   const networkBlocked = computed(() => networkChanging.value ||
     ["loading", "error"].includes(networkState.value) ||
     (networkState.value === "ready" && (!networkBinding.value ||
@@ -127,6 +136,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const unreadSessionIds = ref<string[]>([]);
   const trace = computed(() => traceForSession(sessionId.value));
   const inputLocked = computed(() => Boolean(activeRuns.value[sessionId.value] || recoveringPendingTasks.value[sessionId.value]));
+  watch([inputLocked, sessionId], ([locked, target]) => {
+    if (locked || defaultModelSyncSession.value !== target) return;
+    defaultModelSyncSession.value = null;
+    void syncDefaultAnswerModel();
+  });
   const messages = computed(() => currentMessages());
   const historyLoadError = computed(() => historyLoadErrorsBySession.value[sessionId.value] ?? null);
   const submissionError = computed(() => submissionErrorsBySession.value[sessionId.value] ?? null);
@@ -145,6 +159,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     networkState.value = "unknown";
     networkError.value = "";
     networkChanging.value = false;
+    defaultModelSyncSession.value = null;
     availabilityRequest += 1;
     preparedAvailabilityKey = null;
     availabilityLoading = null;
@@ -169,6 +184,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     markSessionRead(targetSessionId);
     void hydrateMessages(targetSessionId).then(async () => {
       await loadPendingTask(targetSessionId);
+      await restoreAgentTask(targetSessionId);
       void restoreReportTask(targetSessionId);
     });
     return true;
@@ -231,6 +247,25 @@ export const useDialogueStore = defineStore("dialogue", () => {
     const method = networkBinding.value?.answer_method;
     if (!method || networkBinding.value?.answer_model_entry_id === modelEntryId) return false;
     return applyAnswerMethod(method, false, modelEntryId);
+  }
+
+  async function syncDefaultAnswerModel(): Promise<boolean> {
+    if (!networkBinding.value) return true;
+    if (inputLocked.value) {
+      defaultModelSyncSession.value = sessionId.value;
+      return true;
+    }
+    const identity = auth.identityRevision, target = sessionId.value;
+    await loadNetworkAvailability();
+    if (identity !== auth.identityRevision || target !== sessionId.value) return false;
+    const binding = networkBinding.value;
+    if (!binding || networkState.value !== "ready") return false;
+    const model = networkAvailability.value?.methods.find(item =>
+      item.answer_method === binding.answer_method && item.available,
+    )?.answer_model_options?.find(item => item.is_default);
+    if (!model) return false;
+    if (binding.answer_model_entry_id === model.model_entry_id) return true;
+    return changeAnswerModel(model.model_entry_id);
   }
 
   async function createConversation(method: AnswerMethod): Promise<boolean> {
@@ -411,7 +446,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     message: {
       role: "user" | "assistant";
       content: string;
-      citations?: CitationItem[];
+      citations?: WireCitation[];
       structuredResult?: MessageStructuredResultDTO | null;
       requestId?: string;
     },
@@ -437,12 +472,10 @@ export const useDialogueStore = defineStore("dialogue", () => {
     attachmentRefs: string[] = [],
     requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2,
     attachmentAnalysisRefresh = false,
-    skillSelection?: OfficeSkillSelectionV1,
-    instructionSkillSelection?: InstructionSkillSelectionV1,
   ): Promise<boolean> {
     if (queuedMessages.value.length && !activeClarificationResume(pendingClarificationsBySession.value, sessionId.value)) return false;
     return sendMessageForSession(sessionId.value, content, attachmentRefs,
-      requestedAnalysisOutputRef, attachmentAnalysisRefresh, undefined, undefined, skillSelection, instructionSkillSelection);
+      requestedAnalysisOutputRef, attachmentAnalysisRefresh);
   }
 
   async function sendMessageForSession(
@@ -453,8 +486,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
     attachmentAnalysisRefresh = false,
     queued?: QueuedDialogueMessage,
     selectedOptionId?: string,
-    skillSelection?: OfficeSkillSelectionV1,
-    instructionSkillSelection?: InstructionSkillSelectionV1,
   ): Promise<boolean> {
     const message = content.trim();
     if (!message || activeRuns.value[targetSessionId] || recoveringPendingTasks.value[targetSessionId] ||
@@ -568,13 +599,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
         clarificationResume: submittedClarification && selectedOptionId
           ? { ...submittedClarification, selected_option_id: selectedOptionId } : submittedClarification,
         requestedAnalysisOutputRef,
-        skillSelection,
-        instructionSkillSelection,
         networkBinding: boundNetwork,
+        reasoningEffort: reasoningEffort.value,
       },
       {
         apiKey: auth.normalizedApiKey,
         signal: controller.signal,
+        onRun: (runId) => { if (isCurrent()) run.agentRunId = runId; },
         onStatus: (status) => { if (isCurrent()) updatePendingStatus(status, run); },
         onAnswerDelta: (content) => { if (isCurrent()) receiveAnswerDelta(content, run); },
         onChatEvent: (event) => { if (isCurrent()) applyChatEvent(event, run); },
@@ -622,7 +653,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
         delete pendingClarificationsBySession.value[targetSessionId];
       }
       finalizeTrace(result, run);
-      if (result.diagnostics.error_code === "stream_incomplete" && result.diagnostics.request_id) {
+      if (run.reportRequested && result.diagnostics.error_code === "stream_incomplete" && result.diagnostics.request_id) {
         const recovered = await recoverCompletedReport(result.diagnostics.request_id, auth.normalizedApiKey, controller.signal);
         if (!isCurrent()) return false;
         if (recovered) {
@@ -653,7 +684,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
       const owned = isCurrent();
       releaseRejectedSubmission(run);
       if (owned) {
-        void loadPendingTask(targetSessionId);
+        // Live credentials already continue the task; recovery does not support legacy pending states.
+        if (!activeClarificationResume(pendingClarificationsBySession.value, targetSessionId)) void loadPendingTask(targetSessionId);
         if (run.reportRequested && !continueQueue) {
           setTimeout(() => { if (revision === auth.identityRevision) void restoreReportTask(targetSessionId); }, 0);
         }
@@ -820,6 +852,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
     if (!run) return;
     const requestId = activeAssistant(run)?.requestId;
     const revision = auth.identityRevision;
+    if (cancelReport && run.agentRunId) {
+      void fetch(`/api/chat/agent-runs/${encodeURIComponent(run.agentRunId)}/cancel`, { method: "POST" })
+        .then(response => { if (!response.ok) throw new Error("cancel_unconfirmed"); })
+        .catch(() => { if (revision === auth.identityRevision && activeAssistant(run)) activeAssistant(run)!.content += "\n后台取消尚未确认，请刷新查看任务状态。"; });
+    }
     if (cancelReport && requestId && run.reportRequested) {
       void cancelReportInteraction(requestId, { headers: auth.normalizedApiKey ? { "X-API-Key": auth.normalizedApiKey } : undefined }).catch(() => {
         if (revision === auth.identityRevision && activeAssistant(run)) activeAssistant(run)!.content += "\n任务取消尚未确认，可在报告中心检查状态。";
@@ -839,6 +876,67 @@ export const useDialogueStore = defineStore("dialogue", () => {
         assistant.business.citations = assistant.citations;
       }
       sealAssistant("error", run);
+    }
+  }
+
+  async function restoreAgentTask(target: string): Promise<void> {
+    if (!auth.isAuthenticated || activeRuns.value[target] || !sessions.isPersistedSession(target)) return;
+    const revision = auth.identityRevision;
+    let restoring = false;
+    try {
+      const response = await fetch(`/api/chat/agent-runs?session_id=${encodeURIComponent(target)}`);
+      if (!response.ok) return;
+      const tasks: {run_id:string; request_id:string|null; status:string; created_at:number}[] = await response.json();
+      if (revision !== auth.identityRevision || activeRuns.value[target]) return;
+      const task = tasks.at(-1);
+      if (!task || !["accepted", "running", "recovering", "completed"].includes(task.status)) return;
+      const current = messagesBySession.value[target];
+      let assistant = current.find(m => m.role === "assistant" && m.requestId === task.request_id);
+      if (assistant?.status === "complete" && task.status === "completed") return;
+      restoring = true;
+      const provisional = !assistant;
+      if (!assistant) {
+        assistant = {id:newMessageId("assistant"),role:"assistant",content:"",citations:[],
+          createdAt:new Date(task.created_at * 1000).toISOString(),status:"streaming"};
+        current.push(assistant);
+      }
+      assistant.content = "";
+      assistant.status = "streaming";
+      assistant.executionProgress = undefined;
+      tracesBySession.value[target] = emptyTrace(target);
+      const run: DialogueRun = {sessionId:target,controller:new AbortController(),phase:"streaming",
+        assistantId:assistant.id,answerStarted:false,clientMessageWritesAllowed:false,agentRunId:task.run_id};
+      activeRuns.value = {...activeRuns.value,[target]:run};
+      const currentRun = () => revision === auth.identityRevision && activeRuns.value[target] === run && !run.controller.signal.aborted;
+      const discardDuplicate = (requestId: string): boolean => {
+        if (!provisional || task.status !== "completed" || !requestId) return false;
+        const messages = messagesBySession.value[target] ?? [];
+        if (!messages.some(message => message.id !== run.assistantId && message.role === "assistant"
+          && message.requestId === requestId && message.status === "complete")) return false;
+        messagesBySession.value[target] = messages.filter(message => message.id !== run.assistantId);
+        restoring = false;
+        return true;
+      };
+      let duplicate = false;
+      try {
+        const result = await runBusinessTurn({message:"",sessionId:target,history:[]}, {
+          observeRunId:task.run_id,signal:run.controller.signal,
+          onAnswerDelta: content => { if (currentRun() && !duplicate) receiveAnswerDelta(content, run); },
+          onChatEvent: event => {
+            if (!currentRun() || duplicate) return;
+            if (event.type === "start" && discardDuplicate(event.request_id)) duplicate = true;
+            else applyChatEvent(event, run);
+          },
+        });
+        if (!currentRun() || duplicate || discardDuplicate(result.diagnostics.request_id)) return;
+        finalizeTrace(result,run);
+        patchAssistant({content:result.text,requestId:result.diagnostics.request_id,business:result,citations:result.citations??[]},run);
+        sealAssistant(result.status === "failed" || result.status === "permission_denied" ? "error" : "complete",run);
+      } catch (error) {
+        if (currentRun()) applyClientError(error, run);
+      } finally {releaseRejectedSubmission(run);}
+    } catch {
+      if (restoring && revision === auth.identityRevision) submissionErrorsBySession.value[target] = "任务状态暂时无法恢复，请刷新重试。";
     }
   }
 
@@ -995,6 +1093,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     const runTrace = activeTrace(run);
     if (assistant) {
       assistant.status = status;
+      assistant.verifiedSections = undefined;
       assistant.activity = undefined;
       assistant.traceSnapshot = cloneTrace(runTrace);
       if (!assistant.content && status === "complete" && !assistant.officeSkillRun) {
@@ -1041,7 +1140,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
     const assistant = activeAssistant(run);
     activeTrace(run).error = error instanceof Error ? error.message : String(error);
     if (assistant) {
-      assistant.content = error instanceof Error ? error.message : "请求失败，请稍后重试。";
       assistant.business = failedPayload(assistant.content);
     }
     sealAssistant("error", run);
@@ -1082,6 +1180,12 @@ export const useDialogueStore = defineStore("dialogue", () => {
   function applyChatEvent(event: ChatEvent, run: DialogueRun): void {
     const runTrace = activeTrace(run);
     switch (event.type) {
+      case "agent_files":
+        if (event.session_id !== run.sessionId || event.run_id !== run.agentRunId) {
+          throw new Error("Agent download run binding mismatch");
+        }
+        patchAssistant({ agentFiles: event }, run);
+        break;
       case "office_skill_run":
         if (event.session_id === run.sessionId && event.request_id === activeAssistant(run)?.requestId) {
           patchAssistant({ officeSkillRun: event, activity: undefined }, run);
@@ -1115,6 +1219,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
         runTrace.retrieval = event;
         break;
       case "answer_delta":
+        if (runTrace.route?.reason === "mixed_shipment_result") patchAssistant({ shipmentFollowup: event.content }, run);
         if (isRetrievalProgressDelta(event.content)) {
           patchAssistant({ activity: "retrieving" }, run);
         }
@@ -1126,11 +1231,17 @@ export const useDialogueStore = defineStore("dialogue", () => {
       case "report_summary":
         if (event.type === "report_summary" && event.view_model.request_id !== activeAssistant(run)?.requestId) break;
         if (event.type === "report_summary") run.reportRequested = true;
-        patchAssistant({ answerView: event.view_model, activity: undefined }, run);
+        patchAssistant({ answerView: event.view_model, verifiedSections: undefined, activity: undefined }, run);
         if (event.type === "answer_view" && ["failed", "refused"].includes(event.view_model.status)) {
           sealAssistant("error", run);
         }
         break;
+      case "verified_section": {
+        const assistant = activeAssistant(run);
+        if (run.phase !== "streaming" || assistant?.status !== "streaming" || event.request_id !== assistant.requestId) break;
+        patchAssistant({ verifiedSections: appendVerifiedSection(assistant.verifiedSections ?? [], event, assistant.requestId), activity: undefined }, run);
+        break;
+      }
       case "delivery_chunk": {
         const assistant = activeAssistant(run);
         if (run.phase !== "streaming" || assistant?.status !== "streaming" || event.request_id !== assistant.requestId) break;
@@ -1148,21 +1259,33 @@ export const useDialogueStore = defineStore("dialogue", () => {
             (previous && (previous.status !== "running" ||
               next.sequence <= previous.sequence || next.plan_revision < previous.plan_revision ||
               (previous.agent_run_id !== null && previous.agent_run_id !== next.agent_run_id)))) break;
-        patchAssistant({ executionProgress: next }, run);
+        patchAssistant({
+          executionProgress: next,
+          supervisorPlan: next.supervisor_plan ?? undefined,
+          supervisorState: next.supervisor_state ?? undefined,
+        }, run);
         break;
       }
       case "citations":
         patchAssistant({ citations: event.items }, run);
         break;
       case "warning":
+        if (["MIXED_TASK_ORDER_REQUIRED", "MIXED_TASK_SHIPMENT_UNDELIVERED"].includes(event.code)) {
+          patchAssistant({ shipmentFollowup: event.message }, run);
+        }
         runTrace.warnings.push(event);
         break;
       case "error":
+        if (event.code === AGENT_SCOPE_CHANGED) {
+          patchAssistant(revokedChatDelivery(event.message), run);
+          Object.assign(runTrace, emptyTrace(run.sessionId), { requestId: runTrace.requestId });
+        } else if (!activeAssistant(run)?.content.trim()) patchAssistant({ content: event.message }, run);
+        patchAssistant({ errorCode: event.code }, run);
         runTrace.error = `${event.code}: ${event.message}`;
-        if (!activeAssistant(run)?.content.trim()) patchAssistant({ content: event.message }, run);
         sealAssistant("error", run);
         break;
       case "done":
+        if (event.message_id) patchAssistant({ persistedMessageId: event.message_id }, run);
         runTrace.requestId = event.request_id;
         runTrace.latencyMs = event.latency_ms;
         break;
@@ -1222,6 +1345,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     selectSession,
     retryHistoryLoad,
     clearSubmissionError,
+    reasoningEffort,
     sendMessage,
     networkAvailability,
     networkBinding,
@@ -1233,6 +1357,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     prepareNetworkAvailability,
     changeAnswerMethod,
     changeAnswerModel,
+    syncDefaultAnswerModel,
+    defaultModelSyncSession,
     createConversation,
     abortStream,
     deleteSessionData,
@@ -1304,6 +1430,7 @@ function emptyCompletionText(trace: TraceState): string {
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
+  const supervisor = supervisorProjectionsFromStructuredResult(dto.structured_result);
   const officeRun = dto.structured_result?.office_skill_run;
   return {
     id: dto.message_id,
@@ -1313,8 +1440,15 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
     status: chatMessageStatus(dto.delivery_status, answerView?.status),
+    errorCode: dto.delivery_status === "failed" ? dto.error_code ?? undefined : undefined,
+    transportError: restoredChatTransportError(dto.delivery_status, dto.error_code),
     citations: dto.citations ?? [],
     answerView,
+    shipmentFollowup: dto.structured_result?.version === "message-structured-result.v2" ? dto.structured_result.shipment_followup : null,
+    executionProgress: executionProgressFromStructuredResult(dto.structured_result, dto.request_id),
+    supervisorPlan: supervisor.supervisorPlan,
+    supervisorState: supervisor.supervisorState,
+    agentFiles: dto.role === "assistant" ? agentFilesFromStructuredResult(dto.structured_result, dto.session_id) : undefined,
     officeSkillRun: dto.role === "assistant" && officeRun?.type === "office_skill_run" &&
       officeRun.contract_version === "office-skill-run.v1" && officeRun.session_id === dto.session_id &&
       officeRun.request_id === dto.request_id && typeof officeRun.run_id === "string" ? officeRun : undefined,

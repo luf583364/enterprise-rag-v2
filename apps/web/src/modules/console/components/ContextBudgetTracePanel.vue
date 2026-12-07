@@ -110,7 +110,7 @@ const rows = computed(() => [
   gap: 12px;
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
 }
 
 .heading {
@@ -158,7 +158,7 @@ p {
   gap: 3px;
   padding: 8px 10px;
   background: var(--c-surface-2);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 8px;
 }
 
@@ -188,7 +188,7 @@ th,
 td {
   padding: 7px 6px;
   text-align: right;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 
 th:first-child {

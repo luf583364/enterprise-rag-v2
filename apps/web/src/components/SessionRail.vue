@@ -310,7 +310,7 @@ onBeforeUnmount(() => {
       :disabled="actionsLocked" :title="createLabel" :aria-label="createLabel" @click="emit('create')">
       <Plus :size="16" aria-hidden="true" /><span v-if="!collapsed">{{ createLabel }}</span>
     </button>
-    <div v-show="!collapsed" class="rail-search">
+    <div v-show="!collapsed" class="rail-search field-shell">
       <Search :size="16" aria-hidden="true" />
       <input v-model="search" type="search" aria-label="搜索已加载的对话" placeholder="搜索已加载的对话" />
     </div>
@@ -432,7 +432,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   width: 100%;
   overflow: hidden;
-  border-right: 1px solid var(--c-border);
+  border-right: var(--border-width) solid var(--c-border);
   background: var(--c-surface);
   padding: 20px 14px 12px;
 }
@@ -463,16 +463,16 @@ onBeforeUnmount(() => {
 .rail-create:disabled { opacity: .5; cursor: not-allowed; }
 .rail-create.rail-icon-button { width: 30px; height: 30px; min-height: 30px; padding: 0; }
 .rail-create span { white-space: nowrap; }
-.rail-search { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 10px; border: 1px solid var(--c-border); border-radius: 8px; color: var(--c-text-sub); background: var(--c-surface-soft); }
+.rail-search { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 10px; color: var(--c-text-sub); }
 .rail-search svg { flex: none; }
-.rail-search input { min-width: 0; width: 100%; border: 0; background: transparent; color: var(--c-text); font: inherit; font-size: var(--text-caption); outline: none; padding-block: 8px; }
-.rail-search:focus-within, .rail-create:focus-visible, .rail-filters button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+.rail-search input { min-width: 0; width: 100%; }
+.rail-create:focus-visible, .rail-filters button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
 .rail-filters { display: flex; gap: 4px; }
 .rail-filters button { min-height: 32px; padding: 5px 9px; border: 0; border-radius: 6px; color: var(--c-text-sub); background: transparent; font: inherit; font-size: var(--text-caption); }
 .rail-filters button[aria-pressed="true"] { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .rail-empty, .rail-footer { margin: 0; color: var(--c-text-sub); font-size: var(--text-caption); line-height: 1.7; }
 .rail-empty { padding: 16px 8px; }
-.rail-footer { border-top: 1px solid var(--c-border); padding-top: 12px; }
+.rail-footer { border-top: var(--border-width) solid var(--c-border); padding-top: 12px; }
 
 .rail-head-copy {
   min-width: 0;
@@ -565,6 +565,7 @@ onBeforeUnmount(() => {
   overflow-x: hidden;
   overflow-y: auto;
   display: grid;
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 8px;
 }
@@ -572,8 +573,8 @@ onBeforeUnmount(() => {
 .session-group-title { margin: 14px 8px 2px; color: var(--c-text-muted); font-size: var(--text-caption); font-weight: 500; }
 .session-group-title:first-child { margin-top: 2px; }
 .is-grouped .session-list { gap: 4px; }
-.is-grouped .session-item { min-height: 66px; border-radius: 8px; }
-.is-grouped .session-main { display: grid; gap: 6px; min-height: 64px; padding: 10px 30px 10px 10px; }
+.is-grouped .session-item { min-height: 50px; border-radius: 8px; }
+.is-grouped .session-main { display: grid; gap: 2px; min-height: 48px; padding: 6px 30px 6px 10px; }
 .is-grouped .session-title-row { flex: 1; min-width: 0; }
 .is-grouped .session-title { font-size: var(--text-label); }
 .is-grouped .session-main small { flex: none; font-size: 11px; color: var(--c-text-muted); }

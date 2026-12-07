@@ -96,7 +96,7 @@ async function loadPage(): Promise<void> {
   padding: 28px;
   color: var(--console-text-secondary);
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
 }
 
@@ -107,14 +107,14 @@ async function loadPage(): Promise<void> {
 .panel {
   padding: 17px 18px;
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   box-shadow: var(--console-card-shadow-soft);
 }
 
 .table-wrap {
   overflow: auto;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 11px;
 }
 
@@ -129,7 +129,7 @@ th,
 td {
   padding: 11px 12px;
   text-align: left;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
   vertical-align: top;
 }
 
@@ -163,7 +163,7 @@ tbody tr:hover {
   padding: 2px 7px;
   color: var(--console-text-secondary);
   background: var(--c-surface-2);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 6px;
   font-size: var(--text-caption);
 }
@@ -173,7 +173,7 @@ tbody tr:hover {
   padding: 0 15px;
   color: var(--console-text-secondary);
   background: var(--c-surface);
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 9px;
   font-size: var(--text-label);
 }

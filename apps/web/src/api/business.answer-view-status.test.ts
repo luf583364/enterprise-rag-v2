@@ -40,6 +40,32 @@ function serveView(status: ViewStatus | null, rows: Rows = "records", denied = f
   )));
 }
 
+it.each([
+  ["doc", "completed", true, "success"],
+  ["db", "completed", true, "success"],
+  ["db", "completed", false, "no_data"],
+  ["db", "failed", false, "failed"],
+] as const)("classifies composite %s / %s / rows=%s as %s", async (route, status, rows, expected) => {
+  const events = [
+    { type: "start", request_id: "r", session_id: "s1", timestamp: "2026-11-07T00:00:00Z" },
+    { type: "route", route, reason: "multi_goal_delivery_v1", flags: {} },
+    { type: "answer_delta", content: "合成订单查询结果" },
+    { type: "citations", items: rows ? [{ citation_id: "db:1", source_type: "db_row", source_span: "row:1" }] : [] },
+    { type: "task_progress", progress: { schema_version: "execution-task-progress.v2", request_id: "r", agent_run_id: null, sequence: 1,
+      plan_revision: 0, phase: "delivery", status, nodes: [] } },
+    { type: "done", request_id: "r", latency_ms: 12 },
+  ];
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(events.map((event) =>
+    `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(""),
+    { headers: { "content-type": "text/event-stream" } },
+  )));
+  try {
+    expect((await runBusinessTurn(order())).status).toBe(expected);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 describe("formal record AnswerView status", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 

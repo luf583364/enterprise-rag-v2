@@ -156,7 +156,7 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   justify-content: space-between;
   gap: 16px;
   padding: 10px 12px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
   background: var(--c-surface-2);
 }
@@ -167,16 +167,11 @@ function toggle(key: CapabilityKey, checked: boolean): void {
 .catalog-tools input {
   width: min(320px, 42vw);
   height: 34px;
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  padding: 0 10px;
-  background: var(--c-surface);
-  color: var(--console-text-primary);
 }
 .catalog-tools button {
   min-width: 76px;
   height: 34px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 8px;
   background: var(--c-surface);
   color: var(--console-text-secondary);
@@ -184,11 +179,11 @@ function toggle(key: CapabilityKey, checked: boolean): void {
   white-space: nowrap;
 }
 .catalog-tools button:disabled { color: var(--console-text-muted); cursor: default; }
-.catalog-tools input:focus-visible,.catalog-tools button:focus-visible,.group-toggle:focus-visible {
+.catalog-tools button:focus-visible,.group-toggle:focus-visible {
   outline: 2px solid var(--console-primary);
   outline-offset: 2px;
 }
-.catalog-group { overflow: hidden; border: 1px solid var(--console-border); border-radius: 10px; background: var(--c-surface); }
+.catalog-group { overflow: hidden; border: var(--border-width) solid var(--console-border); border-radius: 10px; background: var(--c-surface); }
 .group-toggle {
   display: flex;
   width: 100%;
@@ -210,10 +205,10 @@ function toggle(key: CapabilityKey, checked: boolean): void {
 .catalog-items {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
   background: var(--c-surface);
 }
-.catalog-item { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 10px; min-width: 0; padding: 10px 12px; border-right: 1px solid var(--console-border); border-bottom: 1px solid var(--console-border); background: var(--c-surface); }
+.catalog-item { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 10px; min-width: 0; padding: 10px 12px; border-right: var(--border-width) solid var(--console-border); border-bottom: var(--border-width) solid var(--console-border); background: var(--c-surface); }
 .catalog-item:hover { background: var(--c-surface-soft); }
 .catalog-item input { margin-top: 3px; accent-color: var(--console-primary); }
 .capability-copy { display: grid; gap: 3px; min-width: 0; }

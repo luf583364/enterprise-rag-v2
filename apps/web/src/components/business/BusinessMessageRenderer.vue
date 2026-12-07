@@ -8,7 +8,7 @@ import AnalyticsClarification from "@/components/business/AnalyticsClarification
 import BusinessStatusCard from "@/components/business/BusinessStatusCard.vue";
 import type { BusinessMessagePayload } from "@shared/business";
 
-const props = defineProps<{ payload: BusinessMessagePayload; reportMode?: boolean }>();
+const props = defineProps<{ payload: BusinessMessagePayload; reportMode?: boolean; reasonCodes?: string[] }>();
 const emit = defineEmits<{ prompt: [message: string] }>();
 
 const showStatusCard = computed(() =>
@@ -44,7 +44,8 @@ const showStatusCard = computed(() =>
       </div>
     </div>
 
-    <BusinessStatusCard v-if="showStatusCard" :status="payload.status" :message="payload.text" :reason-code="payload.diagnostics.error_code" />
+    <BusinessStatusCard v-if="showStatusCard" :status="payload.status" :message="payload.text"
+      :reason-codes="reasonCodes" :reason-code="payload.diagnostics.error_code" />
 
     <AnalyticsClarification
       v-else-if="payload.analytics?.clarifications?.length"

@@ -8,5 +8,5 @@ export function loginRedirectTarget(target: unknown): string {
   ) {
     return target;
   }
-  return "/dialogue?new=1";
+  return "/dialogue";
 }

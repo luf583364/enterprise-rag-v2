@@ -1,19 +1,20 @@
 import { computed, onScopeDispose, ref, watch } from "vue";
 import type { ChatMessage } from "@/stores/chat";
-import { createTypewriter } from "@/utils/typewriter";
+import { createTypewriter, type TypewriterOptions } from "@/utils/typewriter";
 
 /** Pace the visible text without delaying SSE state, persistence, or error handling. */
 export function useStreamingText(
   message: () => Pick<ChatMessage, "id" | "content" | "status">,
   enabled: () => boolean,
   revealInitial = false,
+  pace?: TypewriterOptions,
 ) {
   const initial = message().content;
   const animateInitial = revealInitial && enabled() && typeof window !== 'undefined'
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const text = ref(animateInitial ? '' : initial);
   let received = initial;
-  const writer = createTypewriter(chunk => { text.value += chunk; });
+  const writer = createTypewriter(chunk => { text.value += chunk; }, pace);
   // A network burst can finish before Vue mounts the streamed summary.
   if (animateInitial) writer.push(initial);
 

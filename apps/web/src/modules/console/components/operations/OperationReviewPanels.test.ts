@@ -91,7 +91,7 @@ describe("operation review panels", () => {
   it("renders answer checks and citation-safe evidence", async () => {
     const html = await render(AnswerQualityReviewPanel);
 
-    expect(html).toContain("答案质量复核");
+    expect(html).toContain("证据与核验");
     expect(html).toContain("引用完整性");
     expect(html).toContain("销量月报.pdf");
     expect(html).toContain("citation-1");

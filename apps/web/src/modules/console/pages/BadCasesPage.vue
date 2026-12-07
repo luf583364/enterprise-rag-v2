@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import type { BadCaseRecord, BadCaseStatus, JsonValue } from "@/types/observability";
 
 import {
@@ -18,6 +18,8 @@ import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import { formatDateTime24 } from "@/utils/dateTime";
 
 const records = ref<BadCaseRecord[]>([]);
+const props = defineProps<{ linkedId?: string }>();
+watch(() => props.linkedId, () => void loadPage());
 const pageState = ref<PageState>("loading");
 const errorMessage = ref("");
 const selectedCaseId = ref<string | null>(null);
@@ -226,6 +228,16 @@ async function loadPage(): Promise<void> {
   try {
     records.value = await getBadCases();
     selectedCaseId.value = visibleRecords.value[0]?.case_id ?? records.value[0]?.case_id ?? null;
+    if (props.linkedId) {
+      const index = records.value.findIndex(record => record.case_id === props.linkedId);
+      if (index < 0) throw new Error("关联案例已不可用。");
+      activeTab.value = "queue";
+      statusFilter.value = "all";
+      categoryFilter.value = "all";
+      await nextTick();
+      queuePage.value = Math.floor(index / CASE_PAGE_SIZE) + 1;
+      selectedCaseId.value = props.linkedId;
+    }
     pageState.value = "ready";
   } catch (error) {
     pageState.value =
@@ -996,7 +1008,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--console-p
   padding: 28px;
   color: var(--console-text-secondary);
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
 }
 
@@ -1014,7 +1026,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--console-p
 .case-hero article,
 .panel {
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   box-shadow: var(--console-card-shadow-soft);
 }
@@ -1035,7 +1047,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--console-p
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(var(--c-brand-rgb), 0.08), transparent 48%);
+  background: var(--c-surface-soft);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
@@ -1160,24 +1172,29 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--console-p
   margin: 0;
 }
 
-select,
-input,
-textarea {
+select {
   width: 100%;
   color: var(--console-text-primary);
   background: var(--c-surface);
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 9px;
 }
 
-select,
-input {
+input,
+textarea {
+  width: 100%;
+}
+
+select {
   height: 36px;
   padding: 0 10px;
 }
 
+input {
+  height: 36px;
+}
+
 textarea {
-  padding: 10px;
   resize: vertical;
 }
 
@@ -1204,7 +1221,7 @@ label {
   gap: 10px;
   margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
 }
 
 .list-pagination span {
@@ -1222,7 +1239,7 @@ label {
   padding: 13px;
   text-align: left;
   background: var(--c-surface);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 11px;
   transition:
     transform 0.2s ease,
@@ -1283,7 +1300,7 @@ label {
   grid-template-columns: 1fr;
   gap: 18px;
   padding-bottom: 18px;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 
 .case-head h2 {
@@ -1317,7 +1334,7 @@ label {
   gap: 3px;
   padding: 8px 10px;
   background: var(--c-surface-2);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
 }
 
@@ -1354,7 +1371,7 @@ dd {
   margin-top: 16px;
   padding: 14px;
   background: var(--c-brand-soft);
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 12px;
 }
 
@@ -1399,7 +1416,7 @@ dd {
   padding: 0 12px;
   color: var(--console-text-secondary);
   background: var(--c-surface);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 8px;
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
@@ -1434,7 +1451,7 @@ dd {
 .ghost {
   color: var(--console-text-secondary);
   background: var(--c-surface);
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
 }
 
 .ghost.compact {
@@ -1464,7 +1481,7 @@ dd {
   overflow: auto;
   padding: 20px;
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   box-shadow: 0 24px 60px rgba(31, 31, 26, 0.22);
 }
@@ -1506,7 +1523,7 @@ dd {
 .diagnosis-card {
   margin-bottom: 14px;
   background: var(--c-brand-soft);
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
 }
 
 .diagnosis-card span {
@@ -1533,7 +1550,7 @@ dd {
   grid-template-columns: 112px minmax(0, 1fr);
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 
 .backend-gap {

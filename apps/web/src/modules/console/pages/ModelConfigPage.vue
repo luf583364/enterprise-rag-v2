@@ -16,6 +16,7 @@ import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vu
 import AppSelect from "@/components/ui/AppSelect.vue";
 import { connectionDisplayName, modelDisplayName } from "@/utils/modelDisplayName";
 import { useAuthStore } from "@/stores/auth";
+import { useDialogueStore } from "@/stores/dialogue";
 import { IdentityApiError } from "@/api/identity";
 import { modelAccessApi, type ModelDestination } from "@/api/modelAccess";
 import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
@@ -37,6 +38,7 @@ import type {
 } from "@shared/modelAccess";
 
 const auth = useAuthStore();
+const dialogue = useDialogueStore();
 const canRead = computed(() => auth.hasCapability("model_access.read"));
 const canManage = computed(() => canRead.value && auth.hasCapability("model_access.manage"));
 const canPublish = computed(() => canManage.value && auth.hasCapability("model_access.publish"));
@@ -385,6 +387,7 @@ function connectionWrite(connection: ConnectionDraftV1): ConnectionWriteV1 {
         display_name: model.display_name,
         model_kind: model.model_kind,
         capabilities: { ...model.capabilities },
+        reasoning_effort: model.reasoning_effort ?? null,
         metadata_provenance: {
           source: model.metadata_provenance.source,
           source_ref: model.metadata_provenance.source_ref,
@@ -508,23 +511,31 @@ async function saveConnection(connection: ConnectionWriteV1, testedModels: (stri
     if (activation) await publishDraft(isCurrent, tested);
   });
 }
-async function saveBindings() {
+async function saveBindings(successMessage = "用途分配已保存为草稿，尚未发布。") {
   const current = lifetime;
   await perform(async () => {
     const saved = await modelAccessApi.save(writeDraft());
     if (current !== lifetime) return;
     acceptDraft(saved);
-    message.value = "用途分配已保存为草稿，尚未发布。";
+    message.value = successMessage;
   });
 }
 function bindingFor(purpose: ModelPurposeId, mode: ModelNetworkMode) {
   return bindings.value.find((item) => item.purpose_id === purpose && item.network_mode === mode);
 }
 function setDefaultModel(mode: ModelNetworkMode, selected: string | number) {
-  if (!canManage.value || busy.value) return;
+  if (!canManage.value || busy.value) return false;
   const id = String(selected);
-  if (id && !modelOptions("chat", mode).some((option) => option.value === id)) return;
+  if (id && !modelOptions("chat", mode).some((option) => option.value === id)) return false;
   applyDefaultModel(mode, id);
+  return true;
+}
+async function saveDefaultModel(mode: ModelNetworkMode, selected: string | number) {
+  if (loading.value || !draft.value || !state.value) return;
+  const id = String(selected);
+  if (id === (bindingFor("answer", mode)?.model_entry_id ?? "")) return;
+  if (!setDefaultModel(mode, id)) return;
+  await saveBindings("默认对话模型已保存，刷新后会保留；发布后新会话生效。");
 }
 function applyDefaultModel(mode: ModelNetworkMode, id: string) {
   const previous = bindingFor("answer", mode)?.model_entry_id;
@@ -720,6 +731,7 @@ async function publishDraft(isCurrent: () => boolean, tested = new Set<string>()
       if (!isCurrent()) return;
       if (result.status !== "passed") throw new Error(searchFailure(result.error_code));
     }
+    const previousRelease = active.value;
     const result = await modelAccessApi.publish(
       draft.value!.revision,
       state.value!.activation_revision,
@@ -731,9 +743,23 @@ async function publishDraft(isCurrent: () => boolean, tested = new Set<string>()
     reason.value = "";
     await load();
     if (isCurrent()) message.value = "新配置已发布；网络服务开放后，新会话将使用该版本。";
+    if (isCurrent()) await syncConversationDefault(previousRelease, result.release, isCurrent);
+}
+async function syncConversationDefault(previous: ModelAccessReleaseV1 | undefined, release: ModelAccessReleaseV1, isCurrent: () => boolean) {
+  if (!dialogue.networkBinding) return;
+  const mode = dialogue.networkBinding.answer_method === "intranet" ? "intranet" : "connected";
+  const defaultOf = (value: ModelAccessReleaseV1 | undefined) => value?.purpose_bindings.find(binding => binding.purpose_id === "answer" && binding.network_mode === mode)?.model_entry_id;
+  if (defaultOf(previous) === defaultOf(release)) return;
+  const synced = await dialogue.syncDefaultAnswerModel();
+  if (isCurrent()) message.value += synced
+    ? dialogue.defaultModelSyncSession
+      ? " 当前回答完成后，会话将同步默认模型及图标。"
+      : " 当前会话已同步默认模型，名称和图标已更新。"
+    : " 当前会话暂未切换（可能正在生成或服务不可用），请在聊天页重新选择默认模型。";
 }
 async function rollback(release: ModelAccessReleaseV1) {
   await perform(async (isCurrent) => {
+    const previousRelease = active.value;
     const result = await modelAccessApi.rollback(
       release.release_id,
       state.value!.activation_revision,
@@ -745,6 +771,7 @@ async function rollback(release: ModelAccessReleaseV1) {
     reason.value = "";
     await load();
     if (isCurrent()) message.value = "已创建回退版本并启用。";
+    if (isCurrent()) await syncConversationDefault(previousRelease, result.release, isCurrent);
   });
 }
 async function toggleConnection(connection: ConnectionDraftV1) {
@@ -805,20 +832,22 @@ async function moreHistory() {
       </div>
       <section v-if="tab === 'services'" id="model-panel-services" class="tab-content" role="tabpanel" aria-labelledby="model-tab-services">
         <section class="purpose-panel">
-          <div><h2>默认对话模型</h2><p class="muted">新会话默认使用，专项任务可单独设置。</p></div>
+          <div><h2>默认对话模型</h2><p class="muted">选择后自动保存，发布后供新会话使用。专项任务可单独设置。</p></div>
           <div class="default-model-field">
             <AppSelect
               :model-value="bindingFor('answer', selectedMode)?.model_entry_id ?? ''"
               :options="modelOptions('chat', selectedMode)"
               :aria-label="`默认文字模型 ${modes.find(mode => mode.id === selectedMode)?.label}`"
-              :disabled="!canManage || busy || !draft.models.length"
-              @update:model-value="setDefaultModel(selectedMode, $event)"
+              :disabled="!canManage || busy || loading || !draft.models.length"
+              @update:model-value="saveDefaultModel(selectedMode, $event)"
             />
             <small>当前查看：{{ modes.find(mode => mode.id === selectedMode)?.label }}</small>
+            <small role="status">{{ busy ? '正在处理…' : pendingBindings ? '有未保存的修改，请重试保存。' : hasPublishChanges ? '草稿已保存，待发布生效。' : '当前配置已发布。' }}</small>
+            <button v-if="hasPublishChanges" :disabled="!canPublish || busy || loading" @click="publish">发布配置</button>
           </div>
         </section>
 
-        <div class="service-toolbar"><p class="muted">{{ configurationStatus }} · {{ modelConnections.length }} 个服务</p><label v-if="modelConnections.length > 3" class="provider-search"><SearchIcon :size="16" /><input v-model="providerSearch" aria-label="搜索模型服务" placeholder="搜索已配置服务"></label></div>
+        <div class="service-toolbar"><p class="muted">{{ configurationStatus }} · {{ modelConnections.length }} 个服务</p><label v-if="modelConnections.length > 3" class="provider-search field-shell"><SearchIcon :size="16" /><input v-model="providerSearch" aria-label="搜索模型服务" placeholder="搜索已配置服务"></label></div>
         <p v-if="activeCapabilityNotice" class="muted" role="status">{{ activeCapabilityNotice }}</p>
         <p v-if="environmentError" class="error" role="alert">{{ environmentError }}请重新加载。</p>
         <p v-if="environmentNotice" class="muted" role="status">{{ environmentNotice }}</p>
@@ -870,7 +899,7 @@ async function moreHistory() {
             <button :disabled="!bindingFor(purpose.id, selectedMode) || busy" :aria-label="`${purpose.label}调用参数`" @click="openBudget(purpose.id)">调用参数</button>
           </div>
         </div>
-        <div class="actions"><button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings">保存用途分配</button></div>
+        <div class="actions"><button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings()">保存用途分配</button></div>
       </section>
       <section v-if="tab === 'search'" id="model-panel-search" class="service-panel tab-content" role="tabpanel" aria-labelledby="model-tab-search">
         <header class="settings-heading"><div><h2>搜索服务</h2><p class="muted">独立连接和凭据，仅发送获准的搜索关键词。</p></div><button :disabled="!canManage || busy || !searchProviders.length" @click="openConnection(undefined, undefined, 'connection', undefined, true)"><Plus :size="16" />添加搜索服务</button></header>
@@ -920,7 +949,7 @@ async function moreHistory() {
             @input="pendingBindings = true"
           ></label>
         </div>
-        <button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings">
+        <button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings()">
           保存搜索配置
         </button>
       </section>
@@ -946,7 +975,7 @@ async function moreHistory() {
           ></label>
         </details>
         <div class="actions">
-          <button v-if="pendingBindings" :disabled="!canManage || busy" @click="saveBindings">
+          <button v-if="pendingBindings" :disabled="!canManage || busy" @click="saveBindings()">
             仅保存草稿
           </button><button
             class="primary"
@@ -1029,9 +1058,9 @@ async function moreHistory() {
 .model-page { width: 100%; min-width: 0; margin: 0 auto; display: grid; gap: var(--console-section-gap); color: var(--console-text-primary); }
 h1,h2,h3,p { margin: 0; } h1 { font-size: var(--text-title); font-weight: var(--weight-semibold); } h2 { font-size: var(--text-chat); } h3 { font-size: var(--text-body); } p { line-height: var(--leading-ui); }
 .muted,small { color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-regular); } small { overflow-wrap: anywhere; }
-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; border: 1px solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); padding: 8px 14px; color: inherit; font: inherit; font-size: var(--text-body); cursor: pointer; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; border: var(--border-width) solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); padding: 8px 14px; color: inherit; font: inherit; font-size: var(--text-body); cursor: pointer; }
 button:hover:not(:disabled) { background: var(--console-neutral-soft); } button:disabled { opacity: .48; cursor: not-allowed; }
-button:focus-visible,input:focus-visible,summary:focus-visible,[role="tabpanel"]:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
+button:focus-visible,summary:focus-visible,[role="tabpanel"]:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
 button.primary { background: var(--console-primary); color: var(--c-on-brand); border-color: var(--console-primary); } button.primary:hover:not(:disabled) { filter: brightness(.94); }
 .purpose-panel,.service-panel { min-width: 0; padding: 20px; border-radius: var(--console-card-radius); background: var(--console-card-bg); }
 .purpose-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; padding-block: 14px; }
@@ -1039,7 +1068,7 @@ button.primary { background: var(--console-primary); color: var(--c-on-brand); b
 .purpose-panel p { margin-top: 4px; } .default-model-field { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 100%; } .default-model-field :deep(.app-select) { width: 300px; max-width: 100%; } .default-model-field small { white-space: nowrap; }
 .model-page :deep(.app-select__trigger) { font-size: var(--text-body); font-weight: var(--weight-regular); line-height: var(--leading-ui); }
 .default-model-field :deep(.app-select__trigger) { box-shadow: none; } /* taste-skill-ignore: removes the inherited control shadow */
-.settings-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--console-border); }
+.settings-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 8px; border-bottom: var(--border-width) solid var(--console-border); }
 .settings-tabs button { min-height: 44px; border-color: transparent; background: transparent; font-size: var(--text-label); }
 .settings-tabs button[aria-selected="true"] { color: var(--console-primary-ink); background: var(--console-primary-soft); font-weight: var(--weight-semibold); }
 .settings-panel { min-width: 0; display: grid; gap: 14px; padding-top: 20px; }
@@ -1052,8 +1081,8 @@ button.primary { background: var(--console-primary); color: var(--c-on-brand); b
 .runtime-availability dt svg { flex: none; }
 .runtime-availability .available dt { color: var(--c-success); }
 .runtime-availability dd { margin: 0; color: var(--console-text-secondary); overflow-wrap: anywhere; }
-.provider-search { display: flex; align-items: center; gap: 8px; width: 220px; padding: 0 10px; border-radius: 7px; background: var(--console-neutral-soft); color: var(--console-text-secondary); }
-.provider-search input { width: 100%; min-width: 0; min-height: 34px; padding: 6px 0; border: 0; background: transparent; font-size: var(--text-label); }
+.provider-search { display: flex; align-items: center; gap: 8px; width: 220px; padding: 0 10px; color: var(--console-text-secondary); }
+.provider-search input { width: 100%; min-width: 0; min-height: 34px; }
 .connection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 4px 20px; }
 .connection-row { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 72px; padding: 10px; border-radius: 8px; box-sizing: border-box; }
 .connection-row { background: var(--console-neutral-soft); }
@@ -1061,9 +1090,9 @@ button.primary { background: var(--console-primary); color: var(--c-on-brand); b
 summary { cursor: pointer; font-size: var(--text-label); }
 .mode-switch { display: inline-flex; align-self: start; gap: 4px; padding: 3px; border-radius: 8px; background: var(--console-neutral-soft); }
 .mode-switch button { min-height: 40px; background: transparent; border-color: transparent; } .mode-switch button.selected { background: var(--console-card-bg); border-color: var(--console-border); }
-label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-height: 36px; box-sizing: border-box; border: 1px solid var(--console-border); border-radius: 6px; background: var(--console-card-bg); padding: 8px 10px; color: inherit; font: inherit; }
+label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-height: 36px; box-sizing: border-box; }
 .search-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.publish-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; margin-top: 20px; padding-block: 16px; border-top: 1px solid var(--console-border); }
+.publish-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; margin-top: 20px; padding-block: 16px; border-top: var(--border-width) solid var(--console-border); }
 .publish-panel > div:first-child { grid-column: 1; grid-row: 1; } .publish-panel h2 { margin-bottom: 5px; font-size: var(--text-body); font-weight: var(--weight-medium); } .publish-panel > details { grid-column: 1; grid-row: 2; color: var(--console-text-secondary); } .publish-panel > details label { margin-top: 10px; } .actions { display: flex; gap: 9px; } .publish-panel > .actions { grid-column: 2; grid-row: 1 / 3; }
 .empty { padding: 24px; color: var(--console-text-secondary); text-align: center; } .notice { border-radius: 8px; background: var(--console-neutral-soft); padding: 12px 16px; font-size: var(--text-label); } .error { border: 1px solid currentColor; border-radius: 8px; padding: 12px 16px; color: var(--c-danger); font-size: var(--text-label); }
 .release-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; } .release-row > div { min-width: 0; }
@@ -1079,11 +1108,11 @@ label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-heig
 }
 
 .tab-content { display: grid; gap: 16px; min-width: 0; }
-.admission-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 16px; border: 1px solid var(--console-border); border-radius: 10px; background: var(--console-card-bg); font-size: var(--text-label); }
+.admission-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 16px; border: var(--border-width) solid var(--console-border); border-radius: 10px; background: var(--console-card-bg); font-size: var(--text-label); }
 .admission-status { display: inline-flex; align-items: center; gap: 6px; }
 .passed { color: var(--c-success); }
 .admission-bar .text-button { margin-left: auto; }
-.settings-navigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--console-border); }
+.settings-navigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: var(--border-width) solid var(--console-border); }
 .settings-tabs { border: 0; padding: 0; }
 .settings-tabs button { border-radius: 6px 6px 0 0; font-size: var(--text-body); }
 .text-button { background: transparent; border-color: transparent; color: var(--console-primary-ink); }
@@ -1096,18 +1125,18 @@ label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-heig
 .model-table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: var(--text-body); }
 .name-col { width: 40%; } .kind-col { width: 16%; } .state-col { width: 30%; } .action-col { width: 14%; }
 .model-table th { color: var(--console-text-secondary); font-weight: var(--weight-medium); background: var(--console-neutral-soft); }
-.model-table th,.model-table td { padding: 12px; text-align: left; overflow-wrap: anywhere; border-bottom: 1px solid var(--console-border); }
+.model-table th,.model-table td { padding: 12px; text-align: left; overflow-wrap: anywhere; border-bottom: var(--border-width) solid var(--console-border); }
 .model-table td:last-child,.model-table th:last-child { text-align: right; }
 .model-table strong { font-weight: var(--weight-medium); }
 .model-table small { display: block; margin-top: 4px; }
 .model-state { font-size: var(--text-label); }
 .binding-list { min-width: 0; }
-.binding-row { display: grid; grid-template-columns: 150px minmax(0,1fr) 100px; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--console-border); }
+.binding-row { display: grid; grid-template-columns: 150px minmax(0,1fr) 100px; align-items: center; gap: 16px; padding: 14px 0; border-bottom: var(--border-width) solid var(--console-border); }
 .binding-row :deep(.app-select) { min-width: 0; }
-.search-connection { border-bottom: 1px solid var(--console-border); }
+.search-connection { border-bottom: var(--border-width) solid var(--console-border); }
 .runtime-availability dl { grid-template-columns: minmax(0,1fr); }
-.runtime-availability dl > div { grid-template-columns: 100px minmax(0,1fr); padding-block: 10px; border-bottom: 1px solid var(--console-border); }
-.publish-panel { margin-top: 0; padding: 16px 20px; border: 1px solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); }
+.runtime-availability dl > div { grid-template-columns: 100px minmax(0,1fr); padding-block: 10px; border-bottom: var(--border-width) solid var(--console-border); }
+.publish-panel { margin-top: 0; padding: 16px 20px; border: var(--border-width) solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 600px) {
   .service-panel { padding: 14px; }

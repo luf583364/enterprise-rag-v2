@@ -57,7 +57,7 @@ function containTab(event: KeyboardEvent) {
 .model-settings-panel { color: var(--c-text); font-family: var(--font-sans); font-size: var(--text-body); background: var(--c-surface); width: min(580px, calc(100vw - 48px)); }
 h2 { margin: 0; font-size: var(--text-chat); font-weight: var(--weight-semibold); }
 .panel-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px; }
-.panel-footer { flex: none; border-top: 1px solid var(--c-border); padding: 16px 20px; }
+.panel-footer { flex: none; border-top: var(--border-width) solid var(--c-border); padding: 16px 20px; }
 .compact { inset: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); }
 @media (max-width: 600px) { .model-settings-panel { top: 12px; right: 12px; bottom: 12px; width: calc(100vw - 24px); } .compact { inset: auto; top: 50%; left: 50%; max-height: calc(100dvh - 24px); } .panel-body, .panel-footer { padding: 16px; } }
 </style>

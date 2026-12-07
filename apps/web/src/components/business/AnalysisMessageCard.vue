@@ -738,7 +738,7 @@ function closeReportPreview(): void {
   display: grid;
   gap: 18px;
   width: 100%;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 18px;
   background: var(--panel-bg);
   box-shadow: var(--panel-shadow);
@@ -808,7 +808,7 @@ function closeReportPreview(): void {
 }
 
 .analysis-card__summary {
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 12px;
   background: rgba(var(--c-brand-rgb), 0.035);
   padding: 12px 14px;
@@ -859,7 +859,7 @@ function closeReportPreview(): void {
 .analysis-card__details {
   display: grid;
   gap: 10px;
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
   padding-top: 14px;
 }
 
@@ -885,7 +885,7 @@ function closeReportPreview(): void {
 
 .analysis-card__details-head button,
 .analysis-card__pager button {
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 8px;
   background: var(--c-surface);
   padding: 7px 11px;
@@ -933,7 +933,7 @@ function closeReportPreview(): void {
   align-items: flex-start;
   justify-content: space-between;
   gap: 18px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   padding-bottom: 14px;
 }
 
@@ -968,7 +968,7 @@ function closeReportPreview(): void {
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 9px;
   background: var(--c-surface);
   color: var(--c-text-sub);
@@ -1000,7 +1000,7 @@ function closeReportPreview(): void {
 }
 
 .analysis-detail-modal .analysis-card__pager {
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
   padding-top: 14px;
 }
 
@@ -1009,7 +1009,7 @@ function closeReportPreview(): void {
   gap: 10px;
   border: 1px solid rgba(var(--c-brand-rgb), 0.25);
   border-radius: 14px;
-  background: linear-gradient(135deg, rgba(var(--c-brand-rgb), 0.08), rgba(var(--c-brand-rgb), 0.02));
+  background: var(--c-surface-soft);
   padding: 15px 16px;
 }
 
@@ -1070,7 +1070,7 @@ function closeReportPreview(): void {
 }
 
 .analysis-card__meta {
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
   padding-top: 15px;
 }
 
@@ -1093,7 +1093,7 @@ function closeReportPreview(): void {
   align-items: center;
   gap: 7px;
   flex: none;
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 9px;
   background: var(--c-surface);
   color: var(--c-text);

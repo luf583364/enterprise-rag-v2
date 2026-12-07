@@ -8,10 +8,10 @@ function child(path: string): RouteRecordRaw | undefined {
 }
 
 describe("运行观测路由", () => {
-  it("注册精简后的三个常驻页面", () => {
+  it("注册运行与质量的常驻页面", () => {
     expect(
-      ["overview", "traces", "bad-cases"].map((path) => child(path)?.meta?.title),
-    ).toEqual(["运行总览", "请求诊断", "问题闭环"]);
+      ["overview", "traces", "answer-feedback", "bad-cases"].map((path) => child(path)?.meta?.title),
+    ).toEqual(["运行总览", "请求诊断", "回答反馈", "问题闭环"]);
   });
 
   it("把真实治理页面放入系统治理二级导航", () => {

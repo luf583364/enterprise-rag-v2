@@ -47,7 +47,7 @@ const mock = import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
   padding: 7px var(--console-page-padding);
   color: var(--console-warning);
   background: var(--console-warning-soft);
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
   font-size: var(--text-caption);
 }
 </style>

@@ -1,12 +1,7 @@
 import { effectScope, nextTick, onBeforeUnmount, reactive, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatAttachmentDraft, ChatAttachmentJobV1 } from "@/types/chatAttachments";
-import { getDialogueStarters, type DialogueStarter } from "@/utils/dialoguePersonalization";
-import { availableManagedSkills } from "@/api/managedSkills";
-import { fetchChatSkillShortcuts } from "@/api/chatSkillShortcuts";
 import { IdentityApiError } from "@/api/identity";
-import type { AvailableManagedSkill } from "@/types/managedSkills";
-import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
 
 const dependencies = vi.hoisted(() => ({
   auth: null as unknown,
@@ -28,23 +23,7 @@ vi.mock("vue-router", () => ({
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => dependencies.auth }));
 vi.mock("@/stores/sessions", () => ({ useSessionsStore: () => dependencies.sessions }));
 vi.mock("@/stores/dialogue", () => ({ useDialogueStore: () => dependencies.dialogue }));
-vi.mock("@/api/managedSkills", async original => ({
-  ...(await original<typeof import("@/api/managedSkills")>()),
-  availableManagedSkills: vi.fn(),
-}));
-vi.mock("@/api/chatSkillShortcuts", () => ({ fetchChatSkillShortcuts: vi.fn() }));
-vi.mock("@/api/chatAttachments", () => ({
-  cancelChatAttachmentJob: vi.fn(),
-  createChatAttachmentJob: vi.fn(),
-  deleteChatAttachment: vi.fn(),
-  fetchChatAttachment: vi.fn(),
-  getChatAttachmentCapability: vi.fn(),
-  getChatAttachmentJob: vi.fn(),
-  listChatAttachments: vi.fn(),
-  uploadChatAttachment: vi.fn(),
-  uploadChatAttachmentOriginal: vi.fn(),
-  processChatAttachmentOriginal: vi.fn(),
-}));
+vi.mock("@/api/chatAttachments");
 vi.mock("@/api/networkGrants", () => ({
   networkGrantsApi: {
     source: vi.fn(),
@@ -70,10 +49,6 @@ import {
 import { networkGrantsApi } from "@/api/networkGrants";
 
 interface SetupBindings {
-  loadSkills(): Promise<void>;
-  skills: Ref<ChatSkillShortcutV1[]>;
-  managedSkills: Ref<AvailableManagedSkill[]>;
-  skillsError: Ref<string>;
   workspaceRail: { collapsed: Ref<boolean> };
   draft: Ref<string>;
   composerAttachments: Ref<ChatAttachmentDraft[]>;
@@ -91,14 +66,13 @@ interface SetupBindings {
     initial: ChatAttachmentJobV1,
     controller: AbortController,
     isCurrent: () => boolean,
-  ): Promise<void>;
+  ): Promise<ChatAttachmentJobV1 | undefined>;
   reanalyzeAttachment(message: import("@/stores/chat").ChatMessage): Promise<void>;
   submitWithAttachments(payload: { message: string; attachmentRefs: string[] }): Promise<void>;
   changeAnswerMethod(method: "intranet" | "cloud" | "web_search"): Promise<void>;
   createNewSession(): Promise<void>;
   ensureDefaultAnswerMethod(): Promise<void>;
   selectedHistoricalAnalysisRef: Ref<unknown>;
-  applyWelcomeStarter(starter: DialogueStarter): void;
 }
 
 const scopes: ReturnType<typeof effectScope>[] = [];
@@ -189,22 +163,6 @@ describe("DialogueView delayed submission lifecycle", () => {
     expect(dependencies.emit).not.toHaveBeenCalled();
   });
 
-  it("keeps prompt shortcuts working while surfacing a disabled office catalog, and clears the error on retry", async () => {
-    const shortcut = { skillId: "knowledge.answer", displayName: "授权知识问答", safeDescription: "问答", prompt: "请问：", available: true, reasonCode: null };
-    vi.mocked(fetchChatSkillShortcuts).mockResolvedValue([shortcut]);
-    vi.mocked(availableManagedSkills)
-      .mockRejectedValueOnce(new IdentityApiError("disabled", 404, "managed_skills_disabled"))
-      .mockResolvedValueOnce([]);
-    const view = workspace();
-    await view.loadSkills();
-    expect(view.skills.value).toEqual([shortcut]);
-    expect(view.managedSkills.value).toEqual([]);
-    expect(view.skillsError.value).toContain("企业技能尚未开放");
-    await view.loadSkills();
-    expect(view.skillsError.value).toBe("");
-    expect(view.skills.value).toEqual([shortcut]);
-    expect(dependencies.sendMessage).not.toHaveBeenCalled();
-  });
 
   it.each([false, true])("collapses for a successful new conversation only (accepted=%s)", async accepted => {
     Object.assign(dependencies.dialogue as object, { networkState: "ready", networkBinding: { answer_method: "cloud" } });
@@ -218,26 +176,6 @@ describe("DialogueView delayed submission lifecycle", () => {
     expect(dependencies.emit).toHaveBeenCalledTimes(accepted ? 1 : 0);
   });
 
-  it("fills a welcome prompt without submitting or replacing an existing draft", () => {
-    Object.assign(dependencies.auth as object, { hasCapability: () => true });
-    const view = workspace();
-    const [knowledge, attachment] = getDialogueStarters({ canUseKnowledge: true, canUseAnalytics: true });
-    view.applyWelcomeStarter(knowledge);
-    expect(view.draft.value).toBe(knowledge.prompt);
-    view.applyWelcomeStarter(attachment);
-    expect(view.draft.value).toBe(knowledge.prompt);
-    expect(dependencies.sendMessage).not.toHaveBeenCalled();
-  });
-
-  it.each(["permission", "network", "upload"])("keeps welcome prompts blocked by %s", reason => {
-    Object.assign(dependencies.auth as object, { hasCapability: () => reason !== "permission" });
-    Object.assign(dependencies.dialogue as object, { networkBlocked: reason === "network" });
-    const view = workspace();
-    view.attachmentPreparationBusy.value = reason === "upload";
-    view.applyWelcomeStarter(getDialogueStarters({ canUseKnowledge: true, canUseAnalytics: true })[0]);
-    expect(view.draft.value).toBe("");
-    expect(dependencies.sendMessage).not.toHaveBeenCalled();
-  });
   afterEach(() => {
     scopes.splice(0).forEach((scope) => scope.stop());
     vi.unstubAllGlobals();
@@ -604,9 +542,10 @@ describe("DialogueView delayed submission lifecycle", () => {
     expect(view.composerAttachments.value[0]).toMatchObject({ status: "ready", attachmentRef: "raw-a", canReprocess: false });
   });
 
-  it("creates short exact OCR and attachment-analysis grants for an administrator", async () => {
+  it.each(["local", "ocr", "still-denied", "cancelled", "non-manager", "other-failure"])("authorizes OCR only after actual parser denial, bounded once: %s", async mode => {
+    vi.mocked(processChatAttachmentOriginal).mockReset();
     (dependencies.auth as { hasCapability: (key: string) => boolean }).hasCapability =
-      (key) => key === "network.egress_grant.manage";
+      (key) => mode !== "non-manager" && key === "network.egress_grant.manage";
     Object.assign(dependencies.dialogue as object, { networkBinding: { session_id: "A", revision: 7 } });
     const source = {
       kind: "attachment" as const,
@@ -626,7 +565,7 @@ describe("DialogueView delayed submission lifecycle", () => {
         destination_revision: 1,
         display_name: "智谱 AI",
         service_host: "open.bigmodel.cn",
-        purposes: ["ocr", "attachment_analysis"],
+        purposes: mode === "local" ? ["attachment_analysis"] : ["ocr", "attachment_analysis"],
       }],
     });
     vi.mocked(networkGrantsApi.list).mockResolvedValue({ items: [], next_cursor: null });
@@ -645,7 +584,7 @@ describe("DialogueView delayed submission lifecycle", () => {
       approved_by: "admin",
       approved_at: new Date().toISOString(),
     });
-    vi.mocked(processChatAttachmentOriginal).mockResolvedValueOnce({
+    const ready = {
       job_id: "job-1",
       session_id: "A",
       status: "ready",
@@ -653,7 +592,14 @@ describe("DialogueView delayed submission lifecycle", () => {
       progress: 100,
       attachment_ref: "raw-a",
       error_code: null,
-    } as ChatAttachmentJobV1);
+    } as ChatAttachmentJobV1;
+    const denied = { ...ready, status: "failed", stage: "failed", attachment_ref: null,
+      error_code: "ATTACHMENT_SOURCE_AUTHORIZATION_REQUIRED" } as ChatAttachmentJobV1;
+    vi.mocked(processChatAttachmentOriginal).mockResolvedValueOnce(mode === "local" ? ready : {
+      ...denied, error_code: mode === "other-failure" ? "ATTACHMENT_PARSER_FAILED" : denied.error_code,
+    });
+    if (mode === "ocr" || mode === "still-denied") vi.mocked(processChatAttachmentOriginal)
+      .mockResolvedValueOnce(mode === "ocr" ? { ...ready, job_id: "job-2" } : { ...denied, job_id: "job-2" });
     const view = workspace();
     view.composerAttachments.value = [{
       id: "original",
@@ -662,20 +608,36 @@ describe("DialogueView delayed submission lifecycle", () => {
       networkBindingRevision: 7,
       status: "error",
       canReprocess: true,
+      name: "text-only.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     } as ChatAttachmentDraft];
-
-    await view.retryComposerAttachment("original");
-
-    expect(networkGrantsApi.create).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(networkGrantsApi.create).mock.calls.map(([value]) => value)).toEqual([
-      expect.objectContaining({ source_id: "original:raw-a", purpose: "ocr" }),
-      expect.objectContaining({ source_id: "original:raw-a", purpose: "attachment_analysis" }),
-    ]);
-    expect(processChatAttachmentOriginal).toHaveBeenCalledTimes(1);
-    expect(view.composerAttachments.value[0]).toMatchObject({
-      status: "ready",
-      attachmentRef: "raw-a",
+    if (mode === "cancelled") vi.mocked(networkGrantsApi.create).mockImplementationOnce(async () => {
+      view.removeComposerAttachment("original");
+      return {} as never;
     });
+    let releaseGrant: (() => void) | undefined;
+    if (mode === "ocr") vi.mocked(networkGrantsApi.create).mockImplementationOnce(() => new Promise(resolve => {
+      releaseGrant = () => resolve({} as never);
+    }));
+    const processing = view.retryComposerAttachment("original");
+    if (mode === "ocr") {
+      await vi.waitFor(() => expect(releaseGrant).toBeDefined());
+      try {
+        expect(view.composerAttachments.value[0]).toMatchObject({ status: "processing", canReprocess: false, error: undefined });
+        await view.retryComposerAttachment("original");
+        expect(processChatAttachmentOriginal).toHaveBeenCalledTimes(1);
+      } finally { releaseGrant!(); }
+    }
+    await processing;
+
+    const purposes = mode === "local" ? ["attachment_analysis"] : mode === "ocr" ? ["ocr", "attachment_analysis"]
+      : ["still-denied", "cancelled"].includes(mode) ? ["ocr"] : [];
+    expect(vi.mocked(networkGrantsApi.create).mock.calls.map(([value]) => value.purpose)).toEqual(purposes);
+    expect(processChatAttachmentOriginal).toHaveBeenCalledTimes(["ocr", "still-denied"].includes(mode) ? 2 : 1);
+    if (purposes.length) expect(vi.mocked(processChatAttachmentOriginal).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(networkGrantsApi.create).mock.invocationCallOrder[0]!);
+    if (mode === "cancelled") expect(view.composerAttachments.value).toEqual([]);
+    else expect(view.composerAttachments.value[0]).toMatchObject(["local", "ocr"].includes(mode)
+      ? { status: "ready", attachmentRef: "raw-a" } : { status: "error", canReprocess: true });
   });
 
   it.each([false, true])("uses enterprise attachment preparation without grant requests (grant manager=%s)", async manager => {
@@ -774,9 +736,6 @@ describe("DialogueView delayed submission lifecycle", () => {
     expect(dependencies.sendMessage).toHaveBeenCalledWith(
       "总结文件",
       ["raw-a"],
-      undefined,
-      false,
-      undefined,
       undefined,
     );
     expect(vi.mocked(networkGrantsApi.create).mock.invocationCallOrder[0])

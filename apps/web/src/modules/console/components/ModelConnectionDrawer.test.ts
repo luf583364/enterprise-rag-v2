@@ -50,6 +50,30 @@ beforeEach(() => { vi.resetAllMocks(); vi.mocked(modelAccessApi.catalog).mockRes
 afterEach(() => { scopes.splice(0).forEach(scope => scope.stop()); vi.unstubAllGlobals(); });
 
 describe("simplified model connection drawer", () => {
+  it.each([
+    ["openai", "https://api.openai.com/v1"],
+    ["qwen", "https://dashscope.aliyuncs.com/compatible-mode/v1"],
+    ["doubao", "https://ark.cn-beijing.volces.com/api/v3"],
+    ["minimax", "https://api.minimax.cn/v1"],
+    ["siliconflow", "https://api.siliconflow.cn/v1"],
+    ["gemini", "https://generativelanguage.googleapis.com/v1beta/openai"],
+    ["openrouter", "https://openrouter.ai/api/v1"],
+    ["jina", "https://api.jina.ai/v1"],
+  ])("fills the approved %s address and clears the previous provider key", async (providerKey, baseUrl) => {
+    const approved = { ...destination, destination_id: providerKey, base_url: baseUrl };
+    const descriptor: ProviderDescriptorV1 = { provider_key: providerKey, display_name: providerKey, adapter_ids: [providerKey === "jina" ? "jina_rerank" : "openai_compatible"], catalog_discovery: "unsupported" };
+    const { state } = setup({ initialProviderKey: "glm", providers: [...providers.filter(p => p.provider_key !== providerKey), descriptor], destinations: [destination, approved] });
+    state.key.value = "synthetic-previous-key";
+    await state.chooseProvider(providerKey);
+    expect(state.value.value.input.base_url).toBe(baseUrl);
+    expect(state.key.value).toBe("");
+    state.key.value = "synthetic-selected-key";
+    await state.changeStep("models");
+    expect(state.step.value).toBe("models");
+    await state.chooseProvider("glm");
+    expect(state.availableDestinations.value).not.toContainEqual(approved);
+  });
+
   it("selects an approved Kimi address only for Kimi and refreshes without losing the unsaved key", async () => {
     const { state, props, emit } = setup({ initialProviderKey: "moonshot", destinations: [destination, deepseekDestination, bingDestination] });
     state.key.value = "synthetic-kimi-key";

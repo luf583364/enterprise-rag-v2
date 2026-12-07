@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { sectionEvent } from "../src/utils/__fixtures__/verifiedSection";
 import type { OperationReviewV1 } from "../../../packages/shared-types/src/operation-review";
 import type { QueryLogRecord } from "../src/types/observability";
 import type { AnswerModelOptionV1 } from "../../../packages/shared-types/src/networkPolicy";
@@ -174,6 +175,171 @@ async function mockAuthenticatedUser(page: Page): Promise<void> {
   });
 }
 
+test("a failed bounded chat stops the timer and sends the same question again after a page reload", async ({ page }, testInfo) => {
+  await mockAuthenticatedUser(page);
+  await mockGovernedAnswerModelBinding(page, [
+    { model_entry_id: "model-a", display_name: "测试模型", model_id: "test", is_default: true },
+  ]);
+  const question = "回流管线是什么？请根据资料说明，并提供引用。";
+  let stepReads = 0;
+  await page.route("**/api/observability/spans/request-1", route => {
+    stepReads++;
+    if (stepReads === 2) return route.fulfill({ status: 403, json: {} });
+    return route.fulfill({ json: [
+      { span_id: "embed", trace_id: "request-1", name: "retrieval.request_embedding", status: "ok",
+        attributes: { selected_kb_count: 4, embedding_calls: 1 } },
+      { span_id: "lib", trace_id: "request-1", name: "retrieval.resource", status: "ok",
+        attributes: { resource_ordinal: 3, selected_kb_count: 4, candidate_count: 15 } },
+      { span_id: "fusion", trace_id: "request-1", name: "operation.started", status: "ok",
+        attributes: { stage_name: "retrieval.fusion", operation_pending: true } },
+    ] });
+  });
+  let reopened = false;
+  const oldTaskRequests: string[] = [];
+  await page.route("**/api/sessions", route => {
+    const session = { session_id: "session-e2e", session_type: "dialogue", title: "", display_title: reopened ? "回流管线是什么" : null,
+      message_revision: 1, created_at: "2026-11-17T00:00:00Z", network_binding: {
+        session_id: "session-e2e", actor_id: "user-e2e", workspace_id: "workspace-default",
+        data_profile_version: "profile-e2e", answer_method: "cloud", revision: 1,
+        answer_model_entry_id: "model-a", recipient_set_hash: "a".repeat(64), created_at: "2026-11-17T00:00:00Z",
+      } };
+    return route.fulfill({ json: route.request().method() === "GET" ? [session] : session });
+  });
+  await page.route("**/api/chat/agent-runs**", route => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== "/api/chat/agent-runs") oldTaskRequests.push(url.pathname);
+    return route.fulfill({ json: reopened ? [{ run_id: "previous-run", request_id: "previous-request",
+      status: "interrupted", deadline: null, created_at: Date.now() / 1000, model_calls: 1 }] : [] });
+  });
+  await page.route("**/api/sessions/*/memory-capability", route => route.fulfill({ json: {
+    session_id: "session-e2e", enabled: true, mode: "primary", session_revision: 1,
+    turn_state: reopened ? "in_progress" : "ready", client_history_required: false,
+    client_message_writes_allowed: false, expected_revision_required: true,
+  } }));
+  await page.route("**/api/sessions/*/messages", route => route.fulfill({ json: reopened ? [{
+    message_id: "previous-question", session_id: "session-e2e", role: "user", content: question,
+    citations: [], request_id: "request-1", ordinal: 1, session_revision: 1, idempotent_replay: false,
+    delivery_status: "failed", error_code: "agent_interrupted", created_at: "2026-11-17T00:00:00Z",
+    structured_result: { version: "message-structured-result.v1", blocks: [], execution_progress: {
+      schema_version: "execution-task-progress.v2", request_id: "request-1", agent_run_id: "run-1",
+      sequence: 2, plan_revision: 1, phase: "execution", status: "running", nodes: [], elapsed_ms: 2000,
+      operations: [
+        { operation_id: "op-0000000000000001", ordinal: 1, kind: "analyze", status: "completed", label: "理解请求与选择操作" },
+        { operation_id: "op-0000000000000002", ordinal: 2, kind: "query", status: "running", label: "查询样本资料" },
+      ],
+    } },
+  }] : [] }));
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      if (input !== "/api/chat") return fetch(input, init);
+      const sent = JSON.parse(sessionStorage.getItem("bounded-chat-test-requests") ?? "[]");
+      const request = JSON.parse(String(init?.body));
+      sent.push({ question: request.message, correlation: request.client_correlation_id });
+      sessionStorage.setItem("bounded-chat-test-requests", JSON.stringify(sent));
+      const id = `request-${sent.length}`, run = `run-${sent.length}`;
+      const body = new ReadableStream<Uint8Array>({ start(controller) {
+        const emit = (event: { type: string; [key: string]: unknown }) => controller.enqueue(new TextEncoder().encode(
+          `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
+        emit({ type: "start", request_id: id, session_id: request.session_id, timestamp: new Date().toISOString() });
+        if (sent.length === 1) {
+          const started = Date.now() - 2000;
+          const progress = { schema_version: "execution-task-progress.v2", request_id: id, started_at: new Date(started).toISOString(),
+            agent_run_id: run, plan_revision: 1, phase: "execution", status: "running", elapsed_ms: 2000, nodes: [] };
+          const first = { operation_id: "op-0000000000000001", ordinal: 1, kind: "analyze", label: "理解请求与选择操作" };
+          emit({ type: "task_progress", progress: { ...progress, sequence: 1, operations: [{ ...first, status: "running" }] } });
+          Object.assign(window, { nextOperation: () => emit({ type: "task_progress", progress: { ...progress, sequence: 2,
+            operations: [{ ...first, status: "completed", elapsed_ms: 800 }, { operation_id: "op-0000000000000002",
+              ordinal: 2, kind: "query", status: "running", started_at: new Date(started + 800).toISOString(),
+              label: "查询样本资料", detail: "核对测试目录中的样本记录" }] } }) });
+          Object.assign(window, { failBoundedChat: () => emit({ type: "error", code: "egress_source_denied", message: "测试回答未完成" }) });
+        } else {
+          emit({ type: "answer_delta", content: `新回答 ${sent.length}` });
+          emit({ type: "done", request_id: id, latency_ms: 20 });
+          controller.close();
+        }
+      } });
+      return new Response(body, { headers: { "Content-Type": "text/event-stream", "X-Agent-Run-ID": run } });
+    };
+  });
+
+  const composer = page.getByLabel("输入对话问题", { exact: true });
+  const stop = page.getByRole("button", { name: "停止回答", exact: true });
+  const elapsed = page.locator(".execution-progress__summary .execution-progress__time");
+  const send = async () => { await composer.fill(question); await composer.press("Enter"); };
+  await page.goto("/dialogue");
+  await send();
+  await expect(stop).toBeVisible();
+  await expect(elapsed).toContainText("已用时");
+  await expect(page.locator(".conversation-title")).toHaveText("回流管线说明");
+  const records = page.getByRole("list", { name: "操作记录" });
+  await expect(records.getByRole("button", { name: "理解请求与选择操作" })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { nextOperation(): void }).nextOperation());
+  await expect(records.getByText("已完成", { exact: true })).toBeVisible();
+  const spinner = records.locator(".execution-progress__spinner");
+  await expect(spinner).toHaveCount(1);
+  await expect(spinner).not.toHaveCSS("animation-name", "none");
+  const liveTime = records.locator(".is-running .execution-progress__time");
+  const firstReading = await liveTime.innerText();
+  await expect(liveTime).not.toHaveText(firstReading);
+  await page.locator(".execution-progress").screenshot({ path: testInfo.outputPath("running.png") });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(spinner).toHaveCSS("animation-name", "none");
+  await expect(records.getByText("运行中", { exact: true })).toBeVisible();
+  const operation = records.getByRole("button", { name: "查询样本资料" });
+  await operation.press("Enter");
+  await expect(records.getByText("核对测试目录中的样本记录")).toBeHidden();
+  await operation.press("Enter");
+  await expect(records.getByText("核对测试目录中的样本记录")).toBeVisible();
+  expect(stepReads).toBe(0);
+  await page.getByText("查看本次请求的执行明细", { exact: true }).click();
+  const steps = page.getByRole("list", { name: "服务端执行明细" });
+  await expect(steps).toContainText("选中 4 个知识库 · 查询向量调用 1 次");
+  await expect(steps).toContainText("检索第 4 个知识库 · 返回 15 个候选");
+  await expect(steps).toContainText("合并各库候选 · 已开始，未记录结束");
+  await page.screenshot({ path: testInfo.outputPath("conversation-activity.png") });
+  await page.getByRole("button", { name: "刷新执行明细" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "步骤记录暂不可读" })).toBeVisible();
+  await expect(steps).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { failBoundedChat(): void }).failBoundedChat());
+  await expect(stop).toHaveCount(0);
+  await expect(elapsed).toHaveText("用时 2.0 秒");
+  await expect(spinner).toHaveCount(0);
+  await send();
+  await expect(page.getByText("新回答 2", { exact: true })).toBeVisible();
+
+  reopened = true;
+  await page.reload();
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await page.locator("#dialogue-history").getByText("回流管线说明", { exact: true }).click();
+  await expect(page.locator(".conversation-title")).toHaveText("回流管线说明");
+  await expect(page.getByText("这条提问未完成", { exact: true })).toBeVisible();
+  const historyProgress = page.getByRole("article", { name: "未完成的处理记录" });
+  await historyProgress.getByRole("button", { name: /进度已停止更新/ }).click();
+  await expect(historyProgress.getByText("最后记录为处理中")).toBeVisible();
+  await historyProgress.getByText("查看本次请求的执行明细", { exact: true }).click();
+  await expect(historyProgress.getByRole("list", { name: "服务端执行明细" })).toContainText("合并各库候选 · 已开始，未记录结束");
+  expect(stepReads).toBe(3);
+  await composer.click();
+  const card = page.locator(".composer-card");
+  const idleHeight = (await card.boundingBox())!.height;
+  expect(idleHeight).toBeLessThanOrEqual(84);
+  await composer.fill("第一行\n第二行\n第三行\n第四行");
+  await expect.poll(async () => (await card.boundingBox())!.height).toBeGreaterThan(idleHeight + 32);
+  await composer.fill("");
+  await expect.poll(async () => (await card.boundingBox())!.height).toBe(idleHeight);
+  await page.screenshot({ path: testInfo.outputPath("interrupted-conversation.png") });
+  await expect(stop).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "继续原任务" })).toHaveCount(0);
+  await send();
+  await expect(page.getByText("新回答 3", { exact: true })).toBeVisible();
+  const sent: { question: string; correlation: string }[] = await page.evaluate(() => JSON.parse(sessionStorage.getItem("bounded-chat-test-requests") ?? "[]"));
+  expect(sent.map(item => item.question)).toEqual([question, question, question]);
+  expect(sent.every(item => item.correlation?.startsWith("turn-"))).toBe(true);
+  expect(new Set(sent.map(item => item.correlation)).size).toBe(3);
+  expect(oldTaskRequests).toEqual([]);
+});
+
 test("conversation directory keeps fixed dimensions and scrolls its questions internally", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -232,6 +398,7 @@ test("chat ellipsis is centered and the answer menu opens to the right without m
   await page.getByText("测试会话", { exact: true }).first().click();
   const trigger = page.getByRole("button", { name: "更多回答操作", exact: true });
   const menu = page.getByRole("menu", { name: "更多回答操作", exact: true });
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
   for (const width of [1440, 1920]) {
     await page.setViewportSize({ width, height: 1080 });
     await page.locator(".session-item").first().hover();
@@ -243,6 +410,7 @@ test("chat ellipsis is centered and the answer menu opens to the right without m
         rowY: box.y + box.height / 2 - row.y - row.height / 2 };
     });
     for (const delta of Object.values(centers)) expect(Math.abs(delta)).toBeLessThan(1);
+    await page.locator(".message--assistant").hover();
     const anchor = (await trigger.boundingBox())!;
     await trigger.click();
     await expect(menu).toBeVisible();
@@ -316,15 +484,16 @@ test("chat prose, lists, formulas and governed summaries share the message readi
       const messages = [...document.querySelectorAll(".message--assistant")].map(el => el.getBoundingClientRect().width);
       const list = document.querySelector(".message-list")!.getBoundingClientRect();
       const composer = document.querySelector(".dialogue-composer .composer-card")!.getBoundingClientRect();
+      const title = document.querySelector(".conversation-title")!.getBoundingClientRect();
       return { contentEdges, narrativeEdges, messages, listWidth: list.width,
-        composerEdges: [Math.abs(list.left - composer.left), Math.abs(list.right - composer.right)],
+        composerEdges: [Math.abs(list.left - composer.left), Math.abs(list.right - composer.right), Math.abs(list.left - title.left)],
         overflow: document.documentElement.scrollWidth - innerWidth };
     });
     expect(geometry.contentEdges).toHaveLength(5);
     expect(geometry.narrativeEdges).toHaveLength(2);
     for (const delta of [...geometry.contentEdges, ...geometry.narrativeEdges, ...geometry.composerEdges]) expect(delta, JSON.stringify({ width, ...geometry })).toBeLessThan(1);
     expect(Math.abs(geometry.messages[0] - geometry.messages[1])).toBeLessThan(1);
-    expect(geometry.listWidth).toBeLessThanOrEqual(1080);
+    expect(geometry.listWidth).toBeLessThanOrEqual(900);
     expect(geometry.overflow).toBeLessThanOrEqual(1);
     if (width === 1920) await page.screenshot({ path: testInfo.outputPath("chat-reading-column.png") });
   }
@@ -361,6 +530,7 @@ test("screenshots and pasted images remain on the user message after transcript 
   await page.route("**/api/sessions/A/messages", route => route.fulfill({ json: history }));
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/dialogue");
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
   await page.getByText("会话 A", { exact: true }).first().click();
   const input = page.getByLabel("输入对话问题", { exact: true });
   await expect(page.getByRole("button", { name: "截图", exact: true })).toHaveCount(0);
@@ -371,7 +541,7 @@ test("screenshots and pasted images remain on the user message after transcript 
     return canvas.toDataURL("image/png").split(",")[1];
   });
   await page.locator('input[type="file"]').setInputFiles({ name: "screenshot.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
-  await expect(page.locator(".attachment-thumbnail")).toHaveCount(1);
+  await expect(page.locator(".attachment-card img")).toHaveCount(1);
   await expect(page.locator(".attachment-card.is-uploading")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
   await page.locator(".composer-card").screenshot({ path: testInfo.outputPath("attachment-uploading.png") });
@@ -386,11 +556,11 @@ test("screenshots and pasted images remain on the user message after transcript 
     element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: clipboard }));
   });
   await pasteImage();
-  await expect(page.locator(".attachment-thumbnail")).toHaveCount(2);
+  await expect(page.locator(".attachment-card img")).toHaveCount(2);
   await pasteImage();
-  await expect(page.locator(".attachment-thumbnail")).toHaveCount(3);
+  await expect(page.locator(".attachment-card img")).toHaveCount(3);
   await page.getByRole("button", { name: "移除附件 截图-3.png", exact: true }).click();
-  await expect(page.locator(".attachment-thumbnail")).toHaveCount(2);
+  await expect(page.locator(".attachment-card img")).toHaveCount(2);
   await expect(page.locator(".attachment-card.is-ready")).toHaveCount(2);
   await input.fill("请查看这两张截图");
   for (const width of [1440]) {
@@ -408,7 +578,7 @@ test("screenshots and pasted images remain on the user message after transcript 
   }
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.locator(".send-btn").click();
-  const thumbnails = page.locator(".message--user .message-image img");
+  const thumbnails = page.locator(".message--user .message-file img");
   await expect(thumbnails).toHaveCount(2);
   const imageBounds = await page.locator(".message--user .message-attachments").boundingBox();
   const bubbleBounds = await page.locator(".message--user .safe-markdown").boundingBox();
@@ -432,11 +602,42 @@ test("screenshots and pasted images remain on the user message after transcript 
   denyContent = true;
   await page.reload();
   await page.getByText("会话 A", { exact: true }).first().click();
-  await expect(page.getByText("图片不可用", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("不可用", { exact: true })).toHaveCount(2);
   await expect(thumbnails).toHaveCount(0);
   await page.getByText("会话 B", { exact: true }).first().click();
-  await expect(page.locator(".attachment-thumbnail,.message-image")).toHaveCount(0);
+  await expect(page.locator(".attachment-card img,.message-file img")).toHaveCount(0);
   expect(items).toHaveLength(3);
+});
+
+test("document card opens the stored attachment excerpt on its user message", async ({ page }) => {
+  await mockConcurrentDialogue(page);
+  const ref = "att-document";
+  const name = "产品手册.docx";
+  await page.route("**/api/chat/attachments**", route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/capability")) return route.fulfill({ json: { mode: "sync_v1" } });
+    if (url.pathname.endsWith("/preview")) {
+      expect(url.searchParams.get("session_id")).toBe("A");
+      return route.fulfill({ json: "产品说明\n产品用于换热设备。" });
+    }
+    return route.fulfill({ json: [{ attachment_ref: ref, file_name: name, source_type: "document" }] });
+  });
+  await page.route("**/api/sessions/A/messages", route => route.fulfill({ json: [{
+    message_id: "document-question", session_id: "A", role: "user", content: "请总结文件", citations: [],
+    structured_result: { version: "message-structured-result.v1", blocks: [{ kind: "attachments", payload: { attachment_refs: [ref] } }] },
+    request_id: "request-A", delivery_status: "complete", created_at: "2026-10-16T00:00:00Z",
+  }] }));
+  await page.goto("/dialogue");
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await page.getByText("会话 A", { exact: true }).first().click();
+  const card = page.locator(".message--user").getByRole("button", { name: `预览文档 ${name}` });
+  await expect(card).toContainText("产品说明");
+  await card.click();
+  const dialog = page.getByRole("dialog", { name: "文档预览" });
+  await expect(dialog).toContainText("产品用于换热设备。");
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(card).toBeFocused();
 });
 
 test("unauthenticated users land on the secure workspace sign-in", async ({ page }) => {
@@ -450,6 +651,51 @@ test("unauthenticated users land on the secure workspace sign-in", async ({ page
   await expect(page.getByText("经营分析", { exact: true })).toBeVisible();
   await expect(page.getByText("知识检索", { exact: true })).toBeVisible();
   await expect(page.getByText("受控访问", { exact: true })).toBeVisible();
+});
+
+test("dialogue entry restores history and creates a session only on explicit new", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  let creates = 0;
+  await page.route("**/api/sessions", async route => {
+    if (route.request().method() === "POST") creates += 1;
+    await route.fallback();
+  });
+  await page.route("**/api/sessions/A/messages", route => route.fulfill({ json: [{
+    message_id: "entry-history", session_id: "A", role: "user", content: "已有会话应恢复",
+    citations: [], request_id: null, ordinal: 1, session_revision: 1,
+    idempotent_replay: false, delivery_status: "complete", error_code: null,
+    created_at: "2026-11-05T00:00:00Z",
+  }] }));
+  // The signed-in login entry uses the same default redirect as a successful sign-in.
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/dialogue$/);
+  await expect(page.getByText("已有会话应恢复", { exact: true })).toBeVisible();
+  expect(creates).toBe(0);
+  const input = page.getByLabel("输入对话问题", { exact: true });
+  await input.fill("返回后保留的草稿");
+  const navigation = page.getByRole("navigation", { name: "一级导航" });
+  await navigation.getByRole("link", { name: "企业知识库", exact: true }).click();
+  await expect(page).toHaveURL(/\/knowledge$/);
+  await navigation.getByRole("link", { name: "智能对话", exact: true }).click();
+  await expect(page).toHaveURL(/\/dialogue$/);
+  expect(errors).toEqual([]);
+  await expect(input).toHaveValue("返回后保留的草稿");
+  await expect(page.getByText("已有会话应恢复", { exact: true })).toBeVisible();
+  await navigation.getByRole("link", { name: "智能对话", exact: true }).click();
+  expect(creates).toBe(0);
+  await page.reload();
+  await expect(page.getByText("已有会话应恢复", { exact: true })).toBeVisible();
+  expect(creates).toBe(0);
+  await page.getByRole("button", { name: "新建对话", exact: true }).click();
+  await expect.poll(() => creates).toBe(1);
+  await expect(page.getByRole("heading", { name: "今天有什么需要一起完成？" })).toBeVisible();
+  await navigation.getByRole("link", { name: "智能对话", exact: true }).click();
+  await expect(input).toHaveValue("");
+  expect(creates).toBe(1);
+  expect(errors).toEqual([]);
 });
 
 async function mockConcurrentDialogue(page: Page): Promise<void> {
@@ -514,6 +760,7 @@ test("PC conversation controls stop the active response and preserve drafts and 
   page.on("pageerror", error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1080 });
   await page.goto("/dialogue");
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
   await page.getByText("会话 A", { exact: true }).first().click();
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("读取资料并归纳"); await editor.press("Enter");
@@ -558,6 +805,7 @@ test("PC pending-task cancellation uses its credential and leaves the next draft
 test("PC clarification pauses the queue and accepts a supplement through the composer", async ({ page }) => {
   await mockConcurrentDialogue(page);
   await page.goto("/dialogue");
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
   await page.getByText("会话 A", { exact: true }).first().click();
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("查询资料"); await editor.press("Enter");
@@ -607,7 +855,9 @@ test("an untitled network conversation summarizes its first question and retains
     await route.fulfill({ json: session });
   });
   await page.goto("/dialogue");
-  await page.getByTitle("新建业务对话").click();
+  await page.locator("#dialogue-header-start").getByRole("button").click();
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+
   const textarea = page.getByLabel("输入对话问题", { exact: true });
   await textarea.fill("介绍一下东华能源");
   await textarea.press("Enter");
@@ -630,6 +880,7 @@ test("thinking motion continues in the progress row and stops at a terminal outc
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/dialogue");
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
   await page.getByText("会话 A", { exact: true }).first().click();
   const textarea = page.getByLabel("输入对话问题", { exact: true });
   await textarea.fill("介绍一下测试公司");
@@ -690,6 +941,7 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/dialogue");
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
   const rail = page.getByLabel("会话列表", { exact: true });
   const item = (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` });
   const textarea = page.getByLabel("输入对话问题", { exact: true });
@@ -701,7 +953,7 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   await expect(item("A").getByLabel("正在处理", { exact: true })).toBeVisible();
   await expect(textarea).toBeEnabled();
   await textarea.fill("A 下一条草稿");
-  await expect(page.getByRole("button", { name: "暂存提问", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeEnabled();
   await expect(page.getByLabel("回答方式", { exact: true })).toHaveAttribute("aria-disabled", "true");
   await item("B").locator(".session-main").click();
   await expect(textarea).toHaveValue("");
@@ -717,9 +969,11 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   await expect(item("A").getByLabel("有未读回答")).toBeVisible();
   await expect(item("B").getByLabel("正在处理", { exact: true })).toBeVisible();
   await expect(textarea).toHaveValue("B 下一条草稿");
-  await expect(page.getByRole("button", { name: "暂存提问", exact: true })).toBeEnabled();
-  await expect(page.getByTitle("新建业务对话")).toBeEnabled();
-  await page.getByTitle("新建业务对话").click();
+  await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeEnabled();
+  await expect(page.locator("#dialogue-header-start").getByRole("button")).toBeEnabled();
+  await page.locator("#dialogue-header-start").getByRole("button").click();
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+
   await expect(textarea).toHaveValue("");
   await textarea.fill("C 的问题");
   await page.getByRole("button", { name: "发送消息", exact: true }).click();
@@ -754,6 +1008,7 @@ test("dialogue buffers editable text and dispatches it in its original session",
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dialogue");
   const textarea = page.getByLabel("输入对话问题", { exact: true });
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
   const rail = page.getByLabel("会话列表", { exact: true });
   const select = (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
   const finish = (id: string) => page.evaluate(id =>
@@ -916,6 +1171,66 @@ test("paced SSE keeps the message footer stable between chunks and only emphasiz
   expect(Number(weights.heading)).toBeGreaterThan(Number(weights.prose));
 });
 
+test("verified batches reveal in order and keep a waiting cue until completion", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dialogue");
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("总结附件"); await editor.press("Enter");
+  await expect(page.locator(".message--assistant")).toContainText("A 正在回答");
+  const send = async (events: ReturnType<typeof sectionEvent>[]) => page.evaluate(items => {
+    const api = window as unknown as { emitDialogueTestEvent(id: string, event: object): void };
+    for (const item of items) api.emitDialogueTestEvent("A", item);
+  }, events);
+  const first = sectionEvent("request-A");
+  first.section.finding.text = "第一段核验内容。".repeat(24);
+  const second = sectionEvent("request-A", 2);
+  await send([first, second]);
+  const section = page.getByLabel("已核验内容");
+  const paragraphs = section.locator(".content-item");
+  await expect(paragraphs.first()).toContainText("第一段");
+  expect((await paragraphs.first().innerText()).length).toBeLessThan(first.section.finding.text.length);
+  await expect(paragraphs).toHaveCount(1);
+  await expect(section.getByRole("status")).toContainText("正在显示");
+  await expect(section.getByRole("status")).toContainText("正在等待后续内容", { timeout: 10_000 });
+  const dots = section.locator(".batch-status__dots > span");
+  await expect(dots).toHaveCount(3);
+  expect(await dots.evaluateAll(items => items.map(dot => getComputedStyle(dot).animationDelay))).toEqual(["0s", "0.18s", "0.36s"]);
+  expect(await dots.first().evaluate(dot => dot.getAnimations().length)).toBe(1);
+  await expect(section.getByRole("button", { name: /查看依据/ })).toHaveCount(2);
+  await expect(paragraphs.last()).toContainText(second.section.finding.text);
+  await page.clock.install();
+  await page.clock.fastForward(15_000);
+  await expect(section.getByRole("status")).toContainText("正在等待后续内容");
+  await page.screenshot({ path: testInfo.outputPath("between-verified-batches.png") });
+  const third = sectionEvent("request-A", 3);
+  third.section.finding.text = "下一批到达。".repeat(24);
+  await send([third]);
+  await expect(section.getByRole("status")).toContainText("正在显示");
+  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect(section).toHaveCount(0);
+  await expect(page.locator(".message--assistant")).toContainText("A 完成");
+});
+
+test("reduced-motion batches appear at once and stop clears the waiting cue", async ({ page }) => {
+  await mockConcurrentDialogue(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dialogue");
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("读取附件"); await editor.press("Enter");
+  await expect(page.locator(".message--assistant")).toContainText("A 正在回答");
+  const item = sectionEvent("request-A");
+  item.section.finding.text = "已核验内容。".repeat(80);
+  await page.evaluate(event => (window as unknown as { emitDialogueTestEvent(id: string, event: object): void })
+    .emitDialogueTestEvent("A", event), item);
+  const sections = page.getByLabel("已核验内容");
+  await expect(sections.getByRole("status")).toContainText("正在等待后续内容", { timeout: 1500 });
+  expect(await sections.locator(".batch-status__dots").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(sections.locator(".safe-markdown")).toHaveText(item.section.finding.text);
+  await page.getByRole("button", { name: "停止回答", exact: true }).click();
+  await expect(sections).toHaveCount(0);
+});
+
 test("streaming Markdown does not shrink as list, heading and formula markers finish", async ({ page }, testInfo) => {
   await mockConcurrentDialogue(page);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -1009,6 +1324,7 @@ test(`first message keeps its composer and transitions into chat (${reducedMotio
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion });
   await page.goto("/dialogue");
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
   await page.getByText("会话 A", { exact: true }).first().click();
   const input = page.getByLabel("输入对话问题", { exact: true });
   await expect(page.locator(".dialogue-main")).toHaveClass(/is-welcome/);
@@ -1052,6 +1368,180 @@ test(`first message keeps its composer and transitions into chat (${reducedMotio
 });
 }
 
+test("chat tables keep bold headers and copy their own displayed cells", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const binding = { claim_ids: [], data_view_ids: [], comparison_matrix_ids: [], calculation_ids: [], limitation_ids: [], evidence_ids: [] };
+  const columns = ["销售订单", "关联运单", "登记状态"];
+  const rows = [["RD000000000001", "EP000000000001", "已送达"], ["RD000000000002", "首行\n次行", '已送达 "验收"']];
+  const messages = [{
+    content: "## 表格复制示例\n\n| 项目 | 状态 |\n| --- | --- |\n| 示例订单 | 已送达 |\n\n| 项目 | 一月 | 二月 | 单位 |\n| --- | --- | --- | --- |\n| 示例数量 | 12 | 18 | 吨 |",
+    structured_result: null,
+  }, {
+    content: "",
+    structured_result: { version: "message-structured-result.v2", answer_view_model: {
+      schema_version: "answer-view-model.v1", view_model_id: "copy-fixture",
+      delivery_plan_ref: { artifact_id: "copy-plan", revision: 1, artifact_hash: "a".repeat(64) },
+      request_id: "copy-request", trace_id: "copy-trace", status: "ready", locale: "zh-CN", timezone: "Asia/Shanghai",
+      data_as_of: null, citations: [], artifacts: [], reason_codes: [],
+      capabilities: [{ capability_id: "attachment-document.v2", enabled: true }],
+      created_at: "2026-11-07T00:00:00Z", content_hash: "a".repeat(64),
+      blocks: [{ block_id: "copy-table", kind: "data_table", label: "订单与关联运单（示例数据）", order: 1,
+        binding: { ...binding, claim_ids: ["copy-claim"] }, citation_ids: [], visibility: "primary", data_view_id: "copy-data",
+        columns: columns.map((label, index) => ({ column_id: `col-${index}`, label, value_type: "string", width_hint: "normal" })),
+        rows: [...rows, ["RD000000000003", "隐藏的原始值", "已脱敏"]].map((row, rowIndex) => ({
+          row_id: `row-${rowIndex}`, cells: row.map((value, index) => ({
+            column_id: `col-${index}`, value, status: rowIndex === 2 && index === 1 ? "masked" : "supported", citation_ids: [],
+          })),
+        })),
+        row_count: 3, preview_row_count: 3, overflow: "horizontal_scroll", wrap_cells: true, sticky_header: true,
+      }],
+    } },
+  }];
+  await page.route("**/api/sessions/B/messages", route => route.fulfill({ json: messages.map((message, index) => ({
+    ...message, message_id: `copy-${index}`, session_id: "B", role: "assistant", citations: [], request_id: null,
+    ordinal: index + 1, session_revision: index + 1, idempotent_replay: false,
+    delivery_status: "complete", error_code: null, created_at: "2026-11-07T00:00:00Z",
+  })) }));
+  await page.addInitScript(() => {
+    const clipboard = { text: "", denied: false };
+    Object.assign(window, { tableCopyTest: clipboard });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async (text: string) => {
+        if (clipboard.denied) throw new Error("Clipboard denied");
+        clipboard.text = text;
+      },
+    } });
+    document.execCommand = () => false;
+  });
+  await page.setViewportSize({ width: 1680, height: 1050 });
+  await page.goto("/dialogue");
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await page.getByText("会话 B", { exact: true }).first().click();
+  await page.getByRole("button", { name: "收起对话历史", exact: true }).click();
+  const tables = page.locator(".message--assistant .result-table");
+  await expect(tables).toHaveCount(3);
+  const copied = () => page.evaluate(() => (window as unknown as { tableCopyTest: { text: string } }).tableCopyTest.text);
+  for (const table of await tables.all()) {
+    await page.mouse.move(2, 2);
+    await expect(table.locator(".result-table__actions")).toHaveCSS("opacity", "0");
+    await table.hover();
+    await expect(table.locator(".result-table__actions")).toHaveCSS("opacity", "1");
+    await expect(table.getByRole("button", { name: "复制表格", exact: true })).toBeVisible();
+    for (const header of await table.getByRole("columnheader").all()) await expect(header).toHaveCSS("font-weight", "700");
+  }
+  await tables.nth(0).hover();
+  await tables.nth(0).getByRole("button", { name: "复制表格", exact: true }).click();
+  expect(await copied()).toBe('"项目"\t"状态"\n"示例订单"\t"已送达"');
+  await page.mouse.move(2, 2);
+  await expect(tables.nth(0).locator(".result-table__actions")).toHaveCSS("opacity", "0");
+  await tables.nth(1).hover();
+  await tables.nth(1).getByRole("button", { name: "复制表格", exact: true }).click();
+  expect(await copied()).toBe('"项目"\t"一月"\t"二月"\t"单位"\n"示例数量"\t"12"\t"18"\t"吨"');
+  const documentTable = tables.nth(2);
+  await expect(documentTable).toHaveClass(/result-table--document/);
+  const copyButton = documentTable.getByRole("button", { name: "复制表格", exact: true });
+  await page.mouse.move(2, 2);
+  await documentTable.locator(".result-table__scroll").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(copyButton).toBeFocused();
+  await expect(documentTable.locator(".result-table__actions")).toHaveCSS("opacity", "1");
+  await copyButton.press("Enter");
+  expect(await copied()).toBe('"销售订单"\t"关联运单"\t"登记状态"\n"RD000000000001"\t"EP000000000001"\t"已送达"\n"RD000000000002"\t"首行\n次行"\t"已送达 ""验收"""\n"RD000000000003"\t"已脱敏"\t"已脱敏"');
+  await expect(copyButton).toHaveText("已复制");
+  await documentTable.getByRole("button", { name: "展开表格", exact: true }).click();
+  const expanded = page.getByRole("dialog");
+  await expect(expanded.getByRole("button", { name: "复制表格", exact: true })).toBeVisible();
+  await expanded.getByRole("button", { name: "复制表格", exact: true }).click();
+  await expect(expanded.getByRole("button", { name: "复制表格", exact: true })).toHaveText("已复制");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => { (window as unknown as { tableCopyTest: { denied: boolean } }).tableCopyTest.denied = true; });
+  await copyButton.click();
+  await expect(copyButton).toHaveText("重试复制");
+  await expect(documentTable.getByRole("status")).toHaveText("复制失败，请重试");
+  await page.evaluate(() => { (window as unknown as { tableCopyTest: { denied: boolean } }).tableCopyTest.denied = false; });
+  await copyButton.click();
+  await expect(copyButton).toHaveText("已复制");
+  await documentTable.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("table-copy-desktop.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await copyButton.scrollIntoViewIfNeeded();
+  await expect(copyButton).toBeInViewport();
+  await documentTable.hover();
+  await copyButton.click();
+  await expect(copyButton).toHaveText("已复制");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: testInfo.outputPath("table-copy-mobile.png") });
+});
+
+for (const touch of [false, true]) {
+test.describe(`contextual chat controls (touch=${touch})`, () => {
+  test.use({ hasTouch: touch, isMobile: touch });
+  test("reveals only the relevant controls and keeps keyboard access", async ({ page }, testInfo) => {
+    await mockConcurrentDialogue(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: touch ? 390 : 1440, height: 1000 });
+    await page.route("**/api/sessions/B/messages", route => route.fulfill({ json: ["user", "assistant"].map((role, index) => ({
+      message_id: `hover-${role}`, session_id: "B", role,
+      content: role === "user" ? "显示这份示例表格" : "| 项目 | 状态 |\n| --- | --- |\n| 示例订单 | 已送达 |",
+      citations: role === "user" ? [] : [{ citation_id: "source", source_type: "chunk", file_name: "示例资料.pdf" }],
+      request_id: null, ordinal: index + 1, session_revision: index + 1, idempotent_replay: false,
+      delivery_status: "complete", error_code: null, created_at: "2026-11-07T00:00:00Z", structured_result: null,
+    })) }));
+    await page.goto("/dialogue");
+    await page.getByRole("button", { name: "历史记录", exact: true }).click();
+    await page.getByText("会话 B", { exact: true }).first().click();
+    await page.getByRole("button", { name: "收起对话历史", exact: true }).click();
+    const user = page.locator(".message--user");
+    const assistant = page.locator(".message--assistant");
+    const userActions = user.locator(".message__actions");
+    const answerActions = assistant.locator(".answer-footer__right");
+    const tableActions = assistant.locator(".result-table__actions");
+    await expect(assistant.locator(".answer-footer__left")).toBeVisible();
+    if (touch) {
+      for (const actions of [userActions, answerActions, tableActions]) {
+        await expect(actions).toHaveCSS("opacity", "1");
+        await expect(actions).toHaveCSS("pointer-events", "auto");
+      }
+      await assistant.getByRole("button", { name: "展开表格", exact: true }).tap();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.getByRole("button", { name: "关闭表格", exact: true }).tap();
+    } else {
+      await page.mouse.move(2, 2);
+      for (const actions of [userActions, answerActions, tableActions]) await expect(actions).toHaveCSS("opacity", "0");
+      const before = await assistant.boundingBox();
+      await user.hover();
+      await expect(userActions).toHaveCSS("opacity", "1");
+      await expect(answerActions).toHaveCSS("opacity", "0");
+      await assistant.locator("table").hover();
+      await expect(answerActions).toHaveCSS("opacity", "1");
+      await expect(tableActions).toHaveCSS("opacity", "1");
+      await expect(userActions).toHaveCSS("opacity", "0");
+      const after = (await assistant.boundingBox())!;
+      expect({ y: after.y, height: after.height }).toEqual({ y: before!.y, height: before!.height });
+      await page.screenshot({ path: testInfo.outputPath("controls-on-hover.png") });
+      await page.mouse.move(2, 2);
+      await expect(answerActions).toHaveCSS("opacity", "0");
+      await page.keyboard.press("Tab");
+      await user.getByRole("button", { name: "复制用户问题", exact: true }).focus();
+      await expect(userActions).toHaveCSS("opacity", "1");
+      await assistant.getByRole("button", { name: "复制助手回答", exact: true }).focus();
+      await expect(answerActions).toHaveCSS("opacity", "1");
+      const more = assistant.getByRole("button", { name: "更多回答操作", exact: true });
+      await more.press("ArrowDown");
+      await page.mouse.move(2, 2);
+      await expect(page.getByRole("menu", { name: "更多回答操作", exact: true })).toBeVisible();
+      await expect(answerActions).toHaveCSS("opacity", "1");
+      await page.keyboard.press("Escape");
+      await expect(more).toBeFocused();
+      await page.getByLabel("输入对话问题", { exact: true }).focus();
+      await expect(answerActions).toHaveCSS("opacity", "0");
+    }
+    await page.screenshot({ path: testInfo.outputPath("controls-at-rest.png") });
+  });
+});
+}
+
 test("new and historical conversations share the selected theme canvas", async ({ page }, testInfo) => {
   await mockConcurrentDialogue(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1063,36 +1553,44 @@ test("new and historical conversations share the selected theme canvas", async (
     created_at: "2026-10-17T00:00:00Z",
   }] }));
   await page.goto("/dialogue");
+  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   const main = page.locator(".dialogue-main");
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
   const rail = page.getByLabel("会话列表", { exact: true });
   const selectSession = async (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
-  const canvas = () => page.locator(".main-panel").evaluate(element => getComputedStyle(element).backgroundImage);
-  const backgrounds: string[] = [];
-  for (const [index, theme] of ["original", "slate", "apricot", "violet"].entries()) {
+  const canvas = () => page.locator(".main-panel").evaluate(element => {
+    const { backgroundColor, backgroundImage } = getComputedStyle(element);
+    return { backgroundColor, backgroundImage };
+  });
+  const backgrounds: Awaited<ReturnType<typeof canvas>>[] = [];
+  for (const [index, theme] of ["original", "slate", "apricot", "violet", "celadon"].entries()) {
     await page.locator(".theme-picker__trigger").click();
-    await page.getByRole("menuitemradio").nth(index).click();
+    await page.getByRole("group", { name: "配色方案" }).getByRole("button").nth(index).click();
     await expect(page.locator("html")).toHaveAttribute("data-color-theme", theme);
     await expect(main).toHaveClass(/is-welcome/);
     await expect(main).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(main).toHaveCSS("background-image", "none");
     const welcomeCanvas = await canvas();
-    expect(welcomeCanvas).toContain("gradient");
+    expect(welcomeCanvas.backgroundColor).toMatch(/^rgb/);
+    expect(welcomeCanvas.backgroundImage).toContain("gradient(");
     backgrounds.push(welcomeCanvas);
     await page.screenshot({ path: testInfo.outputPath(`welcome-${theme}.png`) });
     await selectSession("B");
     await expect(main).not.toHaveClass(/is-welcome/);
     await expect(main).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    expect(await canvas()).toBe(welcomeCanvas);
+    expect(await canvas()).toEqual(welcomeCanvas);
     await selectSession("A");
     await expect(main).toHaveClass(/is-welcome/);
   }
-  expect(new Set(backgrounds).size).toBe(4);
-  await page.getByTitle("新建业务对话").click();
+  expect(new Set(backgrounds.map(background => background.backgroundColor)).size).toBe(backgrounds.length);
+  await page.locator("#dialogue-header-start").getByRole("button").click();
+  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+
   await expect(main).toHaveClass(/is-welcome/);
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-color-theme", "violet");
+  await expect(page.locator("html")).toHaveAttribute("data-color-theme", "celadon");
   await expect(main).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  expect(await canvas()).toBe(backgrounds.at(-1));
+  expect(await canvas()).toEqual(backgrounds.at(-1));
 });
 
 test("knowledge-only HR users see the minimal welcome without sales claims", async ({ page }) => {
@@ -1168,11 +1666,11 @@ test("knowledge-only HR users see the minimal welcome without sales claims", asy
   await page.goto("/dialogue");
 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "开始新的对话", exact: true })).toBeVisible();
-  await expect(page.locator(".empty-card .subtitle")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "今天有什么需要一起完成？", exact: true })).toBeVisible();
+  await expect(page.locator(".empty-card .subtitle")).toHaveCount(0);
   await expect(page.getByLabel("输入对话问题")).toHaveAttribute(
     "placeholder",
-    "输入问题，或上传文件…",
+    "输入问题，或拖入文件…",
   );
   await expect(page.getByText(/销售|订单|经营数据/)).toHaveCount(0);
   expect(analyticsCapabilityRequests).toBe(0);
@@ -1225,6 +1723,115 @@ async function mockGovernedAnswerModelBinding(
   return writes;
 }
 
+for (const width of [1440, 1920]) {
+  test(`simplified welcome keeps recipients and history accessible at ${width}px`, async ({ page }, testInfo) => {
+    await mockAuthenticatedUser(page);
+    await page.addInitScript(() => localStorage.setItem('dhe.color-theme', 'butter'));
+    await mockGovernedAnswerModelBinding(page, [{ model_entry_id: 'deepseek', model_id: 'deepseek-flash', display_name: 'DeepSeek Flash', provider_key: 'deepseek', is_default: true, reasoning_levels: ['none', 'low', 'high', 'max'] }]);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/dialogue');
+    await expect(page.getByRole('heading', { name: '今天有什么需要一起完成？' })).toBeVisible();
+    await expect(page.getByRole('group', { name: '提问起点' })).toHaveCount(0);
+    await expect(page.locator('.attachment-policy-notice')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: '会话列表', exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('回答方式', { exact: true })).toContainText('云端 · 1 个服务');
+    await page.screenshot({ path: testInfo.outputPath('welcome.png') });
+    await page.getByLabel('回答方式', { exact: true }).click();
+    await expect(page.getByText('将发送至 智谱 GLM', { exact: true })).toBeVisible();
+    await expect(page.getByText('智谱 GLM · open.bigmodel.cn', { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('recipients.png') });
+    await page.getByLabel('回答方式', { exact: true }).press('Escape');
+    const history = page.getByRole('button', { name: '历史记录', exact: true });
+    await history.click();
+    await expect(page.getByRole('region', { name: '会话列表', exact: true })).toBeVisible();
+    await expect.poll(async () => (await page.locator('#dialogue-history').boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(244);
+    await page.screenshot({ path: testInfo.outputPath('history.png') });
+    await page.keyboard.press('Escape');
+    await expect(history).toBeFocused();
+    await expect(history).toHaveAttribute('aria-expanded', 'false');
+    await page.getByLabel('输入对话问题', { exact: true }).fill('保留的草稿');
+    await history.click();
+    await history.click();
+    await expect(page.getByLabel('输入对话问题', { exact: true })).toHaveValue('保留的草稿');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test("reasoning selection is sent with the next chat request", async ({ page }, testInfo) => {
+  await mockAuthenticatedUser(page);
+  const writes = await mockGovernedAnswerModelBinding(page, [
+    { model_entry_id: "model-a", display_name: "DeepSeek", model_id: "deepseek-flash", is_default: true,
+      reasoning_levels: ["none", "low", "high", "max"], reasoning_effort: "low" },
+  ]);
+  let submitted: Record<string, unknown> | undefined;
+  await page.route("**/api/sessions/*/memory-capability", route => route.fulfill({ json: {
+    session_id: "session-e2e", enabled: true, mode: "primary", session_revision: 0, turn_state: "ready",
+    client_history_required: false, client_message_writes_allowed: false, expected_revision_required: true,
+  } }));
+  await page.route("**/api/chat", async route => {
+    submitted = route.request().postDataJSON();
+    await route.fulfill({ status: 503, json: { detail: "Synthetic transport capture" } });
+  });
+  await page.goto("/dialogue");
+  await expect.poll(() => writes.length).toBe(1);
+  await page.getByRole("button", { name: "回答模型", exact: true }).click();
+  const selector = page.getByRole("menuitem", { name: /推理等级/ });
+  await expect(selector).toContainText("轻量 Low");
+  await selector.click();
+  await page.getByRole("menuitemradio", { name: "深度 Max", exact: true }).click();
+  await expect(selector).toContainText("深度 Max");
+  await page.screenshot({ path: testInfo.outputPath("reasoning-picker.png") });
+  await page.keyboard.press("Escape");
+  await page.getByLabel("输入对话问题", { exact: true }).fill("Synthetic reasoning selection");
+  await page.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect.poll(() => submitted?.reasoning_effort).toBe("max");
+});
+
+for (const width of [1440, 390]) {
+  test(`compact model and reasoning menu stays within the viewport at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockAuthenticatedUser(page);
+    const writes = await mockGovernedAnswerModelBinding(page, [
+      { model_entry_id: 'deepseek', model_id: 'deepseek-flash', display_name: 'DeepSeek V4.1 Flash · 1017', provider_key: 'deepseek', provider_display_name: 'DeepSeek', is_default: true, reasoning_levels: ['none', 'low', 'high', 'max'], reasoning_effort: 'high' },
+      ...['5.1', '5.3', '5.2', '5'].map(version => ({ model_entry_id: `glm-${version}`, model_id: `glm-${version}`, display_name: `GLM-${version}`, provider_key: 'glm', provider_display_name: '智谱 AI', is_default: false, reasoning_levels: [] })),
+    ]);
+    await page.goto('/dialogue');
+    await expect.poll(() => writes.length).toBe(1);
+    const picker = page.getByRole('button', { name: '回答模型', exact: true });
+    await picker.click();
+    const menu = page.locator('.answer-model-menu');
+    await expect(page.getByRole('menuitem')).toHaveCount(2);
+    await expect(page.getByRole('menuitemradio')).toHaveCount(0);
+    const bounds = await menu.boundingBox();
+    expect(bounds!.height).toBeLessThan(160);
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    expect(bounds!.y).toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: testInfo.outputPath('compact-summary.png') });
+    await page.getByRole('menuitem', { name: /推理等级/ }).click();
+    await expect(page.getByRole('menuitemradio', { name: /默认/ })).toHaveAttribute('aria-checked', 'true');
+    await page.screenshot({ path: testInfo.outputPath('compact-reasoning.png') });
+    await page.getByRole('menuitemradio', { name: '深度 Max', exact: true }).click();
+    await expect(picker).toContainText('Max');
+    await expect(page.getByRole('menuitem', { name: /推理等级/ })).toBeFocused();
+    await page.getByRole('menuitem', { name: /推理等级/ }).click();
+    await page.getByRole('menuitemradio', { name: /默认/ }).click();
+    await expect(picker).toContainText('High');
+    await page.getByRole('menuitem', { name: /模型 DeepSeek/ }).click();
+    await expect(page.getByRole('textbox', { name: '搜索模型' })).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('compact-models.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menuitem', { name: /模型 DeepSeek/ })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeFocused();
+    await expect(menu).toHaveCount(0);
+    await picker.click();
+    await page.locator('.app-topbar').click({ position: { x: 5, y: 5 } });
+    await expect(menu).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
 test("shared dropdown renders governed answer models and supports keyboard selection", async ({ page }) => {
   await mockAuthenticatedUser(page);
   const writes = await mockGovernedAnswerModelBinding(page, [
@@ -1236,6 +1843,8 @@ test("shared dropdown renders governed answer models and supports keyboard selec
   const modelPicker = page.getByRole("button", { name: "回答模型", exact: true });
   await expect(modelPicker).toHaveText(/Model A/);
   await modelPicker.click();
+  await expect(page.getByRole('menuitem', { name: /推理等级/ })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: /模型 Model A/ }).click();
   const selectedOption = page.getByRole("menuitemradio", { name: /Model A/ });
   await expect(selectedOption).toHaveAttribute("aria-checked", "true");
   await expect(selectedOption.locator("svg").first()).toBeVisible();
@@ -1254,7 +1863,7 @@ test("answer method stays independent and a single published model remains visib
   ]);
   await page.goto("/dialogue");
   await expect.poll(() => writes.length).toBe(1);
-  await expect(page.getByTitle("新建业务对话")).toBeEnabled();
+  await expect(page.getByRole('button', { name: '新建对话', exact: true })).toBeEnabled();
   const composer = page.locator(".dialogue-composer");
   const methodPicker = composer.locator(".answer-method-picker > summary");
   await expect(composer.getByRole("button", { name: "截图", exact: true })).toHaveCount(0);
@@ -1264,10 +1873,11 @@ test("answer method stays independent and a single published model remains visib
   await expect(composer.getByLabel("输入对话问题", { exact: true })).toBeEnabled();
   await expect(uploadButton).toBeVisible();
   await expect(uploadButton).toBeEnabled();
-  await expect(methodPicker).toContainText("云端问答");
+  await expect(methodPicker).toContainText("云端 · 1 个服务");
   await expect(composer.getByRole("button", { name: "发送消息" })).toBeVisible();
-  await expect(composer.getByText("将发送至 智谱 GLM", { exact: true })).toBeVisible();
+  await expect(composer.getByText("将发送至 智谱 GLM", { exact: true })).not.toBeVisible();
   await methodPicker.click();
+  await expect(composer.getByText("将发送至 智谱 GLM", { exact: true })).toBeVisible();
   const menu = composer.getByLabel("选择回答方式");
   await expect(menu.getByRole("button")).toHaveCount(3);
   await expect(menu.getByText("内网问答", { exact: true })).toBeVisible();
@@ -1300,6 +1910,7 @@ test("model menu searches and returns focus without exposing administration", as
   const picker = page.getByRole('button', { name: '回答模型', exact: true });
   await expect(picker.locator('img')).toHaveCount(0); // Missing uploaded image uses the neutral fallback.
   await picker.click();
+  await page.getByRole('menuitem', { name: /模型 测试模型 0/ }).click();
   await expect(page.getByRole('textbox', { name: '搜索模型' })).toBeFocused();
   await page.getByRole('textbox', { name: '搜索模型' }).fill('不存在的型号');
   await expect(page.getByText('没有匹配的模型', { exact: true })).toBeVisible();
@@ -1328,7 +1939,7 @@ test("model menu Tab navigation reaches the authorized settings link", async ({ 
   const picker = page.getByRole('button', { name: '回答模型', exact: true });
   await expect(picker).toBeEnabled();
   await picker.click();
-  await expect(page.getByRole('menuitemradio')).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: /模型 唯一模型/ })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: '管理模型' })).toBeFocused();
   await page.keyboard.press('Escape');

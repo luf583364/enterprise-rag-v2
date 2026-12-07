@@ -8,11 +8,14 @@ const api = vi.hoisted(() => ({
   getTraceQueries: vi.fn(), getQueryActors: vi.fn(), getQueryDetail: vi.fn(),
   getOperationSnapshot: vi.fn(), getOperationReview: vi.fn(),
 }));
-vi.mock("@/modules/console/api", () => ({ ...api, isConsoleApiError: () => false }));
+vi.mock("@/modules/console/api", () => ({ ...api, isConsoleApiError: (error: { kind?: string }) => Boolean(error?.kind) }));
 
 // SSR executes the real page setup and computed bindings without a DOM dependency.
 type PageState = {
   loadPage: () => Promise<void>;
+  activeView: { value: "conversation" | "execution" | "quality" };
+  selectedRequestId: { value: string | null };
+  selectRecord: (record: QueryLogRecord) => void;
   actorFilter: { value: string };
   search: { value: string };
   records: { value: QueryLogRecord[] };
@@ -74,7 +77,7 @@ describe("admin account question records", () => {
     api.getTraceQueries.mockResolvedValue([failed]);
     api.getQueryDetail.mockResolvedValue({ query: failed, audit: [], conversation: null });
     const html = await renderPage();
-    const visible = html.slice(html.indexOf('class="diagnostic-hero'), html.indexOf('class="panel span-panel'));
+    const visible = html.slice(html.indexOf('class="diagnostic-hero'), html.indexOf('class="detail-tabs'));
     expect(visible).toContain("附件来源绑定数量超过允许上限");
     expect(visible).toContain("分析 · 处理失败");
     expect(visible).toContain("授权通过");
@@ -83,12 +86,12 @@ describe("admin account question records", () => {
   });
   it("falls back to recorded total duration without inventing stage timings", async () => {
     const html = await renderPage();
-    expect(html).toContain("已记录请求总耗时：42 ms");
+    expect(html).toContain("已记录请求总耗时：0 秒");
     expect(html).not.toContain('class="timeline"');
     expect(html).toContain("不估算缺失阶段的状态或耗时");
   });
   it("shows account ownership and complete persisted question and answer", async () => {
-    const html = await renderPage();
+    const html = await renderPage(async state => { state.activeView.value = "conversation"; });
     expect(html).toContain("涨三（zhangsan） · 人事部");
     expect(html).toContain("完整的报销流程问题");
     expect(html).toContain("完整回答包含附件要求及审核流程");
@@ -150,12 +153,59 @@ describe("admin account question records", () => {
     })]);
     api.getQueryActors.mockRejectedValue(new Error("unavailable"));
     api.getQueryDetail.mockResolvedValue({ query: record("old"), audit: [], conversation: null });
-    const html = await renderPage();
+    const html = await renderPage(async state => { state.activeView.value = "conversation"; });
     expect(html).toContain("历史记录未记录账号");
     expect(html).toContain("历史补录 · 耗时未知");
     expect(html).toContain("此记录未关联可读取的完整会话");
     expect(html).toContain("账号列表暂不可用");
-    expect(html.match(/<section class="diagnostic-hero[\s\S]*?<\/section>/)?.[0]).not.toContain("无检索命中");
-    expect(html).not.toContain('class="request-row');
+    expect(html.match(/<header class="diagnostic-hero[\s\S]*?<\/header>/)?.[0]).not.toContain("无检索命中");
+    expect(requestCards(html)).toHaveLength(1);
+    expect(html).toContain("历史补录");
+  });
+});
+
+
+describe("request detail workspace", () => {
+  it("keeps the request queue available when snapshot permission is denied", async () => {
+    api.getOperationSnapshot.mockRejectedValue({ kind: "permission-denied", status: 403 });
+    const html = await renderPage();
+    expect(requestCards(html)).toHaveLength(2);
+    expect(html).toContain("运行快照权限不足");
+    expect(html).not.toContain('class="stage-rail"');
+    expect(html).not.toContain("导出诊断信息");
+  });
+  it("keeps the request queue and selection when switching to unavailable quality review", async () => {
+    const html = await renderPage(async state => {
+      state.activeView.value = "quality";
+      expect(state.selectedRequestId.value).toBe("hr-request");
+    });
+    expect(requestCards(html)).toHaveLength(2);
+    expect(html).toContain("质量复核暂不可用");
+    expect(html).toContain("技术详情");
+  });
+  it("preserves the selected request when refreshing and clears it for an empty account", async () => {
+    await renderPage(async state => {
+      state.selectRecord(admin);
+      await state.loadPage();
+      expect(state.selectedRequestId.value).toBe(admin.request_id);
+      state.actorFilter.value = "no-records";
+      await state.loadPage();
+      expect(state.selectedRequestId.value).toBeNull();
+    });
+  });
+  it("does not attach a late answer to the newly selected request", async () => {
+    let finish!: (value: unknown) => void;
+    const html = await renderPage(async state => {
+      api.getQueryDetail.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      state.selectRecord(hr);
+      api.getQueryDetail.mockResolvedValueOnce({ query: admin, audit: [], conversation: { question: "新请求", answer: "新回答" } });
+      state.selectRecord(admin);
+      await settle();
+      finish({ query: hr, audit: [], conversation: { question: "旧请求", answer: "迟到的旧回答" } });
+      await settle();
+      state.activeView.value = "conversation";
+    });
+    expect(html).toContain("新回答");
+    expect(html).not.toContain("迟到的旧回答");
   });
 });

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { CitationItem } from "@/types/events";
+import type { CitationItem, WireCitation } from "@/types/events";
+import { citationPreview } from "@/utils/citationSources";
 
 defineProps<{
-  citations: CitationItem[];
+  citations: WireCitation[];
 }>();
 
 const FIELD_ORDER: Array<keyof CitationItem> = [
@@ -14,6 +15,10 @@ const FIELD_ORDER: Array<keyof CitationItem> = [
   "source_span",
   "score",
 ];
+
+function citationField(item: WireCitation, field: keyof CitationItem): unknown {
+  return field in item ? Reflect.get(item, field) : null;
+}
 </script>
 
 <template>
@@ -28,13 +33,13 @@ const FIELD_ORDER: Array<keyof CitationItem> = [
         <strong>{{ item.citation_id }}</strong>
         <dl>
           <template v-for="field in FIELD_ORDER" :key="field">
-            <div v-if="item[field] !== null && item[field] !== undefined && item[field] !== ''">
+            <div v-if="citationField(item, field) !== null && citationField(item, field) !== undefined && citationField(item, field) !== ''">
               <dt>{{ field }}</dt>
-              <dd>{{ item[field] }}</dd>
+              <dd>{{ citationField(item, field) }}</dd>
             </div>
           </template>
         </dl>
-        <p>{{ item.preview_text || "-" }}</p>
+        <p>{{ citationPreview(item) || "-" }}</p>
       </li>
     </ol>
     <p v-else class="empty">No evidence for the latest answer.</p>
@@ -44,7 +49,7 @@ const FIELD_ORDER: Array<keyof CitationItem> = [
 <style scoped>
 .evidence-drawer {
   min-height: 0;
-  border-left: 1px solid var(--c-border);
+  border-left: var(--border-width) solid var(--c-border);
   background: var(--c-surface-soft);
   padding: 1rem;
   overflow: auto;
@@ -71,7 +76,7 @@ h2 {
 }
 
 .evidence {
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 8px;
   background: var(--c-surface);
   padding: 0.75rem;

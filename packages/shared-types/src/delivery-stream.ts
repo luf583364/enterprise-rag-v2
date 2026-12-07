@@ -51,6 +51,7 @@ export interface DeliveryBegin {
   timezone: string;
   data_as_of?: string | null;
   citations: AnswerViewModel["citations"];
+  capabilities?: AnswerViewModel["capabilities"];
   blocks: DeliveryBlockSlot[];
 }
 export interface DeliveryPeriodValue {
@@ -78,7 +79,7 @@ export type DeliveryPayload =
     };
 export interface DeliveryChunkEvent {
   type: "delivery_chunk";
-  schema_version: "delivery-stream.v1";
+  schema_version: "delivery-stream.v1" | "delivery-stream.v2";
   request_id: string;
   trace_id: string;
   view_model_id: string;

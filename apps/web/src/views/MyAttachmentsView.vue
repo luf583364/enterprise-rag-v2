@@ -419,10 +419,9 @@ label {
   flex: 1;
   min-width: 180px;
 }
-input,
 button {
   font: inherit;
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 6px;
   padding: 9px 12px;
   background: var(--c-surface);
@@ -436,7 +435,6 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
-input:focus-visible,
 a:focus-visible {
   outline: var(--focus-outline);
   outline-offset: 3px;
@@ -463,7 +461,7 @@ th {
 th,
 td {
   padding: 17px 12px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
 }
 td strong {
   display: block;
@@ -526,7 +524,7 @@ small {
 }
 .preview {
   width: min(1000px, 90vw);
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   background: var(--c-surface);
   color: var(--c-text);
   border-radius: 12px;

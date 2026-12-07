@@ -47,7 +47,7 @@ defineEmits<{
   padding: 0 14px;
   color: var(--c-text-sub);
   background: var(--c-surface);
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 8px;
   font: inherit;
   font-size: var(--text-label);

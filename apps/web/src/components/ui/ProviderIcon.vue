@@ -35,7 +35,7 @@ const source = computed(() => uploadedLogoId.value
 </template>
 
 <style scoped>
-.provider-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--r-lg); color: var(--c-text-sub); background: var(--c-surface); }
+.provider-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border: var(--border-width) solid var(--c-border); border-radius: var(--r-lg); color: var(--c-text-sub); background: var(--c-surface); }
 .provider-icon.dark { background: #111; color: #fff; border-color: #111; }
 img { display: block; width: 76%; height: 76%; object-fit: contain; }
 .provider-icon.dark img { width: 84%; height: 84%; }

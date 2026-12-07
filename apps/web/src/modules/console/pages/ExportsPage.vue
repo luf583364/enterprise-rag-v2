@@ -323,8 +323,10 @@ function jobTitle(job: ReportExportJob): string {
     <div v-show="activeView === 'reports'" class="report-library">
       <section v-if="canRead" class="filters panel" aria-label="报告筛选">
         <form class="search-form" role="search" @submit.prevent="loadReports(true)">
-          <Search :size="17" aria-hidden="true" />
-          <input v-model="search" type="search" aria-label="搜索报告" placeholder="搜索报告名称、周期或配置标识">
+          <label class="field-shell">
+            <Search :size="17" aria-hidden="true" />
+            <input v-model="search" type="search" aria-label="搜索报告" placeholder="搜索报告名称、周期或配置标识">
+          </label>
           <button type="submit" :disabled="loading">搜索</button>
         </form>
         <AppSelect
@@ -504,19 +506,21 @@ function jobTitle(job: ReportExportJob): string {
 .report-center, .report-library { display: grid; gap: var(--console-section-gap); min-width: 0; }
 .report-center { width: 100%; max-width: 1440px; margin: 0 auto; }
 .report-center :deep(.page-header) { margin-bottom: 4px; }
-.panel { min-width: 0; padding: 20px; border: 1px solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); }
-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: var(--c-surface); color: var(--console-text-primary); font: inherit; font-size: var(--text-label); font-weight: var(--weight-semibold); cursor: pointer; }
+.panel { min-width: 0; padding: 20px; border: var(--border-width) solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; border: var(--border-width) solid var(--console-border-strong); border-radius: 8px; background: var(--c-surface); color: var(--console-text-primary); font: inherit; font-size: var(--text-label); font-weight: var(--weight-semibold); cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .5; }
 button:hover:not(:disabled) { background: var(--c-surface-2); }
-.report-center :is(button, input, summary):focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
+.report-center :is(button, summary):focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
 .primary, .primary:hover:not(:disabled) { color: var(--c-on-brand); background: var(--console-primary); border-color: var(--console-primary); }
-.view-switcher { display: flex; gap: 24px; border-bottom: 1px solid var(--console-border); }
+.view-switcher { display: flex; gap: 24px; border-bottom: var(--border-width) solid var(--console-border); }
 .view-switcher button { padding: 12px 4px; border: 0; border-radius: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--console-text-secondary); }
 .view-switcher button[aria-pressed="true"] { border-bottom-color: var(--console-primary); color: var(--console-primary-ink); }
 .view-switcher button span { padding: 1px 7px; border-radius: 6px; background: var(--console-primary-soft); font-size: var(--text-caption); }
 .filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .search-form { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; color: var(--console-text-muted); }
-.search-form input { min-width: 0; flex: 1; min-height: 38px; padding: 0 12px; border: 1px solid var(--console-border); border-radius: 8px; color: var(--console-text-primary); background: var(--c-surface); font: inherit; font-size: var(--text-label); }
+.search-form .field-shell { display: flex; flex: 1; align-items: center; gap: 8px; padding: 0 12px; }
+.search-form svg { flex: none; }
+.search-form input { flex: 1; }
 .analysis-conversion { padding-block: 14px; }
 summary { cursor: pointer; color: var(--console-text-secondary); font-size: var(--text-label); }
 summary span { margin-left: 12px; color: var(--console-text-muted); font-size: var(--text-caption); font-weight: var(--weight-regular); }
@@ -527,7 +531,7 @@ summary span { margin-left: 12px; color: var(--console-text-muted); font-size: v
 .library-heading { padding: 18px 22px; }
 .library-heading h2, .jobs h2 { margin: 0; font-size: var(--text-section); }
 .library-heading > span, .pagination { color: var(--console-text-secondary); font-size: var(--text-label); }
-.report-card { padding: 20px 22px 14px; border-top: 1px solid var(--console-border); }
+.report-card { padding: 20px 22px 14px; border-top: var(--border-width) solid var(--console-border); }
 .report-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(165px, .5fr) auto; align-items: center; gap: 18px; }
 .report-icon { display: grid; place-items: center; width: 44px; height: 50px; border-radius: 10px; background: var(--console-primary-soft); color: var(--console-primary-ink); }
 .report-heading { min-width: 0; }
@@ -558,7 +562,7 @@ dd { margin: 6px 0 0; font-size: var(--text-label); overflow-wrap: anywhere; }
 .jobs { display: grid; gap: 16px; }
 .jobs header p { margin: 6px 0 0; font-size: var(--text-label); }
 .job-list { display: grid; }
-.job-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 84px 160px 88px; align-items: center; gap: 16px; padding: 18px 0; border-top: 1px solid var(--console-border); }
+.job-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 84px 160px 88px; align-items: center; gap: 16px; padding: 18px 0; border-top: var(--border-width) solid var(--console-border); }
 .job-format { display: grid; place-items: center; height: 42px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 .job-copy { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
 .job-copy strong { font-size: var(--text-label); font-weight: var(--weight-medium); }

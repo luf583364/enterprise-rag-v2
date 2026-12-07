@@ -132,7 +132,7 @@ function listLabel(values: string[]): string {
 }
 
 .context-panel dl > div {
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
   padding: 11px 0;
 }
 

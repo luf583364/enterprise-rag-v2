@@ -16,7 +16,7 @@ const citations: ChatMessage["citations"] = [
 ];
 function view(ids: string[][]): AnswerViewModel {
   return {
-    schema_version: "answer-view-model.v1", status: "ready", citations,
+    schema_version: "answer-view-model.v1", status: "ready", citations, capabilities: [],
     blocks: ids.map((citation_ids, index) => ({ kind: "citations", block_id: `sources-${index}`,
       order: index, citation_ids, display: "numbered_list", visibility: "secondary", binding: {} })),
   } as unknown as AnswerViewModel;
@@ -24,6 +24,14 @@ function view(ids: string[][]): AnswerViewModel {
 const message: ChatMessage = { id: "answer", role: "assistant", content: "已核对。[1]", status: "complete", citations };
 
 describe("unified answer Footer", () => {
+  it("keeps the independently verified shipment citations alongside the attachment view", async () => {
+    const html = await renderToString(h(AnswerFooter, { message: {
+      ...message, answerView: view([["a"]]), shipmentFollowup: "物流查询结果",
+      citations: [citations[1]],
+    } }));
+    expect(html).toContain("资料甲.pdf");
+    expect(html).toContain("资料乙.docx");
+  });
   it.each([undefined, view([["a"]])])("keeps selected citations and four actions in the same Footer: %s", async answerView => {
     const html = await renderToString(h(MessageBubble, { message: { ...message, answerView } }));
     const footer = html.slice(html.indexOf('<footer class="answer-footer"'), html.indexOf('</footer>') + 9);

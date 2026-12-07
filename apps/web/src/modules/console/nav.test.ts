@@ -41,6 +41,7 @@ describe("类型化导航注册表", () => {
     expect(groups.flatMap((group) => group.items).map(({ label, to }) => ({ label, to }))).toEqual([
       { label: "运行总览", to: "/admin/overview" },
       { label: "请求诊断", to: "/admin/traces" },
+      { label: "回答反馈", to: "/admin/answer-feedback" },
       { label: "问题闭环", to: "/admin/bad-cases" },
     ]);
   });
@@ -66,7 +67,7 @@ describe("类型化导航注册表", () => {
       "定时报告",
       "报告通知",
     ]);
-    expect(allConsoleNavigationItems).toHaveLength(17);
+    expect(allConsoleNavigationItems).toHaveLength(18);
   });
 
   it("按四个任务分组展示导航，管理入口仍按 Capability 显示", () => {

@@ -9,11 +9,6 @@
 .dialogue-page.agent-report .message--assistant > .safe-markdown { font-size: var(--text-chat); line-height: var(--leading-reading); }
 .dialogue-page.agent-report .message__processing { width: 100%; padding: 3px 0 14px; margin-bottom: 23px; border-bottom: 1px solid var(--c-border); border-radius: 0; gap: 9px; font-size: 12px; color: var(--c-brand-link); }
 .dialogue-page.agent-report .message__processing .message__duration { margin-left: 4px; font-size: 11px; }
-.dialogue-page.agent-report .execution-progress { padding-bottom: 14px; margin-bottom: 23px; border-bottom: 1px solid var(--c-border); font-size: 12px; }
-.dialogue-page.agent-report .execution-progress summary { display: flex; align-items: center; width: 100%; padding: 3px 0; }
-.dialogue-page.agent-report .execution-progress__count { margin-left: auto; font-size: 11px; font-weight: 400; }
-.dialogue-page.agent-report .execution-progress ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
-.dialogue-page.agent-report .execution-progress li { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--c-border); font-size: 11px; }
 .dialogue-page.agent-report .block-stack { gap: 22px; }
 .dialogue-page.agent-report .narrative-block .eyebrow { display: none; }
 .dialogue-page.agent-report .narrative-block:not(.is-conclusion) > h2,
@@ -46,7 +41,7 @@
 .dialogue-page.agent-report .result-table { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .dialogue-page.agent-report .result-table__head { background: transparent; padding: 8px 0; }
 .dialogue-page.agent-report .result-table table { font-size: var(--text-body); }
-.dialogue-page.agent-report .result-table th { background: transparent; font-size: var(--text-body); font-weight: 400; }
+.dialogue-page.agent-report .result-table th { background: transparent; font-size: var(--text-body); }
 .dialogue-page.agent-report .result-table td { border-color: var(--c-border); }
 .dialogue-page.agent-report .chart-panel { background: transparent; border: 1px solid var(--c-border); border-radius: var(--r-lg); box-shadow: none; padding: 16px 18px 12px; }
 .dialogue-page.agent-report .chart-panel:hover { box-shadow: none; }

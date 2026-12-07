@@ -95,6 +95,8 @@ export interface KnowledgeBaseDocumentCatalog {
   document_count: number;
   chunk_count: number | null;
   documents: KnowledgeBaseDocumentCatalogItem[];
+  /** Same-KB content matches for operator review; never an automatic deletion or publication rule. */
+  duplicate_content_groups?: string[][];
 }
 
 export interface KnowledgeBaseLegacyImportPreview {

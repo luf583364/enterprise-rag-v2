@@ -311,6 +311,19 @@ export async function fetchChatAttachment(
   return response.blob();
 }
 
+export async function fetchChatAttachmentPreview(
+  sessionId: string, attachmentRef: string, apiKey?: string, signal?: AbortSignal,
+): Promise<string> {
+  const response = await fetch(
+    `/api/chat/attachments/${encodeURIComponent(attachmentRef)}/preview?session_id=${encodeURIComponent(sessionId)}`,
+    { headers: requestHeaders(apiKey), credentials: "include", signal },
+  );
+  if (!response.ok) throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  const text: unknown = await response.json();
+  if (typeof text !== "string") throw new Error("文档预览不可用");
+  return text;
+}
+
 export async function deleteChatAttachment(
   sessionId: string,
   attachmentRef: string,
@@ -388,6 +401,7 @@ function attachmentErrorCode(code: string): string {
     ATTACHMENT_REQUEST_INVALID: "附件请求无效，请检查文件和当前会话",
     ATTACHMENT_SERVICE_UNAVAILABLE: "附件处理服务暂不可用",
     ATTACHMENT_TYPE_UNSUPPORTED: "暂不支持这种文件格式",
+    ATTACHMENT_SIGNATURE_INVALID: "文件内容与扩展名不一致，请另存为对应格式后重新上传。RTF 富文本请另存为 UTF-8 文本或 DOCX。",
     ATTACHMENT_TOO_LARGE: "文件超过上传大小限制",
   };
   return messages[code] ?? networkReason(code);

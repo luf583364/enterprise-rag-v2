@@ -28,7 +28,7 @@ const filtering = computed(() => Boolean(search.value.trim() || moduleFilter.val
 <template>
   <section class="role-capabilities" aria-label="已配置的权限能力">
     <div v-if="capabilities.length" class="capability-toolbar">
-      <label class="capability-search">
+      <label class="capability-search field-shell">
         <Search :size="17" aria-hidden="true" />
         <input v-model="search" type="search" aria-label="搜索权限名称或说明" placeholder="搜索权限名称或说明">
       </label>
@@ -64,18 +64,17 @@ const filtering = computed(() => Boolean(search.value.trim() || moduleFilter.val
 <style scoped>
 .role-capabilities { display: grid; gap: 16px; min-width: 0; }
 .capability-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.capability-search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; min-height: var(--console-control-height); padding: 0 12px; border: 1px solid var(--console-border); border-radius: 8px; background: var(--c-surface); color: var(--console-text-secondary); }
-.capability-search:focus-within { outline: var(--focus-outline); outline-offset: 2px; }
-.capability-search input { width: 100%; min-width: 0; padding: 8px 0; border: 0; outline: none; background: transparent; color: var(--console-text-primary); font: inherit; }
+.capability-search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; min-height: var(--console-control-height); padding: 0 12px; color: var(--console-text-secondary); }
+.capability-search input { width: 100%; min-width: 0; }
 .capability-toolbar :deep(.app-select) { width: 190px; }
 .match-count { color: var(--console-text-muted); font-size: var(--text-label); }
-.capability-scroll { min-width: 0; overflow: auto; border: 1px solid var(--console-border); border-radius: 8px; }
+.capability-scroll { min-width: 0; overflow: auto; border: var(--border-width) solid var(--console-border); border-radius: 8px; }
 .capability-scroll.is-expanded { max-height: 560px; scrollbar-gutter: stable; }
 table { width: 100%; min-width: 620px; table-layout: fixed; border-collapse: collapse; font-size: var(--text-body); }
 .name-column { width: 27%; }.module-column { width: 21%; }
 th { height: 40px; padding: 8px 18px; background: var(--console-neutral-soft); color: var(--console-text-primary); text-align: left; font-weight: var(--weight-semibold); }
 .is-expanded th { position: sticky; top: 0; z-index: 1; }
-td { height: 54px; padding: 12px 18px; border-top: 1px solid var(--console-border); vertical-align: middle; color: var(--console-text-secondary); }
+td { height: 54px; padding: 12px 18px; border-top: var(--border-width) solid var(--console-border); vertical-align: middle; color: var(--console-text-secondary); }
 td strong, td > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 td strong { color: var(--console-text-primary); font-weight: var(--weight-semibold); }
 tbody tr:hover { background: var(--console-surface-subtle); }

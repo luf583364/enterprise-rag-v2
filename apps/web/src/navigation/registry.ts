@@ -86,6 +86,8 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
       {
         title: "质量",
         items: [
+          { id: "answer-feedback", label: "回答反馈", to: "/admin/answer-feedback",
+            icon: "feedback", requiredAnyCapabilities: ["system.badcase.manage"] },
           {
             id: "bad-cases",
             label: "问题闭环",
@@ -179,13 +181,6 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
       {
         title: "模型与交付",
         items: [
-          {
-            id: "managed-skills",
-            label: "企业技能",
-            to: "/admin/managed-skills",
-            icon: "puzzle",
-            requiredAnyCapabilities: ["system.runtime.read"],
-          },
           {
             id: "model-config",
             label: "模型配置",
@@ -327,6 +322,7 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
       managementMenu("operations", "运行与质量", [
         "overview",
         "traces",
+        "answer-feedback",
         "bad-cases",
         "knowledge-runtime",
       ]),
@@ -337,7 +333,6 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
         "authorization-operations",
       ]),
       managementMenu("platform", "平台配置", [
-        "managed-skills",
         "datasources",
         "dictionaries",
         "query-catalog",

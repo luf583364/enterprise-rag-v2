@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { formatElapsedTime } from "@/utils/dateTime";
 import { failureReason } from "./requestDiagnostics";
 
 import type {
@@ -18,11 +19,11 @@ watch(() => props.stages, (stages) => {
 const selectedStage = computed(() => stageByLayer.value[selectedLayer.value]);
 
 const layerLabels: Record<OperationLayer, string> = {
-  query_routing: "查询路由",
-  execution: "执行",
-  evidence: "证据",
-  analysis: "分析",
-  delivery: "交付",
+  query_routing: "请求理解",
+  execution: "任务执行",
+  evidence: "证据整理",
+  analysis: "分析核验",
+  delivery: "结果交付",
 };
 
 const stageByLayer = computed<Partial<Record<OperationLayer, OperationStageDto>>>(() =>
@@ -127,7 +128,7 @@ function reasonSummary(reasonCodes: string[]): string {
           @click="selectedLayer = layer"
         >
           <span class="stage-heading"
-            ><span class="stage-index">0{{ OPERATION_STAGE_LAYERS.indexOf(layer) + 1 }}</span
+            ><span class="stage-marker" aria-hidden="true"></span
             ><strong>{{ layerLabels[layer] }}</strong></span
           >
           <span class="status-text"
@@ -149,168 +150,57 @@ function reasonSummary(reasonCodes: string[]): string {
           >
           <span class="duration">{{
             stageByLayer[layer]?.durationMs != null
-              ? `${stageByLayer[layer]!.durationMs.toLocaleString("zh-CN")} ms`
+              ? formatElapsedTime(stageByLayer[layer]!.durationMs!)
               : "—"
           }}</span>
         </button>
+        <section v-if="selectedLayer === layer" class="stage-detail" aria-live="polite" aria-label="阶段详情">
+          <div class="detail-heading">
+            <strong>{{ layerLabels[selectedLayer] }}</strong
+            ><span>{{ selectedStage ? authorityLabel(selectedStage.authority) : "未记录" }}</span>
+          </div>
+          <p>{{ reasonSummary(selectedStage?.reasonCodes ?? []) }}</p>
+          <details v-if="selectedStage?.artifactRefs.length" :key="`${selectedLayer}-artifacts`">
+            <summary>产物追溯 · {{ selectedStage.artifactRefs.length }} 项</summary>
+            <div v-for="artifact in selectedStage.artifactRefs" :key="artifact.artifactId">
+              <code>{{ artifact.artifactType }} · {{ artifact.artifactId }}</code>
+              <code v-if="artifact.artifactHash">SHA-256 · {{ artifact.artifactHash }}</code>
+            </div>
+            <p>仅显示产物标识与指纹，正文按原有权限和保存期限管理。</p>
+          </details>
+          <details v-if="selectedStage?.reasonCodes.length" :key="selectedLayer">
+            <summary>查看记录代码</summary>
+            <code v-for="reason in selectedStage.reasonCodes" :key="reason">{{ reason }}</code>
+          </details>
+        </section>
       </li>
     </ol>
-    <section class="stage-detail" aria-live="polite" aria-label="阶段详情">
-      <div class="detail-heading">
-        <strong>{{ layerLabels[selectedLayer] }}</strong
-        ><span>{{ selectedStage ? authorityLabel(selectedStage.authority) : "未记录" }}</span>
-      </div>
-      <p>{{ reasonSummary(selectedStage?.reasonCodes ?? []) }}</p>
-      <details v-if="selectedStage?.artifactRefs.length" :key="`${selectedLayer}-artifacts`">
-        <summary>产物追溯 · {{ selectedStage.artifactRefs.length }} 项</summary>
-        <div v-for="artifact in selectedStage.artifactRefs" :key="artifact.artifactId">
-          <code>{{ artifact.artifactType }} · {{ artifact.artifactId }}</code>
-          <code v-if="artifact.artifactHash">SHA-256 · {{ artifact.artifactHash }}</code>
-        </div>
-        <p>仅显示产物标识与指纹，正文按原有权限和保存期限管理。</p>
-      </details>
-      <details v-if="selectedStage?.reasonCodes.length" :key="selectedLayer">
-        <summary>查看记录代码</summary>
-        <code v-for="reason in selectedStage.reasonCodes" :key="reason">{{ reason }}</code>
-      </details>
-    </section>
+    <p class="record-note">未记录不代表未执行；不适用阶段不表示失败。</p>
+
   </div>
 </template>
 
 <style scoped>
-.stage-rail {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  gap: 8px;
-}
-.stage-rail li {
-  min-width: 0;
-  --stage-color: var(--console-neutral);
-}
-.tone-success {
-  --stage-color: var(--console-success) !important;
-}
-.tone-warning {
-  --stage-color: var(--console-warning) !important;
-}
-.tone-danger {
-  --stage-color: var(--console-danger) !important;
-}
-button {
-  width: 100%;
-  min-height: 126px;
-  padding: 16px 12px;
-  text-align: left;
-  color: var(--console-text-primary);
-  font: inherit;
-  background: transparent;
-  border: 1px solid transparent;
-  border-bottom: 2px solid var(--console-border);
-  border-radius: 8px 8px 0 0;
-  cursor: pointer;
-}
-button:hover {
-  background: var(--console-neutral-soft);
-}
-button[aria-pressed="true"] {
-  background: var(--c-surface-2);
-  border-bottom-color: var(--console-primary-ink);
-}
-button:focus-visible,
-summary:focus-visible {
-  outline: 2px solid var(--console-primary-ink);
-  outline-offset: 3px;
-}
-.stage-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.stage-index {
-  font-size: var(--text-caption);
-  color: var(--console-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-strong {
-  font-size: var(--text-label);
-}
-.status-text {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 12px 0 7px;
-  color: var(--console-text-secondary);
-  font-size: var(--text-caption);
-}
-i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--stage-color);
-  flex: none;
-}
-.duration {
-  font-size: var(--text-label);
-  font-variant-numeric: tabular-nums;
-  color: var(--console-text-primary);
-}
-.stage-detail {
-  margin-top: 16px;
-  padding: 16px 18px;
-  background: var(--c-surface-2);
-  border-radius: 8px;
-}
-.detail-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.detail-heading span {
-  font-size: var(--text-caption);
-  color: var(--console-text-muted);
-}
-p {
-  margin: 8px 0 0;
-  color: var(--console-text-secondary);
-  font-size: var(--text-label);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-details {
-  margin-top: 8px;
-  color: var(--console-text-muted);
-  font-size: var(--text-caption);
-}
-summary {
-  cursor: pointer;
-  width: fit-content;
-}
-code {
-  display: block;
-  margin-top: 6px;
-  overflow-wrap: anywhere;
-  font-family: var(--font-mono);
-}
-@container (max-width: 620px) {
-  .stage-rail {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  button {
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    align-items: center;
-    gap: 8px;
-    padding: 12px;
-    border-bottom-width: 1px;
-    border-radius: 6px;
-  }
-  .status-text {
-    margin: 0;
-  }
-}
+.stage-rail { list-style: none; padding: 0; margin: 0; }
+.stage-rail li { position: relative; min-width: 0; --stage-color: var(--console-neutral); }
+.stage-rail li:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 29px; bottom: -12px; width: 1px; background: var(--console-border); }
+.tone-success { --stage-color: var(--console-success) !important; }
+.tone-warning { --stage-color: var(--console-warning) !important; }
+.tone-danger { --stage-color: var(--console-danger) !important; }
+button { position: relative; display: flex; align-items: center; gap: 18px; width: 100%; min-height: 42px; padding: 9px 6px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; }
+button:hover { background: var(--console-surface-subtle); }
+.stage-heading { display: flex; align-items: center; gap: 18px; }
+.stage-marker { display: block; flex: none; width: 13px; height: 13px; box-sizing: border-box; border: 2px solid var(--stage-color); border-radius: 50%; background: var(--console-card-bg); }
+button[aria-pressed=true] .stage-marker { box-shadow: inset 0 0 0 2px var(--console-card-bg); background: var(--stage-color); }
+strong { font-size: 14px; color: var(--console-text-primary); }
+.status-text { font-size: 13px; color: var(--stage-color); }
+.duration { margin-left: auto; font-size: 12px; color: var(--console-text-muted); font-variant-numeric: tabular-nums; }
+.stage-detail { margin: 0 0 12px 39px; padding-bottom: 8px; }
+.detail-heading { display: none; }
+p { margin: 2px 0 0; color: var(--console-text-secondary); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+details { margin-top: 10px; color: var(--console-text-muted); font-size: 12px; }
+summary { cursor: pointer; width: fit-content; }
+code { display: block; margin-top: 6px; overflow-wrap: anywhere; font-family: var(--font-mono); }
+.record-note { margin: 12px 0 18px; font-size: 12px; color: var(--console-text-muted); }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--console-primary); outline-offset: 2px; }
 </style>

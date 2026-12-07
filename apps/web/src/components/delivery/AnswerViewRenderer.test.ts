@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { h } from "vue";
+import { topicParagraphs } from "@/utils/safeMarkdown";
 import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
 
 import AnswerViewRenderer from "./AnswerViewRenderer.vue";
+import { answerViewFromStructuredResult, structuredResultFromMessage } from "@/utils/messageStructuredResult";
 import type {
   AnswerBlockV1,
   AnswerBlockV2,
@@ -22,6 +24,131 @@ const binding: ContentBindingV1 = {
   limitation_ids: [],
   evidence_ids: [],
 };
+
+it("preserves attachment paragraphs, nested lists and supplied order without inventing a report layout", async () => {
+  const paragraph = "这是同一段中的限定条件。".repeat(30);
+  const model = view("partial", [
+    { kind: "summary", body: paragraph, block_id: "lead", binding, citation_ids: [], visibility: "primary", order: 0 },
+    ...["### 规则差异\n\n- 配置\n  - 使用默认值\n- 上传\n  - 保留两份记录", "### 存储\n\n保留业务记录。", "### 审计\n\n记录访问。"].map((text, i) => ({
+      kind: "key_findings" as const, block_id: "topic-" + i, binding, citation_ids: [], visibility: "primary" as const, order: i + 1,
+      items: [{ finding_id: "f" + i, claim_id: "c" + i, text, statement_kind: "fact" as const, evidence_ids: [], citation_ids: [] }],
+    })),
+  ]);
+  model.capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
+  const html = await renderToString(h(AnswerViewRenderer, { viewModel: model, externalStatus: true }));
+  expect(html).not.toContain("附件总结");
+  expect(html).not.toContain("reading-pairs");
+  expect(html).not.toContain("reading-topic");
+  expect(html).not.toContain("is-lead");
+  expect(html).toContain(paragraph);
+  expect(html.match(/<ul\b/g)?.length).toBe(3);
+  expect(html).toContain("使用默认值");
+  expect(html.indexOf(paragraph)).toBeLessThan(html.indexOf("规则差异"));
+  expect(html.indexOf("规则差异")).toBeLessThan(html.indexOf("存储"));
+  expect(html).toBe(await renderToString(h(AnswerViewRenderer, {
+    viewModel: JSON.parse(JSON.stringify(model)), externalStatus: true,
+  })));
+});
+
+it("reflows dense explanations without breaking code, quotes or exact text", () => {
+  const token = "`alpha。beta`";
+  const quote = "“保留此句。也保留下一句。”";
+  const text = "核对".repeat(34) + token + "。" + quote + "注意".repeat(36) + "。其余条件照原文。";
+  const paragraphs = topicParagraphs(text);
+  expect(paragraphs.length).toBeGreaterThan(1);
+  expect(paragraphs.join("")).toBe(text);
+  expect(paragraphs.some(line => line.includes(token))).toBe(true);
+  expect(paragraphs.some(line => line.includes(quote))).toBe(true);
+});
+
+it("keeps a sole informational citation note quiet and accessible", async () => {
+  const model = view("ready", [{
+    kind: "limitations", block_id: "source", order: 1, binding, citation_ids: [], visibility: "primary",
+    items: [{ limitation_id: "s", code: "ATTACHMENT_CITATION_SCOPE_INFO", severity: "info", message: "已核对引用。" }],
+  }]);
+  model.capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
+  const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+  expect(html).toContain("is-citation-note");
+  expect(html).toContain("已核对引用。");
+  expect(html).not.toContain("is-limitation");
+});
+
+it("leads with the supplied verification causes and preserves all details collapsed", async () => {
+  const summary = "1 项缺少原文支持；3 项未取得有效核验回执。相关内容未交付。";
+  const model = view("partial", [{
+    kind: "limitations", block_id: "limits", order: 0, binding, citation_ids: [], visibility: "primary",
+    items: [
+      { limitation_id: "scope", code: "ATTACHMENT_SELECTED_RANGE_ONLY", message: "按所引片段核对。", severity: "warning" },
+      { limitation_id: "rejected", code: "ANALYSIS_CANDIDATE_CLAIMS_REJECTED", message: summary, severity: "warning" },
+    ],
+  }]);
+  model.capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
+  const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+  expect(html.indexOf(summary)).toBeLessThan(html.indexOf("<details"));
+  expect(html).not.toMatch(/<details[^>]* open/);
+  expect(html).toContain("按所引片段核对。");
+});
+
+it("renders new demand-driven content unchanged on restore without inferred report headings or missing-file actions", async () => {
+  const model = view("ready", [{
+    kind: "key_findings", block_id: "one", order: 0, binding, citation_ids: [], visibility: "primary",
+    items: [{ finding_id: "f1", claim_id: "c1", text: "期限为五天。", statement_kind: "fact", evidence_ids: [], citation_ids: [] }],
+  }, {
+    kind: "actions", block_id: "actions", order: 1, binding, citation_ids: [], visibility: "secondary",
+    actions: [{ action_id: "missing", action_type: "open_artifact", target_artifact_id: "absent", label: "打开文件", enabled: true }],
+  }]);
+  model.capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
+  const render = (value: AnswerViewModelV1) => renderToString(h(AnswerViewRenderer, { viewModel: value, reportMode: true, externalStatus: true }));
+  const live = await render(model);
+  expect(live).toBe(await render(JSON.parse(JSON.stringify(model))));
+  expect(live).toContain("期限为五天。");
+  for (const unwanted of ["已验证结论", "文件概览", "结构化分析", "行动建议", "打开文件", "item-index", "is-report"])
+    expect(live).not.toContain(unwanted);
+});
+
+it("uses the shared footer sources for new output while standalone readers retain source access", async () => {
+  const model = attachmentView();
+  model.capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
+  const before = JSON.stringify(model);
+  const standalone = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+  const inChat = await renderToString(h(AnswerViewRenderer, { viewModel: model, externalSources: true }));
+  expect(standalone).toContain('class="inline-evidence"');
+  expect(inChat).not.toContain('class="inline-evidence"');
+  expect(JSON.stringify(model)).toBe(before);
+});
+
+it("renders the entire topical finding before any interaction and keeps its sentence order", async () => {
+  const sentences = ["甲".repeat(65) + "。", "乙".repeat(65) + "。"];
+  const model = view("ready", [{
+    kind: "key_findings", block_id: "one", order: 0, binding, citation_ids: [], visibility: "primary",
+    items: [{ finding_id: "f1", claim_id: "c1", text: "### 交接安排\n\n" + sentences.join(""),
+      statement_kind: "fact", evidence_ids: [], citation_ids: [] }],
+  }]);
+  model.capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
+  const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+  expect(html).toContain("交接安排");
+  expect(html).not.toContain("<details");
+  expect(html.indexOf(sentences[0])).toBeGreaterThan(0);
+  expect(html.indexOf(sentences[1])).toBeGreaterThan(html.indexOf(sentences[0]));
+  expect(html).toContain(sentences.join(""));
+});
+
+it.each(["pending", "failed", "ready"] as const)("retains %s file status and offers only a supported ready operation", async status => {
+  const model = view("partial", [{ kind: "artifact", block_id: "file", artifact_id: "report-one", artifact_kind: "report",
+    title: "材料报告", status, open_mode: "drawer", order: 0, binding, citation_ids: [], visibility: "primary" }, {
+    kind: "actions", block_id: "actions", order: 1, binding, citation_ids: [], visibility: "primary",
+    actions: [
+      { action_id: "open", action_type: "open_artifact", target_artifact_id: "report-one", enabled: true, label: "打开文件" },
+      { action_id: "pdf", action_type: "export_pdf", target_artifact_id: "report-one", enabled: true, label: "下载 PDF" },
+    ],
+  }]);
+  model.artifacts = [{ artifact_id: "report-one", kind: "report", version: "1", title: "材料报告", status,
+    snapshot_ref: model.delivery_plan_ref, available_formats: status === "ready" ? ["html"] : [], created_at: model.created_at }];
+  const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+  expect(html).toContain(status === "ready" ? "报告已就绪" : status === "failed" ? "报告生成失败" : "报告正在准备");
+  expect(html).not.toContain("下载 PDF");
+  expect(html.includes("打开文件")).toBe(status === "ready");
+});
 
 it("keeps server-selected supplementary metrics collapsed for live and restored views", async () => {
   const html = await renderToString(h(AnswerViewRenderer, {
@@ -204,6 +331,68 @@ function attachmentView(status: AnswerViewModelV1["status"] = "ready"): AnswerVi
 }
 
 describe("attachment document reading", () => {
+  it("keeps the Delivery-selected unavailable answer visible while incidental limits stay folded", async () => {
+    const model = view("partial", [{
+      kind: "limitations", block_id: "answer-unavailable", label: "限制说明", order: 0,
+      binding: { ...binding, limitation_ids: ["unavailable"] }, citation_ids: [], visibility: "primary",
+      items: [{ limitation_id: "unavailable", code: "ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE",
+        message: "当前已核验材料不足以回答该问题。", severity: "warning" }],
+    }, {
+      kind: "limitations", block_id: "incidental", label: "限制说明", order: 1,
+      binding: { ...binding, limitation_ids: ["range", "as-of"] }, citation_ids: [], visibility: "secondary",
+      items: [
+        { limitation_id: "range", code: "ATTACHMENT_SELECTED_RANGE_ONLY", message: "仅核对已选择范围。", severity: "warning" },
+        { limitation_id: "as-of", code: "ANALYSIS_DATA_AS_OF_UNKNOWN", message: "资料截至时间未知。", severity: "warning" },
+      ],
+    }]);
+    const restored = answerViewFromStructuredResult(JSON.parse(JSON.stringify(
+      structuredResultFromMessage({ answerView: model }),
+    )));
+    for (const viewModel of [model, restored]) {
+      const html = await renderToString(h(AnswerViewRenderer, { viewModel, reportMode: true }));
+      const defaultVisible = html.replace(/<details\b[^>]*>[\s\S]*?<\/details>/g, "");
+      expect(defaultVisible).toContain("当前已核验材料不足以回答该问题。");
+      expect(defaultVisible).not.toContain("仅核对已选择范围。");
+      expect(html).toContain("仅核对已选择范围。");
+      expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|>)/);
+    }
+  });
+
+  it.each(["primary", "details"] as const)("preserves %s overview visibility after history restoration", async (visibility) => {
+    const model = attachmentView();
+    const overview = model.blocks.find(block => block.block_id === "overview")!;
+    overview.visibility = visibility;
+    const restored = answerViewFromStructuredResult(JSON.parse(JSON.stringify(
+      structuredResultFromMessage({ answerView: model }),
+    )));
+    for (const viewModel of [model, restored]) {
+      const html = await renderToString(h(AnswerViewRenderer, { viewModel, reportMode: true }));
+      expect(html).toContain("本文件包括年休假天数及申请流程。");
+      const overviewDisclosure = /<details[^>]*><summary[^>]*>文件概览<\/summary>/;
+      if (visibility === "details") expect(html).toMatch(overviewDisclosure);
+      else expect(html).not.toMatch(overviewDisclosure);
+    }
+  });
+
+  it("keeps per-finding source buttons when the persisted attachment view is restored", async () => {
+    const model = attachmentView();
+    const findings = model.blocks.find(block => block.kind === "key_findings");
+    if (!findings || findings.kind !== "key_findings") throw new Error("missing findings");
+    model.citations = [1, 2].map(index => ({ ...model.citations[0],
+      citation_id: `citation-${index}`, evidence_id: `evidence-${index}`,
+      file_id: "same-attachment", source_span: `paragraph-${index}`,
+    }));
+    findings.items.forEach((item, index) => { item.citation_ids = [`citation-${index + 1}`]; });
+    findings.citation_ids = model.citations.map(citation => citation.citation_id);
+    const restored = JSON.parse(JSON.stringify(model));
+    const html = await renderToString(h(AnswerViewRenderer, {
+      viewModel: restored, compactSources: true, externalSources: true,
+    }));
+    expect(html.match(/class="inline-evidence"/g)).toHaveLength(2);
+    expect(restored.citations).toEqual(model.citations);
+    expect(restored.blocks).toEqual(model.blocks);
+  });
+
   it("groups independently verified recommendation steps by their typed block label", async () => {
     const model = attachmentView("partial");
     const actions = model.blocks.find((block) => block.kind === "key_findings");
@@ -255,8 +444,7 @@ describe("attachment document reading", () => {
     const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
 
     expect(html).toContain("is-document");
-    expect(html).toMatch(/<details[^>]*class="delivery-section document-disclosure"[^>]*><summary[^>]*>文件概览/);
-    expect(html).not.toMatch(/<details[^>]*open[^>]*class="delivery-section document-disclosure"/);
+    expect(html).not.toMatch(/<details[^>]*><summary[^>]*>文件概览/);
     for (const hidden of ["已验证交付", "结构化分析", "分析要点", "2 项", "1 项", "1 条"]) {
       expect(html.replace(/<[^>]*>/g, "")).not.toContain(hidden);
     }
@@ -423,6 +611,8 @@ describe("AnswerViewRenderer", () => {
       actions: [{ action_id: "open-report", action_type: "open_artifact", label: "打开报告",
         enabled: true, target_artifact_id: "report-one" }],
     }]);
+    model.artifacts = [{ artifact_id: "report-one", kind: "report", version: "1", title: "报告", status: "ready",
+      snapshot_ref: model.delivery_plan_ref, available_formats: ["html"], created_at: model.created_at }];
     const html = await renderToString(h(AnswerViewRenderer, { viewModel: model, resourcesOnly: true }));
     expect(html).toContain("打开报告");
     expect(html).not.toContain("数据截止：");
@@ -513,7 +703,7 @@ describe("AnswerViewRenderer", () => {
     );
 
     expect(rendererSource).toContain("gap: 0");
-    expect(narrativeSource).toContain("border-top: 1px solid var(--c-border)");
+    expect(narrativeSource).toContain("border-top: var(--border-width) solid var(--c-border)");
     expect(narrativeSource).not.toContain("border-left: 3px solid var(--c-brand)");
     expect(narrativeSource).not.toContain("box-shadow: var(--panel-shadow-soft)");
   });

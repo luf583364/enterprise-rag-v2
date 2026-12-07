@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
         <Sparkles :size="16" />
         提问销售数据
       </label>
-      <div class="business-composer__input">
+      <div class="business-composer__input field-shell">
         <textarea
           id="business-message"
           v-model="draft"
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(var(--c-brand-rgb), 0.05), transparent 260px), var(--c-bg);
+  background: transparent;
   padding-bottom: 18px;
 }
 
@@ -250,7 +250,7 @@ onBeforeUnmount(() => {
 
 .business-workspace__history {
   max-height: 330px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 14px;
   background: color-mix(in srgb, var(--c-surface) 58%, transparent);
   overflow: hidden;
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--c-surface) 94%, transparent);
   box-shadow: 0 20px 56px rgba(31, 31, 26, 0.16);
   padding: 13px 14px 9px;
-  backdrop-filter: blur(16px);
+  
 }
 
 .business-composer label {
@@ -289,6 +289,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-end;
   gap: 10px;
+  padding: 8px 12px;
 }
 
 .business-composer textarea {
@@ -297,12 +298,6 @@ onBeforeUnmount(() => {
   min-height: 52px;
   max-height: 150px;
   resize: vertical;
-  border: 0;
-  background: transparent;
-  color: var(--c-text);
-  padding: 6px 2px;
-  line-height: 1.55;
-  outline: 0;
 }
 
 .business-composer button {

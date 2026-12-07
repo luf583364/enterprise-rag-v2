@@ -26,6 +26,7 @@ export interface DeliveryDraftBlock {
   accessibleSummary: string | null;
 }
 export interface DeliveryDraft {
+  streamVersion?: DeliveryChunkEvent["schema_version"];
   requestId: string;
   traceId: string;
   viewModelId: string;
@@ -69,7 +70,7 @@ const text = (value: unknown, max: number) =>
 const exactKeys = (value: object, keys: string[]) =>
   Object.keys(value).every((key) => keys.includes(key));
 function requireValid(value: unknown): asserts value {
-  if (!value) throw new Error("Invalid delivery-stream.v1 draft");
+  if (!value) throw new Error("Invalid delivery stream draft");
 }
 export function isGovernedDeliveryValue(value: unknown, type: string): boolean {
   if (["decimal", "percentage", "currency"].includes(type))
@@ -236,7 +237,7 @@ export function applyDeliveryChunk(
       "sequence",
       "payload",
     ]) &&
-      event.schema_version === "delivery-stream.v1" &&
+      ["delivery-stream.v1", "delivery-stream.v2"].includes(event.schema_version) &&
       id(event.request_id) &&
       id(event.trace_id) &&
       event.request_id === requestId &&
@@ -269,9 +270,16 @@ export function applyDeliveryChunk(
         "data_as_of",
         "citations",
         "blocks",
+        ...(event.schema_version === "delivery-stream.v2" ? ["capabilities"] : []),
       ]),
     );
     const ref = p.delivery_plan_ref;
+    requireValid(event.schema_version !== "delivery-stream.v2" || Array.isArray(p.capabilities));
+    requireValid(p.capabilities === undefined || (Array.isArray(p.capabilities)
+      && p.capabilities.length <= 32 && new Set(p.capabilities.map(c => c?.capability_id)).size === p.capabilities.length
+      && p.capabilities.every(c => c && text(c.capability_id, 256)
+        && exactKeys(c, ["capability_id", "enabled", "disabled_reason"])
+        && typeof c.enabled === "boolean" && (c.enabled ? c.disabled_reason == null : text(c.disabled_reason, 256)))));
     requireValid(
       ref &&
         id(ref.artifact_id) &&
@@ -315,6 +323,7 @@ export function applyDeliveryChunk(
         ),
     );
     return {
+      streamVersion: event.schema_version,
       requestId,
       traceId: event.trace_id,
       viewModelId: event.view_model_id,
@@ -325,6 +334,7 @@ export function applyDeliveryChunk(
   }
   requireValid(
     previous &&
+      event.schema_version === (previous.streamVersion ?? "delivery-stream.v1") &&
       event.sequence === previous.sequence + 1 &&
       event.view_model_id === previous.viewModelId,
   );
@@ -633,7 +643,9 @@ export function requireDeliveryFinal(draft: DeliveryDraft, view: AnswerViewModel
       view.schema_version === draft.manifest.view_schema_version &&
       view.content_hash === draft.manifest.expected_content_hash &&
       canonical(view.delivery_plan_ref) === canonical(draft.manifest.delivery_plan_ref) &&
-      canonical(view.citations) === canonical(draft.manifest.citations),
+      canonical(view.citations) === canonical(draft.manifest.citations)
+      && (draft.manifest.capabilities === undefined
+        || canonical(view.capabilities) === canonical(draft.manifest.capabilities)),
   );
   requireValid(
     draft.blocks.length === draft.manifest.blocks.length && draft.blocks.every((b) => b.complete),

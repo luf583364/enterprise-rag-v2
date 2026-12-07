@@ -104,7 +104,7 @@ async function createMainWindow() {
     minWidth: MIN_WINDOW_BOUNDS.width,
     minHeight: MIN_WINDOW_BOUNDS.height,
     show: false,
-    backgroundColor: "#f7f5ef",
+    backgroundColor: "#ffffff",
     title: "DHE 企业知识中枢 · 开发版",
     icon: windowIcon,
     autoHideMenuBar: true,

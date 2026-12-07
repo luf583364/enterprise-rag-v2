@@ -10,9 +10,11 @@ import type { ConnectionWriteV1, ModelAccessDraftV1, ModelAccessReleaseV1, Model
 
 vi.mock("vue", async load => ({ ...await load<typeof import("vue")>(), onBeforeUnmount: vi.fn(), useSSRContext: () => ({ modules: new Set<string>() }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
+vi.mock("@/stores/dialogue", () => ({ useDialogueStore: () => dialogue }));
 vi.mock("@/api/networkPolicy", async load => ({ ...await load<typeof import("@/api/networkPolicy")>(), fetchNetworkAvailability: vi.fn() }));
 vi.mock("@/api/modelAccess", () => ({ modelAccessApi: Object.fromEntries(["environment", "providers", "destinations", "draft", "state", "save", "catalog", "refreshCatalog", "test", "validate", "publish", "releases", "release", "rollback", "connectionState", "uploadLogo", "logoUrl"].map(name => [name, vi.fn()])) }));
 const auth = reactive({ identityRevision: 0, capabilities: ["model_access.read", "model_access.manage", "model_access.publish"], hasCapability(key: string) { return this.capabilities.includes(key); } });
+const dialogue = reactive({ networkBinding: null as { answer_method: string } | null, syncDefaultAnswerModel: vi.fn() });
 const initial: ModelAccessDraftV1 = {
   draft_id: "draft-1", revision: 2, connections: [{ connection_id: "conn-1", revision: 1, display_name: "测试云服务", provider_key: "compatible", adapter_id: "openai_compatible", service_kind: "model", base_url: "https://model.test/v1", destination_id: "destination-1", destination_revision: 1, credential_configured: true, credential_source: "encrypted", state: "ready", updated_at: "2026-09-14T00:00:00Z" }],
   models: [{ model_entry_id: "model-1", revision: 1, connection_id: "conn-1", model_id: "test-model", display_name: "测试型号", model_kind: "chat", capabilities: { context_tokens: 32000, max_output_tokens: 4096 }, metadata_provenance: { source: "admin_confirmed", confirmed_by: "owner", confirmed_at: "2026-09-14T00:00:00Z" }, catalog_presence: "manual", validation_state: "ready" }],
@@ -39,6 +41,7 @@ interface State {
   destinations: Ref<import("@/api/modelAccess").ModelDestination[]>;
   assign(purpose: ModelPurposeId, mode: ModelNetworkMode, model: string): void;
   setDefaultModel(mode: ModelNetworkMode, model: string): void;
+  saveDefaultModel(mode: ModelNetworkMode, model: string): Promise<void>;
   statusOf(connection: ModelAccessDraftV1["connections"][number]): string;
   modelOptions(kind: string, mode: ModelNetworkMode): {value: string; label: string}[];
   publish(): Promise<void>;
@@ -49,6 +52,7 @@ const scopes: ReturnType<typeof effectScope>[] = [];
 function setup() { const scope = effectScope(); scopes.push(scope); return scope.run(() => (Page as unknown as { setup(props: object, ctx: object): State }).setup({}, { expose: vi.fn() }))!; }
 async function settle() { await flushPromises(); await nextTick(); }
 beforeEach(() => {
+  dialogue.networkBinding = null;
   vi.resetAllMocks(); auth.capabilities = ["model_access.read", "model_access.manage", "model_access.publish"];
   vi.mocked(modelAccessApi.environment).mockResolvedValue({ schema_version: "environment-models.v1", enabled: false, runtime_mode: null, models: [] });
   vi.mocked(modelAccessApi.draft).mockResolvedValue(structuredClone(initial));
@@ -61,6 +65,43 @@ beforeEach(() => {
 afterEach(() => scopes.splice(0).forEach(scope => scope.stop()));
 
 describe("model access configuration behavior", () => {
+  it("persists the default selection across reload without publishing or probing", async () => {
+    const page = setup(); await settle();
+    vi.mocked(modelAccessApi.save).mockImplementation(async input => {
+      const saved = { ...structuredClone(initial), revision: 3, purpose_bindings: input.purpose_bindings.map(binding => ({ ...binding, model_revision: 1, required_capabilities: [] })) };
+      vi.mocked(modelAccessApi.draft).mockResolvedValue(saved);
+      return saved;
+    });
+    await page.saveDefaultModel("connected", "model-1");
+    expect(page.pendingBindings.value).toBe(false);
+    expect(page.message.value).toContain("刷新后会保留");
+    await page.load();
+    expect(page.bindings.value.find(binding => binding.purpose_id === "answer")?.model_entry_id).toBe("model-1");
+    expect(modelAccessApi.save).toHaveBeenCalledOnce();
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+    expect(modelAccessApi.test).not.toHaveBeenCalled();
+  });
+  it("keeps a failed default save pending and allows explicit retry", async () => {
+    const page = setup(); await settle();
+    vi.mocked(modelAccessApi.save).mockRejectedValueOnce(new Error("保存失败"));
+    await page.saveDefaultModel("connected", "model-1");
+    expect(page.pendingBindings.value).toBe(true);
+    expect(page.error.value).toBe("保存失败");
+    expect(page.message.value).toBe("");
+    expect(page.bindings.value.find(binding => binding.purpose_id === "answer")?.model_entry_id).toBe("model-1");
+    vi.mocked(modelAccessApi.save).mockResolvedValue({ ...structuredClone(initial), revision: 3 });
+    await page.saveBindings();
+    expect(page.pendingBindings.value).toBe(false);
+    expect(modelAccessApi.save).toHaveBeenCalledTimes(2);
+  });
+  it("ignores invalid defaults and read-only default changes", async () => {
+    const page = setup(); await settle();
+    await page.saveDefaultModel("connected", "unknown-model");
+    await page.saveDefaultModel("intranet", "model-1");
+    auth.capabilities = ["model_access.read"]; await settle();
+    await page.saveDefaultModel("connected", "model-1");
+    expect(modelAccessApi.save).not.toHaveBeenCalled();
+  });
   it("refreshes addresses without replacing the draft or closing the unsaved connection", async () => {
     const page = setup(); await page.load();
     page.drawerOpen.value = true;

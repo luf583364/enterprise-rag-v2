@@ -249,7 +249,7 @@ function toneLabel(item: DashboardStatusItem): string {
   align-items: center;
   min-height: 22px;
   padding: 0 8px;
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 999px;
   background: rgba(255, 254, 250, 0.72);
   color: var(--console-text-secondary);
@@ -293,7 +293,7 @@ button {
   cursor: pointer;
 }
 .quiet-button {
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   background: var(--console-card-bg);
   color: var(--console-text-secondary);
 }
@@ -317,7 +317,7 @@ button {
   min-height: 92px;
   padding: 14px;
   overflow: hidden;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
   box-shadow: var(--console-card-shadow-soft);
@@ -388,7 +388,7 @@ button {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   overflow: hidden;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
   box-shadow: var(--console-card-shadow-soft);
@@ -396,7 +396,7 @@ button {
 .metric-item {
   min-width: 0;
   padding: 15px 17px 14px;
-  border-right: 1px solid var(--console-border);
+  border-right: var(--border-width) solid var(--console-border);
 }
 .metric-item:last-child {
   border-right: 0;
@@ -413,7 +413,7 @@ button {
   place-items: center;
   width: 15px;
   height: 15px;
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 50%;
   color: var(--console-text-muted);
   font-family: var(--font-sans);
@@ -435,7 +435,7 @@ button {
 .surface {
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
   box-shadow: var(--console-card-shadow-soft);
@@ -502,7 +502,7 @@ h2 {
   min-height: 56px;
   padding: 8px 4px;
   border: 0;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
   background: transparent;
   color: inherit;
   text-align: left;
@@ -599,7 +599,7 @@ h2 {
     border-right: 0;
   }
   .metric-item:nth-child(n + 4) {
-    border-top: 1px solid var(--console-border);
+    border-top: var(--border-width) solid var(--console-border);
   }
   .metric-item:nth-child(n + 4) {
     grid-column: span 3;

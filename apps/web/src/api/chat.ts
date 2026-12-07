@@ -1,6 +1,8 @@
 import type { ChatEvent, ChatRequest, ChatResponse } from "@/types/events";
 import { SseContractError, SseParser, validateOfficeSkillRun } from "@/utils/sseParser";
 
+export const AGENT_SCOPE_CHANGED = "agent_scope_changed";
+
 // Transport silence only; active task heartbeats keep server-owned budgets in charge.
 const STREAM_IDLE_TIMEOUT_MS = 90_000;
 
@@ -15,6 +17,8 @@ export interface StreamChatOptions {
   apiKey?: string;
   signal?: AbortSignal;
   onEvent: (event: ChatEvent) => void;
+  observeRunId?: string;
+  onRun?: (runId: string) => void;
 }
 
 export interface StreamChatResult {
@@ -54,22 +58,44 @@ export async function streamChat(
   try {
     signal.throwIfAborted();
     armTimeout();
-    const response = await fetch("/api/chat", {
-      method: "POST",
+    const url = options.observeRunId ? `/api/chat/agent-runs/${encodeURIComponent(options.observeRunId)}/events` : "/api/chat";
+    const init = {
+      method: options.observeRunId ? "GET" : "POST",
       headers: {
         Accept: "text/event-stream",
         "Content-Type": "application/json",
         ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
       },
-      body: JSON.stringify({ ...request, stream: true }),
+      body: options.observeRunId ? undefined : JSON.stringify({ ...request, stream: true }),
       signal,
-    });
+    };
+    let response = await fetch(url, init);
+    let legacyPresentation = false;
+    const onEvent = (event: ChatEvent) => {
+      options.onEvent(event);
+      if (event.type === "start" && legacyPresentation) {
+        options.onEvent({ type: "warning", code: "delivery_stream_legacy", message: "当前服务使用兼容展示；更新服务后可使用新版分段呈现。" });
+      }
+    };
+    if (!options.observeRunId && request.delivery_stream_version === "delivery-stream.v2" && response.status === 422) {
+      const detail = (await response.clone().json().catch(() => null))?.detail;
+      // Only a pre-execution schema rejection can be renegotiated; never retry an executing task.
+      if (Array.isArray(detail) && detail.length === 1 && detail[0]?.type === "literal_error"
+        && JSON.stringify(detail[0].loc) === '["body","delivery_stream_version"]'
+        && detail[0].ctx?.expected === "'delivery-stream.v1'") {
+        signal.throwIfAborted();
+        response = await fetch(url, { ...init, body: JSON.stringify({ ...request, stream: true, delivery_stream_version: "delivery-stream.v1" }) });
+        legacyPresentation = true;
+      }
+    }
 
     if (!response.ok) {
       throw new ChatApiError(await response.text(), response.status);
     }
+    const runId = response.headers.get("X-Agent-Run-ID");
+    if (runId) options.onRun?.(runId);
     if (isJsonResponse(response)) {
-      emitJsonChatResponse(request, (await response.json()) as ChatResponse, options.onEvent);
+      emitJsonChatResponse(request, (await response.json()) as ChatResponse, onEvent);
       return { status: response.status };
     }
     if (!response.body) {
@@ -94,12 +120,25 @@ export async function streamChat(
         if (event.type === "office_skill_run" && event.session_id !== (request.session_id ?? "default")) {
           throw new SseContractError("Office task session identity changed");
         }
-        options.onEvent(event);
+        if (event.type === "agent_files" && (event.session_id !== request.session_id ||
+            event.run_id !== (options.observeRunId ?? runId))) {
+          throw new SseContractError("Agent download run identity changed");
+        }
+        onEvent(event);
+        if ((runId || options.observeRunId) && event.type === "error" && event.code === AGENT_SCOPE_CHANGED) {
+          cancelReader();
+          return { status: response.status };
+        }
         if (event.type === "done") {
           parser.finish();
           cancelReader();
           return { status: response.status };
         }
+      }
+      // Bounded runs commit the failure before publishing it. Deliver done if it arrived in the same chunk.
+      if ((runId || options.observeRunId) && events.some(event => event.type === "error")) {
+        cancelReader();
+        return { status: response.status };
       }
       if (done) {
         for (const event of parser.finish()) options.onEvent(event);

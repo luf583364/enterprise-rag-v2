@@ -4,6 +4,13 @@ import { describe, expect, it } from "vitest";
 import SafeMarkdownContent from "./SafeMarkdownContent.vue";
 
 describe("governed narrative rendering", () => {
+  it("keeps branches inside their numbered step and continues numbering after them", async () => {
+    const content = "3. 核对数量\n   - 相符则登记\n   - 不符则隔离\n4. 通知交接方";
+    const html = await renderToString(h(SafeMarkdownContent, { content }));
+    expect(html.match(/<ol\b/g)).toHaveLength(1);
+    expect(html).toMatch(/<ol start="3"[^>]*>.*核对数量.*<ul>.*相符则登记.*<\/ul>.*<\/li>.*通知交接方/s);
+  });
+
   it("retains safe lists while disabling tables inferred from narrative text", async () => {
     const content = "- 检查原件\n- <script>alert(1)</script>\n\n| 类别 | 要求 |\n| --- | --- |\n| A | 原件 |";
     const plain = await renderToString(h(SafeMarkdownContent, { content, allowTables: false }));

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { formatElapsedTime } from "@/utils/dateTime";
 import type { OperationLayer, OperationReviewV1 } from "@shared";
 
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
@@ -41,9 +42,9 @@ function assessmentLabel(value: string): string {
   <section class="review-card" aria-live="polite">
     <header class="review-header">
       <div>
-        <span class="eyebrow">FIVE-LAYER ALIGNMENT</span>
-        <h2>执行链路对比</h2>
-        <p>将当前权威五层期望与该请求实际留下的运行事实逐层对齐，不重新执行请求。</p>
+
+        <h2>执行记录检查</h2>
+        <p>保留原有采集检查结果；不适用或未记录的阶段不能直接判为请求失败。</p>
       </div>
       <StatusBadge :tone="verdictTone">
         {{ verdictLabels[review.comparison.verdict] }}
@@ -54,7 +55,7 @@ function assessmentLabel(value: string): string {
       <div><span>请求 ID</span><strong class="mono">{{ review.request_id }}</strong></div>
       <div><span>Route</span><strong>{{ review.query.route }}</strong></div>
       <div><span>终止阶段</span><strong>{{ review.query.terminal_stage }}</strong></div>
-      <div><span>耗时</span><strong>{{ review.query.latency_ms }} ms</strong></div>
+      <div><span>耗时</span><strong>{{ formatElapsedTime(review.query.latency_ms) }}</strong></div>
     </div>
 
     <div class="comparison-table">
@@ -83,21 +84,20 @@ function assessmentLabel(value: string): string {
 </template>
 
 <style scoped>
-.review-card { padding: 24px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); }
+.review-card { padding: 24px; background: var(--console-card-bg); border: var(--border-width) solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); }
 .review-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-.eyebrow { color: var(--console-primary-ink); font-size: var(--text-caption); font-weight: var(--weight-semibold); letter-spacing: .12em; }
 h2 { margin: 7px 0 6px; font-size: var(--text-title); }
 p { margin: 0; color: var(--console-text-secondary); }
 .request-strip { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 10px; margin: 22px 0; }
-.request-strip div { min-width: 0; padding: 13px 14px; background: var(--console-surface-subtle); border: 1px solid var(--console-border); border-radius: 10px; }
+.request-strip div { min-width: 0; padding: 13px 14px; background: var(--console-surface-subtle); border: var(--border-width) solid var(--console-border); border-radius: 10px; }
 .request-strip span, .request-strip strong { display: block; }
 .request-strip span { color: var(--console-text-muted); font-size: var(--text-caption); }
 .request-strip strong { margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .request-strip .mono { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
-.comparison-table { overflow: hidden; border: 1px solid var(--console-border); border-radius: 12px; }
+.comparison-table { overflow: hidden; border: var(--border-width) solid var(--console-border); border-radius: 12px; }
 .comparison-head, .comparison-row { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr .8fr 1.15fr; gap: 12px; align-items: center; padding: 13px 16px; }
 .comparison-head { color: var(--console-text-muted); background: var(--c-surface-2); font-size: var(--text-caption); font-weight: var(--weight-semibold); }
-.comparison-row { min-height: 66px; border-top: 1px solid var(--console-border); font-size: var(--text-label); }
+.comparison-row { min-height: 66px; border-top: var(--border-width) solid var(--console-border); font-size: var(--text-label); }
 .comparison-row.match { box-shadow: inset 4px 0 var(--console-success); }
 .comparison-row.warning, .comparison-row.missing { box-shadow: inset 4px 0 var(--console-warning); }
 .comparison-row.failure { box-shadow: inset 4px 0 var(--console-danger); }

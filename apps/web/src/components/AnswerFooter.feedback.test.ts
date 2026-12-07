@@ -72,9 +72,15 @@ describe("persisted employee feedback", () => {
     const { bindings: b, props } = mount(); await settle(); await b.mark("like");
     expect(b.feedbackMode.value).toBe("local"); expect(b.feedback.value).toBe("like");
     expect(sessionsApi.saveFeedback).not.toHaveBeenCalled();
-    vi.mocked(sessionsApi.feedback).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(sessionsApi.feedback).mockRejectedValue(new Error("offline"));
     props.message.id = "m2"; await settle(); await b.mark("dislike");
     expect(b.feedbackMode.value).toBe("unavailable"); expect(b.feedback.value).toBeNull();
     expect(sessionsApi.saveFeedback).not.toHaveBeenCalled();
+    expect(b.feedbackError.value).toContain("未提交");
+    vi.mocked(sessionsApi.feedback).mockResolvedValue({ enabled: true, feedback: null });
+    vi.mocked(sessionsApi.saveFeedback).mockResolvedValue(state("dislike"));
+    await b.mark("dislike");
+    expect(b.feedback.value).toBe("dislike");
+    expect(sessionsApi.listMessages).not.toHaveBeenCalled();
   });
 });

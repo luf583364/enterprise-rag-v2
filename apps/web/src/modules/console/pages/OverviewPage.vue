@@ -285,7 +285,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   gap: 0;
   margin-bottom: 0;
   overflow: hidden;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
 }
@@ -294,7 +294,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   min-height: 112px;
   padding: 20px 18px;
   border: 0;
-  border-right: 1px solid var(--console-border);
+  border-right: var(--border-width) solid var(--console-border);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -350,7 +350,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 }
 .anomaly-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 9px;
 }
 .anomaly-table {
@@ -368,7 +368,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 }
 .anomaly-table td {
   padding: 13px 14px;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
   color: var(--console-text-secondary);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -383,7 +383,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 .panel {
   min-width: 0;
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   padding: 17px 18px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -420,7 +420,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
   color: var(--console-text-secondary);
@@ -433,7 +433,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 }
 .ghost {
   height: 28px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 6px;
   background: var(--console-card-bg);
   color: var(--console-text-secondary);
@@ -455,7 +455,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 .mini-list li {
   min-width: 0;
   overflow: hidden;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
   padding: 12px 0;
 }
 .mini-row {
@@ -517,7 +517,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
     grid-template-columns: repeat(2, 1fr);
   }
   .kpis :deep(.metric) {
-    border-bottom: 1px solid var(--console-border);
+    border-bottom: var(--border-width) solid var(--console-border);
   }
   .kpis :deep(.metric:nth-child(even)) {
     border-right: 0;

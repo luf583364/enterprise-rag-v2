@@ -154,6 +154,7 @@ test("logistics overview presents two exact metrics, monthly charts and tables w
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
     writeText: async (text: string) => { document.documentElement.dataset.copiedTable = text; },
   } }));
+  await quantityDetail.locator(".result-table").hover();
   await quantityDetail.getByRole("button", { name: "复制表格", exact: true }).click();
   const copied = await page.evaluate(() => document.documentElement.dataset.copiedTable);
   expect(copied).toContain("9007199254740993.0100 吨");

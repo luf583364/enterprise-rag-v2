@@ -10,7 +10,6 @@ import type {
   OperationSnapshotDto,
   OperationSourceKind,
 } from "@/modules/console/api/types";
-import OperationStageRail from "@/modules/console/components/operations/OperationStageRail.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
 const props = defineProps<{ snapshot: OperationSnapshotDto }>();
@@ -116,9 +115,8 @@ function formatTime(value: string): string {
   <article class="snapshot" aria-live="polite">
     <header class="snapshot-header">
       <div>
-        <span class="eyebrow">运行诊断</span>
-        <h4>五层运行快照</h4>
-        <p class="snapshot-time">诊断汇总时间 · {{ formatTime(snapshot.generatedAt) }}</p>
+        <h4>运行快照</h4>
+        <p class="snapshot-time">按已保存的记录展示 · {{ formatTime(snapshot.generatedAt) }}</p>
       </div>
       <StatusBadge :tone="overallTone(snapshot.overallStatus)">
         {{ overallStatusLabels[snapshot.overallStatus] }}
@@ -128,24 +126,21 @@ function formatTime(value: string): string {
     <p v-if="snapshot.overallStatus === 'partial'" class="partial-note" role="status">
       此请求包含兼容执行路径或部分采集信息；请分别查看阶段结果与采集详情。
     </p>
-    <OperationStageRail :key="snapshot.requestId" :stages="snapshot.stages" />
 
-    <section class="metrics-section" aria-label="运行指标">
-      <div class="section-heading">
-        <h5>运行指标</h5>
-        <span>{{ visibleStageMetrics.length }} 项</span>
-      </div>
-      <div v-if="visibleStageMetrics.length" class="metric-grid">
-        <div v-for="metric in visibleStageMetrics" :key="metric.key">
-          <span>{{ metric.label }}</span
-          ><strong>{{ metricValue(metric.value, metric.unit) }}</strong>
+    <section class="technical-details" aria-label="版本与采集详情">
+      <section class="metrics-section" aria-label="运行指标">
+        <div class="section-heading">
+          <h5>运行指标</h5>
+          <span>{{ visibleStageMetrics.length }} 项</span>
         </div>
-      </div>
-      <p v-else class="empty-note">该请求未采集阶段计数，不代表请求没有执行。</p>
-    </section>
-
-    <details class="technical-details" :key="snapshot.requestId">
-      <summary>版本与采集详情 <span>运行版本 · 数据来源 · 审计摘要</span></summary>
+        <div v-if="visibleStageMetrics.length" class="metric-grid">
+          <div v-for="metric in visibleStageMetrics" :key="metric.key">
+            <span>{{ metric.label }}</span
+            ><strong>{{ metricValue(metric.value, metric.unit) }}</strong>
+          </div>
+        </div>
+        <p v-else class="empty-note">该请求未采集阶段计数，不代表请求没有执行。</p>
+      </section>
       <p class="request-id">请求 ID · {{ snapshot.requestId }}</p>
       <p class="empty-note detail-note">
         按请求发生时保存的记录汇总。缺失信息不由前端估算，不适用的阶段不表示执行失败。
@@ -200,7 +195,7 @@ function formatTime(value: string): string {
         </template>
         <span v-else>未读取到对应的业务数据访问审计，不能据此判断全部审计正常。</span>
       </footer>
-    </details>
+    </section>
   </article>
 </template>
 
@@ -208,11 +203,8 @@ function formatTime(value: string): string {
 .snapshot {
   container-type: inline-size;
   min-width: 0;
-  padding: 24px;
+  padding: 0;
   margin-bottom: 16px;
-  background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
-  border-radius: 12px;
   font-family: var(--font-sans);
 }
 .snapshot-header,
@@ -289,7 +281,7 @@ h5 {
   font-variant-numeric: tabular-nums;
 }
 .technical-details {
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
 }
 summary {
   padding: 16px 0 0;
@@ -338,7 +330,7 @@ dd {
 }
 .snapshot-details {
   padding: 18px 0;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
 }
 .availability-list {
   display: grid;
@@ -366,7 +358,7 @@ dd {
   flex-wrap: wrap;
   gap: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
   font-size: var(--text-caption);
   color: var(--console-text-secondary);
   line-height: 1.6;

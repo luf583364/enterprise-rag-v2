@@ -301,9 +301,10 @@ onBeforeUnmount(() => {
 .sales-bi__header h1 { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--text-title); }
 p { margin: 0; }.eyebrow { color: var(--c-brand-link); font-weight: var(--weight-semibold); }
 .sales-bi__header > div > p:last-child, .sales-bi__context > span, .sales-bi__context > p { color: var(--c-text-sub); font-size: var(--text-label); }
-button, input { min-height: 40px; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); font: inherit; }
+button { min-height: 40px; padding: var(--sp-2) var(--sp-4); border: var(--border-width) solid var(--c-border-strong); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); font: inherit; }
+input { min-height: 40px; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); cursor: pointer; white-space: nowrap; } button:disabled { opacity: .55; cursor: default; }
-button:focus-visible, input:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
+button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 .sales-bi__controls { flex-wrap: wrap; align-items: end; justify-content: flex-start; border: var(--panel-border); border-radius: var(--r-lg); background: var(--panel-bg); padding: var(--sp-4) var(--sp-5); }.sales-bi__controls label { display: grid; gap: var(--sp-2); font-size: var(--text-label); color: var(--c-text-sub); }.sales-bi__rule { flex: 1 1 240px; max-width: 420px; }
 .sales-bi__query { background: var(--c-brand); color: var(--c-on-brand); border-color: var(--c-brand); }
 .sales-bi__shortcuts { display: flex; gap: var(--sp-1); margin-left: auto; }.sales-bi__shortcuts button { border-color: transparent; background: transparent; padding-inline: var(--sp-3); font-size: var(--text-label); }.sales-bi__shortcuts button:hover:not(:disabled) { color: var(--c-brand-link); background: var(--c-brand-soft); }
@@ -311,6 +312,6 @@ button:focus-visible, input:focus-visible { outline: var(--focus-outline); outli
 .sales-bi__month { flex: 0 0 164px; }
 .sales-bi__month :deep(.date-picker__trigger) { min-height: 40px; }
 .sales-bi__context { color: var(--c-text-sub); font-size: var(--text-caption); }.sales-bi__context > summary { cursor: pointer; }.sales-bi__context > summary span { margin-left: var(--sp-4); color: var(--c-brand-link); }.sales-bi__context > span, .sales-bi__context > strong { display: block; margin-top: var(--sp-2); }.sales-bi__context > summary:focus-visible { outline: var(--focus-outline); outline-offset: 4px; }
-.sales-bi__state { padding: var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); }.is-error { color: var(--c-danger); }
+.sales-bi__state { padding: var(--sp-5); border: var(--border-width) solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); }.is-error { color: var(--c-danger); }
 .sales-bi__data { min-width: 0; }
 </style>

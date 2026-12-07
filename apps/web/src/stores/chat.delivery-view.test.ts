@@ -163,7 +163,7 @@ describe("chat D5 delivery view", () => {
     const hydratedDom = await renderMessage(hydrated.messages[0]);
 
     expect(hydrated.messages[0].answerView).toEqual(answerView);
-    const recordedTime = /<span class="message__duration"[^>]*>用时 1 秒<\/span>/;
+    const recordedTime = /<span class="message__duration"[^>]*>用时 1\.2 秒<\/span>/;
     expect(liveDom).toMatch(recordedTime);
     expect(hydratedDom).not.toContain('class="message__duration"');
     expect(hydratedDom).toBe(liveDom.replace(/<button[^>]*class="message__processing"[\s\S]*?<\/button>/, "<!---->"));
@@ -187,9 +187,22 @@ describe("chat D5 delivery view", () => {
     },
   );
 
+  it("restores the saved denial on the original failed user turn", async () => {
+    mocks.listMessages.mockResolvedValueOnce([{ message_id: "failed-user", role: "user", content: "原问题",
+      delivery_status: "failed", error_code: "source_not_readable", citations: [], structured_result: null,
+      created_at: "2026-07-27T00:00:00Z" }]);
+    const store = useChatStore();
+    store.selectSession("saved-error");
+    await vi.waitFor(() => expect(store.messages).toHaveLength(1));
+    const html = await renderToString(h(MessageBubble, { message: store.messages[0] }));
+    expect(html).toContain("原问题");
+    expect(html).toContain("当前无法读取所选资料");
+    expect(html).not.toContain("重新发送这条问题");
+  });
+
   it.each(["partial", "ready"] as const)("does not let a saved %s view mask an interrupted message", async status => {
     mocks.listMessages.mockResolvedValueOnce([{ message_id: "saved-error", role: "assistant", content: "retained content",
-      delivery_status: "failed", error_code: "CLIENT_STREAM_INACTIVE", citations: [],
+      delivery_status: "failed", error_code: "stream_interrupted", citations: [],
       structured_result: { version: "message-structured-result.v2", answer_view_model: { ...answerView, status } },
       request_id: "request-1", created_at: "2026-07-27T00:00:00Z" }]);
     const store = useChatStore();
@@ -198,9 +211,8 @@ describe("chat D5 delivery view", () => {
     expect(store.messages[0].status).toBe("error");
     const html = await renderToString(h(MessageBubble, { message: store.messages[0], reportMode: true }));
     const processing = html.match(/<button[^>]*class="message__processing"[\s\S]*?<\/button>/)?.[0];
-    expect(processing).toContain("回答未完成");
-    expect(processing).not.toContain("部分交付");
-    expect(processing).not.toContain("回答已完成");
+    expect(processing).toContain(status === "partial" ? "部分交付" : "回答已完成");
+    expect(html).toContain("连接已中断");
     expect(processing).not.toContain("<svg");
   });
 

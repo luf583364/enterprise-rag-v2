@@ -74,7 +74,7 @@ const dots = computed(() =>
   min-height: 44px;
   padding: 7px 8px;
   border: 0;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
   border-radius: 5px;
   background: transparent;
   color: var(--console-text-primary);

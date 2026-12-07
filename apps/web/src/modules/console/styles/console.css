@@ -6,10 +6,10 @@
   --console-page-padding: var(--workspace-pad-x);
   --console-section-gap: 16px;
   --console-section-gap-lg: 20px;
-  --console-card-radius: 14px;
+  --console-card-radius: var(--r-xl);
   --console-card-shadow: none;
   --console-card-shadow-soft: none;
-  --console-control-height: 36px;
+  --console-control-height: var(--control-height);
 
   --console-primary: var(--c-brand);
   --console-primary-ink: var(--c-brand-link);
@@ -66,7 +66,7 @@
 
 .ai-console .state-panel {
   min-height: 320px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
   box-shadow: var(--console-card-shadow-soft);
@@ -99,7 +99,6 @@
 }
 
 .ai-console .content :is(.toolbar, .filters) > :is(input, select, button, .search),
-.ai-console .content .filters > label > input,
 .ai-console .content :is(.toolbar, .filters) :is(.app-select__trigger, .date-picker__trigger) {
   height: var(--console-control-height);
   min-height: var(--console-control-height);
@@ -108,7 +107,7 @@
 .ai-console .ghost,
 .ai-console .primary {
   min-height: 34px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   font-weight: var(--weight-semibold);
 }
 
@@ -120,7 +119,7 @@
 
 .ai-console .content .page-header {
   padding-bottom: 18px;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
   margin-bottom: 22px;
 }
 
@@ -164,7 +163,7 @@
   flex-wrap: wrap;
 }
 
-.ai-console .content :is(button, a, input, select, textarea):focus-visible {
+.ai-console .content :is(button, a, select):focus-visible {
   outline: var(--focus-outline);
   outline-offset: 3px;
 }

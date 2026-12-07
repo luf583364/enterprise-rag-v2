@@ -13,11 +13,21 @@ available.
 
 - Windows PowerShell 5.1 or later.
 - Node.js and npm on `PATH`.
-- The backend virtual environment at `apps/api/.venv` with project dependencies.
+- The backend Python virtual environment at `apps/api/.venv` with pip.
 - Installed web dependencies under `apps/web/node_modules`.
 - Installed desktop dependencies under `apps/desktop/node_modules`.
 
-Dependency installation is intentionally explicit. Run this once when the
+Every desktop startup (including Retry) checks the installed backend packages
+against the current `apps/api/pyproject.toml` runtime requirements. Missing or
+out-of-range packages are installed before database preparation. Satisfied
+versions and optional extras are preserved. The launcher checks installed
+dependency compatibility and exercises the enabled chat runtime's SQLite
+checkpoint reader in memory before reporting
+success. Failure stops startup and the launcher log contains the reason.
+An owned development API is restarted when its packages change. A maintenance
+runtime that needs dependency changes must be updated through maintenance.
+
+Run this once when the
 desktop dependencies are missing:
 
 ```powershell
@@ -25,8 +35,6 @@ cd apps\desktop
 npm install
 ```
 
-The repository launcher never installs dependencies, requests administrator
-rights, creates a shortcut, or builds an installer.
 
 ## Start
 

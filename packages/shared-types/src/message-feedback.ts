@@ -18,3 +18,16 @@ export interface MessageFeedbackState {
   enabled: boolean;
   feedback: MessageFeedback | null;
 }
+
+export interface FeedbackReviewItem extends MessageFeedback {
+  request_id: string;
+  question_preview: string | null;
+  case_id: string | null;
+}
+export interface FeedbackReviewPage {
+  likes: number;
+  dislikes: number;
+  reasons: Partial<Record<FeedbackReason, number>>;
+  total: number;
+  items: FeedbackReviewItem[];
+}

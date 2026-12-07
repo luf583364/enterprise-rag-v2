@@ -70,7 +70,7 @@ function scoreText(item: EvidenceItem): string {
   width: min(520px, 94vw);
   height: 100vh;
   background: var(--c-surface);
-  border-left: 1px solid var(--console-border);
+  border-left: var(--border-width) solid var(--console-border);
   box-shadow: -20px 0 48px rgba(15, 23, 42, 0.16);
 }
 
@@ -80,7 +80,7 @@ header {
   justify-content: space-between;
   gap: 12px;
   padding: 18px 20px;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 
 header span {
@@ -102,7 +102,7 @@ header button {
   padding: 0 12px;
   color: var(--console-text-secondary);
   background: var(--c-surface);
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 8px;
 }
 
@@ -115,7 +115,7 @@ main {
 .summary {
   padding: 12px;
   background: var(--c-info-soft);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
 }
 
@@ -153,7 +153,7 @@ dd {
 
 .evidence-list li {
   padding: 12px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
 }
 

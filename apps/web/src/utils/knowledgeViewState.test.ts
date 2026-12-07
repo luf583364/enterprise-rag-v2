@@ -7,9 +7,29 @@ import {
   jobsForKnowledgeBase,
   pageCount,
   pageItems,
+  knowledgePublicationState,
+  releaseDocumentState,
 } from "./knowledgeViewState";
 
 describe("knowledge view state", () => {
+  it("keeps a published version distinct from pending changes and query authorization", () => {
+    const catalog = { kb_id: "a", active_release_id: "release", content_version_id: "candidate" };
+    const readiness = { kb_id: "a", status: "ready" as const, expected_active_release_id: "release", candidate_content_version_id: "candidate" };
+    expect(knowledgePublicationState(readiness, catalog)).toBe("active_pending");
+    expect(knowledgePublicationState({ ...readiness, status: "up_to_date" }, catalog)).toBe("active");
+    expect(knowledgePublicationState({ ...readiness, status: "profile_required", expected_active_release_id: null }, { ...catalog, active_release_id: null })).toBe("pending");
+    expect(knowledgePublicationState({ ...readiness, expected_active_release_id: "new-release" }, catalog)).toBe("unknown");
+    expect(knowledgePublicationState({ ...readiness, candidate_content_version_id: "new-candidate" }, catalog)).toBe("unknown");
+    expect(knowledgePublicationState({ ...readiness, kb_id: "other" }, catalog)).toBe("unknown");
+  });
+
+  it("does not present candidate enable or disable changes as current publication", () => {
+    expect(releaseDocumentState({ source: "release", status: "pending_activation", enabled: true })).toBe("待发布 · 候选启用");
+    expect(releaseDocumentState({ source: "release", status: "pending_activation", enabled: false })).toBe("待发布 · 候选停用");
+    expect(releaseDocumentState({ source: "release", status: "ready", enabled: false })).toBe("已发布 · 停用");
+    expect(releaseDocumentState({ source: "legacy", status: "ready", enabled: true })).toBeNull();
+  });
+
   it("isolates upload items and ingestion jobs by knowledge base", () => {
     const uploads = [
       { id: "u-a", kbId: "kb-a" },

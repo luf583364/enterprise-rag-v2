@@ -108,9 +108,12 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).toContain("knowledgeBasePublishingApi.documents");
     expect(source).toContain("kb.retrievalStatusLabel");
     expect(source).toContain("kb.documentCount");
-    for (const label of ["读取中", "已生效", "待发布", "未发布", "状态未知"]) {
+    for (const label of ["读取中", "已发布", "已发布 · 待更新", "待发布", "未发布", "状态未知"]) {
       expect(source).toContain(label);
     }
+    expect(source).toContain("knowledgePublicationState(readiness, catalog)");
+    expect(source).toContain("releaseDocumentState(file)");
+    expect(source).toContain("catalog.duplicate_content_groups");
   });
 });
 
@@ -151,8 +154,8 @@ describe("KnowledgeView file retrieval switch", () => {
     expect(source).toContain('code === "KNOWLEDGE_BASE_BASELINE_REQUIRED"');
     expect(source).toContain("请先重新处理失败文件；全部解析成功后再导入并发布");
     expect(source).toContain('code === "reprocess_failed"');
-    expect(source).toContain("原有数据未改变；请在任务中心查看该文件的失败原因");
-    expect(source).toContain("function adminErrorCode");
+    expect(source).toContain("请在文件处理记录查看失败原因");
+    expect(source).toContain("function parseAdminErrorDetail");
   });
 
   it("keeps enable and disable text out of the action icon group", () => {
@@ -277,7 +280,8 @@ describe("KnowledgeView one-click Release publishing", () => {
     expect(source).toContain("knowledgeBasePublishingApi.readiness");
     expect(source).toContain("knowledgeBasePublishingApi.publish");
     expect(source).toContain("构建并激活");
-    expect(source).toContain("确认画像并发布");
+    expect(source).toContain("首次发布");
+    expect(source).toContain("发布更新");
     expect(source).not.toContain("请输入 ContentVersion ID");
     expect(source).not.toContain("请输入 Release ID");
   });
@@ -392,7 +396,7 @@ describe("KnowledgeView temporary legacy import", () => {
   it("previews and imports verified legacy files without auto publishing", () => {
     expect(source).toContain("knowledgeBasePublishingApi.legacyImportPreview");
     expect(source).toContain("knowledgeBasePublishingApi.importLegacyFiles");
-    expect(source).toContain("临时：导入");
+    expect(source).toContain('个历史文件`');
     expect(source).toContain("不会自动发布或激活");
     expect(source).toContain("preview.plan_hash");
     expect(publishingApiSource).toContain("expected_plan_hash: expectedPlanHash");

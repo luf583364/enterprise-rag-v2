@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest";
 import { parseInlineMarkdown, parseSafeMarkdown } from "./safeMarkdown";
 
 describe("safe markdown presentation", () => {
+  it("recognizes only complete Mermaid fences and keeps unfinished diagrams inert", () => {
+    const source = "flowchart LR\nA[读取] --> B[核对]";
+    expect(parseSafeMarkdown(`\`\`\`mermaid\n${source}\n\`\`\``)).toEqual([{ type: "diagram", text: source }]);
+    expect(parseSafeMarkdown(`\`\`\`mermaid\n${source}`, true)).toEqual([{ type: "code", text: source }]);
+    expect(parseSafeMarkdown(`\`\`\`mermaid\n${source}`)).toEqual([{ type: "code", text: source }]);
+    expect(parseSafeMarkdown(`\`\`\`python\n${source}\n\`\`\``)).toEqual([{ type: "code", text: source }]);
+  });
   it("waits for ambiguous trailing block markers without changing completed paragraphs", () => {
     for (const tail of ["*", "- ", "---", "1.", "##", "**标题", "**标题**", "**提示**："]) {
       expect(parseSafeMarkdown(`正文\n\n${tail}`, true)).toEqual([{ type: "paragraph", text: "正文" }]);
@@ -88,14 +95,13 @@ c &= d\end{aligned}` });
         type: "list",
         ordered: true,
         items: [
-          { text: "**责任与权限**：当前权责不对等。", depth: 0 },
-          { text: "**薪酬口径**：计算方式不清晰。", depth: 0 },
+          { text: "**责任与权限**：当前权责不对等。" },
+          { text: "**薪酬口径**：计算方式不清晰。", children: [{
+            type: "list",
+            ordered: false,
+            items: [{ text: "需要明确固定金额" }],
+          }] },
         ],
-      },
-      {
-        type: "list",
-        ordered: false,
-        items: [{ text: "需要明确固定金额", depth: 1 }],
       },
       { type: "blockquote", text: "原文摘录仅在这里展示" },
       {
@@ -139,6 +145,16 @@ c &= d\end{aligned}` });
       `${base.toUpperCase()}/preview`, `${base}/%70review`, `${base}/preview/`,
     ]) {
       expect(parseInlineMarkdown(`[链接](${href})`).some((token) => token.type === "link")).toBe(false);
+    }
+  });
+
+  it("allows owned agent file links without arbitrary paths or query strings", () => {
+    const base = `/api/chat/agent-runs/${"a".repeat(64)}/files/`;
+    for (const file of ["extracted", `query-${"b".repeat(24)}`]) {
+      expect(parseInlineMarkdown(`[下载](${base}${file})`)).toEqual([{type:"link",content:"下载",href:base+file}]);
+    }
+    for (const file of ["../state.json","extracted?token=x","%65xtracted","extracted/","other"]) {
+      expect(parseInlineMarkdown(`[下载](${base}${file})`).some(t=>t.type==="link")).toBe(false);
     }
   });
 

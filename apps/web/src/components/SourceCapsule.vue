@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
 .source-capsule-anchor { display: inline-flex; min-width: 0; max-width: min(160px, 100%); }
 .source-capsule {
   display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: min(160px, 100%);
-  height: 28px; padding: 0 9px; border: 1px solid var(--c-border); border-radius: 999px;
+  height: 28px; padding: 0 9px; border: var(--border-width) solid var(--c-border); border-radius: 999px;
   background: var(--c-surface-2); color: var(--c-text-sub); font-size: var(--text-caption); font-weight: var(--weight-regular);
   line-height: 1; text-decoration: none; cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
 .source-tooltip {
   position: fixed; z-index: 1100; display: grid; gap: 4px; width: max-content;
   max-width: min(320px, calc(100vw - 16px)); max-height: min(280px, calc(100dvh - 16px)); overflow: auto;
-  border: 1px solid var(--c-border); border-radius: 8px; padding: 9px 11px;
+  border: var(--border-width) solid var(--c-border); border-radius: 8px; padding: 9px 11px;
   background: var(--c-surface); color: var(--c-text); font-size: var(--text-caption); line-height: 1.6;
   overflow-wrap: anywhere; box-shadow: var(--sh-1); animation: tooltip-reveal 140ms ease-out;
 }

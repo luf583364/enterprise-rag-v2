@@ -303,7 +303,7 @@ async function load(): Promise<void> {
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--console-section-gap); }
 .panel {
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   box-shadow: var(--console-card-shadow-soft);
   padding: 16px;
@@ -313,14 +313,17 @@ async function load(): Promise<void> {
   height: 34px;
   border-radius: 8px;
   padding: 0 13px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   font-weight: var(--weight-semibold);
 }
 .primary-btn { color: var(--c-on-brand); background: var(--console-primary); border-color: var(--console-primary); }
 .ghost-btn, .policy-cards button, .role-list header button { background: var(--c-surface-soft); color: var(--console-text-primary); }
-input, select {
+input {
   height: 34px;
-  border: 1px solid var(--console-border);
+}
+select {
+  height: 34px;
+  border: var(--border-width) solid var(--console-border);
   border-radius: 8px;
   padding: 0 10px;
   background: var(--c-surface-soft);
@@ -334,12 +337,12 @@ input, select {
   gap: 10px;
   align-items: center;
   padding: 12px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 8px;
   background: var(--c-surface-soft);
   text-align: left;
 }
-.role-item.active { border-color: rgba(var(--c-brand-rgb), 0.45); background: linear-gradient(90deg, var(--console-primary-soft), var(--c-surface-soft)); }
+.role-item.active { border-color: rgba(var(--c-brand-rgb), 0.45); background: var(--console-primary-soft); }
 .avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); }
 .role-item small { display: block; margin-top: 4px; color: var(--console-text-secondary); }
 h3 { margin: 0; font-size: var(--text-chat); }
@@ -359,9 +362,9 @@ h3 { margin: 0; font-size: var(--text-chat); }
 .ok, .allow { background: var(--console-success-soft); color: var(--console-success); }
 .mid, .partial { background: var(--console-neutral-soft); color: var(--console-neutral); }
 .no, .deny { background: var(--console-danger-soft); color: var(--console-danger); }
-.table-wrap { overflow-x: auto; border: 1px solid var(--console-border); border-radius: 8px; }
+.table-wrap { overflow-x: auto; border: var(--border-width) solid var(--console-border); border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: var(--text-label); }
-th, td { padding: 12px; border-bottom: 1px solid var(--console-border); text-align: center; white-space: nowrap; }
+th, td { padding: 12px; border-bottom: var(--border-width) solid var(--console-border); text-align: center; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; font-weight: var(--weight-semibold); }
 thead { background: var(--c-surface-2); }
 .matrix-table { table-layout: fixed; min-width: 760px; }
@@ -402,7 +405,7 @@ thead { background: var(--c-surface-2); }
 .policy-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--console-section-gap); }
 .mask-policy-card header {
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
 }
 .mask-policy-card h3 {
   color: var(--console-text-primary);
@@ -464,11 +467,11 @@ thead { background: var(--c-surface-2); }
   line-height: 1.5;
   letter-spacing: -0.012em;
 }
-.tag-row { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--console-border); border-radius: 8px; background: var(--c-surface-soft); }
+.tag-row { display: flex; align-items: center; gap: 8px; padding: 10px; border: var(--border-width) solid var(--console-border); border-radius: 8px; background: var(--c-surface-soft); }
 pre { margin: 12px 0; padding: 12px; border-radius: 8px; background: var(--c-surface-2); color: var(--console-text-secondary); white-space: pre-wrap; }
 .policy-cards p { color: var(--console-text-secondary); }
 .policy-cards p span, dd span { display: inline-flex; margin-left: 6px; padding: 3px 8px; border-radius: 999px; background: var(--console-neutral-soft); color: var(--console-text-secondary); }
-.access { display: flex; justify-content: space-between; border-bottom: 1px solid var(--console-border); padding: 8px 0; }
+.access { display: flex; justify-content: space-between; border-bottom: var(--border-width) solid var(--console-border); padding: 8px 0; }
 .access span { color: var(--console-success); background: transparent; }
 dl { display: grid; grid-template-columns: 80px 1fr; gap: 12px; }
 dt { color: var(--console-text-secondary); }

@@ -8,6 +8,22 @@ import type { ChatMessage, TraceState } from "@/stores/chat";
 import ChatEvidencePanel from "./ChatEvidencePanel.vue";
 
 describe("ChatEvidencePanel compact drawer", () => {
+  it("keeps every citation expandable when opened from the answer footer", async () => {
+    const html = await renderPanel(trace({}), assistant({ citations: [
+      { schema_version: "citation-item.v2", evidence_id: "evidence-row-1",
+        citation_id: "source-row-1", source_type: "temporary_attachment", file_id: "file-a",
+        file_name: "records.xlsx", source_span: "rows:2-2", preview_text: "SO1001 | 物流甲" },
+      { schema_version: "citation-item.v2", evidence_id: "evidence-row-2",
+        citation_id: "source-row-2", source_type: "temporary_attachment", file_id: "file-a",
+        file_name: "records.xlsx", source_span: "rows:3-3", preview_text: "SO1002 | 物流乙" },
+    ] }));
+    expect(html.match(/<details class="citation-detail"/g)).toHaveLength(2);
+    expect(html).toContain("SO1001 | 物流甲");
+    expect(html).toContain("SO1002 | 物流乙");
+    expect(html).toContain("source-row-1");
+    expect(html).toContain("source-row-2");
+  });
+
   it("keeps the real processing timeline while hiding duplicate knowledge cards", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./ChatEvidencePanel.vue", import.meta.url)),
@@ -81,6 +97,20 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(stepText(html, "执行处理")).not.toContain("等待");
   });
 
+  it("corrects the legacy composite route label using only verified database citations", async () => {
+    const legacy = { ...route("doc"), reason: "multi_goal_delivery_v1" };
+    const retrieval = { type: "retrieval", planner: "goal_execution_plan.v1",
+      vector_hits: 0, table_fact_hits: 0, rerank_hits: 0 } as const;
+    const html = await renderPanel(trace({ route: legacy, retrieval, latencyMs: 20 }), assistant({
+      status: "complete", citations: [{ citation_id: "db:1", source_type: "db_row", source_span: "row:1" }],
+      executionProgress: { schema_version: "execution-task-progress.v2", request_id: "request-1",
+        agent_run_id: "run-1", sequence: 1, plan_revision: 1, phase: "delivery", status: "completed",
+        nodes: [{ node_id: "step-0123456789abcdef", ordinal: 1, status: "completed" }] },
+    }));
+    expect(html).toContain("业务数据查询");
+    expect(html).not.toContain("向量 0 / 表事实 0 / 重排 0");
+  });
+
   it("shows an early policy refusal at routing with its reason outside technical details", async () => {
     const message = "本次问题或历史对话涉及的资料尚未获准用于当前云端处理。";
     const html = await renderPanel(
@@ -96,8 +126,24 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(html.match(/<p[^>]*role="alert"[^>]*>(.*?)<\/p>/)?.[1]).toBe(message);
     expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf('<details class="technical-details"'));
     expect(html).toContain("1 秒");
-    expect(html).toContain("核对当前资料及历史对话来源的访问权限与用途许可");
+    expect(html).toContain("文档版本");
+    expect(html).toContain("模型接收方");
     expect(html).not.toContain("需要排查接口、数据库或检索链路");
+  });
+
+  it("uses the persisted refusal code when detailed trace events are absent", async () => {
+    const html = await renderPanel(
+      trace({ error: "", route: null, context: null }),
+      assistant({ status: "error", errorCode: "network_permission_denied" }),
+    );
+    expect(html).toContain("回答方式");
+    expect(html).not.toContain("需要排查接口、数据库或检索链路");
+  });
+
+  it("keeps a historical message copied into an empty trace from acting as an error code", async () => {
+    const content = "egress_source_denied: example";
+    const html = await renderPanel(trace({ error: content }), assistant({ status: "error", content }));
+    expect(html).toContain("需要排查接口、数据库或检索链路");
   });
 
   it("marks every stage complete for a persisted successful answer with partial trace data", async () => {

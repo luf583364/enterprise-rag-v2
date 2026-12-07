@@ -24,6 +24,7 @@ const html = computed(() => {
   <span
     class="math-expression"
     :class="{ 'math-expression--display': display, 'math-expression--fallback': html === null }"
+    :data-copy-value="source"
     :tabindex="display ? 0 : undefined"
     :role="display ? 'region' : undefined"
     :aria-label="display ? '公式，可横向滚动查看完整内容' : undefined"

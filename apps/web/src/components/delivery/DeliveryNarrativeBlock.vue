@@ -18,12 +18,14 @@ import type {
   SummaryBlockV1,
 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean; findingStart?: number; continuation?: boolean; actionGroup?: boolean; reportMode?: boolean; citations?: SourceCitation[]; streaming?: boolean; revealText?: boolean }>();
+const props = defineProps<{ block: AnswerBlockV1; contentMode?: boolean; documentMode?: boolean; findingStart?: number; continuation?: boolean; actionGroup?: boolean; reportMode?: boolean; citations?: SourceCitation[]; streaming?: boolean; revealText?: boolean }>();
 const emit = defineEmits<{ openSource: [citation: SourceCitation]; revealing: [value: boolean]; textRevealed: [] }>();
 function citationsFor(ids: string[]): SourceCitation[] {
   return ids.length ? selectBlockCitations(props.citations ?? [], ids) : [];
 }
 const hasOutline = (text: string) => /(?:^|\n)\s*(?:[-*+] |\d+[.)] )/.test(text);
+const hasRichBlock = (text: string) => hasOutline(text)
+  || /(?:^|\n)[ \t]*(?:`{3,}|~{3,}|\$\$|\\\[)/.test(text);
 
 const summary = computed(() =>
   props.block.kind === "summary" ? (props.block as SummaryBlockV1) : null,
@@ -47,6 +49,9 @@ const findings = computed(() =>
 const limitations = computed(() =>
   props.block.kind === "limitations" ? (props.block as LimitationsBlockV1) : null,
 );
+const citationNote = computed(() => props.contentMode && limitations.value?.items.length === 1
+  && limitations.value.items[0].code === "ATTACHMENT_CITATION_SCOPE_INFO"
+  && limitations.value.items[0].severity === "info");
 const refusal = computed(() =>
   props.block.kind === "refusal" ? (props.block as RefusalBlockV1) : null,
 );
@@ -71,6 +76,7 @@ const limitationMessageByCode: Record<string, string> = {
 };
 
 function limitationMessage(item: LimitationsBlockV1["items"][number]): string {
+  if (props.contentMode && item.code === "ANALYSIS_CANDIDATE_CLAIMS_REJECTED") return item.message;
   const resolvedCode =
     item.code === "ANALYSIS_LIMITATION_LEGACY_TEXT" && /^[A-Z][A-Z0-9_:-]+$/.test(item.message)
       ? item.message
@@ -116,6 +122,19 @@ const displayLimitations = computed(() => {
   return [...seen.values()];
 });
 
+const checkSummary = computed(() => {
+  if (!props.contentMode) return "";
+  const items = displayLimitations.value;
+  const first = items.find(item => item.severity === "blocking")
+    ?? items.find(item => ["ATTACHMENT_CHUNKS_UNPROCESSED", "ATTACHMENT_SOURCE_TRUNCATED", "ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE"].includes(item.code));
+  if (first) return first.displayMessage;
+  const rejected = items.find(item => item.code === "ANALYSIS_CANDIDATE_CLAIMS_REJECTED");
+  const incomplete = items.find(item => item.code === "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE");
+  if (rejected && incomplete && rejected.message === "已移除缺少证据支持或不满足证据约束的候选内容。")
+    return "部分内容未交付，其中有内容未取得完整核验结果。";
+  return (rejected ?? incomplete ?? items[0])?.displayMessage ?? "";
+});
+
 const hasVisibleContent = computed(
   () =>
     Boolean(summary.value || findings.value || refusal.value) ||
@@ -128,22 +147,33 @@ const hasVisibleContent = computed(
     v-if="hasVisibleContent"
     class="narrative-block"
     :class="{
-      'is-limitation': limitations,
+      'is-limitation': limitations && !citationNote,
+      'is-citation-note': citationNote,
       'is-refusal': refusal,
       'is-document': documentMode,
       'is-conclusion': isConclusion,
       'is-report': reportMode,
+      'is-content': contentMode,
       [`summary-tone--${summaryPresentation.tone}`]: summary,
     }"
-    :aria-labelledby="continuation ? undefined : `${block.block_id}-title`"
+    :aria-labelledby="continuation || contentMode && !block.label ? undefined : `${block.block_id}-title`"
   >
-    <template v-if="summary">
+    <template v-if="contentMode && (summary || findings)">
+      <h2 v-if="block.label" :id="`${block.block_id}-title`">{{ block.label }}</h2>
+      <SafeMarkdownContent v-if="summary" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
+      <div v-for="item in findings?.items ?? []" :key="item.finding_id" class="content-item">
+        <SafeMarkdownContent :content="item.text" :streaming="streaming" :allow-tables="false" />
+        <button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click="emit('openSource', citation)">依据</button>
+      </div>
+      <button v-if="summary && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看依据</button>
+    </template>
+    <template v-else-if="summary">
       <p v-if="!documentMode" class="eyebrow">结构化分析</p>
       <h2 :id="`${block.block_id}-title`"><component :is="summaryPresentation.icon" v-if="reportMode" :size="19" aria-hidden="true" />{{ summary.headline || block.label || "摘要" }}</h2>
       <div class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
-        <SafeMarkdownContent v-if="reportMode || revealText || documentMode && hasOutline(summary.body)" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
+        <SafeMarkdownContent v-if="reportMode || revealText || documentMode && hasRichBlock(summary.body)" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
         <SafeInlineText v-else :text="summary.body" />
-        <button v-if="reportMode && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" :aria-label="`查看摘要的 ${citationsFor(block.citation_ids).length} 项依据`" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看 {{ citationsFor(block.citation_ids).length }} 项依据</button>
+        <button v-if="(reportMode || documentMode) && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" :aria-label="`查看摘要的 ${citationsFor(block.citation_ids).length} 项依据`" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看 {{ citationsFor(block.citation_ids).length }} 项依据</button>
       </div>
     </template>
 
@@ -162,18 +192,23 @@ const hasVisibleContent = computed(
           <component :is="item.collapsible ? 'details' : 'div'" class="finding-copy" :class="{ 'finding-details': item.collapsible }">
             <summary v-if="item.collapsible">{{ item.lead }}<span>查看条款</span></summary>
             <strong v-else-if="item.lead" v-text="item.lead" />
-            <SafeMarkdownContent v-if="documentMode && hasOutline(item.body)" :content="item.body" :allow-tables="false" />
+            <SafeMarkdownContent v-if="documentMode && hasRichBlock(item.body)" :content="item.body" :allow-tables="false" />
             <span v-else class="finding-prose"><SafeInlineText :text="documentMode ? item.body.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, '') : item.body" /></span>
-            <template v-if="reportMode"><button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click.stop="emit('openSource', citation)">依据</button></template>
+            <template v-if="reportMode || documentMode"><button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click.stop="emit('openSource', citation)">依据</button></template>
           </component>
         </li>
       </component>
     </template>
 
+    <p v-else-if="citationNote && block.visibility === 'details'">{{ displayLimitations[0].displayMessage }}</p>
+    <details v-else-if="citationNote" class="limitation-details">
+      <summary :id="`${block.block_id}-title`">{{ businessDisplayLabel(block.label, "引用说明") }}</summary>
+      <p>{{ displayLimitations[0].displayMessage }}</p>
+    </details>
     <template v-else-if="limitations && displayLimitations.length">
-      <h2 :id="`${block.block_id}-title`" class="limitation-heading">{{ businessDisplayLabel(block.label, "限制说明") }}</h2>
-      <p class="limitation-summary">{{ displayLimitations.length === 1 ? displayLimitations[0].displayMessage : "本次结果存在以下资料或分析限制。" }}</p>
-      <p v-for="item in displayLimitations.filter(item => item.severity === 'blocking')" :key="item.limitation_id" class="blocking-notice" role="alert">{{ item.displayMessage }}</p>
+      <h2 :id="`${block.block_id}-title`" class="limitation-heading">{{ contentMode && displayLimitations.some(item => item.code === 'ANALYSIS_CANDIDATE_CLAIMS_REJECTED') ? "核验说明" : businessDisplayLabel(block.label, "限制说明") }}</h2>
+      <p class="limitation-summary">{{ checkSummary || (displayLimitations.length === 1 ? displayLimitations[0].displayMessage : "本次结果存在以下资料或分析限制。") }}</p>
+      <p v-for="item in displayLimitations.filter(item => item.severity === 'blocking' && displayLimitations.length > 1)" :key="item.limitation_id" class="blocking-notice" role="alert">{{ item.displayMessage }}</p>
       <details v-if="displayLimitations.length > 1" class="limitation-details">
         <summary>查看详情<span v-if="!documentMode"> · {{ displayLimitations.length }} 项</span></summary>
         <ul class="limitation-list">
@@ -205,12 +240,26 @@ const hasVisibleContent = computed(
   padding: 0 0 20px;
 }
 
+.narrative-block.is-content { padding: 0; }
+.is-content .content-item + .content-item { margin-top: 12px; }
+.is-content .inline-evidence { margin-top: 5px; }
+.is-content.is-limitation { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.is-content.is-limitation .limitation-summary { margin: 0; flex: 1 1 16em; }
+.is-content.is-limitation .limitation-details { margin: 0; }
+.is-content.is-limitation .limitation-details[open], .is-content.is-limitation .blocking-notice { flex-basis: 100%; }
+.is-content :deep(.safe-markdown h2), .is-content :deep(.safe-markdown h3) {
+  margin: 0; color: var(--c-text); font-size: var(--text-section);
+  line-height: 1.4; font-weight: var(--weight-semibold); text-wrap: balance;
+}
+
 .narrative-block + .narrative-block {
   margin-top: 18px;
   padding-top: 18px;
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
 }
 
+.is-citation-note .limitation-details { margin: 0; }
+.is-citation-note .limitation-details p { margin: 4px 0 0; }
 .narrative-block.is-limitation {
   margin-top: 18px;
   border-color: color-mix(in srgb, var(--c-warning) 28%, transparent);

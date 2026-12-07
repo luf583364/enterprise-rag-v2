@@ -8,6 +8,7 @@ import type { NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/netwo
 export interface ChatSession {
   id: string;
   title: string;
+  displayTitle?: string;
   createdAt: string;
   updatedAt?: string;
   messageRevision?: number;
@@ -297,24 +298,14 @@ export const useSessionsStore = defineStore("sessions", () => {
     try {
       if (!(await ensurePersistedSession(sessionId))) return false;
       if (revision !== auth.identityRevision) return false;
-      const suggestion = await sessionsApi.suggestTitle(
-        sessionId,
-        { first_message: message },
-        auth.normalizedApiKey,
-      );
+      const saved = await sessionsApi.generateTitle(sessionId, message, expectedTitle, auth.normalizedApiKey);
       if (revision !== auth.identityRevision) return false;
       const current = sessions.value.find((item) => item.id === sessionId);
-      const nextTitle = suggestion.title.trim();
+      const nextTitle = saved.title.trim();
       // A manual rename made while the model was working always wins.
       if (!current || current.title !== expectedTitle || !nextTitle) return false;
       current.title = nextTitle;
-      try {
-        await sessionsApi.rename(sessionId, { title: nextTitle }, auth.normalizedApiKey);
-        return revision === auth.identityRevision;
-      } catch {
-        if (revision === auth.identityRevision && current.title === nextTitle) current.title = expectedTitle;
-        return false;
-      }
+      return true;
     } catch {
       return false;
     } finally {
@@ -430,6 +421,7 @@ function toChatSession(dto: SessionDTO): ChatSession {
   return {
     id: dto.session_id,
     title: dto.title,
+    displayTitle: dto.display_title ?? undefined,
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,
     messageRevision: dto.message_revision,

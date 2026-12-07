@@ -19,6 +19,7 @@ import { renderedAnswerText } from "@/utils/copyPlainText";
 import { formatDateTime24 } from "@/utils/dateTime";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
 import { citationPresentation } from "./citationPresentation";
+import { ATTACHMENT_DEMAND_OUTPUT_CAPABILITY } from "@shared/answer-view-model";
 import { businessDisplayLabel } from "./businessDisplay";
 import type { SourceCitation } from "@/utils/citationSources";
 import type {
@@ -40,6 +41,7 @@ const props = withDefaults(
     artifactInterrupted?: boolean;
     reportMode?: boolean;
     resourcesOnly?: boolean;
+    externalStatus?: boolean;
   }>(),
   {
     viewModel: null,
@@ -66,19 +68,30 @@ const inlineReportSummary = computed(() =>
     ? (props.viewModel.report_summary ?? null)
     : null,
 );
-const bodyBlocks = computed(() => orderedBlocks.value.filter(block =>
-  (!props.resourcesOnly || ["artifact", "actions"].includes(block.kind)) &&
-  (!props.externalSources || block.kind !== "citations") &&
-  (!props.artifactInterrupted || !(block.kind === "artifact" && block.status === "pending" || block.kind === "actions" && block.actions.every(action => !action.enabled)))));
-const isAttachmentDocument = computed(
-  () =>
-    props.viewModel?.schema_version === "answer-view-model.v1" &&
-    props.viewModel.citations.length > 0 &&
-    props.viewModel.citations.every((citation) => citation.source_type === "temporary_attachment"),
-);
-const showStatus = computed(
-  () => !isAttachmentDocument.value && !props.resourcesOnly,
-);
+const demandOutput = computed(() => props.viewModel?.capabilities.some(c =>
+  c.capability_id === ATTACHMENT_DEMAND_OUTPUT_CAPABILITY && c.enabled) ?? false);
+// Historical views keep their original document contract; new views use explicit Delivery order.
+const isAttachmentDocument = computed(() => !demandOutput.value
+  && props.viewModel?.schema_version === "answer-view-model.v1"
+  && (props.viewModel.capabilities.some(c => c.capability_id === "attachment-document.v2" && c.enabled)
+    || props.viewModel.citations.length > 0 && props.viewModel.citations.every(c => c.source_type === "temporary_attachment")));
+function availableAction(action: DeliveryActionV1): boolean {
+  const format = action.action_type === "open_artifact" ? "html" : action.action_type.replace("export_", "");
+  return !props.artifactInterrupted && action.enabled
+    && ["open_artifact", "export_pdf", "export_xlsx", "export_csv"].includes(action.action_type)
+    && Boolean(props.viewModel?.artifacts.some(a => a.artifact_id === action.target_artifact_id && a.status === "ready"
+      && a.available_formats.some(available => available === format)));
+}
+const bodyBlocks = computed(() => orderedBlocks.value.flatMap<AnswerBlockV1 | AnswerBlockV2>(block => {
+  if ((props.resourcesOnly && !["artifact", "actions"].includes(block.kind))
+    || (props.externalSources && block.kind === "citations")) return [];
+  if (block.kind === "actions") {
+    const actions = block.actions.filter(availableAction);
+    return actions.length ? [{ ...block, actions }] : [];
+  }
+  return [block];
+}));
+const showStatus = computed(() => !props.externalStatus && !isAttachmentDocument.value && !props.resourcesOnly);
 const statusLabel = computed(() => {
   if (props.viewModel?.status === "partial") return "部分交付";
   if (props.viewModel?.status === "refused") return "已拒绝";
@@ -111,6 +124,9 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
 }
 
 function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
+  if (demandOutput.value) {
+    return { contentMode: true, compact: props.compactSources };
+  }
   if (props.reportMode && !isAttachmentDocument.value) return {
     reportMode: true,
     interrupted: props.artifactInterrupted,
@@ -138,16 +154,15 @@ function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
 }
 
 function isDisclosure(block: AnswerBlockV1 | AnswerBlockV2): boolean {
+  if (demandOutput.value) return block.visibility === "details";
   if (block.visibility === "details" && block.kind === "metric_grid") return true;
   if (props.reportMode && block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind)) return true;
-  return isAttachmentDocument.value && (
-    (block.kind === "summary" && block.label === "文件概览") ||
-    (block.visibility === "details" && ["summary", "key_findings", "data_table"].includes(block.kind))
-  );
+  return isAttachmentDocument.value && block.visibility === "details"
+    && ["summary", "key_findings", "data_table"].includes(block.kind);
 }
 
 async function handleAction(action: DeliveryActionV1): Promise<void> {
-  if (props.artifactInterrupted || !action.enabled) return;
+  if (!availableAction(action)) return;
   emit("action", action);
   if (!action.target_artifact_id) return;
   const auth = useAuthStore();
@@ -241,7 +256,7 @@ async function waitForArtifact(
     ref="answerElement"
     class="answer-view"
     :data-resources-only="resourcesOnly ? '' : undefined"
-    :class="{ 'is-document': isAttachmentDocument, 'is-report': reportMode }"
+    :class="{ 'is-document': isAttachmentDocument, 'is-content': demandOutput, 'is-report': reportMode && !demandOutput }"
     :aria-label="isAttachmentDocument ? '附件分析报告' : '结构化交付结果'"
   >
     <div v-if="state === 'loading'" class="renderer-state" role="status" aria-live="polite">
@@ -270,12 +285,12 @@ async function waitForArtifact(
         </div>
       </header>
 
-      <aside v-if="!resourcesOnly && viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
+      <aside v-if="!externalStatus && !resourcesOnly && viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
         <ShieldAlert :size="17" />
         结果已生成；使用时请留意下方的数据范围与限制。
       </aside>
       <aside
-        v-else-if="!resourcesOnly && viewModel.status === 'failed'"
+        v-else-if="!externalStatus && !resourcesOnly && viewModel.status === 'failed'"
         class="delivery-notice is-failed"
         role="alert"
       >
@@ -327,7 +342,7 @@ async function waitForArtifact(
             :is="resolveDeliveryBlockComponent(renderableBlockKind(block), viewModel.schema_version)"
             :block="block"
             :schema-version="viewModel.schema_version"
-            :citations="viewModel.citations"
+            :citations="demandOutput && externalSources && ['summary', 'key_findings'].includes(block.kind) ? [] : viewModel.citations"
             v-bind="documentBlockProps(block)"
             :interrupted="artifactInterrupted"
             @action="handleAction($event)"
@@ -335,7 +350,7 @@ async function waitForArtifact(
           />
         </component>
       </div>
-      <footer v-if="!resourcesOnly && isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
+      <footer v-if="!externalStatus && !resourcesOnly && isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
         <span v-if="viewModel.status !== 'ready'" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
         <span v-if="viewModel.status === 'partial'">本次仅展示已核验内容。</span>
         <span v-if="dataAsOf">数据截止：{{ dataAsOf }}</span>
@@ -448,7 +463,7 @@ async function waitForArtifact(
   display: grid;
   gap: 12px;
   margin-bottom: 16px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: var(--r-lg);
   background: var(--panel-bg-soft);
   padding: 16px;
@@ -514,6 +529,8 @@ async function waitForArtifact(
   gap: 0;
 }
 
+.is-content .block-stack { gap: 22px; }
+
 .is-document .block-stack {
   gap: 24px;
   font-size: var(--text-chat);
@@ -522,7 +539,7 @@ async function waitForArtifact(
 
 .delivery-section { min-width: 0; }
 .is-document .delivery-section + .delivery-section--sources { margin-top: -24px; }
-.document-disclosure { border-block: 1px solid var(--c-border); padding: 12px 0; }
+.document-disclosure { border-block: var(--border-width) solid var(--c-border); padding: 12px 0; }
 .document-disclosure > summary { cursor: pointer; color: var(--c-text-sub); font-size: var(--text-label); font-weight: var(--weight-semibold); }
 .document-disclosure > summary:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 4px; }
 .document-disclosure[open] > summary { margin-bottom: 16px; }
@@ -538,7 +555,7 @@ async function waitForArtifact(
 .report-retry {
   margin-top: 10px;
   padding: 6px 12px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: var(--r-sm);
   color: var(--c-text);
   background: var(--panel-bg);

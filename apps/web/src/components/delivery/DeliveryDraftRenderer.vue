@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import DeliveryTableBlock from "./DeliveryTableBlock.vue";
 import DeliveryChartBlock from "./DeliveryChartBlock.vue";
 import DeliveryNarrativeBlock from "./DeliveryNarrativeBlock.vue";
@@ -12,6 +12,7 @@ import {
   type DeliveryDraftBlock,
 } from "@/utils/deliveryStream";
 import type { AnswerBlockV1, AnswerViewModel } from "@shared/answer-view-model";
+import { ATTACHMENT_DEMAND_OUTPUT_CAPABILITY } from "@shared/answer-view-model";
 import type { SourceCitation } from "@/utils/citationSources";
 import { renderedAnswerText } from "@/utils/copyPlainText";
 import { formatDateTime24 } from "@/utils/dateTime";
@@ -23,6 +24,11 @@ const props = defineProps<{
   finalView?: AnswerViewModel | null;
   active?: boolean;
 }>();
+const demandOutput = computed(() => props.draft.manifest.capabilities?.some(c =>
+  c.capability_id === ATTACHMENT_DEMAND_OUTPUT_CAPABILITY && c.enabled) ?? false);
+const revealSummary = ref(Boolean(props.active));
+watch(() => props.active, active => { if (active) revealSummary.value = true; });
+const narrativeCitations = computed(() => demandOutput.value && props.finalView ? [] : props.draft.manifest.citations);
 const emit = defineEmits<{ openSource: [citation: SourceCitation]; revealing: [value: boolean]; textRevealed: [] }>();
 const revealingBlocks = new Set<string>();
 function setRevealing(blockId: string, value: boolean): void {
@@ -60,7 +66,7 @@ function received(block: DeliveryDraftBlock): number {
         {{ businessDisplayLabel(block.header.label, "查看详情") }}
       </summary>
       <template v-if="block.header.kind === 'summary'">
-        <DeliveryNarrativeBlock :block="blockProps(block)" :streaming="!block.complete && !interrupted" :reveal-text="Boolean(draft.manifest.view_schema_version !== 'answer-view-model.v2' && active && !interrupted)" :citations="draft.manifest.citations" report-mode
+        <DeliveryNarrativeBlock :block="blockProps(block)" :streaming="!block.complete && !interrupted" :reveal-text="Boolean(draft.manifest.view_schema_version !== 'answer-view-model.v2' && revealSummary && !interrupted)" :citations="narrativeCitations" :content-mode="demandOutput" :report-mode="!demandOutput"
           @open-source="emit('openSource', $event)" @revealing="setRevealing(block.header.block_id, $event)" @text-revealed="emit('textRevealed')" />
       </template>
       <DeliveryMetricGridBlock v-else-if="block.header.kind === 'metric_grid'" :block="blockProps(block)" :schema-version="draft.manifest.view_schema_version" :pending-items="block.header.items" :receiving="!block.complete && !interrupted" :interrupted="interrupted && !block.complete" />
@@ -119,8 +125,9 @@ function received(block: DeliveryDraftBlock): number {
       <DeliveryNarrativeBlock
         v-else-if="block.whole && block.whole.kind !== 'citations'"
         :block="block.whole"
-        :citations="draft.manifest.citations"
-        report-mode
+        :citations="narrativeCitations"
+        :content-mode="demandOutput"
+        :report-mode="!demandOutput"
         @open-source="emit('openSource', $event)"
       />
     </component>
@@ -145,7 +152,7 @@ function received(block: DeliveryDraftBlock): number {
   min-width: 0;
 }
 .delivery-section { min-width: 0; }
-.draft-data-as-of { margin: 0; padding-top: 12px; border-top: 1px solid var(--c-border); color: var(--c-text-muted); font-size: var(--text-caption); }
+.draft-data-as-of { margin: 0; padding-top: 12px; border-top: var(--border-width) solid var(--c-border); color: var(--c-text-muted); font-size: var(--text-caption); }
 .draft-reception {
   font-size: 11px;
   color: var(--c-text-muted);
@@ -161,7 +168,7 @@ function received(block: DeliveryDraftBlock): number {
 .period-table td,
 .period-table th {
   padding: 8px 7px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   text-align: left;
   font-weight: 400;
 }

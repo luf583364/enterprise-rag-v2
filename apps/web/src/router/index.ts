@@ -49,6 +49,7 @@ export const router = createRouter({
     },
     { path: "/knowledge", name: "knowledge", component: () => import("@/views/KnowledgeView.vue") },
     { path: "/attachments", name: "attachments", component: () => import("@/views/MyAttachmentsView.vue") },
+    { path: "/notifications", name: "notifications", component: () => import("@/views/NotificationsView.vue") },
     ...consoleRoutes,
   ],
 });

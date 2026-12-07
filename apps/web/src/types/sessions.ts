@@ -1,6 +1,7 @@
 // Server-side session/message DTOs (P1-2). Mirror app/schemas/sessions.py
 // (single source of truth: the backend DTO; keep in sync per iron law #10).
-import type { CitationItem } from "@/types/events";
+import type { WireCitation } from "@/types/events";
+import type { SupervisorTaskPlanProjectionV1, SupervisorTaskStateProjectionV1 } from "@/types/events";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
 export type { PendingTaskViewV1, PendingTaskSummaryV1, RecoverPendingTaskRequestV1 } from "@shared/pending-task";
@@ -11,6 +12,7 @@ export interface SessionDTO {
   session_id: string;
   session_type: ServerSessionType;
   title: string;
+  display_title?: string | null;
   message_revision: number;
   created_at: string;
   updated_at: string;
@@ -48,15 +50,24 @@ export interface StructuredResultBlockDTO {
 }
 
 export interface MessageStructuredResultV1DTO {
+  execution_progress?: import("@shared/events").ExecutionTaskProgressV2 | null;
+  supervisor_plan?: SupervisorTaskPlanProjectionV1 | null;
+  supervisor_state?: SupervisorTaskStateProjectionV1 | null;
   version: "message-structured-result.v1";
   blocks: StructuredResultBlockDTO[];
   office_skill_run?: import("@shared/chat").OfficeSkillRunEventV1 | null;
+  agent_files?: import("@shared/chat").AgentFilesEvent | null;
 }
 
 export interface MessageStructuredResultV2DTO {
+  execution_progress?: import("@shared/events").ExecutionTaskProgressV2 | null;
+  supervisor_plan?: SupervisorTaskPlanProjectionV1 | null;
+  supervisor_state?: SupervisorTaskStateProjectionV1 | null;
   version: "message-structured-result.v2";
+  shipment_followup?: string | null;
   answer_view_model: AnswerViewModel;
   office_skill_run?: import("@shared/chat").OfficeSkillRunEventV1 | null;
+  agent_files?: import("@shared/chat").AgentFilesEvent | null;
   attachment_analysis_request?: { message: string; attachment_refs: string[] } | null;
 }
 
@@ -69,7 +80,7 @@ export interface MessageDTO {
   session_id: string;
   role: "user" | "assistant";
   content: string;
-  citations: CitationItem[] | null;
+  citations: WireCitation[] | null;
   structured_result?: MessageStructuredResultDTO | null;
   request_id: string | null;
   ordinal: number | null;
@@ -83,7 +94,7 @@ export interface MessageDTO {
 export interface AppendMessageRequest {
   role: "user" | "assistant";
   content: string;
-  citations?: CitationItem[] | null;
+  citations?: WireCitation[] | null;
   structured_result?: MessageStructuredResultDTO | null;
   request_id?: string | null;
   idempotency_key?: string | null;

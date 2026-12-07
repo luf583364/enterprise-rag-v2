@@ -33,7 +33,7 @@ const settings = useSettingsStore();
   gap: 6px;
   height: 30px;
   flex: none;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 8px;
   background: var(--c-surface-soft);
   color: var(--c-text-muted);

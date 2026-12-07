@@ -2,6 +2,8 @@
 import { computed } from "vue";
 import {
   Bell,
+  CalendarClock,
+  MessageSquareText,
   BadgeCheck,
   Book,
   BookOpenText,
@@ -48,6 +50,7 @@ const ICONS: Record<string, unknown> = {
   home: Home,
   route: Route,
   bug: Bug,
+  feedback: MessageSquareText,
   layers: Layers,
   puzzle: Puzzle,
   flask: FlaskConical,
@@ -76,6 +79,7 @@ const ICONS: Record<string, unknown> = {
   user: CircleUserRound,
   users: UsersRound,
   bell: Bell,
+  "calendar-clock": CalendarClock,
   help: CircleHelp,
   brand: LayoutDashboard,
   "panel-close": PanelLeftClose,
@@ -95,12 +99,16 @@ const icon = computed(() => ICONS[props.name] ?? List);
 @media (prefers-reduced-motion: no-preference) {
   .console-icon--gauge.is-playing :deep(path:first-child) { animation: console-needle 420ms ease-out; transform-origin: 12px 14px; }
   .console-icon--route.is-playing :deep(path),
+  .console-icon--feedback.is-playing :deep(path),
+  .console-icon--file-down.is-playing :deep(path),
+  .console-icon--calendar-clock.is-playing :deep(path),
   .console-icon--dictionary.is-playing :deep(path),
   .console-icon--list-tree.is-playing :deep(path),
   .console-icon--scan-search.is-playing :deep(path),
   .console-icon--badge-check.is-playing :deep(path:last-child),
   .console-icon--shield-check.is-playing :deep(path:last-child) { animation: console-draw 440ms ease-out; }
-  .console-icon--bug.is-playing { animation: console-resolve 450ms ease-out; transform-origin: center; }
+  .console-icon--bug.is-playing,
+  .console-icon--bell.is-playing { animation: console-resolve 450ms ease-out; transform-origin: center; }
   .console-icon--library.is-playing :deep(path:last-child) { animation: console-book 440ms ease-out; transform-box: fill-box; transform-origin: bottom; }
   .console-icon--puzzle.is-playing { animation: console-fit 440ms ease-out; transform-origin: center; }
   .console-icon--user.is-playing :deep(circle:first-of-type) { animation: console-appear 400ms ease-out; transform-box: fill-box; transform-origin: center; }

@@ -1,5 +1,5 @@
 // Chat DTOs — mirror of apps/api/app/schemas/chat.py.
-import type { CitationItem, RouteName } from "./events";
+import type { WireCitation, RouteName } from "./events";
 import type { AnswerMethod } from "./networkPolicy";
 
 export type ResourceScopeMode = "auto" | "scoped" | "all_authorized";
@@ -96,6 +96,14 @@ export interface OfficeSkillRunEventV1 {
   error_code: string | null;
 }
 
+/** Server-registered files from one bounded agent run; URLs never grant access. */
+export interface AgentFilesEvent {
+  type: "agent_files";
+  run_id: string;
+  session_id: string;
+  files: { artifact_id: string; filename: string; url: string; sha256: string }[];
+}
+
 /** Untrusted exact ref selected from a server-provided AnalysisOutput list. */
 export interface RequestedAnalysisOutputRefV2 {
   artifact_id: string;
@@ -116,6 +124,7 @@ export interface ClarificationResume {
 }
 
 export interface ChatRequest {
+  reasoning_effort?: import("./modelAccess").ReasoningEffort | null;
   /** Client preference only; all three fields must accompany controlled requests. */
   network_contract_version?: "network-policy.v1" | null;
   answer_method?: AnswerMethod | null;
@@ -141,7 +150,8 @@ export interface ChatRequest {
   client_correlation_id?: string | null;
   execution_progress_version?: "execution-task-progress.v2" | null;
   report_delivery_progress_version?: "report-delivery-progress.v1" | null;
-  delivery_stream_version?: "delivery-stream.v1" | null;
+  delivery_stream_version?: "delivery-stream.v1" | "delivery-stream.v2" | null;
+  verified_section_stream_version?: "verified-section-stream.v1" | null;
   expected_session_revision?: number | null;
   clarification_resume?: ClarificationResume | null;
 }
@@ -151,7 +161,7 @@ export interface ChatResponse {
   answer: string;
   table?: unknown | null;
   route: RouteName | "";
-  citations: CitationItem[];
+  citations: WireCitation[];
   request_id: string;
   clarification?: import("./events").RouteClarification | null;
 }

@@ -35,7 +35,7 @@ const iconFor = {
 
 <style scoped>
 .evidence-trace {
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.55);
   padding: 11px 13px;
@@ -98,7 +98,7 @@ const iconFor = {
 }
 
 .evidence-trace__limits {
-  border-top: 1px solid var(--c-border);
+  border-top: var(--border-width) solid var(--c-border);
   padding-top: 9px;
 }
 </style>

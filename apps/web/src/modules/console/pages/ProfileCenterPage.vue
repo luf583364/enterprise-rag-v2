@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
 import { adminApi } from "@/api/admin";
@@ -21,6 +21,11 @@ import type {
 } from "@/types/identity";
 
 const auth = useAuthStore();
+const ownerRevision = auth.identityRevision;
+let disposed = false;
+function ownsPage(): boolean {
+  return !disposed && auth.isAuthenticated && auth.identityRevision === ownerRevision;
+}
 const user = ref<IdentityUser | null>(null);
 const canQueryKnowledge = computed(() => auth.hasCapability("knowledge.kb.read") && auth.hasCapability("knowledge.query.execute"));
 const sections = [
@@ -144,28 +149,47 @@ const pagedActivity = computed(() => {
   return activity.value.slice(start, start + ACTIVITY_PAGE_SIZE);
 });
 
+function clearPersonalState(): void {
+  user.value = null;
+  sessions.value = []; activity.value = []; preferences.value = null; knowledgeBases.value = [];
+  Object.assign(profileForm, { display_name: "", email: "", phone: "", position: "", timezone: "Asia/Shanghai", language: "zh-CN" });
+  Object.assign(passwordForm, { current: "", next: "", confirm: "" });
+  loadError.value = ""; activityError.value = ""; preferencesError.value = ""; sessionsError.value = "";
+  profileMessage.value = ""; profileError.value = ""; passwordMessage.value = ""; passwordError.value = "";
+  loading.value = false; savingProfile.value = false; changingPassword.value = false;
+  savingPreference.value = ""; sessionBusy.value = ""; passwordOpen.value = false;
+}
+watch(() => auth.identityRevision, clearPersonalState, { flush: "sync" });
+onBeforeUnmount(() => { disposed = true; clearPersonalState(); });
 onMounted(load);
 
 async function load(): Promise<void> {
+  if (!ownsPage()) return;
   loading.value = true;
   loadError.value = "";
   try {
     const current = await identityApi.me();
+    if (!ownsPage()) return;
     applyUser(current);
     await Promise.all([loadSessions(), loadPreferences(), loadKnowledgeBases(), loadActivity()]);
   } catch (error) {
+    if (!ownsPage()) return;
     loadError.value = error instanceof Error ? error.message : "加载账号信息失败。";
   } finally {
-    loading.value = false;
+    if (ownsPage()) loading.value = false;
   }
 }
 
 async function loadActivity(): Promise<void> {
+  if (!ownsPage()) return;
   activityError.value = "";
   try {
-    activity.value = await identityApi.listOwnActivity(ACTIVITY_FETCH_LIMIT);
+    const result = await identityApi.listOwnActivity(ACTIVITY_FETCH_LIMIT);
+    if (!ownsPage()) return;
+    activity.value = result;
     activityPage.value = 1;
   } catch (error) {
+    if (!ownsPage()) return;
     activity.value = [];
     activityPage.value = 1;
     activityError.value = error instanceof Error ? error.message : "加载操作记录失败。";
@@ -173,76 +197,90 @@ async function loadActivity(): Promise<void> {
 }
 
 async function loadPreferences(): Promise<void> {
+  if (!ownsPage()) return;
   preferencesError.value = "";
   try {
-    preferences.value = await identityApi.getOwnPreferences();
+    const result = await identityApi.getOwnPreferences();
+    if (ownsPage()) preferences.value = result;
   } catch (error) {
+    if (!ownsPage()) return;
     preferencesError.value = error instanceof Error ? error.message : "加载偏好设置失败。";
   }
 }
 
 async function loadKnowledgeBases(): Promise<void> {
+  if (!ownsPage()) return;
   // The default-KB picker needs real options; an empty list degrades the select
   // to "不设置" rather than inventing knowledge bases that do not exist.
   try {
-    knowledgeBases.value = await adminApi.listKbs(auth.normalizedApiKey);
+    const result = await adminApi.listKbs(auth.normalizedApiKey);
+    if (ownsPage()) knowledgeBases.value = result;
   } catch {
-    knowledgeBases.value = [];
+    if (ownsPage()) knowledgeBases.value = [];
   }
 }
 
 async function savePreference(field: string, value: unknown): Promise<void> {
-  if (savingPreference.value) return;
+  if (!ownsPage() || savingPreference.value) return;
   savingPreference.value = field;
   preferencesError.value = "";
   try {
-    preferences.value = await identityApi.updateOwnPreferences({ [field]: value });
+    const result = await identityApi.updateOwnPreferences({ [field]: value });
+    if (!ownsPage()) return;
+    preferences.value = result;
     await loadActivity();
   } catch (error) {
+    if (!ownsPage()) return;
     preferencesError.value = error instanceof Error ? error.message : "保存偏好设置失败。";
     await loadPreferences();
   } finally {
-    savingPreference.value = "";
+    if (ownsPage()) savingPreference.value = "";
   }
 }
 
 async function loadSessions(): Promise<void> {
+  if (!ownsPage()) return;
   sessionsError.value = "";
   try {
-    sessions.value = await identityApi.listOwnSessions();
+    const result = await identityApi.listOwnSessions();
+    if (ownsPage()) sessions.value = result;
   } catch (error) {
+    if (!ownsPage()) return;
     sessions.value = [];
     sessionsError.value = error instanceof Error ? error.message : "加载登录会话失败。";
   }
 }
 
 async function revokeSession(session: IdentitySession): Promise<void> {
-  if (sessionBusy.value) return;
+  if (!ownsPage() || sessionBusy.value) return;
   sessionBusy.value = session.session_id;
   try {
     await identityApi.revokeOwnSession(session.session_id);
+    if (!ownsPage()) return;
     if (session.is_current) {
       auth.clearSession();
       return;
     }
     await loadSessions();
   } catch (error) {
+    if (!ownsPage()) return;
     sessionsError.value = error instanceof Error ? error.message : "注销会话失败。";
   } finally {
-    sessionBusy.value = "";
+    if (ownsPage()) sessionBusy.value = "";
   }
 }
 
 async function revokeOtherSessions(): Promise<void> {
-  if (sessionBusy.value || otherSessionCount.value === 0) return;
+  if (!ownsPage() || sessionBusy.value || otherSessionCount.value === 0) return;
   sessionBusy.value = "others";
   try {
     await identityApi.revokeOtherSessions();
     await loadSessions();
   } catch (error) {
+    if (!ownsPage()) return;
     sessionsError.value = error instanceof Error ? error.message : "注销其他会话失败。";
   } finally {
-    sessionBusy.value = "";
+    if (ownsPage()) sessionBusy.value = "";
   }
 }
 
@@ -257,7 +295,7 @@ function applyUser(next: IdentityUser): void {
 }
 
 async function saveProfile(): Promise<void> {
-  if (!profileDirty.value || savingProfile.value) return;
+  if (!ownsPage() || !profileDirty.value || savingProfile.value) return;
   savingProfile.value = true;
   profileMessage.value = "";
   profileError.value = "";
@@ -270,11 +308,15 @@ async function saveProfile(): Promise<void> {
       timezone: profileForm.timezone,
       language: profileForm.language,
     });
+    if (!ownsPage()) return;
     applyUser(updated);
     await auth.initialize(true);
+    if (!ownsPage()) return;
     await loadActivity();
+    if (!ownsPage()) return;
     profileMessage.value = "资料已保存。";
   } catch (error) {
+    if (!ownsPage()) return;
     profileError.value =
       error instanceof IdentityApiError && error.status === 403
         ? "该字段不允许自助修改，请联系管理员。"
@@ -282,7 +324,7 @@ async function saveProfile(): Promise<void> {
           ? error.message
           : "保存失败。";
   } finally {
-    savingProfile.value = false;
+    if (ownsPage()) savingProfile.value = false;
   }
 }
 
@@ -309,12 +351,13 @@ function togglePasswordForm(): void {
 }
 
 async function submitPassword(): Promise<void> {
-  if (!canSubmitPassword.value || changingPassword.value) return;
+  if (!ownsPage() || !canSubmitPassword.value || changingPassword.value) return;
   changingPassword.value = true;
   passwordMessage.value = "";
   passwordError.value = "";
   try {
     await identityApi.changePassword(passwordForm.current, passwordForm.next);
+    if (!ownsPage()) return;
     // The backend revokes every session on success, so this tab is signed out
     // too — tell the user before the next request 401s on them.
     passwordMessage.value = "密码已修改，所有会话已失效，请重新登录。";
@@ -323,6 +366,7 @@ async function submitPassword(): Promise<void> {
     passwordForm.confirm = "";
     auth.clearSession();
   } catch (error) {
+    if (!ownsPage()) return;
     passwordError.value =
       error instanceof IdentityApiError && error.status === 401
         ? "当前密码不正确。"
@@ -330,7 +374,7 @@ async function submitPassword(): Promise<void> {
           ? error.message
           : "修改密码失败。";
   } finally {
-    changingPassword.value = false;
+    if (ownsPage()) changingPassword.value = false;
   }
 }
 
@@ -708,7 +752,7 @@ function formatDateParts(date: Date, timeZone: string): string {
 
 .profile-hero,
 .settings-card {
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   background: var(--console-card-bg);
   box-shadow: var(--console-card-shadow-soft);
@@ -801,7 +845,7 @@ dd {
   justify-content: center;
   box-sizing: border-box;
   height: 34px;
-  border: 1px solid var(--console-border-strong);
+  border: var(--border-width) solid var(--console-border-strong);
   border-radius: 8px;
   background: var(--c-surface);
   color: var(--console-text-primary);
@@ -837,7 +881,7 @@ dd {
   padding: 24px;
   color: var(--console-text-secondary);
   background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: var(--console-card-radius);
   text-align: center;
 }
@@ -910,7 +954,7 @@ dd {
   gap: 12px;
   padding: 10px 12px;
   background: var(--c-surface-2);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
 }
 
@@ -949,7 +993,7 @@ dd {
   margin-top: 12px;
   padding: 14px;
   background: var(--c-surface-2);
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
 }
 
@@ -984,13 +1028,19 @@ label span {
   font-size: var(--text-label);
 }
 
-input,
+input {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 38px;
+}
+
 select {
   width: 100%;
   box-sizing: border-box;
   min-width: 0;
   height: 38px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 7px;
   background: var(--c-surface-2);
   color: var(--console-text-primary);
@@ -1014,7 +1064,7 @@ select {
 }
 
 .setting-row + .setting-row {
-  border-top: 1px solid var(--console-border);
+  border-top: var(--border-width) solid var(--console-border);
 }
 
 .setting-row strong {
@@ -1091,7 +1141,7 @@ table {
 
 th,
 td {
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: var(--border-width) solid var(--console-border);
   padding: 10px 12px;
   text-align: left;
   vertical-align: middle;
@@ -1146,10 +1196,10 @@ td {
 .identity-caption { margin: 6px 0 0; color: var(--console-text-secondary); font-size: var(--text-label); }
 dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .profile-hero > .ghost-btn { align-self: start; }
-.profile-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--console-border); overflow-x: auto; }
+.profile-tabs { display: flex; gap: 24px; border-bottom: var(--border-width) solid var(--console-border); overflow-x: auto; }
 .profile-tabs button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 14px 4px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--console-text-secondary); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
 .profile-tabs button[aria-selected="true"] { border-bottom-color: var(--console-primary); color: var(--console-primary-ink); font-weight: var(--weight-semibold); }
-.profile-page :is(button, a, input, [tabindex="0"]):focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
+.profile-page :is(button, a, [tabindex="0"]):focus-visible { outline: 2px solid var(--console-primary); outline-offset: 3px; }
 .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .section-heading h3 { margin: 0; }
 .section-heading p { margin: 6px 0 0; color: var(--console-text-secondary); font-size: var(--text-label); line-height: 1.6; }
@@ -1160,7 +1210,7 @@ dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .capability-group-heading h4 { margin: 0; font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--console-text-secondary); }
 .capability-group-heading > span { font-size: var(--text-caption); color: var(--console-text-muted); }
 .capability-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.capability-item { min-width: 0; border: 1px solid var(--console-border); border-radius: 12px; background: var(--console-card-bg); }
+.capability-item { min-width: 0; border: var(--border-width) solid var(--console-border); border-radius: 12px; background: var(--console-card-bg); }
 .capability-link { display: flex; gap: 14px; align-items: center; padding: 18px; color: var(--console-text-primary); text-decoration: none; border-radius: 12px; }
 .capability-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 10px; color: var(--console-primary-ink); background: var(--console-primary-soft); }
 .capability-copy { display: grid; gap: 6px; min-width: 0; flex: 1; }
@@ -1176,7 +1226,7 @@ dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .preferences-card label { grid-template-columns: 100px minmax(0, 1fr); }
 .preferences-card .form-hint { margin-top: 16px; }
 .preference-error { display: grid; justify-items: start; gap: 12px; margin-top: 12px; }
-.security-summary { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 20px; padding: 16px 0 24px; margin: 0 0 8px; border-bottom: 1px solid var(--console-border); }
+.security-summary { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 20px; padding: 16px 0 24px; margin: 0 0 8px; border-bottom: var(--border-width) solid var(--console-border); }
 .security-summary small { display: block; margin-top: 4px; color: var(--console-text-muted); font-size: var(--text-caption); font-weight: var(--weight-regular); }
 .account-id { font-size: var(--text-label); }
 .security-card .password-form { max-width: 600px; margin-bottom: 20px; }

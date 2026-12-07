@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
-import { streamChat } from "@/api/chat";
+import { AGENT_SCOPE_CHANGED, streamChat } from "@/api/chat";
+import { SseContractError } from "@/utils/sseParser";
 import {
   recoverCompletedReport,
 } from "@/api/reportExport";
@@ -8,7 +9,7 @@ import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type {
   ChatEvent,
-  CitationItem,
+  WireCitation,
   ContextEvent,
   RetrievalEvent,
   RouteEvent,
@@ -22,17 +23,21 @@ import type {
 } from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
+  agentFilesFromStructuredResult,
+  executionProgressFromStructuredResult,
   attachmentRefsFromStructuredResult,
   structuredResultFromMessage,
+  supervisorProjectionsFromStructuredResult,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
-import { chatMessageStatus, completedChatHistory, isRouteFailure } from "@/utils/chatHistory";
+import { chatMessageStatus, completedChatHistory, isRouteFailure, restoredChatTransportError } from "@/utils/chatHistory";
 import { activeClarificationResume, isRetryableClarificationFailure, type PendingClarification } from "@/utils/clarificationResume";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
-import type { ExecutionTaskProgressV2 } from "@shared/events";
+import type { ExecutionTaskProgressV2, VerifiedSectionEvent } from "@shared/events";
+import type { SupervisorTaskPlanProjectionV1, SupervisorTaskStateProjectionV1 } from "@shared/events";
 import type { DeliveryDraft } from "@/utils/deliveryStream";
-import type { OfficeSkillRunEventV1 } from "@shared/chat";
+import type { AgentFilesEvent, OfficeSkillRunEventV1 } from "@shared/chat";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
@@ -50,13 +55,20 @@ export interface ChatMessage {
   status?: MessageStatus;
   activity?: MessageActivity;
   traceSnapshot?: TraceState | null;
-  citations: CitationItem[];
+  errorCode?: string;
+  transportError?: "stream_timeout" | "stream_incomplete";
+  citations: WireCitation[];
   table?: TableEvent | null;
   business?: BusinessMessagePayload | null;
   answerView?: AnswerViewModel | null;
+  shipmentFollowup?: string | null;
   deliveryDraft?: DeliveryDraft | null;
+  verifiedSections?: VerifiedSectionEvent[];
   executionProgress?: ExecutionTaskProgressV2;
+  supervisorPlan?: SupervisorTaskPlanProjectionV1;
+  supervisorState?: SupervisorTaskStateProjectionV1;
   officeSkillRun?: OfficeSkillRunEventV1;
+  agentFiles?: AgentFilesEvent;
 }
 
 export interface TraceState {
@@ -70,6 +82,16 @@ export interface TraceState {
   warnings: WarningEvent[];
   error: string;
   latencyMs: number | null;
+}
+
+export function revokedChatDelivery(message: string): Partial<ChatMessage> {
+  return {
+    content: message, citations: [], table: null, business: null, answerView: null,
+    shipmentFollowup: null, deliveryDraft: null, verifiedSections: undefined,
+    executionProgress: undefined, supervisorPlan: undefined, supervisorState: undefined,
+    officeSkillRun: undefined, agentFiles: undefined,
+    activity: undefined, transportError: undefined,
+  };
 }
 
 const DEFAULT_SESSION_ID = "default";
@@ -141,7 +163,7 @@ export const useChatStore = defineStore("chat", () => {
     message: {
       role: MessageRole;
       content: string;
-      citations?: CitationItem[];
+      citations?: WireCitation[];
       structuredResult?: MessageStructuredResultDTO | null;
       requestId?: string;
     },
@@ -317,6 +339,9 @@ export const useChatStore = defineStore("chat", () => {
 
   function applyEvent(event: ChatEvent): void {
     switch (event.type) {
+      case "agent_files":
+        if (event.session_id === activeStreamSessionId) patchAssistant({ agentFiles: event });
+        break;
       case "start":
         trace.value.requestId = event.request_id;
         trace.value.sessionId = event.session_id;
@@ -348,6 +373,7 @@ export const useChatStore = defineStore("chat", () => {
         syncAssistantTrace();
         break;
       case "answer_delta":
+        if (trace.value.route?.reason === "mixed_shipment_result") patchAssistant({ shipmentFollowup: event.content });
         if (isRetrievalProgressDelta(event.content)) {
           patchAssistant({ activity: "retrieving" });
           break;
@@ -374,30 +400,48 @@ export const useChatStore = defineStore("chat", () => {
             (previous && (previous.status !== "running" ||
               next.sequence <= previous.sequence || next.plan_revision < previous.plan_revision ||
               (previous.agent_run_id !== null && previous.agent_run_id !== next.agent_run_id)))) break;
-        patchAssistant({ executionProgress: next });
+        patchAssistant({
+          executionProgress: next,
+          supervisorPlan: next.supervisor_plan ?? undefined,
+          supervisorState: next.supervisor_state ?? undefined,
+        });
         break;
       }
       case "warning":
+        if (["MIXED_TASK_ORDER_REQUIRED", "MIXED_TASK_SHIPMENT_UNDELIVERED"].includes(event.code)) {
+          patchAssistant({ shipmentFollowup: event.message });
+        }
         trace.value.warnings.push(event);
         syncAssistantTrace();
         break;
       case "error":
-        if (!activeAssistant()?.content.trim()) {
+        if (event.code === AGENT_SCOPE_CHANGED) {
+          patchAssistant(revokedChatDelivery(event.message));
+          trace.value = { ...emptyTrace(trace.value.sessionId), requestId: trace.value.requestId };
+        } else if (!activeAssistant()?.content.trim()) {
           // ErrorEvent.message is the server's display-safe explanation;
           // diagnostic codes stay in the trace, and existing answers survive.
           patchAssistant({ content: event.message });
         }
+        patchAssistant({ errorCode: event.code });
         trace.value.error = `${event.code}: ${event.message}`;
         syncAssistantTrace();
         sealAssistant("error");
         break;
       case "done":
+        if (event.message_id) patchAssistant({ persistedMessageId: event.message_id });
         trace.value.requestId = event.request_id;
         trace.value.latencyMs = event.latency_ms;
         syncAssistantTrace();
         if (isStreaming.value) {
-          const outcome = activeAssistant()?.answerView?.status;
-          sealAssistant(isRouteFailure(trace.value.route) ? "error" : chatMessageStatus("complete", outcome));
+          const assistant = activeAssistant();
+          const outcome = assistant?.answerView?.status;
+          const executionStatus = assistant?.supervisorState?.delivery_status ?? assistant?.executionProgress?.status;
+          sealAssistant(
+            isRouteFailure(trace.value.route)
+              ? "error"
+              : chatMessageStatus("complete", outcome, executionStatus),
+          );
         }
         break;
     }
@@ -434,8 +478,10 @@ export const useChatStore = defineStore("chat", () => {
   function applyClientError(error: unknown): void {
     trace.value.error = error instanceof Error ? error.message : String(error);
     const assistant = activeAssistant();
-    if (assistant && !assistant.content) {
-      assistant.content = "请求失败，请稍后重试。";
+    if (assistant) {
+      if (error instanceof SseContractError && ["stream_timeout", "stream_incomplete"].includes(error.code)) {
+        assistant.transportError = error.code as ChatMessage["transportError"];
+      } else if (error instanceof TypeError) assistant.transportError = "stream_incomplete";
     }
     sealAssistant("error");
   }
@@ -592,6 +638,9 @@ function newMessageId(prefix: MessageRole): string {
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
+  const supervisor = supervisorProjectionsFromStructuredResult(dto.structured_result);
+  const executionStatus = dto.structured_result?.supervisor_state?.delivery_status
+    ?? dto.structured_result?.execution_progress?.status;
   return {
     id: dto.message_id,
     persistedMessageId: dto.message_id,
@@ -599,9 +648,15 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     content: dto.content,
     createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: chatMessageStatus(dto.delivery_status, answerView?.status),
+    status: chatMessageStatus(dto.delivery_status, answerView?.status, executionStatus),
+    errorCode: dto.delivery_status === "failed" ? dto.error_code ?? undefined : undefined,
+    transportError: restoredChatTransportError(dto.delivery_status, dto.error_code),
     citations: dto.citations ?? [],
     answerView,
+    executionProgress: executionProgressFromStructuredResult(dto.structured_result, dto.request_id),
+    supervisorPlan: supervisor.supervisorPlan,
+    supervisorState: supervisor.supervisorState,
+    agentFiles: dto.role === "assistant" ? agentFilesFromStructuredResult(dto.structured_result, dto.session_id) : undefined,
     attachmentRefs: dto.role === "user" ? attachmentRefsFromStructuredResult(dto.structured_result) : [],
     table: tableFromStructuredResult(dto.structured_result),
   };

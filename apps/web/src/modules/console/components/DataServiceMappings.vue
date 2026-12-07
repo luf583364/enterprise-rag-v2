@@ -4,8 +4,9 @@ import { GitBranch, Info, FileText } from "@lucide/vue";
 import type { MappingView, SectionStatus } from "@shared/dataServiceHub";
 import { resourceName, sectionLabels } from "../data/dataServiceCatalog";
 import DataServiceRelationshipExample from "./DataServiceRelationshipExample.vue";
+import AssociationManager from "./AssociationManager.vue";
 const props = defineProps<{ items: MappingView[]; status: SectionStatus }>();
-const view = ref<"published" | "example">("published");
+const view = ref<"published" | "example" | "associations">("published");
 const selectedSource = ref("");
 const selected = computed(() => props.items.find(item => item.source_id === selectedSource.value) ?? props.items[0]);
 </script>
@@ -14,10 +15,12 @@ const selected = computed(() => props.items.find(item => item.source_id === sele
   <div class="mapping-view">
     <div class="mapping-view-switch" role="group" aria-label="业务映射展示方式">
       <button type="button" :aria-pressed="view === 'published'" @click="view = 'published'">已发布绑定</button>
+      <button type="button" :aria-pressed="view === 'associations'" @click="view = 'associations'">关联</button>
       <button type="button" :aria-pressed="view === 'example'" @click="view = 'example'">关系图示例</button>
-      <span class="hub-muted">关系图使用独立演示数据，未与真实绑定建立对应关系</span>
+      <span class="hub-muted">{{ view === 'example' ? '演示数据仅供布局参考' : '关联定义与 Agent 执行共用版本' }}</span>
     </div>
     <DataServiceRelationshipExample v-if="view === 'example'" />
+    <AssociationManager v-else-if="view === 'associations'" />
     <template v-else>
     <div class="mapping-summary"><Info :size="18" /><strong>仅已批准、已发布的来源绑定摘要</strong><span class="hub-muted">{{ sectionLabels[status] }}</span></div>
     <div class="mapping-layout">
@@ -35,10 +38,10 @@ const selected = computed(() => props.items.find(item => item.source_id === sele
 
 <style scoped>
 .mapping-view-switch { display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-2); margin-bottom:var(--console-section-gap); }
-.mapping-view-switch button { padding:8px 12px; border:1px solid var(--console-border); border-radius:var(--r-lg); background:var(--console-card-bg); color:var(--console-text-secondary); font:inherit; font-size:var(--text-label); cursor:pointer; }
+.mapping-view-switch button { padding:8px 12px; border:var(--border-width) solid var(--console-border); border-radius:var(--r-lg); background:var(--console-card-bg); color:var(--console-text-secondary); font:inherit; font-size:var(--text-label); cursor:pointer; }
 .mapping-view-switch button[aria-pressed="true"] { background:var(--console-primary-soft); color:var(--console-primary-ink); border-color:var(--console-primary); font-weight:var(--weight-semibold); }
 .mapping-view-switch > span { margin-left:auto; }
-.mapping-summary { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; margin-bottom:14px; background:var(--console-primary-soft); border:1px solid var(--console-border); border-radius:var(--r-lg); font-size:var(--text-label); }
+.mapping-summary { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px; margin-bottom:14px; background:var(--console-primary-soft); border:var(--border-width) solid var(--console-border); border-radius:var(--r-lg); font-size:var(--text-label); }
 .mapping-summary > svg { color:var(--console-primary-ink); }.mapping-layout { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:14px; align-items:start; }.mapping-table-panel { min-width:0; overflow:hidden; }.mapping-table { min-width:680px; }.mapping-table .selected { background:var(--console-primary-soft); }.selection-body { padding:0 16px 16px; }.selection-body h3 { font-size:var(--text-body); }.selection-body dl > div { display:grid; grid-template-columns:64px minmax(0,1fr); gap:10px; margin:10px 0; }.selection-body dt { color:var(--console-text-secondary); }.selection-body dd { margin:0; overflow-wrap:anywhere; }.selection-note { color:var(--console-warning); background:var(--console-warning-soft); padding:12px; border-radius:var(--r-md); line-height:1.8; }
 @media(max-width:1050px) { .mapping-layout { grid-template-columns:1fr; } }
 </style>

@@ -14,6 +14,49 @@ const ROUTE_TERMINAL_STAGES = [
 ] as const satisfies readonly RouteTerminalStage[];
 
 describe("SseParser", () => {
+  describe("SSE comment heartbeats", () => {
+    const start = 'event: start\ndata: {"type":"start","request_id":"r1"}\n\n';
+    const done = 'event: done\ndata: {"type":"done","request_id":"r1","latency_ms":1}\n\n';
+
+    it.each([
+      [": keep-alive\n\n"],
+      [": keep-", "alive\n", "\n"],
+      [": keep-alive\r\n\r", "\n"],
+      [": first\n: second\n\n: third\n\n"],
+    ])("ignores comment-only input (%j)", (...chunks) => {
+      const parser = new SseParser();
+      expect(parser.feed(start).map(event => event.type)).toEqual(["start"]);
+      expect(chunks.flatMap(chunk => parser.feed(chunk))).toEqual([]);
+      expect(parser.feed(done).map(event => event.type)).toEqual(["done"]);
+      expect(parser.finish()).toEqual([]);
+    });
+
+    it("keeps comments outside business sequencing before start and after done", () => {
+      const parser = new SseParser();
+      expect(parser.feed(": before\n\n" + start + done + ": after\n\n: trailing").map(event => event.type))
+        .toEqual(["start", "done"]);
+      expect(parser.finish()).toEqual([]);
+    });
+
+    it("still requires done at EOF with only comments", () => {
+      const parser = new SseParser();
+      expect(parser.feed(": keep-alive\n\n: trailing")).toEqual([]);
+      expect(() => parser.finish()).toThrow(expect.objectContaining({ code: "stream_incomplete" }));
+    });
+
+    it.each([
+      ["event: unknown\ndata: {}\n\n", "Unknown SSE event type"],
+      ['event: answer_delta\ndata: {"type":"table"}\n\n', "does not match payload type"],
+      ['data: {"type":"done"}\n\n', "missing event field"],
+      ["id: r1\n\n", "missing event field"],
+      ["event: done\n\n", "missing data field"],
+    ])("still rejects a malformed business block after a comment (%j)", (block, error) => {
+      const parser = new SseParser();
+      parser.feed(start);
+      expect(() => parser.feed(": keep-alive\n" + block)).toThrow(error);
+    });
+  });
+
   it("accepts queued then succeeded office tasks with exact pins and verified artifact identity", () => {
     const parser = new SseParser();
     const queued = officeSkillEvent();

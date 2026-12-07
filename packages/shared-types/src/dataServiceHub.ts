@@ -30,4 +30,12 @@ export interface MappingView {
 export interface HubCatalog {
   schema_version: "data-service-hub.catalog.v0.1"; request_id: string; generated_at: string; consistency: "per_authority";
   resources: Section<ResourceView>; services: Section<ServiceView>; mappings: Section<MappingView>;
+  issues?: CatalogReadIssue[];
+}
+export interface CatalogReadIssue {
+  authority: "queries" | "knowledge" | "foreign_trade" | "entity_registry" | "unknown";
+  status: "disabled" | "forbidden" | "unavailable" | "unknown";
+  reason_code: "CATALOG_DISABLED" | "CATALOG_READ_FORBIDDEN" | "CATALOG_DEPENDENCY_UNAVAILABLE"
+    | "CATALOG_VERSION_CHANGED" | "CATALOG_METADATA_UNKNOWN" | "CATALOG_LIMIT_EXCEEDED"
+    | "CATALOG_NOT_WIRED" | "CATALOG_NOT_PREPARED" | "CATALOG_AUDIT_UNAVAILABLE";
 }

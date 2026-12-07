@@ -1,6 +1,8 @@
 import type { ChatEvent, EventType, RouteTerminalStage } from "@/types/events";
 import { safeCitationHttpsUrl, isDeliveryCitation } from "@/utils/citationSources";
 import { applyDeliveryChunk, requireDeliveryFinal, isGovernedDeliveryValue, type DeliveryDraft } from "./deliveryStream";
+import { appendVerifiedSection } from "./verifiedSections";
+import { executionOperationActors, type VerifiedSectionEvent } from "@shared/events";
 
 // Network-policy preferences are validated by HTTP ingress. An SSE payload
 // cannot grant network authority; the existing event vocabulary is unchanged.
@@ -15,9 +17,11 @@ const EVENT_TYPES = new Set<EventType>([
   "citations",
   "answer_view",
   "delivery_chunk",
+  "verified_section",
   "report_summary",
   "task_progress",
   "office_skill_run",
+  "agent_files",
   "warning",
   "error",
   "done",
@@ -51,8 +55,13 @@ export class SseParser {
   private seenDone = false;
   private seenAnswerView = false;
   private seenReportSummary = false;
+  private terminalTaskStatus: "limited" | "refused" | "failed" | null = null;
   private requestId: string | null = null;
+  private sessionId: string | null = null;
+  private agentFiles: Extract<ChatEvent, { type: "agent_files" }> | null = null;
   private deliveryDraft: DeliveryDraft | null = null;
+  private verifiedSections: VerifiedSectionEvent[] = [];
+  private sectionFinalTextReceived = false;
 
   feed(chunk: string): ChatEvent[] {
     this.buffer += chunk;
@@ -69,17 +78,18 @@ export class SseParser {
       if (!rawBlock.trim()) {
         continue;
       }
-      events.push(this.parseEvent(rawBlock));
+      const event = this.parseEvent(rawBlock);
+      if (event) events.push(event);
     }
   }
 
   finish(): ChatEvent[] {
-    const events = this.buffer.trim() ? [this.parseEvent(this.buffer)] : [];
+    const event = this.buffer.trim() ? this.parseEvent(this.buffer) : null;
     this.buffer = "";
     if (!this.seenDone) {
       throw new SseContractError("回答传输已中断：未收到完成事件。", "stream_incomplete");
     }
-    return events;
+    return event ? [event] : [];
   }
 
   private findBlockSeparator(): { index: number; length: number } | -1 {
@@ -87,8 +97,9 @@ export class SseParser {
     return match ? { index: match.index, length: match[0].length } : -1;
   }
 
-  private parseEvent(rawBlock: string): ChatEvent {
+  private parseEvent(rawBlock: string): ChatEvent | null {
     const block = parseBlock(rawBlock);
+    if (!block) return null;
     const payload = JSON.parse(block.data) as ChatEvent;
 
     if (payload.type !== block.eventName) {
@@ -110,9 +121,12 @@ export class SseParser {
         try { requireDeliveryFinal(this.deliveryDraft, payload.view_model); }
         catch { throw new SseContractError("Final delivery does not match received draft"); }
       }
+    } else if (payload.type === "verified_section") {
+      try { this.verifiedSections = appendVerifiedSection(this.verifiedSections, payload, this.requestId ?? ""); }
+      catch { throw new SseContractError("Invalid verified section event"); }
     } else if (payload.type === "delivery_chunk") {
       try { this.deliveryDraft = applyDeliveryChunk(this.deliveryDraft, payload, this.requestId ?? ""); }
-      catch { throw new SseContractError("Invalid delivery-stream.v1 event"); }
+      catch { throw new SseContractError("Invalid delivery stream event"); }
     } else if (payload.type === "report_summary") {
       if (payload.schema_version !== "report-delivery-progress.v1" || payload.view_model?.schema_version !== "answer-view-model.v2" ||
           !payload.view_model.artifacts?.some(item => item.status === "pending") ||
@@ -123,11 +137,21 @@ export class SseParser {
       validateAnswerView({ type: "answer_view", view_model: payload.view_model });
     } else if (payload.type === "task_progress") {
       validateTaskProgress(payload);
+      const status = payload.progress.supervisor_state?.delivery_status ?? payload.progress.status;
+      if (status === "limited" || status === "refused" || status === "failed") {
+        this.terminalTaskStatus = status;
+      }
     } else if (payload.type === "office_skill_run") {
       validateOfficeSkillRun(payload);
       if (payload.request_id !== this.requestId) throw new SseContractError("Office task request identity changed");
     } else if (payload.type === "citations") {
       validateLegacyCitationItems(payload.items);
+    } else if (payload.type === "agent_files") {
+      validateAgentFiles(payload);
+      if (payload.session_id !== this.sessionId || this.agentFiles && JSON.stringify(this.agentFiles) !== JSON.stringify(payload)) {
+        throw new SseContractError("Agent download identity changed");
+      }
+      this.agentFiles = payload;
     }
     this.enforceSequence(payload);
     return payload;
@@ -140,14 +164,21 @@ export class SseParser {
     if (!this.seenAny && event.type !== "start" && event.type !== "error") {
       throw new SseContractError("SSE invariant violated: start must be first");
     }
-    if (this.seenError && ["answer_delta", "answer_view", "delivery_chunk", "report_summary", "task_progress", "office_skill_run"].includes(event.type)) {
+    if (this.seenError && ["answer_delta", "answer_view", "delivery_chunk", "verified_section", "report_summary", "task_progress", "office_skill_run", "agent_files"].includes(event.type)) {
       throw new SseContractError(`SSE invariant violated: ${event.type} emitted after error`);
     }
     if (event.type === "answer_view" && this.seenAnswerView) {
       throw new SseContractError("SSE invariant violated: answer_view emitted more than once");
     }
     if (event.type === "delivery_chunk" && this.seenAnswerView) throw new SseContractError("Delivery draft emitted after final view");
+    if (event.type === "verified_section" && this.seenAnswerView) throw new SseContractError("Section emitted after final view");
+    if (event.type === "verified_section") this.sectionFinalTextReceived = false;
+    if (event.type === "answer_delta" && this.verifiedSections.length && event.content.trim()) this.sectionFinalTextReceived = true;
+    if (event.type === "done" && this.verifiedSections.length && (!this.seenAnswerView && !this.sectionFinalTextReceived && !this.seenError || event.request_id !== this.requestId)) throw new SseContractError("Verified sections ended without a bound final result", "stream_incomplete");
     if (event.type === "done" && this.deliveryDraft && !this.seenAnswerView && !this.seenError) throw new SseContractError("Delivery draft ended without final view", "stream_incomplete");
+    if (event.type === "done" && this.terminalTaskStatus && !this.seenAnswerView && !this.seenError) {
+      throw new SseContractError("Terminal Supervisor progress ended without a final result", "stream_incomplete");
+    }
     if (event.type === "done" && this.deliveryDraft && event.request_id !== this.requestId) throw new SseContractError("Delivery completion request identity changed");
     if (event.type === "start" && this.seenAny) throw new SseContractError("Duplicate start event");
     if (event.type === "report_summary") {
@@ -156,16 +187,34 @@ export class SseParser {
     }
 
     this.seenAny = true;
-    if (event.type === "start") this.requestId = event.request_id;
+    if (event.type === "start") {
+      this.requestId = event.request_id;
+      this.sessionId = event.session_id;
+    }
     if (event.type === "error") {
       this.seenError = true;
     }
     if (event.type === "done") {
+      if (event.message_id != null && (event.request_id !== this.requestId || typeof event.message_id !== "string" || !event.message_id.trim()))
+        throw new SseContractError("Invalid persisted message binding on completion");
       this.seenDone = true;
     }
     if (event.type === "answer_view") {
       this.seenAnswerView = true;
     }
+  }
+}
+
+export function validateAgentFiles(event: Extract<ChatEvent, { type: "agent_files" }>): void {
+  const id = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+  if (!event || event.type !== "agent_files" || !id(event.run_id) || !id(event.session_id) ||
+      !Array.isArray(event.files) || !event.files.length || event.files.length > 16 ||
+      new Set(event.files.map(item => item?.artifact_id)).size !== event.files.length ||
+      event.files.some(item => !item || !id(item.artifact_id) || typeof item.filename !== "string" ||
+        !item.filename.trim() || item.filename.length > 255 || /[\\/:\x00-\x1f]/.test(item.filename) || [".", ".."].includes(item.filename) ||
+        typeof item.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(item.sha256) ||
+        item.url !== `/api/chat/agent-runs/${event.run_id}/files/${item.artifact_id}`)) {
+    throw new SseContractError("Invalid agent download manifest");
   }
 }
 
@@ -197,7 +246,7 @@ export function validateOfficeSkillRun(event: Extract<ChatEvent, { type: "office
   }
 }
 
-function validateTaskProgress(event: Extract<ChatEvent, { type: "task_progress" }>): void {
+export function validateTaskProgress(event: Extract<ChatEvent, { type: "task_progress" }>): void {
   const p = event.progress;
   if (!p || p.schema_version !== "execution-task-progress.v2" ||
       typeof p.request_id !== "string" || !p.request_id ||
@@ -214,6 +263,84 @@ function validateTaskProgress(event: Extract<ChatEvent, { type: "task_progress" 
       new Set(p.nodes.map((n) => n.node_id)).size !== p.nodes.length) {
     throw new SseContractError("Invalid execution task progress");
   }
+  const hash = (value: unknown) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+  const supervisorPlan = p.supervisor_plan;
+  if (supervisorPlan !== undefined && supervisorPlan !== null && (
+    supervisorPlan.schema_version !== "supervisor-task-plan-projection.v1" ||
+    supervisorPlan.plan_revision !== 1 ||
+    !hash(supervisorPlan.plan_hash) ||
+    !Array.isArray(supervisorPlan.goals) ||
+    supervisorPlan.goals.length > 128 ||
+    supervisorPlan.goals.some((goal, index) =>
+      !goal ||
+      goal.schema_version !== "supervisor-goal-projection.v1" ||
+      goal.ordinal !== index + 1 ||
+      typeof goal.goal_id !== "string" || !goal.goal_id ||
+      typeof goal.requirement_id !== "string" || !goal.requirement_id ||
+      typeof goal.goal_type !== "string" || !goal.goal_type ||
+      !Array.isArray(goal.depends_on_goal_ids) ||
+      goal.depends_on_goal_ids.some((dependency) => typeof dependency !== "string" || !dependency) ||
+      goal.depends_on_goal_ids.some((dependency) =>
+        !supervisorPlan.goals.some((candidate) => candidate.goal_id === dependency)
+      )
+    ) ||
+    new Set(supervisorPlan.goals.map((goal) => goal.goal_id)).size !== supervisorPlan.goals.length
+  )) {
+    throw new SseContractError("Invalid Supervisor task plan projection");
+  }
+  const supervisorState = p.supervisor_state;
+  if (supervisorState !== undefined && supervisorState !== null && (
+    supervisorState.schema_version !== "supervisor-task-state-projection.v1" ||
+    supervisorState.request_id !== p.request_id ||
+    supervisorState.agent_run_id !== p.agent_run_id ||
+    supervisorState.plan_revision !== p.plan_revision ||
+    !Number.isInteger(supervisorState.attempt) || supervisorState.attempt < 0 ||
+    !hash(supervisorState.plan_hash) ||
+    !hash(supervisorState.content_hash) ||
+    !Array.isArray(supervisorState.goals) ||
+    supervisorState.goals.length > 128 ||
+    supervisorState.goals.some((goal, index) =>
+      !goal ||
+      goal.schema_version !== "supervisor-goal-state-projection.v1" ||
+      goal.ordinal !== index + 1 ||
+      typeof goal.goal_id !== "string" || !goal.goal_id ||
+      typeof goal.requirement_id !== "string" || !goal.requirement_id ||
+      typeof goal.goal_type !== "string" || !goal.goal_type ||
+      !Array.isArray(goal.depends_on_goal_ids) ||
+      !["pending", "ready", "running", "completed", "empty", "refused", "failed", "cancelled", "blocked"].includes(goal.status) ||
+      (goal.result_hash != null && !hash(goal.result_hash)) ||
+      (goal.reason_code != null && (typeof goal.reason_code !== "string" || !goal.reason_code))
+    ) ||
+    new Set(supervisorState.goals.map((goal) => goal.goal_id)).size !== supervisorState.goals.length ||
+    !["pending", "running", "completed", "limited", "refused", "failed", "cancelled"].includes(supervisorState.evidence_status) ||
+    !["pending", "running", "completed", "limited", "refused", "failed", "cancelled"].includes(supervisorState.analysis_status) ||
+    !["pending", "running", "completed", "limited", "refused", "failed", "cancelled"].includes(supervisorState.delivery_status) ||
+    (supervisorState.answer_view_hash != null && !hash(supervisorState.answer_view_hash))
+  )) {
+    throw new SseContractError("Invalid Supervisor task state projection");
+  }
+  const timestamp = (value: unknown) => value == null || typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T.*(?:Z|\+00:00)$/.test(value) && Number.isFinite(Date.parse(value));
+  const duration = (value: unknown) => value == null || typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+  const optionalText = (value: unknown, max: number) => value == null || typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  const operationId = (value: unknown) => typeof value === "string" && /^op-[0-9a-f]{16}$/.test(value);
+  const operations = p.operations;
+  if (!timestamp(p.started_at) || !duration(p.elapsed_ms) ||
+    p.omitted_operation_count !== undefined && (typeof p.omitted_operation_count !== "number" ||
+      !Number.isSafeInteger(p.omitted_operation_count) || p.omitted_operation_count < 0) || operations != null && (
+    !Array.isArray(operations) || operations.length > 128 || operations.length > 0 && !p.agent_run_id ||
+    new Set(operations.map(op => op?.operation_id)).size !== operations.length ||
+    operations.some((op, index) => !op || !operationId(op.operation_id) || op.ordinal !== index + 1 ||
+      (op.actor != null && !executionOperationActors.includes(op.actor)) ||
+      (op.parent_operation_id != null && !operationId(op.parent_operation_id)) ||
+      (op.tool_name != null && (typeof op.tool_name !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(op.tool_name))) ||
+      !["read", "query", "analyze", "verify", "write"].includes(op.kind) ||
+      !["pending", "running", "completed", "failed", "cancelled", "blocked"].includes(op.status) ||
+      typeof op.label !== "string" || !op.label.trim() || op.label.length > 160 ||
+      !optionalText(op.detail, 500) || !optionalText(op.source_ref, 256) || !optionalText(op.source_name, 255) ||
+      !optionalText(op.reason_code, 100) || !timestamp(op.started_at) || !timestamp(op.finished_at) || !duration(op.elapsed_ms) ||
+      op.started_at && op.finished_at && Date.parse(op.finished_at) < Date.parse(op.started_at))
+  )) throw new SseContractError("Invalid execution operation progress");
 }
 
 function validateResourceSelection(event: Extract<ChatEvent, { type: "retrieval" }>): void {
@@ -295,11 +422,18 @@ function validateLegacyCitationItems(items: unknown): void {
     items.some((value) => {
       if (!value || typeof value !== "object") return true;
       const citation = value as Record<string, unknown>;
+      if ("schema_version" in citation) {
+        if (citation.schema_version === "citation-item.v2") return !isDeliveryCitation(citation, "answer-view-model.v1");
+        if (citation.schema_version === "evidence-safe-citation.v2") return !isDeliveryCitation(citation, "answer-view-model.v2");
+        return true;
+      }
       return (
         typeof citation.citation_id !== "string" ||
         !citation.citation_id ||
         typeof citation.source_type !== "string" ||
         !LEGACY_CITATION_SOURCE_TYPES.has(citation.source_type) ||
+        (citation.shipment_number != null && (citation.source_type !== "db_row"
+          || typeof citation.shipment_number !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(citation.shipment_number))) ||
         invalidPublicWebCitation(citation)
       );
     })
@@ -526,14 +660,16 @@ function validateTableSource(event: Extract<ChatEvent, { type: "table" }>): void
   }
 }
 
-function parseBlock(rawBlock: string): ParsedBlock {
+function parseBlock(rawBlock: string): ParsedBlock | null {
   let eventName: EventType | null = null;
   const dataLines: string[] = [];
+  let hasField = false;
 
   for (const line of rawBlock.replaceAll("\r\n", "\n").split("\n")) {
     if (!line || line.startsWith(":")) {
       continue;
     }
+    hasField = true;
     const separator = line.indexOf(":");
     const field = separator === -1 ? line : line.slice(0, separator);
     const value = separator === -1 ? "" : line.slice(separator + 1).trimStart();
@@ -548,6 +684,7 @@ function parseBlock(rawBlock: string): ParsedBlock {
     }
   }
 
+  if (!hasField) return null;
   if (!eventName) {
     throw new SseContractError("SSE block missing event field");
   }

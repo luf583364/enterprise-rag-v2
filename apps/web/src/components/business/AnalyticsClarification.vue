@@ -36,7 +36,7 @@ const emit = defineEmits<{ select: [message: string] }>();
 .clarification {
   display: grid;
   gap: 14px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: 14px;
   background: var(--c-surface);
   padding: 16px;

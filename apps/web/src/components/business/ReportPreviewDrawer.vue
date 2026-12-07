@@ -116,7 +116,7 @@ const formattedDataAsOf = computed(() => {
   display: flex;
   justify-content: flex-end;
   background: rgba(25, 29, 26, 0.38);
-  backdrop-filter: blur(2px);
+  
 }
 
 .report-preview-drawer {
@@ -134,7 +134,7 @@ const formattedDataAsOf = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   background: var(--c-surface-soft);
   padding: 18px 22px;
 }
@@ -185,7 +185,7 @@ const formattedDataAsOf = computed(() => {
   width: 34px;
   height: 34px;
   place-items: center;
-  border: 1px solid var(--c-border-strong);
+  border: var(--border-width) solid var(--c-border-strong);
   border-radius: 9px;
   background: var(--c-surface);
   color: var(--c-text-sub);
@@ -194,7 +194,7 @@ const formattedDataAsOf = computed(() => {
 .report-preview-drawer__context {
   flex-wrap: wrap;
   gap: 8px 18px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   background: var(--c-surface-soft);
   padding: 9px 22px;
   color: var(--c-text-sub);

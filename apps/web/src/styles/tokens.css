@@ -1,25 +1,25 @@
 :root {
-  --c-bg: #f7f5ef;
+  --c-bg: #f7f8fa;
   --c-surface: #ffffff;
-  --c-surface-2: #f1efe8;
-  --c-surface-hover: #f1efe8;
+  --c-surface-2: #f2f4f6;
+  --c-surface-hover: #eef1f4;
   --c-brand: #2f6d55;
   --c-brand-rgb: 47, 109, 85;
   --c-on-brand: #ffffff;
   --c-brand-hover: #255a46;
   --c-brand-deep: #1c4636;
-  --c-brand-soft: #e8f2ee;
+  --c-brand-soft: #e8f1ed;
   --c-brand-link: #2f6d55;
-  --c-interactive-hover: #d9ebe3;
+  --c-interactive-hover: #e8f1ed;
   --c-interactive-border: #8cbba6;
   --c-interactive-shadow-rgb: 47, 109, 85;
-  --c-surface-soft: #fffefa;
-  --c-border: #e8e3d8;
-  --c-border-strong: #d9d2c1;
-  --c-text: #242621;
-  --c-text-sub: #66665e;
-  --c-text-muted: #65685f;
-  --c-text-subtle: #65685f;
+  --c-surface-soft: #fafbfc;
+  --c-border: #dfe3e8;
+  --c-border-strong: #b8c0ca;
+  --c-text: #20252b;
+  --c-text-sub: #535d69;
+  --c-text-muted: #606a76;
+  --c-text-subtle: var(--c-text-muted);
   --c-success: #237452;
   --c-success-bg: #eaf5f0;
   --c-success-soft: #eaf5f0;
@@ -36,17 +36,21 @@
   --c-copper-soft: #f5eadc;
   --c-ambient-sage: rgba(164, 203, 183, 0.3);
   --c-ambient-gold: rgba(220, 197, 155, 0.22);
-  --app-canvas:
-    radial-gradient(circle at 8% 18%, var(--c-ambient-sage), transparent 30%),
-    radial-gradient(circle at 91% 12%, var(--c-ambient-gold), transparent 31%),
-    linear-gradient(116deg, #e5f0e9 0%, #f7f4eb 48%, #eee5d8 100%);
+  --workspace-gradient-base: linear-gradient(116deg, #e5f0e9 0%, #f7f4eb 48%, #eee5d8 100%);
+  --app-canvas: var(--c-surface);
+  --border-width: 0.5px;
+  --control-height: 36px;
+  --overlay-mask: rgb(20 26 34 / 28%);
+  --elevation-panel: 0 0 0 0.5px var(--c-border), 0 8px 24px rgb(20 26 34 / 10%);
+  --elevation-prominent: 0 0 0 0.5px var(--c-border), 0 20px 56px rgb(20 26 34 / 16%);
 
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono:
     "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", Menlo,
-    Courier, "PingFang SC", "Microsoft YaHei";
+    Courier, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC";
   --font-display: var(--font-sans);
   --text-caption: 0.75rem;
   --text-label: 0.8125rem;
@@ -57,7 +61,9 @@
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
+  --weight-bold: 700;
   --leading-ui: 1.6;
+  --leading-control: 1.4;
   --leading-reading: 1.8;
 
   --sidebar-w: 232px;
@@ -71,7 +77,7 @@
   --workspace-max: var(--workspace-content-max);
   --workspace-wide: var(--workspace-content-max);
   --workspace-readable: var(--workspace-content-max);
-  --workspace-pad-x: clamp(24px, 4vw, 160px);
+  --workspace-pad-x: clamp(16px, 2vw, 40px);
   /* 已有会话的消息列表与输入框共用阅读宽度。 */
   --chat-content-width: clamp(1040px, 62vw, 1680px);
   /* 欢迎态仅收敛输入区域；完整对话仍沿用消息阅读宽度。 */
@@ -79,14 +85,17 @@
   --workspace-pad-y: clamp(20px, 2vw, 34px);
   --workspace-gap: 16px;
   --workspace-gap-lg: 20px;
-  --panel-border: 1px solid rgba(42, 45, 39, 0.1);
-  --panel-bg: rgba(255, 254, 250, 0.9);
-  --panel-bg-soft: rgba(244, 241, 234, 0.68);
-  --panel-shadow: 0 18px 46px rgba(66, 57, 43, 0.065);
-  --panel-shadow-soft: 0 9px 26px rgba(66, 57, 43, 0.045);
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
+  --panel-border: var(--border-width) solid var(--c-border);
+  --panel-bg: var(--c-surface);
+  --panel-bg-soft: var(--c-surface-soft);
+  --panel-shadow: none;
+  --panel-shadow-soft: none;
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-panel: 28px;
   --r-pill: 999px;
   --sp-1: 4px;
   --sp-2: 8px;
@@ -98,16 +107,22 @@
   --sh-1: 0 1px 2px rgba(15, 23, 42, 0.04);
   --sh-2: 0 4px 12px rgba(15, 23, 42, 0.08);
   --sh-3: 0 12px 28px rgba(15, 23, 42, 0.16);
-  --shadow-card: var(--sh-2);
+  --shadow-card: none;
   --motion-fast: 120ms;
   --motion-standard: 160ms;
-  --focus-outline: 2px solid rgba(47, 109, 85, 0.42);
+  --focus-outline: 2px solid var(--c-brand-link);
 
   color: var(--c-text);
   background: var(--app-canvas);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+}
+
+:root[data-workspace-background="gradient"] {
+  --app-canvas:
+    radial-gradient(var(--workspace-glow-shape, circle) at 8% 18%, var(--c-ambient-sage), transparent var(--workspace-glow-start-fade, 30%)),
+    radial-gradient(var(--workspace-glow-shape, circle) at 91% 12%, var(--c-ambient-gold), transparent var(--workspace-glow-end-fade, 31%)),
+    var(--workspace-gradient-base);
 }
 
 * {
@@ -126,18 +141,72 @@ body.is-resizing-rail {
 }
 
 #app {
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
-button,
-input,
-select,
-textarea {
+:where(button, input, select, textarea) {
   font: inherit;
 }
 
-/* Native fields inherit the palette too; component-specific styles still win. */
-:where(input, select, textarea) {
+:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* Standalone fields and composite shells share the same paint and focus. */
+:where(
+  .field-shell,
+  input:not([type="hidden"], [type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"]),
+  textarea
+) {
+  min-width: 0;
+
+  &:not(:where(.field-shell > :is(input, textarea))) {
+    min-height: var(--control-height);
+    border: var(--border-width) solid var(--c-border-strong);
+    border-radius: var(--r-md);
+    color: var(--c-text);
+    background-color: var(--c-surface);
+  }
+
+  &:where(input, textarea) {
+    padding: 7px 12px;
+    font-size: max(var(--field-font-size, var(--text-label)), var(--field-font-min, 0px));
+    font-weight: var(--weight-regular);
+    line-height: var(--leading-control);
+    color: var(--c-text);
+
+    &:where(.field-shell > *) {
+      align-self: stretch;
+      padding: 0;
+      border: 0;
+      background: transparent;
+
+      &:focus-visible { outline: none; }
+    }
+  }
+
+  &:not(:where(.field-shell > *)):is(:focus, .field-shell:has(> :is(input:not([type="file"]), textarea):focus)) {
+    outline: var(--focus-outline);
+    outline-offset: -1px;
+  }
+
+  &:not(:where(.field-shell > *)):disabled {
+    color: var(--c-text-muted);
+    background-color: var(--c-surface-2);
+  }
+}
+
+:where(input, textarea):not(:where(.field-shell > *))[aria-invalid="true"],
+:where(.field-shell:has(> :is(input, textarea)[aria-invalid="true"])) {
+  border-color: var(--c-danger);
+}
+
+@media (pointer: coarse) {
+  :root { --field-font-min: 1rem; }
+}
+
+:where(select) {
   color: var(--c-text);
   background-color: var(--c-surface);
 }
@@ -185,11 +254,6 @@ a {
     transform var(--motion-fast) ease;
 }
 
-:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: 2px;
-}
-
 button {
   cursor: pointer;
 }
@@ -207,8 +271,10 @@ a {
   text-decoration: none;
 }
 
-a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  a:hover {
+    text-decoration: underline;
+  }
 }
 
 .sr-only {

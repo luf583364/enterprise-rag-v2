@@ -35,7 +35,7 @@ describe("OperationStageRail", () => {
       artifactRefs: [], metrics: [], reasonCodes: ["MODEL_SOURCE_ATTACHMENT_BINDINGS_LIMIT_EXCEEDED"], durationMs: null } as OperationStageDto;
     const html = await renderToString(createSSRApp(OperationStageRail, { stages: [stage] }));
     expect(html).toContain("附件来源绑定数量超过允许上限");
-    expect(html).toMatch(/detail-heading[\s\S]*?<strong[^>]*>分析<\/strong>/);
+    expect(html).toMatch(/detail-heading[\s\S]*?<strong[^>]*>分析核验<\/strong>/);
     expect(html).not.toContain("0 ms");
   });
   it.each([
@@ -53,7 +53,7 @@ describe("OperationStageRail", () => {
     expect(source).toContain("OPERATION_STAGE_LAYERS");
     expect(source).toContain('v-for="layer in OPERATION_STAGE_LAYERS"');
     expect(source).toContain('aria-label="请求五层运行状态"');
-    for (const label of ["查询路由", "执行", "证据", "分析", "交付"]) {
+    for (const label of ["请求理解", "任务执行", "证据整理", "分析核验", "结果交付"]) {
       expect(source).toContain(label);
     }
   });

@@ -318,7 +318,7 @@ dl p {
 }
 .metric-overview > div {
   padding: 16px 14px;
-  border: 1px solid var(--c-border);
+  border: var(--border-width) solid var(--c-border);
   border-radius: var(--r-lg);
   background: var(--c-surface-soft);
   box-shadow: none;
@@ -336,7 +336,7 @@ dl p {
 .metric-statistics th,
 .metric-statistics td {
   padding: 12px 0;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   vertical-align: middle;
   line-height: 1.6;
 }
@@ -374,7 +374,7 @@ dl p {
   font-weight: var(--weight-semibold);
 }
 .metric-statistics-group.is-disclosure {
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
 }
 .metric-statistics-group > summary {
   min-height: 44px;
@@ -412,7 +412,7 @@ dl p {
 .metric-quarterly td {
   padding: 12px 8px;
   text-align: right;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
 }
 .metric-quarterly th:first-child {
   text-align: left;

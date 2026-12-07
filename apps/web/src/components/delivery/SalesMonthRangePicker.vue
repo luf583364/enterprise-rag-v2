@@ -207,16 +207,16 @@ onBeforeUnmount(() => { window.removeEventListener("resize", placePanel); window
 <style scoped>
 .sales-month-range { display: grid; gap: var(--sp-2); min-width: 0; }
 .sales-month-range__label { color: var(--c-text-sub); font-size: var(--text-label); }
-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 36px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); font: inherit; cursor: pointer; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 36px; padding: var(--sp-2) var(--sp-3); border: var(--border-width) solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); font: inherit; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--c-brand); background: var(--c-brand-soft); }
 button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
 button:disabled { opacity: .45; cursor: default; }
 .sales-month-range__trigger { justify-content: flex-start; min-height: 40px; font-size: var(--text-label); }
 .sales-month-range__trigger span { flex: 1; }
 .sales-month-range__trigger svg { flex: none; color: var(--c-brand-link); }
-.sales-month-range__panel { position: fixed; inset: auto; margin: 0; padding: 0; width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 1px solid var(--c-border-strong); border-radius: var(--r-lg); background: var(--c-surface); color: var(--c-text); box-shadow: 0 12px 36px rgba(var(--c-brand-rgb), .16); font: var(--text-label)/1.5 var(--font-sans); }
+.sales-month-range__panel { position: fixed; inset: auto; margin: 0; padding: 0; width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: var(--border-width) solid var(--c-border-strong); border-radius: var(--r-lg); background: var(--c-surface); color: var(--c-text); box-shadow: 0 12px 36px rgba(var(--c-brand-rgb), .16); font: var(--text-label)/1.5 var(--font-sans); }
 .sales-month-range__panel::backdrop { background: transparent; }
-.sales-month-range__header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--c-border); }
+.sales-month-range__header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: var(--border-width) solid var(--c-border); }
 h2, h3, p { margin: 0; }
 h2 { font-size: var(--text-body); } h3 { margin-bottom: var(--sp-3); font-size: var(--text-body); }
 .sales-month-range__header p, .sales-month-range__hint { margin-top: var(--sp-2); color: var(--c-text-sub); font-size: var(--text-caption); }
@@ -228,15 +228,14 @@ h2 { font-size: var(--text-body); } h3 { margin-bottom: var(--sp-3); font-size: 
 .sales-month-range__navigation { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-3); }
 .sales-month-range__navigation > button { padding: var(--sp-1); min-width: 32px; }
 .sales-month-range__navigation label { display: flex; align-items: center; gap: var(--sp-2); color: var(--c-text-sub); font-size: var(--text-caption); }
-.sales-month-range__navigation input { width: 76px; min-height: 34px; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); font: inherit; }
-.sales-month-range__navigation input:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+.sales-month-range__navigation input { width: 76px; padding-inline: 8px; font-variant-numeric: tabular-nums; }
 .sales-month-range__years { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); margin-top: var(--sp-4); }
-.sales-month-range__years section + section { border-left: 1px solid var(--c-border); padding-left: var(--sp-5); }
+.sales-month-range__years section + section { border-left: var(--border-width) solid var(--c-border); padding-left: var(--sp-5); }
 .sales-month-range__months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
 .sales-month-range__months button { min-height: 38px; padding-inline: 0; border-color: transparent; font-size: var(--text-label); font-variant-numeric: tabular-nums; }
 .sales-month-range__months [aria-pressed="true"] { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .sales-month-range__months .is-edge, .sales-month-range__months .is-edge:hover { background: var(--c-brand); color: var(--c-on-brand); font-weight: var(--weight-semibold); }
-.sales-month-range__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--c-border); background: var(--c-surface-soft); }
+.sales-month-range__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: var(--border-width) solid var(--c-border); background: var(--c-surface-soft); }
 .sales-month-range__footer > div:first-child { display: grid; gap: var(--sp-1); font-size: var(--text-caption); }
 .sales-month-range__footer span { color: var(--c-text-sub); }
 .sales-month-range__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }

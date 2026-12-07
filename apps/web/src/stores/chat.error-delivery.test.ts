@@ -14,13 +14,13 @@ vi.mock("@/api/sessions", () => ({
   SessionsApiError: class extends Error {},
 }));
 
-function failureStream(code: string, message: string, content?: string): string {
+function failureStream(code: string, message: string, content?: string, includeDone = true): string {
   const events: ChatEvent[] = [
     { type: "start", request_id: "composite-1", session_id: "review", timestamp: "2026-09-11T00:00:00Z" },
     { type: "route", route: "hybrid", reason: "governed_composite", flags: {} },
     ...(content ? [{ type: "answer_delta" as const, content }] : []),
     { type: "error", code, message },
-    { type: "done", request_id: "composite-1", latency_ms: 12 },
+    ...(includeDone ? [{ type: "done" as const, request_id: "composite-1", latency_ms: 12 }] : []),
   ];
   return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
 }
@@ -92,6 +92,39 @@ describe("safe failure delivery across chat consumers", () => {
     store.applyEvent({ type: "error", code: "safe_failure", message: "请求未完成，请重试。" });
     store.applyEvent({ type: "done", request_id: "composite-1", latency_ms: 12 });
     expect(store.messages[1]).toMatchObject({ content: "已经收到的回答内容。", status: "error" });
+  });
+
+  it("recovers the account answer-method denial from a live error event", async () => {
+    const store = useChatStore();
+    store.beginTurn("review", "问题", { persist: false });
+    for (const event of new SseParser().feed(failureStream("network_permission_denied", "执行状态已保留。"))) {
+      store.applyEvent(event);
+    }
+    const html = await renderToString(h(MessageBubble, { message: store.messages[1] }));
+    expect(html).toContain("当前账号未获准使用此回答方式");
+    expect(html).not.toContain("业务权限");
+  });
+
+  it("clears an already displayed fragment when the bounded observation is revoked", async () => {
+    const message = "当前权限或资料状态不允许继续查看。";
+    const raw = failureStream("agent_scope_changed", message, "合成受限正文", false);
+    const response = () => new Response(raw, { headers: {
+      "content-type": "text/event-stream", "x-agent-run-id": "owned-run",
+    } });
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(response));
+    const result = await runBusinessTurn({ message: "", sessionId: "review", history: [] },
+      { observeRunId: "owned-run" });
+    expect(result).toMatchObject({
+      status: "permission_denied", text: message, lookup: null, citations: [],
+      diagnostics: { request_id: "composite-1", error_code: "agent_scope_changed" },
+    });
+    expect(JSON.stringify(result)).not.toContain("合成受限正文");
+
+    const store = useChatStore();
+    store.beginTurn("review", "问题", { persist: false });
+    for (const event of new SseParser().feed(raw)) store.applyEvent(event);
+    expect(store.messages[1]).toMatchObject({ content: message, status: "error", citations: [] });
+    expect(await renderToString(h(MessageBubble, { message: store.messages[1] }))).not.toContain("合成受限正文");
   });
 
   it("the active dialogue adapter also preserves a rejected composite as visible failure", async () => {
@@ -187,7 +220,8 @@ describe("safe failure delivery across chat consumers", () => {
     expect(store.messages[0]).toMatchObject({ content: message, status: "error" });
     const html = await renderToString(h(MessageBubble, { message: store.messages[0] }));
     expect(html).toContain(message);
-    expect(html).toContain("失败");
+    expect(html).toContain("这次回答没有完成");
+    expect(html).toContain('role="alert"');
     expect(sessions.appendMessage).not.toHaveBeenCalled();
   });
 });

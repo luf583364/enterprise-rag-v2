@@ -1,7 +1,7 @@
 const stateMessages = Object.freeze({
   IDLE: Object.freeze({ running: "准备检查本地开发环境" }),
   CHECKING_ENVIRONMENT: Object.freeze({
-    running: "正在检查本地开发环境",
+    running: "正在检查开发环境并同步后端依赖",
     success: "本地开发环境检查已通过",
   }),
   CHECKING_DATABASE: Object.freeze({
@@ -34,5 +34,8 @@ const stateMessages = Object.freeze({
 });
 
 export function localizedLauncherMessage(event) {
+  if (event?.state === "ENVIRONMENT_ERROR" && event.service === "api") {
+    return "后端依赖同步或聊天模块加载失败，请查看详细日志后重试";
+  }
   return stateMessages[event?.state]?.[event?.status] ?? "开发环境状态异常，请查看详细日志";
 }

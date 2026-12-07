@@ -4,8 +4,8 @@ import { loginRedirectTarget } from "./loginRedirect";
 describe("post-login destination", () => {
   it.each([undefined, null, [], ["/knowledge"], "/", "/?from=bookmark", "/login", "/login/", "/change-password", "/change-password/",
     "https://example.invalid", "//example.invalid", "/\\example.invalid"])(
-    "opens a new dialogue for a default or unsafe destination: %j", (target) => {
-      expect(loginRedirectTarget(target)).toBe("/dialogue?new=1");
+    "restores dialogue without creating a session for a default or unsafe destination: %j", (target) => {
+      expect(loginRedirectTarget(target)).toBe("/dialogue");
     },
   );
 

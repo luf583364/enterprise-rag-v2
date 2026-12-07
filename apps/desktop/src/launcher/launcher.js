@@ -29,6 +29,33 @@ const webStatus = document.querySelector("#web-status");
 const errorPanel = document.querySelector("#error-panel");
 const errorMessage = document.querySelector("#error-message");
 const buttons = [...document.querySelectorAll("[data-action]")];
+const backgroundOptions = document.querySelectorAll("[data-background]");
+const backgroundKey = "dhe.launcher-background";
+
+function applyBackground(background) {
+  document.body.classList.toggle("has-gradient", background === "gradient");
+  for (const option of backgroundOptions) {
+    option.setAttribute("aria-pressed", String(option.dataset.background === background));
+  }
+}
+
+try {
+  applyBackground(window.localStorage.getItem(backgroundKey) === "gradient" ? "gradient" : "white");
+} catch {
+  applyBackground("white");
+}
+
+for (const option of backgroundOptions) {
+  option.addEventListener("click", () => {
+    const background = option.dataset.background;
+    applyBackground(background);
+    try {
+      window.localStorage.setItem(backgroundKey, background);
+    } catch {
+      // Keep the selection usable when storage is unavailable.
+    }
+  });
+}
 
 window.dheDesktop.onLauncherEvent((event) => render(event));
 

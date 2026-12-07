@@ -143,7 +143,7 @@ function submit(): void {
   place-items: center;
   padding: 24px;
   background: rgba(26, 28, 25, 0.42);
-  backdrop-filter: blur(3px);
+  
 }
 .import-dialog {
   display: grid;
@@ -194,22 +194,9 @@ label {
 input,
 textarea {
   width: 100%;
-  padding: 10px 11px;
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  outline: 0;
-  background: var(--c-surface);
-  color: var(--console-text-primary);
 }
 textarea {
   resize: vertical;
-  font-family: var(--font-mono);
-  line-height: 1.6;
-}
-input:focus,
-textarea:focus {
-  border-color: var(--console-primary);
-  box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), 0.1);
 }
 .helper {
   margin-top: -10px;
@@ -221,7 +208,7 @@ textarea:focus {
   gap: 10px;
   min-height: 90px;
   padding: 13px 14px;
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   border-radius: 10px;
   background: var(--c-surface-2);
 }
@@ -309,7 +296,7 @@ footer {
   opacity: 0.45;
 }
 .ghost {
-  border: 1px solid var(--console-border);
+  border: var(--border-width) solid var(--console-border);
   background: var(--c-surface);
   color: var(--console-text-secondary);
 }

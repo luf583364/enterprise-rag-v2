@@ -3,7 +3,9 @@ import { Check, Palette, Search, X } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, ref } from "vue";
 import { useColorTheme, type ColorThemeId } from "../../composables/useColorTheme";
 
-const { colorTheme, setColorTheme, themes } = useColorTheme();
+defineProps<{ workspace?: boolean }>();
+
+const { colorTheme, setColorTheme, themes, workspaceBackground, setWorkspaceBackground } = useColorTheme();
 const currentName = computed(() => themes.find(theme => theme.id === colorTheme.value)?.name);
 const trigger = ref<HTMLButtonElement | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -80,15 +82,20 @@ onBeforeUnmount(() => dialog.value?.close());
     <dialog v-if="open" ref="dialog" class="theme-picker__panel" aria-label="选择配色"
       @cancel.prevent="closePicker" @click="onBackdropClick" @keydown.tab="containTab">
       <header class="theme-picker__header">
-        <div><h2>选择配色</h2><p>色卡展示参考原色，界面采用柔和衍生色。</p></div>
+        <div><h2>选择配色</h2><p>{{ workspace ? "可以分别选择工作区背景和强调色。" : "选择登录页与工作区共用的强调色。" }}</p></div>
         <button type="button" class="theme-picker__close" aria-label="关闭配色面板" @click="closePicker"><X :size="20" /></button>
       </header>
+      <div v-if="workspace" class="theme-picker__categories theme-picker__background" role="group" aria-label="工作区背景">
+        <span>工作区背景</span>
+        <button type="button" :aria-pressed="workspaceBackground === 'white'" @click="setWorkspaceBackground('white')">纯白（默认）</button>
+        <button type="button" :aria-pressed="workspaceBackground === 'gradient'" @click="setWorkspaceBackground('gradient')">经典渐变</button>
+      </div>
       <div class="theme-picker__toolbar">
         <div class="theme-picker__categories" role="group" aria-label="配色分类">
           <button v-for="item in categories" :key="item.id" type="button" :aria-pressed="category === item.id"
             @click="category = item.id">{{ item.label }}</button>
         </div>
-        <label class="theme-picker__search"><Search :size="16" aria-hidden="true" />
+        <label class="theme-picker__search field-shell"><Search :size="16" aria-hidden="true" />
           <input ref="search" v-model="query" type="search" aria-label="搜索配色" placeholder="搜索名称或颜色" />
         </label>
       </div>
@@ -116,33 +123,33 @@ onBeforeUnmount(() => dialog.value?.close());
 .theme-picker { display: inline-flex; flex: none; }
 .theme-picker__trigger {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  min-height: 34px; padding: 6px 12px; border: 1px solid var(--c-border);
-  border-radius: var(--r-lg); background: var(--c-brand-soft); color: var(--c-brand-deep);
+  min-height: 34px; padding: 6px 12px; border: var(--border-width) solid var(--c-border);
+  border-radius: var(--r-md); background: var(--c-surface); color: var(--c-brand-deep);
   font-size: var(--text-caption); font-weight: var(--weight-semibold);
 }
 .theme-picker__trigger:hover { border-color: var(--c-border-strong); background: var(--c-surface-hover); }
 .theme-picker__panel {
   width: min(760px, calc(100vw - 48px)); height: min(580px, calc(100dvh - 64px)); max-height: none;
-  padding: 24px; border: 1px solid var(--c-border); border-radius: 20px;
-  background: var(--c-surface); color: var(--c-text); box-shadow: var(--sh-3);
+  padding: 24px; border: 0; border-radius: var(--r-panel);
+  background: var(--c-surface); color: var(--c-text); box-shadow: var(--elevation-prominent);
 }
 .theme-picker__panel[open] { display: flex; flex-direction: column; gap: 20px; }
-.theme-picker__panel::backdrop { background: rgb(20 26 30 / 28%); }
+.theme-picker__panel::backdrop { background: var(--overlay-mask); }
 .theme-picker__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .theme-picker__header h2 { margin: 0; font-size: 20px; }
 .theme-picker__header p { margin: 5px 0 0; color: var(--c-text-sub); font-size: var(--text-label); }
-.theme-picker__close { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; color: var(--c-text-sub); background: transparent; }
+.theme-picker__close { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--r-md); color: var(--c-text-sub); background: transparent; }
 .theme-picker__close:hover { background: var(--c-surface-hover); color: var(--c-text); }
 .theme-picker__toolbar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .theme-picker__categories { display: flex; gap: 4px; }
-.theme-picker__categories button { border: 0; border-radius: 8px; padding: 7px 12px; color: var(--c-text-sub); background: transparent; font-size: var(--text-label); }
+.theme-picker__background { align-items: center; flex-wrap: wrap; }
+.theme-picker__background > span { margin-right: 8px; color: var(--c-text-sub); font-size: var(--text-label); }
+.theme-picker__categories button { border: 0; border-radius: var(--r-md); padding: 7px 12px; color: var(--c-text-sub); background: transparent; font-size: var(--text-label); }
 .theme-picker__categories button[aria-pressed="true"] { color: var(--c-brand-deep); background: var(--c-brand-soft); font-weight: var(--weight-semibold); }
-.theme-picker__search { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 8px; color: var(--c-text-sub); }
-.theme-picker__search:focus-within { outline: var(--focus-outline); }
-.theme-picker__search input { width: 160px; min-width: 0; border: 0; outline: 0; padding: 0; background: transparent; color: var(--c-text); font-size: var(--text-label); }
-.theme-picker__search input::placeholder { color: var(--c-text-muted); }
+.theme-picker__search { display: flex; align-items: center; gap: 8px; padding: 6px 10px; color: var(--c-text-sub); }
+.theme-picker__search input { width: 160px; min-width: 0; }
 .theme-picker__choices { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 14px; padding: 3px; }
-.theme-picker__option { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; padding: 8px; border: 1px solid var(--c-border); border-radius: 12px; background: transparent; color: var(--c-text); text-align: left; }
+.theme-picker__option { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; padding: 8px; border: var(--border-width) solid var(--c-border); border-radius: var(--r-lg); background: transparent; color: var(--c-text); text-align: left; }
 .theme-picker__option:hover { background: var(--c-surface-hover); border-color: var(--c-border-strong); }
 .theme-picker__option[aria-pressed="true"] { border-color: var(--c-brand-link); background: var(--c-brand-soft); color: var(--c-brand-deep); }
 .theme-picker__option:focus-visible { outline: var(--focus-outline); outline-offset: 1px; }
@@ -150,8 +157,8 @@ onBeforeUnmount(() => dialog.value?.close());
 .theme-picker__swatches > span { flex: 1; }
 .theme-picker__copy { flex: 1; display: grid; gap: 3px; padding: 0 2px 3px; }
 .theme-picker__name { font-size: var(--text-label); font-weight: var(--weight-semibold); }
-.theme-picker__description { color: var(--c-text-sub); font-size: 11px; }
+.theme-picker__description { color: var(--c-text-sub); font-size: var(--text-caption); }
 .theme-picker__empty { grid-column: 1 / -1; padding: 56px 0; text-align: center; color: var(--c-text-sub); }
-.theme-picker__note { display: flex; justify-content: space-between; gap: 12px; flex: none; padding-top: 14px; border-top: 1px solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-caption); }
+.theme-picker__note { display: flex; justify-content: space-between; gap: 12px; flex: none; padding-top: 14px; border-top: var(--border-width) solid var(--c-border); color: var(--c-text-sub); font-size: var(--text-caption); }
 @media (max-width: 640px) { .theme-picker__choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

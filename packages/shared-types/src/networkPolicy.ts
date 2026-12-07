@@ -198,6 +198,8 @@ export interface AnswerMethodAvailabilityV1 {
 }
 
 export interface AnswerModelOptionV1 {
+  reasoning_levels?: import("./modelAccess").ReasoningEffort[];
+  reasoning_effort?: import("./modelAccess").ReasoningEffort | null;
   provider_key?: string | null;
   provider_display_name?: string | null;
   logo_asset_id?: string | null;

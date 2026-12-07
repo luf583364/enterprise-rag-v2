@@ -4,11 +4,11 @@ import ConsoleLayout from "@/modules/console/layout/ConsoleLayout.vue";
 import { allNavItems } from "@/modules/console/nav";
 
 const REAL_PAGES: Record<string, () => Promise<RouteComponent>> = {
-  "/admin/managed-skills": () => import("@/views/ManagedSkillsPage.vue"),
   "/admin/data-services": () => import("@/modules/console/pages/DataServicesPage.vue"),
   "/admin/overview": () => import("@/modules/console/pages/OverviewPage.vue"),
   "/admin/traces": () => import("@/modules/console/pages/TracesPage.vue"),
   "/admin/bad-cases": () => import("@/modules/console/pages/BadCasesPage.vue"),
+  "/admin/answer-feedback": () => import("@/modules/console/pages/AnswerFeedbackPage.vue"),
   "/admin/datasources": () => import("@/modules/console/pages/DatasourcesPage.vue"),
   "/admin/knowledge-bases": () => import("@/modules/console/pages/KnowledgeBasesPage.vue"),
   "/admin/query-catalog": () => import("@/modules/console/pages/QueryCatalogPage.vue"),
@@ -29,6 +29,9 @@ const visibleChildren: RouteRecordRaw[] = allNavItems.map((item) => ({
   path: item.to.replace(/^\/admin\//, ""),
   name: `admin:${item.to}`,
   component: REAL_PAGES[item.to],
+  props: item.id === "traces" || item.id === "bad-cases"
+    ? route => ({ linkedId: typeof route.query.record === "string" ? route.query.record : undefined })
+    : false,
   meta: {
     title: item.label,
     consoleArea: item.area,

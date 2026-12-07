@@ -301,7 +301,7 @@ function messageFor(caught: unknown, fallback: string): string {
     <p v-if="notice" class="access-notice" role="status"><Check :size="14" />{{ notice }}</p>
 
     <details class="access-settings">
-      <summary>配置归属、查询授权与文件许可<span v-if="accessControl">（{{ currentGrants.length }} 条查询授权）</span></summary>
+      <summary>管理访问权限<span v-if="accessControl">（{{ currentGrants.length }} 条查询授权）</span></summary>
       <form v-if="accessControl" class="access-form" @submit.prevent="saveAccessControl">
         <div class="governance-grid">
           <label>
@@ -386,8 +386,8 @@ function messageFor(caught: unknown, fallback: string): string {
         <section class="grant-section" aria-label="当前查询权限">
           <header>
             <div>
-              <h3>当前 Grant</h3>
-              <p>每条 QUERY 权限都可独立启用或停用。</p>
+              <h3>已配置的查询权限</h3>
+              <p>可以单独启用或停用每条权限。</p>
             </div>
             <strong>{{ currentGrants.length }} 条</strong>
           </header>
@@ -398,7 +398,7 @@ function messageFor(caught: unknown, fallback: string): string {
                 <ShieldCheck v-else :size="15" />
               </span>
               <span class="grant-copy"><strong>{{ grantSubjectLabel(grant) }}</strong><small>{{
-                grant.subject_type === "DEPARTMENT" ? "部门 QUERY" : "组织 QUERY"
+                grant.subject_type === "DEPARTMENT" ? "部门查询" : "组织查询"
               }}</small></span>
               <span class="grant-status" :class="grant.status.toLocaleLowerCase()">{{
                 grant.status === "ACTIVE" ? "已启用" : "已停用"
@@ -408,10 +408,11 @@ function messageFor(caught: unknown, fallback: string): string {
               </button>
             </li>
           </ul>
-          <p v-else class="empty-grants">当前没有查询授权，保存查询范围后将创建 Grant。</p>
+          <p v-else class="empty-grants">当前没有查询授权，保存后将按所选范围授权。</p>
         </section>
 
-        <section class="shadow-section" aria-label="Resource Authorization V2 shadow controls">
+        <details class="shadow-section">
+          <summary>高级诊断与用户例外</summary>
           <header>
             <div>
               <p>RESOURCE AUTHORIZATION V2 · SHADOW / PRE-CUTOVER</p>
@@ -433,30 +434,36 @@ function messageFor(caught: unknown, fallback: string): string {
           <p v-if="diagnosticLoading" class="shadow-state">正在读取服务端影子诊断…</p>
           <p v-else-if="diagnosticError" class="access-error" role="alert">{{ diagnosticError }}</p>
           <pre v-else-if="diagnostic" class="diagnostic-output">{{ diagnosticText(diagnostic) }}</pre>
-        </section>
+        </details>
 
         <footer class="access-footer">
-          <p><ShieldCheck :size="14" />这里只维护授权数据，本批不会改变普通用户聊天检索。</p>
+          <p><ShieldCheck :size="14" />查询范围以当前生效的授权规则为准。</p>
           <button type="submit" :disabled="!canSubmit">
             {{ saving ? "保存中…" : "保存访问控制" }}
           </button>
         </footer>
       </form>
-      <SourceEgressGrants :kb-id="kbId" />
+      <details class="egress-details">
+        <summary>文件外发许可</summary>
+        <SourceEgressGrants :kb-id="kbId" />
+      </details>
     </details>
   </section>
 </template>
 
 <style scoped>
-.access-settings > summary {
+.access-settings > summary,
+.egress-details > summary,
+.shadow-section > summary {
   padding: 10px 20px;
   color: var(--c-brand-link);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
+.egress-details { border-top: var(--border-width) solid var(--c-border); }
 .access-settings[open] > summary {
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
 }
 .access-card {
   margin-bottom: 16px;
@@ -473,7 +480,7 @@ function messageFor(caught: unknown, fallback: string): string {
   gap: 18px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--kb-border);
-  background: linear-gradient(115deg, rgba(var(--c-brand-rgb), 0.06), var(--c-surface-soft) 42%);
+  background: var(--c-surface-soft);
 }
 .access-heading {
   display: flex;
@@ -739,21 +746,21 @@ function messageFor(caught: unknown, fallback: string): string {
   overflow: hidden;
 }
 .shadow-section {
-  display: grid;
-  gap: 12px;
   margin-top: 16px;
-  padding: 16px;
+  padding: 4px 16px;
   border: 1px dashed rgba(66, 105, 156, 0.42);
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(240, 246, 255, 0.94), rgba(255, 255, 255, 0.92));
+  background: var(--c-surface-soft);
 }
+.shadow-section[open] > :not(summary) { margin-bottom: 12px; }
+.shadow-section > summary { padding-inline: 0; }
 .shadow-section header { display: grid; gap: 4px; }
 .shadow-section header p { margin: 0; color: var(--console-info); font-size: var(--text-caption); font-weight: var(--weight-semibold); letter-spacing: .08em; }
 .shadow-section header h3 { margin: 0; color: var(--kb-text); font-size: var(--text-body); }
 .shadow-section header span,.shadow-readonly,.shadow-state { color: var(--kb-muted); font-size: var(--text-caption); line-height: 1.55; }
 .shadow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .shadow-grid label { display: grid; gap: 6px; color: var(--kb-sub); font-size: var(--text-caption); font-weight: var(--weight-semibold); }
-.shadow-grid input { min-width: 0; height: 36px; border: 1px solid var(--kb-border); border-radius: 8px; background: var(--c-surface-soft); padding: 0 10px; color: var(--kb-text); }
+.shadow-grid input { min-width: 0; height: 36px; }
 .shadow-wide { grid-column: 1 / -1; }
 .shadow-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .shadow-actions button { min-height: 33px; border: 1px solid var(--kb-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--kb-sub); padding: 0 10px; font-size: var(--text-caption); font-weight: var(--weight-semibold); }

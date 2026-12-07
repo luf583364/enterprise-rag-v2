@@ -38,7 +38,7 @@ function displayCell(cell?: DataTableCellV1): string {
     <h3 v-if="documentMode" :id="`${block.block_id}-title`" class="document-table-title">
       {{ findingStart }}. {{ businessDisplayLabel(block.label, "数据表格") }}
     </h3>
-    <h2 v-else :id="`${block.block_id}-title`" class="sr-only">
+    <h2 v-else :id="`${block.block_id}-title`" class="sr-only" data-copy-omit>
       {{ businessDisplayLabel(block.label, "数据表格") }}
     </h2>
     <DynamicResultTable
@@ -64,12 +64,12 @@ function displayCell(cell?: DataTableCellV1): string {
   margin: 0 0 12px;
   color: var(--c-text);
   font-size: 15px;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
 }
 .document-core-title {
   margin: 0 0 16px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--c-border);
+  border-bottom: var(--border-width) solid var(--c-border);
   font-size: var(--text-chat);
 }
 

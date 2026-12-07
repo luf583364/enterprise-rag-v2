@@ -21,6 +21,8 @@ describe("DynamicResultTable", () => {
 
     expect(html).toContain("结构化结果");
     expect(html).toContain("2 行");
+    expect(html).toMatch(/<div class="result-table__actions" data-copy-omit\b/);
+    expect(html).toMatch(/<caption class="sr-only" data-copy-omit[^>]*>结构化结果<\/caption>/);
     expect(html).toContain("RD0792504250068");
     expect(html).toContain("-");
     expect(html).toContain("&quot;source&quot;:&quot;db&quot;");
@@ -35,6 +37,17 @@ describe("DynamicResultTable", () => {
     );
 
     expect(html).toContain("暂无结构化数据");
+  });
+
+  it("exposes table actions in document layout without repeating the section title", async () => {
+    const html = await renderToString(h(DynamicResultTable, {
+      title: "订单与关联运单", layout: "document", columns: ["销售订单", "关联运单", "登记状态"],
+      rows: [["RD000000000001", "EP000000000001", "已送达"]],
+    }));
+
+    expect(html).toContain('aria-label="复制表格"');
+    expect(html).toContain('aria-label="展开表格"');
+    expect(html).not.toMatch(/<strong[^>]*>订单与关联运单<\/strong>/);
   });
 
   it("implements bounded progressive row reveal with accessible status", () => {

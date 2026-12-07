@@ -30,7 +30,7 @@ watch(() => props.preset, preset => {
 <template>
   <div class="catalog-view">
     <div class="hub-panel catalog-filters">
-      <label class="hub-search"><Search :size="17" aria-hidden="true" /><input v-model="search" type="search" aria-label="搜索服务" placeholder="搜索服务名称 / 能力 / 数据源" /></label>
+      <label class="hub-search field-shell"><Search :size="17" aria-hidden="true" /><input v-model="search" type="search" aria-label="搜索服务" placeholder="搜索服务名称 / 能力 / 数据源" /></label>
       <label class="filter-field"><span>数据源</span><AppSelect v-model="source" :options="sourceOptions" aria-label="来源筛选" /></label>
       <label class="filter-field"><span>能力</span><AppSelect v-model="capability" :options="capabilityOptions" aria-label="能力类型筛选" /></label>
       <label class="filter-field"><span>状态</span><AppSelect v-model="publication" :options="statusOptions" aria-label="发布状态筛选" /></label>
@@ -103,7 +103,7 @@ dt { color: var(--console-text-secondary); } dd { margin: 0; overflow-wrap: anyw
 h4 { margin: 14px 0 8px; font-size: var(--text-body); } h4 small { font-size: var(--text-caption); color: var(--console-text-secondary); font-weight: var(--weight-regular); margin-left: 6px; }
 .parameter-table { table-layout: fixed; } .service-detail .parameter-table :is(th, td) { padding: 7px 5px; overflow-wrap: anywhere; font-size: var(--text-caption); } .parameter-table th:first-child { width: 34%; } .parameter-table th:nth-child(2) { width: 18%; } .parameter-table th:nth-child(3) { width: 14%; } .parameter-table thead th { white-space: nowrap; }
 .output-fields { padding: 0; margin: 0; list-style: none; }
-.output-fields li { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; padding: 6px 0; border-bottom: 1px solid var(--console-border); font-size: var(--text-caption); }
+.output-fields li { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; padding: 6px 0; border-bottom: var(--border-width) solid var(--console-border); font-size: var(--text-caption); }
 .output-fields p { grid-column: 1 / -1; margin: 0; color: var(--console-text-secondary); }
 .limitation, .inline-empty { margin: 0; padding: 10px 12px; background: var(--console-neutral-soft); color: var(--console-text-secondary); line-height: 1.7; font-size: var(--text-label); border-radius: var(--r-md); }
 .limitation.failed { background: var(--console-danger-soft); color: var(--console-danger); }
