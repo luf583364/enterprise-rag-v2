@@ -1,0 +1,37 @@
+{
+  "files": [
+    {
+      "path": "apps/api/app/domain/agent_run/generated_table_edit.py",
+      "sha256": "0f67b64c4515b21231ccb6eea1d8409665329c7f19c51928f51c349e560f676d"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_candidates.py",
+      "sha256": "36d6ebdb730784e9e7a74f9f31620c46ddca77decf9bf0fbc78a48dd1fde47dc"
+    },
+    {
+      "path": "apps/api/app/application/claim_verifier_v2.py",
+      "sha256": "9af8e6d1272ee95c1c124ef3f9b58c7e7edb2b3c5f65c32ec86cdbcc179f4aa7"
+    },
+    {
+      "path": "apps/api/app/application/analysis_output_adapter_v1.py",
+      "sha256": "2b82ee9e691b5d712206519b02279f7144cfe0510523d107c231edbed4cd671c"
+    },
+    {
+      "path": "apps/api/app/application/delivery_planner_v1.py",
+      "sha256": "04a5a0f6bfe8a774bbe8fe2693a5472f7243a9857818445cb869928c7415e8ff"
+    }
+  ],
+  "preserved": [
+    {
+      "path": "apps/api/app/infrastructure/llm/generator.py",
+      "sha256": "f409191b6a78bf3783b30bc1be42844f0bb5347c5ed68a95d285d86b523d895b"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "sha256": "c2fe3b9176d2dff06c36a44a36bdc1b4c6f1f0ca8c6201f02eddd08185ae53c9"
+    }
+  ],
+  "main_call_limit": 3,
+  "request_seconds": 300,
+  "answer_model_selection": "employee session only deepseek-v4-pro; other purposes unchanged"
+}

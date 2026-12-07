@@ -1,0 +1,151 @@
+{
+  "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button.session-main').filter({ has: getByText('查询考勤工作时间', { exact: true }) }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" data-v-ca604cf1=\"\" class=\"session-main\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    56 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n",
+  "errors": [],
+  "responses": [
+    {
+      "path": "/src/api/reportNotifications.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/identity.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/sessions.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/networkPolicy.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/business.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/reportExport.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/analytics.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/chat.ts",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-ed8436bf-2a61-4f7b-8423-e7a8b4ccb30d/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-ed8436bf-2a61-4f7b-8423-e7a8b4ccb30d/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "path": "/src/api/networkGrants.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/chatSkillShortcuts.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/chatAttachments.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/managedSkills.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/attachmentAssets.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/modelAccess.ts",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-728c2686-4f03-4da5-bddd-f49cfb88ecf4/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/agent-runs",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-728c2686-4f03-4da5-bddd-f49cfb88ecf4/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/agent-runs",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-728c2686-4f03-4da5-bddd-f49cfb88ecf4/network-binding",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    }
+  ],
+  "body": "本\n配色\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。\n\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n选择一个起点，补充你的问题；也可以直接输入。"
+}

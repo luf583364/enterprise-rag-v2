@@ -1,0 +1,31 @@
+{
+  "acceptance_batch": "seams55",
+  "validation_kind": "initial_configuration_qualification",
+  "approved_by_root": true,
+  "candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+  "case_ids": [
+    "C01_missing_status_and_needed_information",
+    "C02_grounded_unknown_and_needed_information",
+    "R46_actual_added_future",
+    "S01_legal_paraphrase",
+    "S04_explicit_new_proposal"
+  ],
+  "supplier_call_limit": 10,
+  "first_deviation_evidence_sha256": {
+    "tests/dsh_comparison_runtime/seams54-initial-initial-all/R46_actual_added_future-comparison.json": "60b0c34effb05565323ded2bd6557b8dfc3cc9a2c5cfc0977b3d98720513eeec"
+  },
+  "impact_by_case": {
+    "C01_missing_status_and_needed_information": "affected",
+    "C02_grounded_unknown_and_needed_information": "affected",
+    "R46_actual_added_future": "affected",
+    "S01_legal_paraphrase": "affected",
+    "S02_added_period": "deferred",
+    "S03_added_object": "deferred",
+    "S04_explicit_new_proposal": "affected",
+    "S05_current_status_unknown": "deferred",
+    "H01_grounded_unknown": "deferred",
+    "H02_unsupported_premise_in_advice": "deferred"
+  },
+  "rationale": "First judgement under the newly approved Kimi publication, not a code repair. All ten cases are configuration-affected; deferred means selected for the other initial stage, never unaffected or reusable. Existing 150cc to 2ab alignment gap-handling change is already in the unchanged candidate.",
+  "scope": "Initial shared pool only; five frozen cases once with existing one technical protocol repair each. Remaining stage requires all qualification cases to pass under this candidate and release."
+}

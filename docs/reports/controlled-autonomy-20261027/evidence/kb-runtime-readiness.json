@@ -1,0 +1,176 @@
+{
+  "base_url": "http://127.0.0.1:5109",
+  "scope": "isolated read-only readiness and artifact validation; no model calls; no publish",
+  "results": [
+    {
+      "kb_id": "pdf",
+      "active_release_id": "release-17784424f9d447e4b5a584732ce29954",
+      "row_version": 5,
+      "readiness_http": 200,
+      "readiness": {
+        "schema_version": "knowledge-base-publish-readiness.v1",
+        "kb_id": "pdf",
+        "status": "up_to_date",
+        "expected_active_release_id": "release-17784424f9d447e4b5a584732ce29954",
+        "expected_row_version": 5,
+        "candidate_content_version_id": "97696b308caf4005bfe81bd90bf8f105",
+        "candidate_content_manifest_hash": "87e3c4622d4d0ce7946aeb6ccda7e243a30c63a7dea2ea35d2ccf7838023b008",
+        "candidate_document_count": 9,
+        "active_document_count": 9,
+        "profile_required": false,
+        "business_date_review_enabled": true,
+        "document_topic_review_enabled": true
+      },
+      "validation_http": 403,
+      "validation": {
+        "detail": {
+          "code": "origin_required"
+        }
+      }
+    },
+    {
+      "kb_id": "知识库",
+      "active_release_id": "release-5ee5bc561e564373baa327c8224f2cb4",
+      "row_version": 5,
+      "readiness_http": 200,
+      "readiness": {
+        "schema_version": "knowledge-base-publish-readiness.v1",
+        "kb_id": "知识库",
+        "status": "up_to_date",
+        "expected_active_release_id": "release-5ee5bc561e564373baa327c8224f2cb4",
+        "expected_row_version": 5,
+        "candidate_content_version_id": "baseline-content-42ea42d89468641d24965992a3b91f737cd07bb527c82bd7",
+        "candidate_content_manifest_hash": "eca82843f84e4101f0db81309fc7e8883a222ef10d163c7e9eafd61687968d1d",
+        "candidate_document_count": 15,
+        "active_document_count": 15,
+        "profile_required": false,
+        "business_date_review_enabled": true,
+        "document_topic_review_enabled": true
+      },
+      "validation_http": 403,
+      "validation": {
+        "detail": {
+          "code": "origin_required"
+        }
+      }
+    },
+    {
+      "kb_id": "PP",
+      "active_release_id": "release-eef8846a1b2c412aa9b64057d4b0f2de",
+      "row_version": 5,
+      "readiness_http": 200,
+      "readiness": {
+        "schema_version": "knowledge-base-publish-readiness.v1",
+        "kb_id": "PP",
+        "status": "up_to_date",
+        "expected_active_release_id": "release-eef8846a1b2c412aa9b64057d4b0f2de",
+        "expected_row_version": 5,
+        "candidate_content_version_id": "01bed7a89c89471da649ab22cf8212dc",
+        "candidate_content_manifest_hash": "2cbd2b363c9696fb4df942ab9088114e6eba49a2d9ff446ee7af3ac9518887ed",
+        "candidate_document_count": 15,
+        "active_document_count": 15,
+        "profile_required": false,
+        "business_date_review_enabled": true,
+        "document_topic_review_enabled": true
+      },
+      "validation_http": 403,
+      "validation": {
+        "detail": {
+          "code": "origin_required"
+        }
+      }
+    },
+    {
+      "kb_id": "xls和xlsx",
+      "active_release_id": null,
+      "row_version": 0,
+      "readiness_http": 200,
+      "readiness": {
+        "schema_version": "knowledge-base-publish-readiness.v1",
+        "kb_id": "xls和xlsx",
+        "status": "profile_required",
+        "expected_active_release_id": null,
+        "expected_row_version": 0,
+        "candidate_content_version_id": "baseline-content-0bb99b28f718fd0404518c19e36f56900cda9e56ba957fa2",
+        "candidate_content_manifest_hash": "a94b5203c7dd48e8eeccabb5a1690c55c5433274f68ef687c29c4d01b7c2a1d6",
+        "candidate_document_count": 1,
+        "active_document_count": 0,
+        "profile_required": true,
+        "business_date_review_enabled": true,
+        "document_topic_review_enabled": true
+      }
+    },
+    {
+      "kb_id": "xlsx",
+      "active_release_id": "release-db4183d042da46bcbaa015950fb1168e",
+      "row_version": 5,
+      "readiness_http": 200,
+      "readiness": {
+        "schema_version": "knowledge-base-publish-readiness.v1",
+        "kb_id": "xlsx",
+        "status": "up_to_date",
+        "expected_active_release_id": "release-db4183d042da46bcbaa015950fb1168e",
+        "expected_row_version": 5,
+        "candidate_content_version_id": "baseline-content-004a24d1bf0f2232274f77e8adb06109ddb4120b60e2dd7b",
+        "candidate_content_manifest_hash": "28af7be52dff75fc9672f1fa7f4d18b1a8ac03cc83f1d0369331799a4fe9937c",
+        "candidate_document_count": 1,
+        "active_document_count": 1,
+        "profile_required": false,
+        "business_date_review_enabled": true,
+        "document_topic_review_enabled": true
+      },
+      "validation_http": 403,
+      "validation": {
+        "detail": {
+          "code": "origin_required"
+        }
+      }
+    },
+    {
+      "kb_id": "procurement-v2",
+      "active_release_id": null,
+      "row_version": 0,
+      "readiness_http": 200,
+      "readiness": {
+        "schema_version": "knowledge-base-publish-readiness.v1",
+        "kb_id": "procurement-v2",
+        "status": "profile_required",
+        "expected_active_release_id": null,
+        "expected_row_version": 0,
+        "candidate_content_version_id": "346527da77f343bb9a50e453469b0d96",
+        "candidate_content_manifest_hash": "355d8fe83d2543de9ecd0b3b4beb0298cfc2c5c2468d4daef994e5cdfee8d5b7",
+        "candidate_document_count": 1,
+        "active_document_count": 0,
+        "profile_required": true,
+        "business_date_review_enabled": true,
+        "document_topic_review_enabled": true
+      }
+    },
+    {
+      "kb_id": "policy-v2",
+      "active_release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+      "row_version": 8,
+      "readiness_http": 200,
+      "readiness": {
+        "schema_version": "knowledge-base-publish-readiness.v1",
+        "kb_id": "policy-v2",
+        "status": "up_to_date",
+        "expected_active_release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+        "expected_row_version": 8,
+        "candidate_content_version_id": "81dc176c374e44ca8c229d3f73a0bd19",
+        "candidate_content_manifest_hash": "f3af9c3c03f4e045303ae192e1ea3eb04df62b00de894c01106a77d6b2d35b24",
+        "candidate_document_count": 13,
+        "active_document_count": 13,
+        "profile_required": false,
+        "business_date_review_enabled": true,
+        "document_topic_review_enabled": true
+      },
+      "validation_http": 403,
+      "validation": {
+        "detail": {
+          "code": "origin_required"
+        }
+      }
+    }
+  ]
+}

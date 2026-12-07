@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_a2c9f8df8bc04a2c940edb180646b4fc",
+    "file_name": "交接记录样本.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 36782,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "started_at": "2026-10-26T03:54:22.662Z",
+  "model_requests": 0,
+  "cases": [],
+  "errors": [],
+  "gate": "failed",
+  "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('智能对话 73', { exact: true }).first()\u001b[22m\n\u001b[2m    - locator resolved to <span data-v-ca604cf1=\"\" class=\"session-title\">智能对话 73</span>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    50 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n",
+  "logout_status": 200,
+  "finished_at": "2026-10-26T03:54:59.076Z"
+}

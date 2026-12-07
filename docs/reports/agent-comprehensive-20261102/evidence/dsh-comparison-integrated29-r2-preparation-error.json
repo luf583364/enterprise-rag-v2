@@ -1,0 +1,5 @@
+{
+  "error": "Missing local session pointer; occurred before login or HTTP request",
+  "business_requests": 0,
+  "resolution": "Write same existing session pointer from prepared input; continue helper reads current server revision before sending"
+}

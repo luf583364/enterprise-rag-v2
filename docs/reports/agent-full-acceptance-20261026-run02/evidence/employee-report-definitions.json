@@ -1,0 +1,58 @@
+{
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "definition_ref": {
+          "schema_version": "versioned-artifact-ref.v1",
+          "artifact_id": "report-definition:sales:day",
+          "artifact_schema_version": "standard-report-definition.v1",
+          "revision": 1,
+          "artifact_hash": "4f4dbf50e4d2a96a4c6878c48bbb9e1a0b9ef79c30de3f973ac65b0724db0e02"
+        },
+        "display_name": "销售日报",
+        "report_family_id": "sales_standard_v1",
+        "granularity": "day",
+        "template_id": "sales_analysis_v1",
+        "template_version": "2.6.0",
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "currency": "CNY"
+      },
+      {
+        "definition_ref": {
+          "schema_version": "versioned-artifact-ref.v1",
+          "artifact_id": "report-definition:sales:month",
+          "artifact_schema_version": "standard-report-definition.v1",
+          "revision": 1,
+          "artifact_hash": "65bc4351fcde06fcca2af919905b696b1d98d862791dbdc9aff42611f798577b"
+        },
+        "display_name": "销售月报",
+        "report_family_id": "sales_standard_v1",
+        "granularity": "month",
+        "template_id": "sales_analysis_v1",
+        "template_version": "2.6.0",
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "currency": "CNY"
+      },
+      {
+        "definition_ref": {
+          "schema_version": "versioned-artifact-ref.v1",
+          "artifact_id": "report-definition:sales:week",
+          "artifact_schema_version": "standard-report-definition.v1",
+          "revision": 1,
+          "artifact_hash": "d9466f8457b80d7a134c3ab4c32bfe32a2fd1e94047dfa76f74e019eacc80560"
+        },
+        "display_name": "销售周报",
+        "report_family_id": "sales_standard_v1",
+        "granularity": "week",
+        "template_id": "sales_analysis_v1",
+        "template_version": "2.6.0",
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "currency": "CNY"
+      }
+    ]
+  }
+}

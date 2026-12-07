@@ -55,6 +55,15 @@ passwords, DSNs, SQL, customer rows and unauthorized fields are prohibited.
 - The capability performs no new data read and grants no data permission.
 - Restricted replay and external export are separate contracts and flags.
 
+### Local build correlation
+
+An API worker started with `V2_RUNTIME_IDENTITY_FILE` writes a local startup
+identity and stamps the same `build_id` on spans persisted by its JSONL sink.
+The identifier is an optional top-level `sha256:<64 lowercase hex digits>`
+field, separate from the closed lineage attributes. The protected span read
+endpoint preserves the field when present and omits it for older records.
+SSE frames and the public health response keep their existing fields.
+
 ## EE-10 Execution → Evidence graph extension
 
 Query Routing remains one monotonic linear lineage. Execution/Evidence is a

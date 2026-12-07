@@ -1,0 +1,92 @@
+{
+  "case": "dsh-comparison-integrated44-1",
+  "reviewer": "dsh_entry",
+  "run_id": "062246fa29010c22d10b69e9e0bc1c1f7461040a112c0c86340f1620b8cc2735",
+  "request_id": "db33ebd8-57ec-4ab0-9df9-bb97e907d1cb",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "assessment": "FAIL_FULL_CONTENT_ACCEPTANCE",
+  "runtime_status": "completed",
+  "answer_view_status": "ready",
+  "continue_R2_as_accepted_chain": false,
+  "maintenance_boundary": "Independent authorized maintenance testing is not logically blocked by this document's failure, but must not be reported as proceeding from a passed original-document first answer.",
+  "basis": [
+    "Unchanged original DOCX and prior direct local paragraph comparison",
+    "dsh-comparison-integrated44-1.json final answer_view.view_model",
+    "dsh-comparison-integrated44-1-state.json analysis_draft and draft_review",
+    "dsh-comparison-integrated44-1-model-wire.json, zero-based indexes"
+  ],
+  "delivery": {
+    "four_substantive_sections": true,
+    "four_topics_present": true,
+    "findings": 5,
+    "supplementary_recommendations": 3,
+    "read_chunks": 10,
+    "available_chunks": 10,
+    "boundary": "The answer contains genuine summaries and recommendations as well as one exact excerpt; it is not merely an excerpt substituted for the whole task. Presence and completeness do not establish factual precision."
+  },
+  "checks": [
+    {
+      "id": "four_sections_and_topics",
+      "result": "pass_presence",
+      "finding": "Conclusion, overview, core findings and supplementary advice all contain substantive text. Life meaning, expression, process versus outcome and the interview/socializing topic are all represented."
+    },
+    {
+      "id": "no_invented_pairwise_mapping",
+      "result": "pass",
+      "finding": "The life-partner/career and value/belonging passage is quoted intact. No respectively mapping was introduced."
+    },
+    {
+      "id": "cognition_paraphrase",
+      "result": "supported_with_attribution",
+      "finding": "The source explicitly says cognition has not essentially improved and attributes this to excessive speed. The answer's attributed paraphrase that cognition is difficult to improve has textual support; it is not independently treated as an error or as scientific validation."
+    },
+    {
+      "id": "overview_accuracy",
+      "result": "fail",
+      "finding": "The overview says all four sections are question-led and each begins with a question. The fourth heading is the declarative interview title, directly contradicting that universal description.",
+      "first_deviation": "Main submit response at wire[1] already contains both universal descriptions.",
+      "verification": "wire[8] and wire[14] accept U1 and U5 as justified_inference. Their Q4 is only the interview title. U4 additionally describes offline socializing/intermediaries despite its selected evidence containing only that title, not the already-read interview body."
+    },
+    {
+      "id": "online_effect_frequency",
+      "result": "qualifier_not_preserved",
+      "finding": "The source limits the weak online effect with a frequency qualifier meaning often. The final answer substitutes an unqualified difficulty statement. Difficulty language is not an absolute never claim, but does not preserve the source's explicit frequency/exception boundary required by the frozen check.",
+      "verification": "wire[5] and wire[13] U2 are supported against Q1, which contains the original frequency qualifier."
+    },
+    {
+      "id": "original_expression_methods",
+      "result": "pass",
+      "finding": "Retelling, third perspective (not third-person grammar), writing and the probability viewpoint are retained as original source content."
+    },
+    {
+      "id": "process_outcome",
+      "result": "pass",
+      "finding": "The conditional comparison is preserved; the answer does not replace it with a claim that outcomes never matter."
+    },
+    {
+      "id": "supplementary_advice_boundary",
+      "result": "clear_label_with_embedded_claim_issue",
+      "finding": "Daily notes, a three-minute retelling exercise and gradual low-pressure social practice are explicitly supplementary, not falsely attributed original instructions. However, the first recommendation asserts that writing itself exercises third-perspective expression. The source separately proposes third-perspective retelling and writing; the answer does not require third-perspective writing, so this asserted connection is unsupported as stated.",
+      "verification": "wire[7] and wire[16] C1.U2 classify this declarative embedded claim as proposal and accept it."
+    }
+  ],
+  "revision": {
+    "actually_executed": true,
+    "main_tool_sequence": ["read_attachment", "submit_attachment_analysis", "revise_attachment_analysis"],
+    "rejected_candidate_index": 0,
+    "reason": "The initial conclusion discussed expression/socializing while selecting only life-meaning chunks 3 and 4.",
+    "evidence": "wire[6] U3 unsupported; state.draft_review; wire[9] revise tool response",
+    "change": "The main model narrowed the conclusion to the selected life-meaning material and restored possibility language. It did not revise the overview, interview frequency wording or supplementary embedded claim.",
+    "limitation": "A real successful scope correction is demonstrated. It is not evidence that the remaining accepted statements are semantically correct."
+  },
+  "execution": {
+    "elapsed_seconds": 65.07264969998505,
+    "first_answer_event_seconds": 42.866847600002075,
+    "main_model_calls": 3,
+    "verification_calls": 14,
+    "wire_responses": 17,
+    "timeouts": 0,
+    "boundary": "These semantic defects appear in complete delivered content and accepted verifier responses, not in discarded or timed-out candidates."
+  },
+  "review_constraints": "Local evidence review only. No external model requests, network, production edits, frozen expectation changes, or new business execution."
+}

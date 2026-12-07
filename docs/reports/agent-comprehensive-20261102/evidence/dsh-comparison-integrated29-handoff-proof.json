@@ -1,0 +1,225 @@
+{
+  "entry": "ordinary employee API R1/R2; browser read-only history afterward",
+  "requests": 2,
+  "r3_executed": false,
+  "r3_stop_reason": "R2 failed schema twice and exhausted3main calls; no baseline file",
+  "costs": [
+    {
+      "case": "dsh-comparison-integrated29-1",
+      "run_id": "f97c0646f55e75d612abe3bd04493d27fb0a9f0852229f4ca0e2a9cc18d773ab",
+      "status": "completed",
+      "request_seconds": 32.066073199996026,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 27.050447300003725,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 9,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 7,
+      "prompt_tokens": 40647,
+      "completion_tokens": 1253,
+      "reasoning_token_count": 0,
+      "total_tokens": 41900,
+      "usage_records_available": 9,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated29-2",
+      "run_id": "950ddc8e31685beb8d3195fb6889bc105290b02b4791cada787d53796579df34",
+      "status": "failed",
+      "request_seconds": 20.86998489999678,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": null,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 3,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 0,
+      "prompt_tokens": 30805,
+      "completion_tokens": 945,
+      "reasoning_token_count": 0,
+      "total_tokens": 31750,
+      "usage_records_available": 3,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        }
+      ],
+      "files": 0,
+      "errors": [
+        "AGENT_MODEL_CALL_LIMIT"
+      ]
+    }
+  ],
+  "total_calls": 12,
+  "total_tokens": 73650,
+  "business_seconds": 52.936058099992806,
+  "actual_model_access_releases": [
+    "5f4c1e2c46544f36869a29e33b9f5122",
+    "5f4c1e2c46544f36869a29e33b9f5122"
+  ],
+  "all_business_models": [
+    "deepseek-v4-pro"
+  ],
+  "all_business_thinking_disabled": true,
+  "r1_recommendation_label": [],
+  "r1_verifier_results": [
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      },
+      "input_saved_in_full_wire": true
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      },
+      "input_saved_in_full_wire": true
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      },
+      "input_saved_in_full_wire": true
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      },
+      "input_saved_in_full_wire": true
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "response": {
+        "outcome": "acceptable",
+        "evidence_scope": "supplied_group"
+      },
+      "input_saved_in_full_wire": true
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      },
+      "input_saved_in_full_wire": true
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      },
+      "input_saved_in_full_wire": true
+    }
+  ],
+  "r2_first_error": "supplementary_columns[3] points to source-type column; requires explicit advice prefix for every cell but values are source labels. Model omitted source_type_column/statement_kind.",
+  "r2_second_error": "Same column metadata retained; only final row method column prefixed, still invalid.",
+  "r2_nli_calls": 0,
+  "publication_probe_count": 6,
+  "probe_token_cost": "not completely captured; separate from business totals and not zero",
+  "rollback": {
+    "state": {
+      "active_release_id": "bead626ffe0947208d5162d963965415",
+      "activation_revision": 29,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-03T03:58:52.493311Z"
+    },
+    "temporary_capability_absent": true,
+    "draft_restored": true,
+    "release_restored": true,
+    "downloads": [
+      {
+        "case": "dsh-comparison-integrated19-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated19-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated21-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated21-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated23-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated24-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated26-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated26-3",
+        "status": 200,
+        "hash_matches": true
+      }
+    ],
+    "history_status": 200,
+    "old19_mtime_unchanged": true
+  }
+}

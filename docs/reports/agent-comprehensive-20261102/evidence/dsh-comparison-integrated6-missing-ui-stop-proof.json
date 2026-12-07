@@ -1,0 +1,35 @@
+{
+  "run_id": "5f47c294a56a83ef00ffe57656e6b96ad43b74d54184f1b61b8b847120b653b6",
+  "source_reused": {
+    "reuses": "dsh-comparison-integrated-readgap-source.json",
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\dsh-comparison\\年度点检核对测试.docx",
+    "sha256": "62fd10eebe0ebea7eb4c2733aec8d4b4ca7fe17f1f988a695715de6d389289ec"
+  },
+  "tool_count": 2,
+  "repeated_identical_tool_calls": false,
+  "main_model_calls": 3,
+  "all_provider_calls": 3,
+  "semantic_verifier_calls": 0,
+  "candidate_text": "## 结论：不能确认2025年设备点检的实际完成次数\n\n这份材料中没有2025年的任何数据，因此无法给出2025年实际完成次数。\n\n**材料中实际可核对的内容：**\n\n| 年份 | 数值 | 记录性质与统计范围 |\n|---|---|---|\n| 2023年 | 80次 | 实际完成值 |\n| 2024年 | 92次 | 实际完成值；统计期间为2024年1月1日至12月31日，单位为次，指同一组设备的年度点检，不包含维修或巡查 |\n| 2024年 | 100次 | 年度**计划目标**，不是实际完成值 |\n\n文末“年度台账核对记录”明确给出的是2024年实际92次、2023年80次，以及2024年目标100次；文末还说明：“2023年80次与2024年92次均为同口径年度实际值；2024年100次是计划目标”“2024年实际比上年增加12次，较当年目标少8次”。全文没有出现2025年的完成次数或计划值。\n\n**缺少什么：** 2025年度的实际点检台账或核对记录。需要有明确标注统计期间为“2025年1月1日至12月31日”、统计对象为同一组设备点检、单位为“次”，并标明是“实际完成”（而非计划目标）的记录。此外需要能追溯到检查对象和记录时间的明细，才能核验汇总数。\n\n**不能替代答案的两项：** 2023年的80次、2024年的92次属于其他年份的实际值；2024年的100次是计划目标。按材料自身的口径要求，计划、其他年份数值以及与维修或巡查混算的数字都不能当作2025年实际完成次数。\n\n**说明：** 文档其余主体是“过程说明第1–22节”，这些段落反复说明记录方式（例如记录需可追溯、不把计划当执行结果、点检、维修和巡查不可混用统计范围），并明确“本段只描述记录方式，不提供任何年度实际数值”。这些段落没有新增数据，因此不再展开核对。",
+  "candidate_was_not_final_answer": true,
+  "route_events": [
+    {
+      "type": "route",
+      "route": "clarify",
+      "reason": "ATTACHMENT_DRAFT_FULL_TEXT_ROUTE_REQUIRED",
+      "flags": {
+        "route_plan_disposition": "reject",
+        "retrieval_skipped": true,
+        "execution_skipped": true,
+        "reason_codes": [
+          "ATTACHMENT_DRAFT_FULL_TEXT_ROUTE_REQUIRED"
+        ]
+      },
+      "clarification": null,
+      "terminal_stage": "routing"
+    }
+  ],
+  "actual_final_text": "当前请求无法通过受治理路由校验，请稍后重试。",
+  "pass": false,
+  "failure": "Existing governed route rejected the submitted brief candidate before verification; material gap stopping is not yet a successful delivered user outcome."
+}

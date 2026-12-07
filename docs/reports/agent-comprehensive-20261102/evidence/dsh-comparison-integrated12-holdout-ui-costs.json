@@ -1,0 +1,38 @@
+{
+  "case": "dsh-comparison-integrated12-holdout-ui",
+  "run_id": "884f5fb2d670bf52360b223aacb9c623f660a3e4280db0af097589c97e6e4e1d",
+  "status": "completed",
+  "request_seconds": 55.522,
+  "timing_note": "Client request wall time.",
+  "first_answer_event_seconds": 33.684,
+  "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+  "agent_model_calls": 3,
+  "all_captured_model_calls": 17,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 3,
+  "non_tool_model_calls": 14,
+  "prompt_tokens": 52083,
+  "completion_tokens": 2992,
+  "reasoning_token_count": 904,
+  "total_tokens": 55075,
+  "usage_records_available": 17,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "submit_attachment_analysis",
+      "outcome": "submitted"
+    },
+    {
+      "name": "revise_attachment_analysis",
+      "outcome": "submitted"
+    }
+  ],
+  "files": 0,
+  "errors": []
+}

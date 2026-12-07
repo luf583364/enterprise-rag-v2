@@ -1,0 +1,143 @@
+{
+  "scope": "affectedR2 only; reuses29R1, not fresh3rounds",
+  "requests": 1,
+  "r3_executed": false,
+  "r3_reason": "NoR2file",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "exact_grant_purposes": [
+    "answer",
+    "attachment_analysis"
+  ],
+  "grant_expiry": [
+    "2026-11-03T04:29:00Z",
+    "2026-11-03T04:29:00Z"
+  ],
+  "role_revoked_before_business": true,
+  "actual_model_release": "76dfecb1559c4cdd8c1d768bb234c969",
+  "all_models": [
+    "deepseek-v4-pro"
+  ],
+  "all_thinking_disabled": true,
+  "costs": {
+    "case": "dsh-comparison-integrated31-2",
+    "run_id": "dbc00d9edbe76157992d3b9e047fa95a15ff28c43a2f7a4832352cbe77175398",
+    "status": "failed",
+    "request_seconds": 20.511840799998026,
+    "timing_note": "Client request wall time.",
+    "first_answer_event_seconds": null,
+    "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+    "agent_model_calls": 3,
+    "all_captured_model_calls": 3,
+    "calls_without_run_context": 0,
+    "history_selection_calls": 0,
+    "tool_enabled_model_calls": 3,
+    "non_tool_model_calls": 0,
+    "prompt_tokens": 30491,
+    "completion_tokens": 978,
+    "reasoning_token_count": 0,
+    "total_tokens": 31469,
+    "usage_records_available": 3,
+    "currency_cost": null,
+    "currency_cost_note": "Provider response contains no monetary cost.",
+    "tools": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      }
+    ],
+    "files": 0,
+    "errors": [
+      "AGENT_MODEL_CALL_LIMIT"
+    ]
+  },
+  "first_deviations": [
+    {
+      "call_index": 1,
+      "type": "JSONDecodeError",
+      "message": "Expecting ',' delimiter",
+      "pos": 274,
+      "line": 1,
+      "col": 275
+    },
+    {
+      "call_index": 2,
+      "type": "ValidationError",
+      "errors": [
+        {
+          "loc": [
+            "claims",
+            0
+          ],
+          "msg": "Value error, records require statement kind and source type column",
+          "type": "value_error"
+        },
+        {
+          "loc": [
+            "claims"
+          ],
+          "msg": "Tuple should have at least 1 item after validation, not 0",
+          "type": "too_short"
+        }
+      ]
+    }
+  ],
+  "rollback": {
+    "state": {
+      "active_release_id": "58f496bc164645f2a0083fe5b92b1ec1",
+      "activation_revision": 31,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-03T04:19:51.770780Z"
+    },
+    "temporary_capability_absent": true,
+    "draft_restored": true,
+    "release_restored": true,
+    "downloads": [
+      {
+        "case": "dsh-comparison-integrated19-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated19-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated21-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated21-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated23-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated24-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated26-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated26-3",
+        "status": 200,
+        "hash_matches": true
+      }
+    ],
+    "history_status": 200,
+    "old19_mtime_unchanged": true
+  },
+  "ui_entry": "read-only actual employee history after rollback; business sent by API",
+  "newR1": false,
+  "new_sources": false,
+  "budget_increase": false
+}

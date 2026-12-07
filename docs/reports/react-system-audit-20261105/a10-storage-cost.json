@@ -1,0 +1,44 @@
+{
+  "before": {
+    "progress": {
+      "steps": 65,
+      "event_count": 131,
+      "writes": 197,
+      "written_bytes": 162553466,
+      "elapsed_seconds": 6.057195599999432,
+      "disk_bytes": 2440504
+    },
+    "history": {
+      "foreign_runs": 24,
+      "requested_runs": 2,
+      "repetitions": 3,
+      "elapsed_seconds": 0.061128300000746094,
+      "foreign_state_reads": 72,
+      "foreign_state_bytes_read": 18987960
+    }
+  },
+  "after": {
+    "progress": {
+      "steps": 65,
+      "event_count": 131,
+      "writes": 197,
+      "written_bytes": 6424416,
+      "elapsed_seconds": 5.656903000000966,
+      "disk_bytes": 2230159
+    },
+    "history": {
+      "foreign_runs": 24,
+      "requested_runs": 2,
+      "repetitions": 3,
+      "elapsed_seconds": 0.02758650000032503,
+      "foreign_state_reads": 0,
+      "foreign_state_bytes_read": 0
+    }
+  },
+  "method": "one local before/after sample; same 65 synthetic progress steps, 131 events, 24 foreign history tasks and 2 target tasks; 3 list repetitions; no model or business DB",
+  "written_byte_reduction_percent": 96.05,
+  "source_after_sha256": {
+    "apps/api/app/infrastructure/storage/bounded_agent_runs.py": "e56a14d6d0a9670c93436732b40a969d8d4e5f0d9b515cd06a805a6ce3e40f64",
+    "apps/api/app/cli/bounded_agent_store.py": "6ef388b85058ecbb77181666d2623be8ef5080d5beab23b6f88061382dce8e2f"
+  }
+}

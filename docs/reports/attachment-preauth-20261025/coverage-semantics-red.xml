@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="4" time="5.978" timestamp="2026-10-26T01:01:55.988895+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_private_prompt_repair_keeps_aliases_and_processed_source_coverage" time="3.810"><failure message="AssertionError: assert 'unsupported' == 'ready'&#10;  &#10;  - ready&#10;  + unsupported">def test_private_prompt_repair_keeps_aliases_and_processed_source_coverage() -&gt; None:
+        analysis_input = multi_attachment_input()
+        completion = QueueCompletion(
+            _payload({"role": "incorrect", "text": "Alpha is approved.", "evidence_ids": ["E1"]}),
+            _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": ["E1"]}),
+        )
+        result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+&gt;       assert result.outcome == "ready"
+E       AssertionError: assert 'unsupported' == 'ready'
+E         
+E         - ready
+E         + unsupported
+
+apps\api\app\tests\test_attachment_semantic_analysis_strategy.py:211: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_successful_map_keeps_processed_source_closure_without_forcing_semantic_references" time="0.021"><failure message="AssertionError: assert 'unsupported' == 'ready'&#10;  &#10;  - ready&#10;  + unsupported">def test_successful_map_keeps_processed_source_closure_without_forcing_semantic_references() -&gt; None:
+        analysis_input = multi_attachment_input()
+        evidence_ids = tuple(item.evidence_id for item in analysis_input.evidence.items)
+        completion = QueueCompletion(
+            _payload(
+                {
+                    "role": "finding",
+                    "text": "Only one attachment was summarized.",
+                    "evidence_ids": [evidence_ids[0]],
+                }
+            )
+        )
+    
+        result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+    
+&gt;       assert result.outcome == "ready"
+E       AssertionError: assert 'unsupported' == 'ready'
+E         
+E         - ready
+E         + unsupported
+
+apps\api\app\tests\test_attachment_semantic_analysis_strategy.py:875: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_strategy_rejects_omitted_map_input_before_manufacturing_coverage" time="0.019" /><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_failed_map_group_cannot_be_counted_as_processed_coverage" time="0.026" /></testsuite></testsuites>

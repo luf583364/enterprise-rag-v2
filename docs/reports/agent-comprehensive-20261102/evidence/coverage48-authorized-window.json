@@ -1,0 +1,15 @@
+{
+  "approval_reference": "call_881609ee26c340cb854a53720af622a8 / owner approved two documents 60 minutes with conditional four turns",
+  "approved_at": "2026-11-04T08:40:40Z",
+  "expires_at": "2026-11-04T09:40:40Z",
+  "last_new_task_at": "2026-11-04T09:38:40Z",
+  "probe_operations": 3,
+  "probe_limit": 12,
+  "verification_calls_limit": 20,
+  "business_requests_limit": 4,
+  "business_requests_used": 0,
+  "status": "stopped_after_publication_gate_failure",
+  "verification_calls_used": 0,
+  "closed_at": "2026-11-04T08:52:07.559513+00:00",
+  "gate_failure": "synthetic_structured_probe_returned_ok_number_instead_of_boolean_true"
+}

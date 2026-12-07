@@ -2,17 +2,17 @@
 
 ## 修复与交付执行规则
 
-2026-10-26 更新。依据 [最近十五天跨会话复盘](../reports/2026-10-26-fifteen-day-engineering-retrospective.md)。本节把 AGENTS 已有要求落实为实际检查动作；下方历史案例继续保留。适用于开发与修复，纯咨询、只读盘点及已限定范围结项不自动转为开发任务。无需每次新增计划、台账或让负责人填写模板。
+2026-10-27 整理，依据 [AGENTS 执行规则](../../AGENTS.md)及[十五天复盘](../reports/2026-10-26-fifteen-day-engineering-retrospective.md)。本节是默认读取的当前执行区；历史案例和[工程记忆主题索引](engineering-memory.md#主题索引)按任务查阅，已读且仍适用的材料无需重复读取。咨询、只读盘点和限定结项不自动转成开发；无需新增计划、台账或填写模板。
 
 ### 1. 先固定用户要拿到的结果
 
-在既有任务记录中写清：失败入口和操作、应得到的结果、禁止改变的边界。信息足够就执行。例如“上传文件并得到准确的四部分分析”，不能在收尾时换成“许可通过”“不再显示错误”或“四个标题出现”。用户没有要求的架构升级、移动端、模型替换和平台扩建不自动加入。
+开始时由执行者从用户目标提炼验收锚点：实际入口、关键操作、应得到的内容或行为及边界。普通任务一句话，复杂任务通常两三项，复用任务记录，不让用户填写表格。标准依据用户意图、批准口径和独立来源，不能从当前实现输出反推；“正常”“非空”“verified”“文件存在”都不足以单独定义成功。例如上传分析应核对结论与原文件、覆盖所要求的章节，不能收尾时改成只看标题。旧测试预期确有错误可凭依据纠正并保留记录；冻结评测仍按原批准变更程序，不为迎合实现改答案。无关架构升级和功能扩建不自动加入。
 
-开始前同时查本手册相关历史条目、对应任务最新报告、实际入口及当前改动。不要把已存在能力列为从零开发；不要把已批准限制当成代码故障，也不要让正确的拒绝掩盖本应可用的路径。
+按任务需要查相关历史条目、有效报告、实际入口及当前改动。不要把已有能力列为从零开发，也不要把批准限制当故障或用正确拒绝掩盖本应可用的路径。
 
 ### 2. 根因必须落在一次真实流程的首次偏离上
 
-先保留原 request/run、时间、账号角色、入口、相关文件版本或 hash、预期与实际；缺少身份时先从已有记录定位，不先让用户再上传/重问。只读核对当前源码、已发布配置、实际服务各自状态，不用 HEAD、健康 200 或磁盘文件替代加载证明。
+运行行为问题先保留可用的 request/run、时间、角色、入口、相关版本、预期与实际；身份缺失先查已有记录，不先让用户重传。源码、发布配置、实际加载分别核对，不用 HEAD 或健康 200 替代加载证明。文档、文案等低影响任务按第5节做直接内容检查，不强找运行请求或新增服务验收。
 
 按相关路径对照输入输出：用户原话/文件 → 上下文与路由 → 执行/解析 → Evidence → Analysis 候选及核验 → Delivery → 实时界面/历史恢复/产物。只追本问题涉及的接缝，不开展全仓逐函数审计。明确哪一处首次偏离、下游为何表现为当前症状；“超时”“拒绝”“空白”“记录不完整”只是观察，未必是根因。
 
@@ -20,9 +20,11 @@
 
 ### 3. 改共享原因，检查实际调用方
 
-改动前搜索所有调用方，列明会影响的入口、合同/类型、夹具、配置、加载方式及现有回退点；范围按实际影响决定。先建立修前失败的有意义回归，再做最小完整修复。无法确定性复现时说明证据缺口，不把构造候选称为原真实失败。
+共同机制修改前搜索实际调用方，明确受影响入口、合同/类型、夹具、配置、加载与回退。一个可信复现或足以定位的请求链证据即可支持修复，不必等多个路径失败。有条件时先建立修前失败的有意义回归；间歇性缺陷保留实际证据和验证局限，不把构造候选称为原失败。验证深度按第5节决定。
 
-同类边界按问题选择，不机械全测：路由检查同义表达、否定对象、独立问题和连续修改；会话检查切换、草稿、取消与迟到结果；文件检查新上传/重用、实际格式、范围和权限；模型检查目录/探针/实际生成的共同请求构造。不能只对特定文件名、问句或任务目录名加特例。
+同类边界按影响选择：路由的否定与连续修改、会话的切换与迟到结果、文件的格式与权限、模型的共同请求构造等，不机械全测。禁止针对问句、文件名或任务ID硬编码；有合同与证据依据的业务、版本或协议分支仍可使用。
+
+实现取舍遵循 [AGENTS 的复杂度与必要防护规则](../../AGENTS.md#控制实现复杂度保留必要防护)：复用已验证且未变化的条件，保留信任边界及权限、版本、状态变化处的检查；普通取舍不新增审批。
 
 诊断增强与产品修复分别判断：准确解释失败有价值，但不等于原功能恢复。对事实、推断、建议采用既有合同的不同验证语义；不能因空章节就绕过 Evidence，也不能把所有建议当已发生事实后全部删除。
 
@@ -34,10 +36,18 @@
 
 ### 5. 验收必须覆盖用户结果及内容正确性
 
+按风险决定深度，不新增审批等级：
+
+- **低影响、可逆修改**（文案、样式、文档）：相关内容或视觉核对，构建/定向检查按需；不机械增加测试、模型调用或全仓回归。
+- **行为或共同机制修改**：原失败、实际受影响调用方和代表性用户流程。
+- **权限、数据迁移、发布等高影响修改**：遵守适用的隔离、兼容、回退及既有发布要求。
+
+以下是用户流程验收的检查线索，按本轮锚点和授权裁剪，不要求局部文案修改跑完整产品。日常检查与合并/发布门禁分开；无关失败记录关联及影响，不自动扩大为全面整改。
+
 | 本次工作 | 必须观察的结果（按授权范围执行） | 不能替代它的证据 |
 | --- | --- | --- |
 | 聊天/路由 | 原入口原问题、必要澄清与恢复、实际工具调用或禁止调用、最终回答；同类表达不丢条件 | 单个解析函数返回值、HTTP 200、scheduled/proceed |
-| 附件分析 | 上传及就绪、实际发送引用、四部分内容与原文件逐项核对；刷新/切换后的状态与内容一致 | 有文字、非空标题、verified 标记、另一份文件通过 |
+| 附件分析 | 上传及就绪、实际发送引用、用户要求的内容与原文件核对；刷新/切换后的状态一致 | 有文字、非空标题、verified 标记、另一份文件通过 |
 | 表格/办公 | 正确操作类型、字段/选区/键、冲突处理、产物实际字节与内容、预览/下载/历史；按本轮任务裁剪 | run succeeded、文件存在、扩展名正确、另一 run 的预览 |
 | 模型接入 | 批准地址→账号目录→草稿→探针→发布→用途/员工入口；用户只授权其中一段时清楚限定结论 | 目录列出模型、固定 OK 探针推导复杂生成成功 |
 | 启动/加载 | 用户实际启动入口能连接正确服务，核对进程归属、复用还是重载、相关源码/配置及行为证据 | 端口存在、readyz 成功、“点击重启”字样 |
@@ -45,33 +55,110 @@
 
 内容检查优先做可确定断言：合并前后行数/键值/来源、金额与单位、引用位置、文件列和公式、计划与已完成时态、已知缺失项。结论和建议还要对照原文检查重要性、推导依据及语气，不由同一个生成模型给自己打分作为唯一证明。模型输出具有随机性，不能承诺零缺陷；也不能把温度 0 当确定性。
 
-正向可用流程和必要拒绝/撤权/失败行为都应按范围覆盖。管理员成功不代表员工成功，独立环境成功不代表共享已生效。测试和冻结评测遵守原门禁；优先跑受影响集合，代码未变且证据仍有效时复用通过结果，不反复跑无关全仓测试凑数量。
+核心成功流程需有连贯说明同一任务从入口到结果的证据；权限拒绝、异常输入和其它变体可用独立用例验证，不挤进同一个 run。证据可复用，注明版本、角色、输入、能力范围及仍适用的理由；不混用不同运行冒充一次完整成功。步骤成功、文件存在、测试通过、服务健康或子任务完成均不足以单独证明用户结果。
+
+管理员成功不代表员工成功，独立环境成功不代表共享生效。优先验证受影响集合，复用仍有效的结果；冻结评测和既有发布门禁不因精简而降低。
 
 ### 6. 并行、授权和验证设施由执行者负责管理
 
 - 共享工作树先记录相关文件的基线和本轮增量，编辑前再核对并发变化；优先按模块/文件划清责任，冲突时顺序整合。获准使用子 agent 时，主 agent 负责接缝和最终验收，不能把分工报告相加当整链成功。无需为了每次修复新建工作区或大型平台。
 - 验收开始和结束核对相关源码/配置/运行身份；发生漂移只重验受影响结果，无法归属则标明。临时服务使用独立缓存、数据库、端口及目录，避免污染用户正在使用的 Vite/服务。
 - 复用有效的会话授权，明确材料、接收方、用途、次数/预算及是否保存诊断。已有授权足够时不重复询问；次数用完、换接收方或扩大范围不能擅自继续。审批拒绝要指出具体动作和原因，同时完成不受影响的本地调查。权限不足不能解释已授权工作未做完。
-- 新模型调用前写明这次要区分的假设和结束条件；失败留证、先分析，不盲重试或自动加时/加预算。测试替身必须绑到实际传输接缝，隔离器拒绝真实网络不能用放开网络来“修测试”。
+- 按**诊断实验或验收批次**记录目的：新增诊断说明要区分的原因、观察量和停止条件；验收批次说明预期结果。正常Agent内部调用沿用既有预算和追踪，不逐调用重新申请或写解释。无新诊断依据不反复重试，不自动加预算。测试替身接实际传输边界，不放开真实网络来“修测试”。
 - 不把用户当循环测试工具：能自主完成的日志定位、隔离验证、浏览器检查自行完成。必须由用户操作时给一次明确步骤和原因，不不断让其重传、刷新、重启来代替调查。
 
 ### 7. 收尾用证据判断，不能靠措辞收口
 
-在既有任务报告记录下列七项即可，缺项明确“未验证/待加载/待批准”及原因，不新建一套状态平台：
+复用既有任务记录，按实际适用范围保留以下证据；不适用的项目无需制造流程，必要但未完成的部分说明“未验证/待加载/待批准”及原因。无需每次向用户输出七大段，也不强制新建报告：
 
 1. 原始问题与约定完成标准。
 2. 首次偏离及根因证据；哪些仍是假设。
 3. 本轮实际补丁、调用方影响与回退方式。
 4. 定向回归和失败保留位置，独立用例与重复请求分别统计。
-5. 用户入口同一次 request/run 的结果、实际内容核对及证据；替身和真实边界。
+5. 核心任务从入口到结果的连贯证据、内容核对；独立边界用例和复用证据的适用范围。
 6. 源码完成、配置发布、服务加载、用户验收分别是什么状态及版本。
-7. 剩余限制、明确未做事项；负责人理解未确认可后补，不阻塞。
+7. 剩余限制和明确未做事项。按用户本次要求或已确认的长期学习偏好提供简短讲解；学习互动不属于工程完成或发布门禁，不强制评价负责人能力，也不阻塞紧急诊断及授权内止损。
 
 **仅当约定的用户结果在约定环境中有证据时，才能无保留地说“该问题已解决”。** 否则直接说“本地修复完成，用户验收未完成”等准确状态，不能用长篇测试数字盖过未完成结果。不要拼接不同 request/run、源码版本或账号的证据冒充一次全流程通过；历史回答不自动补写，也不把未测/阻塞当失败或通过。
 
-负责人明确接受限定范围结项时，按该范围结束，例如“现有合同内修复与独立验收完成；共享服务部署待安排”。保留后续部署/业务限制，不循环开新的“有限收口”。只有具体可复现回归才重新打开对应缺陷；其它建议不自动变新任务。此次工作方式不改变五层合同、权限、外发、共享重启、发布和冻结评测的既有规则。
+负责人接受限定范围结项后按约定结束，例如“现有合同内修复与独立验收完成；共享服务部署待安排”，不自动追加下一轮“有限收口”。与原目标相关的新证据可重新打开对应问题：真实回归或间歇性失败、验收版本错误、标准答案/范围/完成判断错误、承诺交付遗漏。稳定复现不是唯一条件，无关优化也不是重开理由。最终回复只需说明结果、关键证据和确有剩余事项；五层合同、权限、外发、共享重启、发布和冻结评测边界不变。
+
+## 2026-11-05｜协议恢复的单调用时限与上游总截止
+- 11月6日补核第55轮真实计时：C01首调32.531秒、修复43.375秒，各获60秒且均返回。合计超过60秒证明单调用时限未再误作共享上限；修复回包仍无效，不证明内容恢复。见 integrated52-fact-recovery.md 第55节。
+- 现象：首调43秒后，一次格式修复仅剩约17秒；恢复执行不等于内容恢复成功。
+- 已证原因：发布单次60秒被再次当作首调与修复总预算；部分调用/修复未携带完整DTO schema，真实回包出现枚举/结构错误。
+- 修复：原verifier统一从响应DTO发送schema；分别执行单调用时限、上游总截止，保留最多一次协议修复和legacy显式总预算；最终预算失败不被首个格式错误遮盖。
+- 验证：seams54-integrated-local 122、isolated-candidate 99、gap-isolated 20项均0失败；集合重叠。本轮只读XML；真实GLM本批无超时，不能声称真实超时改善已测。
+- 下次检查：实际请求schema→首次返回→剩余上游时间→修复载荷→最终错误；70秒上游、43秒首调时修复仍最多27秒。取消/权限/真实服务超时不新增重试。
+- 关联：`docs/reports/agent-comprehensive-20261102/integrated52-fact-recovery.md`第54节。语义误判仍在，不用协议修复或探针成功证明准确性。
+
+## 2026-11-09｜修订后终态被旧轮次limited污染
+- 现象：修前最终视图ready，任务进度仍limited。
+- 根因：delegate_limited跨核验轮次累计，首轮部分结果污染修订后终态。
+- 修复：每次实际核验重置本轮标记，仍结合最终视图与独立子任务状态；未修订/修订失败不提升完成，不改历史。
+- 验证：有效修前8项中2项失败，progress-green.xml 62项通过；本次回读。最新真实partial属于内容缺项，不能用本修复改成completed。
+- 下次检查：同run的轮次标记→最终视图→子任务状态→进度事件，不拼不同版本。
+- 关联：`docs/reports/step-modeling-20261109/report.md`；`application/orchestration/bounded_chat_agent.py`。
+
+## 2026-11-09｜验收账本在确定未发送时误扣预占
+- 现象：一次请求被传输前授权回调拒绝，账本仍保守扣424386估算token，随后5次本地预算拒绝。
+- 根因：验收脚本在进入客户端时过早标记可能已发送；网络审计证明拒绝发生在请求写出前。
+- 修复：只在证据明确原授权回调未通过时释放预占和调用槽；发送状态未知的超时仍保守记录，授权和截止不放宽。
+- 验证：报告记10项本地账本回归通过，包括两次授权检查及发出后usage未知；最后脚本修复尚未真实复验，不改历史账本。
+- 下次检查：实际wire→授权审计时间→传输启动边界→usage/估算/预占，再判断硬余额或临时预占；不得把未外发当供应商限额。
+- 关联：`docs/reports/step-modeling-20261109/report.md`“授权后的真实预算对照”；真实完整业务仍未通过。
+
+## 2026-11-10｜混合目标的技术失败与文件副作用约束
+- 现象：G02仅聊天仍写Excel；C02查询异常导致独立附件也未交付。
+- 根因：文件禁止判断漏聊天排他语义；直达查询技术异常未转工具回执，循环提前退出。
+- 修复：复用同一file_generation_forbidden到参数和导出；仅技术故障转failed回执，Delivery重建未解决失败，独立目标继续且整体limited。权限/版本/预算/取消不降级。
+- 验证：原场景11项、交付循环50项、共享接缝195项XML全通过；8源文件哈希匹配。受控模型，不代表真实业务通过。
+- 下次检查：原话约束→真实工具参数→副作用→失败回执→独立结果→终态与限制；技术失败不能写成零记录。
+- 关联：`docs/reports/2026-11-10-three-batch-functional-acceptance/2026-11-10-functional-defect-repairs.md`及repair-evidence.json。
+
+## 2026-11-10｜普通附件公式与多轮条件投影丢失
+- 现象：O06无缓存公式消失；M02追加分组丢原条件；R03无对象动作未澄清。
+- 根因：仅data_only读取遗漏表达式；编辑折叠未覆盖追加/只按替换；孤立代词规则未覆盖无历史动作句。
+- 修复：聊天XLSX显式保留公式/缓存/文本且不执行；默认知识库解析不改；编辑沿原用户任务折叠，含糊约束或无对象请求进入原澄清。
+- 验证：解析上下文92项及原场景11项XML通过；含零缓存、默认矩阵、上传下载hash和连续更正。真实模型变体未验。
+- 下次检查：原件单元格类型/缓存→解析投影；用户历史→追加与替换→时间指标及副作用限制，不用助手答案补业务条件。
+- 关联：同目录修复报告；`domain/ingestion/parsers/xlsx_parser.py`、`domain/context/resolver.py`、`domain/context/agent.py`。
+
+## 2026-11-11｜非附件摘要与要点重复同一事实
+- 现象：同一已核验事实在摘要及要点再次展示。
+- 根因：两个呈现区域重复选择同一Claim ID。
+- 修复：要点排除摘要实际已展示的ID，保留摘要上限之外结论；多条摘要用空行分段，不改变事实/引用。附件专用分支保持独立。
+- 验证：收口报告记6条按4+2各一次，最终Delivery/语义组XML153项通过；当前planner已有后续hash漂移，不追认当前候选全部通过。
+- 下次检查：同一verified analysis→摘要实际截取ID→要点剩余ID→引用与正文，而非按相似文字删事实。
+- 关联：`docs/reports/2026-11-11-final-output-closeout.md`、`application/delivery/delivery_planner_v1.py`。
+
+## 2026-11-12｜资料交接后误重放原知识计划
+- 现象：新增主Agent资料交接中，禁止额外查询后原知识检索执行两次。
+- 根因：受阻操作被误记为业务不可用，触发composite分支，已保存知识材料未传入续接。
+- 修复：保持replay_blocked语义，知识续接参数独立于composite分支装配；原计划/结果复用，候选仍经原核验。
+- 验证：知识交接报告保留core-01/handoff-02失败；本次回读最终相关28项、入口107项均通过，报告去重498通过。没有真实模型/共享服务验证。
+- 下次检查：禁止原因→分支选择→原材料及计划身份→续接检索计数→已生成文件与引用，不靠隐藏第二执行补结果。
+- 关联：`docs/reports/2026-11-12-main-agent-knowledge-materials.md`；`application/orchestration/knowledge_agent_exchange.py`与`conversation/chat_service.py`。
+
+## 2026-11-12｜结构分块合规但最终向量输入超本地预算
+- 现象：表格加标题/表头后，2条最终记录超本轮本地字节预算；不能推定供应商原本必然拒绝。
+- 根因：原字符尾部保护未绑定当前模型，结构后的上下文未完整计入，标题预先截短另有信息损失风险。
+- 修复：冻结模型作用域→最终序列化文本预算→完整单元格/句子拆分→同内容持久化→发送前整批检查；超长上下文本身明确拒绝。
+- 验证：同9原件超本地预算2→0、384事实不变；回读129/20项通过，6获准云端样本均接受。字节不是token，真实极限与完整新索引未验。
+- 下次检查：实际送出文本而非单独正文长度；标题、表头、单位、0/否定、Unicode、来源与短尾段均核对。
+- 关联：`docs/reports/2026-11-12-chunking-embedding-budget.md`；`domain/tokens/embedding_budget.py`。OCR列错位尚未修好，不用预算合规掩盖结构错误。
+
+## 2026-11-13｜合法 SSE 注释心跳被当作非法业务帧
+- 现象：HTTP 已收到 done，客户端仅交付 start 后报 sse_contract_invalid。
+- 根因：共享 parser 未区分合法注释/无数据块与必须校验的业务事件。
+- 修复：在共享 SseParser 跳过非业务块，streamChat/postChat 共用；业务事件 schema、引用、终态完整性继续校验。
+- 验证：同 fixture 修前失败；回读202项通过，隔离HTTP静默15.209秒后心跳→done、目标Electron parser通过；目标服务端慢流待验。
+- 下次检查：原始网络字节→块边界→注释/data→业务事件→客户端终态，不能只看HTTP200或扩大超时。
+- 关联：`apps/web/src/utils/sseParser.ts`；`docs/reports/architecture-audit-2026-11-12/2026-11-13-acceptance-architecture-evidence-v2.md`。
 
 ## 历史案例
+
+以下保留当时的失败、修复和验证结论，不是当前配置、授权或完成状态；按条目适用说明及关联合同/证据使用，不要求通读。旧学习建议可选，不作为日常收尾要求。
 
 ## 2026-07-03 Gate placeholder tests cannot be fixed by removing skip only
 
@@ -120,6 +207,8 @@
 
 ## 2026-07-08 Multi-turn follow-up loses topic — evidence found but answer is empty or off-topic
 
+> 适用性（2026-10-27 整理）：下文为7月旧链路经验，不再作为“拼接历史总有益”或由 chat_service 绕过五层直接答复的实现规则。当前边界见 [QueryEnvelope](../api/query_envelope_v1.md)与[五层ADR](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md)；上下文后续修复见[语义任务上下文](../reports/2026-10-15-semantic-task-context-integration.md)。原失败与验证保留。
+
 - Phenomenon: A terse follow-up ("分别有哪些型号") after a substantive turn returned an empty/wrong answer with citations still attached. A first fix (topic inheritance in `resolve_context`) was applied and verified with unit tests, but the user reported it was still broken on the next similar question ("分别有哪些牌号").
 - Root cause: three independent bottlenecks in the same pipeline, not one — (1) `resolve_context` only inherited topic for four narrow regex patterns; a subject-less follow-up fell through to `new_question` with no inheritance; (2) once topic inheritance was fixed, the retrieval evidence builder (`planner.py._evidence_from_fact`) assembled text from `company+product_model+specification` and silently dropped `row_text`, the only field carrying the "牌号" the user actually asked about; (3) the LLM intermittently generated empty text for table-heavy grounded prompts regardless of (1)/(2), a wrong-inputs symptom that superficially looked identical to a wrong-retrieval symptom.
 - Fix: layered — deterministic subject-less-follow-up detector in the resolver (folds prior topic + company into the query); prefer `row_text` in evidence assembly; add a deterministic table-aggregation path in `chat_service.py` that answers "list model/grade" questions directly from full evidence instead of trusting the generator.
@@ -128,6 +217,8 @@
 - Related: `apps/api/app/domain/context/resolver.py` / `apps/api/app/domain/retrieval/planner.py` / `apps/api/app/application/chat_service.py` / `apps/api/app/tests/test_context_resolver.py`
 
 ## 2026-07-09 GLM thinking mode silently eats max_tokens and truncates the answer
+
+> 适用性（2026-10-27 整理）：仅为当时型号、协议和预算下的结果，不是所有GLM关闭thinking的通则，也不自动授权新A/B。后续 [GLM-5.3兼容报告](../reports/model-addition-20261026/REPORT.md)确认其需 enabled/low，旧型号保持原适配；读取已有证据优先，新实验按当前批次授权执行。探针通过不替代业务或发布验收。
 
 - Phenomenon: grounded doc answers cut off mid-sentence ("介绍一下东华能源" stopped at ~150 chars) after a ~35s wait; retrieval was correct (route=doc, right docs cited), not refused, no error. User suspected top_k / retrieval.
 - Root cause: `GLM_MODEL=glm-5.1` is a thinking model. It streams `reasoning_content` (thinking) that our SSE delta parser (`_extract_glm_delta_text`) ignores — but those reasoning tokens still count against `max_tokens`. On an open-ended answer, thinking consumed most of the 1500-token budget and the visible answer hit the cap mid-content. The 35s was the thinking time.
@@ -884,3 +975,76 @@
 - 验证：57项/3文件、类型与拦截API的Vue浏览器请求捕获通过；没有创建真实Agent任务。
 - 下次优先检查：草稿owner/key→空值是否用户编辑→异步刷新→技能/版本/身份切换，不按空字符串反复灌默认值。
 - 关联：`docs/reports/2026-10-26-skill-trial-instructions.md`。
+
+## 2026-10-27｜短问句在语义分类前被长度规则误拒绝
+- 现象：“你是谁”等不足6字的独立问题直接CLARIFY，无语义调用；真实请求与本地红例一致。
+- 根因：context resolver把字符长度当信息完整性，提前阻断真实RoutePlan入口。
+- 修复：移除长度拒绝，保留空输入、缺少替换对象/业务槽位及指代规则；独立确定性业务意图仍保留订单号优先级，非空输入不保证能执行。
+- 验证：315项隔离回归0失败/错误/跳过；共享加载及企业问题真实检索引用未确认，不能以提示修正冒充业务成功。
+- 下次优先检查：原request→context结果→实际语义调用→route→执行/检索/引用；短不是不完整，通用知识回答不自动覆盖受管企业事实。
+- 关联：`docs/reports/2026-10-26-short-query-and-enterprise-source-routing.md`、`artifacts/routing-source-boundary-20261026/regression.xml`。
+
+## 2026-10-27｜动态配置开启不等于规划输入已获准
+- 现象：销售会话84报DYNAMIC_PLANNING_INPUT_UNAVAILABLE，执行/检索均未调用，不是SQL空数据。
+- 根因：dynamic_analysis_execution_v1与business_planning_inputs_v1配置true，但BusinessPlanningInputAuthority未装配，cloud模式也不满足业务规划准入；批准方案要求false，拒绝机制不应拆除。
+- 修复：恢复根.env与local YAML两项false；不改数据许可、不回退legacy、不把聊天模型许可借给analysis_planning。
+- 验证：最新118项定向通过，与历史50/123有交集不累加；另一启动窗口已加载false的只读取样、独立启动通过。真实销售结果未复验，本轮收尾没有重启。
+- 下次优先检查：批准启用条件→提供器及用途授权→根.env→实际进程继承环境；仅改.env不足，健康也不证明业务结果，旧PID维护许可不适用于新进程。
+- 关联：`docs/reports/sales-query-session84-20261026/README.md`、同目录`shared-loaded-by-startup-repair.json`。
+
+## 2026-11-02｜附件许可通过后结构化响应仍不完整
+- 现象：14:20 请求审计允许外发，文件读取成功，随后 ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INCOMPLETE；许可成功不是分析成功。
+- 已证实缺口：共享适配器未处理指定 DeepSeek V4 JSON 请求参数，且空正文判断先于 length 分类；原响应未保留，不能认定网络断流或预算耗尽是原请求唯一根因。
+- 修复记录：限定 deepseek-flash/deepseek-v4-pro 的 JSON 模式关闭 thinking；先识别 length 再判断空正文，保留预算与截断拒绝，区分公开提示。
+- 验证：报告中修前6项失败、修后199项定向通过；补丁待服务加载和原附件复验，不能称共享故障已解决。收尾未调用模型或重发附件。
+- 下次检查：外发审计→读取结果→请求模式/参数→finish_reason与正文→Evidence/Analysis拒绝→实际加载；不凭错误名推断传输断流。
+- 关联：`docs/reports/attachment-deepseek-preauth-20261102.md`；精确回退协议补丁不应删除已有外发许可。
+
+## 2026-11-04｜供应商拒绝不能伪装语义不支持
+- 现象：47两项覆盖任务无模型判定，原映射却归RESPONSE_INVALID；另一个形式拒绝掩盖了语义误支持。
+- 已证缺口：覆盖请求缺显式JSON指令，供应商拒绝未单独分类；原错误正文缺失，不认定指令缺失是唯一根因。
+- 修复：补原提示JSON指令，保留PROVIDER_REJECTED；协议修复仅传服务端可信窄校验文本，技术失败不开放内容修订。
+- 验证：协议234及反馈127项本地通过，真实复验未做；未声称期间关系漏判修复。原失败和冻结预期保留。
+- 下次检查：实际请求→供应商原响应/缺失→协议判定→语义判定→覆盖→实际展示；不能只读最终状态码。
+- 关联：`docs/reports/agent-comprehensive-20261102/integrated47-independent-review.md`、`integrated46-coverage-repair.md`。
+
+## 2026-11-03｜工具参数纠错不能代替操作类型纠错
+- 现象：37 R2将全新清单送入旧表筛选/追加列工具；修正类型数量后仍列冲突，无新文件。
+- 已证实机制：原诊断只给首个参数错误，模型未改变不合适的工具；不能断言这就是全部模型失误的唯一根因。
+- 修复：observe_tool保留原诊断/JSON/消息身份，附已有工具合同及条件性下一步；合法编辑继续修参，重建走受控候选核验，不自动改坏参数或放松权限。
+- 验证：generated-tool-feedback-37-portable.xml的9个匿名同类用例通过；38集成53通过，真实模型尚未复验，原失败不改判成功。
+- 下次检查：用户操作目的→所选工具合同→首次参数偏离→错误反馈→剩余执行边界→实际文件与内容；新建和编辑不能只按文件扩展名归类。
+- 关联：`docs/reports/agent-comprehensive-20261102/integrated37-runtime-handoff.md`；预算另按当前合同，不以历史三次限制推断当前源码。
+
+## 2026-11-18｜Windows异步验证设施与产品状态分开
+- 现象：默认/Selector/Proactor及socketpair/TCP/AF_UNIX变体无法稳定跑异步Supervisor验证；过长pytest临时路径在状态临时文件写入处失败。
+- 根因：验证回执定位到Windows asyncio自管道/IOCP设施限制与路径长度干扰；不是已证实的产品存储或业务根因。
+- 修复：仅验证进程替换自管道为连接UDP对并以IOCP完成写回，保持审计钩子；所有`--basetemp`和输出根使用短路径。
+- 验证：`verification-receipt.json`记录1 passed/11 deselected；未改生产文件、共享环境、依赖或服务。
+- 下次优先检查：先确认环境launcher、路径长度和事件循环，再判断产品链路；不要把事件done或回放当作真实业务验收。
+- 关联：`.tmp/verification/supervisor-async-env-research-20261118/`、`.tmp/verification/sv-short/pytest.log`。
+
+## 2026-11-30｜协调阶段误作业务完成与失联状态投影
+- 现象：协调器analysis操作期间Evidence被显示completed；进程失联后原journal仍running。
+- 已证实局部原因：投影把计划协调阶段的analysis操作当成业务Analysis；持久原状态不能单独证明任务仍有执行者。
+- 修复记录：按规划operation归属投影planning；失联读取视图interrupted、未观察业务stage pending，保留原journal和已有失败/取消，不伪造业务完成。
+- 验证：repair的projection/final2.xml 21项、async-check.xml 4项均0失败/错误/跳过；对应两源码hash匹配启动记录；本轮仅回读。
+- 下次优先检查：原journal→执行者/读取视图→协调operation身份→实际业务stage证据→最终结果，readiness不等于原问题恢复。
+- 边界：同次0xc0000005仍native_crash_fixed=false，源码frame不可恢复；最后retrieval.fusion span不是已证实根因，未重发真实问题。
+- 关联：`.tmp/verification/supervisor-local-crash/fix-2026-11-30/repair-receipt.json`、`application/orchestration/supervisor_task_plan.py::_supervisor_stage_statuses`。
+
+## 2026-12-03｜持久内部字段进入公开历史DTO导致500
+- 现象：共享历史接口连续500，原登录页面历史无法读取。
+- 已证根因：sessions._to_message_dto将structured_result内部presentation_access_binding传入严格公开DTO。
+- 修复记录：加入既有公开字段过滤集合，保留服务端存储及访问重验，不删历史、不放宽公开合同。
+- 验证：报告逐条检查14条真实记录均可生成DTO，记载用户原页面恢复；后续读取/交付回归及原会话刷新一致。本次收尾仅回读，未重启或读DB。
+- 下次检查：原接口trace→存储字段与公开schema→过滤边界→完整历史DTO→原登录刷新；历史呈现兼容另在Delivery做窄格式只读投影。
+- 关联：`docs/reports/2026-12-03-chat-history-and-output-repair.md`、`api/sessions.py::_to_message_dto`。
+
+## 2026-12-03｜模型可见材料与候选提交范围漂移
+- 现象：10条可见Evidence中1条不属当前单主体，模型反复引用，通用越界反馈后AGENT_NO_PROGRESS；随后组合断言仍被事实核验拒绝。
+- 已证原因：观察未复用提交的任务匹配规则；原概况要求未传到主Agent取材入口；主体名称条件也仅在下游暴露。
+- 修复记录：观察/提交共用_evidence_matches_task，主体共用subject_label_is_bound，反馈候选序号/引用ID；两个生成入口共用原概况常量，独立事实核验不放宽。
+- 验证：报告最终原会话重发3段/1引用、消息complete且日期partial保留，刷新内容/引用/AnswerView一致；最后112项组合回归通过，组间不相加，完整Gate未验。
+- 下次检查：原材料/主体绑定→模型实际观察→候选引用/提示→核验拒绝→最终正文/刷新；旧checkpoint不改，重启中断与恢复上下文拒绝另判断。
+- 关联：`docs/reports/2026-12-03-chat-history-and-output-repair.md`、`application/orchestration/knowledge_agent_exchange.py`。

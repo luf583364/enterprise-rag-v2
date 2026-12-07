@@ -1,0 +1,9 @@
+{
+  "status": 415,
+  "body": {
+    "detail": {
+      "code": "ATTACHMENT_SIGNATURE_INVALID",
+      "message": "attachment signature does not match its declared type"
+    }
+  }
+}

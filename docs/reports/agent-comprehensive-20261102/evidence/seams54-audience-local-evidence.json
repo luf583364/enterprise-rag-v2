@@ -1,0 +1,63 @@
+{
+  "shared_mechanism": "Typed recommendation recipient proof in the existing alignment call; no second verifier, model, keyword list or source exemption.",
+  "baseline_alignment_sha256": "9b960dfa6de9740ebbb38ce8c23ff942a5fbade8792c8909b1c747726c1a8233",
+  "source_sha256": {
+    "apps/api/app/application/attachment_verification_alignment.py": "907b26df82994bcd050ca81938de362dbc0c1eda4df6173ec0f3a02b04ef7548",
+    "apps/api/app/tests/test_attachment_recipient_alignment.py": "d7bf4cf3c88dd045d5f8bbc1fec36efd2ac49d8f2f550979e24d04522d1808ee",
+    "apps/api/app/tests/test_attachment_clause_review_roles.py": "3f4501015825bb67d997ef113fa0a5afd276c3545604df4d512353761207e3ac",
+    "docs/api/analysis_verification_v2.md": "4a6118bd84544f551e879aa2592a73ba2a5e08e38b12d32d93549ff83c3d3644"
+  },
+  "protocol": "attachment-alignment.v5.2",
+  "original_failure_evidence": "seams54-audience-original-failures.json",
+  "actual_failures_preserved": [
+    1268,
+    1271,
+    1292
+  ],
+  "behavior": [
+    "Recipient field stays whole so qualification and target are not detached at commas; parts must still cover it exactly.",
+    "Typed audience links its own existing action unit IDs; batch projection prefixes IDs with the owning candidate. No inferred table columns or fact-claim exemptions.",
+    "All audience verdicts require parts with proposed_recipient/asserted_fact roles plus existing relations; action_object checks applicability. Bare source-name absence rejection enters existing protocol recovery.",
+    "A supported audience remains a proposal with source-premise Q; facts cannot use proposal, presentation or inference as fact support. Any negative part or applicable relation still rejects the candidate.",
+    "Other candidate roles retain old parts shape; the unified version updates single/batch/reuse identities; old recorded responses remain original."
+  ],
+  "validation": {
+    "seams54-audience-first.xml": {
+      "sha256": "0df3e1f4d6a05a49e0483f16374a892e34cf5e55ed6bcb9023361b6215418d93",
+      "tests": "50",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "seams54-audience-final.xml": {
+      "sha256": "c0811a0b65eeefd3a4438f623700ea278f11396f21b1405f67a3ec8500b53f33",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "seams54-audience-combined.xml": {
+      "sha256": "1dd9ec2bf846cbddb7577ad7c2bb4725b3054a600ee3ddb2163e3b2303eefca3",
+      "tests": "53",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "seams54-audience-field-final.xml": {
+      "sha256": "8b6129381fd9a55674dc91b5c4f756cc429e75e7a90e3a114c07c6cdc58b87d9",
+      "tests": "17",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  },
+  "models": "Scripted local completion only; no model calls or egress by this child.",
+  "runtime_loaded_by_child": false,
+  "remaining_limit": "Neither valid structured proofs nor controlled correction guarantee the model correctly classifies an embedded fact, recipient relevance or source meaning. Real acceptance remains incomplete.",
+  "parallel_wiring": "Verifier owner dynamically sends AlignmentPayload schema including part_role and prefixes action refs in batch selected/input units. Root integrates exact candidate and timeout changes.",
+  "first_failure": "Only incorrect test expectation for existing operation name verification_repair; actual repair and support succeeded. Corrected test to existing name; raw failure kept.",
+  "commands": [
+    "python -m pytest test_attachment_recipient_alignment.py test_attachment_clause_review_roles.py test_verification_alignment_v4.py -q (qualified paths under apps/api/app/tests; combined: 53 passed)",
+    "python -m pytest apps/api/app/tests/test_attachment_recipient_alignment.py -q (final field grouping: 17 passed)"
+  ]
+}

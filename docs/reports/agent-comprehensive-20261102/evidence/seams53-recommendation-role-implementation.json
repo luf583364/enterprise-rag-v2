@@ -1,0 +1,38 @@
+{
+  "scope": "Remove sentence-position factual-role inference from typed recommendation clauses; preserve parts, relations, quote and factual-negative validation.",
+  "protocol_version": "attachment-alignment.v5.1",
+  "files": [
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "sha256": "9b960dfa6de9740ebbb38ce8c23ff942a5fbade8792c8909b1c747726c1a8233"
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_clause_review_roles.py",
+      "sha256": "31c67adf26b5380d75879605945df928aa9674249a44894e57b9a275801e7e4d"
+    },
+    {
+      "path": "docs/api/analysis_verification_v2.md",
+      "sha256": "3b81f81535e2f87be680e7bb059a6123db20869a892d95f926b9dde40e5ff962"
+    }
+  ],
+  "tests": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "37",
+    "time": "4.426",
+    "timestamp": "2026-11-05T14:29:51.983685+08:00",
+    "hostname": "Shuker"
+  },
+  "test_evidence": "docs/reports/agent-comprehensive-20261102/evidence/seams53-recommendation-role-tests.xml",
+  "failure_evidence": "docs/reports/agent-comprehensive-20261102/evidence/seams53-recommendation-role-first-deviation.json",
+  "external_calls": 0,
+  "runtime_loaded_by_this_agent": false,
+  "limitations": [
+    "Local tests validate program handling, not improved model judgement.",
+    "No frozen business expectation changed.",
+    "Prior factual relation expansion and other semantic misjudgements remain separate."
+  ],
+  "rollback": "Restore previous alignment source/protocol version as a complete source snapshot; do not reuse v5.1 verification receipts with v5."
+}

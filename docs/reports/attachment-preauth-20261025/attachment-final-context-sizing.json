@@ -1,0 +1,36 @@
+{
+  "model_calls": 0,
+  "sizing_only": true,
+  "results": [
+    {
+      "source": "logs\\attachment-capture-20261026T022844Z",
+      "kind": "xlsx",
+      "items": 61,
+      "maps": 1,
+      "map_tokens": [
+        5974
+      ],
+      "group_sizes": [
+        {
+          "G1": 61
+        }
+      ],
+      "worst_verifier_all_source_tokens": 5510
+    },
+    {
+      "source": "logs\\attachment-capture-20261026T023227Z",
+      "kind": "docx",
+      "items": 41,
+      "maps": 1,
+      "map_tokens": [
+        2907
+      ],
+      "group_sizes": [
+        {
+          "G1": 41
+        }
+      ],
+      "worst_verifier_all_source_tokens": 2305
+    }
+  ]
+}

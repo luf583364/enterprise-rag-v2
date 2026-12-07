@@ -1,0 +1,171 @@
+{
+  "approval_record": "User approved isolated 5128: two exact original hashes to DeepSeek answer and attachment_analysis with published Pro; four dependent original turns and one independent maintenance turn. Ends 06:01:03Z.",
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_429f0617d7fd440f85082673225eb72f",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "User approved isolated 5128: two exact original hashes to DeepSeek answer and attachment_analysis with published Pro; four dependent original turns and one independent maintenance turn. Ends 06:01:03Z.",
+      "expires_at": "2026-11-04T06:01:03Z",
+      "grant_id": "032a5105fa024a4eb31be8d90fcce2c6",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T05:32:48.881165Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_429f0617d7fd440f85082673225eb72f",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User approved isolated 5128: two exact original hashes to DeepSeek answer and attachment_analysis with published Pro; four dependent original turns and one independent maintenance turn. Ends 06:01:03Z.",
+      "expires_at": "2026-11-04T06:01:03Z",
+      "grant_id": "0b935cfd9d3142f0948b005d55654676",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T05:32:49.367437Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_636008fbe5974306b6142c6cb13caa32",
+      "source_version": "sha256:001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "content_hash": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "User approved isolated 5128: two exact original hashes to DeepSeek answer and attachment_analysis with published Pro; four dependent original turns and one independent maintenance turn. Ends 06:01:03Z.",
+      "expires_at": "2026-11-04T06:01:03Z",
+      "grant_id": "4304259759f54bddbe8de31174c5ff4a",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T05:32:50.254933Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_636008fbe5974306b6142c6cb13caa32",
+      "source_version": "sha256:001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "content_hash": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User approved isolated 5128: two exact original hashes to DeepSeek answer and attachment_analysis with published Pro; four dependent original turns and one independent maintenance turn. Ends 06:01:03Z.",
+      "expires_at": "2026-11-04T06:01:03Z",
+      "grant_id": "e775f19126304af6b632d424b1e87ff7",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T05:32:50.735313Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "documents": {
+    "original": {
+      "session": {
+        "session_id": "4c49b1bae20d4ea287e1c79c3960c823",
+        "session_type": "dialogue",
+        "title": "dsh-comparison-integrated46 original",
+        "message_revision": 0,
+        "created_at": "2026-11-04T05:32:43.310885+00:00",
+        "updated_at": "2026-11-04T05:32:43.310885+00:00",
+        "network_binding": {
+          "session_id": "4c49b1bae20d4ea287e1c79c3960c823",
+          "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+          "workspace_id": "organization-default",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "answer_method": "cloud",
+          "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+          "revision": 1,
+          "created_at": "2026-11-04T05:32:43.310885Z"
+        }
+      },
+      "attachment_ref": "att_429f0617d7fd440f85082673225eb72f",
+      "source": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\dsh-comparison\\视频总结.docx",
+        "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+      }
+    },
+    "maintenance": {
+      "session": {
+        "session_id": "d5f36742ed664fe7852cede7e25ab50b",
+        "session_type": "dialogue",
+        "title": "dsh-comparison-integrated46 maintenance",
+        "message_revision": 0,
+        "created_at": "2026-11-04T05:32:46.001983+00:00",
+        "updated_at": "2026-11-04T05:32:46.001983+00:00",
+        "network_binding": {
+          "session_id": "d5f36742ed664fe7852cede7e25ab50b",
+          "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+          "workspace_id": "organization-default",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "answer_method": "cloud",
+          "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+          "revision": 1,
+          "created_at": "2026-11-04T05:32:46.001983Z"
+        }
+      },
+      "attachment_ref": "att_636008fbe5974306b6142c6cb13caa32",
+      "source": {
+        "path": "C:/Users/19161/Desktop/合同/东华能源网络安全设备及超融合维保升级方案202604.docx",
+        "sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+        "prompt": "请分析这份维保升级方案，先给出结论，再概览范围、服务与升级内容、关键条件、缺失或待确认事项和可执行建议，区分原文内容与你的补充建议。"
+      }
+    }
+  },
+  "assignment": {
+    "assignment_id": "fe88dffd-d115-4298-8509-f94c38c74cb6",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-04T06:01:03Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "User approved isolated 5128: two exact original hashes to DeepSeek answer and attachment_analysis with published Pro; four dependent original turns and one independent maintenance turn. Ends 06:01:03Z.",
+    "created_at": "2026-11-04T05:32:47.500712Z",
+    "updated_at": "2026-11-04T05:32:47.500712Z",
+    "effective": true
+  },
+  "manager_absent": true,
+  "role_revocation": {
+    "assignment_id": "fe88dffd-d115-4298-8509-f94c38c74cb6",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-04T06:01:03Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "User approved isolated 5128: two exact original hashes to DeepSeek answer and attachment_analysis with published Pro; four dependent original turns and one independent maintenance turn. Ends 06:01:03Z.",
+    "created_at": "2026-11-04T05:32:47.500712",
+    "updated_at": "2026-11-04T05:32:47.500712",
+    "effective": true
+  }
+}

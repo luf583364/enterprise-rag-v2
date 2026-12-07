@@ -1,0 +1,223 @@
+{
+  "case_id": "COMPARE-03",
+  "layer": "real_employee_http",
+  "question": "对比“不得向外部发送附件”和“可以向外部发送附件”，保留这处否定词变化并注明来源。",
+  "events": [
+    {
+      "type": "start",
+      "request_id": "563e996c-0973-44a2-a666-529558e7e9c7",
+      "session_id": "6ae4811e607048a1a3b23fef581803d5",
+      "timestamp": "2026-10-26T15:55:21.797286+00:00"
+    },
+    {
+      "type": "office_skill_run",
+      "contract_version": "office-skill-run.v1",
+      "request_id": "563e996c-0973-44a2-a666-529558e7e9c7",
+      "run_id": "872c860e-fcf9-4528-b6fe-b2babb43db8f",
+      "session_id": "6ae4811e607048a1a3b23fef581803d5",
+      "status": "queued",
+      "skill_pin": {
+        "skill_id": "office.policy-comparison",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+      },
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。"
+    },
+    {
+      "type": "done",
+      "request_id": "563e996c-0973-44a2-a666-529558e7e9c7",
+      "latency_ms": 1625
+    }
+  ],
+  "session": {
+    "session_id": "6ae4811e607048a1a3b23fef581803d5",
+    "session_type": "dialogue",
+    "title": "验收 COMPARE-03",
+    "message_revision": 0,
+    "created_at": "2026-10-26T15:55:16.837207+00:00",
+    "updated_at": "2026-10-26T15:55:16.837207+00:00",
+    "network_binding": {
+      "session_id": "6ae4811e607048a1a3b23fef581803d5",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T15:55:16.837207Z"
+    }
+  },
+  "uploads": [
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_43229f30cb1e4a33bb202b5f39372a4b",
+        "file_name": "验收制度V1.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36809,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    },
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_dead70eb6628481787e33f603207c807",
+        "file_name": "验收制度V2.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36809,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    }
+  ],
+  "request": {
+    "message": "对比“不得向外部发送附件”和“可以向外部发送附件”，保留这处否定词变化并注明来源。",
+    "session_id": "6ae4811e607048a1a3b23fef581803d5",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-c3c4c89190984eb59186da7f2808a01d",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_43229f30cb1e4a33bb202b5f39372a4b",
+      "att_dead70eb6628481787e33f603207c807"
+    ],
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "skill_selection": {
+      "pin": {
+        "skill_id": "office.policy-comparison",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+      },
+      "output_format": "docx",
+      "title": "验收 COMPARE-03"
+    }
+  },
+  "chat_status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"563e996c-0973-44a2-a666-529558e7e9c7\", \"session_id\": \"6ae4811e607048a1a3b23fef581803d5\", \"timestamp\": \"2026-10-26T15:55:21.797286+00:00\"}\n\nevent: office_skill_run\ndata: {\"type\": \"office_skill_run\", \"contract_version\": \"office-skill-run.v1\", \"request_id\": \"563e996c-0973-44a2-a666-529558e7e9c7\", \"run_id\": \"872c860e-fcf9-4528-b6fe-b2babb43db8f\", \"session_id\": \"6ae4811e607048a1a3b23fef581803d5\", \"status\": \"queued\", \"skill_pin\": {\"skill_id\": \"office.policy-comparison\", \"revision\": 1, \"skill_version\": \"1.0.0\", \"content_hash\": \"e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b\"}, \"artifacts\": [], \"workbook_summary\": null, \"error_code\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"已创建办公任务，可在任务卡查看进度和验证后的文件。\"}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"563e996c-0973-44a2-a666-529558e7e9c7\", \"latency_ms\": 1625}\n\n",
+  "run_status": 200,
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "872c860e-fcf9-4528-b6fe-b2babb43db8f",
+    "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+    "workspace_id": "organization-default",
+    "session_id": "6ae4811e607048a1a3b23fef581803d5",
+    "skill_pin": {
+      "skill_id": "office.policy-comparison",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+    },
+    "idempotency_key": "a26-c3c4c89190984eb59186da7f2808a01d",
+    "payload_hash": "b9f56d138bf09722f384e554e58b14bb3ed5040c8ece2541e7e7495c90924ab3",
+    "mode": "employee",
+    "status": "failed",
+    "attempt": 1,
+    "trace_id": "563e996c-0973-44a2-a666-529558e7e9c7",
+    "input_ref": "8260ebd194e251e14d29754ace3726ac6e80cac8ccc04319ceae6bc7447e34c4",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": "skill_primary_refused",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:55:23.266859Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T15:55:23.292859Z",
+        "error_code": null
+      },
+      {
+        "status": "failed",
+        "occurred_at": "2026-10-26T15:55:50.148006Z",
+        "error_code": "skill_primary_refused"
+      }
+    ],
+    "revision": 3,
+    "created_at": "2026-10-26T15:55:23.266859Z",
+    "updated_at": "2026-10-26T15:55:50.148006Z"
+  },
+  "history": [
+    {
+      "message_id": "e1a190fb4d0048cca9ac127edd4c6a97",
+      "session_id": "6ae4811e607048a1a3b23fef581803d5",
+      "role": "user",
+      "content": "对比“不得向外部发送附件”和“可以向外部发送附件”，保留这处否定词变化并注明来源。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_43229f30cb1e4a33bb202b5f39372a4b",
+                "att_dead70eb6628481787e33f603207c807"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:55:20.036155+00:00"
+    },
+    {
+      "message_id": "f5a6c884874343ab98bdbdeec9ec4c4e",
+      "session_id": "6ae4811e607048a1a3b23fef581803d5",
+      "role": "assistant",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": {
+          "type": "office_skill_run",
+          "contract_version": "office-skill-run.v1",
+          "request_id": "563e996c-0973-44a2-a666-529558e7e9c7",
+          "run_id": "872c860e-fcf9-4528-b6fe-b2babb43db8f",
+          "session_id": "6ae4811e607048a1a3b23fef581803d5",
+          "status": "queued",
+          "skill_pin": {
+            "skill_id": "office.policy-comparison",
+            "revision": 1,
+            "skill_version": "1.0.0",
+            "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+          },
+          "artifacts": [],
+          "workbook_summary": null,
+          "error_code": null
+        }
+      },
+      "request_id": "563e996c-0973-44a2-a666-529558e7e9c7",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:55:23.437550+00:00"
+    }
+  ]
+}

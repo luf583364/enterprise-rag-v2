@@ -1,0 +1,17 @@
+{
+  "business_limit": 2,
+  "business_started": 1,
+  "remaining_business_slots": 1,
+  "business_requests": [
+    {
+      "name": "dsh-comparison-integrated37-2",
+      "status": "completed_transport",
+      "run_id": "8963e788dfcb1fea484ab491abef16874852f4f08657f5ba55075bb0cfabb56c"
+    }
+  ],
+  "authorization_until": "2026-11-03T07:11:30Z",
+  "hard_stop": "2026-11-03T07:10:30Z",
+  "scope": "original file only, two file operations; independent from closed34window",
+  "status": "closed_dependency_failure",
+  "unused_slot_not_executed": true
+}

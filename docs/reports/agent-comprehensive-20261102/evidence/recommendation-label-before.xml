@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="3" time="3.542" timestamp="2026-11-03T11:52:13.657981+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_recommendation_labels" name="test_typed_recommendation_label_survives_history_without_body_keyword[\u8bfb\u8005]" time="2.131"><failure message="AssertionError: assert '读者' == '补充建议 · 读者'&#10;  &#10;  - 补充建议 · 读者&#10;  + 读者">monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001A935EE6E10&gt;
+audience = '读者'
+
+    @pytest.mark.parametrize('audience', ['读者', '行动建议'])
+    def test_typed_recommendation_label_survives_history_without_body_keyword(monkeypatch, audience):
+        original = fixture.proposal_response
+    
+        def response(evidence_id):
+            value = json.loads(original(evidence_id))
+            for item in value['claims']:
+                if item.get('document', {}).get('slot') == 'recommendation':
+                    item['document']['audience'] = audience
+            return json.dumps(value, ensure_ascii=False)
+    
+        monkeypatch.setattr(fixture, 'proposal_response', response)
+        _, old, _ = fixture.document_result(projector_template=False)
+        _, current, _ = fixture.document_result()
+        expected = '补充建议' if audience == '行动建议' else f'补充建议 · {audience}'
+        old_by_id = {block.block_id: block for block in old.blocks}
+        actions = [block for block in current.blocks if block.kind == 'key_findings'
+                   and all(item.statement_kind == 'recommendation' for item in block.items)]
+        assert actions
+        for block in actions:
+&gt;           assert block.label == expected
+E           AssertionError: assert '读者' == '补充建议 · 读者'
+E             
+E             - 补充建议 · 读者
+E             + 读者
+
+apps\api\app\tests\test_attachment_recommendation_labels.py:34: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_recommendation_labels" name="test_typed_recommendation_label_survives_history_without_body_keyword[\u884c\u52a8\u5efa\u8bae]" time="0.052"><failure message="AssertionError: assert '行动建议' == '补充建议'&#10;  &#10;  - 补充建议&#10;  + 行动建议">monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001A96C749130&gt;
+audience = '行动建议'
+
+    @pytest.mark.parametrize('audience', ['读者', '行动建议'])
+    def test_typed_recommendation_label_survives_history_without_body_keyword(monkeypatch, audience):
+        original = fixture.proposal_response
+    
+        def response(evidence_id):
+            value = json.loads(original(evidence_id))
+            for item in value['claims']:
+                if item.get('document', {}).get('slot') == 'recommendation':
+                    item['document']['audience'] = audience
+            return json.dumps(value, ensure_ascii=False)
+    
+        monkeypatch.setattr(fixture, 'proposal_response', response)
+        _, old, _ = fixture.document_result(projector_template=False)
+        _, current, _ = fixture.document_result()
+        expected = '补充建议' if audience == '行动建议' else f'补充建议 · {audience}'
+        old_by_id = {block.block_id: block for block in old.blocks}
+        actions = [block for block in current.blocks if block.kind == 'key_findings'
+                   and all(item.statement_kind == 'recommendation' for item in block.items)]
+        assert actions
+        for block in actions:
+&gt;           assert block.label == expected
+E           AssertionError: assert '行动建议' == '补充建议'
+E             
+E             - 补充建议
+E             + 行动建议
+
+apps\api\app\tests\test_attachment_recommendation_labels.py:34: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_recommendation_labels" name="test_general_report_projection_does_not_gain_attachment_labels" time="0.014" /></testsuite></testsuites>

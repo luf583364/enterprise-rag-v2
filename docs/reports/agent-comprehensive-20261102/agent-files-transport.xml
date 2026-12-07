@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="25" failures="0" errors="0" time="0.676">
+    <testsuite name="src/api/chat.test.ts" timestamp="2026-11-02T08:27:20.159Z" hostname="Shuker" tests="25" failures="0" errors="0" skipped="0" time="0.082">
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; binds file delivery to response run identity (run-1)" time="0.007">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; binds file delivery to response run identity (other-run)" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; binds file delivery to response run identity (null)" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; observes an owned task without submitting another message and exposes its run identity" time="0.002">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; preserves queued office task cards when the server returns JSON" time="0.002">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; preserves succeeded office task cards when the server returns JSON" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; keeps the latest original office event when buffering a forced SSE response" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;request_id&quot;:&quot;foreign-request&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;session_id&quot;:&quot;foreign-session&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;status&quot;:&quot;verifying&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;artifact-1&quot;,&quot;filename&quot;:&quot;合成分析.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.verified-report&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;not-verified&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; does not accept an office SSE task from another session in either transport mode" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; settles on done without waiting for the HTTP connection to close" time="0.055">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; bounds a silent stream, cancels its reader, and releases the connection" time="0.002">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; allows slow work that keeps the stream alive and clears the timer on done" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; bounds waiting for response headers without resending the request" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; honors a user stop during a pending read and releases its timer and reader" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; keeps a forced SSE failure when buffering a non-stream request" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; forwards received SSE immediately without waiting for animation frames" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; stops buffered events immediately after the receiving callback aborts" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; decodes real SSE split through every UTF-8 byte without losing Chinese or emoji" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects EOF without done, delivers the final partial block, and releases the reader" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; adapts a forced JSON response for stream callers" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; adapts a forced SSE response for non-stream callers" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; posts only the ordinary-chat payload" time="0.001">
+        </testcase>
+    </testsuite>
+</testsuites>

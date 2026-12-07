@@ -1,0 +1,315 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "scope": "Independent backend assembly/configuration/P3/P5 appendix; overlaps parent inventory and must not be summed with it.",
+  "inventory": {
+    "version": 4,
+    "registered": 935,
+    "navigable_to_source": 935,
+    "categories": {
+      "background_schedule": 23,
+      "registry_task_store": 178,
+      "container_binding": 163,
+      "cli_entry": 7,
+      "configuration": 273,
+      "data_table": 95,
+      "registry_declaration": 14,
+      "yaml_configuration": 152,
+      "tool_declaration": 18,
+      "container_extension": 12
+    },
+    "denominator_history": [
+      {
+        "version": 1,
+        "count": 753
+      },
+      {
+        "version": 2,
+        "count": 905
+      },
+      {
+        "version": 3,
+        "count": 923
+      },
+      {
+        "version": 4,
+        "count": 935
+      }
+    ],
+    "parse_errors": 0,
+    "runtime_verified": 0,
+    "semantic_deep_read_registered_inventory_count": null,
+    "semantic_limit": "Registration categories overlap symbols and are not a function deep-reading denominator; use selected_symbols below."
+  },
+  "selected_symbols": {
+    "denominator": 59,
+    "source_hash_and_line_verified": 59,
+    "core_body_read": 54,
+    "partial": 2,
+    "navigation_only": 3,
+    "runtime_verified": 0,
+    "criteria": "Core-body read means inputs, branches, output, state/effects, exception and termination described in grouped card; no claim of exhaustive transitive callees or executed behavior."
+  },
+  "cards": {
+    "denominator": 22,
+    "written": 22,
+    "items": [
+      {
+        "card_id": "F-RD-01",
+        "symbol_ids": [
+          "RDF-03cc69de938b",
+          "RDF-26977de8cc13",
+          "RDF-b27100d14c06",
+          "RDF-fe6af6e1dd43"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-02",
+        "symbol_ids": [
+          "RDF-cb0db6fe108e",
+          "RDF-0f22eaf67f37",
+          "RDF-3a6d9b42b94c",
+          "RDF-614d7e1dc34a",
+          "RDF-6402c4309ebc",
+          "RDF-4ea88582c0f3",
+          "RDF-cfd0b10c7ac5",
+          "RDF-03965445a6a1"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-03",
+        "symbol_ids": [
+          "RDF-7bd2f3169bd7",
+          "RDF-e422452d8c51",
+          "RDF-2fd143c4669e"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-04",
+        "symbol_ids": [
+          "RDF-8e917cff6e9c",
+          "RDF-fcd6c63587db",
+          "RDF-220ed86bcb99",
+          "RDF-798ac5f7aa96"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-05",
+        "symbol_ids": [
+          "RDF-41b09802e808"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-06",
+        "symbol_ids": [
+          "RDF-f00ee5c7cf58",
+          "RDF-1d5f74f8ee9d",
+          "RDF-baea73c833a7"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-07",
+        "symbol_ids": [
+          "RDF-2b39ca0acd8a",
+          "RDF-0eda1bb17fea"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-08",
+        "symbol_ids": [
+          "RDF-600e95d95fb8"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-09",
+        "symbol_ids": [
+          "RDF-329f99c7fcd1"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-10",
+        "symbol_ids": [
+          "RDF-ebcb3ff94ddf"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-11",
+        "symbol_ids": [
+          "RDF-dc4ae27bd4a8",
+          "RDF-d62f9d6e5885"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-12",
+        "symbol_ids": [
+          "RDF-3692d0870daf",
+          "RDF-ccf56286d9a9",
+          "RDF-4e64f2d37a0e"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-13",
+        "symbol_ids": [
+          "RDF-b6c963eb6481"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-14",
+        "symbol_ids": [
+          "RDF-a6a33635a30f"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-15",
+        "symbol_ids": [
+          "RDF-352fe4c6c90a",
+          "RDF-240ba326e970"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-16",
+        "symbol_ids": [
+          "RDF-6f86fdd2ef81",
+          "RDF-82119a6f908d",
+          "RDF-7c85e4e93d57"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-17",
+        "symbol_ids": [
+          "RDF-00d5de9ac348",
+          "RDF-9ba476e84a5d",
+          "RDF-70d47f17f7ca",
+          "RDF-f1c45c1c5f49"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-18",
+        "symbol_ids": [
+          "RDF-85e7ac4c73d5"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-19",
+        "symbol_ids": [
+          "RDF-c5acec841cdf",
+          "RDF-3fcf63dcd8c4",
+          "RDF-df3a18e76704",
+          "RDF-d7793a1096f9"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-20",
+        "symbol_ids": [
+          "RDF-553b47eb75de",
+          "RDF-d67b11194b14",
+          "RDF-10f8aa8246d3",
+          "RDF-46713d849def",
+          "RDF-3d1b7330d6f4"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-21",
+        "symbol_ids": [
+          "RDF-54594cd29cad",
+          "RDF-1285eb925d0a"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      },
+      {
+        "card_id": "F-RD-22",
+        "symbol_ids": [
+          "RDF-75f8708c64e2",
+          "RDF-f1b7a3518052",
+          "RDF-627de32ed1db"
+        ],
+        "status": "written_source_card",
+        "runtime_verified": false
+      }
+    ]
+  },
+  "chains": {
+    "denominator": 2,
+    "source_orchestration_mapped": 2,
+    "chain_ids": [
+      "P3",
+      "P5"
+    ],
+    "end_to_end_runtime_verified": 0,
+    "exhaustive_transitive_branch_coverage": false
+  },
+  "data_lifecycle": {
+    "orm_table_declarations_registered": 95,
+    "object_groups_lifecycle_mapped": 12,
+    "all_table_read_write_invalidation_paths_complete": 0
+  },
+  "configuration": {
+    "typed_fields": 273,
+    "typed_fields_with_lexical_read_site": 210,
+    "typed_fields_without_read_site": 63,
+    "yaml_behavior_leaves": 152,
+    "yaml_leaf_consumers_individually_mapped": 0,
+    "default_source_refresh_runtime_status_recorded_typed_fields": 273,
+    "fully_runtime_verified": 0
+  },
+  "configuration_disk_projection": {
+    "declaration_rows": 1297,
+    "whitelisted_values": 858,
+    "runtime_values_verified": 0
+  },
+  "audit_actions": {
+    "business_requests": 0,
+    "tests_executed": 0,
+    "application_imports": 0,
+    "production_changes": 0
+  },
+  "unread_boundaries": [
+    "All parser format internals",
+    "Oracle driver internals",
+    "All non-core administration CRUD",
+    "All registry/store/worker lifecycle methods",
+    "All mathematical formula boundaries",
+    "Current serving process object identity and loaded feature values"
+  ],
+  "no_runtime_defect_claim": "BusinessView compatibility denial is conditional source behavior. Actual enabled path and user result remain unconfirmed."
+}

@@ -1,0 +1,637 @@
+{
+  "schema_unchanged_across_main_calls": true,
+  "schemas": [
+    {
+      "type": "function",
+      "function": {
+        "name": "fixed_monthly_query",
+        "description": "Query a granted metric for ALL months. Use start/end for one range OR periods for multiple disjoint quarters in ONE call. Optional Excel contains all requested ranges. Never split quarters into parallel calls; not for causal explanations.",
+        "parameters": {
+          "properties": {
+            "rule_id": {
+              "type": "string"
+            },
+            "period_start": {
+              "default": "",
+              "type": "string"
+            },
+            "period_end_exclusive": {
+              "default": "",
+              "type": "string"
+            },
+            "excel": {
+              "default": false,
+              "type": "boolean"
+            },
+            "periods": {
+              "anyOf": [
+                {
+                  "items": {
+                    "properties": {
+                      "period_start": {
+                        "title": "Period Start",
+                        "type": "string"
+                      },
+                      "period_end_exclusive": {
+                        "title": "Period End Exclusive",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "period_start",
+                      "period_end_exclusive"
+                    ],
+                    "title": "MonthlyPeriod",
+                    "type": "object"
+                  },
+                  "maxItems": 4,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "rule_id"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "read_attachment",
+        "description": "Read owned source text with stable chunk IDs, locations, coverage and version. Full text is supplied once in read_chunks[].text when a chunk manifest is available; unchunked sources use text. Omit query/chunk_ids for an initial bounded read; short sources fit one call. Longer sources return an index. Follow up with chunk_ids OR a literal substring query, plus a gap explaining missing content, impact, target and stop_when. Query matches the entire literal string, not separate keywords; empty results do not prove a business fact.",
+        "parameters": {
+          "properties": {
+            "attachment_ref": {
+              "type": "string"
+            },
+            "chunk_ids": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            "query": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "One exact substring from the original text, not a list of keywords. Omit query and chunk_ids to read the bounded source directly; short documents fit one read."
+            },
+            "gap": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "missing": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "title": "Missing",
+                      "type": "string"
+                    },
+                    "impact": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "title": "Impact",
+                      "type": "string"
+                    },
+                    "target": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "title": "Target",
+                      "type": "string"
+                    },
+                    "stop_when": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "title": "Stop When",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "missing",
+                    "impact",
+                    "target",
+                    "stop_when"
+                  ],
+                  "title": "AttachmentReadGap",
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "attachment_ref"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "write_extracted_excel",
+        "description": "Write source-bound Excel. source_ref is a read attachment ID, or user-input for text explicitly provided in this request. Every row needs an exact quote and values that are excerpts or null. sheet_name must be valid for Excel.",
+        "parameters": {
+          "properties": {
+            "table": {
+              "additionalProperties": false,
+              "properties": {
+                "sheet_name": {
+                  "maxLength": 31,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "columns": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "rows": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "source_ref": {
+                        "type": "string"
+                      },
+                      "quote": {
+                        "maxLength": 4000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "values": {
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maxItems": 20,
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "source_ref",
+                      "quote",
+                      "values"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 200,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "sheet_name",
+                "columns",
+                "rows"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "table"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "submit_attachment_analysis",
+        "description": "Submit source-bound analysis or recommendation records for independent verification and delivery. Read the owned source first. For Excel supply sheet_name and record_set claims with identical columns in requested row order; label original facts versus proposed suggestions explicitly. No raw narrative bypasses verification.",
+        "parameters": {
+          "properties": {
+            "draft": {
+              "additionalProperties": false,
+              "properties": {
+                "schema_version": {
+                  "const": "attachment-analysis-draft.v1",
+                  "default": "attachment-analysis-draft.v1",
+                  "type": "string"
+                },
+                "claims": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "source_refs": {
+                        "items": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 32,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "source_chunk_ids": {
+                        "anyOf": [
+                          {
+                            "items": {
+                              "maxLength": 256,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 256,
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Optional exact chunks already read that support every statement in this claim. Omit to use all actually read chunks of source_refs. Headings alone do not support body summaries; include the relevant body chunks for each summarized point."
+                      },
+                      "document": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "schema_version": {
+                                "const": "attachment-document.v2",
+                                "default": "attachment-document.v2",
+                                "title": "Schema Version",
+                                "type": "string"
+                              },
+                              "slot": {
+                                "enum": [
+                                  "conclusion",
+                                  "overview",
+                                  "finding",
+                                  "recommendation"
+                                ],
+                                "title": "Slot",
+                                "type": "string"
+                              },
+                              "title": {
+                                "default": "",
+                                "maxLength": 120,
+                                "title": "Title",
+                                "type": "string"
+                              },
+                              "body": {
+                                "default": "",
+                                "maxLength": 1200,
+                                "title": "Body",
+                                "type": "string"
+                              },
+                              "items": {
+                                "default": [],
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "text": {
+                                      "maxLength": 1200,
+                                      "minLength": 1,
+                                      "title": "Text",
+                                      "type": "string"
+                                    },
+                                    "children": {
+                                      "default": [],
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "maxItems": 16,
+                                      "title": "Children",
+                                      "type": "array"
+                                    }
+                                  },
+                                  "required": [
+                                    "text"
+                                  ],
+                                  "title": "AttachmentOutlineItemV2",
+                                  "type": "object"
+                                },
+                                "maxItems": 16,
+                                "title": "Items",
+                                "type": "array"
+                              },
+                              "note": {
+                                "default": "",
+                                "maxLength": 1200,
+                                "title": "Note",
+                                "type": "string"
+                              },
+                              "audience": {
+                                "default": "",
+                                "description": "Only for slot=recommendation. For conclusion, overview and finding omit this field or use an empty string; do not add a reader/audience to those slots.",
+                                "maxLength": 40,
+                                "title": "Audience",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "slot"
+                            ],
+                            "title": "AttachmentDocumentContentV2",
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "record_set": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "title": {
+                                "minLength": 1,
+                                "title": "Title",
+                                "type": "string"
+                              },
+                              "columns": {
+                                "items": {
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "minItems": 2,
+                                "title": "Columns",
+                                "type": "array"
+                              },
+                              "rows": {
+                                "items": {
+                                  "items": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "maxItems": 32,
+                                "minItems": 1,
+                                "title": "Rows",
+                                "type": "array"
+                              },
+                              "supplementary_columns": {
+                                "default": [],
+                                "items": {
+                                  "maximum": 7,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "maxItems": 8,
+                                "title": "Supplementary Columns",
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "columns",
+                              "rows"
+                            ],
+                            "title": "AttachmentRecordSetV1",
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "statement_kind": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "fact",
+                              "recommendation"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "source_type_column": {
+                        "anyOf": [
+                          {
+                            "maximum": 7,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      }
+                    },
+                    "required": [
+                      "source_refs"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 22,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "claims"
+              ],
+              "type": "object"
+            },
+            "sheet_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Only for requested Excel with record_set rows. Omit for prose analysis."
+            }
+          },
+          "required": [
+            "draft"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "revise_generated_table",
+        "description": "Filter an already delivered table and append columns without rewriting old cells. First read_attachment to obtain generated_tables. Supply its exact base_ref, selected 1-based data row_numbers, new_columns and corresponding new_values. Supply one new_column_kinds entry per appended column, not per row; if any cell in that column proposes a new action or criterion, explicitly choose supplementary for the column, otherwise use source_bound only for source-supported values. Original cells, row order, source labels and sheet name are preserved. Appended values still require independent verification.",
+        "parameters": {
+          "properties": {
+            "edit": {
+              "additionalProperties": false,
+              "properties": {
+                "base_ref": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "row_numbers": {
+                  "items": {
+                    "maximum": 32,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 32,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "new_columns": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "new_values": {
+                  "description": "One array per selected row_numbers entry, in the same order; each array contains only the new_columns values, never existing cells or row labels. Selecting two rows and appending one column requires [[\"new value for first row\"],[\"new value for second row\"]].",
+                  "items": {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "maxItems": 32,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "new_column_kinds": {
+                  "default": [],
+                  "description": "Exactly one kind per appended column, in new_columns order, not per selected row. Use source_bound only when every new cell in that column is supported by the source. If any cell proposes a new action or completion criterion, explicitly choose supplementary for that column; source wording may be used as a proposed target. All embedded facts and original cells still require verification. Do not take the first row's kind. supplementary marks an explicitly proposed addition; the server prefixes its new cells with 补充建议： and independently verifies all facts and proposals. This cannot change existing columns or their source labels. Omit or use [] to preserve the previous source-bound behavior.",
+                  "items": {
+                    "enum": [
+                      "source_bound",
+                      "supplementary"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "base_ref",
+                "row_numbers",
+                "new_columns",
+                "new_values"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "edit"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "analyze_attachment",
+        "description": "Read and analyze the selected owned attachment using existing Evidence/Analysis/Delivery. For reading, summary, premise checking and comparison without files. No database or knowledge base access.",
+        "parameters": {
+          "properties": {},
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_enterprise_knowledge",
+        "description": "Search the employee's currently authorized enterprise knowledge bases, answer the original question with source citations, or report no supported answer. Does not require an upload.",
+        "parameters": {
+          "properties": {},
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "existing_runtime",
+        "description": "Delegate the original request to the existing governed RAG, complex analysis or Office runtime without changing scope or text.",
+        "parameters": {
+          "properties": {},
+          "type": "object"
+        }
+      }
+    }
+  ],
+  "calls": [
+    {
+      "name": "read_attachment",
+      "arguments_sha256": "2501543232d905488f67276b123c5b53cf57f7bee9f9916843008cccef1867bc",
+      "finish_reason": "tool_calls",
+      "max_tokens": 32768,
+      "tool_choice": null,
+      "thinking": {
+        "type": "disabled"
+      },
+      "json_valid": true
+    },
+    {
+      "name": "submit_attachment_analysis",
+      "arguments_sha256": "720f895dd4d39ef0fc02e919c70a3ce99d54dd4cfcc1297f97fcf817d53e389e",
+      "finish_reason": "tool_calls",
+      "max_tokens": 32768,
+      "tool_choice": "required",
+      "thinking": {
+        "type": "disabled"
+      },
+      "json_valid": false,
+      "error": "Expecting property name enclosed in double quotes",
+      "position": 321,
+      "line": 1,
+      "column": 322
+    },
+    {
+      "name": "submit_attachment_analysis",
+      "arguments_sha256": "530590f1d64674972e78fa2710cdefcdde14845eff640ed1859b3266aae9c768",
+      "finish_reason": "tool_calls",
+      "max_tokens": 32768,
+      "tool_choice": "required",
+      "thinking": {
+        "type": "disabled"
+      },
+      "json_valid": true
+    }
+  ]
+}

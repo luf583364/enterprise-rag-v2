@@ -1,0 +1,8 @@
+[
+  {
+    "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "before_sha256": "bf76847aa7c2d30520de66f161b823ac9b58f0f0c61612e1a824eac5f473fa0a",
+    "source_sha256": "54b23ab2030941043d10953bc712a167f46926bebbb551ac60a83529534ae58a",
+    "isolated_sha256": "54b23ab2030941043d10953bc712a167f46926bebbb551ac60a83529534ae58a"
+  }
+]

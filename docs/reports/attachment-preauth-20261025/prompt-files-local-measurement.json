@@ -1,0 +1,22 @@
+[
+  {
+    "attachment_ref": "att_71d8eb6d38a74cf5a77eb50b1d038e48",
+    "chunks": 61,
+    "all_texts_unchanged": true,
+    "before_file_table_chars": 11928,
+    "after_file_table_chars": 8010,
+    "before_file_table_tokens_estimate": 4505,
+    "after_file_table_tokens_estimate": 3376,
+    "full_new_prompt_tokens_estimate": 4203
+  },
+  {
+    "attachment_ref": "att_68c8609979c544248257382f01ca8b50",
+    "chunks": 41,
+    "all_texts_unchanged": true,
+    "before_file_table_chars": 5358,
+    "after_file_table_chars": 2800,
+    "before_file_table_tokens_estimate": 1737,
+    "after_file_table_tokens_estimate": 1018,
+    "full_new_prompt_tokens_estimate": 1845
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "apps/api/app/domain/model_access/contracts.py": "1546835f15afabb604e353eeaa1d097815254948cf0bd7a1b3cdb818be519132",
+  "apps/api/app/application/model_access_service.py": "60f38cc8919534f4eae98c108c61d305c78b2097b1125c0a005dc286d1869792",
+  "apps/api/app/infrastructure/llm/model_access_probe.py": "549275363f93f1bda48967fd3d25b0d43557150f45f6b9048a79f31e85c96260",
+  "apps/api/app/tests/test_model_access_api.py": "4bb1478babd9f732953a25aad450ea58ce712c787d1cebf8d42e788fffcfec4e",
+  "apps/api/app/tests/test_model_access_probe.py": "c889ed01b3ccb94e6396f4396696256612c077416a87916e8f7c3630e6201a14",
+  "apps/api/app/tests/test_model_access_contract.py": "4ea4508723c0c9fb24f772a042df05373274b524d46aa934907cfb335de4dad7"
+}

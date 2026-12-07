@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="3" time="6.357" timestamp="2026-10-26T00:20:07.870943+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_prompt_file_table_preserves_same_named_sources_and_every_text" time="4.120"><failure message="KeyError: 'files'">def test_prompt_file_table_preserves_same_named_sources_and_every_text() -&gt; None:
+        analysis_input = multi_attachment_input()
+        items = tuple(
+            item.model_copy(update={"candidate": item.candidate.model_copy(update={
+                "content": item.candidate.content.model_copy(update={"file_name": "same.xlsx"}),
+            })})
+            for item in analysis_input.evidence.items
+        )
+        data = json.loads(_map_prompt("Compare", items).split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
+&gt;       files = {file["file_id"]: file for file in data["files"]}
+                                                   ^^^^^^^^^^^^^
+E       KeyError: 'files'
+
+apps\api\app\tests\test_attachment_semantic_analysis_strategy.py:70: KeyError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_sixty_one_rows_repeat_file_metadata_once_without_dropping_text" time="0.016"><failure message="KeyError: 'files'">def test_sixty_one_rows_repeat_file_metadata_once_without_dropping_text() -&gt; None:
+        base = attachment_input().evidence.items[0]
+        items = tuple(base.model_copy(update={"evidence_id": f"evidence-{i:024x}"}) for i in range(61))
+        prompt = _map_prompt("Analyze all rows", items)
+        data = json.loads(prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
+&gt;       assert len(data["files"]) == 1
+                   ^^^^^^^^^^^^^
+E       KeyError: 'files'
+
+apps\api\app\tests\test_attachment_semantic_analysis_strategy.py:83: KeyError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_structural_chunk_order_uses_numeric_source_ordinal_not_id_lexicography" time="0.011"><failure message="AssertionError: assert ['evidence-00...000000000002'] == ['evidence-00...00000000000a']&#10;  &#10;  At index 0 diff: 'evidence-00000000000000000000000a' != 'evidence-000000000000000000000001'&#10;  Use -v to get more diff">def test_structural_chunk_order_uses_numeric_source_ordinal_not_id_lexicography() -&gt; None:
+        analysis_input = attachment_input()
+        base = analysis_input.evidence.items[0]
+        content = base.candidate.content
+        items = tuple(base.model_copy(update={
+            "evidence_id": f"evidence-{ordinal:024x}",
+            "candidate": base.candidate.model_copy(update={"content": content.model_copy(update={
+                "chunk_id": f"{content.attachment_ref}:chunk:{ordinal}:{ordinal:016x}",
+                "chunker_version": "attachment-structural-chunker.v1",
+            })}),
+        }) for ordinal in (10, 2, 1))
+        ordered = _validated_attachment_input(analysis_input.model_copy(update={
+            "evidence": analysis_input.evidence.model_copy(update={"items": items}),
+        }))
+&gt;       assert [item.evidence_id for item in ordered] == [f"evidence-{i:024x}" for i in (1, 2, 10)]
+E       AssertionError: assert ['evidence-00...000000000002'] == ['evidence-00...00000000000a']
+E         
+E         At index 0 diff: 'evidence-00000000000000000000000a' != 'evidence-000000000000000000000001'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_semantic_analysis_strategy.py:104: AssertionError</failure></testcase></testsuite></testsuites>

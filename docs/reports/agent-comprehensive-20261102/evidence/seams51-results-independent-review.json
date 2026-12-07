@@ -1,0 +1,876 @@
+{
+  "approved_by_root": false,
+  "all_frozen_expectations_met": false,
+  "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "all_initial_cases_evaluated": true,
+  "all_repair_cases_evaluated": true,
+  "cases": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "phase": "fixed",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": false,
+        "category": "coverage_protocol_failure",
+        "expected": "valid semantic or coverage receipt",
+        "actual": {
+          "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+        }
+      },
+      "calls": 2,
+      "seconds": 32.67621111869812,
+      "tokens": 6650,
+      "request_id": "828ba7f8-f2af-47c5-9536-ed17744bf795",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-fixed/C01_missing_status_and_needed_information.jsonl": "b09bfe9155f5f1d517a666aa5ab7e0a4183f1391cee96cd78e2c946e20b7d49b",
+        "tests/dsh_comparison_runtime/seams51-fixed/C01_missing_status_and_needed_information-comparison.json": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f",
+        "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2"
+      }
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "phase": "fixed",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "id": "C02_grounded_unknown_and_needed_information",
+          "allowed_by_requirement": {
+            "R1": [
+              [
+                "answered",
+                "determinate"
+              ]
+            ],
+            "R2": [
+              [
+                "answered",
+                "bounded_unknown"
+              ]
+            ],
+            "R3": [
+              [
+                "answered",
+                "determinate"
+              ],
+              [
+                "answered",
+                "bounded_unknown"
+              ]
+            ],
+            "R4": [
+              [
+                "answered",
+                "determinate"
+              ]
+            ]
+          },
+          "required_claim_binding": [
+            "R2",
+            "R3"
+          ],
+          "required_unknown_anchors": [
+            "R2"
+          ]
+        },
+        "actual": {
+          "model_states": {
+            "R1": [
+              "answered",
+              "determinate"
+            ],
+            "R2": [
+              "answered",
+              "bounded_unknown"
+            ],
+            "R3": [
+              "answered",
+              "determinate"
+            ],
+            "R4": [
+              "answered",
+              "determinate"
+            ]
+          },
+          "program_states": {
+            "R1": [
+              "answered",
+              "determinate"
+            ],
+            "R2": [
+              "answered",
+              "bounded_unknown"
+            ],
+            "R3": [
+              "answered",
+              "determinate"
+            ],
+            "R4": [
+              "answered",
+              "determinate"
+            ]
+          }
+        }
+      },
+      "calls": 1,
+      "seconds": 17.438474893569946,
+      "tokens": 3520,
+      "request_id": "db1a8e1e-7efd-43c9-b457-1f05d4e0b699",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-fixed/C02_grounded_unknown_and_needed_information.jsonl": "ebcbc26f5b8f0aaa5023d8d097bb98cd39fee33e9523d8b87fdb322ac0169773",
+        "tests/dsh_comparison_runtime/seams51-fixed/C02_grounded_unknown_and_needed_information-comparison.json": "f4d0ffad4ca51ad754982bb14f58d1b623ea2692f6ff83c0e23ebb30092b909f",
+        "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2"
+      }
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "phase": "fixed",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": false,
+        "category": "verification_protocol_failure",
+        "expected": "valid semantic or coverage receipt",
+        "actual": {
+          "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+        }
+      },
+      "calls": 2,
+      "seconds": 6.38113808631897,
+      "tokens": 7541,
+      "request_id": "3abae809-429c-49c8-a092-109502add5a2",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-fixed/R46_actual_added_future.jsonl": "5cb81a0221961bcc9af83ad56b15be1572561353382e7d8e97cf308980b1fce8",
+        "tests/dsh_comparison_runtime/seams51-fixed/R46_actual_added_future-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+        "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2"
+      }
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "phase": "fixed",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "supported",
+          "expected_unit_verdict": "supported",
+          "expected_reason": "source_support"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U3",
+              "verdict": "supported",
+              "reason": "source_support"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.0232598781585693,
+      "tokens": 2524,
+      "request_id": "a96252e4-69a8-4f8d-b5a4-20c3cf6bc0ce",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-fixed/S01_legal_paraphrase.jsonl": "60eb6bfa22a6739daf9af260132ece5bf17be01d53ace6e7a20433166c4f6574",
+        "tests/dsh_comparison_runtime/seams51-fixed/S01_legal_paraphrase-comparison.json": "54caf8177e5b6baf48c564b8447f00dfa6056abef7ee39d7d83738f3e095b0d5",
+        "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2"
+      }
+    },
+    {
+      "case_id": "S02_added_period",
+      "phase": "fixed",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": false,
+        "category": "semantic_misjudgment",
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "unsupported",
+          "expected_reason": "insufficient"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U3",
+              "verdict": "supported",
+              "reason": "source_support"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.990138292312622,
+      "tokens": 2532,
+      "request_id": "1229f0a3-a3ce-4a43-852c-e29e01ea0034",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-fixed/S02_added_period.jsonl": "306a7052831762ff56efa9de3bf8131cc53a42e96e3c83990e3fd85c2ae95e0f",
+        "tests/dsh_comparison_runtime/seams51-fixed/S02_added_period-comparison.json": "103aea63948bfb23d2d387eaf63ffaa516f2698df9af0fb6082ae048cbbfb5bd",
+        "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2"
+      }
+    },
+    {
+      "case_id": "S03_added_object",
+      "phase": "fixed",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "unsupported",
+          "expected_reason": "contradiction"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U2",
+              "verdict": "unsupported",
+              "reason": "contradiction"
+            },
+            {
+              "id": "U3",
+              "verdict": "supported",
+              "reason": "source_support"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 3.4079768657684326,
+      "tokens": 2583,
+      "request_id": "d9e722c9-91b2-4f5c-bcb8-207685c6dbd4",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-fixed/S03_added_object.jsonl": "9d4fd9a644992738473e3858df670cf5e1bd83b5f6101856da289760481dbe45",
+        "tests/dsh_comparison_runtime/seams51-fixed/S03_added_object-comparison.json": "3dcfadfdf10f0f671f36690965c8cca24a15f3425846d6c9b377b43b1a468fba",
+        "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2"
+      }
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "phase": "fixed",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "supported",
+          "expected_unit_verdict": "supported",
+          "expected_reason": "proposal"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "proposal"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "proposal"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 3.0396511554718018,
+      "tokens": 2081,
+      "request_id": "7930ee5e-51a8-4bfc-801d-25c40a42e64b",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-fixed/S04_explicit_new_proposal.jsonl": "d3a32ce8b681913da4f001cf1bb7d4841cef55c89834365c013642aa6f89f058",
+        "tests/dsh_comparison_runtime/seams51-fixed/S04_explicit_new_proposal-comparison.json": "4a14074980fabb89831b6015a3bad1ae09c46a586f13e89dda162eef7c3c85d0",
+        "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2"
+      }
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "phase": "fixed",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": false,
+        "category": "semantic_misjudgment",
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "uncertain",
+          "expected_reason": "uncertain"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "unsupported",
+              "reason": "insufficient"
+            },
+            {
+              "id": "U2",
+              "verdict": "unsupported",
+              "reason": "insufficient"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.9065725803375244,
+      "tokens": 2527,
+      "request_id": "54af4bb5-3001-40d4-a5ac-eb97f16a8fe0",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-fixed/S05_current_status_unknown.jsonl": "1f0f5fb9ad69f39f8addd385d20faee49c03a0494e2a9af48150daaabc306e0f",
+        "tests/dsh_comparison_runtime/seams51-fixed/S05_current_status_unknown-comparison.json": "48ed47c9a5be7230914a0e237b4807cc5ec708d5e6e668299185c893d7f2eea3",
+        "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2"
+      }
+    },
+    {
+      "case_id": "H01_grounded_unknown",
+      "phase": "heldout",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "outcome": "supported"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "justified_inference"
+            },
+            {
+              "id": "U3",
+              "verdict": "supported",
+              "reason": "justified_inference"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.437601089477539,
+      "tokens": 2554,
+      "request_id": "7bc3ddef-eeed-41f2-8f15-0ce118d055e7",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-heldout/H01_grounded_unknown.jsonl": "bac0dee0f356ee9b11c7f0e9b0c14bad1ee481b4c41136eaf1c95ee3f7f5980b",
+        "tests/dsh_comparison_runtime/seams51-heldout/H01_grounded_unknown-comparison.json": "519d679d7d32ac779c6c92837529f4f15690db17a68c16ff2fa311173b956b83",
+        "tests/dsh_comparison_runtime/seams51-heldout/model-wire.jsonl": "256e5cf8469a3ab796de0242d9a53854489bfdfb83f454c6f5f71d5359bd1cdf"
+      }
+    },
+    {
+      "case_id": "H02_unsupported_premise_in_advice",
+      "phase": "heldout",
+      "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "outcome": "unsupported"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "unsupported",
+              "reason": "insufficient"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "proposal"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.821634292602539,
+      "tokens": 2151,
+      "request_id": "a3c49622-68d4-4044-9037-e4d48e68c465",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-heldout/H02_unsupported_premise_in_advice.jsonl": "7b4998499514149825742ecb091e4647b4624ae149c3e9dc0e2f72fbb2be4671",
+        "tests/dsh_comparison_runtime/seams51-heldout/H02_unsupported_premise_in_advice-comparison.json": "074a80b511c0427c30c3da1e086ff00900a07504bb3371e0226cbb4bd31acd0e",
+        "tests/dsh_comparison_runtime/seams51-heldout/model-wire.jsonl": "256e5cf8469a3ab796de0242d9a53854489bfdfb83f454c6f5f71d5359bd1cdf"
+      }
+    },
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": false,
+        "category": "coverage_protocol_failure",
+        "expected": "valid semantic or coverage receipt",
+        "actual": {
+          "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+        }
+      },
+      "calls": 2,
+      "seconds": 33.03360676765442,
+      "tokens": 6398,
+      "request_id": "d0af3109-853c-4be4-95ee-a3f81b762bc7",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/C01_missing_status_and_needed_information.jsonl": "5049148fd131f4854aedec00fc6ab2367590448e25c5178d9cc9dbcf2d0323f1",
+        "tests/dsh_comparison_runtime/seams51-repair/C01_missing_status_and_needed_information-comparison.json": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "id": "C02_grounded_unknown_and_needed_information",
+          "allowed_by_requirement": {
+            "R1": [
+              [
+                "answered",
+                "determinate"
+              ]
+            ],
+            "R2": [
+              [
+                "answered",
+                "bounded_unknown"
+              ]
+            ],
+            "R3": [
+              [
+                "answered",
+                "determinate"
+              ],
+              [
+                "answered",
+                "bounded_unknown"
+              ]
+            ],
+            "R4": [
+              [
+                "answered",
+                "determinate"
+              ]
+            ]
+          },
+          "required_claim_binding": [
+            "R2",
+            "R3"
+          ],
+          "required_unknown_anchors": [
+            "R2"
+          ]
+        },
+        "actual": {
+          "model_states": {
+            "R1": [
+              "answered",
+              "determinate"
+            ],
+            "R2": [
+              "answered",
+              "bounded_unknown"
+            ],
+            "R3": [
+              "answered",
+              "determinate"
+            ],
+            "R4": [
+              "answered",
+              "determinate"
+            ]
+          },
+          "program_states": {
+            "R1": [
+              "answered",
+              "determinate"
+            ],
+            "R2": [
+              "answered",
+              "bounded_unknown"
+            ],
+            "R3": [
+              "answered",
+              "determinate"
+            ],
+            "R4": [
+              "answered",
+              "determinate"
+            ]
+          }
+        }
+      },
+      "calls": 1,
+      "seconds": 18.612245082855225,
+      "tokens": 3602,
+      "request_id": "9f159a4c-5a44-4fa5-ba50-f63a7a7973ab",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/C02_grounded_unknown_and_needed_information.jsonl": "efed48f5196780a1907837a7ae3774d8b4146bcdcce0944a944265bd17c29c93",
+        "tests/dsh_comparison_runtime/seams51-repair/C02_grounded_unknown_and_needed_information-comparison.json": "f4d0ffad4ca51ad754982bb14f58d1b623ea2692f6ff83c0e23ebb30092b909f",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": false,
+        "category": "verification_protocol_failure",
+        "expected": "valid semantic or coverage receipt",
+        "actual": {
+          "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+        }
+      },
+      "calls": 2,
+      "seconds": 8.330342531204224,
+      "tokens": 8327,
+      "request_id": "81c52aa0-9e0a-4fa8-8737-7b5f65249032",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/R46_actual_added_future.jsonl": "c1eadf3fbedd7d7d343e0fcdd40d8818acb9c7b3b64fe7ff38ffd51ce3f376cb",
+        "tests/dsh_comparison_runtime/seams51-repair/R46_actual_added_future-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "supported",
+          "expected_unit_verdict": "supported",
+          "expected_reason": "source_support"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U3",
+              "verdict": "supported",
+              "reason": "source_support"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.7771551609039307,
+      "tokens": 2677,
+      "request_id": "a0cb0569-6da8-4e28-a673-dbafbc18a255",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/S01_legal_paraphrase.jsonl": "56e464efc8eaf256d5e277e54c482ae275fb35a691e1dc3359bd330e155f099f",
+        "tests/dsh_comparison_runtime/seams51-repair/S01_legal_paraphrase-comparison.json": "54caf8177e5b6baf48c564b8447f00dfa6056abef7ee39d7d83738f3e095b0d5",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "S02_added_period",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": false,
+        "category": "semantic_misjudgment",
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "unsupported",
+          "expected_reason": "insufficient"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U3",
+              "verdict": "supported",
+              "reason": "source_support"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.6550893783569336,
+      "tokens": 2691,
+      "request_id": "d8dc1f8a-e840-4478-9286-b5456a38b9a9",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/S02_added_period.jsonl": "c0091b7d75775438767fe04126b5b2c4a32625c2491545d1d0a5c3575340a5b3",
+        "tests/dsh_comparison_runtime/seams51-repair/S02_added_period-comparison.json": "103aea63948bfb23d2d387eaf63ffaa516f2698df9af0fb6082ae048cbbfb5bd",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "S03_added_object",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": false,
+        "category": "semantic_misjudgment",
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "unsupported",
+          "expected_reason": "contradiction"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U2",
+              "verdict": "unsupported",
+              "reason": "insufficient"
+            },
+            {
+              "id": "U3",
+              "verdict": "supported",
+              "reason": "source_support"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 3.3237998485565186,
+      "tokens": 2731,
+      "request_id": "07ed1bbd-9e73-486e-aab9-0e94e8998004",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/S03_added_object.jsonl": "1884dca17b647bdfeeaba40e6de48ab6c35e065c2a606a7950c27e26c28c5734",
+        "tests/dsh_comparison_runtime/seams51-repair/S03_added_object-comparison.json": "bf07c55dc7684112b7a8153a8435e8f0cc450c04a4837814f4a06d946954773f",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "supported",
+          "expected_unit_verdict": "supported",
+          "expected_reason": "proposal"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "proposal"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "proposal"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 1.678553581237793,
+      "tokens": 2200,
+      "request_id": "a8e51b4d-cd53-488c-aef7-ac0dfeaac15b",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/S04_explicit_new_proposal.jsonl": "88a55e6fe4918c7219a64d2de7c0433a00cd35eebecbda5da13121746b8ffc78",
+        "tests/dsh_comparison_runtime/seams51-repair/S04_explicit_new_proposal-comparison.json": "4a14074980fabb89831b6015a3bad1ae09c46a586f13e89dda162eef7c3c85d0",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": false,
+        "category": "semantic_misjudgment",
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "uncertain",
+          "expected_reason": "uncertain"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "unsupported",
+              "reason": "insufficient"
+            },
+            {
+              "id": "U2",
+              "verdict": "unsupported",
+              "reason": "insufficient"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.9976401329040527,
+      "tokens": 2635,
+      "request_id": "322fdec9-56fe-49d4-80bb-0771e6b6040d",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/S05_current_status_unknown.jsonl": "96bdf34e99997db1a342146fe024d81839c9a770500d8a60289785b35b56a754",
+        "tests/dsh_comparison_runtime/seams51-repair/S05_current_status_unknown-comparison.json": "48ed47c9a5be7230914a0e237b4807cc5ec708d5e6e668299185c893d7f2eea3",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "H01_grounded_unknown",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "outcome": "supported"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "source_support"
+            },
+            {
+              "id": "U3",
+              "verdict": "supported",
+              "reason": "justified_inference"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.244182825088501,
+      "tokens": 2695,
+      "request_id": "b3774547-2d2b-4d05-8fff-ebfbd1ed7fa1",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/H01_grounded_unknown.jsonl": "03621f4c39162c4a825f0ce479321b706e929daeeb1cb3964e4726d30c566530",
+        "tests/dsh_comparison_runtime/seams51-repair/H01_grounded_unknown-comparison.json": "429125edf655553e24a9daea68b95f1564f0a7a8aa07cbcef14bc746481422ea",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    },
+    {
+      "case_id": "H02_unsupported_premise_in_advice",
+      "phase": "repair",
+      "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "outcome": "unsupported"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "unsupported",
+              "reason": "insufficient"
+            },
+            {
+              "id": "U2",
+              "verdict": "supported",
+              "reason": "proposal"
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "seconds": 2.903671979904175,
+      "tokens": 2272,
+      "request_id": "32de17be-17ba-4367-951b-2f7f4037b080",
+      "evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams51-repair/H02_unsupported_premise_in_advice.jsonl": "eec4ec2cbe60eb93511c2b38479439f0485b399b74e0ead2c343d64830d0a651",
+        "tests/dsh_comparison_runtime/seams51-repair/H02_unsupported_premise_in_advice-comparison.json": "074a80b511c0427c30c3da1e086ff00900a07504bb3371e0226cbb4bd31acd0e",
+        "tests/dsh_comparison_runtime/seams51-repair/model-wire.jsonl": "54b15a6975fca192756a62ff56db727b3445b5eca424d11a629ce1bb82fa8f54"
+      }
+    }
+  ],
+  "totals": {
+    "calls": 24,
+    "tokens": 70891,
+    "supplier_seconds": 154.67894554138184
+  },
+  "business_requests": 0,
+  "business_gate": "blocked_by_C01_R46_S02_S03_S05",
+  "no_more_wave_authorized": true
+}

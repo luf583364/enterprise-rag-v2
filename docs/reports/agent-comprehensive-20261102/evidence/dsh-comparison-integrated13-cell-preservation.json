@@ -1,0 +1,44 @@
+{
+  "selected_data_rows": [
+    2,
+    3,
+    7,
+    8
+  ],
+  "expected_expression_rows": [
+    2,
+    3,
+    7,
+    8
+  ],
+  "all_selected_rows_delivered": true,
+  "filter_complete": true,
+  "old_values_preserved": true,
+  "cell_differences": [],
+  "old_styles_preserved": true,
+  "style_differences": [],
+  "old_column_widths_preserved": true,
+  "row_height_differences": [],
+  "sheet_name_preserved": true,
+  "freeze_panes_preserved": true,
+  "new_column_last": true,
+  "new_column_kinds": [
+    "supplementary"
+  ],
+  "new_values": [
+    "补充建议：能连续用第三视角把一次经历完整讲完，听者能复述出时间、人物与重点，讲述过程中基本不卡壳、不跑题",
+    "补充建议：完成一封写给自己（或过去五年十年、或对象）的信，能清楚写出自己的想法与感受，表达出来的内容与心中所想基本一致",
+    "补充建议：连续四周每周完成一次第三视角复述，记录中的卡壳处与漏讲重点逐次减少",
+    "补充建议：连续三个月每月完成一封复盘式信件，并能指出至少一处“心里怎么想”与“实际怎么表达”的差距及改进写法"
+  ],
+  "source_labels_preserved": true,
+  "delivery_notes": [
+    [
+      "核对范围与限制"
+    ],
+    [
+      "来源类型列沿用原表，说明原有内容的来源；新增列中标注“补充建议”的内容为本次建议，不是原文既定要求。"
+    ]
+  ],
+  "assessment": "Round-three selected-table transformation passes: all four expression rows remain, original four columns/values/styles preserved, and each appended completion standard explicitly supplementary. This does not make rounds one/two complete."
+}

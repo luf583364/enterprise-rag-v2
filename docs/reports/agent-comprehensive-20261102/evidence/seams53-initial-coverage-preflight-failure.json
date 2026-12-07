@@ -1,0 +1,15 @@
+{
+  "observed_at": "2026-11-05T05:37:51.161853+00:00",
+  "operation": "seams53 verify initial-coverage",
+  "stage": "before_phase_receipt_and_client_creation",
+  "error_type": "FileNotFoundError",
+  "cause": "Relative --repair-manifest re-read after os.chdir(WS)",
+  "trace_location": "coverage48_authorized.py proof construction before receipt.open and TestClient",
+  "process_exit_code": 1,
+  "provider_calls": 0,
+  "http_dispatches": 0,
+  "grants_created": 0,
+  "owned_runs_terminal": true,
+  "phase_receipt_exists": false,
+  "run_directory_exists": false
+}

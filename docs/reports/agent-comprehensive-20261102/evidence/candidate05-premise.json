@@ -1,0 +1,806 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "这份表里2025年订单数下降了，请核验这个前提，再分别说明哪些客户贡献了变化，以及客户为什么减少采购。只依据附件，不查询业务数据库、不生成文件。",
+    "session_id": "94c6c563cc9b49e8aadf9fc3147919a8",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "b0e193b0-c8e9-4ae4-8f8a-8b888249560e",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [
+      "att_c624f8f0d8564653981fee5f5acb2318"
+    ],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 26.26258980000057,
+  "first_result_seconds": 25.91359630000079,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "session_id": "94c6c563cc9b49e8aadf9fc3147919a8",
+      "timestamp": "2026-11-02T06:44:35.721034+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+        "agent_run_id": null,
+        "sequence": 1,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+        "agent_run_id": "862cb2d2-463f-4335-9ad5-df79915ce2e0",
+        "sequence": 3,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-4a851b120347aff0",
+            "ordinal": 1,
+            "status": "running"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+        "agent_run_id": "862cb2d2-463f-4335-9ad5-df79915ce2e0",
+        "sequence": 4,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-4a851b120347aff0",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+        "agent_run_id": "862cb2d2-463f-4335-9ad5-df79915ce2e0",
+        "sequence": 5,
+        "plan_revision": 1,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-4a851b120347aff0",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+        "agent_run_id": "862cb2d2-463f-4335-9ad5-df79915ce2e0",
+        "sequence": 7,
+        "plan_revision": 1,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-4a851b120347aff0",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "这份表里2025年订单数下降了，请核验这个前提，再分别说明哪些客户贡献了变化，以及客户为什么减少采购。只依据附件，不查询业务数据库、不生成文件。",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "doc",
+      "reason": "attachment_targeted_primary",
+      "flags": {
+        "attachment_targeted_primary": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "attachment_targeted_primary",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "warning",
+      "code": "attachment_analysis_partial",
+      "message": "附件分析仅完成部分内容，请查看结果中的限制说明。"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 核心发现\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. 附件表格显示2025年订单数相比2024年并未下降，而是合计增加：甲客户从10增至14，乙客户从20增至22，合计从30增"
+    },
+    {
+      "type": "answer_delta",
+      "content": "至36。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. 附件中未提供客户减少采购的原因信息。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 限制说明\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 仅覆盖与问题相关的召回片段，不代表全文审查\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 已移除缺少证据支持或不满足证据约束的候选内容。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+        "agent_run_id": "862cb2d2-463f-4335-9ad5-df79915ce2e0",
+        "sequence": 8,
+        "plan_revision": 1,
+        "phase": "delivery",
+        "status": "limited",
+        "nodes": [
+          {
+            "node_id": "step-4a851b120347aff0",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 1,
+      "payload": {
+        "operation": "begin",
+        "view_schema_version": "answer-view-model.v1",
+        "expected_content_hash": "ee8859117e9be56075660e6646d61e66d421a4edc1143d07bee829c20e0e0448",
+        "delivery_plan_ref": {
+          "artifact_id": "delivery-plan-7e9ea3f2bc9df66493d9145d",
+          "revision": 1,
+          "artifact_hash": "d5586faa8ec6e617ef333f4c8ce8440b0a7752f639437e2a88b551c82e47924e"
+        },
+        "view_revision": null,
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "data_as_of": null,
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b22ba8ce78ad8ff19d4690bc",
+            "evidence_id": "evidence-19e5cd67533885e707de6396",
+            "source_type": "temporary_attachment",
+            "file_id": "att_c624f8f0d8564653981fee5f5acb2318",
+            "file_name": "counts.xlsx",
+            "page": null,
+            "table_id": "att_c624f8f0d8564653981fee5f5acb2318:Sheet",
+            "source_span": "table:att_c624f8f0d8564653981fee5f5acb2318:Sheet:row:2 | sheet:Sheet | rows:2-2 | chars:0-11",
+            "preview_text": "甲 | 10 | 14",
+            "score": 0.016129032258064516
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-fb116a38fb78358ccbe004d9",
+            "evidence_id": "evidence-87ec0755836f203af4c57309",
+            "source_type": "temporary_attachment",
+            "file_id": "att_c624f8f0d8564653981fee5f5acb2318",
+            "file_name": "counts.xlsx",
+            "page": null,
+            "table_id": "att_c624f8f0d8564653981fee5f5acb2318:Sheet",
+            "source_span": "table:att_c624f8f0d8564653981fee5f5acb2318:Sheet:row:1 | sheet:Sheet | rows:1-1 | chars:0-22",
+            "preview_text": "客户 | 2024订单数 | 2025订单数",
+            "score": 0.03278688524590164
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8392641da90c1155279e77bd",
+            "evidence_id": "evidence-943c676a8868715ec64e6188",
+            "source_type": "temporary_attachment",
+            "file_id": "att_c624f8f0d8564653981fee5f5acb2318",
+            "file_name": "counts.xlsx",
+            "page": null,
+            "table_id": "att_c624f8f0d8564653981fee5f5acb2318:Sheet",
+            "source_span": "table:att_c624f8f0d8564653981fee5f5acb2318:Sheet:row:3 | sheet:Sheet | rows:3-3 | chars:0-11",
+            "preview_text": "乙 | 20 | 22",
+            "score": 0.015873015873015872
+          }
+        ],
+        "blocks": [
+          {
+            "block_id": "answer-block-960e17975f42a2585dc0753d",
+            "kind": "key_findings",
+            "order": 0,
+            "total_items": 1
+          },
+          {
+            "block_id": "answer-block-51e17972eede6bba37ef40e4",
+            "kind": "limitations",
+            "order": 1,
+            "total_items": 1
+          },
+          {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "kind": "citations",
+            "order": 2,
+            "total_items": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 2,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-960e17975f42a2585dc0753d",
+          "label": "核心发现",
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "attachment-targeted-claim-74708aed818756ff21cfc96c",
+              "attachment-targeted-claim-d2074e936d0eb5bfa573417c"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-19e5cd67533885e707de6396",
+              "evidence-87ec0755836f203af4c57309",
+              "evidence-943c676a8868715ec64e6188"
+            ]
+          },
+          "citation_ids": [
+            "citation-b22ba8ce78ad8ff19d4690bc",
+            "citation-fb116a38fb78358ccbe004d9",
+            "citation-8392641da90c1155279e77bd"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 3,
+      "payload": {
+        "operation": "block",
+        "block": {
+          "block_id": "answer-block-960e17975f42a2585dc0753d",
+          "label": "核心发现",
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "attachment-targeted-claim-74708aed818756ff21cfc96c",
+              "attachment-targeted-claim-d2074e936d0eb5bfa573417c"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-19e5cd67533885e707de6396",
+              "evidence-87ec0755836f203af4c57309",
+              "evidence-943c676a8868715ec64e6188"
+            ]
+          },
+          "citation_ids": [
+            "citation-b22ba8ce78ad8ff19d4690bc",
+            "citation-fb116a38fb78358ccbe004d9",
+            "citation-8392641da90c1155279e77bd"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-691494622997d268635908dd",
+              "text": "附件表格显示2025年订单数相比2024年并未下降，而是合计增加：甲客户从10增至14，乙客户从20增至22，合计从30增至36。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-targeted-claim-74708aed818756ff21cfc96c",
+              "citation_ids": [
+                "citation-b22ba8ce78ad8ff19d4690bc",
+                "citation-fb116a38fb78358ccbe004d9",
+                "citation-8392641da90c1155279e77bd"
+              ],
+              "evidence_ids": [
+                "evidence-19e5cd67533885e707de6396",
+                "evidence-87ec0755836f203af4c57309",
+                "evidence-943c676a8868715ec64e6188"
+              ]
+            },
+            {
+              "finding_id": "finding-3c36fefa2926769a278648eb",
+              "text": "附件中未提供客户减少采购的原因信息。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-targeted-claim-d2074e936d0eb5bfa573417c",
+              "citation_ids": [
+                "citation-b22ba8ce78ad8ff19d4690bc",
+                "citation-fb116a38fb78358ccbe004d9",
+                "citation-8392641da90c1155279e77bd"
+              ],
+              "evidence_ids": [
+                "evidence-19e5cd67533885e707de6396",
+                "evidence-87ec0755836f203af4c57309",
+                "evidence-943c676a8868715ec64e6188"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 4,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-960e17975f42a2585dc0753d",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 5,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-51e17972eede6bba37ef40e4",
+          "label": "限制说明",
+          "order": 1,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [
+              "analysis-limitation-2813e6186beee5f78da626a7",
+              "analysis-limitation-fc067abe9d94c070200109db"
+            ],
+            "evidence_ids": []
+          },
+          "citation_ids": [],
+          "visibility": "secondary",
+          "kind": "limitations"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 6,
+      "payload": {
+        "operation": "block",
+        "block": {
+          "block_id": "answer-block-51e17972eede6bba37ef40e4",
+          "label": "限制说明",
+          "order": 1,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [
+              "analysis-limitation-2813e6186beee5f78da626a7",
+              "analysis-limitation-fc067abe9d94c070200109db"
+            ],
+            "evidence_ids": []
+          },
+          "citation_ids": [],
+          "visibility": "secondary",
+          "kind": "limitations",
+          "items": [
+            {
+              "limitation_id": "analysis-limitation-2813e6186beee5f78da626a7",
+              "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+              "message": "仅覆盖与问题相关的召回片段，不代表全文审查",
+              "severity": "warning"
+            },
+            {
+              "limitation_id": "analysis-limitation-fc067abe9d94c070200109db",
+              "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+              "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+              "severity": "warning"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 7,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-51e17972eede6bba37ef40e4",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 8,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 2,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-19e5cd67533885e707de6396",
+              "evidence-87ec0755836f203af4c57309",
+              "evidence-943c676a8868715ec64e6188"
+            ]
+          },
+          "citation_ids": [
+            "citation-b22ba8ce78ad8ff19d4690bc",
+            "citation-fb116a38fb78358ccbe004d9",
+            "citation-8392641da90c1155279e77bd"
+          ],
+          "visibility": "details",
+          "kind": "citations"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 9,
+      "payload": {
+        "operation": "block",
+        "block": {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 2,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-19e5cd67533885e707de6396",
+              "evidence-87ec0755836f203af4c57309",
+              "evidence-943c676a8868715ec64e6188"
+            ]
+          },
+          "citation_ids": [
+            "citation-b22ba8ce78ad8ff19d4690bc",
+            "citation-fb116a38fb78358ccbe004d9",
+            "citation-8392641da90c1155279e77bd"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+      "sequence": 10,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "answer_view",
+      "view_model": {
+        "view_model_id": "answer-view-9c1db0b809c59d135f5903e6",
+        "delivery_plan_ref": {
+          "artifact_id": "delivery-plan-7e9ea3f2bc9df66493d9145d",
+          "revision": 1,
+          "artifact_hash": "d5586faa8ec6e617ef333f4c8ce8440b0a7752f639437e2a88b551c82e47924e"
+        },
+        "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+        "trace_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+        "status": "partial",
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "data_as_of": null,
+        "blocks": [
+          {
+            "block_id": "answer-block-960e17975f42a2585dc0753d",
+            "label": "核心发现",
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-targeted-claim-74708aed818756ff21cfc96c",
+                "attachment-targeted-claim-d2074e936d0eb5bfa573417c"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-19e5cd67533885e707de6396",
+                "evidence-87ec0755836f203af4c57309",
+                "evidence-943c676a8868715ec64e6188"
+              ]
+            },
+            "citation_ids": [
+              "citation-b22ba8ce78ad8ff19d4690bc",
+              "citation-fb116a38fb78358ccbe004d9",
+              "citation-8392641da90c1155279e77bd"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-691494622997d268635908dd",
+                "text": "附件表格显示2025年订单数相比2024年并未下降，而是合计增加：甲客户从10增至14，乙客户从20增至22，合计从30增至36。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-targeted-claim-74708aed818756ff21cfc96c",
+                "citation_ids": [
+                  "citation-b22ba8ce78ad8ff19d4690bc",
+                  "citation-fb116a38fb78358ccbe004d9",
+                  "citation-8392641da90c1155279e77bd"
+                ],
+                "evidence_ids": [
+                  "evidence-19e5cd67533885e707de6396",
+                  "evidence-87ec0755836f203af4c57309",
+                  "evidence-943c676a8868715ec64e6188"
+                ]
+              },
+              {
+                "finding_id": "finding-3c36fefa2926769a278648eb",
+                "text": "附件中未提供客户减少采购的原因信息。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-targeted-claim-d2074e936d0eb5bfa573417c",
+                "citation_ids": [
+                  "citation-b22ba8ce78ad8ff19d4690bc",
+                  "citation-fb116a38fb78358ccbe004d9",
+                  "citation-8392641da90c1155279e77bd"
+                ],
+                "evidence_ids": [
+                  "evidence-19e5cd67533885e707de6396",
+                  "evidence-87ec0755836f203af4c57309",
+                  "evidence-943c676a8868715ec64e6188"
+                ]
+              }
+            ]
+          },
+          {
+            "block_id": "answer-block-51e17972eede6bba37ef40e4",
+            "label": "限制说明",
+            "order": 1,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [
+                "analysis-limitation-2813e6186beee5f78da626a7",
+                "analysis-limitation-fc067abe9d94c070200109db"
+              ],
+              "evidence_ids": []
+            },
+            "citation_ids": [],
+            "visibility": "secondary",
+            "kind": "limitations",
+            "items": [
+              {
+                "limitation_id": "analysis-limitation-2813e6186beee5f78da626a7",
+                "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+                "message": "仅覆盖与问题相关的召回片段，不代表全文审查",
+                "severity": "warning"
+              },
+              {
+                "limitation_id": "analysis-limitation-fc067abe9d94c070200109db",
+                "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                "severity": "warning"
+              }
+            ]
+          },
+          {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 2,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-19e5cd67533885e707de6396",
+                "evidence-87ec0755836f203af4c57309",
+                "evidence-943c676a8868715ec64e6188"
+              ]
+            },
+            "citation_ids": [
+              "citation-b22ba8ce78ad8ff19d4690bc",
+              "citation-fb116a38fb78358ccbe004d9",
+              "citation-8392641da90c1155279e77bd"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        ],
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b22ba8ce78ad8ff19d4690bc",
+            "evidence_id": "evidence-19e5cd67533885e707de6396",
+            "source_type": "temporary_attachment",
+            "file_id": "att_c624f8f0d8564653981fee5f5acb2318",
+            "file_name": "counts.xlsx",
+            "page": null,
+            "table_id": "att_c624f8f0d8564653981fee5f5acb2318:Sheet",
+            "source_span": "table:att_c624f8f0d8564653981fee5f5acb2318:Sheet:row:2 | sheet:Sheet | rows:2-2 | chars:0-11",
+            "preview_text": "甲 | 10 | 14",
+            "score": 0.016129032258064516
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-fb116a38fb78358ccbe004d9",
+            "evidence_id": "evidence-87ec0755836f203af4c57309",
+            "source_type": "temporary_attachment",
+            "file_id": "att_c624f8f0d8564653981fee5f5acb2318",
+            "file_name": "counts.xlsx",
+            "page": null,
+            "table_id": "att_c624f8f0d8564653981fee5f5acb2318:Sheet",
+            "source_span": "table:att_c624f8f0d8564653981fee5f5acb2318:Sheet:row:1 | sheet:Sheet | rows:1-1 | chars:0-22",
+            "preview_text": "客户 | 2024订单数 | 2025订单数",
+            "score": 0.03278688524590164
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8392641da90c1155279e77bd",
+            "evidence_id": "evidence-943c676a8868715ec64e6188",
+            "source_type": "temporary_attachment",
+            "file_id": "att_c624f8f0d8564653981fee5f5acb2318",
+            "file_name": "counts.xlsx",
+            "page": null,
+            "table_id": "att_c624f8f0d8564653981fee5f5acb2318:Sheet",
+            "source_span": "table:att_c624f8f0d8564653981fee5f5acb2318:Sheet:row:3 | sheet:Sheet | rows:3-3 | chars:0-11",
+            "preview_text": "乙 | 20 | 22",
+            "score": 0.015873015873015872
+          }
+        ],
+        "artifacts": [],
+        "capabilities": [
+          {
+            "capability_id": "answer_view_v1",
+            "enabled": true,
+            "disabled_reason": null
+          }
+        ],
+        "reason_codes": [
+          "ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE",
+          "DELIVERY_PLAN_DEGRADED",
+          "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+        ],
+        "created_at": "2026-11-02T06:44:40.884503Z",
+        "schema_version": "answer-view-model.v1",
+        "content_hash": "ee8859117e9be56075660e6646d61e66d421a4edc1143d07bee829c20e0e0448"
+      }
+    },
+    {
+      "type": "done",
+      "request_id": "a99e74e9-b7dc-4e7c-836f-0b5fe4b4b2f8",
+      "latency_ms": 21765
+    }
+  ]
+}

@@ -1,0 +1,266 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "files": [
+    {
+      "path": "apps/api/app/api/chat.py",
+      "sha256": "879acf697c1474fd6dcfd4d8a12fcc4d819bf97e7c8d3457f869265b4f3822b2",
+      "size": 51578,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/api/bounded_agent.py",
+      "sha256": "2275fc541bc27713f3e7ba9425a75a0cae9e8f5a64d2f8c76238233302ce3e5e",
+      "size": 18668,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/api/chat_attachments.py",
+      "sha256": "33820f9ac36ecaae8c4c730cfdfe8f4a18d801f08b6e4063f9dc6498d61bdc85",
+      "size": 17852,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/api/chat_attachment_originals.py",
+      "sha256": "f8f1a362aa8fac6507ee300acd166007c1eae60502cf974572dd1910d205cb94",
+      "size": 7260,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/api/chat_attachment_assets.py",
+      "sha256": "cb90b7d9919830aafa2578fc9de9da6937f3be5e74fe8787366e1b20686e8bb5",
+      "size": 5044,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/api/managed_skills.py",
+      "sha256": "eaed6c43e11221e458861656a254800c6cb854bb9da1b60d306faa6c5073bb87",
+      "size": 16456,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/api/reports.py",
+      "sha256": "1dabd8476a27bc822c58618e8603af585b0966ab6a2f34f15733306e63bcf6c3",
+      "size": 78776,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "sha256": "b2c639c6a573097bc5b72ad061280e0f80ab7e5703eb8161728a8b82aef90d92",
+      "size": 171540,
+      "baseline_match": false,
+      "baseline_sha256": "69a32717ae3cda13e2e0f8e487ed89b036e26b3bed22d36f54ed5c21b30add66",
+      "lf_normalized_sha256": "73dfdff48343f5ed3e3a7ffa585a1f613746dded2725ebfa087023e6b5cf50d9",
+      "crlf_normalized_sha256": "b2c639c6a573097bc5b72ad061280e0f80ab7e5703eb8161728a8b82aef90d92",
+      "conclusion": "Not solely newline normalization; writer and exact edit unknown; no restoration attempted",
+      "last_identity_check_at_utc": "2026-11-12T15:49:09.642350+00:00",
+      "unchanged_since_last_read": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/bounded_agent_online.py",
+      "sha256": "538d317843925563644564fbabb4d06cdc8385a8c47644fac10d0c8de5f8547e",
+      "size": 15626,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/conversation/chat_service.py",
+      "sha256": "518f90f2c3695f9eabef9a71cbda345b8e53acf5b7cdacebc41e41e2712b7f12",
+      "size": 293822,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/conversation/office_skill_chat.py",
+      "sha256": "2cf021d45d11de6275e9ff6ffa249b77fd2f1d2b0adbd57bc83ec928937ec1cf",
+      "size": 26501,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/skills/managed_skill_run_service.py",
+      "sha256": "b21383901ae0ee15f7724371c9c6a7c43d05d12292cc501ac3c78833f0153383",
+      "size": 20995,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/office_skill_runtime.py",
+      "sha256": "1123c3825939a45dce5d7012caa1a00555092fce68b60b061bd4887dff11d8f9",
+      "size": 43870,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/office_skill_primary.py",
+      "sha256": "b1e880326b231057a30414bc881e281424ac0bb20193928cac7f7a9a12bde5d2",
+      "size": 8553,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/delivery/bounded_agent_delivery.py",
+      "sha256": "b3f64fd3bc2ea16c6968f3fd14daa5fb6d5971c5dd8e234381ff0f524429490e",
+      "size": 9433,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/storage/office_artifacts.py",
+      "sha256": "53600be7da5816c844d5723a4a09933bc92a7a404d3c464c96052e7139b819f4",
+      "size": 10932,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/reporting/goal_report_artifact_service.py",
+      "sha256": "453c206b85c4039c83023f894e15f3b3ccc8d431632dd01efe3773dbfeaffa1b",
+      "size": 7930,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/storage/bounded_agent_runs.py",
+      "sha256": "e56a14d6d0a9670c93436732b40a969d8d4e5f0d9b515cd06a805a6ce3e40f64",
+      "size": 10486,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "sha256": "c63bb38230d58cb4f0fc2c5680008d0a5d09f95a2218c3a76de0135f73322f60",
+      "size": 16744,
+      "baseline_match": false,
+      "baseline_sha256": "74bd11466780eaaa12d96dc142d090e7ffffade0d2c7043ba5b8c5ac678c5674",
+      "lf_normalized_sha256": "1320cfe34502b207da2ba2e4f62bd85e778f66eb0f5692f203c3d98a9c1f815b",
+      "crlf_normalized_sha256": "c63bb38230d58cb4f0fc2c5680008d0a5d09f95a2218c3a76de0135f73322f60",
+      "conclusion": "Not solely newline normalization; writer and exact edit unknown; no restoration attempted",
+      "last_identity_check_at_utc": "2026-11-12T15:49:09.642350+00:00",
+      "unchanged_since_last_read": true
+    },
+    {
+      "path": "apps/api/app/application/conversation/chat_attachment_service.py",
+      "sha256": "95dd035d7441fef5aa356b51884405bbb840b025d0f50aa83219732372328f6c",
+      "size": 19012,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/conversation/chat_attachment_job_service.py",
+      "sha256": "a03cf864d9d8a0dfc68a1fe4ab8246065ca16933a3d31760a90fb93ad535a8a3",
+      "size": 11921,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/attachment_primary_dispatcher.py",
+      "sha256": "88655b1619bbf4174e4464273d485a0103b792845ae0ef405d8ecc1470223650",
+      "size": 4681,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/attachment_full_text_primary_runtime.py",
+      "sha256": "a08cacc6a4407b7b38d0a69d7c263f87572fa8ba3bfd2da7853a4137c1bb4677",
+      "size": 25078,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/attachment_draft_strategy.py",
+      "sha256": "9390fd8b316a056cadf860956113f74d849f775ed78348f12089e6620ec5d0c6",
+      "size": 7734,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/attachment_full_text_analysis.py",
+      "sha256": "b6056b14fb77f2e340162b74a91bd8dab64785387a206254ae89c41997d8b514",
+      "size": 12238,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/delivery/office_skill_delivery.py",
+      "sha256": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+      "size": 7513,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/claim_verifier_v2.py",
+      "sha256": "086492d32a01fe18da33f14cb3a09856c53ab3ba2906c6c6076ef532bd23dd0e",
+      "size": 48038,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/execution/agent_tools.py",
+      "sha256": "3c3332bcea97cabffe44fff6e338ec8319da3c29c3cf381df0e475cfef6963be",
+      "size": 47450,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/knowledge_agent_exchange.py",
+      "sha256": "4887489f441d109c84bb54e5d15b3d1c46d1180bd0ff91971a201356339a9c4c",
+      "size": 7387,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/goal_document_analysis.py",
+      "sha256": "29114fb298645cf8794644a0729e7b6de5c3ddb54cc87e95f284177d80f128eb",
+      "size": 30061,
+      "baseline_match": true
+    },
+    {
+      "path": "apps/api/app/application/delivery/goal_delivery_projection.py",
+      "sha256": "8c1283953008a78334eb517a7f33dc4e5e8d09b56f8ae0646a5d9516a987920f",
+      "size": 38596,
+      "baseline_match": true
+    }
+  ],
+  "supplemental_reads": [
+    {
+      "path": "apps/api/app/application/analysis/attachment_verification_alignment.py",
+      "last_read_at_utc": "2026-11-12T15:49:09.642350+00:00",
+      "sha256": "5e3bd15b0d43fe568534efc3d5f6c2f8fc958ee7e2bddb0f2d921f405b96622a",
+      "size": 46910,
+      "baseline_sha256": "f258222c308dbcdef746bafb748cb0a81772bbb3ca00e33297381b73e337f86b",
+      "baseline_match": false,
+      "read_scope": "review_units 33-113; AlignmentPayload and validate_alignment 246-542; direct caller references",
+      "status": "source_only_core_preconditions_rechecked",
+      "runtime_verified": false,
+      "counts_as_new_inventory_coverage": false
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "last_read_at_utc": "2026-11-12T15:49:09.642350+00:00",
+      "sha256": "09ec818acc26e9c919964f07e1b7fbbd1cd1db9c13bb538ef982b7a6435615cb",
+      "size": 24253,
+      "baseline_sha256": "c76ac4fcb9b3c822c07ae7a1117c7c9dd7080c7d43ca0df538fd112aa24ac4fc",
+      "baseline_match": false,
+      "read_scope": "1-45, 191-407; candidate scope, normalization and final budgets",
+      "status": "source_only_core_preconditions_rechecked",
+      "runtime_verified": false,
+      "counts_as_new_inventory_coverage": false
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+      "last_read_at_utc": "2026-11-12T15:49:09.642350+00:00",
+      "sha256": "7f3abcb5e1671061d47c18513555a3f367cff69c6d09d351fae26259b26ea872",
+      "size": 9021,
+      "baseline_sha256": "05047bb29d5d4a8544b6129e318a19ea55f3ad9a170a01e34150f70ab835fe21",
+      "baseline_match": false,
+      "read_scope": "entire file, 1-206",
+      "status": "source_only_core_preconditions_rechecked",
+      "runtime_verified": false,
+      "counts_as_new_inventory_coverage": false
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_template.py",
+      "last_read_at_utc": "2026-11-12T15:49:09.642350+00:00",
+      "sha256": "15baf3af5918116954fb87985592b25ddd160443401ed1f25534da2088fc4f17",
+      "size": 8568,
+      "baseline_sha256": "f09938b0d59c705a7d7354c3159ba3e2ee29510b5e9570c7d0e7ef5f5a2143d0",
+      "baseline_match": false,
+      "read_scope": "entire file, 1-126",
+      "status": "source_only_core_preconditions_rechecked",
+      "runtime_verified": false,
+      "counts_as_new_inventory_coverage": false
+    },
+    {
+      "path": "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py",
+      "last_read_at_utc": "2026-11-12T15:49:09.642350+00:00",
+      "sha256": "9d909569442fdd2b398fb93b2fbde68268624b2b5d792f2dbeb470994774224a",
+      "size": 99131,
+      "baseline_sha256": "9d909569442fdd2b398fb93b2fbde68268624b2b5d792f2dbeb470994774224a",
+      "baseline_match": true,
+      "read_scope": "605-723 and 1135-1175 only; direct single/batch caller seam",
+      "status": "source_only_core_preconditions_rechecked",
+      "runtime_verified": false,
+      "counts_as_new_inventory_coverage": false
+    }
+  ],
+  "supplemental_note": "Four drifted dependencies plus one direct caller checked; original inventory 579 and 25 cards unchanged; no business writes, tests or model invocations."
+}

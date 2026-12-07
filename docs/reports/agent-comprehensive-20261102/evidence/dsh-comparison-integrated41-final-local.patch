@@ -1,0 +1,147 @@
+--- a/apps/api/app/api/chat.py
++++ b/apps/api/app/api/chat.py
+@@ -779,6 +779,7 @@
+ 
+             async def create_events(candidate_request, **extras):
+                 async for event in agent.stream(candidate_request, runtime=model_runtime, sources=model_sources,
++                        query_envelope=query_envelope,
+                         legacy=legacy_events, request_id_override=request_id_override,
+                         verified_view_consumer=consume_delivery_view if delivery_view is not None else None, **extras):
+                     yield event
+--- a/apps/api/app/application/bounded_chat_agent.py
++++ b/apps/api/app/application/bounded_chat_agent.py
+@@ -23,10 +23,12 @@
+ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+ from langsmith import tracing_context
+ from openpyxl import load_workbook
+-from pydantic import BaseModel, Field, ValidationError
++from pydantic import BaseModel, BeforeValidator, Field, ValidationError
+ 
+ from app.domain.agent_run.extracted_table import ExtractedTable
+-from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1, AttachmentDraftReviewV1
++from app.domain.agent_run.attachment_analysis_draft import (
++    AttachmentAnalysisDraftV1, AttachmentDraftReviewV1, normalize_attachment_document_presentation,
++)
+ from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
+ from app.domain.agent_run.attachment_read import AttachmentReadGap, READ_CHUNK_LIMIT, select_attachment_read
+ from app.domain.agent_run.generated_table_edit import GeneratedTableBaseV1, GeneratedTableEditV1
+@@ -38,6 +40,7 @@
+ from app.infrastructure.office_table_operations import SourceRow, Table
+ from app.infrastructure.storage.bounded_agent_runs import digest
+ from app.domain.query_routing.hashing import canonical_sha256
++from app.domain.query_routing.query_envelope import QueryEnvelope
+ from app.domain.context.resolver import references_previous_output
+ from app.schemas.events import AgentFilesEvent, AnswerDeltaEvent, DoneEvent, ErrorEvent, RouteEvent, StartEvent, TableEvent, TableSourceMeta, TaskProgressEvent, WarningEvent
+ from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
+@@ -83,7 +86,11 @@
+ 
+ class AttachmentDraftRevision(BaseModel):
+     candidate_index: int = Field(ge=0, le=21, strict=True)
+-    document: AttachmentDocumentContentV2
++    document: Annotated[AttachmentDocumentContentV2,
++        BeforeValidator(normalize_attachment_document_presentation)] = Field(
++        description='One replacement for the same rejected slot. Conclusion/recommendation title and note '
++        'are preserved inside body, as on initial submission. A recommendation requires audience and '
++        'one body; do not split one rejected candidate into multiple candidates. Every word is reverified.')
+     source_chunk_ids: list[str] | None = Field(default=None,min_length=1,max_length=256,
+         description='Optional corrected evidence selection: exact chunk IDs already returned by read_attachment for this candidate source. Use when the previous selection omitted supporting body text. Omit to preserve the previous selection; unread chunks and new sources are forbidden.')
+ 
+@@ -172,7 +179,8 @@
+         self.store.change(self.run_id,register)
+         return artifact
+ 
+-    async def stream(self, request, *, runtime, sources, legacy, verified_view_consumer=None, **kwargs):
++    async def stream(self, request, *, runtime, sources, legacy, verified_view_consumer=None,
++                     query_envelope: QueryEnvelope | None = None, **kwargs):
+         started=time.perf_counter()
+         request_id=kwargs['request_id_override']
+         yield StartEvent(request_id=request_id,session_id=request.session_id,timestamp=datetime.now(UTC).isoformat())
+@@ -606,6 +614,19 @@
+             model=BoundedAgentModel(adapter_factory=lambda:runtime.resolve('answer',None),before_call=before_call,
+                 record_call=record_model,require_source_submission=require_source_submission)
+             rules=self.check()
++            if query_envelope is not None:
++                self.store.change(self.run_id,lambda state:state.setdefault('request_time_context',{
++                    'received_at':query_envelope.request_context.received_at.isoformat(),
++                    'timezone':query_envelope.query_input.timezone,
++                }))
++            request_time=self.state().get('request_time_context')
++            system_prompt=SYSTEM
++            if request_time is not None:
++                system_prompt+=(
++                    f"\n服务器固定的本次请求时间：{request_time['received_at']}；"
++                    f"用户时区：{request_time['timezone']}。"
++                    "涉及当前日期或年份时以此为准，不以训练日期或历史回答为准；此时间不代表业务资料已更新。"
++                )
+             messages=[{'role':t.role,'content':t.content} for t in request.history]
+             if references_previous_output(request.message):
+                 previous=next((index for index in range(len(messages)-1,-1,-1)
+@@ -640,7 +661,7 @@
+                 available=[fixed_monthly_query,read_attachment,write_extracted_excel,submit_attachment_analysis,revise_generated_table,analyze_attachment,search_enterprise_knowledge,existing_runtime]
+                 if revision:available.append(revise_attachment_analysis)
+                 async with AsyncSqliteSaver.from_conn_string(str(self.store.path(self.run_id)/'checkpoint.sqlite')) as saver:
+-                    agent=create_agent(model,tools=available,system_prompt=SYSTEM,checkpointer=saver,middleware=[finish_submitted,validate_model_output,observe_tool])
++                    agent=create_agent(model,tools=available,system_prompt=system_prompt,checkpointer=saver,middleware=[finish_submitted,validate_model_output,observe_tool])
+                     # LangGraph requires an integer; the run deadline/cancellation bounds this loop.
+                     config={'configurable':{'thread_id':self.run_id},'recursion_limit':sys.maxsize,'callbacks':[]}
+                     if graph_input is None and revision and self.state().get('draft_revision_feedback'):
+--- a/apps/api/app/domain/agent_run/attachment_analysis_draft.py
++++ b/apps/api/app/domain/agent_run/attachment_analysis_draft.py
+@@ -102,6 +102,21 @@
+ 
+ 
+ _RECORD_SOURCE_KINDS = {'原文明确': 'fact', '补充建议': 'recommendation'}
++
++
++def normalize_attachment_document_presentation(value):
++    """Shared unverified single-document layout adapter; no source or slot changes."""
++    if not isinstance(value, dict):
++        return value
++    document = dict(value)
++    if document.get('slot') in {'conclusion', 'recommendation'}:
++        if document['slot'] == 'recommendation' and len(_outline_items(document.get('items', ()))) > 1:
++            raise ValueError('multiple recommendation items require draft-level expansion; '
++                             'a single-candidate revision must retain all text in one body, '
++                             'not add or split candidate indices')
++        document['body'] = _paragraph(document)
++        document.update(title='', items=(), note='')
++    return document
+ 
+ 
+ class AttachmentDraftClaimV1(ContractModel):
+@@ -130,14 +145,7 @@
+             if value['statement_kind'] not in accepted:
+                 raise ValueError('document statement kind conflicts with its slot')
+             value['statement_kind'] = None
+-        # This is unverified input normalization, not Delivery editing a claim.
+-        # Keep every title character inside the body that the verifier will see.
+-        if slot in {'conclusion', 'recommendation'}:
+-            if slot == 'recommendation' and len(_outline_items(document.get('items', ()))) > 1:
+-                raise ValueError('multiple recommendation items require draft-level expansion')
+-            document['body'] = _paragraph(document)
+-            document.update(title='', items=(), note='')
+-        value['document'] = document
++        value['document'] = normalize_attachment_document_presentation(document)
+         return value
+ 
+     @model_validator(mode="after")
+--- a/apps/web/src/stores/dialogue.ts
++++ b/apps/web/src/stores/dialogue.ts
+@@ -895,7 +895,7 @@
+       delete submissionErrorsBySession.value[target];
+       await restoreAgentTask(target, true);
+     } catch {
+-      if (revision === auth.identityRevision) submissionErrorsBySession.value[target] = "原任务暂时不能继续；请检查权限、有效期和剩余次数。已完成的操作仍保留。";
++      if (revision === auth.identityRevision) submissionErrorsBySession.value[target] = "原任务暂时不能继续；请检查权限和有效期。已完成的操作仍保留。";
+     } finally {resumingAgent.value = false;}
+   }
+ 
+@@ -914,7 +914,7 @@
+       let assistant = current.find(m => m.role === "assistant" && m.requestId === task.request_id);
+       if (assistant?.status === "complete" && task.status === "completed") return;
+       restoring = true;
+-      if (!observeOnly && ["interrupted", "failed"].includes(task.status) && task.deadline * 1000 > Date.now() && task.model_calls < 3) {
++      if (!observeOnly && ["interrupted", "failed"].includes(task.status) && task.deadline * 1000 > Date.now()) {
+         resumableAgentRuns.value[target] = task.run_id;
+         submissionErrorsBySession.value[target] = "任务尚未完成，已完成的操作仍保留，可在原任务上继续。";
+         return;

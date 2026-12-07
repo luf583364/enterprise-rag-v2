@@ -1,0 +1,44 @@
+{
+  "active_release_id": "e09b7217a98d4731b711fda674df44cb",
+  "activation_revision": 39,
+  "normal_api_publication": true,
+  "binding_changes": [
+    {
+      "before": {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 3,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      "after": {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      }
+    }
+  ],
+  "all_other_bindings_exactly_identical": true,
+  "published_model_configuration_unchanged": true,
+  "serialization_difference": "Eight historical models omitted optional reasoning_effort; current API materializes null, preserving the existing null/default protocol. No model revision or other model value changed.",
+  "connection_configuration_unchanged": true,
+  "connection_generated_metadata_difference": "Only updated_at refreshed by normal save.",
+  "search_service_unchanged": true,
+  "unpublished_draft_editable_sha256_before": "c59e34771364c6d4d50a27dbd1ccef0b5a7dbd1a894ad6d8b8fd436f425ed872",
+  "unpublished_draft_editable_sha256_after": "c59e34771364c6d4d50a27dbd1ccef0b5a7dbd1a894ad6d8b8fd436f425ed872",
+  "draft_restored": true,
+  "probe_operations": 5,
+  "probe_limit": 12,
+  "business_data_sent_by_binding_script": false,
+  "complex_task_quality_proven": false
+}

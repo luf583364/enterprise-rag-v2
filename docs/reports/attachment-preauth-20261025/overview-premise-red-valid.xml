@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="4.795" timestamp="2026-10-26T00:45:25.260447+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_overview_premises" name="test_independent_introduction_supports_summary_without_displacing_eight_findings[intro]" time="3.188"><failure message="AssertionError: assert ['—', '—'] == ['本需求文档描述企业知识...供员工和管理员讨论需求。']&#10;  &#10;  At index 0 diff: '—' != '本需求文档描述企业知识助手的建设目标，供员工和管理员讨论需求。'&#10;  Use -v to get more diff">summary_source = 'intro'
+
+    @pytest.mark.parametrize("summary_source", ["intro", "mixed"])
+    def test_independent_introduction_supports_summary_without_displacing_eight_findings(summary_source):
+        strategy, verifier, view, intro_id, details_id = _run(summary_source=summary_source)
+        summaries = [block for block in view.blocks if block.kind == "summary"]
+&gt;       assert [block.body for block in summaries[:2]] == [INTRO, INTRO]
+E       AssertionError: assert ['—', '—'] == ['本需求文档描述企业知识...供员工和管理员讨论需求。']
+E         
+E         At index 0 diff: '—' != '本需求文档描述企业知识助手的建设目标，供员工和管理员讨论需求。'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_overview_premises.py:105: AssertionError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,45 @@
+[
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "connection_revision": 1,
+      "model_id": "deepseek-flash",
+      "purpose_id": "answer"
+    },
+    "result": {
+      "test_id": "2baacef44c1441be813630dccee561d6",
+      "status": "passed",
+      "checked_at": "2026-11-03T03:13:16.675432Z",
+      "expires_at": "2026-11-03T03:28:16.675432Z",
+      "connection_fingerprint": "ae69b54236104941b6d73edc080138af",
+      "model_id": "deepseek-flash",
+      "purpose_id": "answer",
+      "latency_ms": 875,
+      "error_code": null
+    },
+    "previous_issue_count": 13,
+    "remaining_issue_count": 10
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "connection_revision": 1,
+      "model_id": "deepseek-flash",
+      "purpose_id": "conversation_title"
+    },
+    "result": {
+      "test_id": "c295d903a3444d91b2313c010530317f",
+      "status": "failed",
+      "checked_at": "2026-11-03T03:13:18.157498Z",
+      "expires_at": "2026-11-03T03:28:18.157498Z",
+      "connection_fingerprint": "8616996542a745e2a8fed57a1d838fff",
+      "model_id": "deepseek-flash",
+      "purpose_id": "conversation_title",
+      "latency_ms": 687,
+      "error_code": "MODEL_PROVIDER_REJECTED"
+    },
+    "previous_issue_count": 10
+  }
+]

@@ -1,0 +1,112 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "请生成一个Excel，工作表名称使用“待办/清单”。内容只有一行：甲组负责复核序号。只使用本条原文，任务、负责人两列，不要读取附件。",
+    "session_id": "2ba945ffcb044ed795d58c17435c8f80",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "b1a6597c-fe8a-4183-9168-80d6a2c762b9",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 10.83183889999782,
+  "first_result_seconds": 10.831735100000515,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "cb5f3d74-9185-4b5d-8da6-41e155f90146",
+      "session_id": "2ba945ffcb044ed795d58c17435c8f80",
+      "timestamp": "2026-11-02T08:52:36.664435+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "cb5f3d74-9185-4b5d-8da6-41e155f90146",
+        "agent_run_id": "ba1816cda0532362492baabc04cfbd31ea9f7c450626f2f74dce9ba0c0f5ab9a",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "cb5f3d74-9185-4b5d-8da6-41e155f90146",
+        "agent_run_id": "ba1816cda0532362492baabc04cfbd31ea9f7c450626f2f74dce9ba0c0f5ab9a",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "agent_files",
+      "run_id": "ba1816cda0532362492baabc04cfbd31ea9f7c450626f2f74dce9ba0c0f5ab9a",
+      "session_id": "2ba945ffcb044ed795d58c17435c8f80",
+      "files": [
+        {
+          "artifact_id": "extracted",
+          "filename": "extracted.xlsx",
+          "url": "/api/chat/agent-runs/ba1816cda0532362492baabc04cfbd31ea9f7c450626f2f74dce9ba0c0f5ab9a/files/extracted",
+          "sha256": "9ecb2c7c6835cf3306f5b643036ccb04ba61e2a5e87ef8f62f45acd21fb118ee"
+        }
+      ]
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "cb5f3d74-9185-4b5d-8da6-41e155f90146",
+        "agent_run_id": "ba1816cda0532362492baabc04cfbd31ea9f7c450626f2f74dce9ba0c0f5ab9a",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 任务 | 负责人 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| --- | --- |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 复核序号 | 甲组 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "[下载 Excel](/api/chat/agent-runs/ba1816cda0532362492baabc04cfbd31"
+    },
+    {
+      "type": "answer_delta",
+      "content": "ea9f7c450626f2f74dce9ba0c0f5ab9a/files/extracted)"
+    },
+    {
+      "type": "done",
+      "request_id": "cb5f3d74-9185-4b5d-8da6-41e155f90146",
+      "latency_ms": 6515
+    }
+  ]
+}

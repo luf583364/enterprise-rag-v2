@@ -1,0 +1,64 @@
+{
+  "state": {
+    "active_release_id": "180964b5a75141a2b9c7a57b71faa4e0",
+    "activation_revision": 15,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T00:51:06.526179Z"
+  },
+  "role_revocation": {
+    "assignment_id": "2a6b6684-fd14-429a-95ce-1e0bc03fa901",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-03T01:46:59.299806Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "负责人明确授权本轮独立测试身份管理单个测试文档的DeepSeek外发许可；不得用于共享或业务资料",
+    "created_at": "2026-11-02T08:12:36.237610",
+    "updated_at": "2026-11-03T00:47:00.380739",
+    "effective": true
+  },
+  "remaining_capabilities": [
+    "business.analytics.execute",
+    "knowledge.kb.read",
+    "knowledge.query.execute",
+    "network.external_model.use",
+    "report.export",
+    "report.generate",
+    "report.read"
+  ],
+  "draft_restored": true,
+  "release_restored": true,
+  "downloads": [
+    {
+      "case": "dsh-comparison-integrated19-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated19-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated21-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated21-3",
+      "status": 200,
+      "hash_matches": true
+    }
+  ],
+  "history": {
+    "status": 200
+  },
+  "old19_mtime_unchanged": true
+}

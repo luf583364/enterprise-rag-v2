@@ -1,0 +1,36 @@
+[
+  {
+    "url": "/api/chat/agent-runs/99a0f3c68afcd6d1a3a3c78c334bee7aa58d2ee6a7eb3cc52a7bc9b5b6f8c3af/files/extracted",
+    "status": 200,
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\agent-comprehensive-20261102\\evidence\\dsh-comparison-controls-correction-extracted.xlsx",
+    "sha256": "ccf0ba99c01e7c1ad13d63cf5a76fcd3a1db22513cca722163bec5089966e5a9",
+    "sheets": {
+      "待办清单": [
+        [
+          "任务",
+          "负责人"
+        ],
+        [
+          "复核序号",
+          "甲组"
+        ]
+      ],
+      "来源明细": [
+        [
+          "结果工作表",
+          "结果行",
+          "基准或原记录引用",
+          "原记录工作表",
+          "原记录行"
+        ],
+        [
+          "待办清单",
+          2,
+          "user-input",
+          "原文摘录",
+          1
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "at": "2026-10-26T11:49:54.962555+00:00",
+  "rows": 65,
+  "sha256": "fdc73e7a3c20225d34e330a4516c284b7b411c55b6e2d95d7b7d1d6e574b5548",
+  "scope": "two known sessions only, read-only SQLite; no credential/session table reads"
+}

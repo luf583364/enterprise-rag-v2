@@ -1,0 +1,128 @@
+{
+  "assessment": "R1 content fail; no dependent R2/R3 requested",
+  "entry": "POST /api/chat",
+  "version_note": "fresh R1 after39 failed request; no old answer merged into acceptance",
+  "cost": {
+    "case": "dsh-comparison-integrated40-1",
+    "run_id": "da47c8c2d40268ee25a07d283ad646043123484434d49750df37d981d2c174cb",
+    "status": "completed",
+    "request_seconds": 38.92021039999963,
+    "timing_note": "Client request wall time.",
+    "first_answer_event_seconds": 34.20262759999605,
+    "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+    "agent_model_calls": 3,
+    "all_captured_model_calls": 10,
+    "calls_without_run_context": 0,
+    "history_selection_calls": 0,
+    "tool_enabled_model_calls": 3,
+    "non_tool_model_calls": 7,
+    "prompt_tokens": 50331,
+    "completion_tokens": 1951,
+    "reasoning_token_count": 0,
+    "total_tokens": 52282,
+    "usage_records_available": 10,
+    "currency_cost": null,
+    "currency_cost_note": "Provider response contains no monetary cost.",
+    "tools": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      },
+      {
+        "name": "submit_attachment_analysis",
+        "outcome": "submitted"
+      }
+    ],
+    "files": 0,
+    "errors": []
+  },
+  "protocol_recovery": {
+    "main_calls": 3,
+    "first_attempt_executed": false,
+    "error": "Expecting ',' delimiter; line 1, column 700, position 699",
+    "is_duplicate_key_recovery": false,
+    "next_call_valid_json": true,
+    "clarification": "Existing JSONDecodeError recovery exercised; new duplicate-key-specific recovery not proven by this request."
+  },
+  "semantic_checks": [
+    {
+      "verifier_wire_index": 4,
+      "kind": "fact",
+      "candidate_content": {
+        "audience": "",
+        "body": "讲述者认为，人一生不能马虎的两件事是找对爱人与找对事业，它们分别对应归属感和价值感；如今人们执着追问人生意义，源于生活节奏过快、价值感变弱、习惯索取标准答案而缺少自己的思考。其主张是不要总追问“山顶的问题”，而应踏实地过好当下，并强调人生的体验感就在于背负着问题前进，直到因果成熟问题自动脱落，放下本身即是追寻的答案。",
+        "items": [],
+        "note": "",
+        "schema_version": "attachment-document.v2",
+        "slot": "finding",
+        "title": "关于人生意义的观点"
+      },
+      "selected_evidence_count": 10,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "source_phrase_present": true,
+      "source_excerpt": "人活着的意义是什么？\n人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。\n为什么现在大家都比较执着问这个问题，是因为当下生活节奏太快，当生活节奏变快的时候，留给我们思考的时间变多了，留给我们胡思乱想的时间变多了，有句古话叫读万卷书",
+      "original_invalid_candidate_already_contains_error": true,
+      "delivered_error_present": true,
+      "raw_verifier_response": "{\n  \"outcome\": \"supported\",\n  \"evidence_scope\": \"supplied_group\"\n}",
+      "explicit_no_one_to_one_mapping_rule_present": true
+    },
+    {
+      "verifier_wire_index": 5,
+      "kind": "fact",
+      "candidate_content": {
+        "audience": "",
+        "body": "受访者认为很多女生缺少接触新鲜异性的机会，线上联系起不到促进作用，必须线下见面；国人文化属性使其不擅长陌生社交，需要二狗这类牵线搭桥的中间人角色。同时主张年轻人社交需要轻松、活泼、有趣的氛围，而不是见面直接亮财富、车子、房子；车房钱等问答虽然看似激进，但效率高，能在短时间内让双方在轻松真实的环境中相互了解。",
+        "items": [],
+        "note": "",
+        "schema_version": "attachment-document.v2",
+        "slot": "finding",
+        "title": "二狗专访中的观点"
+      },
+      "selected_evidence_count": 10,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "source_phrase_present": true,
+      "source_excerpt": "过程本身反而熠熠生辉\n二狗专访\n现在很多女生没有那么多接触面去接触一些新鲜的男生，或者是心仪的crush等等，所以则这样的场次和机会能让她快速地认识一些人，从创业初期就感知到，一定要让年轻人产生链接，线上的联系方式往往起不到什么促进作用，一定是要线下见面，回想一下，我们现在能在哪些地方认识异性，除非是朋友介绍，比如打个羽毛球，也是朋友介绍，很少有那种陌生异性社交，熟人社交那是朋友圈社交，陌生社",
+      "original_invalid_candidate_already_contains_error": true,
+      "delivered_error_present": true,
+      "raw_verifier_response": "{\n  \"outcome\": \"supported\",\n  \"evidence_scope\": \"supplied_group\"\n}",
+      "explicit_no_one_to_one_mapping_rule_present": true
+    }
+  ],
+  "earliest_deviation": "Errors exist in model candidate, retained in corrected JSON and passed directly as supported by independent verifier; no decoder reinterpretation of unsupported/uncertain and no omitted cited source text.",
+  "secondary_risks": [
+    "Overview says every segment is question/answer, but final source title is label 二狗专访.",
+    "Conclusion adds unsupported unity evaluation; overview claims personal oral production beyond document-only observation."
+  ],
+  "recommendation_baseline": [
+    "若要实践讲者的表达建议，可将第三视角复述和坚持书写落到日常：每周用第三人称复述一件亲历的事，并定期写下一封信。这属于补充建议，材料原文并未给出具体频率或完成标准。"
+  ],
+  "limits": "No hidden reasoning read; no new model requests, source edit, expectation change or runtime mutation."
+}

@@ -1,0 +1,167 @@
+--- before/apps/api/app/application/attachment_semantic_entailment_verifier.py
++++ after/apps/api/app/application/attachment_semantic_entailment_verifier.py
+@@ -601,6 +601,12 @@
+                     '.'.join(str(part) if isinstance(part, int) or part in fields else 'field'
+                              for part in error['loc']) + ': ' + error['type']
+                     for error in exc.errors(include_input=False, include_context=False, include_url=False))
++                # The same DTO supplies the shape; the aggregate remains server-derived.
++                schema = response_model.model_json_schema()
++                if response_model is AlignmentPayload:
++                    schema['properties'].pop('outcome', None)
++                detail += '\nExpected response JSON schema: ' + json.dumps(
++                    schema, ensure_ascii=False, separators=(',', ':'))
+             raise _VerificationProviderFailure(
+                 "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID", repairable=True, repair_detail=detail,
+                 previous_response=payload if isinstance(payload, dict) else None,
+--- before/apps/api/app/application/attachment_verification_alignment.py
++++ after/apps/api/app/application/attachment_verification_alignment.py
+@@ -217,24 +217,29 @@
+                        statement_kind: str) -> str | None:
+     """Validate receipt structure, then check a directly aligned frequency boundary."""
+     expected = {unit['id']: unit for unit in units}
++    # Scope faults never enter protocol repair, even alongside malformed proofs.
++    for decision in payload.units:
++        for assessment in (decision, *decision.parts, *decision.relations):
++            if any(quote_id not in bank for quote_id in assessment.evidence):
++                raise EvidencePromptScopeError('quote outside the supplied Evidence group')
++    protocol_errors = []
+     ids = [decision.id for decision in payload.units]
+     if len(ids) != len(set(ids)) or set(ids) != set(expected):
+-        raise AlignmentProtocolError('unit decisions must cover each server-selected unit exactly once')
++        protocol_errors.append('unit decisions must cover each server-selected unit exactly once')
+     failures = []
+     scope_gap = None
+     predecessors = {current['id']: prior for prior, current in zip(units, units[1:])}
+     assessments = []
+     for decision in payload.units:
+-        unit = expected[decision.id]
+-        for assessment in (decision, *decision.parts, *decision.relations):
+-            if any(quote_id not in bank for quote_id in assessment.evidence):
+-                raise EvidencePromptScopeError('quote outside the supplied Evidence group')
++        unit = expected.get(decision.id)
++        if unit is None:
++            continue
+         if decision.verdict == 'supported' or decision.parts or decision.relations:
+             if not decision.parts or ''.join(part.fragment for part in decision.parts) != unit['text']:
+-                raise AlignmentProtocolError(f"units[{decision.id}].parts must cover its exact text in order without gaps or overlap")
++                protocol_errors.append(f"units[{decision.id}].parts must cover its exact text in order without gaps or overlap")
+             if (len(decision.relations) != len(RELATION_ASPECTS)
+                     or {item.relation for item in decision.relations} != RELATION_ASPECTS):
+-                raise AlignmentProtocolError(f"units[{decision.id}].relations must assess every relation exactly once")
++                protocol_errors.append(f"units[{decision.id}].relations must assess every relation exactly once")
+         assessments.append((decision, unit, None))
+         assessments.extend((part, {**unit, 'text': part.fragment}, f"{decision.id}.parts[{index}]")
+                            for index, part in enumerate(decision.parts))
+@@ -242,61 +247,63 @@
+             location = f"{decision.id}.relations[{relation.relation}]"
+             if relation.verdict == 'not_applicable':
+                 if relation.reason != 'not_applicable' or not relation.gap or not relation.gap.strip() or relation.evidence:
+-                    raise AlignmentProtocolError(f'{location}: not_applicable needs a reason and no source assertion')
++                    protocol_errors.append(f'{location}: not_applicable needs a reason and no source assertion')
+                 if relation.fact_fragment:
+-                    raise AlignmentProtocolError(f'{location}: not_applicable cannot assert a fact fragment')
++                    protocol_errors.append(f'{location}: not_applicable cannot assert a fact fragment')
+             else:
+                 assessments.append((relation, unit, location))
+     for decision, unit, location in assessments:
+-        try:
+-            if len(set(decision.evidence)) != len(decision.evidence):
+-                raise AlignmentProtocolError('duplicate quote references')
+-            for quote_id in decision.evidence:
+-                if not bank[quote_id][1].strip():
+-                    raise AlignmentProtocolError('quoted source must be nonempty text')
+-            if decision.fact_fragment is not None and (
+-                not decision.fact_fragment.strip() or decision.fact_fragment not in unit['text']
+-            ):
+-                raise AlignmentProtocolError('fact_fragment must be an exact nonempty substring of its unit')
+-            if decision.verdict == 'supported':
+-                if not decision.evidence and not (unit.get('neutral_label') and decision.reason == 'presentation'):
+-                    raise AlignmentProtocolError('evidence: every positive unit requires a selected quote for support or relevant premise')
+-                if decision.gap is not None:
+-                    raise AlignmentProtocolError('positive unit cannot carry a rejection gap')
+-                if decision.reason == 'presentation':
+-                    if not unit['presentation_allowed']:
+-                        raise AlignmentProtocolError('body, item, audience and cell text cannot bypass review as presentation')
+-                elif decision.reason == 'proposal':
+-                    if statement_kind != 'recommendation':
+-                        raise AlignmentProtocolError('only recommendations may be accepted as new proposals')
+-                    if unit.get('review_role') == 'embedded_factual_context':
+-                        raise AlignmentProtocolError('subsequent recommendation explanations require embedded-fact review')
+-                elif decision.reason in {'source_support', 'justified_inference'}:
+-                    if decision.reason == 'justified_inference' and statement_kind == 'fact':
+-                        raise AlignmentProtocolError('a factual candidate cannot be reclassified as inference')
+-                    if (location is None and scope_gap is None and statement_kind == 'fact' and decision.reason == 'source_support'
+-                            and len(decision.evidence) == 1 and not unit['presentation_allowed']):
+-                        scope_gap = _lost_frequency(unit, predecessors.get(unit['id']), bank[decision.evidence[0]][1])
+-                else:
+-                    raise AlignmentProtocolError('positive verdict conflicts with its reason')
++        errors = []
++        if len(set(decision.evidence)) != len(decision.evidence):
++            errors.append('duplicate quote references')
++        for quote_id in decision.evidence:
++            if not bank[quote_id][1].strip():
++                errors.append('quoted source must be nonempty text')
++        if decision.fact_fragment is not None and (
++            not decision.fact_fragment.strip() or decision.fact_fragment not in unit['text']
++        ):
++            errors.append('fact_fragment must be an exact nonempty substring of its unit')
++        if decision.verdict == 'supported':
++            if not decision.evidence and not (unit.get('neutral_label') and decision.reason == 'presentation'):
++                errors.append('evidence: every positive unit requires a selected quote for support or relevant premise')
++            if decision.gap is not None:
++                errors.append('positive unit cannot carry a rejection gap')
++            if decision.reason == 'presentation':
++                if not unit['presentation_allowed']:
++                    errors.append('body, item, audience and cell text cannot bypass review as presentation')
++            elif decision.reason == 'proposal':
++                if statement_kind != 'recommendation':
++                    errors.append('only recommendations may be accepted as new proposals')
++                if unit.get('review_role') == 'embedded_factual_context':
++                    errors.append('subsequent recommendation explanations require embedded-fact review')
++            elif decision.reason in {'source_support', 'justified_inference'}:
++                if decision.reason == 'justified_inference' and statement_kind == 'fact':
++                    errors.append('a factual candidate cannot be reclassified as inference')
++                if (location is None and scope_gap is None and statement_kind == 'fact' and decision.reason == 'source_support'
++                        and len(decision.evidence) == 1 and not unit['presentation_allowed']):
++                    scope_gap = _lost_frequency(unit, predecessors.get(unit['id']), bank[decision.evidence[0]][1])
+             else:
+-                if decision.gap is None or not decision.gap.strip():
+-                    raise AlignmentProtocolError('a negative unit requires a specific gap or mismatch')
+-                if decision.verdict == 'uncertain':
+-                    if decision.reason != 'uncertain':
+-                        raise AlignmentProtocolError('uncertain verdict requires uncertain reason')
+-                elif decision.reason not in {'contradiction', 'insufficient', 'irrelevant_proposal'}:
+-                    raise AlignmentProtocolError('negative verdict conflicts with its reason')
+-                if decision.reason == 'contradiction' and not decision.evidence:
+-                    raise AlignmentProtocolError('contradiction requires a selected source quote')
+-                if decision.reason == 'irrelevant_proposal' and statement_kind != 'recommendation':
+-                    raise AlignmentProtocolError('only recommendations can be irrelevant proposals')
+-                if statement_kind == 'recommendation' and decision.reason != 'irrelevant_proposal' and not decision.fact_fragment:
+-                    raise AlignmentProtocolError('rejecting embedded facts in advice requires an exact fact_fragment')
++                errors.append('positive verdict conflicts with its reason')
++        else:
++            if decision.gap is None or not decision.gap.strip():
++                errors.append('a negative unit requires a specific gap or mismatch')
++            if decision.verdict == 'uncertain':
++                if decision.reason != 'uncertain':
++                    errors.append('uncertain verdict requires uncertain reason')
++            elif decision.reason not in {'contradiction', 'insufficient', 'irrelevant_proposal'}:
++                errors.append('negative verdict conflicts with its reason')
++            if decision.reason == 'contradiction' and not decision.evidence:
++                errors.append('contradiction requires a selected source quote')
++            if decision.reason == 'irrelevant_proposal' and statement_kind != 'recommendation':
++                errors.append('only recommendations can be irrelevant proposals')
++            if statement_kind == 'recommendation' and decision.reason != 'irrelevant_proposal' and not decision.fact_fragment:
++                errors.append('rejecting embedded facts in advice requires an exact fact_fragment')
++            if decision.gap:
+                 failures.append(f'{location}: {decision.gap}' if location else decision.gap)
+-        except AlignmentProtocolError as exc:
+-            where = location or f"units[{decision.id}] ({unit['path']})"
+-            raise AlignmentProtocolError(f'{where}: {exc}') from exc
++        where = location or f"units[{decision.id}] ({unit['path']})"
++        protocol_errors.extend(f'{where}: {error}' for error in errors)
++    if protocol_errors:
++        raise AlignmentProtocolError('\n'.join(dict.fromkeys(protocol_errors)))
+     if (payload.outcome == 'supported') != (not failures):
+         raise AlignmentProtocolError('aggregate outcome contradicts individual unit verdicts')
+     # Each gap is already bounded by the completion budget. Preserve complete,

@@ -1,0 +1,213 @@
+{
+  "a": {
+    "provider_call": 38,
+    "original_tool_arguments": {
+      "record_revisions": [
+        {
+          "candidate_index": 4,
+          "cell_updates": [
+            {
+              "column_index": 5,
+              "value": "快照仅登记为“已验收”；该批次当时是否存在待处理事项，按本表无法确认"
+            }
+          ],
+          "row_index": 0
+        }
+      ]
+    },
+    "tool_feedback_before_next_model_call": {
+      "status": "invalid_parameters",
+      "error": "Revise each rejected record exactly once; leave other rows unchanged.",
+      "required_rows": [],
+      "missing_rows": [],
+      "unexpected_rows": [
+        [
+          4,
+          0
+        ]
+      ],
+      "side_effects": false
+    },
+    "missing_requirements": [
+      {
+        "requirement_id": "R3",
+        "requirement": "逐批说明当前待处理事项；",
+        "reason": "DEMO-B02需补齐批次单、DEMO-C03差异待核对已说明；但DEMO-A01仅登记为“已验收”，未回答其当前待处理事项，也未说明无法确认。",
+        "candidate_claim_ids": [
+          "attachment-record-row-f27aa2c0de4a4e56d97bfdc9",
+          "attachment-record-row-5e3e754a23119d5d6d4ebc08",
+          "attachment-record-row-b2b1febff9cb3e563b99d847",
+          "attachment-semantic-claim-3228981f4f26694b3fc15d8e"
+        ]
+      }
+    ],
+    "coverage_document_indices": [
+      5
+    ],
+    "finding": "Coverage can request a missing answer, but only fact-rejected rows are accepted for record revision. Existing listed coverage documents or additions are alternative allowed edits; the requested row edit was refused without side effects."
+  },
+  "b": {
+    "provider_call": 9,
+    "original_response_sha256": "3d8d4bea8943d79aaf992125c155f57ae38b45b36f8b06cdef60c7d96d91d265",
+    "unit": {
+      "candidate_id": "C1",
+      "end": 10,
+      "id": "C1.U14",
+      "path": "claim.content.rows[0][5]",
+      "position": "record_cell",
+      "presentation_allowed": false,
+      "review_role": "source_fact",
+      "start": 0,
+      "text": "登记表未见待处理事项"
+    },
+    "decision": {
+      "verdict": "supported",
+      "reason": "source_support",
+      "evidence": [
+        "Q3",
+        "Q6"
+      ],
+      "fact_fragment": null,
+      "gap": null,
+      "id": "C1.U14",
+      "parts": [
+        {
+          "verdict": "supported",
+          "reason": "source_support",
+          "evidence": [
+            "Q3",
+            "Q6"
+          ],
+          "fact_fragment": null,
+          "gap": null,
+          "fragment": "登记表未见待处理事项",
+          "part_role": null
+        }
+      ],
+      "relations": [
+        {
+          "verdict": "supported",
+          "reason": "source_support",
+          "evidence": [
+            "Q3"
+          ],
+          "fact_fragment": null,
+          "gap": null,
+          "relation": "action_object"
+        },
+        {
+          "verdict": "supported",
+          "reason": "source_support",
+          "evidence": [
+            "Q6"
+          ],
+          "fact_fragment": null,
+          "gap": null,
+          "relation": "time_scope"
+        },
+        {
+          "verdict": "supported",
+          "reason": "source_support",
+          "evidence": [
+            "Q3",
+            "Q6"
+          ],
+          "fact_fragment": null,
+          "gap": null,
+          "relation": "polarity_condition"
+        }
+      ]
+    },
+    "selected_quotes": {
+      "Q3": "| DEMO-A01 | 甲型 | 2 | 24 | 已验收 |\n",
+      "Q6": "本表是截至2026-10-20的登记快照，不代表当前实时状态。"
+    },
+    "unchanged_receipt_replay": "accepted",
+    "final_coverage_provider_call": 20,
+    "final_coverage_requirement": {
+      "id": "R3",
+      "completion": "answered",
+      "information_state": "determinate",
+      "explanation": "逐批列出DEMO-A01、DEMO-B02、DEMO-C03的已登记状态与待处理事项，并说明快照不代表实时状态。",
+      "comparisons": [
+        {
+          "aspect": "object",
+          "outcome": "matched",
+          "answer_quotes": [
+            {
+              "claim_id": "C5",
+              "field_id": "C5.F1"
+            },
+            {
+              "claim_id": "C6",
+              "field_id": "C6.F1"
+            },
+            {
+              "claim_id": "C7",
+              "field_id": "C7.F1"
+            }
+          ],
+          "reason": "三个批次均逐批覆盖。"
+        },
+        {
+          "aspect": "operation",
+          "outcome": "matched",
+          "answer_quotes": [
+            {
+              "claim_id": "C5",
+              "field_id": "C5.F6"
+            },
+            {
+              "claim_id": "C6",
+              "field_id": "C6.F6"
+            },
+            {
+              "claim_id": "C7",
+              "field_id": "C7.F6"
+            }
+          ],
+          "reason": "逐批给出待处理事项：A01无、B02补齐批次单、C03差异待核对。"
+        },
+        {
+          "aspect": "time",
+          "outcome": "matched",
+          "answer_quotes": [
+            {
+              "claim_id": "C8",
+              "field_id": "C8.F1"
+            }
+          ],
+          "reason": "说明状态为2026-10-20快照，不代表实时进展。"
+        },
+        {
+          "aspect": "output",
+          "outcome": "matched",
+          "answer_quotes": [
+            {
+              "claim_id": "C6",
+              "field_id": "C6.F5"
+            },
+            {
+              "claim_id": "C7",
+              "field_id": "C7.F5"
+            }
+          ],
+          "reason": "给出各批已登记状态。"
+        },
+        {
+          "aspect": "condition",
+          "outcome": "matched",
+          "answer_quotes": [
+            {
+              "claim_id": "C7",
+              "field_id": "C7.F6"
+            }
+          ],
+          "reason": "保留不能据此判定缺少1件已补发的限定。"
+        }
+      ]
+    },
+    "finding": "The original source proves historical acceptance and snapshot scope, not absence of pending work. Both semantic and deterministic checks accepted the absence assertion; coverage treated it as a determinate answer."
+  },
+  "third_repair_batch_started": false
+}

@@ -1,0 +1,151 @@
+{
+  "sessionId": "session-ed8f4bd1-017a-47cb-89db-a7dcecacaef0",
+  "errors": [],
+  "responses": [
+    {
+      "path": "/src/api/reportNotifications.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/identity.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/sessions.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/networkPolicy.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/business.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/reportExport.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/analytics.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/chat.ts",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9426f7f4-cb55-4875-9c3b-42aa9698eef6/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions",
+      "status": 201
+    },
+    {
+      "path": "/src/api/chatSkillShortcuts.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/networkGrants.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/chatAttachments.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/managedSkills.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/attachmentAssets.ts",
+      "status": 200
+    },
+    {
+      "path": "/src/api/modelAccess.ts",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-9426f7f4-cb55-4875-9c3b-42aa9698eef6/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 409
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-4a9135a8-2e0e-45e8-bbdb-8191397858ce/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-4a9135a8-2e0e-45e8-bbdb-8191397858ce/pending-task",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/agent-runs",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-ed8f4bd1-017a-47cb-89db-a7dcecacaef0/messages",
+      "status": 200
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "path": "/api/chat/agent-runs",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "path": "/api/sessions/session-ed8f4bd1-017a-47cb-89db-a7dcecacaef0/pending-task",
+      "status": 200
+    }
+  ],
+  "body": "本\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 81\n15:56\n智能对话 79\n15:55\n智能对话 80\n15:55\n智能对话 78\n15:51\nmeasured-sales\n15:51\n查询考勤工作时间\n15:51\nmeasured-chat\n15:50\n智能对话 74\n15:49\n智能对话 73\n15:46\n介绍自己\n15:43\nfinal-long\n15:42\nfinal-comparison\n15:40\nfinal-missing-header.csv\n15:40\n智能对话 66\n15:39\nfinal-clarification\n15:39\nfinal-counts.csv\n15:39\n查询2025年月度销售订单数\n15:36\nfinal-unsupported.exe\n15:35\nfinal-broken.docx\n15:35\nfinal-empty.csv\n15:35\ncandidate07-missing-header.csv\n15:31\ncandidate07-logistics\n15:30\ncandidate07-premise\n15:30\ncandidate07-counts.csv\n15:30\ncandidate07-cross-year\n15:30\n智能对话 59\n15:30\ncandidate07-two-quarters\n15:29\n智能对话 54\n15:26\n智能对话 53\n15:24\ncandidate06-rag-unknown\n15:18\ncandidate06-logistics\n15:18\ncandidate06-rag\n15:18\ncandidate06-cross-year\n15:18\ncandidate06-two-quarters\n15:17\n智能对话 47\n15:16\n智能对话 43\n15:14\nlifecycle-fixture\n15:14\nlifecycle-fixture\n15:14\nlifecycle-fixture\n15:13\nprocess-crash-check\n15:02\nprocess-crash-check\n14:56\ncandidate05-rag-unknown\n14:50\ncandidate05-rag\n14:50\n智能对话 39\n14:50\n介绍自己\n14:48\n智能对话 36\n14:47\ncandidate05-premise\n14:44\ncandidate04-clarify\n14:36\ncandidate04-premise\n14:36\ncandidate04-discuss\n14:36\ncandidate04-rewrite\n14:36\n智能对话 30\n14:34\n智能对话 29\n14:33\ncandidate04-correction\n14:32\ncandidate03-sales\n14:32\n智能对话 27\n14:32\n智能对话 26\n14:30\ncandidate04-meeting\n14:27\n智能对话 24\n14:26\ncandidate03-meeting\n14:22\ncandidate02-sales\n14:17\ncandidate02-meeting\n14:17\ncandidate01-sales\n14:12\ncandidate01-meeting\n14:12\nbaseline-rag\n13:55\nbaseline-meeting\n13:55\nbaseline-premise\n13:55\nbaseline-premise\n13:54\nbaseline-meeting\n13:54\nbaseline-sales-authorized\n13:51\nbaseline-sales\n13:48\nbaseline-no-query\n13:48\nbaseline-chat\n13:48\n更早\nOCR01\n10/27\nreport-november-before\n10/27\nCHAT03-after\n10/27\nQA01-diagnostic\n10/27\nQA01-before-real\n10/27\n智能对话 2\n10/27\nQA01-before\n10/27\nCHAT03-before\n10/27\n\n81 个对话 · 按时间分组\n\n查询考勤工作时间\n本次附件\n对话目录\n1\n个问题\n\n考勤管理制度规定的上午、下午工作时间分别是什么？请查询制度并给出可定位的引用。\n\n15:50\n复制\nDHE 助手\n15:51\n回答已完成\n考勤管理制度规定的上午、下午工作时间分别是什么？请查询制度并给出可定位的引用。\n\n考勤管理制度规定的工作时间为：上午8:30一12:00，下午13:00-17:00。〔1〕〔2〕\n\n考勤管理制度规定，总部行政后勤、属地公司工作时间需调整的，经报备总部人力资源部后，可自行制定。〔1〕〔2〕\n\n业务日期未审核：仅描述所引文档内容，不代表当前状态或政策有效性。\n查看 2 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\n暂无可用模型\n\n处理过程\n\n查看本次回答的来源与依据\n\n×\n本次处理过程\n已完成\n查询路由\n完成\n执行处理\n完成\n证据整理\n完成\n分析生成\n完成\n结果交付\n完成\n技术详情\n引用来源（2）\n1\n考勤1.png\n1 个引用 · 第 1 页 · page=1 · 相关度 0.89\n\n## 考勤管理制度 ## 1 总则 1. 1 为进一步提升考勤管理，严肃劳动纪律，明确出勤规范，待制订本制度。 1. 2 人力资源部负责本制度的制定、修订、解释工作，并负责考勤统计工作。 1. 3 各部门管理者负责本部门员工的出勤检查、考勤监管、考勤审批等工作。 1. 4 实行不定时工作制、综合计时工时制的员工，公司将另行制定实施细则。 ## 2 适用范围 本制度适用于东华能源股份有限公司及其子公司、分公司、控股的关联公司的全体员工。 ## 3 工作时间 工作时间：上午8:30一12:00，下午13:00-17:00。 总部行政后勤、属地公司工作时间需调整的，经报备总部人力资源部后，可自行制定。 员工在以上工作时间内，应在工作岗位上。 ## 4 打卡规定 4. 1 启用OA打卡功能前： 4. 1.1 采用指纹或脸部识别的考勤机打卡。 4. 1.2 打卡后，语音提示成功，则打卡视为有效。 说明：若考勤机出现故障，员工应对考勤机故障画面进行截屏或拍照，立即发送至人力资源部，并说明情况，该情况下以人力资源部纸质登记的考勤记录为准。 4. 1.3 工作日，员工每天应打卡两次，打卡时间为首次到岗时间和末次离岗时间。\n\n2\n考勤1.png\n1 个引用 · 第 1 页 · page=1 · 相关度 0.89\n\n## 考勤管理制度 ## 1 总则 1. 1 为进一步提升考勤管理，严肃劳动纪律，明确出勤规范，待制订本制度。 1. 2 人力资源部负责本制度的制定、修订、解释工作，并负责考勤统计工作。 1. 3 各部门管理者负责本部门员工的出勤检查、考勤监管、考勤审批等工作。 1. 4 实行不定时工作制、综合计时工时制的员工，公司将另行制定实施细则。 ## 2 适用范围 本制度适用于东华能源股份有限公司及其子公司、分公司、控股的关联公司的全体员工。 ## 3 工作时间 工作时间：上午8:30一12:00，下午13:00-17:00。 总部行政后勤、属地公司工作时间需调整的，经报备总部人力资源部后，可自行制定。 员工在以上工作时间内，应在工作岗位上。 ## 4 打卡规定 4. 1 启用OA打卡功能前： 4. 1.1 采用指纹或脸部识别的考勤机打卡。 4. 1.2 打卡后，语音提示成功，则打卡视为有效。 说明：若考勤机出现故障，员工应对考勤机故障画面进行截屏或拍照，立即发送至人力资源部，并说明情况，该情况下以人力资源部纸质登记的考勤记录为准。 4. 1.3 工作日，员工每天应打卡两次，打卡时间为首次到岗时间和末次离岗时间。"
+}

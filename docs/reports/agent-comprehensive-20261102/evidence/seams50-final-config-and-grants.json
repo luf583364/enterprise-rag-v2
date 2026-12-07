@@ -1,0 +1,41 @@
+{
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "activation_revision": 38,
+  "state_unchanged": true,
+  "draft_payload_sha256": "e60ef8c9bedb1cbbb4e4227b4f2b18285f99b88dea1228d94b62dfc4bf80584a",
+  "draft_unchanged": true,
+  "grants": [
+    {
+      "grant_id": "0f255929b4374cd2afccb5ac71e9839a",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "506a17a915a04b19a45b48cd3f63a0a2",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "dc7622e9934549beb5afaf14a2dd6764",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "fb44e8bfdae64f4984937e08e34f44c5",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "2320894a57f946b5bbb40d6342a3dbe3",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "69b2ada418ba4144a2e12e2e1cd2b531",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "a37dcd443b704aa48176ee90c98f2802",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "cbdb0e8257264dd38523538a659ad6e0",
+      "status": "REVOKED"
+    }
+  ]
+}

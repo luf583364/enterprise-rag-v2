@@ -1,0 +1,136 @@
+{
+  "checkedAt": "2026-10-25T11:55:08.468Z",
+  "checks": [
+    "Actual AppShell prepares the employee session once; repeated preparation reuses it without blocking login.",
+    "Actual DialogueView uploads a synthetic file, accepts ready processing, and enables input/send for a non-approver with zero grant API calls.",
+    "Real send carries attachment_refs/session/revision; synthetic backend 403 egress_source_denied is shown, provisional success is removed, no automatic resend or grant request occurs.",
+    "Explicit refresh re-fetches; logout clears prepared policy rather than retaining authority."
+  ],
+  "requests": [
+    {
+      "path": "/api/sessions",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/messages",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/pending-task",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/pending-task",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/attachments/originals/synthetic-attachment/jobs",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/memory-capability",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "query": "?session_id=dialogue-default",
+      "method": "GET"
+    }
+  ],
+  "submissions": [
+    {
+      "message": "请总结这份合成资料。",
+      "session_id": "synthetic-session",
+      "history": [],
+      "stream": true,
+      "workspace_mode": "auto",
+      "execution_progress_version": "execution-task-progress.v2",
+      "report_delivery_progress_version": "report-delivery-progress.v1",
+      "delivery_stream_version": "delivery-stream.v1",
+      "client_correlation_id": "turn-8b538ee1-296d-4090-bbe4-bb4487d16526",
+      "expected_session_revision": 0,
+      "attachment_refs": [
+        "synthetic-attachment"
+      ],
+      "attachment_analysis_refresh": false,
+      "delivery_preference": "answer",
+      "network_contract_version": "network-policy.v1",
+      "answer_method": "cloud",
+      "expected_network_binding_revision": 7
+    }
+  ],
+  "errors": [],
+  "blocked": [],
+  "browser": "149.0.7827.55",
+  "origin": "http://127.0.0.1:54096",
+  "sourceSha256": {
+    "apps/web/src/components/AppShell.vue": "9088afbc1a940866d8c70c0fdadb6f8a774069cb56ef4204a29ccd5aa8e19275",
+    "apps/web/src/views/DialogueView.vue": "fcea6841846e049560b0bdc3b7dc0b6e33cbe5207f06fe15acb0ec952cce1e12",
+    "apps/web/src/stores/dialogue.ts": "d1c1e85ad4c71ec628e57449cf1081ae7ef3592204c930e151d4b013441d74e4",
+    "apps/web/src/api/networkPolicy.ts": "ca24dbeb9b4039265fa13f2720b1675b352ab79ebb465b6d17434e322d1a9170",
+    "packages/shared-types/src/networkPolicy.ts": "b8462caad45880a486b523986ec7331e6ceb7287dfb782bae4b52539324de9f0"
+  },
+  "modelCalls": 0,
+  "scope": "Real AppShell, DialogueView and Pinia stores, actual send to intercepted synthetic backend 403. No real backend/model/business acceptance."
+}

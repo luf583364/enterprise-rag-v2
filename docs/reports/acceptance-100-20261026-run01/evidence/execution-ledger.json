@@ -1,0 +1,42 @@
+[
+  {
+    "batch": "backend",
+    "outcomes": {
+      "passed": 2349,
+      "failed": 73,
+      "skipped": 3
+    },
+    "duration_s": 2339.11687040329,
+    "real_model_calls": 0,
+    "interpretation": "recheck replaces prior node verdict; focused OCR diagnostics repeat existing checks, never new acceptance cases"
+  },
+  {
+    "batch": "extended",
+    "outcomes": {
+      "passed": 312
+    },
+    "duration_s": 137.54631924629211,
+    "real_model_calls": 0,
+    "interpretation": "recheck replaces prior node verdict; focused OCR diagnostics repeat existing checks, never new acceptance cases"
+  },
+  {
+    "batch": "focused",
+    "outcomes": {
+      "passed": 1,
+      "failed": 3
+    },
+    "duration_s": 23.50699520111084,
+    "real_model_calls": 0,
+    "interpretation": "recheck replaces prior node verdict; focused OCR diagnostics repeat existing checks, never new acceptance cases"
+  },
+  {
+    "batch": "recheck",
+    "outcomes": {
+      "passed": 51,
+      "failed": 8
+    },
+    "duration_s": 40.0996949672699,
+    "real_model_calls": 0,
+    "interpretation": "recheck replaces prior node verdict; focused OCR diagnostics repeat existing checks, never new acceptance cases"
+  }
+]

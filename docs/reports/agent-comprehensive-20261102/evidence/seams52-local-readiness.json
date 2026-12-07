@@ -1,0 +1,55 @@
+{
+  "source_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+  "isolated_import_check": [
+    {
+      "module": "app.application.attachment_verification_alignment",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_verification_alignment.py",
+      "sha256": "dd287c6bd94ada6fc14ea51a72a2fcdeb8bf3e7a9728869385b3bcbe85cba06d"
+    },
+    {
+      "module": "app.application.attachment_semantic_entailment_verifier",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "0073b712d40bed49c97cbc25ede795175c6cab61f0025a856a351ed582791b7b"
+    },
+    {
+      "module": "app.application.attachment_analysis_reuse",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_analysis_reuse.py",
+      "sha256": "db5ad37ab35e150742a69bdcdc263f6f666d375412c43d2b71e4620f733c28a1"
+    }
+  ],
+  "tests": [
+    {
+      "evidence": "seams52-alignment-tests.xml",
+      "sha256": "f1ce886d6bfa5bd977c735303833baedbe1aa853204e1c556767b1bc3cc47577",
+      "cases": 93,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "evidence": "seams52-semantic-neighbors.xml",
+      "sha256": "6d01efd65995b9b8ea6eeb42a5e484dd28ef08119843648b0e5d99361e35252b",
+      "cases": 201,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "evidence": "seams52-root-final.xml",
+      "sha256": "c1b5ed38dcbb568ecf483ae38fe05fbcd07af7f42212ef104d543e8d5ebecc35",
+      "cases": 53,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "evidence": "seams52-protocol-and-revision-loop-final.xml",
+      "sha256": "860759f466f77218c440c897d35a0e5940b344083cb48f95a372921a9bb28518",
+      "cases": 9,
+      "failures": 0,
+      "errors": 0
+    }
+  ],
+  "frozen_assets_unchanged": true,
+  "model_calls": 0,
+  "business_requests": 0,
+  "runtime_loaded": false,
+  "server_started": false
+}

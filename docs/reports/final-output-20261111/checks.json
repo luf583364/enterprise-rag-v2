@@ -1,0 +1,284 @@
+{
+  "current_source_sha256": {
+    "apps/api/app/domain/generation/answer_presentation.py": "8aee6ebfc3f55d6f89922cabc9efd1f57fe52e5290343c87e913bfa36ad5fe25",
+    "apps/api/app/domain/generation/grounded_prompt.py": "d627d7e675b61e03ccd33ea36f730d18b179f2babf8521c65f557d8d9b5d6462",
+    "apps/api/app/domain/generation/map_reduce.py": "e066313f45d05d82440f495f91aa2742de5dabcb5b135310ca914a20eb081812",
+    "apps/api/app/application/orchestration/answer_service.py": "a3c988ff905de3110ab51eb19a5dbbe686129ead629a34674c7044bc17e8e3cc",
+    "apps/api/app/application/conversation/chat_service.py": "4cfc11656ac459672dd895b988fc669153293108a062c7332078e7aec32d4db1",
+    "apps/api/app/application/analysis/knowledge_semantic_analysis.py": "1f6ee7dadb363117850c72e3cc1022b0968cd246e0b78d9e2f93d9cb80528baf",
+    "apps/api/app/application/analysis/analytics_explanation.py": "f3bd354cc6e28f603a5e2979d4008555e2652ef672a19e954a6e15d50d1dfe87",
+    "apps/api/app/application/data_services/business_service.py": "8186af750b32ea9ed6794581e67946ef3a5f86139f76ad885395069abb1c039a",
+    "apps/api/app/domain/context/rewriter.py": "ee5df5e347bc9e7325390e188ee42441b9cd3cff9d51e6e7dca09c143ea5f051",
+    "apps/api/app/infrastructure/llm/factory.py": "d8ad54cf58e9753f6f3e347c358d0afcd6c381f9ff970747645c66113bf3b695",
+    "apps/api/app/domain/query_routing/semantic_task_context.py": "55a87f2566bcc17635723c4163da9d6ebcb53bb75c70aeb0d713920a3a1c95b3",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "acfe49a59aebe13f803ec7f6be9f8e5add56d2812066ebdfc61d98487c12abd7",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "49e49bb8b27a51bdb362670aa04ce5fc4d1f6abb40d3c7a794ac67eec6ced319",
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "3a2b6dfe4689429970aee447b79ad9c5967883ef61bd97cb3ff53690e8636fa5",
+    "apps/api/app/application/delivery/bounded_agent_delivery.py": "b3f64fd3bc2ea16c6968f3fd14daa5fb6d5971c5dd8e234381ff0f524429490e",
+    "apps/api/app/application/delivery/goal_delivery_projection.py": "8c1283953008a78334eb517a7f33dc4e5e8d09b56f8ae0646a5d9516a987920f",
+    "apps/web/src/utils/safeMarkdown.ts": "f8218fd0e23909715944fd3f8b325c0ee1cf26a2c3ca149c0f0ddcd4e6d8c6db",
+    "apps/web/src/utils/copyPlainText.ts": "3c55db77dd32634614037b6060847ffc21a1ee35427fc5b4c980a6af2e3309bc",
+    "apps/web/src/components/chat-home/SafeMarkdownContent.vue": "3d9c22eed344b24059b785c8718fa62207659ff3fa3f5e1e5ce686d7abff5020",
+    "apps/web/src/components/chat-home/SafeMarkdownList.vue": "8078b770748e28a948ac0ddbdc97e9e0b7b00d64d0b6c70e03fa2937afa5661f",
+    "apps/web/src/components/chat-home/SafeMath.vue": "02ac0be1dc710445b13e68025e68d28e35a4ca8c83e946c61fc6045c5518d691",
+    "apps/web/src/components/chat-home/SafeDiagram.vue": "264daf2a5979689b1aa29b05543857088d236f020103170b946b8ea4e3ec2da4",
+    "apps/api/app/tests/test_attachment_revision_read_seam.py": "d69c8e1a3371b3ef32192db33665bd62d9cc2575b88ab03a744c34a490b0804f",
+    "apps/api/app/tests/test_attachment_draft_input_normalization.py": "f50ced9317c4cef1727632148eb7f7918cdfed9085ebcf4070533188435fe80b"
+  },
+  "model_generator_modules": {
+    "before_plain": {
+      "file": "chat_service.py",
+      "sha256": "1055e5bce0fd680a6540acc6adf7d1f31871a5579400864a7173fbc51c88b969"
+    },
+    "after_plain": {
+      "file": "chat_service.py",
+      "sha256": "4cfc11656ac459672dd895b988fc669153293108a062c7332078e7aec32d4db1"
+    },
+    "before_guidance": {
+      "file": "answer_presentation.py",
+      "sha256": "389d5df862d0b1177db59dbb79c530da9138cc56f614f8f567832fbe07f4c33e"
+    }
+  },
+  "plain_exact_prompts_sha256": {
+    "diagram-after-wire.json": "64f9a34217c2e9a608051b93c8806ee812b7c7e8afb49f8d0911d93c78b937d2",
+    "diagram-before-wire.json": "5657e8f2a696d6ef6d4d06bd303346ef62f19854664c603d7dc904e661eabe60",
+    "followup-after-wire.json": "e7cf37d31ce802c9649b13f855223b2f532be6cc2f0101ce510beaa80765ab98",
+    "followup-before-wire.json": "ebcfbaf3d6ecdf518ea3fd013ffffc5bebb0e7e03113a92231d826f193552281"
+  },
+  "attachment_loaded_modules": {
+    "app.domain.generation.answer_presentation": {
+      "file": "answer_presentation.py",
+      "sha256": "8aee6ebfc3f55d6f89922cabc9efd1f57fe52e5290343c87e913bfa36ad5fe25"
+    },
+    "app.domain.agent_run.attachment_document_template": {
+      "file": "attachment_document_template.py",
+      "sha256": "3fcba2785f17af3b103d646dedc05a2d0ecfb79b3c199986e3fe5f729f9e69e0"
+    },
+    "app.domain.agent_run.attachment_analysis_draft": {
+      "file": "attachment_analysis_draft.py",
+      "sha256": "acfe49a59aebe13f803ec7f6be9f8e5add56d2812066ebdfc61d98487c12abd7"
+    },
+    "app.domain.context.rewriter": {
+      "file": "rewriter.py",
+      "sha256": "ee5df5e347bc9e7325390e188ee42441b9cd3cff9d51e6e7dca09c143ea5f051"
+    },
+    "app.infrastructure.llm.factory": {
+      "file": "factory.py",
+      "sha256": "d8ad54cf58e9753f6f3e347c358d0afcd6c381f9ff970747645c66113bf3b695"
+    },
+    "app.application.conversation.chat_service": {
+      "file": "chat_service.py",
+      "sha256": "4cfc11656ac459672dd895b988fc669153293108a062c7332078e7aec32d4db1"
+    },
+    "app.application.analysis.attachment_full_text_analysis": {
+      "file": "attachment_full_text_analysis.py",
+      "sha256": "ee8565b2a5a946dafbbf40b0ca293c5edd19fbef4949ab62f7bfd7f5824a0717"
+    },
+    "app.application.delivery.attachment_full_text_delivery": {
+      "file": "attachment_full_text_delivery.py",
+      "sha256": "5ec92a24d96eb04217495f51e7b2aab99e4569bc5a1d768ac9f14e5dab30a0dd"
+    },
+    "app.application.delivery.bounded_agent_delivery": {
+      "file": "bounded_agent_delivery.py",
+      "sha256": "472211ed850bd4defddabdca8e3fb21fe55bf4a72718845ad6594c9aaaec7ec0"
+    },
+    "app.application.orchestration.bounded_chat_agent": {
+      "file": "bounded_chat_agent.py",
+      "sha256": "9aff8683cf31243aec1e6ea7b126fdfb0c1616bb42243e697587dafe0141849e"
+    }
+  },
+  "attachment": {
+    "sse_equals_history": true,
+    "answer_sha256": "10d5b9bf6ceb5f6fd94a6fa8db0d166819297a9827c7986616d0d82d143592a8",
+    "sse_types": [
+      "answer_delta",
+      "answer_view",
+      "citations",
+      "context",
+      "done",
+      "retrieval",
+      "route",
+      "start",
+      "task_progress",
+      "verified_section",
+      "warning"
+    ],
+    "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf"
+  },
+  "page_replay": {
+    "checks": [
+      "diagram-before",
+      "diagram-after",
+      "followup-before",
+      "followup-after",
+      "att identical SSE and recovered history (4 table rows)",
+      "repair5 identical SSE and recovered history (5 table rows)"
+    ],
+    "downloadHits": 0,
+    "loaded": [
+      "/src/components/MessageBubble.vue",
+      "/src/components/chat-home/SafeMarkdownContent.vue",
+      "/src/utils/safeMarkdown.ts",
+      "/src/components/chat-home/SafeDiagram.vue"
+    ],
+    "errors": [],
+    "external": []
+  },
+  "prior_real_responses_page_replay": {
+    "checks": [
+      "steps-before",
+      "steps-after",
+      "branch-before",
+      "nested steps copied with original Markdown",
+      "branch-after",
+      "metric-before",
+      "metric-after",
+      "formula-before",
+      "formula-after",
+      "intro-before",
+      "intro-after",
+      "compare-before",
+      "comparison table stays inside a narrow page",
+      "compare-after",
+      "summary-before",
+      "summary-after",
+      "file-before",
+      "file-after",
+      "fact-before",
+      "fact-after",
+      "advice-before",
+      "advice-after",
+      "orders: three historic turns retain 12 months each and two exact workbooks after reload"
+    ],
+    "downloadHits": 4,
+    "loaded": [
+      "/src/components/MessageBubble.vue",
+      "/src/components/chat-home/SafeMarkdownContent.vue",
+      "/src/utils/safeMarkdown.ts"
+    ],
+    "errors": [],
+    "external": []
+  },
+  "order_replay": {
+    "source_sha256": "ef0940c6babd0318b9cecc20901872fd2b0972102165d0fc0616c100c6108636",
+    "rows_per_turn": [
+      12,
+      12,
+      12
+    ],
+    "workbooks": 2
+  },
+  "artifacts_sha256": {
+    "attachment-after-batched-revision.md": "7d2c03bf35a5e500d8435f98a2b308f88a43663c6e22fbcf1d4f17f593c29397",
+    "attachment-final-partial.md": "c1f2eab13f400b69af7d1fbdf603a86141a0e3e02b070520e5b92b5e086b602a",
+    "attachment-history.png": "9a8b97c132e095d2ab1886dba8d38057e87fb2dd162296da2b553ba0d81b83cd",
+    "attachment-revised-history.png": "f8aa358c9c53b5c14eb16cecf2d87923bd72ef9645500e8c01a10f805cfb858f",
+    "branch-current.png": "d8b6c65104e525305bc78cbe28b76af1388bd15a3193e678d4a7c1f019d6c691",
+    "branch-previous.png": "544383eb1292100ab72e3b68be76a77b09b8a90e3a37f8e7b6a62fb995b74180",
+    "comparison.png": "1b1507626d45398744e42226f057e3677f1f34198dba92b5ced5b28cf8746e42",
+    "flowchart-previous.png": "fac5f2e98cf30f5e740a8e05eb9be95f318287d063476540aba9cb078c3a4f9e",
+    "flowchart.png": "3b79424c2369bf9df727cafef9098225ff5958de95ac2cf5ed3f002ecc8e73b4",
+    "followup-table.png": "f72f8a84b596746ae08f10ca7c3a8cad91bfa2176e3801c7f6755b7d32c177aa",
+    "formula.png": "1886e199fcf6e63b0f9a71ec2baf2b10779c132b5cd2a6359728f5734c96db04",
+    "model-answers.md": "cb49be5231e052f8079077fbf238f7785ab0d0c82f86ef957e06523be0a0da62",
+    "synthetic-excel.xlsx": "b71245c49bd2a2ac8b2897dafae421fd044f86f32e86791fd52ddf2b2be490a0"
+  },
+  "attachment_batched_revision": {
+    "scope": "replayed exact first draft and entailment inputs, live coverage, revision, re-verification, actual SSE and history",
+    "sse_equals_history": true,
+    "answer_sha256": "2cd1f84e3eb66729cea48840fe502ddcd110eab8027a06acb6923d1e2c9b7da7",
+    "loaded_modules": {
+      "app.domain.generation.answer_presentation": {
+        "file": "answer_presentation.py",
+        "sha256": "8aee6ebfc3f55d6f89922cabc9efd1f57fe52e5290343c87e913bfa36ad5fe25"
+      },
+      "app.domain.agent_run.attachment_document_template": {
+        "file": "attachment_document_template.py",
+        "sha256": "49e49bb8b27a51bdb362670aa04ce5fc4d1f6abb40d3c7a794ac67eec6ced319"
+      },
+      "app.domain.agent_run.attachment_analysis_draft": {
+        "file": "attachment_analysis_draft.py",
+        "sha256": "acfe49a59aebe13f803ec7f6be9f8e5add56d2812066ebdfc61d98487c12abd7"
+      },
+      "app.domain.context.rewriter": {
+        "file": "rewriter.py",
+        "sha256": "ee5df5e347bc9e7325390e188ee42441b9cd3cff9d51e6e7dca09c143ea5f051"
+      },
+      "app.infrastructure.llm.factory": {
+        "file": "factory.py",
+        "sha256": "d8ad54cf58e9753f6f3e347c358d0afcd6c381f9ff970747645c66113bf3b695"
+      },
+      "app.application.conversation.chat_service": {
+        "file": "chat_service.py",
+        "sha256": "4cfc11656ac459672dd895b988fc669153293108a062c7332078e7aec32d4db1"
+      },
+      "app.application.analysis.attachment_full_text_analysis": {
+        "file": "attachment_full_text_analysis.py",
+        "sha256": "ee8565b2a5a946dafbbf40b0ca293c5edd19fbef4949ab62f7bfd7f5824a0717"
+      },
+      "app.application.delivery.attachment_full_text_delivery": {
+        "file": "attachment_full_text_delivery.py",
+        "sha256": "5ec92a24d96eb04217495f51e7b2aab99e4569bc5a1d768ac9f14e5dab30a0dd"
+      },
+      "app.application.delivery.bounded_agent_delivery": {
+        "file": "bounded_agent_delivery.py",
+        "sha256": "b3f64fd3bc2ea16c6968f3fd14daa5fb6d5971c5dd8e234381ff0f524429490e"
+      },
+      "app.application.orchestration.bounded_chat_agent": {
+        "file": "bounded_chat_agent.py",
+        "sha256": "fc6ea9ca1a3913b43d06f3b8524dbd898caebbdba8581738fd3dc014ae11bf5b"
+      }
+    },
+    "verified_record_rows_before_after": [
+      4,
+      5
+    ],
+    "submitted_document_corrections": 2,
+    "submitted_record_corrections": 2
+  },
+  "actual_provider_usage": {
+    "live_attachment": {
+      "calls": 21,
+      "tokens": 209742,
+      "preflight_stops": [
+        {
+          "reason": "TOKEN_LIMIT",
+          "reserve": 144488,
+          "at": 1794371938.8736959,
+          "waited_seconds": 0.0014103000285103917
+        }
+      ]
+    },
+    "live_chat_comparison": {
+      "calls": 4,
+      "tokens": 3788,
+      "preflight_stops": []
+    },
+    "live_coverage_for_replay": {
+      "calls": 1,
+      "tokens": 8498,
+      "preflight_stops": [
+        {
+          "reason": "TOKEN_LIMIT",
+          "reserve": 139038,
+          "at": 1794372696.5618565,
+          "waited_seconds": 0.0011670999811030924
+        }
+      ]
+    },
+    "live_batched_repair_and_review": {
+      "calls": 9,
+      "tokens": 87126,
+      "preflight_stops": [
+        {
+          "reason": "TOKEN_LIMIT",
+          "reserve": 155310,
+          "at": 1794372870.677319,
+          "waited_seconds": 0.0017489000456407666
+        }
+      ]
+    }
+  },
+  "total_calls": 35,
+  "total_tokens": 309154
+}

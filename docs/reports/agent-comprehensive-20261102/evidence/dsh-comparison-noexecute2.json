@@ -1,0 +1,97 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+    "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "4313820f-3918-44a2-8cae-fe2577a5f038",
+    "expected_session_revision": 4,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 13.471040300002642,
+  "first_result_seconds": 13.30494550000003,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "576f40fb-3365-4cee-a427-e42b26f5c8f8",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "timestamp": "2026-11-02T08:59:39.410141+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "576f40fb-3365-4cee-a427-e42b26f5c8f8",
+        "agent_run_id": "d2739c163f2e756e02dfd48ef74098491f2faeb97fa416eb76034a8e20ddaddf",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "明白，本轮不读取、不生成、不查询。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "核对方法（简短版）：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. **先补齐来源**：本次附件标识为空，无法回读交接记录原文，因此不能凭记忆核对。请重新上传该记录。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. **逐格对照**：任务、负责人、截止日期这三列中的每个单元格都要与原文逐字比对，不作改写、不作缩写。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. **日期保原样**：保留原文写法，如“2026年11月4日”不得改成 2026/11/4 或 11-04。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "4. **缺失填“待确认”**：原文没写的负责人或截止日期一律填“待确认”，不留空、不推断。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "5. **结构检查**：确认只有三列，行数与原文任务条目数一致，无合并单元格、无多余列。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "6. **内容纯净**：表中不含分析、建议、备注等原文之外的内容。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "需要实际执行时，请重新上传附件并说明是否导出 Excel。"
+    },
+    {
+      "type": "done",
+      "request_id": "576f40fb-3365-4cee-a427-e42b26f5c8f8",
+      "latency_ms": 5187
+    }
+  ]
+}

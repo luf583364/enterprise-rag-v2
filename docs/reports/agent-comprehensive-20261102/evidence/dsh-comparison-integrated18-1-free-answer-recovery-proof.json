@@ -1,0 +1,64 @@
+{
+  "main_models": [
+    "deepseek-v4-pro",
+    "deepseek-v4-pro",
+    "deepseek-v4-pro"
+  ],
+  "first_free_candidate_chars": 1997,
+  "third_feedback": [
+    {
+      "role": "user",
+      "content": "Internal output-validation feedback: the preceding free-text answer cannot fit the existing brief source-bound answer contract and has not been delivered or verified. Call submit_attachment_analysis with the declared document slots and field bounds. Treat the prior text as an unverified draft: correct unsupported assertions against the already-read source rather than merely splitting it. Preserve the user requirements and already-read sources; submit only unverified candidates. Do not read the same material again or expand scope. The original call budget still applies."
+    }
+  ],
+  "third_function": "submit_attachment_analysis",
+  "third_arguments_json_valid": true,
+  "draft_valid": false,
+  "errors": [
+    {
+      "type": "value_error",
+      "loc": [
+        "claims",
+        0,
+        "document"
+      ],
+      "msg": "Value error, only recommendations have an audience"
+    },
+    {
+      "type": "value_error",
+      "loc": [
+        "claims",
+        2,
+        "document"
+      ],
+      "msg": "Value error, only recommendations have an audience"
+    },
+    {
+      "type": "value_error",
+      "loc": [
+        "claims",
+        3,
+        "document"
+      ],
+      "msg": "Value error, only recommendations have an audience"
+    },
+    {
+      "type": "value_error",
+      "loc": [
+        "claims",
+        4,
+        "document"
+      ],
+      "msg": "Value error, only recommendations have an audience"
+    },
+    {
+      "type": "value_error",
+      "loc": [
+        "claims",
+        5,
+        "document"
+      ],
+      "msg": "Value error, only recommendations have an audience"
+    }
+  ]
+}

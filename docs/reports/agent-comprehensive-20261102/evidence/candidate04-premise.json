@@ -1,0 +1,68 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "这份表里2025年订单数下降了，请核验这个前提，再分别说明哪些客户贡献了变化，以及客户为什么减少采购。只依据附件，不查询业务数据库、不生成文件。",
+    "session_id": "e87ae02d4cfa439e9dc4fcf9ae2e3bd1",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "d62178e4-086a-438e-bf40-ed06180c33da",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [
+      "att_6af7a8b89cc5482f95b61f41e9944438"
+    ],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 28.713503399998444,
+  "first_result_seconds": 28.713390599998093,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "6adb1620-765f-4196-aacd-4d76088f75ae",
+      "session_id": "e87ae02d4cfa439e9dc4fcf9ae2e3bd1",
+      "timestamp": "2026-11-02T06:36:08.278107+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "6adb1620-765f-4196-aacd-4d76088f75ae",
+        "agent_run_id": "82de01bf9fc05324cd687574a4aff8f1928bbd052f5500f9c5a32d30dfee6a12",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "6adb1620-765f-4196-aacd-4d76088f75ae",
+        "agent_run_id": "82de01bf9fc05324cd687574a4aff8f1928bbd052f5500f9c5a32d30dfee6a12",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "已读取材料，但尚未形成可核验的交付结果；本次未生成文件。"
+    },
+    {
+      "type": "done",
+      "request_id": "6adb1620-765f-4196-aacd-4d76088f75ae",
+      "latency_ms": 23844
+    }
+  ]
+}

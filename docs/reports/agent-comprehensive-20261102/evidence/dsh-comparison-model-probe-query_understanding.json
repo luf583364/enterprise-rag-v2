@@ -1,0 +1,11 @@
+{
+  "test_id": "32c48a88462a431690c93f0b48b47fd9",
+  "status": "passed",
+  "checked_at": "2026-11-02T07:59:49.669362Z",
+  "expires_at": "2026-11-02T08:14:49.669362Z",
+  "connection_fingerprint": "dd81624ad9144b66bd9c4cb4c8b8d86d",
+  "model_id": "deepseek-flash",
+  "purpose_id": "query_understanding",
+  "latency_ms": 985,
+  "error_code": null
+}

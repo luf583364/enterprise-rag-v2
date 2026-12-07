@@ -1,0 +1,226 @@
+{
+  "statuses": {
+    "BLOCKED": 75,
+    "PASS": 25
+  },
+  "by_domain": {
+    "企业问答": {
+      "BLOCKED": 3
+    },
+    "阅读资料": {
+      "BLOCKED": 3
+    },
+    "写作助手": {
+      "BLOCKED": 3
+    },
+    "对比审阅": {
+      "BLOCKED": 3
+    },
+    "提取信息": {
+      "BLOCKED": 3
+    },
+    "处理表格": {
+      "BLOCKED": 3
+    },
+    "制作报告": {
+      "BLOCKED": 3
+    },
+    "制作汇报": {
+      "BLOCKED": 3
+    },
+    "整理会议": {
+      "BLOCKED": 3
+    },
+    "文件工具": {
+      "PASS": 1,
+      "BLOCKED": 2
+    },
+    "路由、连续对话与交付要求": {
+      "BLOCKED": 3
+    },
+    "模型管理与跨供应商选择": {
+      "PASS": 2,
+      "BLOCKED": 1
+    },
+    "附件企业预授权": {
+      "PASS": 2,
+      "BLOCKED": 1
+    },
+    "GLM OCR": {
+      "BLOCKED": 3
+    },
+    "企业技能生命周期": {
+      "PASS": 1,
+      "BLOCKED": 2
+    },
+    "组织、角色与权限诊断": {
+      "BLOCKED": 2,
+      "PASS": 1
+    },
+    "销售数据与 BI": {
+      "BLOCKED": 3
+    },
+    "物流数据与 BI": {
+      "BLOCKED": 3
+    },
+    "外贸数据快照与只读看板": {
+      "PASS": 1,
+      "BLOCKED": 2
+    },
+    "动态分析与多步骤规划": {
+      "PASS": 3
+    },
+    "对话记录、五层快照与诊断": {
+      "PASS": 3
+    },
+    "既有报告导出与下载": {
+      "BLOCKED": 1,
+      "PASS": 2
+    },
+    "定时报告与通知": {
+      "PASS": 3
+    },
+    "桌面启动与运行版本": {
+      "BLOCKED": 3
+    },
+    "企业问答/阅读资料": {
+      "BLOCKED": 1
+    },
+    "动态分析/工具结果": {
+      "BLOCKED": 1
+    },
+    "连续对话/附件隔离": {
+      "BLOCKED": 1
+    },
+    "组织权限/客户端缓存": {
+      "BLOCKED": 1
+    },
+    "阅读资料/来源绑定": {
+      "BLOCKED": 1
+    },
+    "文件工具/上传": {
+      "BLOCKED": 1
+    },
+    "文件工具/类型校验": {
+      "PASS": 1
+    },
+    "处理表格/CSV解析": {
+      "PASS": 1
+    },
+    "处理表格/多来源补列": {
+      "PASS": 1
+    },
+    "处理表格/两表对账": {
+      "BLOCKED": 1
+    },
+    "整理会议/日期": {
+      "BLOCKED": 1
+    },
+    "制作汇报/单位保真": {
+      "BLOCKED": 1
+    },
+    "提取信息/同名实体": {
+      "BLOCKED": 1
+    },
+    "路由/多轮否定": {
+      "BLOCKED": 1
+    },
+    "对比审阅/否定词": {
+      "BLOCKED": 1
+    },
+    "流式交付/重连": {
+      "BLOCKED": 1
+    },
+    "任务提交/幂等": {
+      "PASS": 1
+    },
+    "上传限制/实际阈值": {
+      "PASS": 1
+    },
+    "附件数量限制": {
+      "BLOCKED": 1
+    },
+    "授权/撤权竞态": {
+      "BLOCKED": 1
+    },
+    "企业问答/知识库缓存": {
+      "BLOCKED": 1
+    },
+    "模型路由/故障降级": {
+      "BLOCKED": 1
+    },
+    "模型菜单/发布撤销": {
+      "BLOCKED": 1
+    },
+    "产物交付/完整性": {
+      "PASS": 1
+    },
+    "处理表格/公式型文本": {
+      "BLOCKED": 1
+    },
+    "制作报告/来源定位": {
+      "BLOCKED": 1
+    },
+    "处理表格/冻结选区": {
+      "BLOCKED": 1
+    },
+    "页面/来源渲染": {
+      "BLOCKED": 1
+    }
+  },
+  "by_layer": [
+    {
+      "layer": "live-required",
+      "status": "BLOCKED",
+      "count": 26
+    },
+    {
+      "layer": "isolated-partial",
+      "status": "BLOCKED",
+      "count": 35
+    },
+    {
+      "layer": "historical-read",
+      "status": "BLOCKED",
+      "count": 2
+    },
+    {
+      "layer": "contract-gap",
+      "status": "BLOCKED",
+      "count": 9
+    },
+    {
+      "layer": "offline-read",
+      "status": "PASS",
+      "count": 1
+    },
+    {
+      "layer": "isolated",
+      "status": "PASS",
+      "count": 19
+    },
+    {
+      "layer": "live-read",
+      "status": "PASS",
+      "count": 4
+    },
+    {
+      "layer": "read-partial",
+      "status": "BLOCKED",
+      "count": 2
+    },
+    {
+      "layer": "baseline-drift",
+      "status": "BLOCKED",
+      "count": 1
+    },
+    {
+      "layer": "isolated-browser",
+      "status": "PASS",
+      "count": 1
+    }
+  ],
+  "current_readonly_pass": 4,
+  "new_real_model_calls": 0,
+  "new_real_business_acceptance_pass": 0
+}

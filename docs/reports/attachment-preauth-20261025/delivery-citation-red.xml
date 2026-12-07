@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="4.668" timestamp="2026-10-26T00:17:47.462801+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_partial_document_without_summary_keeps_citation_selection_closed" time="3.007"><failure message="AssertionError: ('ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_PROVIDER_UNAVAILABLE',)&#10;assert None is not None&#10; +  where None = AttachmentFullTextAnalysisRunResult(outcome='refused', artifact=None, analysis_output=AnalysisOutputEnvelopeV1(analysi...2aa8c6df0ad800f866881ca4eed6866b952d0f94'), reason_codes=('ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_PROVIDER_UNAVAILABLE',)).artifact">def test_partial_document_without_summary_keeps_citation_selection_closed():
+        from app.tests.test_attachment_document_template import Verifier
+        from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
+    
+        request = _two_chunk_request()
+        first, second = (item.evidence_id for item in request.evidence.items)
+        claims = [{
+            "role": "finding", "text": f"Synthetic fact {index}",
+            "document": AttachmentDocumentContentV2(
+                slot="finding", title=f"Topic {index}", body=f"Synthetic fact {index}",
+            ).model_dump(mode="json"),
+            "evidence_ids": [first if index &lt; 8 else second],
+        } for index in range(9)]
+        analysis = AttachmentFullTextAnalysisCoordinator(
+            strategy=AttachmentSemanticAnalysisStrategy(
+                _QueueCompletion(json.dumps({"claims": claims})), document_template_enabled=True,
+            ),
+            verifier=ClaimVerifierV2(semantic_verifier=Verifier()),
+        ).analyze(request, produced_at=NOW + timedelta(seconds=3))
+&gt;       assert analysis.artifact is not None, analysis.reason_codes
+E       AssertionError: ('ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_PROVIDER_UNAVAILABLE',)
+E       assert None is not None
+E        +  where None = AttachmentFullTextAnalysisRunResult(outcome='refused', artifact=None, analysis_output=AnalysisOutputEnvelopeV1(analysi...2aa8c6df0ad800f866881ca4eed6866b952d0f94'), reason_codes=('ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_PROVIDER_UNAVAILABLE',)).artifact
+
+apps\api\app\tests\test_attachment_full_text_delivery.py:113: AssertionError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,20 @@
+{
+  "fixture": true,
+  "runId": "cbe27c4734987fb1de47f52eb213d6b3c19cbc6ce6687a35a6ae6407283f29cd",
+  "state": {
+    "schema_version": "bounded-chat-run.v1",
+    "run_id": "cbe27c4734987fb1de47f52eb213d6b3c19cbc6ce6687a35a6ae6407283f29cd",
+    "session_id": "session-9fda1b33-5094-465d-8aa9-ebacb4fb11ed",
+    "request_id": "ed2fab99-65c7-4037-b361-e58e6f1ac1b2",
+    "status": "cancelled",
+    "created_at": 1793604236.3702974,
+    "updated_at": 1793604240.373583,
+    "deadline": 1793604536.3702974,
+    "attempt": 1,
+    "model_calls": 0,
+    "sequence": 3,
+    "file_count": 0,
+    "error": "agent_cancelled"
+  },
+  "errors": []
+}

@@ -1,0 +1,64 @@
+[
+  {
+    "url": "/api/chat/agent-runs/7aeedfed79a8104128e3b12a121dfd7acd2e64a8b183bbb455280c12cb672e26/files/analysis",
+    "status": 200,
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\agent-comprehensive-20261102\\evidence\\dsh-comparison-integrated24-2-analysis.xlsx",
+    "sha256": "47a129fb71dd8e05a5f905a3824b8f7d25366e7a16d9f45c4bcc5bd88b2cf14e",
+    "sheets": {
+      "行动清单": [
+        [
+          "主题",
+          "行动建议",
+          "具体做法",
+          "来源类型",
+          "完成标准"
+        ],
+        [
+          "表达与逻辑",
+          "提高逻辑能力需培养复述能力",
+          "永远用第三视角讲述自己的经历",
+          "原文明确",
+          "补充建议：能连贯、有条理地用第三视角复述一件事，让人有身临其境之感"
+        ],
+        [
+          "表达与逻辑",
+          "提高逻辑能力需坚持书写",
+          "给自己或对象写信，把心里想说表达出来",
+          "原文明确",
+          "补充建议：养成周期性书写的习惯，能把心中所想完整、清晰地表达出来"
+        ]
+      ],
+      "来源明细": [
+        [
+          "结果工作表",
+          "结果行",
+          "基准或原记录引用",
+          "原记录工作表",
+          "原记录行"
+        ],
+        [
+          "行动清单",
+          2,
+          "answer-view-f679969b9ce07b7cc5593cff",
+          "attachment-records-b50d6161d5af1ea0f92b36e5",
+          1
+        ],
+        [
+          "行动清单",
+          3,
+          "answer-view-f679969b9ce07b7cc5593cff",
+          "attachment-records-b50d6161d5af1ea0f92b36e5",
+          2
+        ]
+      ],
+      "交付说明": [
+        [
+          "核对范围与限制"
+        ],
+        [
+          "来源类型列沿用原表，说明原有内容的来源；新增列中标注“补充建议”的内容为本次建议，不是原文既定要求。"
+        ]
+      ]
+    }
+  }
+]

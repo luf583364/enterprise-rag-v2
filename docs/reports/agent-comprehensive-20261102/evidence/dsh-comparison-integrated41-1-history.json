@@ -1,0 +1,1027 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "910034de54694497a75234443044d028",
+      "session_id": "5fcd3a85684a4ddc937c885569a37d8f",
+      "role": "user",
+      "content": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": null,
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_5a90f920e4964c739a14f7179eda1080"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-04T01:01:15.161162+00:00"
+    },
+    {
+      "message_id": "fe039024b4e547c1b7c9d5d34f92a9ab",
+      "session_id": "5fcd3a85684a4ddc937c885569a37d8f",
+      "role": "assistant",
+      "content": "## 结论\n\n—\n\n## 文件概览\n\n—\n\n## 核心发现\n\n1. 核心发现：\n\n   1. 关于人生意义：值得认真对待的两件事是找对爱人和事业，分别对应价值感与归属感；当下困惑主要源于节奏太快带来的价值感弱和总想要标准优化过的答案，主张不纠结山顶的问题、踏实过好当下，意义在于背负问题前进、等待答案的过程，最终放下即是答案。\n   2. 关于表达：嘴笨的根本是行为逻辑的缺失而非嘴巴问题，两个原因是语言化易受网络流行语影响、以及从未系统性学过逻辑尤其缺少概率视角；方法是练习用第三视角复述经历和坚持书写。\n   3. 关于过程与结局：把结局看得太重，中间的故事都会变成说教，反之过程本身会熠熠生辉。\n   4. 关于陌生社交：年轻人不擅长陌生社交，需要二狗这样的中间人牵线搭桥，用轻松真实的方式高效地让陌生人互相了解。\n\n## 行动建议\n\n**补充建议 · 读者**\n\n1. 坚持书写，表达自己的观点。\n\n\n## 限制说明\n\n- 已移除缺少证据支持或不满足证据约束的候选内容。",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "c4c30b8a-caf8-427c-ac8f-b4d911a49092",
+          "agent_run_id": "297f45515bf75181163ffe7c6f8ef72f9986c2419e8cadf3e4c8b4128c2973d8",
+          "sequence": 142,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "limited",
+          "nodes": [],
+          "started_at": "2026-11-04T01:01:13.242591Z",
+          "elapsed_ms": 115532,
+          "operations": [
+            {
+              "operation_id": "op-7216654bfd35ec52",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:17.225629Z",
+              "finished_at": "2026-11-04T01:01:19.394693Z",
+              "elapsed_ms": 2137,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-137a38c726b09c79",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+              "source_ref": "att_5a90f920e4964c739a14f7179eda1080",
+              "source_name": "视频总结.docx",
+              "started_at": "2026-11-04T01:01:19.412711Z",
+              "finished_at": "2026-11-04T01:01:19.495904Z",
+              "elapsed_ms": 79,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-2841142d5ebf0c0a",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "分析已读取内容",
+              "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:19.542837Z",
+              "finished_at": "2026-11-04T01:01:29.218247Z",
+              "elapsed_ms": 9648,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-a890bd4aaabc8765",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:29.273514Z",
+              "finished_at": "2026-11-04T01:01:35.945149Z",
+              "elapsed_ms": 6634,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-bb65fecf4613f641",
+              "ordinal": 5,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:35.971101Z",
+              "finished_at": "2026-11-04T01:01:36.021176Z",
+              "elapsed_ms": 46,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-e1a521aa05e4ede1",
+              "ordinal": 6,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": "有 2 段正文、0 行候选未通过原文核对。",
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:36.080838Z",
+              "finished_at": "2026-11-04T01:01:42.290640Z",
+              "elapsed_ms": 6209,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-f03858aeed3c2082",
+              "ordinal": 7,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:42.385410Z",
+              "finished_at": "2026-11-04T01:01:46.998046Z",
+              "elapsed_ms": 4581,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-f455c0795b1ba884",
+              "ordinal": 8,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:47.022138Z",
+              "finished_at": "2026-11-04T01:01:47.046691Z",
+              "elapsed_ms": 18,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-f53b99da0132a8f8",
+              "ordinal": 9,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:47.110676Z",
+              "finished_at": "2026-11-04T01:01:51.676422Z",
+              "elapsed_ms": 4534,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-11d37c5d6a81062a",
+              "ordinal": 10,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:51.700141Z",
+              "finished_at": "2026-11-04T01:01:51.725831Z",
+              "elapsed_ms": 17,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-a1e21d26ff6ea6b0",
+              "ordinal": 11,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:51.792856Z",
+              "finished_at": "2026-11-04T01:01:54.992091Z",
+              "elapsed_ms": 3161,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-7f8de6b3faa05849",
+              "ordinal": 12,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:55.016294Z",
+              "finished_at": "2026-11-04T01:01:55.063614Z",
+              "elapsed_ms": 39,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-04ab7797b5bd81c4",
+              "ordinal": 13,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:55.134690Z",
+              "finished_at": "2026-11-04T01:01:58.658178Z",
+              "elapsed_ms": 3484,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-da0030bb04e4a988",
+              "ordinal": 14,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:58.684339Z",
+              "finished_at": "2026-11-04T01:01:58.715303Z",
+              "elapsed_ms": 22,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-893aade08b474fd5",
+              "ordinal": 15,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:01:58.789595Z",
+              "finished_at": "2026-11-04T01:02:03.925381Z",
+              "elapsed_ms": 5097,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-6adaf6c32b0ef61f",
+              "ordinal": 16,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:03.952103Z",
+              "finished_at": "2026-11-04T01:02:03.982593Z",
+              "elapsed_ms": 20,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-fe55b8c7427dbcd6",
+              "ordinal": 17,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:04.041938Z",
+              "finished_at": "2026-11-04T01:02:10.933580Z",
+              "elapsed_ms": 6848,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-6769752e260b4624",
+              "ordinal": 18,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:10.961557Z",
+              "finished_at": "2026-11-04T01:02:10.991433Z",
+              "elapsed_ms": 20,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-3ea43bac8b8b9768",
+              "ordinal": 19,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:11.074352Z",
+              "finished_at": "2026-11-04T01:02:14.274451Z",
+              "elapsed_ms": 3156,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-83c7d445593cbe23",
+              "ordinal": 20,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:14.309893Z",
+              "finished_at": "2026-11-04T01:02:14.341042Z",
+              "elapsed_ms": 19,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-120ee1817f03b205",
+              "ordinal": 21,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:14.412252Z",
+              "finished_at": "2026-11-04T01:02:20.275136Z",
+              "elapsed_ms": 5813,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-1c7548040c97643b",
+              "ordinal": 22,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:20.311817Z",
+              "finished_at": "2026-11-04T01:02:20.370511Z",
+              "elapsed_ms": 47,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-01c76f54b2edfd44",
+              "ordinal": 23,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:20.466900Z",
+              "finished_at": "2026-11-04T01:02:23.946093Z",
+              "elapsed_ms": 3430,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-5a250da4bceb28ef",
+              "ordinal": 24,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:23.983723Z",
+              "finished_at": "2026-11-04T01:02:24.032421Z",
+              "elapsed_ms": 31,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-7db618b01492f9bf",
+              "ordinal": 25,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:24.115536Z",
+              "finished_at": "2026-11-04T01:02:27.832126Z",
+              "elapsed_ms": 3664,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-3acffda38ab65864",
+              "ordinal": 26,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:27.868495Z",
+              "finished_at": "2026-11-04T01:02:27.906716Z",
+              "elapsed_ms": 24,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-2cb15065f7c20503",
+              "ordinal": 27,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:27.977194Z",
+              "finished_at": "2026-11-04T01:02:34.498637Z",
+              "elapsed_ms": 6471,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-09b620e2a41230ce",
+              "ordinal": 28,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:34.531202Z",
+              "finished_at": "2026-11-04T01:02:34.574386Z",
+              "elapsed_ms": 26,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-c1958c765d3dd906",
+              "ordinal": 29,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:34.662159Z",
+              "finished_at": "2026-11-04T01:02:42.809137Z",
+              "elapsed_ms": 8095,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-1b479e2abf7bbb24",
+              "ordinal": 30,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:42.856264Z",
+              "finished_at": "2026-11-04T01:02:42.896840Z",
+              "elapsed_ms": 25,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-5efb433eee950d9e",
+              "ordinal": 31,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:42.974466Z",
+              "finished_at": "2026-11-04T01:02:48.320996Z",
+              "elapsed_ms": 5290,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-d958be3ce7c1616c",
+              "ordinal": 32,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:48.356501Z",
+              "finished_at": "2026-11-04T01:02:48.397912Z",
+              "elapsed_ms": 23,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-bde7d673db2be1e1",
+              "ordinal": 33,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:48.495037Z",
+              "finished_at": "2026-11-04T01:02:54.678590Z",
+              "elapsed_ms": 6120,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-60ace66b4fd73b8e",
+              "ordinal": 34,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:54.724721Z",
+              "finished_at": "2026-11-04T01:02:54.789265Z",
+              "elapsed_ms": 46,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-52b0e8742a046598",
+              "ordinal": 35,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:54.890289Z",
+              "finished_at": "2026-11-04T01:02:59.337099Z",
+              "elapsed_ms": 4387,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-aaab074e5c70f515",
+              "ordinal": 36,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:59.379266Z",
+              "finished_at": "2026-11-04T01:02:59.519694Z",
+              "elapsed_ms": 119,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-661571756c1defb6",
+              "ordinal": 37,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T01:02:59.612275Z",
+              "finished_at": "2026-11-04T01:03:07.324687Z",
+              "elapsed_ms": 7712,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": {
+          "message": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+          "attachment_refs": [
+            "att_5a90f920e4964c739a14f7179eda1080"
+          ]
+        },
+        "office_skill_run": null,
+        "agent_files": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-2db184b87369681a3f07a398",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-889143909ea2073c95e41dc2",
+            "revision": 1,
+            "artifact_hash": "25db24b466a9bb271a713c475162be074e3840c740cee4e898e70150f6af6295"
+          },
+          "request_id": "c4c30b8a-caf8-427c-ac8f-b4d911a49092",
+          "trace_id": "c4c30b8a-caf8-427c-ac8f-b4d911a49092",
+          "status": "partial",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-d39aff82dc8710c93865f703",
+              "label": "结论",
+              "order": 0,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-046cf0aa7213bde1ca689d97",
+                  "evidence-3a005fb2ae4aa16812e977f0",
+                  "evidence-4ecef23882c7071a731fed4a",
+                  "evidence-549005b2a882832fe5080fb4",
+                  "evidence-72f0df1325d41266948dd1eb",
+                  "evidence-95565aabf32fbf1c59d5d229",
+                  "evidence-b10c2c1dd3fda084d20fc017",
+                  "evidence-b4065fdac220b99fdc1a868d",
+                  "evidence-d7d0dc9674592a7335b92c95",
+                  "evidence-ed174a0545138dd2b6b54975"
+                ]
+              },
+              "citation_ids": [],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "—"
+            },
+            {
+              "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+              "label": "文件概览",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-046cf0aa7213bde1ca689d97",
+                  "evidence-3a005fb2ae4aa16812e977f0",
+                  "evidence-4ecef23882c7071a731fed4a",
+                  "evidence-549005b2a882832fe5080fb4",
+                  "evidence-72f0df1325d41266948dd1eb",
+                  "evidence-95565aabf32fbf1c59d5d229",
+                  "evidence-b10c2c1dd3fda084d20fc017",
+                  "evidence-b4065fdac220b99fdc1a868d",
+                  "evidence-d7d0dc9674592a7335b92c95",
+                  "evidence-ed174a0545138dd2b6b54975"
+                ]
+              },
+              "citation_ids": [],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "—"
+            },
+            {
+              "block_id": "answer-block-960e17975f42a2585dc0753d",
+              "label": "核心发现",
+              "order": 2,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-7e80969b37a46200c859a1d1"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-046cf0aa7213bde1ca689d97",
+                  "evidence-3a005fb2ae4aa16812e977f0",
+                  "evidence-4ecef23882c7071a731fed4a",
+                  "evidence-549005b2a882832fe5080fb4",
+                  "evidence-72f0df1325d41266948dd1eb",
+                  "evidence-95565aabf32fbf1c59d5d229",
+                  "evidence-b10c2c1dd3fda084d20fc017",
+                  "evidence-b4065fdac220b99fdc1a868d",
+                  "evidence-d7d0dc9674592a7335b92c95",
+                  "evidence-ed174a0545138dd2b6b54975"
+                ]
+              },
+              "citation_ids": [
+                "citation-cb63e9565776b4f8d8dfbf78",
+                "citation-fa61aecf81657dabcf11b149",
+                "citation-313d19584ef5174c6c28b6ed",
+                "citation-56ade7aa65db8897007688c7",
+                "citation-a545593263a00b0ce7a6dfdd",
+                "citation-6ca6a57d2ea0f9b9acc1cbd1",
+                "citation-3d445b1460347f3913a391c1",
+                "citation-3843de7fc72ba52297c7bc2f",
+                "citation-7f235972b6c44a09dc57cf0b",
+                "citation-a66918e181d3d6178a3b18fa"
+              ],
+              "visibility": "primary",
+              "kind": "key_findings",
+              "items": [
+                {
+                  "finding_id": "finding-0b2beb2073205e0154d4ca8d",
+                  "text": "核心发现：\n\n1. 关于人生意义：值得认真对待的两件事是找对爱人和事业，分别对应价值感与归属感；当下困惑主要源于节奏太快带来的价值感弱和总想要标准优化过的答案，主张不纠结山顶的问题、踏实过好当下，意义在于背负问题前进、等待答案的过程，最终放下即是答案。\n2. 关于表达：嘴笨的根本是行为逻辑的缺失而非嘴巴问题，两个原因是语言化易受网络流行语影响、以及从未系统性学过逻辑尤其缺少概率视角；方法是练习用第三视角复述经历和坚持书写。\n3. 关于过程与结局：把结局看得太重，中间的故事都会变成说教，反之过程本身会熠熠生辉。\n4. 关于陌生社交：年轻人不擅长陌生社交，需要二狗这样的中间人牵线搭桥，用轻松真实的方式高效地让陌生人互相了解。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-7e80969b37a46200c859a1d1",
+                  "citation_ids": [
+                    "citation-cb63e9565776b4f8d8dfbf78",
+                    "citation-fa61aecf81657dabcf11b149",
+                    "citation-313d19584ef5174c6c28b6ed",
+                    "citation-56ade7aa65db8897007688c7",
+                    "citation-a545593263a00b0ce7a6dfdd",
+                    "citation-6ca6a57d2ea0f9b9acc1cbd1",
+                    "citation-3d445b1460347f3913a391c1",
+                    "citation-3843de7fc72ba52297c7bc2f",
+                    "citation-7f235972b6c44a09dc57cf0b",
+                    "citation-a66918e181d3d6178a3b18fa"
+                  ],
+                  "evidence_ids": [
+                    "evidence-046cf0aa7213bde1ca689d97",
+                    "evidence-3a005fb2ae4aa16812e977f0",
+                    "evidence-4ecef23882c7071a731fed4a",
+                    "evidence-549005b2a882832fe5080fb4",
+                    "evidence-72f0df1325d41266948dd1eb",
+                    "evidence-95565aabf32fbf1c59d5d229",
+                    "evidence-b10c2c1dd3fda084d20fc017",
+                    "evidence-b4065fdac220b99fdc1a868d",
+                    "evidence-d7d0dc9674592a7335b92c95",
+                    "evidence-ed174a0545138dd2b6b54975"
+                  ]
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-6d504c01400c037a0301a81d",
+              "label": "补充建议 · 读者",
+              "order": 3,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-920a8db1436e8b98281d342f"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-046cf0aa7213bde1ca689d97",
+                  "evidence-3a005fb2ae4aa16812e977f0",
+                  "evidence-4ecef23882c7071a731fed4a",
+                  "evidence-549005b2a882832fe5080fb4",
+                  "evidence-72f0df1325d41266948dd1eb",
+                  "evidence-95565aabf32fbf1c59d5d229",
+                  "evidence-b10c2c1dd3fda084d20fc017",
+                  "evidence-b4065fdac220b99fdc1a868d",
+                  "evidence-d7d0dc9674592a7335b92c95",
+                  "evidence-ed174a0545138dd2b6b54975"
+                ]
+              },
+              "citation_ids": [
+                "citation-cb63e9565776b4f8d8dfbf78",
+                "citation-fa61aecf81657dabcf11b149",
+                "citation-313d19584ef5174c6c28b6ed",
+                "citation-56ade7aa65db8897007688c7",
+                "citation-a545593263a00b0ce7a6dfdd",
+                "citation-6ca6a57d2ea0f9b9acc1cbd1",
+                "citation-3d445b1460347f3913a391c1",
+                "citation-3843de7fc72ba52297c7bc2f",
+                "citation-7f235972b6c44a09dc57cf0b",
+                "citation-a66918e181d3d6178a3b18fa"
+              ],
+              "visibility": "primary",
+              "kind": "key_findings",
+              "items": [
+                {
+                  "finding_id": "finding-c8e2f67b111016aa8ee6c395",
+                  "text": "坚持书写，表达自己的观点。",
+                  "statement_kind": "recommendation",
+                  "claim_id": "attachment-semantic-claim-920a8db1436e8b98281d342f",
+                  "citation_ids": [
+                    "citation-cb63e9565776b4f8d8dfbf78",
+                    "citation-fa61aecf81657dabcf11b149",
+                    "citation-313d19584ef5174c6c28b6ed",
+                    "citation-56ade7aa65db8897007688c7",
+                    "citation-a545593263a00b0ce7a6dfdd",
+                    "citation-6ca6a57d2ea0f9b9acc1cbd1",
+                    "citation-3d445b1460347f3913a391c1",
+                    "citation-3843de7fc72ba52297c7bc2f",
+                    "citation-7f235972b6c44a09dc57cf0b",
+                    "citation-a66918e181d3d6178a3b18fa"
+                  ],
+                  "evidence_ids": [
+                    "evidence-046cf0aa7213bde1ca689d97",
+                    "evidence-3a005fb2ae4aa16812e977f0",
+                    "evidence-4ecef23882c7071a731fed4a",
+                    "evidence-549005b2a882832fe5080fb4",
+                    "evidence-72f0df1325d41266948dd1eb",
+                    "evidence-95565aabf32fbf1c59d5d229",
+                    "evidence-b10c2c1dd3fda084d20fc017",
+                    "evidence-b4065fdac220b99fdc1a868d",
+                    "evidence-d7d0dc9674592a7335b92c95",
+                    "evidence-ed174a0545138dd2b6b54975"
+                  ]
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 4,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-1289b0324aaa4f8d14f5a7ea"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-1289b0324aaa4f8d14f5a7ea",
+                  "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                  "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                  "severity": "warning"
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 5,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-046cf0aa7213bde1ca689d97",
+                  "evidence-3a005fb2ae4aa16812e977f0",
+                  "evidence-4ecef23882c7071a731fed4a",
+                  "evidence-549005b2a882832fe5080fb4",
+                  "evidence-72f0df1325d41266948dd1eb",
+                  "evidence-95565aabf32fbf1c59d5d229",
+                  "evidence-b10c2c1dd3fda084d20fc017",
+                  "evidence-b4065fdac220b99fdc1a868d",
+                  "evidence-d7d0dc9674592a7335b92c95",
+                  "evidence-ed174a0545138dd2b6b54975"
+                ]
+              },
+              "citation_ids": [
+                "citation-cb63e9565776b4f8d8dfbf78",
+                "citation-fa61aecf81657dabcf11b149",
+                "citation-313d19584ef5174c6c28b6ed",
+                "citation-56ade7aa65db8897007688c7",
+                "citation-a545593263a00b0ce7a6dfdd",
+                "citation-6ca6a57d2ea0f9b9acc1cbd1",
+                "citation-3d445b1460347f3913a391c1",
+                "citation-3843de7fc72ba52297c7bc2f",
+                "citation-7f235972b6c44a09dc57cf0b",
+                "citation-a66918e181d3d6178a3b18fa"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-cb63e9565776b4f8d8dfbf78",
+              "evidence_id": "evidence-046cf0aa7213bde1ca689d97",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b6 | chars:0-11",
+              "preview_text": "过程和结局哪个更重要？",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-fa61aecf81657dabcf11b149",
+              "evidence_id": "evidence-3a005fb2ae4aa16812e977f0",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b1 | chars:0-74",
+              "preview_text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-313d19584ef5174c6c28b6ed",
+              "evidence_id": "evidence-4ecef23882c7071a731fed4a",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b9 | chars:0-606",
+              "preview_text": "现在很多女生没有那么多接触面去接触一些新鲜的男生，或者是心仪的crush等等，所以则这样的场次和机会能让她快速地认识一些人，从创业初期就感知到，一定要让年轻人产生链接，线上的联系方式往往起不到什么促进作用，一定是要线下见面，回想一下，我们现在能在哪些地方认识异性，除非是朋友介绍，比如打个羽毛球，也是朋友介绍，很少有那种陌生异性社交，熟人社交那是朋友圈社交，陌生社交在我们国人身上就很陌生，我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交，需要一个轻松的氛围，而不是直接见面就爆自己的财富，车子，房子等等。现在这种方式往往在当代社交的环境里在下沉了，现在的年轻人更喜欢活泼一点，轻松一点，有趣一点。二狗的演出，其实问的问题往往也都是这些，车房钱这些问题，看似是一种比较激进的方式，其实效率很高，在很短的时间里，只能通过这些问题，让两个陌生的人最快的方式了解双方，并且在一个轻松，真实的环境里面，大家也不会觉得被过多冒犯，可能有的男生女生不好意思开口，二狗的角色恰恰就是这个中间人的角色，那他就直接了解到ta的需求，很多人认为这样的问答方式过于势利了，说其实爱情跟这些没有关联，我也不是说爱情一定跟这些东西关联，他们想问，不好意思问，只是从他的嘴里帮ta说出来了，ta会好受一点，这样效率也高一点，而且在一个轻松的氛围里来完成这件事情，轻松社交。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-56ade7aa65db8897007688c7",
+              "evidence_id": "evidence-549005b2a882832fe5080fb4",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b8 | chars:0-4",
+              "preview_text": "二狗专访",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-a545593263a00b0ce7a6dfdd",
+              "evidence_id": "evidence-72f0df1325d41266948dd1eb",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b0 | chars:0-10",
+              "preview_text": "人活着的意义是什么？",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-6ca6a57d2ea0f9b9acc1cbd1",
+              "evidence_id": "evidence-95565aabf32fbf1c59d5d229",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b7 | chars:0-91",
+              "preview_text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-3d445b1460347f3913a391c1",
+              "evidence_id": "evidence-b10c2c1dd3fda084d20fc017",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b3 | chars:0-22",
+              "preview_text": "终了，聚焦眼前的生活，你才能找到人生的意义。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-3843de7fc72ba52297c7bc2f",
+              "evidence_id": "evidence-b4065fdac220b99fdc1a868d",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b4 | chars:0-10",
+              "preview_text": "嘴笨、反应慢怎么办？",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-7f235972b6c44a09dc57cf0b",
+              "evidence_id": "evidence-d7d0dc9674592a7335b92c95",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b2 | chars:0-1409",
+              "preview_text": "为什么现在大家都比较执着问这个问题，是因为当下生活节奏太快，当生活节奏变快的时候，留给我们思考的时间变多了，留给我们胡思乱想的时间变多了，有句古话叫读万卷书不如行万里路，现在我们去了很多地方，但是我们所谓在认知方面的本质并没有提高，为什么？因为太快了，过去想去趟云南，我们至少走一年半载，如果你想看日照金山，那只一路的见闻和经历就是最好的经验跟背书，因为你会考虑吃什么，喝什么，怎么住，怎么过去等等，现在一张机票，几个小时就到了，甚至游玩的攻略都是别人做好的，所以如果不读书，出去玩的再多本质上和送信的邮差没有半点区别，就是因为这种节奏变快以后，让我们对现在的生活产生了困惑，这些困惑的来源主要有两点，一，就是价值感弱了，我们现在几乎很难创造东西了，要是回到一万五千年之前，会打一个结都会得到赞许，现在的价值感低源自于“太快了”，源自于现在我们想知道点什么，我们打开AI，随便找个大模型，问题一输进去，它就告诉我们了，我们得到的都是别人的答案，我们的脑子里没有我们自己的答案，但是我们为什么会纠结于这个问题，“吃得太饱了”，很多情况，我们一旦陷入快节奏里面，我们就老想要一个标准的，优化过的答案，而不是自己思考过的答案，我们对自己拥有的东西往往不知道珍稀，有这么一句话，只要你活着，你就被人羡慕，但是大家觉得，我们过得好吗？很多人的回答都是不好，各有各的理由，但是，我们现在会被谁羡慕呢？会被残疾人羡慕，我们的脑子里面没有残疾人，我们只会一味觉得，大家不应该都是独生子，独生女嘛，大家不应该都有自己的工作嘛，大家不应该都想某某东西嘛。大家忘记了，因为灾难，因为天灾人祸失去一条胳膊一条腿的人呢，我们脑子里面不会想这些，那我们今天如果是个残疾人呢，我们会被谁羡慕？会被那些看不见的人羡慕，会被那些说不出来话的人羡慕，就是只要你活着，你一定会被人羡慕，所以每个阶段里面，大家对人生的定义都一样嘛？不一样，但是有一件事情是共通的，叫不要去问山顶的问题，如果我们今天想去爬一座山，山顶就在那，我们想登顶，想一点点的去凑过去，你把它定为你人生的目标，但是你总是问一些山顶的问题，怎么样能考上清华啊？怎么样能嫁给王思聪啊？人这一辈子，怎么样才算成功啊，怎么样才叫幸福快乐啊，我们老聚焦山顶的问题，我们就忽略掉一件事，就是我们今天买的这个手抓饼可能就不那么香了，你老是想这个问题的时候，我怎么这么惨啊，我只能吃手抓",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-a66918e181d3d6178a3b18fa",
+              "evidence_id": "evidence-ed174a0545138dd2b6b54975",
+              "source_type": "temporary_attachment",
+              "file_id": "att_5a90f920e4964c739a14f7179eda1080",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b5 | chars:0-1009",
+              "preview_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_DEGRADED",
+            "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+          ],
+          "created_at": "2026-11-04T01:03:00.295331Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "3ba085536e394a6312ac5c4e1e8b252117758d448444649eaa5bd24ecfc0eed9"
+        }
+      },
+      "request_id": "c4c30b8a-caf8-427c-ac8f-b4d911a49092",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-04T01:03:08.900467+00:00"
+    }
+  ]
+}

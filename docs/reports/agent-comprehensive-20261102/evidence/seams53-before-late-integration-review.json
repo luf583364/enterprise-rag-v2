@@ -1,0 +1,30 @@
+{
+  "candidate_version": "01bb69bc97cbb5d01830f045e0714b222296b8f57bc7ff80aee1b89878d573c2",
+  "reviewer": "/root/coverage_v3_runtime_tests",
+  "root_checked": true,
+  "source_manifest_files": 71,
+  "ready_for_isolated_diagnostic_only": true,
+  "formal_acceptance_passed": false,
+  "real_business_passed": false,
+  "source_and_snapshot_match": true,
+  "preserved_controls": [
+    "scope",
+    "quote_identity",
+    "existing_one_revision",
+    "cancellation",
+    "idempotency",
+    "egress_permission",
+    "published_models"
+  ],
+  "unresolved": [
+    "R46 raw factual expansion supported",
+    "recommendation audience false rejection"
+  ],
+  "evidence": [
+    "seams53-demand-backend-integration.json",
+    "seams53-requirement-delivery-integration.json",
+    "seams53-lossless-quote-replay-comparison.json",
+    "seams53-ui-state-final.xml",
+    "seams53-transport-final.xml"
+  ]
+}

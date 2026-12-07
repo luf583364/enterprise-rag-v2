@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="7" time="7.538" timestamp="2026-11-05T10:38:28.734463+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_invented_unknown_resolution_repairs_protocol_without_filling_missing_answer" time="2.179" /><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_title_missing_q_repair_gets_previous_receipt_and_exact_unit[False]" time="0.014" /><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_title_missing_q_repair_gets_previous_receipt_and_exact_unit[True]" time="0.019" /><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_semantic_rejection_or_provider_timeout_does_not_rewrite_or_protocol_retry[False]" time="0.010" /><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_semantic_rejection_or_provider_timeout_does_not_rewrite_or_protocol_retry[True]" time="0.009" /><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_local_negative_drives_real_revision_preserves_other_claims_and_delivers[part]" time="3.706" /><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_local_negative_drives_real_revision_preserves_other_claims_and_delivers[relation]" time="0.345"><failure message="AssertionError: assert (1 == 2)&#10; +  where 1 = len([(AttachmentAnalysisDraftV1(schema_version='attachment-analysis-draft.v1', claims=(AttachmentDraftClaimV1(source_refs=...egative_drives_real_revision_preserves_other_claims_and_delivers.&lt;locals&gt;.LocalNegative object at 0x000002C2BDC0CB00&gt;)])">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/tmp-protocol-recovery-context-52loop/test_local_negative_drives_rea1')
+negative_at = 'relation'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('negative_at', ['part', 'relation'])
+    async def test_local_negative_drives_real_revision_preserves_other_claims_and_delivers(tmp_path, negative_at):
+        from app.application.answer_view_projector_v1 import attachment_compatibility_text
+        from app.application.attachment_draft_review import attachment_draft_review
+        from app.application.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
+        from app.application.bounded_chat_agent import BoundedChatAgent
+        from app.schemas.events import AnswerDeltaEvent, DoneEvent
+        from app.tests.test_attachment_request_coverage_runtime import analyze, REF, SOURCE, UNKNOWN, ADVICE, NOW
+        from app.tests.test_bounded_chat_agent import Adapter, request as chat_request, setup
+    
+        bad_body = '记录要求检查阀门。记录称已完成本期检查。'
+        gap = 'The admitted record does not establish completed inspection for this period.'
+        proposal = draft(unknown=True, advice=True)
+        original_good = proposal.claims[2]
+        changed = original_good.model_copy(update={'document':original_good.document.model_copy(update={'body':bad_body})})
+        proposal = proposal.model_copy(update={'claims':(*proposal.claims[:2],changed,*proposal.claims[3:])})
+        query = '说明当前执行状态；列出待确认资料；给出后续建议。'
+        chat = chat_request(attachment_refs=[REF]).model_copy(update={'message':query})
+        store, run_id = setup(tmp_path, chat)
+        adapter = Adapter([('read_attachment', {'attachment_ref':REF}),
+            ('submit_attachment_analysis', {'draft':proposal.model_dump(mode='json')}),
+            ('revise_attachment_analysis', {'revisions':[{'candidate_index':2,
+                'document':original_good.document.model_dump(mode='json')}]})])
+    
+        class LocalNegative(Completion):
+            def complete(self, request):
+                response = json.loads(super().complete(request))
+                data = task_data(request)
+                if data.get('task') == 'request_coverage':
+                    return json.dumps(response, ensure_ascii=False)
+                candidates = data.get('candidates', [{'id':'single', 'claim':data.get('claim')}])
+                for candidate in candidates:
+                    if candidate['claim']['content'].get('body') != bad_body:
+                        continue
+                    unit = next(u for u in data['review_units'] if u.get('candidate_id','single') == candidate['id']
+                        and '已完成本期检查' in u['text'])
+                    decision = next(u for u in response['units'] if u['id'] == unit['id'])
+                    local = (decision['parts'][0] if negative_at == 'part' else
+                             next(r for r in decision['relations'] if r['relation'] == 'time'))
+                    local.update(verdict='unsupported', reason='insufficient', evidence=[], gap=gap)
+                    assert decision['verdict'] == 'supported'  # Headline cannot override its local rejection.
+                return json.dumps(response, ensure_ascii=False)
+    
+        seen, reviews, deliveries = [], [], []
+    
+        async def delegate(req, **kwargs):
+            candidate = kwargs['attachment_analysis_draft']
+            artifact, completion, controlled = analyze(candidate, LocalNegative(), handoff(query))
+            seen.append((candidate, artifact, completion))
+            review = attachment_draft_review(candidate, artifact, controlled.evidence)
+            if review is not None:
+                reviews.append(review)
+                kwargs['attachment_draft_review_consumer'](review)
+            delivered = AttachmentFullTextDeliveryCoordinator().deliver(controlled.evidence, artifact,
+                locale='zh-CN', timezone='Asia/Shanghai', observed_at=NOW+timedelta(seconds=4))
+            deliveries.append(delivered)
+            kwargs['delivery_view_consumer'](delivered.answer_view)
+            yield AnswerDeltaEvent(content=attachment_compatibility_text(delivered.answer_view))
+            yield DoneEvent(request_id='req-1', latency_ms=1)
+    
+        source = NS(source_id=REF, text=SOURCE, content_sha256='b'*64,
+            text_sha256=hashlib.sha256(SOURCE.encode()).hexdigest(), source_version='1')
+        agent = BoundedChatAgent(store=store, run_id=run_id, guard=lambda:[], query=None,
+            read_sources=lambda:[source], bind_sources=lambda _:None)
+        events = [event async for event in agent.stream(chat, runtime=NS(resolve=lambda *args:adapter),
+            sources=None, legacy=delegate, request_id_override='req-1')]
+&gt;       assert len(seen) == 2 and len(reviews) == 1
+E       AssertionError: assert (1 == 2)
+E        +  where 1 = len([(AttachmentAnalysisDraftV1(schema_version='attachment-analysis-draft.v1', claims=(AttachmentDraftClaimV1(source_refs=...egative_drives_real_revision_preserves_other_claims_and_delivers.&lt;locals&gt;.LocalNegative object at 0x000002C2BDC0CB00&gt;)])
+
+apps\api\app\tests\test_attachment_protocol_recovery_context.py:205: AssertionError</failure></testcase></testsuite></testsuites>

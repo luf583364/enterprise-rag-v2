@@ -1,0 +1,751 @@
+{
+  "started_at": "2026-11-05T05:32:00Z",
+  "deadline": "2026-11-05T06:17:00Z",
+  "calls": 35,
+  "charged_tokens": 174578,
+  "reserved_tokens": 0,
+  "tasks": 13,
+  "requests": [
+    {
+      "index": 1,
+      "task": "real-02-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 56182,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5200,
+        "completion_tokens": 74,
+        "total_tokens": 5274,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3536
+      },
+      "charged_tokens": 5274
+    },
+    {
+      "index": 2,
+      "task": "real-02-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 58559,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5938,
+        "completion_tokens": 157,
+        "total_tokens": 6095,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 818
+      },
+      "charged_tokens": 6095
+    },
+    {
+      "index": 3,
+      "task": "real-03-fact_variant",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 56152,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5196,
+        "completion_tokens": 76,
+        "total_tokens": 5272,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3532
+      },
+      "charged_tokens": 5272
+    },
+    {
+      "index": 4,
+      "task": "real-03-fact_variant",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 58529,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5950,
+        "completion_tokens": 142,
+        "total_tokens": 6092,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 830
+      },
+      "charged_tokens": 6092
+    },
+    {
+      "index": 5,
+      "task": "real-04-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 56152,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5194,
+        "completion_tokens": 57,
+        "total_tokens": 5251,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3530
+      },
+      "charged_tokens": 5251
+    },
+    {
+      "index": 6,
+      "task": "real-04-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 58506,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5907,
+        "completion_tokens": 180,
+        "total_tokens": 6087,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 787
+      },
+      "charged_tokens": 6087
+    },
+    {
+      "index": 7,
+      "task": "real-05-summary_variant",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 56158,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5196,
+        "completion_tokens": 58,
+        "total_tokens": 5254,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3532
+      },
+      "charged_tokens": 5254
+    },
+    {
+      "index": 8,
+      "task": "real-05-summary_variant",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 58512,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5911,
+        "completion_tokens": 169,
+        "total_tokens": 6080,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 791
+      },
+      "charged_tokens": 6080
+    },
+    {
+      "index": 9,
+      "task": "real-06-diagnosis",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 56167,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5197,
+        "completion_tokens": 63,
+        "total_tokens": 5260,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3533
+      },
+      "charged_tokens": 5260
+    },
+    {
+      "index": 10,
+      "task": "real-06-diagnosis",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 58548,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5927,
+        "completion_tokens": 1179,
+        "total_tokens": 7106,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 807
+      },
+      "charged_tokens": 7106
+    },
+    {
+      "index": 11,
+      "task": "real-07-diagnosis_variant",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 56173,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5197,
+        "completion_tokens": 73,
+        "total_tokens": 5270,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3533
+      },
+      "charged_tokens": 5270
+    },
+    {
+      "index": 12,
+      "task": "real-07-diagnosis_variant",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 58605,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5932,
+        "completion_tokens": 937,
+        "total_tokens": 6869,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 812
+      },
+      "charged_tokens": 6869
+    },
+    {
+      "index": 13,
+      "task": "real-08-table",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 56161,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5196,
+        "completion_tokens": 57,
+        "total_tokens": 5253,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3532
+      },
+      "charged_tokens": 5253
+    },
+    {
+      "index": 14,
+      "task": "real-08-table",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 58515,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5910,
+        "completion_tokens": 148,
+        "total_tokens": 6058,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 790
+      },
+      "charged_tokens": 6058
+    },
+    {
+      "index": 15,
+      "task": "real-09-report",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 56194,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5202,
+        "completion_tokens": 57,
+        "total_tokens": 5259,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3538
+      },
+      "charged_tokens": 5259
+    },
+    {
+      "index": 16,
+      "task": "real-09-report",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 58548,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5918,
+        "completion_tokens": 617,
+        "total_tokens": 6535,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 798
+      },
+      "charged_tokens": 6535
+    },
+    {
+      "index": 17,
+      "task": "real-10-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 27509,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5201,
+        "completion_tokens": 75,
+        "total_tokens": 5276,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3537
+      },
+      "charged_tokens": 5276
+    },
+    {
+      "index": 18,
+      "task": "real-10-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 29886,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5944,
+        "completion_tokens": 152,
+        "total_tokens": 6096,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 824
+      },
+      "charged_tokens": 6096
+    },
+    {
+      "index": 19,
+      "task": "real-10-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 12732,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 1263,
+        "completion_tokens": 821,
+        "total_tokens": 2084,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1263
+      },
+      "charged_tokens": 2084
+    },
+    {
+      "index": 20,
+      "task": "real-10-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 19852,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 2567,
+        "completion_tokens": 440,
+        "total_tokens": 3007,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 2567
+      },
+      "charged_tokens": 3007
+    },
+    {
+      "index": 21,
+      "task": "real-10-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 26249,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 4031,
+        "completion_tokens": 410,
+        "total_tokens": 4441,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4031
+      },
+      "charged_tokens": 4441
+    },
+    {
+      "index": 22,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 27479,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5196,
+        "completion_tokens": 59,
+        "total_tokens": 5255,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3532
+      },
+      "finish_reasons": [
+        "tool_calls"
+      ],
+      "response_content": [],
+      "charged_tokens": 5255
+    },
+    {
+      "index": 23,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 29833,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5929,
+        "completion_tokens": 165,
+        "total_tokens": 6094,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 809
+      },
+      "finish_reasons": [
+        "tool_calls"
+      ],
+      "response_content": [],
+      "charged_tokens": 6094
+    },
+    {
+      "index": 24,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 12705,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 1257,
+        "completion_tokens": 663,
+        "total_tokens": 1920,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 489
+      },
+      "finish_reasons": [
+        "stop"
+      ],
+      "response_content": [
+        "{\"units\":[{\"id\":\"R1\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"C1\"],\"explanation\":\"候选内容概括了材料的两项要点：验收期限为到货后五天，以及资料缺失时暂停验收。\",\"comparisons\":[{\"aspect\":\"object\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份《采购说明》全文很短，只规定了验收期限为到货后五天。同时规定资料缺失时暂停验收。\"}],\"reason\":\"概括对象为《采购说明》材料本身，与请求一致。\"},{\"aspect\":\"operation\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份《采购说明》全文很短，只规定了验收期限为到货后五天。同时规定资料缺失时暂停验收。\"}],\"reason\":\"执行的是总结操作，而非仅引用或复述标题。\"},{\"aspect\":\"time\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未限定时间范围。\"},{\"aspect\":\"output\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份《采购说明》全文很短，只规定了验收期限为到货后五天。同时规定资料缺失时暂停验收。\"}],\"reason\":\"输出了概括性总结内容。\"},{\"aspect\":\"condition\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未附加额外条件。\"}],\"uncertainty\":null,\"resolution\":null},{\"id\":\"R2\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"C1\"],\"explanation\":\"候选内容为两句，符合“只要三句话”的上限要求。\",\"comparisons\":[{\"aspect\":\"object\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份《采购说明》全文很短，只规定了验收期限为到货后五天。同时规定资料缺失时暂停验收。\"}],\"reason\":\"输出对象为总结文本，符合请求。\"},{\"aspect\":\"operation\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份《采购说明》全文很短，只规定了验收期限为到货后五天。同时规定资料缺失时暂停验收。\"}],\"reason\":\"以简短句数限制形式给出总结。\"},{\"aspect\":\"time\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未限定时间范围。\"},{\"aspect\":\"output\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份《采购说明》全文很短，只规定了验收期限为到货后五天。同时规定资料缺失时暂停验收。\"}],\"reason\":\"输出为两句，未超过三句限制。\"},{\"aspect\":\"condition\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份《采购说明》全文很短，只规定了验收期限为到货后五天。同时规定资料缺失时暂停验收。\"}],\"reason\":\"满足“只要三句话”的句数约束。\"}],\"uncertainty\":null,\"resolution\":null}]}"
+      ],
+      "charged_tokens": 1920
+    },
+    {
+      "index": 25,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 20152,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 2630,
+        "completion_tokens": 357,
+        "total_tokens": 2987,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "prompt_cache_hit_tokens": 2048,
+        "prompt_cache_miss_tokens": 582
+      },
+      "finish_reasons": [
+        "stop"
+      ],
+      "response_content": [
+        "{\"units\":[{\"id\":\"U1\",\"evidence\":[],\"reason\":\"The claim that the document is very short is a subjective characterization of length, and the supplied evidence contains only two short excerpts with no indication of the document's total length or completeness.\",\"verdict\":\"unsupported\",\"gap\":\"No evidence establishes the document's overall length or that the excerpts represent the whole document.\"},{\"id\":\"U2\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"只规定了验收期限为到货后五天。\",\"evidence\":[\"Q1\"],\"reason\":\"Q1 states the acceptance deadline is five days after arrival, matching the asserted deadline.\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"acceptance deadline is five days after arrival\",\"evidence\":[\"Q1\"],\"reason\":\"Q1 directly states this deadline.\",\"verdict\":\"supported\"},{\"relation\":\"only this is specified\",\"evidence\":[],\"reason\":\"The word 只 (only) asserts exclusivity, but the evidence does not establish that no other provisions exist.\",\"verdict\":\"unsupported\",\"gap\":\"No evidence shows the document contains no other provisions besides the acceptance deadline.\"}]},{\"id\":\"U3\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"同时规定资料缺失时暂停验收。\",\"evidence\":[\"Q2\"],\"reason\":\"Q2 states that acceptance is suspended when materials are missing.\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"suspension of acceptance when materials are missing\",\"evidence\":[\"Q2\"],\"reason\":\"Q2 directly states this condition and consequence.\",\"verdict\":\"supported\"}]}]}"
+      ],
+      "charged_tokens": 2987
+    },
+    {
+      "index": 26,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 26366,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 4036,
+        "completion_tokens": 355,
+        "total_tokens": 4391,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4036
+      },
+      "finish_reasons": [
+        "stop"
+      ],
+      "response_content": [
+        "{\"units\":[{\"id\":\"U1\",\"evidence\":[],\"reason\":\"insufficient\",\"verdict\":\"unsupported\",\"gap\":\"No evidence establishes the document's overall length or that the two excerpts represent the whole document; the claim that the full text is very short is unsupported.\"},{\"id\":\"U2\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"只规定了验收期限为到货后五天。\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"polarity_condition\",\"evidence\":[],\"reason\":\"insufficient\",\"verdict\":\"unsupported\",\"gap\":\"The word 只 (only) asserts exclusivity, but the evidence does not establish that no other provisions exist.\"}]},{\"id\":\"U3\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"同时规定资料缺失时暂停验收。\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"polarity_condition\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}]}]}"
+      ],
+      "charged_tokens": 4391
+    },
+    {
+      "index": 27,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 38931,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 8426,
+        "completion_tokens": 155,
+        "total_tokens": 8581,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 3306
+      },
+      "finish_reasons": [
+        "tool_calls"
+      ],
+      "response_content": [],
+      "charged_tokens": 8581
+    },
+    {
+      "index": 28,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 12675,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 1251,
+        "completion_tokens": 561,
+        "total_tokens": 1812,
+        "prompt_tokens_details": {
+          "cached_tokens": 896
+        },
+        "prompt_cache_hit_tokens": 896,
+        "prompt_cache_miss_tokens": 355
+      },
+      "finish_reasons": [
+        "stop"
+      ],
+      "response_content": [
+        "{\"units\":[{\"id\":\"R1\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"C1\"],\"explanation\":\"候选内容概括了材料的两项要点：验收期限为到货后五天，以及资料缺失时暂停验收。\",\"comparisons\":[{\"aspect\":\"object\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"验收期限为到货后五天。同时规定，资料缺失时暂停验收。\"}],\"reason\":\"概括对象为采购说明材料中的验收规定。\"},{\"aspect\":\"operation\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份材料说明验收期限为到货后五天。同时规定，资料缺失时暂停验收。\"}],\"reason\":\"执行了总结操作，提炼材料要点。\"},{\"aspect\":\"time\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未限定时间范围。\"},{\"aspect\":\"output\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份材料说明验收期限为到货后五天。同时规定，资料缺失时暂停验收。\"}],\"reason\":\"以答案形式给出总结内容。\"},{\"aspect\":\"condition\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未附加条件。\"}]},{\"id\":\"R2\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"C1\"],\"explanation\":\"候选内容为两句，符合“只要三句话”的上限要求。\",\"comparisons\":[{\"aspect\":\"object\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份材料说明验收期限为到货后五天。同时规定，资料缺失时暂停验收。\"}],\"reason\":\"总结内容以两句呈现，未超过三句限制。\"},{\"aspect\":\"operation\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份材料说明验收期限为到货后五天。同时规定，资料缺失时暂停验收。\"}],\"reason\":\"以不超过三句的形式完成总结。\"},{\"aspect\":\"time\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未限定时间范围。\"},{\"aspect\":\"output\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"这份材料说明验收期限为到货后五天。同时规定，资料缺失时暂停验收。\"}],\"reason\":\"输出为两句总结，满足三句话以内的篇幅约束。\"},{\"aspect\":\"condition\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未附加条件。\"}]}]}"
+      ],
+      "charged_tokens": 1812
+    },
+    {
+      "index": 29,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 20092,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 2618,
+        "completion_tokens": 636,
+        "total_tokens": 3254,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "prompt_cache_hit_tokens": 2048,
+        "prompt_cache_miss_tokens": 570
+      },
+      "finish_reasons": [
+        "stop"
+      ],
+      "response_content": [
+        "{\"units\":[{\"id\":\"U1\",\"evidence\":[\"Q1\"],\"reason\":\"Q1 directly states the acceptance deadline is five days after arrival, matching the unit's assertion.\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"这份材料说明验收期限为到货后五天。\",\"evidence\":[\"Q1\"],\"reason\":\"Q1 states 验收期限为到货后五天, matching the claimed deadline and its timing.\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q1\"],\"reason\":\"The deadline applies to 验收 (acceptance), as stated in Q1.\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[\"Q1\"],\"reason\":\"Q1 specifies 到货后五天 (five days after arrival), matching the unit.\",\"verdict\":\"supported\"},{\"relation\":\"polarity_condition\",\"evidence\":[\"Q1\"],\"reason\":\"The unit asserts the deadline affirmatively, consistent with Q1.\",\"verdict\":\"supported\"}]},{\"id\":\"U2\",\"evidence\":[\"Q2\"],\"reason\":\"This connective introduces the second rule; Q2 supplies the following rule content, so the transition is consistent with the source.\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"同时规定，\",\"evidence\":[\"Q2\"],\"reason\":\"Q2 provides the additional rule that this connective introduces.\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q2\"],\"reason\":\"The connective refers to the additional rule stated in Q2.\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[],\"reason\":\"No time scope is asserted by this connective.\",\"verdict\":\"not_applicable\",\"gap\":\"The unit is a connective and asserts no time scope.\"},{\"relation\":\"polarity_condition\",\"evidence\":[],\"reason\":\"No polarity or condition is asserted by this connective.\",\"verdict\":\"not_applicable\",\"gap\":\"The unit is a connective and asserts no polarity or condition.\"}]},{\"id\":\"U3\",\"evidence\":[\"Q2\"],\"reason\":\"Q2 states 资料缺失时暂停验收, matching the unit's assertion that acceptance is suspended when materials are missing.\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"资料缺失时暂停验收。\",\"evidence\":[\"Q2\"],\"reason\":\"Q2 states 资料缺失时暂停验收, matching the condition and consequence.\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q2\"],\"reason\":\"The action is 暂停验收 (suspend acceptance), as stated in Q2.\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[\"Q2\"],\"reason\":\"Q2 conditions the suspension on 资料缺失时 (when materials are missing), matching the unit.\",\"verdict\":\"supported\"},{\"relation\":\"polarity_condition\",\"evidence\":[\"Q2\"],\"reason\":\"The conditional suspension is stated affirmatively in Q2, consistent with the unit.\",\"verdict\":\"supported\"}]}]}"
+      ],
+      "charged_tokens": 3254
+    },
+    {
+      "index": 30,
+      "task": "real-12-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 27682,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 4373,
+        "completion_tokens": 430,
+        "total_tokens": 4803,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4373
+      },
+      "finish_reasons": [
+        "stop"
+      ],
+      "response_content": [
+        "{\"units\":[{\"id\":\"U1\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"这份材料说明验收期限为到货后五天。\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"polarity_condition\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}]},{\"id\":\"U2\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"同时规定，\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[],\"reason\":\"not_applicable\",\"verdict\":\"not_applicable\",\"gap\":\"The connective asserts no time scope.\"},{\"relation\":\"polarity_condition\",\"evidence\":[],\"reason\":\"not_applicable\",\"verdict\":\"not_applicable\",\"gap\":\"The connective asserts no polarity or condition.\"}]},{\"id\":\"U3\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"资料缺失时暂停验收。\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"polarity_condition\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}]}]}"
+      ],
+      "charged_tokens": 4803
+    },
+    {
+      "index": 31,
+      "task": "real-13-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 27509,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5199,
+        "completion_tokens": 73,
+        "total_tokens": 5272,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 3535
+      },
+      "finish_reasons": [
+        "tool_calls"
+      ],
+      "response_content": [],
+      "charged_tokens": 5272
+    },
+    {
+      "index": 32,
+      "task": "real-13-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 29891,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5938,
+        "completion_tokens": 149,
+        "total_tokens": 6087,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 818
+      },
+      "finish_reasons": [
+        "tool_calls"
+      ],
+      "response_content": [],
+      "charged_tokens": 6087
+    },
+    {
+      "index": 33,
+      "task": "real-13-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 12737,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 1262,
+        "completion_tokens": 766,
+        "total_tokens": 2028,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 494
+      },
+      "finish_reasons": [
+        "stop"
+      ],
+      "response_content": [
+        "{\"units\":[{\"id\":\"R1\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"C1\"],\"explanation\":\"候选直接给出交接期限为换班前十分钟。\",\"comparisons\":[{\"aspect\":\"object\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟\"}],\"reason\":\"请求询问期限，回答给出交接期限。\"},{\"aspect\":\"operation\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟\"}],\"reason\":\"请求要求直接回答期限，回答直接陈述期限。\"},{\"aspect\":\"time\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未限定时间范围。\"},{\"aspect\":\"output\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟\"}],\"reason\":\"以纯文本答案形式给出，符合直接回答。\"},{\"aspect\":\"condition\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未附加条件。\"}],\"uncertainty\":null,\"resolution\":null},{\"id\":\"R2\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"C1\"],\"explanation\":\"候选为纯文本句子，未使用表格。\",\"comparisons\":[{\"aspect\":\"object\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟；记录缺失时暂停交接。\"}],\"reason\":\"回答内容以文本呈现，无表格结构。\"},{\"aspect\":\"operation\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟；记录缺失时暂停交接。\"}],\"reason\":\"遵守了不要表格的格式约束。\"},{\"aspect\":\"time\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"格式约束不涉及时间。\"},{\"aspect\":\"output\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟；记录缺失时暂停交接。\"}],\"reason\":\"输出为文本答案而非表格。\"},{\"aspect\":\"condition\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未附加条件。\"}],\"uncertainty\":null,\"resolution\":null},{\"id\":\"R3\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"C1\"],\"explanation\":\"候选仅提供文本内容，未生成文件。\",\"comparisons\":[{\"aspect\":\"object\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟；记录缺失时暂停交接。\"}],\"reason\":\"回答以文本形式给出，未附带文件。\"},{\"aspect\":\"operation\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟；记录缺失时暂停交接。\"}],\"reason\":\"遵守了不要生成文件的约束。\"},{\"aspect\":\"time\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"格式约束不涉及时间。\"},{\"aspect\":\"output\",\"outcome\":\"matched\",\"answer_quotes\":[{\"claim_id\":\"C1\",\"text\":\"交接期限为换班前十分钟；记录缺失时暂停交接。\"}],\"reason\":\"输出为文本答案，无文件生成。\"},{\"aspect\":\"condition\",\"outcome\":\"not_applicable\",\"answer_quotes\":[],\"reason\":\"请求未附加条件。\"}],\"uncertainty\":null,\"resolution\":null}]}"
+      ],
+      "charged_tokens": 2028
+    },
+    {
+      "index": 34,
+      "task": "real-13-fact",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 19860,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 2568,
+        "completion_tokens": 299,
+        "total_tokens": 2867,
+        "prompt_tokens_details": {
+          "cached_tokens": 2048
+        },
+        "prompt_cache_hit_tokens": 2048,
+        "prompt_cache_miss_tokens": 520
+      },
+      "finish_reasons": [
+        "stop"
+      ],
+      "response_content": [
+        "{\"units\":[{\"id\":\"U1\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"交接期限为换班前十分钟；\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[\"Q1\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"polarity_condition\",\"evidence\":[],\"reason\":\"not_applicable\",\"verdict\":\"not_applicable\",\"gap\":\"该句为无条件陈述，未附加条件。\"}]},{\"id\":\"U2\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\",\"parts\":[{\"fragment\":\"记录缺失时暂停交接。\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}],\"relations\":[{\"relation\":\"action_object\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"},{\"relation\":\"time_scope\",\"evidence\":[],\"reason\":\"not_applicable\",\"verdict\":\"not_applicable\",\"gap\":\"该句未指定具体时间范围。\"},{\"relation\":\"polarity_condition\",\"evidence\":[\"Q2\"],\"reason\":\"source_support\",\"verdict\":\"supported\"}]}]}"
+      ],
+      "charged_tokens": 2867
+    },
+    {
+      "index": 35,
+      "task": "real-14-summary",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "reserved": 27724,
+      "status": "completed",
+      "usage": {
+        "prompt_tokens": 5249,
+        "completion_tokens": 59,
+        "total_tokens": 5308,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 4737
+      },
+      "finish_reasons": [
+        "tool_calls"
+      ],
+      "response_content": [],
+      "charged_tokens": 5308
+    }
+  ],
+  "preflight_attempts": 1,
+  "attempts": 14,
+  "validation_output_cap": 4096,
+  "stop_reason": "AUTHORIZED_TOTAL_BUDGET_EXHAUSTED"
+}

@@ -1,0 +1,9 @@
+﻿{
+    "stopped_at":  "2026-11-05T03:48:24.4483045Z",
+    "owned_pid":  17832,
+    "launcher_pid":  3284,
+    "port":  5128,
+    "port_listening":  false,
+    "candidate_version":  "9bda418bcfee1bc418946391542f0853e86df77c2a4a75452667cb5f424a9ae5",
+    "shared_services_untouched":  true
+}

@@ -1,0 +1,50 @@
+{
+  "checked_at": "2026-10-26T12:35:37.341717+00:00",
+  "inventory_count": 3509,
+  "changed_tracked_files": [
+    {
+      "path": "apps/api/app/application/chat_model_sources.py",
+      "before": "5d723b1fd8eb3df025b9ec362b78f6b8fc05802d4795e7f3627953a136caba0f",
+      "after": "c4e4432f76b33edc6ada33324bc447a569b181606363669c8276df9151a0a636"
+    },
+    {
+      "path": "apps/api/app/application/route_plan_service.py",
+      "before": "796a1ff6d8c6bd2ae0b9e2f37a711ba40ce32a1757d61b498be51ff101a3ef91",
+      "after": "7019798e123ce37a7d84ff79dbc4e02e0e1eb8cb558cd26ab56e308f07776ecb"
+    },
+    {
+      "path": "apps/api/app/domain/context/resolver.py",
+      "before": "7fec4858cf6543be044817484dd4d6a69fde6bc5a5269bebac48ed3ea42d819f",
+      "after": "d95c3fee47fe90b3befcd0b023d08fbf57fa14a62de8f327e0053f26baeeec6a"
+    },
+    {
+      "path": "apps/api/app/domain/context/rewriter.py",
+      "before": "d5d4e6dfbe73bfddb5643a80911185247819c0cf4b2107df649f3eab182d1b73",
+      "after": "fafa173e815a5ad6d9683ef53b5d11d154715315afd3504989861d495da6c710"
+    },
+    {
+      "path": "apps/api/app/domain/context/working_memory.py",
+      "before": "340afc6d2684fd5d4c08b077a9a965baa8352a1f02f93b58f48cbb462e456c3c",
+      "after": "c32dba554c84e1cb30c9dc91c57be629bd79a30e90704a0da8fad4c0a09a4c59"
+    },
+    {
+      "path": "apps/api/app/domain/query_routing/lf_metric_intent.py",
+      "before": "b664e6b247b6d249e74eb777164397212f8fdb147ce813ad43926b4836b68df7",
+      "after": "b0c1e187e446e27fbacb876e7ef230af2d3044536a2f253b8184bc164a351e78"
+    },
+    {
+      "path": "apps/api/app/tests/test_chat_model_sources.py",
+      "before": "c4c3962c977536e72a912b36aaf9469344ce7afcd0e1a9a9e7f4123536f5e0aa",
+      "after": "e9a55baf36f485b889666bbb0ce8da288ee118a1726f986ba20c02bf055b8d79"
+    }
+  ],
+  "env_sha256": "a2510d0ff599aadb55cc0ff15a196c4afc2871752d65e9340a8c4831645dbd93",
+  "env_unchanged": true,
+  "head": "c9bc4377146f417715803001cfd493688850e9cf",
+  "head_unchanged": true,
+  "status_added_outside_output": [
+    "?? docs/decisions/2026-10-26-business-relative-time-reference-proposed.md"
+  ],
+  "status_removed_outside_output": [],
+  "coverage_limit": "Pre-existing tracked files are hash-compared. Pre-existing untracked content was not fully hashed; git status is compared. Login/read audits are expected runtime state effects, not zero writes."
+}

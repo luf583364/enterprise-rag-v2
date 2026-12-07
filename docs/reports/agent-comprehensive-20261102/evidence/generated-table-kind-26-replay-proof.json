@@ -1,0 +1,12 @@
+{
+  "source": "dsh-comparison-integrated26-3-model-wire.json",
+  "wire_index": 1,
+  "fixture_equals_actual_edit": true,
+  "appended_columns": 1,
+  "received_kinds": 4,
+  "red_xml": "generated-table-kind-26-red.xml",
+  "green_xml": "generated-table-kind-26-green.xml",
+  "green_tests": 75,
+  "provider_calls_in_validation": 0,
+  "deployed": false
+}

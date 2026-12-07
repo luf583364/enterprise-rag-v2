@@ -1,0 +1,76 @@
+{
+  "cases": [
+    {
+      "case": "dsh-comparison-integrated22-1",
+      "run_id": "c58ff681a244bae15098040d7066efddfc6958ce0943a5c0b9b3de5d0bc5940f",
+      "status": "completed",
+      "request_seconds": 40.65844259998994,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 23.536804599993047,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 17,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 14,
+      "prompt_tokens": 80406,
+      "completion_tokens": 1818,
+      "reasoning_token_count": 0,
+      "total_tokens": 82224,
+      "usage_records_available": 17,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        },
+        {
+          "name": "revise_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated22-2",
+      "run_id": "14ceb1341863d0dea7ad2b2810628ca58238ac84e6b5eaa8e8d3b1cd20bc6fa5",
+      "status": "failed",
+      "request_seconds": 9.504845599993132,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": null,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 1,
+      "all_captured_model_calls": 1,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 1,
+      "non_tool_model_calls": 0,
+      "prompt_tokens": 5117,
+      "completion_tokens": 337,
+      "reasoning_token_count": 0,
+      "total_tokens": 5454,
+      "usage_records_available": 1,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [],
+      "files": 0,
+      "errors": [
+        "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+      ]
+    }
+  ],
+  "business_requests": 2,
+  "r3_skipped": "R2 no file",
+  "total_model_calls": 18,
+  "total_tokens": 87678,
+  "request_seconds_sum": 50.16328819998307,
+  "currency_cost": null,
+  "publication_probes_separate": 6
+}

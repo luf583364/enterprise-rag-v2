@@ -1,0 +1,40 @@
+{
+  "checked_at": "2026-11-02T14:56:31.399585+00:00",
+  "health_status": 200,
+  "loaded_pid": 35004,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "permission_endpoint_status": 200,
+  "test_role_valid_until": "2026-11-02T16:12:36.232603+00:00",
+  "remaining_permission_seconds": 4564.833018,
+  "final17": [
+    {
+      "case": "1",
+      "run_id": "c4d4fa1b759880229c787767ab139f58774432a22a386b7f2c915384555dd974",
+      "status": "failed",
+      "error": "ValidationError",
+      "files": 0
+    },
+    {
+      "case": "2",
+      "run_id": "34869155dea758cd18aee98e5b1fd8bc85a008a9932d8ad33fdd4677ca3e968c",
+      "status": "completed",
+      "error": null,
+      "files": 1
+    },
+    {
+      "case": "3",
+      "run_id": "f5f241f7a5e4a57121bee79ffc0b5caaec143b4b23f78c32f7755dd705b1f20c",
+      "status": "completed",
+      "error": null,
+      "files": 1
+    },
+    {
+      "case": "missing-ui",
+      "run_id": "dc70084bcfad52d83d02760ef6648d84d68da3d58f336ec817b8618ce9903ba1",
+      "status": "completed",
+      "error": null,
+      "files": 0
+    }
+  ],
+  "new_model_requests": 0
+}

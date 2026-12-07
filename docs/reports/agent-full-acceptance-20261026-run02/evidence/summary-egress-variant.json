@@ -1,0 +1,22 @@
+{
+  "authorization": "User expressly allowed necessary business data egress this round",
+  "scope": "isolated acceptance configuration only",
+  "files": [
+    {
+      "path": ".env",
+      "before_sha256": "4b3d7844c01defa8895c14085e8d4765fb04675a8e3d6d348a372d22235a6e18",
+      "after_sha256": "c2823987f2fc6e749e8b21fcdb02867f08a27166b6f218d9733767d7ea393c19",
+      "flag": "analytics_summary_egress_v1",
+      "before": false,
+      "after": true
+    },
+    {
+      "path": "apps/api/config/application.local.yaml",
+      "before_sha256": "a547f5da3dd6c22474338d0f786a8d3914c31747e4c8befd90f9ea92427acb1a",
+      "after_sha256": "2d7a654fc1b3e880fd484ab43ada9d7521f33aebaefcb69ddced2f8b9f197c40",
+      "flag": "analytics_summary_egress_v1",
+      "before": false,
+      "after": true
+    }
+  ]
+}

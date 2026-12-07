@@ -1,0 +1,81 @@
+{
+  "status": "publication_gate_failed",
+  "probes": [
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "connection_revision": 1,
+        "model_id": "deepseek-flash",
+        "purpose_id": "answer"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "c2b1d7100dc645b98ca372d3a436f2d6",
+        "status": "passed",
+        "checked_at": "2026-11-04T08:44:13.386237Z",
+        "expires_at": "2026-11-04T08:59:13.386237Z",
+        "connection_fingerprint": "683ef879eb83484aa940804dda74d427",
+        "model_id": "deepseek-flash",
+        "purpose_id": "answer",
+        "latency_ms": 546,
+        "error_code": null
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "connection_revision": 1,
+        "model_id": "deepseek-v4-pro",
+        "purpose_id": "conversation_title"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "1f66113778d045a3b1e71356a85e4399",
+        "status": "passed",
+        "checked_at": "2026-11-04T08:44:14.398467Z",
+        "expires_at": "2026-11-04T08:59:14.398467Z",
+        "connection_fingerprint": "dc22d301970f42a398b264dc38288dca",
+        "model_id": "deepseek-v4-pro",
+        "purpose_id": "conversation_title",
+        "latency_ms": 1265,
+        "error_code": null
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "connection_revision": 1,
+        "model_id": "deepseek-flash",
+        "purpose_id": "attachment_analysis"
+      },
+      "status": "failed",
+      "result": {
+        "test_id": "448ab8df367f4ddd811e4c87b6e30798",
+        "status": "failed",
+        "checked_at": "2026-11-04T08:44:16.118074Z",
+        "expires_at": "2026-11-04T08:59:16.118074Z",
+        "connection_fingerprint": "f43e42b4b2dd4d5db2708173f4bded28",
+        "model_id": "deepseek-flash",
+        "purpose_id": "attachment_analysis",
+        "latency_ms": 875,
+        "error_code": "MODEL_PROVIDER_REJECTED"
+      }
+    }
+  ],
+  "published": false,
+  "draft_restored": true,
+  "before_state": {
+    "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "activation_revision": 36,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T06:08:28.124174Z"
+  },
+  "before_draft_revision": 62,
+  "saved_draft_revision": 63,
+  "error_class": "AssertionError",
+  "restored_draft_revision": 64,
+  "ended_at": "2026-11-04T08:44:17.447585+00:00"
+}

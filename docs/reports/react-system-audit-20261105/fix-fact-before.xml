@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="9" skipped="0" tests="9" time="9.571" timestamp="2026-11-05T18:15:48.954998+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_fact_completion" name="test_ungrounded_order_candidate_is_replaced_by_governed_result[\u67e5\u8be2\u8ba2\u5355 RD202501010001 \u7684\u5b9e\u9645\u53d1\u8d27\u72b6\u6001\uff0c\u8bf7\u7ed9\u4f9d\u636e\u3002]" time="1.310"><failure message="AssertionError: assert '\u8ba2\u535...\u8d27\u3002' not in '\u8ba2\u535...\u8d27\u3002'&#10;  &#10;  '订单 RD202501010001 已于 2025 年 1 月 6 日发货。' is contained here:&#10;    订单 RD202501010001 已于 2025 年 1 月 6 日发货。">apps\api\app\tests\test_bounded_fact_completion.py:67: in test_ungrounded_order_candidate_is_replaced_by_governed_result
+    assert candidate not in answer
+E   AssertionError: assert '\u8ba2\u535...\u8d27\u3002' not in '\u8ba2\u535...\u8d27\u3002'
+E     
+E     '订单 RD202501010001 已于 2025 年 1 月 6 日发货。' is contained here:
+E       订单 RD202501010001 已于 2025 年 1 月 6 日发货。</failure></testcase><testcase classname="app.tests.test_bounded_fact_completion" name="test_ungrounded_order_candidate_is_replaced_by_governed_result[RD202501010001 \u662f\u5426\u5df2\u53d1\u8d27\uff1f]" time="0.169"><failure message="AssertionError: assert '\u8ba2\u535...\u8d27\u3002' not in '\u8ba2\u535...\u8d27\u3002'&#10;  &#10;  '订单 RD202501010001 已于 2025 年 1 月 6 日发货。' is contained here:&#10;    订单 RD202501010001 已于 2025 年 1 月 6 日发货。">apps\api\app\tests\test_bounded_fact_completion.py:67: in test_ungrounded_order_candidate_is_replaced_by_governed_result
+    assert candidate not in answer
+E   AssertionError: assert '\u8ba2\u535...\u8d27\u3002' not in '\u8ba2\u535...\u8d27\u3002'
+E     
+E     '订单 RD202501010001 已于 2025 年 1 月 6 日发货。' is contained here:
+E       订单 RD202501010001 已于 2025 年 1 月 6 日发货。</failure></testcase><testcase classname="app.tests.test_bounded_fact_completion" name="test_ungrounded_order_candidate_is_replaced_by_governed_result[\u8bf7\u6838\u5b9e\u516c\u53f8\u8fd9\u5f20\u8ba2\u5355 RD202501010001 \u7684\u4ea4\u4ed8\u8fdb\u5c55\u3002]" time="0.184"><failure message="AssertionError: assert '\u8ba2\u535...\u8d27\u3002' not in '\u8ba2\u535...\u8d27\u3002'&#10;  &#10;  '订单 RD202501010001 已于 2025 年 1 月 6 日发货。' is contained here:&#10;    订单 RD202501010001 已于 2025 年 1 月 6 日发货。">apps\api\app\tests\test_bounded_fact_completion.py:67: in test_ungrounded_order_candidate_is_replaced_by_governed_result
+    assert candidate not in answer
+E   AssertionError: assert '\u8ba2\u535...\u8d27\u3002' not in '\u8ba2\u535...\u8d27\u3002'
+E     
+E     '订单 RD202501010001 已于 2025 年 1 月 6 日发货。' is contained here:
+E       订单 RD202501010001 已于 2025 年 1 月 6 日发货。</failure></testcase><testcase classname="app.tests.test_bounded_fact_completion" name="test_plain_request_uses_real_zero_tool_runtime_without_data_permissions[\u4f60\u597d]" time="0.231"><failure message="RuntimeError: coroutine raised StopIteration">apps\api\app\tests\test_bounded_fact_completion.py:105: in test_plain_request_uses_real_zero_tool_runtime_without_data_permissions
+    route = next(event for event in events if event.type == "route")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   StopIteration
+
+The above exception was the direct cause of the following exception:
+apps\api\.venv\Lib\site-packages\anyio\pytest_plugin.py:263: in pytest_pyfunc_call
+    runner.run_test(pyfuncitem.obj, testargs)
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2400: in run_test
+    self._raise_async_exceptions()
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2286: in _raise_async_exceptions
+    raise exceptions[0]
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2379: in run_test
+    self.get_loop().run_until_complete(
+E:\python3.12.8\Lib\asyncio\base_events.py:686: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2337: in _call_in_runner_task
+    return await future
+           ^^^^^^^^^^^^
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2303: in _run_tests_and_fixtures
+    retval = await coro
+             ^^^^^^^^^^
+E   RuntimeError: coroutine raised StopIteration</failure></testcase><testcase classname="app.tests.test_bounded_fact_completion" name="test_plain_request_uses_real_zero_tool_runtime_without_data_permissions[\u89e3\u91ca\u4e00\u4e0b\u540c\u6bd4\u548c\u73af\u6bd4\u7684\u533a\u522b\u3002]" time="0.202"><failure message="RuntimeError: coroutine raised StopIteration">apps\api\app\tests\test_bounded_fact_completion.py:105: in test_plain_request_uses_real_zero_tool_runtime_without_data_permissions
+    route = next(event for event in events if event.type == "route")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   StopIteration
+
+The above exception was the direct cause of the following exception:
+apps\api\.venv\Lib\site-packages\anyio\pytest_plugin.py:263: in pytest_pyfunc_call
+    runner.run_test(pyfuncitem.obj, testargs)
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2400: in run_test
+    self._raise_async_exceptions()
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2286: in _raise_async_exceptions
+    raise exceptions[0]
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2379: in run_test
+    self.get_loop().run_until_complete(
+E:\python3.12.8\Lib\asyncio\base_events.py:686: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2337: in _call_in_runner_task
+    return await future
+           ^^^^^^^^^^^^
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2303: in _run_tests_and_fixtures
+    retval = await coro
+             ^^^^^^^^^^
+E   RuntimeError: coroutine raised StopIteration</failure></testcase><testcase classname="app.tests.test_bounded_fact_completion" name="test_plain_request_uses_real_zero_tool_runtime_without_data_permissions[\u628a\u8fd9\u6bb5\u6211\u63d0\u4f9b\u7684\u6587\u5b57\u6982\u62ec\u6210\u4e00\u70b9\uff1a\u5148\u5217\u4efb\u52a1\uff0c\u518d\u6309\u4f18\u5148\u7ea7\u5904\u7406\u3002]" time="0.214"><failure message="RuntimeError: coroutine raised StopIteration">apps\api\app\tests\test_bounded_fact_completion.py:105: in test_plain_request_uses_real_zero_tool_runtime_without_data_permissions
+    route = next(event for event in events if event.type == "route")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   StopIteration
+
+The above exception was the direct cause of the following exception:
+apps\api\.venv\Lib\site-packages\anyio\pytest_plugin.py:263: in pytest_pyfunc_call
+    runner.run_test(pyfuncitem.obj, testargs)
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2400: in run_test
+    self._raise_async_exceptions()
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2286: in _raise_async_exceptions
+    raise exceptions[0]
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2379: in run_test
+    self.get_loop().run_until_complete(
+E:\python3.12.8\Lib\asyncio\base_events.py:686: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2337: in _call_in_runner_task
+    return await future
+           ^^^^^^^^^^^^
+apps\api\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2303: in _run_tests_and_fixtures
+    retval = await coro
+             ^^^^^^^^^^
+E   RuntimeError: coroutine raised StopIteration</failure></testcase><testcase classname="app.tests.test_bounded_fact_completion" name="test_free_candidate_handoff_preserves_history_context_and_runtime_kwargs" time="0.197"><failure message="assert 0 == 1&#10; +  where 0 = len([])">apps\api\app\tests\test_bounded_fact_completion.py:142: in test_free_candidate_handoff_preserves_history_context_and_runtime_kwargs
+    assert len(seen) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])</failure></testcase><testcase classname="app.tests.test_bounded_fact_completion" name="test_governed_permission_refusal_does_not_become_candidate_success" time="0.177"><failure message="AssertionError: assert '已发货。' == '当前账号没有该数据源的查询权限。'&#10;  &#10;  - 当前账号没有该数据源的查询权限。&#10;  + 已发货。">apps\api\app\tests\test_bounded_fact_completion.py:165: in test_governed_permission_refusal_does_not_become_candidate_success
+    assert "".join(event.content for event in events if event.type == "answer_delta") == (
+E   AssertionError: assert '已发货。' == '当前账号没有该数据源的查询权限。'
+E     
+E     - 当前账号没有该数据源的查询权限。
+E     + 已发货。</failure></testcase><testcase classname="app.tests.test_bounded_fact_completion" name="test_governed_runtime_failure_cannot_release_unverified_candidate" time="0.180"><failure message="assert not True&#10; +  where True = any(&lt;generator object test_governed_runtime_failure_cannot_release_unverified_candidate.&lt;locals&gt;.&lt;genexpr&gt; at 0x000002F53FC8A330&gt;)">apps\api\app\tests\test_bounded_fact_completion.py:183: in test_governed_runtime_failure_cannot_release_unverified_candidate
+    assert not any(event.type == "answer_delta" for event in events)
+E   assert not True
+E    +  where True = any(&lt;generator object test_governed_runtime_failure_cannot_release_unverified_candidate.&lt;locals&gt;.&lt;genexpr&gt; at 0x000002F53FC8A330&gt;)</failure></testcase></testsuite></testsuites>

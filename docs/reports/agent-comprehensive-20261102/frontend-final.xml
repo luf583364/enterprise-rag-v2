@@ -1,0 +1,671 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="313" failures="0" errors="0" time="2.748">
+    <testsuite name="src/utils/safeMarkdown.test.ts" timestamp="2026-11-02T08:06:09.323Z" hostname="Shuker" tests="11" failures="0" errors="0" skipped="0" time="0.01">
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; waits for ambiguous trailing block markers without changing completed paragraphs" time="0.004">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; buffers an unfinished display formula but preserves malformed final source" time="0">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; buffers an unfinished Markdown table row during SSE and retains the final row on completion" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; recognizes dollar and bracket math while preserving newlines and following text" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; keeps money, escaped dollars, inline/fenced code and incomplete streaming math literal" time="0">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; turns report-style markdown into semantic reading blocks" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; keeps escaped table separators, backslashes and citation numbers inside their cells" time="0">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; renders only bounded inline emphasis and code tokens" time="0">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; allows only the governed report preview and HTML export paths" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; allows owned agent file links without arbitrary paths or query strings" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/safeMarkdown.test.ts" name="safe markdown presentation &gt; retains code, emphasis, images and citation text around report links" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/business.answer-view-status.test.ts" timestamp="2026-11-02T08:06:09.332Z" hostname="Shuker" tests="15" failures="0" errors="0" skipped="0" time="0.019">
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; recognizes ready record tables without constructing a legacy table" time="0.014">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; recognizes partial record tables without constructing a legacy table" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; retains no_data for a ready view with empty" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; retains no_data for a partial view with empty" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; retains no_data for a ready view with no_table" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; retains no_data for a partial view with no_table" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; retains no_data for a real lookup with no formal view or legacy table" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; never makes a failed view successful even with a data table" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; never makes a refused view successful even with a data table" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; keeps canonical permission rejection ahead of a ready view" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; keeps canonical permission rejection ahead of a partial view" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; keeps canonical permission rejection ahead of a refused view" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; keeps canonical permission rejection ahead of a failed view" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; keeps an unavailable attachment capability separate from permission rejection" time="0">
+        </testcase>
+        <testcase classname="src/api/business.answer-view-status.test.ts" name="formal record AnswerView status &gt; does not treat a refused knowledge view as success merely because no order identifier exists" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/business.test.ts" timestamp="2026-11-02T08:06:09.334Z" hostname="Shuker" tests="24" failures="0" errors="0" skipped="0" time="0.028">
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; preserves a silent-stream timeout without automatically resending" time="0.011">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; preserves a typed authorization refusal when an error frame follows" time="0.003">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; preserves a typed execution refusal when an error frame follows" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; keeps a server clarification out of no-data status: 查询订单 RD3601083140042 的交期" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; keeps a server clarification out of no-data status: 查询订单 RD12345678 的数量" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; keeps a server clarification out of no-data status: 查询牌号 PV20 的销售记录" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; carries only the three network preferences through the real chat transport" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; preserves a network conflict code without resending" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; keeps a delivered ready AnswerView with warnings out of failed status" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; keeps a delivered partial AnswerView with warnings out of failed status" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; does not hide error behind an earlier AnswerView" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; does not hide failed_view behind an earlier AnswerView" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; does not hide incomplete behind an earlier AnswerView" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; marks EOF without done as interrupted while preserving received text" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; preserves partial text and request identity when the network reader fails" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; forwards clarification continuation to the existing chat ingress" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; submits a descriptive-analysis question once to the governed chat ingress" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; sends public knowledge to the same ingress without a workspace preflight" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; always leaves workspace routing to the backend" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; forwards the server-memory turn identifiers without changing the chat endpoint" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; preserves the typed primary-memory ingress code for HTTP 409" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; preserves the typed primary-memory ingress code for HTTP 422" time="0">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; ignores poisoned legacy knowledge scope fields on an ordinary chat request" time="0.001">
+        </testcase>
+        <testcase classname="src/api/business.test.ts" name="unified dialogue api &gt; keeps analytics detail and report endpoints available only for result follow-up" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/chat.test.ts" timestamp="2026-11-02T08:06:09.336Z" hostname="Shuker" tests="22" failures="0" errors="0" skipped="0" time="0.086">
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; observes an owned task without submitting another message and exposes its run identity" time="0.011">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; preserves queued office task cards when the server returns JSON" time="0.005">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; preserves succeeded office task cards when the server returns JSON" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; keeps the latest original office event when buffering a forced SSE response" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;request_id&quot;:&quot;foreign-request&quot;}" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;session_id&quot;:&quot;foreign-session&quot;}" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;status&quot;:&quot;verifying&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;artifact-1&quot;,&quot;filename&quot;:&quot;合成分析.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.verified-report&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;not-verified&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; does not accept an office SSE task from another session in either transport mode" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; settles on done without waiting for the HTTP connection to close" time="0.059">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; bounds a silent stream, cancels its reader, and releases the connection" time="0.002">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; allows slow work that keeps the stream alive and clears the timer on done" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; bounds waiting for response headers without resending the request" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; honors a user stop during a pending read and releases its timer and reader" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; keeps a forced SSE failure when buffering a non-stream request" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; forwards received SSE immediately without waiting for animation frames" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; stops buffered events immediately after the receiving callback aborts" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; decodes real SSE split through every UTF-8 byte without losing Chinese or emoji" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects EOF without done, delivers the final partial block, and releases the reader" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; adapts a forced JSON response for stream callers" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; adapts a forced SSE response for non-stream callers" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; posts only the ordinary-chat payload" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/chatAttachments.test.ts" timestamp="2026-11-02T08:06:09.338Z" hostname="Shuker" tests="11" failures="0" errors="0" skipped="0" time="0.017">
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; settles a pre-cancelled sync upload without depending on XHR abort events" time="0.004">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; settles a pre-cancelled job upload without depending on XHR abort events" time="0">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; settles a pre-cancelled original upload without depending on XHR abort events" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; keeps list requests scoped to the active session and authenticated browser" time="0.004">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; uses the same session boundary for content and deletion" time="0.003">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; discovers and polls the async job path within the same session" time="0">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; caps byte upload at 99 and accepts a queued job without an attachment ref" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; stores only the original in multipart before a separately authorized processing request" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; does not automatically resend a rejected processing request (409)" time="0">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; does not automatically resend a rejected processing request (403)" time="0">
+        </testcase>
+        <testcase classname="src/api/chatAttachments.test.ts" name="session attachment management api &gt; presents code-only source permission errors without exposing backend details" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/chatSkillShortcuts.test.ts" timestamp="2026-11-02T08:06:09.339Z" hostname="Shuker" tests="7" failures="0" errors="0" skipped="0" time="0.012">
+        <testcase classname="src/api/chatSkillShortcuts.test.ts" name="chat skill shortcuts &gt; reads a current-session, uncached projection without credentials in query parameters" time="0.006">
+        </testcase>
+        <testcase classname="src/api/chatSkillShortcuts.test.ts" name="chat skill shortcuts &gt; rejects malformed or non-chat metadata without manufacturing a menu" time="0.002">
+        </testcase>
+        <testcase classname="src/api/chatSkillShortcuts.test.ts" name="chat skill shortcuts &gt; rejects malformed or non-chat metadata without manufacturing a menu" time="0">
+        </testcase>
+        <testcase classname="src/api/chatSkillShortcuts.test.ts" name="chat skill shortcuts &gt; rejects malformed or non-chat metadata without manufacturing a menu" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chatSkillShortcuts.test.ts" name="chat skill shortcuts &gt; rejects malformed or non-chat metadata without manufacturing a menu" time="0">
+        </testcase>
+        <testcase classname="src/api/chatSkillShortcuts.test.ts" name="chat skill shortcuts &gt; rejects malformed or non-chat metadata without manufacturing a menu" time="0">
+        </testcase>
+        <testcase classname="src/api/chatSkillShortcuts.test.ts" name="chat skill shortcuts &gt; reports the disabled entry explicitly instead of presenting installed packages as callable" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.clarification.test.ts" timestamp="2026-11-02T08:06:09.340Z" hostname="Shuker" tests="5" failures="0" errors="0" skipped="0" time="0.012">
+        <testcase classname="src/stores/chat.clarification.test.ts" name="chat QR-09 clarification continuation &gt; stores the one-time token per session and returns it on the next request" time="0.009">
+        </testcase>
+        <testcase classname="src/stores/chat.clarification.test.ts" name="chat QR-09 clarification continuation &gt; sends a new question without an expired or malformed resume credential (2026-07-22T00:00:00Z)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.clarification.test.ts" name="chat QR-09 clarification continuation &gt; sends a new question without an expired or malformed resume credential (2026-07-21T23:59:59Z)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.clarification.test.ts" name="chat QR-09 clarification continuation &gt; sends a new question without an expired or malformed resume credential (invalid-date)" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.clarification.test.ts" name="chat QR-09 clarification continuation &gt; keeps the original credential and expiry after a retryable reply failure, then clears it on cancellation" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.delivery-view.test.ts" timestamp="2026-11-02T08:06:09.341Z" hostname="Shuker" tests="13" failures="0" errors="0" skipped="0" time="0.445">
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView failed outcome when transport finishes" time="0.003">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView refused outcome when transport finishes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView partial outcome when transport finishes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView ready outcome when transport finishes" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; renders the same AnswerView DOM from live SSE and hydrated v2 history" time="0.084">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView refused outcome even when history records transport completion" time="0.061">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView failed outcome even when history records transport completion" time="0.058">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView partial outcome even when history records transport completion" time="0.068">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView ready outcome even when history records transport completion" time="0.054">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; does not let a saved partial view mask an interrupted message" time="0.054">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; does not let a saved ready view mask an interrupted message" time="0.055">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; persists message-structured-result.v2 on the compatibility writer path" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps temporary attachments inside the verified AnswerView renderer" time="0.002">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.error-delivery.test.ts" timestamp="2026-11-02T08:06:09.343Z" hostname="Shuker" tests="13" failures="0" errors="0" skipped="0" time="0.085">
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; shows governed_database_access_denied in the bubble and keeps failure after done" time="0.017">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; shows knowledge_base_access_revoked in the bubble and keeps failure after done" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; shows governed_composite_delivery_failed in the bubble and keeps failure after done" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; retains already displayed text without replacing it with an error or diagnostic code" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; the active dialogue adapter also preserves a rejected composite as visible failure" time="0.005">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; keeps received answer text and its limitations when a later transport error arrives" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; preserves the server&apos;s authorization rejection without ErrorEvent for 查询订单 RD3601803140042 并解释相关规则" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; preserves the server&apos;s authorization rejection without ErrorEvent for 查询销售记录并解释相关规则" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; does not mislabel an execution-stage rejection as missing permission" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; the ordinary chat consumer also treats canonical reject plus done as failure" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; completes an explicit cancellation in both consumers without a failure or no-data status" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; keeps a real error after a cancellation route as failure" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; restores the server-persisted refusal text without turning it into a successful answer" time="0.054">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.execution-progress.test.ts" timestamp="2026-11-02T08:06:09.344Z" hostname="Shuker" tests="3" failures="0" errors="0" skipped="0" time="0.011">
+        <testcase classname="src/stores/chat.execution-progress.test.ts" name="request-bound execution progress &gt; drops duplicate, older revision, foreign request and foreign run events" time="0.009">
+        </testcase>
+        <testcase classname="src/stores/chat.execution-progress.test.ts" name="request-bound execution progress &gt; does not reopen a terminal progress snapshot" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.execution-progress.test.ts" name="request-bound execution progress &gt; ignores delayed progress after cancellation and on another turn" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.lifecycle.test.ts" timestamp="2026-11-02T08:06:09.345Z" hostname="Shuker" tests="16" failures="0" errors="0" skipped="0" time="0.254">
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; keeps permission refusal visible and out of successful dialogue history" time="0.014">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; rejects a previous actor&apos;s late list after the new actor has hydrated and clears both message caches" time="0.007">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; ignores late dialogue history after an identity change" time="0.018">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; ignores late chat history after an identity change" time="0.015">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; binds preparation, stream and final trace to the submitted session while viewing another" time="0.012">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; does not submit stale dialogue preparation under a new identity" time="0.015">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; does not submit stale chat preparation under a new identity" time="0.017">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; aborts an old stream and ignores late callbacks and finally while the new actor is streaming" time="0.043">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; recovers a report completed after its SSE connection drops" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; tries one bounded recovery after start even before task progress" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; passes clarification only to its own session next turn and clears it after resolution" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; cancels deleted dialogue preparation without recreating the deleted session" time="0.012">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; cancels deleted chat preparation without recreating the deleted session" time="0.015">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; ignores cancelled dialogue callbacks and finally after a new request starts" time="0.04">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; ignores cancelled chat callbacks and finally after a new request starts" time="0.028">
+        </testcase>
+        <testcase classname="src/stores/chat.lifecycle.test.ts" name="chat identity and request lifecycle &gt; drops a previous actor&apos;s late title suggestion before issuing a rename" time="0.012">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.server-memory.test.ts" timestamp="2026-11-02T08:06:09.346Z" hostname="Shuker" tests="3" failures="0" errors="0" skipped="0" time="0.07">
+        <testcase classname="src/stores/chat.server-memory.test.ts" name="chat server memory policy &gt; primary omits browser history and never appends user or assistant" time="0.009">
+        </testcase>
+        <testcase classname="src/stores/chat.server-memory.test.ts" name="chat server memory policy &gt; shadow keeps only completed client rounds and the existing best-effort mirror" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.server-memory.test.ts" name="chat server memory policy &gt; hydrates persisted citations and table after selecting a session again" time="0.059">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.sessions.test.ts" timestamp="2026-11-02T08:06:09.346Z" hostname="Shuker" tests="1" failures="0" errors="0" skipped="0" time="0.007">
+        <testcase classname="src/stores/chat.sessions.test.ts" name="chat session isolation &gt; keeps messages isolated by session" time="0.006">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.test.ts" timestamp="2026-11-02T08:06:09.347Z" hostname="Shuker" tests="6" failures="0" errors="0" skipped="0" time="0.013">
+        <testcase classname="src/stores/chat.test.ts" name="chat store &gt; appends answer_delta chunks to one assistant message and seals it on done" time="0.008">
+        </testcase>
+        <testcase classname="src/stores/chat.test.ts" name="chat store &gt; stores retrieval trace and keeps citations out of assistant body" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.test.ts" name="chat store &gt; attaches the completed retrieval trace to the assistant message" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.test.ts" name="chat store &gt; does not replace table-only results with an empty-answer fallback" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.test.ts" name="chat store &gt; keeps retrieval progress as transient activity instead of assistant content" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.test.ts" name="chat store &gt; renders each real answer_delta synchronously without a client-side typewriter queue" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/dialogue.business.test.ts" timestamp="2026-11-02T08:06:09.347Z" hostname="Shuker" tests="57" failures="0" errors="0" skipped="0" time="1.112">
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; forwards an instruction pin only on the selected turn" time="0.009">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes the original interrupted task and only observes its existing stream" time="0.059">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; sends cancellation to the server task instead of only aborting observation" time="0.003">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; binds skill events to the submitting session and does not carry the selection to the next turn" time="0.003">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores only session-bound persisted skill runs (mismatch=false)" time="0.066">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores only session-bound persisted skill runs (mismatch=true)" time="0.057">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; passes explicit attachment refresh and retains all original references" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps request-bound task progress on the active assistant" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; seals a published error failure before transport cleanup finishes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; seals a published answer_view failure before transport cleanup finishes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes only an unexpired clarification (expired=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes only an unexpired clarification (expired=true)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; retains the pending goal after a pre-routing failure, then clears it on a route event" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; retries a semantic reply failure with the same pending credential" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; binds subject buttons to their message/session and consumes the choice once" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps structured results isolated when sessions switch" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; lets B submit while A runs and A completion cannot unlock B" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; cancel and late A completion cannot affect B or a replacement A request" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; isolates failures and cancels all owned runs on identity change" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps drafts per session and removes only the deleted session draft" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; queues editable text per session and sends it only after its own response completes" time="0.003">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; automatically drains waiting text in order, while a failed response preserves later text" time="0.166">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; cancel pauses the original session buffer without dispatching it" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; pauses queued questions for clarification and lets a direct supplement use the pending credential" time="0.015">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; cancels a pending task through its server credential without deleting the draft or queued text" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps received text on stop and ignores subsequent callbacks" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps a background response on its source session and marks it unread" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; always releases the input lock after a failed result" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not feed a failed round back into the next routing history" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; renders immediate pending feedback and applies streamed knowledge deltas" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; projects only actual routing and SSE events into the assistant trace" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not create a workspace preflight trace before the chat SSE timeline" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; turns a completed zero-hit response into a readable refusal" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; leaves routing preference to the backend orchestrator" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; uses the server-owned memory turn contract for an authenticated dialogue" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; bounds persisted session history to the workspace routing contract" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; never carries knowledge scope state into an ordinary dialogue turn" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; renders and persists an evidence-driven answer view without table wording" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores pending metadata after refresh and sends the next reply with the recovered credential" time="0.059">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; recovers an accepted report after refresh without resubmitting the business query" time="0.058">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not expose restored report data after revoked" time="0.06">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not expose restored report data after identity" time="0.057">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; sends explicit Stop to the original report task" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; discards recovery credentials after a identity change" time="0.054">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; discards recovery credentials after a session change" time="0.057">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; discards recovery credentials after a deletion change" time="0.058">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a persisted ready answer view after session hydration" time="0.055">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a persisted partial answer view after session hydration" time="0.054">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a persisted refused answer view after session hydration" time="0.063">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a persisted failed answer view after session hydration" time="0.064">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a failed server-memory turn as failed and excludes it from history" time="0.061">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not probe or create an unknown local-only session" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; explains a no-candidate result without asking the user to choose a knowledge base" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; retries a primary-memory turn once after synchronizing a newer revision" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; reconciles reused analysis with persisted history without a duplicate optimistic pair" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; removes the optimistic pair when primary ingress rejects it" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not append a user message when the primary-memory capability cannot be verified" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/dialogue.network.test.ts" timestamp="2026-11-02T08:06:09.353Z" hostname="Shuker" tests="28" failures="0" errors="0" skipped="0" time="0.548">
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; waits for the current answer before synchronizing the default for the next request" time="0.125">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; synchronizes the published default on the current session and preserves failed bindings (false)" time="0.003">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; synchronizes the published default on the current session and preserves failed bindings (true)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps queued text when its bound mode changes, and retries through current server checks" time="0.164">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; an unavailable background queue restores its text without changing the selected conversation" time="0.119">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; preserves a first-binding draft while a separate new conversation starts empty" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; rejecting A preparation releases only A while B is streaming" time="0.112">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; ignores an availability result belonging to a previously selected session" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; reuses preparation for the same identity and session, but explicit refresh fetches again" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; coalesces concurrent availability preparation without duplicate requests" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; does not reuse preparation after the bound session revision changes or identity ends" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; refreshes published model choices in the background without locking the open picker" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; retries a failed preparation and never treats it as a successful cached policy" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps disabled menu visible without changing retained binding protection (false)" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps disabled menu visible without changing retained binding protection (true)" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; adds the first binding to historical conversation without creating another session" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; switches the current conversation in place without adding history rows" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; changes the answer model on the current conversation and applies it to the next request" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; does not switch or retry stale historical binding" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; rejects unavailable choices without creating sessions" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; restores bindings from server sessions and refuses flag-off legacy fallback" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; requires primary memory before any controlled message append or send" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; does not resend controlled 409 network_context_changed" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; does not resend controlled 409 session_revision_conflict" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps in-flight output on the old bound session when the mode creates a new context" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps this turn&apos;s method and model fixed while preparing" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps this turn&apos;s method and model fixed while streaming" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; ignores a late historical binding result after the user selects another conversation" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/sseParser.progress.test.ts" timestamp="2026-11-02T08:06:09.355Z" hostname="Shuker" tests="6" failures="0" errors="0" skipped="0" time="0.003">
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; accepts progress inside the existing stream and still requires done" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects invalid progress" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects invalid progress" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects invalid progress" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects invalid progress" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects progress after an error or done" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/sseParser.test.ts" timestamp="2026-11-02T08:06:09.356Z" hostname="Shuker" tests="72" failures="0" errors="0" skipped="0" time="0.021">
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts queued then succeeded office tasks with exact pins and verified artifact identity" time="0.003">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the running office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the verifying office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the failed office state without artifacts" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the cancelling office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the cancelled office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the timed_out office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;ready&quot;}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;contract_version&quot;:&quot;office-skill-run.v2&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;run_id&quot;:42}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;session_id&quot;:{}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;error_code&quot;:{&quot;private&quot;:true}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:null}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:0,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1.1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;unnamespaced&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;latest&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;unverified&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}],&quot;error_code&quot;:&quot;verification_failed&quot;}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[null]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;candidate&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;wrong&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;../candidate.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;..&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in queued" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in running" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in verifying" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in failed" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in cancelling" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in cancelled" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in timed_out" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects office events belonging to a different request" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; keeps office events inside start/error/done sequencing" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts one pending report summary before the final answer and rejects premature ready or foreign views" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves server PDF/DOCX full-revision citation locators (&apos;revision:r1:page:2:table:1:chars:80-1…&apos;)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves server PDF/DOCX full-revision citation locators (&apos;revision:r2:body:3:table:chars:10-80&apos;)" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves subject choices and rejects duplicate or fabricated all-choice views" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams ()" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams (event: start
+data: {&quot;type&quot;:&quot;start&quot;}
+
+)" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams (event: error
+data: {&quot;type&quot;:&quot;error&quot;,&quot;code&quot;:&quot;unavailable&quot;,&quot;message&quot;:&quot;failed&quot;}
+
+)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves CRLF boundaries split across reads and accepts an unterminated done block" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; dispatches events by explicit SSE event type across chunk boundaries" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts safe public web citations and rejects unsafe legacy links" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects payloads whose type does not match the SSE event name" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; parses retrieval and citations events by explicit event name" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves authorized resource selection trace metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed authorized resource selection trace metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects answer_delta after error" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; parses one final answer_view before done and rejects duplicates" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates native temporary attachment citations in AnswerViewModelV1" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; version-dispatches AnswerViewModelV2 without coercing Decimal strings" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects a numeric Decimal value in AnswerViewModelV2" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts V2 report artifact/actions blocks and validates its inline KPI summary" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects answer_view after error" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves optional governed table presentation metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves governed table source metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed governed table source metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects unsupported table presentation metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves a QR-09 clarification credential" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed QR-09 clarification credentials" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the routing route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the authorization route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the execution route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the evidence route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the analysis route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the delivery route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts missing or null route terminal stage projections" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects an unknown non-null route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects events after done" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="accepts verified workbook counts and rejects unverified or malformed summaries" time="0">
+        </testcase>
+    </testsuite>
+</testsuites>

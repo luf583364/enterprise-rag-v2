@@ -1,0 +1,8 @@
+[
+  {
+    "path": "apps/api/app/application/chat_model_sources.py",
+    "before_sha256": "18496dce5174d6762b7d0adbb8488deb85a4f60cea0dad5a02578f942e962148",
+    "source_sha256": "53a053af18bd53a62c4bfa5fd7439e642b274d2316931a8f3d5fc7d1fe530c21",
+    "isolated_sha256": "53a053af18bd53a62c4bfa5fd7439e642b274d2316931a8f3d5fc7d1fe530c21"
+  }
+]

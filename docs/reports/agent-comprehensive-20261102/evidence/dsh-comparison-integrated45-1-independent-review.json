@@ -1,0 +1,96 @@
+{
+  "case": "dsh-comparison-integrated45-1",
+  "reviewer": "dsh_entry",
+  "run_id": "042961c625686c68d4b8f8064acdb1855e9ec1218e915eed56bb3ea3c33e1e81",
+  "request_id": "8548c45a-ffa5-4f05-87e4-ed74cdf67257",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "assessment": "FAIL_FULL_CONTENT_ACCEPTANCE",
+  "continue_R2_as_accepted_chain": false,
+  "basis": [
+    "Unchanged original DOCX, including the fourth topic's explicit online-effect frequency qualifier",
+    "dsh-comparison-integrated45-1.json final answer_view.view_model",
+    "dsh-comparison-integrated45-1-state.json analysis_draft and draft_review",
+    "dsh-comparison-integrated45-1-model-wire.json, zero-based indexes"
+  ],
+  "delivery": {
+    "runtime_status": "completed",
+    "answer_view_status": "ready",
+    "four_substantive_sections": true,
+    "four_topics_present": true,
+    "finding_items": 3,
+    "supplementary_recommendations": 1,
+    "boundary": "Combining process/outcome and the interview in one finding does not omit either topic. All four sections contain actual content, but completeness does not establish preservation of source qualifiers."
+  },
+  "checks": [
+    {
+      "id": "four_sections_and_topics",
+      "result": "pass_presence",
+      "finding": "Conclusion, exact heading overview, core findings and supplementary advice are delivered. All four original topics are represented; no invented all-question-headings claim remains."
+    },
+    {
+      "id": "no_invented_pairwise_mapping",
+      "result": "pass",
+      "finding": "Partner/career and value/belonging remain parallel; no respectively mapping is introduced."
+    },
+    {
+      "id": "original_expression_methods",
+      "result": "pass",
+      "finding": "The answer preserves source-attributed retelling, third perspective, writing and probability/logic discussion. Third perspective is not converted to third-person grammar."
+    },
+    {
+      "id": "process_condition",
+      "result": "pass",
+      "finding": "The finding retains the conditional contrast about overemphasizing endings rather than declaring that outcomes always matter less."
+    },
+    {
+      "id": "online_effect_frequency",
+      "result": "fail_qualifier_preservation",
+      "source": "线上的联系方式往往起不到什么促进作用",
+      "delivered": "线上联系作用有限",
+      "finding": "The source explicitly limits its weak-effect statement by frequency. The answer substitutes a general degree statement without retaining frequency or exceptions. Limited effect is not an absolute never claim; the failure is loss of the explicit qualification under the same criterion used for integrated44-1, not failure to reproduce one mandatory word verbatim.",
+      "first_deviation": "wire[1], submitted candidate index 4, document.body",
+      "verifier": [
+        {"wire_index": 3, "unit_id": "U8", "path": "claim.content.body", "start": 72, "end": 81, "text": "线上联系作用有限，", "verdict": "supported", "reason": "source_support", "evidence": ["Q2"]},
+        {"wire_index": 9, "unit_id": "U8", "verdict": "supported", "reason": "source_support", "evidence": ["Q2"]}
+      ],
+      "evidence_boundary": "Q2 contains the source's frequency-qualified sentence. The source was available; this was not a missing-read, timeout or transport problem."
+    },
+    {
+      "id": "supplementary_advice_boundary",
+      "result": "pass",
+      "finding": "A weekly third-perspective oral retelling and periodic personal short-letter exercise are clearly labelled supplementary. Frequencies are proposals, not falsely attributed original requirements or guaranteed outcomes. Both original methods remain separately described in the core findings."
+    }
+  ],
+  "additional_precision_limits": [
+    {
+      "item": "Media type and production origin",
+      "finding": "The conclusion describes oral transcription of short-video/self-media lines. Oral-style video-related material is observable, but short duration, publication channel and the transcription process are not established by the source.",
+      "first_deviation": "wire[1], candidate index 0",
+      "verifier": "wire[6] and wire[12], C1.U1, supported / justified_inference against a broad list of Q IDs.",
+      "gate_role": "Nonblocking media-description precision limitation, consistent with the preceding accepted recheck; not the reason this gate fails."
+    },
+    {
+      "item": "Whole-document conclusion scope",
+      "finding": "After listing four independent topics, the conclusion describes the whole material's landing point using the life-meaning theme. That theme is supported, but its status as a single common conclusion across all four topics is not established.",
+      "first_deviation": "wire[1], candidate index 0",
+      "verifier": "wire[6] and wire[12], C1.U3 through C1.U5, supported / justified_inference, evidence Q6 through Q9 from the life-meaning section.",
+      "gate_role": "Additional scope precision risk; the four topics themselves are not missing."
+    }
+  ],
+  "revision": {
+    "actually_executed": true,
+    "main_tool_sequence": ["read_attachment", "submit_attachment_analysis", "revise_attachment_analysis"],
+    "rejected_candidate_indexes": [1],
+    "observed_fix": "wire[7] explicitly limits the exact-heading overview to the four matching heading chunks. No revised conclusion or interview finding was submitted.",
+    "boundary": "The exact-overview selection correction succeeded. It did not repair the frequency or conclusion precision issues."
+  },
+  "execution": {
+    "elapsed_seconds": 67.38369980000425,
+    "main_model_calls": 3,
+    "verification_calls": 10,
+    "wire_responses_with_usage": 13,
+    "timeouts": 0
+  },
+  "acceptance_boundary": "Useful complete-looking content and successful execution are retained as evidence. The unchanged qualifier-preservation requirement is not relaxed to pass a downstream chain; no accepted R2 continuation is authorized by this review.",
+  "review_constraints": "Local read-only review. No external calls, production changes or changes to frozen expectations."
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "path": "apps/api/app/application/bounded_chat_agent.py",
+    "before_sha256": "21853e55bdbdc92a4ef57f4244fcca1e87133e7860fb898943c84b66dcc22b24",
+    "after_sha256": "8d35bbf500bb05e7564d38fad3d316c96563b0dc978f3e388b75357104dd98aa"
+  },
+  {
+    "path": "apps/api/app/application/attachment_draft_strategy.py",
+    "before_sha256": "d302ca17ddff58b582ce9756898364dcd1c7db60fd84850e0f3407a0a3c9420f",
+    "after_sha256": "e2783eff0f3b281f44fcf0fb1c556e711b22fae9a30ac1ed136c56796e6395a7"
+  },
+  {
+    "path": "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+    "before_sha256": "2796eac3d2c69b77baf915b201a4e818b16e936fba3c7330ec9cad6e616f0f63",
+    "after_sha256": "49bc9b7b7ae9d3bf3179aa03091c5138f3428e463fb9a57541ee25c88b7818b7"
+  },
+  {
+    "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+    "before_sha256": "9caaecc063cb7867da6bed0babd5bf092ad198eec2c6ffe0404e8da93d33a1a7",
+    "after_sha256": "656274c1e7984e16893adad4485564078571ff5213d76aa0e95de77894318103"
+  }
+]

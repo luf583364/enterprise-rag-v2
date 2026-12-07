@@ -1,0 +1,48 @@
+{
+  "text": "部分完成\n用时 21 秒\n理解请求与选择操作\n已完成\n1.9 秒\n读取附件\n·\n视频总结.docx\n已完成\n0.1 秒\n分析已读取内容\n已完成\n4.5 秒\n筛选原表并补充新列\n未完成\n0.0 秒\n分析已读取内容\n已完成\n3.7 秒\n筛选原表并补充新列\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n5.6 秒\n生成 Excel 行动清单\n已完成\n0.1 秒",
+  "rows": [
+    {
+      "x": 379.1875,
+      "y": 517.34375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 549.34375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 581.34375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 613.34375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 645.34375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 677.34375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 709.34375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 741.34375,
+      "border": "0px"
+    }
+  ],
+  "singleColumn": true,
+  "noRowBorders": true,
+  "note": "Read-only real server history, no new model request; status is the actual persisted terminal status."
+}

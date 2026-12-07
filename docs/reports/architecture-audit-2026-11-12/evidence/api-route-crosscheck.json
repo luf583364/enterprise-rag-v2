@@ -1,0 +1,4345 @@
+{
+  "summary": {
+    "live_paths": 277,
+    "live_operations": 309,
+    "unique_source_matches": 309,
+    "ambiguous": 0,
+    "unmatched": 0,
+    "static_decorators": 314,
+    "framework_non_openapi_routes": [
+      "/openapi.json",
+      "/docs",
+      "/docs/oauth2-redirect",
+      "/redoc"
+    ],
+    "limits": "No in-process app.routes dump; dynamic mounts/websocket/dependency overrides remain source-only unless observed"
+  },
+  "routes": [
+    {
+      "path": "/healthz",
+      "method": "get",
+      "operation_id": "healthz_healthz_get",
+      "matches": [
+        {
+          "id": "api-0c4654a5b758",
+          "path": "apps/api/app/api/health.py",
+          "line": 16,
+          "symbol": "healthz"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/health",
+      "method": "get",
+      "operation_id": "healthz_health_get",
+      "matches": [
+        {
+          "id": "api-c1f6baf8bee6",
+          "path": "apps/api/app/api/health.py",
+          "line": 16,
+          "symbol": "healthz"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/readyz",
+      "method": "get",
+      "operation_id": "readyz_readyz_get",
+      "matches": [
+        {
+          "id": "api-b61ccf1bb8d6",
+          "path": "apps/api/app/api/health.py",
+          "line": 22,
+          "symbol": "readyz"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/login",
+      "method": "post",
+      "operation_id": "login_api_auth_login_post",
+      "matches": [
+        {
+          "id": "api-4c0acec1c483",
+          "path": "apps/api/app/api/identity.py",
+          "line": 88,
+          "symbol": "login"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me",
+      "method": "get",
+      "operation_id": "me_api_auth_me_get",
+      "matches": [
+        {
+          "id": "api-da0f08a10279",
+          "path": "apps/api/app/api/identity.py",
+          "line": 138,
+          "symbol": "me"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me",
+      "method": "patch",
+      "operation_id": "update_me_api_auth_me_patch",
+      "matches": [
+        {
+          "id": "api-417a10c13cd0",
+          "path": "apps/api/app/api/identity.py",
+          "line": 167,
+          "symbol": "update_me"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me/access-context",
+      "method": "get",
+      "operation_id": "access_context_api_auth_me_access_context_get",
+      "matches": [
+        {
+          "id": "api-d0f77e252ad1",
+          "path": "apps/api/app/api/identity.py",
+          "line": 160,
+          "symbol": "access_context"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me/activity",
+      "method": "get",
+      "operation_id": "list_my_activity_api_auth_me_activity_get",
+      "matches": [
+        {
+          "id": "api-7488c2ce0bee",
+          "path": "apps/api/app/api/identity.py",
+          "line": 194,
+          "symbol": "list_my_activity"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me/preferences",
+      "method": "get",
+      "operation_id": "get_my_preferences_api_auth_me_preferences_get",
+      "matches": [
+        {
+          "id": "api-da4ef73038e0",
+          "path": "apps/api/app/api/identity.py",
+          "line": 206,
+          "symbol": "get_my_preferences"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me/preferences",
+      "method": "put",
+      "operation_id": "update_my_preferences_api_auth_me_preferences_put",
+      "matches": [
+        {
+          "id": "api-7f13dfc20a70",
+          "path": "apps/api/app/api/identity.py",
+          "line": 214,
+          "symbol": "update_my_preferences"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me/sessions",
+      "method": "get",
+      "operation_id": "list_my_sessions_api_auth_me_sessions_get",
+      "matches": [
+        {
+          "id": "api-050803a9bd1c",
+          "path": "apps/api/app/api/identity.py",
+          "line": 241,
+          "symbol": "list_my_sessions"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me/sessions/{session_id}",
+      "method": "delete",
+      "operation_id": "revoke_my_session_api_auth_me_sessions__session_id__delete",
+      "matches": [
+        {
+          "id": "api-e347e449410e",
+          "path": "apps/api/app/api/identity.py",
+          "line": 252,
+          "symbol": "revoke_my_session"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/me/sessions/revoke-others",
+      "method": "post",
+      "operation_id": "revoke_my_other_sessions_api_auth_me_sessions_revoke_others_post",
+      "matches": [
+        {
+          "id": "api-9c7e091766e1",
+          "path": "apps/api/app/api/identity.py",
+          "line": 270,
+          "symbol": "revoke_my_other_sessions"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/logout",
+      "method": "post",
+      "operation_id": "logout_api_auth_logout_post",
+      "matches": [
+        {
+          "id": "api-83cc7e3bbfb6",
+          "path": "apps/api/app/api/identity.py",
+          "line": 288,
+          "symbol": "logout"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/auth/change-password",
+      "method": "post",
+      "operation_id": "change_password_api_auth_change_password_post",
+      "matches": [
+        {
+          "id": "api-da58cae3caae",
+          "path": "apps/api/app/api/identity.py",
+          "line": 307,
+          "symbol": "change_password"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users",
+      "method": "get",
+      "operation_id": "list_users_api_admin_users_get",
+      "matches": [
+        {
+          "id": "api-fcaba06c58b3",
+          "path": "apps/api/app/api/identity.py",
+          "line": 346,
+          "symbol": "list_users"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users",
+      "method": "post",
+      "operation_id": "create_user_api_admin_users_post",
+      "matches": [
+        {
+          "id": "api-389b0531f80e",
+          "path": "apps/api/app/api/identity.py",
+          "line": 403,
+          "symbol": "create_user"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}",
+      "method": "patch",
+      "operation_id": "update_user_api_admin_users__user_id__patch",
+      "matches": [
+        {
+          "id": "api-cc7252bf73f3",
+          "path": "apps/api/app/api/identity.py",
+          "line": 418,
+          "symbol": "update_user"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}",
+      "method": "delete",
+      "operation_id": "purge_user_api_admin_users__user_id__delete",
+      "matches": [
+        {
+          "id": "api-2ab557d4cd78",
+          "path": "apps/api/app/api/identity.py",
+          "line": 549,
+          "symbol": "purge_user"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/deactivate",
+      "method": "post",
+      "operation_id": "deactivate_user_api_admin_users__user_id__deactivate_post",
+      "matches": [
+        {
+          "id": "api-20172f451e64",
+          "path": "apps/api/app/api/identity.py",
+          "line": 436,
+          "symbol": "deactivate_user"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/reactivate",
+      "method": "post",
+      "operation_id": "reactivate_user_api_admin_users__user_id__reactivate_post",
+      "matches": [
+        {
+          "id": "api-512978fe66f6",
+          "path": "apps/api/app/api/identity.py",
+          "line": 460,
+          "symbol": "reactivate_user"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/archive",
+      "method": "post",
+      "operation_id": "archive_user_api_admin_users__user_id__archive_post",
+      "matches": [
+        {
+          "id": "api-51e3c165fd98",
+          "path": "apps/api/app/api/identity.py",
+          "line": 484,
+          "symbol": "archive_user"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/restore",
+      "method": "post",
+      "operation_id": "restore_user_api_admin_users__user_id__restore_post",
+      "matches": [
+        {
+          "id": "api-42034e48fb50",
+          "path": "apps/api/app/api/identity.py",
+          "line": 508,
+          "symbol": "restore_user"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/purge-eligibility",
+      "method": "get",
+      "operation_id": "purge_eligibility_api_admin_users__user_id__purge_eligibility_get",
+      "matches": [
+        {
+          "id": "api-4891047f4b73",
+          "path": "apps/api/app/api/identity.py",
+          "line": 535,
+          "symbol": "purge_eligibility"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/reset-password",
+      "method": "post",
+      "operation_id": "reset_password_api_admin_users__user_id__reset_password_post",
+      "matches": [
+        {
+          "id": "api-44959b8a6f67",
+          "path": "apps/api/app/api/identity.py",
+          "line": 574,
+          "symbol": "reset_password"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/capabilities",
+      "method": "get",
+      "operation_id": "list_capabilities_api_admin_capabilities_get",
+      "matches": [
+        {
+          "id": "api-8dc1ef78dec0",
+          "path": "apps/api/app/api/roles.py",
+          "line": 66,
+          "symbol": "list_capabilities"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles",
+      "method": "get",
+      "operation_id": "list_roles_api_admin_roles_get",
+      "matches": [
+        {
+          "id": "api-c5b5dff54d5a",
+          "path": "apps/api/app/api/roles.py",
+          "line": 76,
+          "symbol": "list_roles"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles",
+      "method": "post",
+      "operation_id": "create_role_api_admin_roles_post",
+      "matches": [
+        {
+          "id": "api-cc4029a52b16",
+          "path": "apps/api/app/api/roles.py",
+          "line": 95,
+          "symbol": "create_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}",
+      "method": "get",
+      "operation_id": "get_role_api_admin_roles__role_id__get",
+      "matches": [
+        {
+          "id": "api-1c27eb575a4e",
+          "path": "apps/api/app/api/roles.py",
+          "line": 115,
+          "symbol": "get_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}",
+      "method": "patch",
+      "operation_id": "update_role_api_admin_roles__role_id__patch",
+      "matches": [
+        {
+          "id": "api-c483c07ddc69",
+          "path": "apps/api/app/api/roles.py",
+          "line": 127,
+          "symbol": "update_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}",
+      "method": "delete",
+      "operation_id": "delete_archived_role_api_admin_roles__role_id__delete",
+      "matches": [
+        {
+          "id": "api-b0002ccf10cf",
+          "path": "apps/api/app/api/roles.py",
+          "line": 210,
+          "symbol": "delete_archived_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}/activate",
+      "method": "post",
+      "operation_id": "activate_role_api_admin_roles__role_id__activate_post",
+      "matches": [
+        {
+          "id": "api-0b4411742f2a",
+          "path": "apps/api/app/api/roles.py",
+          "line": 148,
+          "symbol": "activate_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}/deactivate",
+      "method": "post",
+      "operation_id": "deactivate_role_api_admin_roles__role_id__deactivate_post",
+      "matches": [
+        {
+          "id": "api-6dcca081e258",
+          "path": "apps/api/app/api/roles.py",
+          "line": 164,
+          "symbol": "deactivate_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}/archive",
+      "method": "post",
+      "operation_id": "archive_role_api_admin_roles__role_id__archive_post",
+      "matches": [
+        {
+          "id": "api-3423ee7f42fc",
+          "path": "apps/api/app/api/roles.py",
+          "line": 188,
+          "symbol": "archive_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}/restore",
+      "method": "post",
+      "operation_id": "restore_role_api_admin_roles__role_id__restore_post",
+      "matches": [
+        {
+          "id": "api-c2455b7d75f1",
+          "path": "apps/api/app/api/roles.py",
+          "line": 199,
+          "symbol": "restore_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}/capabilities",
+      "method": "get",
+      "operation_id": "list_role_capabilities_api_admin_roles__role_id__capabilities_get",
+      "matches": [
+        {
+          "id": "api-5e75b645c190",
+          "path": "apps/api/app/api/roles.py",
+          "line": 241,
+          "symbol": "list_role_capabilities"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}/capabilities",
+      "method": "put",
+      "operation_id": "set_role_capabilities_api_admin_roles__role_id__capabilities_put",
+      "matches": [
+        {
+          "id": "api-c2349dfdec51",
+          "path": "apps/api/app/api/roles.py",
+          "line": 258,
+          "symbol": "set_role_capabilities"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}/users",
+      "method": "get",
+      "operation_id": "list_role_members_api_admin_roles__role_id__users_get",
+      "matches": [
+        {
+          "id": "api-0da422d06d11",
+          "path": "apps/api/app/api/roles.py",
+          "line": 278,
+          "symbol": "list_role_members"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/roles",
+      "method": "get",
+      "operation_id": "list_user_roles_api_admin_users__user_id__roles_get",
+      "matches": [
+        {
+          "id": "api-6a3867d8f48d",
+          "path": "apps/api/app/api/roles.py",
+          "line": 305,
+          "symbol": "list_user_roles"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/roles",
+      "method": "post",
+      "operation_id": "assign_user_role_api_admin_users__user_id__roles_post",
+      "matches": [
+        {
+          "id": "api-49ce35274565",
+          "path": "apps/api/app/api/roles.py",
+          "line": 321,
+          "symbol": "assign_user_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/roles/{role_id}",
+      "method": "patch",
+      "operation_id": "update_user_role_assignment_api_admin_users__user_id__roles__role_id__patch",
+      "matches": [
+        {
+          "id": "api-7bbba2ed869d",
+          "path": "apps/api/app/api/roles.py",
+          "line": 343,
+          "symbol": "update_user_role_assignment"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/roles/{role_id}",
+      "method": "delete",
+      "operation_id": "revoke_user_role_api_admin_users__user_id__roles__role_id__delete",
+      "matches": [
+        {
+          "id": "api-df9249c867f8",
+          "path": "apps/api/app/api/roles.py",
+          "line": 366,
+          "symbol": "revoke_user_role"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/roles/{role_id}/change-preview",
+      "method": "post",
+      "operation_id": "preview_role_change_api_admin_roles__role_id__change_preview_post",
+      "matches": [
+        {
+          "id": "api-3fdd84295b50",
+          "path": "apps/api/app/api/roles.py",
+          "line": 394,
+          "symbol": "preview_role_change"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/roles/{role_id}/change-preview",
+      "method": "post",
+      "operation_id": "preview_assignment_change_api_admin_users__user_id__roles__role_id__change_preview_post",
+      "matches": [
+        {
+          "id": "api-2b09e87ef00b",
+          "path": "apps/api/app/api/roles.py",
+          "line": 417,
+          "symbol": "preview_assignment_change"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/departments",
+      "method": "get",
+      "operation_id": "list_departments_api_admin_departments_get",
+      "matches": [
+        {
+          "id": "api-184ca7f56908",
+          "path": "apps/api/app/api/departments.py",
+          "line": 61,
+          "symbol": "list_departments"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/departments",
+      "method": "post",
+      "operation_id": "create_department_api_admin_departments_post",
+      "matches": [
+        {
+          "id": "api-d94dcab1d8bd",
+          "path": "apps/api/app/api/departments.py",
+          "line": 80,
+          "symbol": "create_department"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/departments/{department_id}",
+      "method": "patch",
+      "operation_id": "update_department_api_admin_departments__department_id__patch",
+      "matches": [
+        {
+          "id": "api-ce54de9a5b9b",
+          "path": "apps/api/app/api/departments.py",
+          "line": 96,
+          "symbol": "update_department"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/primary-department",
+      "method": "put",
+      "operation_id": "set_primary_department_api_admin_users__user_id__primary_department_put",
+      "matches": [
+        {
+          "id": "api-1b8403d3c3eb",
+          "path": "apps/api/app/api/departments.py",
+          "line": 121,
+          "symbol": "set_primary_department"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/primary-department",
+      "method": "delete",
+      "operation_id": "clear_primary_department_api_admin_users__user_id__primary_department_delete",
+      "matches": [
+        {
+          "id": "api-7e6338afbd6d",
+          "path": "apps/api/app/api/departments.py",
+          "line": 145,
+          "symbol": "clear_primary_department"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/memberships",
+      "method": "get",
+      "operation_id": "list_user_memberships_api_admin_users__user_id__memberships_get",
+      "matches": [
+        {
+          "id": "api-828d2b968460",
+          "path": "apps/api/app/api/departments.py",
+          "line": 164,
+          "symbol": "list_user_memberships"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/memberships",
+      "method": "post",
+      "operation_id": "create_user_membership_api_admin_users__user_id__memberships_post",
+      "matches": [
+        {
+          "id": "api-b2752edbb3cc",
+          "path": "apps/api/app/api/departments.py",
+          "line": 192,
+          "symbol": "create_user_membership"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/users/{user_id}/memberships/{membership_id}",
+      "method": "patch",
+      "operation_id": "update_user_membership_api_admin_users__user_id__memberships__membership_id__patch",
+      "matches": [
+        {
+          "id": "api-dc0c3d732b5b",
+          "path": "apps/api/app/api/departments.py",
+          "line": 220,
+          "symbol": "update_user_membership"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat",
+      "method": "post",
+      "operation_id": "chat_api_chat_post",
+      "matches": [
+        {
+          "id": "api-99a7418fd1b2",
+          "path": "apps/api/app/api/chat.py",
+          "line": 132,
+          "symbol": "chat"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/business/analytics",
+      "method": "post",
+      "operation_id": "business_analytics_api_business_analytics_post",
+      "matches": [
+        {
+          "id": "api-17d2dc344705",
+          "path": "apps/api/app/api/chat.py",
+          "line": 1062,
+          "symbol": "business_analytics"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/business/analytics/capabilities",
+      "method": "get",
+      "operation_id": "business_analytics_capabilities_api_business_analytics_capabilities_get",
+      "matches": [
+        {
+          "id": "api-a5d36741d4e9",
+          "path": "apps/api/app/api/chat.py",
+          "line": 1074,
+          "symbol": "business_analytics_capabilities"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/business/analytics/{detail_id}/details",
+      "method": "get",
+      "operation_id": "business_analytics_details_api_business_analytics__detail_id__details_get",
+      "matches": [
+        {
+          "id": "api-8247042207d3",
+          "path": "apps/api/app/api/chat.py",
+          "line": 1085,
+          "symbol": "business_analytics_details"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/business/analytics/{detail_id}/report",
+      "method": "post",
+      "operation_id": "freeze_business_analysis_report_api_business_analytics__detail_id__report_post",
+      "matches": [
+        {
+          "id": "api-51d805675e98",
+          "path": "apps/api/app/api/chat.py",
+          "line": 1113,
+          "symbol": "freeze_business_analysis_report"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/agent-runs",
+      "method": "get",
+      "operation_id": "list_runs_api_chat_agent_runs_get",
+      "matches": [
+        {
+          "id": "api-b89f445dae50",
+          "path": "apps/api/app/api/bounded_agent.py",
+          "line": 224,
+          "symbol": "list_runs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/agent-runs/{run_id}",
+      "method": "get",
+      "operation_id": "get_run_api_chat_agent_runs__run_id__get",
+      "matches": [
+        {
+          "id": "api-4955ce3858e6",
+          "path": "apps/api/app/api/bounded_agent.py",
+          "line": 243,
+          "symbol": "get_run"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/agent-runs/{run_id}/events",
+      "method": "get",
+      "operation_id": "events_api_chat_agent_runs__run_id__events_get",
+      "matches": [
+        {
+          "id": "api-b7707fe5638a",
+          "path": "apps/api/app/api/bounded_agent.py",
+          "line": 248,
+          "symbol": "events"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/agent-runs/{run_id}/cancel",
+      "method": "post",
+      "operation_id": "cancel_api_chat_agent_runs__run_id__cancel_post",
+      "matches": [
+        {
+          "id": "api-da556fd431b8",
+          "path": "apps/api/app/api/bounded_agent.py",
+          "line": 255,
+          "symbol": "cancel"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/agent-runs/{run_id}/resume",
+      "method": "post",
+      "operation_id": "resume_api_chat_agent_runs__run_id__resume_post",
+      "matches": [
+        {
+          "id": "api-805a2a2b4be6",
+          "path": "apps/api/app/api/bounded_agent.py",
+          "line": 267,
+          "symbol": "resume"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/agent-runs/{run_id}/files/{artifact_id}",
+      "method": "get",
+      "operation_id": "download_api_chat_agent_runs__run_id__files__artifact_id__get",
+      "matches": [
+        {
+          "id": "api-9943391b7c31",
+          "path": "apps/api/app/api/bounded_agent.py",
+          "line": 287,
+          "symbol": "download"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "method": "post",
+      "operation_id": "upload_chat_attachment_api_chat_attachments_post",
+      "matches": [
+        {
+          "id": "api-c4ff733a864d",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 63,
+          "symbol": "upload_chat_attachment"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "method": "get",
+      "operation_id": "list_chat_attachments_api_chat_attachments_get",
+      "matches": [
+        {
+          "id": "api-a9d7cfae242d",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 124,
+          "symbol": "list_chat_attachments"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "method": "get",
+      "operation_id": "get_chat_attachment_capability_api_chat_attachments_capability_get",
+      "matches": [
+        {
+          "id": "api-4026c3ee3abe",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 140,
+          "symbol": "get_chat_attachment_capability"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/jobs",
+      "method": "post",
+      "operation_id": "create_chat_attachment_job_api_chat_attachments_jobs_post",
+      "matches": [
+        {
+          "id": "api-a8d3c9882ad7",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 192,
+          "symbol": "create_chat_attachment_job"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/jobs/{job_id}",
+      "method": "get",
+      "operation_id": "get_chat_attachment_job_api_chat_attachments_jobs__job_id__get",
+      "matches": [
+        {
+          "id": "api-213a5a00aa24",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 235,
+          "symbol": "get_chat_attachment_job"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/jobs/{job_id}",
+      "method": "delete",
+      "operation_id": "cancel_chat_attachment_job_api_chat_attachments_jobs__job_id__delete",
+      "matches": [
+        {
+          "id": "api-12ef543d3da3",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 260,
+          "symbol": "cancel_chat_attachment_job"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/{attachment_ref}/preview",
+      "method": "get",
+      "operation_id": "preview_chat_attachment_api_chat_attachments__attachment_ref__preview_get",
+      "matches": [
+        {
+          "id": "api-3f3f3427a033",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 286,
+          "symbol": "preview_chat_attachment"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/{attachment_ref}/content",
+      "method": "get",
+      "operation_id": "download_chat_attachment_api_chat_attachments__attachment_ref__content_get",
+      "matches": [
+        {
+          "id": "api-1f430eb26548",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 306,
+          "symbol": "download_chat_attachment"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/{attachment_ref}",
+      "method": "delete",
+      "operation_id": "delete_chat_attachment_api_chat_attachments__attachment_ref__delete",
+      "matches": [
+        {
+          "id": "api-d3fada120b65",
+          "path": "apps/api/app/api/chat_attachments.py",
+          "line": 336,
+          "symbol": "delete_chat_attachment"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "method": "post",
+      "operation_id": "upload_original_api_chat_attachments_originals_post",
+      "matches": [
+        {
+          "id": "api-cfd19d5e2b64",
+          "path": "apps/api/app/api/chat_attachment_originals.py",
+          "line": 103,
+          "symbol": "upload_original"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachments/originals/{attachment_ref}/jobs",
+      "method": "post",
+      "operation_id": "process_original_api_chat_attachments_originals__attachment_ref__jobs_post",
+      "matches": [
+        {
+          "id": "api-cce240f49f65",
+          "path": "apps/api/app/api/chat_attachment_originals.py",
+          "line": 147,
+          "symbol": "process_original"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachment-assets/capability",
+      "method": "get",
+      "operation_id": "capability_api_chat_attachment_assets_capability_get",
+      "matches": [
+        {
+          "id": "api-1300cc6b8bbb",
+          "path": "apps/api/app/api/chat_attachment_assets.py",
+          "line": 51,
+          "symbol": "capability"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachment-assets",
+      "method": "get",
+      "operation_id": "listing_api_chat_attachment_assets_get",
+      "matches": [
+        {
+          "id": "api-6b6a53f82127",
+          "path": "apps/api/app/api/chat_attachment_assets.py",
+          "line": 59,
+          "symbol": "listing"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachment-assets/{ref}",
+      "method": "get",
+      "operation_id": "detail_api_chat_attachment_assets__ref__get",
+      "matches": [
+        {
+          "id": "api-ea7264846ce7",
+          "path": "apps/api/app/api/chat_attachment_assets.py",
+          "line": 86,
+          "symbol": "detail"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachment-assets/{ref}",
+      "method": "delete",
+      "operation_id": "remove_api_chat_attachment_assets__ref__delete",
+      "matches": [
+        {
+          "id": "api-0a2b467b8ca0",
+          "path": "apps/api/app/api/chat_attachment_assets.py",
+          "line": 122,
+          "symbol": "remove"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/attachment-assets/{ref}/content",
+      "method": "get",
+      "operation_id": "content_api_chat_attachment_assets__ref__content_get",
+      "matches": [
+        {
+          "id": "api-2c25967ce7a8",
+          "path": "apps/api/app/api/chat_attachment_assets.py",
+          "line": 96,
+          "symbol": "content"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/workspace/route",
+      "method": "post",
+      "operation_id": "route_workspace_turn_api_workspace_route_post",
+      "matches": [
+        {
+          "id": "api-d1efd054fa9e",
+          "path": "apps/api/app/api/workspace_routing.py",
+          "line": 24,
+          "symbol": "route_workspace_turn"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/messages/{message_id}/feedback",
+      "method": "get",
+      "operation_id": "read_message_feedback_api_sessions__session_id__messages__message_id__feedback_get",
+      "matches": [
+        {
+          "id": "api-72a9f555346c",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 116,
+          "symbol": "read_message_feedback"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/messages/{message_id}/feedback",
+      "method": "put",
+      "operation_id": "write_message_feedback_api_sessions__session_id__messages__message_id__feedback_put",
+      "matches": [
+        {
+          "id": "api-5ddbcee394d8",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 137,
+          "symbol": "write_message_feedback"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions",
+      "method": "get",
+      "operation_id": "list_sessions_api_sessions_get",
+      "matches": [
+        {
+          "id": "api-6713aa12b62e",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 317,
+          "symbol": "list_sessions"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions",
+      "method": "post",
+      "operation_id": "create_session_api_sessions_post",
+      "matches": [
+        {
+          "id": "api-8a5cefca2d5c",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 346,
+          "symbol": "create_session"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}",
+      "method": "patch",
+      "operation_id": "rename_session_api_sessions__session_id__patch",
+      "matches": [
+        {
+          "id": "api-f62754266909",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 401,
+          "symbol": "rename_session"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}",
+      "method": "delete",
+      "operation_id": "delete_session_api_sessions__session_id__delete",
+      "matches": [
+        {
+          "id": "api-49dbb402e32a",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 506,
+          "symbol": "delete_session"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/network-binding",
+      "method": "put",
+      "operation_id": "update_session_network_binding_api_sessions__session_id__network_binding_put",
+      "matches": [
+        {
+          "id": "api-36dbe49a886a",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 410,
+          "symbol": "update_session_network_binding"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/title-suggestion",
+      "method": "post",
+      "operation_id": "suggest_conversation_title_api_sessions__session_id__title_suggestion_post",
+      "matches": [
+        {
+          "id": "api-90d015f0f2bc",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 452,
+          "symbol": "suggest_conversation_title"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/generated-title",
+      "method": "post",
+      "operation_id": "save_generated_title_api_sessions__session_id__generated_title_post",
+      "matches": [
+        {
+          "id": "api-9268b84cfd60",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 498,
+          "symbol": "save_generated_title"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/messages",
+      "method": "get",
+      "operation_id": "list_messages_api_sessions__session_id__messages_get",
+      "matches": [
+        {
+          "id": "api-e40dfad13322",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 539,
+          "symbol": "list_messages"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/messages",
+      "method": "post",
+      "operation_id": "append_message_api_sessions__session_id__messages_post",
+      "matches": [
+        {
+          "id": "api-e7ac3ad5599c",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 687,
+          "symbol": "append_message"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/memory-capability",
+      "method": "get",
+      "operation_id": "memory_capability_api_sessions__session_id__memory_capability_get",
+      "matches": [
+        {
+          "id": "api-123d8e5520b4",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 551,
+          "symbol": "memory_capability"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/pending-task",
+      "method": "get",
+      "operation_id": "pending_task_api_sessions__session_id__pending_task_get",
+      "matches": [
+        {
+          "id": "api-3878c313976d",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 620,
+          "symbol": "pending_task"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/sessions/{session_id}/pending-task/resume",
+      "method": "post",
+      "operation_id": "recover_pending_task_api_sessions__session_id__pending_task_resume_post",
+      "matches": [
+        {
+          "id": "api-106447ee909f",
+          "path": "apps/api/app/api/sessions.py",
+          "line": 648,
+          "symbol": "recover_pending_task"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases/{kb_id}/retrieval-preview",
+      "method": "get",
+      "operation_id": "get_retrieval_preview_index_api_knowledge_bases__kb_id__retrieval_preview_get",
+      "matches": [
+        {
+          "id": "api-c6253b743212",
+          "path": "apps/api/app/api/knowledge_base_retrieval_preview.py",
+          "line": 265,
+          "symbol": "get_retrieval_preview_index"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases/{kb_id}/retrieval-preview",
+      "method": "post",
+      "operation_id": "run_retrieval_preview_api_knowledge_bases__kb_id__retrieval_preview_post",
+      "matches": [
+        {
+          "id": "api-fc1b211ef942",
+          "path": "apps/api/app/api/knowledge_base_retrieval_preview.py",
+          "line": 303,
+          "symbol": "run_retrieval_preview"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases/accessible",
+      "method": "get",
+      "operation_id": "list_accessible_kbs_api_knowledge_bases_accessible_get",
+      "matches": [
+        {
+          "id": "api-86c08b79203f",
+          "path": "apps/api/app/api/knowledge_bases.py",
+          "line": 91,
+          "symbol": "list_accessible_kbs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases",
+      "method": "post",
+      "operation_id": "create_kb_api_knowledge_bases_post",
+      "matches": [
+        {
+          "id": "api-ab1fff68138e",
+          "path": "apps/api/app/api/knowledge_bases.py",
+          "line": 116,
+          "symbol": "create_kb"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases",
+      "method": "get",
+      "operation_id": "list_kbs_api_knowledge_bases_get",
+      "matches": [
+        {
+          "id": "api-5e7960653c3d",
+          "path": "apps/api/app/api/knowledge_bases.py",
+          "line": 139,
+          "symbol": "list_kbs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-bases/{kb_id}/access-control",
+      "method": "get",
+      "operation_id": "get_access_control_api_admin_knowledge_bases__kb_id__access_control_get",
+      "matches": [
+        {
+          "id": "api-fc27576278b7",
+          "path": "apps/api/app/api/knowledge_base_access.py",
+          "line": 78,
+          "symbol": "get_access_control"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-bases/{kb_id}/governance",
+      "method": "put",
+      "operation_id": "update_governance_api_admin_knowledge_bases__kb_id__governance_put",
+      "matches": [
+        {
+          "id": "api-46e4bee0d5f7",
+          "path": "apps/api/app/api/knowledge_base_access.py",
+          "line": 97,
+          "symbol": "update_governance"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-bases/{kb_id}/query-grants/departments/{department_id}",
+      "method": "put",
+      "operation_id": "upsert_department_query_grant_api_admin_knowledge_bases__kb_id__query_grants_departments__department_id__put",
+      "matches": [
+        {
+          "id": "api-255809b184d0",
+          "path": "apps/api/app/api/knowledge_base_access.py",
+          "line": 121,
+          "symbol": "upsert_department_query_grant"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-bases/{kb_id}/query-grants/organization",
+      "method": "put",
+      "operation_id": "upsert_organization_query_grant_api_admin_knowledge_bases__kb_id__query_grants_organization_put",
+      "matches": [
+        {
+          "id": "api-a7384bc78f6f",
+          "path": "apps/api/app/api/knowledge_base_access.py",
+          "line": 147,
+          "symbol": "upsert_organization_query_grant"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-bases/{kb_id}/query-grants/users/{user_id}",
+      "method": "post",
+      "operation_id": "upsert_user_query_grant_api_admin_knowledge_bases__kb_id__query_grants_users__user_id__post",
+      "matches": [
+        {
+          "id": "api-b9fbb2beb103",
+          "path": "apps/api/app/api/knowledge_base_access.py",
+          "line": 172,
+          "symbol": "upsert_user_query_grant"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-bases/{kb_id}/query-grants/{grant_id}",
+      "method": "patch",
+      "operation_id": "update_query_grant_status_api_admin_knowledge_bases__kb_id__query_grants__grant_id__patch",
+      "matches": [
+        {
+          "id": "api-c8b443040d55",
+          "path": "apps/api/app/api/knowledge_base_access.py",
+          "line": 198,
+          "symbol": "update_query_grant_status"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/resource-authorization/users/{user_id}",
+      "method": "get",
+      "operation_id": "get_resource_authorization_api_admin_resource_authorization_users__user_id__get",
+      "matches": [
+        {
+          "id": "api-131d83a63c9d",
+          "path": "apps/api/app/api/resource_authorization.py",
+          "line": 83,
+          "symbol": "get_resource_authorization"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/resource-authorization/users/{user_id}/comparison",
+      "method": "get",
+      "operation_id": "compare_resource_authorization_api_admin_resource_authorization_users__user_id__comparison_get",
+      "matches": [
+        {
+          "id": "api-5e0976bc38fa",
+          "path": "apps/api/app/api/resource_authorization.py",
+          "line": 100,
+          "symbol": "compare_resource_authorization"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/resource-authorization/preview",
+      "method": "post",
+      "operation_id": "preview_resource_grant_api_admin_resource_authorization_preview_post",
+      "matches": [
+        {
+          "id": "api-0d849523df7e",
+          "path": "apps/api/app/api/resource_authorization.py",
+          "line": 114,
+          "symbol": "preview_resource_grant"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/database-sources",
+      "method": "get",
+      "operation_id": "list_database_sources_api_admin_database_sources_get",
+      "matches": [
+        {
+          "id": "api-598f34b5b21d",
+          "path": "apps/api/app/api/database_access.py",
+          "line": 58,
+          "symbol": "list_database_sources"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/database-sources/{source_id}/grants",
+      "method": "get",
+      "operation_id": "list_database_grants_api_admin_database_sources__source_id__grants_get",
+      "matches": [
+        {
+          "id": "api-3c1e2b792d8c",
+          "path": "apps/api/app/api/database_access.py",
+          "line": 77,
+          "symbol": "list_database_grants"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/database-sources/{source_id}/grants",
+      "method": "post",
+      "operation_id": "upsert_database_grant_api_admin_database_sources__source_id__grants_post",
+      "matches": [
+        {
+          "id": "api-0bc762a0cbcb",
+          "path": "apps/api/app/api/database_access.py",
+          "line": 91,
+          "symbol": "upsert_database_grant"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/database-sources/{source_id}/grants/{grant_id}",
+      "method": "patch",
+      "operation_id": "update_database_grant_api_admin_database_sources__source_id__grants__grant_id__patch",
+      "matches": [
+        {
+          "id": "api-dbf47fb8b175",
+          "path": "apps/api/app/api/database_access.py",
+          "line": 109,
+          "symbol": "update_database_grant"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/data/query-rules",
+      "method": "get",
+      "operation_id": "available_rules_api_data_query_rules_get",
+      "matches": [
+        {
+          "id": "api-3274a53a437d",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 76,
+          "symbol": "available_rules"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/data/sales/query",
+      "method": "post",
+      "operation_id": "sales_query_api_data_sales_query_post",
+      "matches": [
+        {
+          "id": "api-1747a7e59993",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 91,
+          "symbol": "sales_query"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/data/logistics/query",
+      "method": "post",
+      "operation_id": "logistics_query_api_data_logistics_query_post",
+      "matches": [
+        {
+          "id": "api-fed6e3a06e84",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 106,
+          "symbol": "logistics_query"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/data/logistics/driver-contact",
+      "method": "post",
+      "operation_id": "driver_contact_api_data_logistics_driver_contact_post",
+      "matches": [
+        {
+          "id": "api-dbf4593a4de7",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 118,
+          "symbol": "driver_contact"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/data-query-rules",
+      "method": "get",
+      "operation_id": "manage_rules_api_admin_data_query_rules_get",
+      "matches": [
+        {
+          "id": "api-5395c92db408",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 260,
+          "symbol": "manage_rules"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/data-query-rules/{rule_id}",
+      "method": "patch",
+      "operation_id": "change_rule_api_admin_data_query_rules__rule_id__patch",
+      "matches": [
+        {
+          "id": "api-39dd1f4e90aa",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 274,
+          "symbol": "change_rule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/data-query-rules/{rule_id}/grants",
+      "method": "get",
+      "operation_id": "rule_grants_api_admin_data_query_rules__rule_id__grants_get",
+      "matches": [
+        {
+          "id": "api-9bfd6817181f",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 291,
+          "symbol": "rule_grants"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/data-query-rules/{rule_id}/grants",
+      "method": "post",
+      "operation_id": "grant_rule_api_admin_data_query_rules__rule_id__grants_post",
+      "matches": [
+        {
+          "id": "api-3c41ab2e0d18",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 310,
+          "symbol": "grant_rule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/data-query-rules/{rule_id}/grants/{grant_id}",
+      "method": "patch",
+      "operation_id": "change_rule_grant_api_admin_data_query_rules__rule_id__grants__grant_id__patch",
+      "matches": [
+        {
+          "id": "api-9e53a3d8e355",
+          "path": "apps/api/app/api/data_platform.py",
+          "line": 333,
+          "symbol": "change_rule_grant"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/data-services/catalog",
+      "method": "get",
+      "operation_id": "catalog_api_admin_data_services_catalog_get",
+      "matches": [
+        {
+          "id": "api-782044b58c1c",
+          "path": "apps/api/app/api/data_service_hub.py",
+          "line": 30,
+          "symbol": "catalog"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/data/foreign-trade/snapshot",
+      "method": "get",
+      "operation_id": "snapshot_api_data_foreign_trade_snapshot_get",
+      "matches": [
+        {
+          "id": "api-d5292f7efb94",
+          "path": "apps/api/app/api/foreign_trade.py",
+          "line": 25,
+          "symbol": "snapshot"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/authorization/explain",
+      "method": "post",
+      "operation_id": "explain_effective_access_api_admin_authorization_explain_post",
+      "matches": [
+        {
+          "id": "api-82be0287b7f0",
+          "path": "apps/api/app/api/effective_access_explain.py",
+          "line": 110,
+          "symbol": "explain_effective_access"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/authorization/reviews",
+      "method": "get",
+      "operation_id": "list_access_reviews_api_admin_authorization_reviews_get",
+      "matches": [
+        {
+          "id": "api-76952b51117b",
+          "path": "apps/api/app/api/authorization_reviews.py",
+          "line": 52,
+          "symbol": "list_access_reviews"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/authorization/cutover-readiness",
+      "method": "get",
+      "operation_id": "get_cutover_readiness_api_admin_authorization_cutover_readiness_get",
+      "matches": [
+        {
+          "id": "api-0fbefb1daae3",
+          "path": "apps/api/app/api/authorization_reviews.py",
+          "line": 73,
+          "symbol": "get_cutover_readiness"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/jobs",
+      "method": "get",
+      "operation_id": "list_change_jobs_api_admin_knowledge_base_operations_jobs_get",
+      "matches": [
+        {
+          "id": "api-1aff7b6aaebb",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 105,
+          "symbol": "list_change_jobs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/jobs/{kb_id}/{change_job_id}",
+      "method": "get",
+      "operation_id": "get_change_job_api_admin_knowledge_base_operations_jobs__kb_id___change_job_id__get",
+      "matches": [
+        {
+          "id": "api-8eea5b94eb0f",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 128,
+          "symbol": "get_change_job"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/jobs/claim",
+      "method": "post",
+      "operation_id": "claim_change_jobs_api_admin_knowledge_base_operations_jobs_claim_post",
+      "matches": [
+        {
+          "id": "api-8170ecb8d825",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 147,
+          "symbol": "claim_change_jobs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/jobs/{kb_id}/{change_job_id}/retry",
+      "method": "post",
+      "operation_id": "retry_change_job_api_admin_knowledge_base_operations_jobs__kb_id___change_job_id__retry_post",
+      "matches": [
+        {
+          "id": "api-167278e1390a",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 169,
+          "symbol": "retry_change_job"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/jobs/{kb_id}/{change_job_id}/cancel",
+      "method": "post",
+      "operation_id": "cancel_change_job_api_admin_knowledge_base_operations_jobs__kb_id___change_job_id__cancel_post",
+      "matches": [
+        {
+          "id": "api-a21695c938f5",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 195,
+          "symbol": "cancel_change_job"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/jobs/recover",
+      "method": "post",
+      "operation_id": "recover_change_jobs_api_admin_knowledge_base_operations_jobs_recover_post",
+      "matches": [
+        {
+          "id": "api-0f98152f280a",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 214,
+          "symbol": "recover_change_jobs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/releases",
+      "method": "get",
+      "operation_id": "list_releases_api_admin_knowledge_base_operations_kb__kb_id__releases_get",
+      "matches": [
+        {
+          "id": "api-397d3f5e7044",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 232,
+          "symbol": "list_releases"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/activation-events",
+      "method": "get",
+      "operation_id": "list_activation_events_api_admin_knowledge_base_operations_kb__kb_id__activation_events_get",
+      "matches": [
+        {
+          "id": "api-f59af249dc10",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 253,
+          "symbol": "list_activation_events"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/publish-readiness",
+      "method": "get",
+      "operation_id": "get_publish_readiness_api_admin_knowledge_base_operations_kb__kb_id__publish_readiness_get",
+      "matches": [
+        {
+          "id": "api-d41fe97cac11",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 274,
+          "symbol": "get_publish_readiness"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/profile-suggestion",
+      "method": "get",
+      "operation_id": "get_profile_suggestion_api_admin_knowledge_base_operations_kb__kb_id__profile_suggestion_get",
+      "matches": [
+        {
+          "id": "api-744e55fdb691",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 293,
+          "symbol": "get_profile_suggestion"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/documents",
+      "method": "get",
+      "operation_id": "get_document_catalog_api_admin_knowledge_base_operations_kb__kb_id__documents_get",
+      "matches": [
+        {
+          "id": "api-82adfe26c5f0",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 312,
+          "symbol": "get_document_catalog"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/legacy-import/preview",
+      "method": "get",
+      "operation_id": "get_legacy_import_preview_api_admin_knowledge_base_operations_kb__kb_id__legacy_import_preview_get",
+      "matches": [
+        {
+          "id": "api-daeb4f5d389e",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 331,
+          "symbol": "get_legacy_import_preview"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/legacy-import",
+      "method": "post",
+      "operation_id": "import_legacy_files_api_admin_knowledge_base_operations_kb__kb_id__legacy_import_post",
+      "matches": [
+        {
+          "id": "api-dd6c05fc55b0",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 350,
+          "symbol": "import_legacy_files"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/publish",
+      "method": "post",
+      "operation_id": "publish_pending_content_api_admin_knowledge_base_operations_kb__kb_id__publish_post",
+      "matches": [
+        {
+          "id": "api-b5b646a9f3ce",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 371,
+          "symbol": "publish_pending_content"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/profile-drafts",
+      "method": "post",
+      "operation_id": "create_profile_draft_api_admin_knowledge_base_operations_kb__kb_id__profile_drafts_post",
+      "matches": [
+        {
+          "id": "api-a776e4631c5c",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 415,
+          "symbol": "create_profile_draft"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/profile-versions/publish",
+      "method": "post",
+      "operation_id": "publish_profile_version_api_admin_knowledge_base_operations_kb__kb_id__profile_versions_publish_post",
+      "matches": [
+        {
+          "id": "api-2652f5b2a726",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 438,
+          "symbol": "publish_profile_version"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/candidate-indexes/build",
+      "method": "post",
+      "operation_id": "build_candidate_indexes_api_admin_knowledge_base_operations_kb__kb_id__candidate_indexes_build_post",
+      "matches": [
+        {
+          "id": "api-46c8390fe281",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 467,
+          "symbol": "build_candidate_indexes"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/releases/build",
+      "method": "post",
+      "operation_id": "build_release_candidate_api_admin_knowledge_base_operations_kb__kb_id__releases_build_post",
+      "matches": [
+        {
+          "id": "api-8e5c1ecbf784",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 492,
+          "symbol": "build_release_candidate"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/releases/{release_id}/validate",
+      "method": "post",
+      "operation_id": "validate_release_api_admin_knowledge_base_operations_kb__kb_id__releases__release_id__validate_post",
+      "matches": [
+        {
+          "id": "api-7b16406a070f",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 514,
+          "symbol": "validate_release"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/profile-indexes/build",
+      "method": "post",
+      "operation_id": "build_profile_index_api_admin_knowledge_base_operations_profile_indexes_build_post",
+      "matches": [
+        {
+          "id": "api-0972b3b338ee",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 535,
+          "symbol": "build_profile_index"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/activate",
+      "method": "post",
+      "operation_id": "activate_release_api_admin_knowledge_base_operations_kb__kb_id__activate_post",
+      "matches": [
+        {
+          "id": "api-fc7a4506ed2c",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 555,
+          "symbol": "activate_release"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-base-operations/kb/{kb_id}/rollback",
+      "method": "post",
+      "operation_id": "rollback_release_api_admin_knowledge_base_operations_kb__kb_id__rollback_post",
+      "matches": [
+        {
+          "id": "api-8857f6849491",
+          "path": "apps/api/app/api/knowledge_base_releases.py",
+          "line": 566,
+          "symbol": "rollback_release"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases/{kb_id}/documents",
+      "method": "post",
+      "operation_id": "upload_document_api_knowledge_bases__kb_id__documents_post",
+      "matches": [
+        {
+          "id": "api-418bdc355ce8",
+          "path": "apps/api/app/api/documents.py",
+          "line": 79,
+          "symbol": "upload_document"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases/{kb_id}/files/{file_id}",
+      "method": "patch",
+      "operation_id": "rename_file_api_knowledge_bases__kb_id__files__file_id__patch",
+      "matches": [
+        {
+          "id": "api-2277c4bb25be",
+          "path": "apps/api/app/api/documents.py",
+          "line": 166,
+          "symbol": "rename_file"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases/{kb_id}/files/{file_id}/replace",
+      "method": "post",
+      "operation_id": "replace_file_api_knowledge_bases__kb_id__files__file_id__replace_post",
+      "matches": [
+        {
+          "id": "api-709ad338d58e",
+          "path": "apps/api/app/api/documents.py",
+          "line": 224,
+          "symbol": "replace_file"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/documents/{job_id}",
+      "method": "get",
+      "operation_id": "get_job_api_documents__job_id__get",
+      "matches": [
+        {
+          "id": "api-8e1c7208237b",
+          "path": "apps/api/app/api/documents.py",
+          "line": 740,
+          "symbol": "get_job"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/documents/{job_id}/logs",
+      "method": "get",
+      "operation_id": "get_job_logs_api_documents__job_id__logs_get",
+      "matches": [
+        {
+          "id": "api-4351fd173599",
+          "path": "apps/api/app/api/documents.py",
+          "line": 777,
+          "symbol": "get_job_logs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/knowledge-bases/{kb_id}/table-facts",
+      "method": "get",
+      "operation_id": "query_table_facts_api_knowledge_bases__kb_id__table_facts_get",
+      "matches": [
+        {
+          "id": "api-1d90639a69aa",
+          "path": "apps/api/app/api/documents.py",
+          "line": 869,
+          "symbol": "query_table_facts"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry",
+      "method": "get",
+      "operation_id": "registry_overview_api_admin_entity_registry_get",
+      "matches": [
+        {
+          "id": "api-93538ede467e",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 79,
+          "symbol": "registry_overview"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/entities",
+      "method": "get",
+      "operation_id": "list_entities_api_admin_entity_registry_entities_get",
+      "matches": [
+        {
+          "id": "api-a6b5812e6b6a",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 90,
+          "symbol": "list_entities"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/entities",
+      "method": "post",
+      "operation_id": "create_entity_api_admin_entity_registry_entities_post",
+      "matches": [
+        {
+          "id": "api-9016c2c3ed5d",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 271,
+          "symbol": "create_entity"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/associations",
+      "method": "get",
+      "operation_id": "list_associations_api_admin_entity_registry_associations_get",
+      "matches": [
+        {
+          "id": "api-0a5011ba9e66",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 100,
+          "symbol": "list_associations"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/association-documents/{kb_id}/{document_id}",
+      "method": "get",
+      "operation_id": "preview_association_document_api_admin_entity_registry_association_documents__kb_id___document_id__get",
+      "matches": [
+        {
+          "id": "api-2677165884b1",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 124,
+          "symbol": "preview_association_document"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/association-documents",
+      "method": "post",
+      "operation_id": "prepare_document_association_api_admin_entity_registry_association_documents_post",
+      "matches": [
+        {
+          "id": "api-8cd431cb56a6",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 141,
+          "symbol": "prepare_document_association"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/association-catalog",
+      "method": "get",
+      "operation_id": "association_catalog_api_admin_entity_registry_association_catalog_get",
+      "matches": [
+        {
+          "id": "api-c38e13a9acd1",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 163,
+          "symbol": "association_catalog"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/associations/discover",
+      "method": "post",
+      "operation_id": "discover_associations_api_admin_entity_registry_associations_discover_post",
+      "matches": [
+        {
+          "id": "api-9e05c822b27c",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 173,
+          "symbol": "discover_associations"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/associations/validate",
+      "method": "post",
+      "operation_id": "validate_association_api_admin_entity_registry_associations_validate_post",
+      "matches": [
+        {
+          "id": "api-95ea947fc58d",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 183,
+          "symbol": "validate_association"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/associations/{association_id}",
+      "method": "put",
+      "operation_id": "save_association_api_admin_entity_registry_associations__association_id__put",
+      "matches": [
+        {
+          "id": "api-8bdc3592843f",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 200,
+          "symbol": "save_association"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/binding-options",
+      "method": "get",
+      "operation_id": "list_binding_options_api_admin_entity_registry_binding_options_get",
+      "matches": [
+        {
+          "id": "api-a20fadab5c2b",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 222,
+          "symbol": "list_binding_options"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/binding-sources",
+      "method": "get",
+      "operation_id": "list_binding_sources_api_admin_entity_registry_binding_sources_get",
+      "matches": [
+        {
+          "id": "api-225f4d104fc0",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 243,
+          "symbol": "list_binding_sources"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/entities/{entity_id}",
+      "method": "patch",
+      "operation_id": "update_entity_api_admin_entity_registry_entities__entity_id__patch",
+      "matches": [
+        {
+          "id": "api-7c0b2b16f1d2",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 282,
+          "symbol": "update_entity"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/validate",
+      "method": "post",
+      "operation_id": "validate_registry_api_admin_entity_registry_validate_post",
+      "matches": [
+        {
+          "id": "api-7b3c5b4120b7",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 298,
+          "symbol": "validate_registry"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/publish",
+      "method": "post",
+      "operation_id": "publish_registry_api_admin_entity_registry_publish_post",
+      "matches": [
+        {
+          "id": "api-f823af7ecc4c",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 312,
+          "symbol": "publish_registry"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/releases",
+      "method": "get",
+      "operation_id": "list_releases_api_admin_entity_registry_releases_get",
+      "matches": [
+        {
+          "id": "api-71965e751d07",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 338,
+          "symbol": "list_releases"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/entity-registry/releases/{release_id}/activate",
+      "method": "post",
+      "operation_id": "activate_release_api_admin_entity_registry_releases__release_id__activate_post",
+      "matches": [
+        {
+          "id": "api-9a0aba1a460b",
+          "path": "apps/api/app/api/entity_registry.py",
+          "line": 349,
+          "symbol": "activate_release"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/mappings/review-queue",
+      "method": "get",
+      "operation_id": "list_mapping_reviews_api_mappings_review_queue_get",
+      "matches": [
+        {
+          "id": "api-1480e443860d",
+          "path": "apps/api/app/api/mappings.py",
+          "line": 21,
+          "symbol": "list_mapping_reviews"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/mappings/review-queue/{signature_hash}/confirm",
+      "method": "post",
+      "operation_id": "confirm_mapping_review_api_mappings_review_queue__signature_hash__confirm_post",
+      "matches": [
+        {
+          "id": "api-d681d53a2366",
+          "path": "apps/api/app/api/mappings.py",
+          "line": 29,
+          "symbol": "confirm_mapping_review"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/mappings",
+      "method": "get",
+      "operation_id": "list_approved_mappings_api_mappings_get",
+      "matches": [
+        {
+          "id": "api-249e7c806c00",
+          "path": "apps/api/app/api/mappings.py",
+          "line": 50,
+          "symbol": "list_approved_mappings"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/providers",
+      "method": "get",
+      "operation_id": "providers_api_model_access_v1_providers_get",
+      "matches": [
+        {
+          "id": "api-7379cc672de0",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 234,
+          "symbol": "providers"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "method": "get",
+      "operation_id": "availability_api_model_access_v1_availability_get",
+      "matches": [
+        {
+          "id": "api-6f5303a51b50",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 242,
+          "symbol": "availability"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/destinations",
+      "method": "get",
+      "operation_id": "destinations_api_model_access_v1_destinations_get",
+      "matches": [
+        {
+          "id": "api-14bf4edbb88b",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 258,
+          "symbol": "destinations"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/environment",
+      "method": "get",
+      "operation_id": "environment_configuration_api_model_access_v1_environment_get",
+      "matches": [
+        {
+          "id": "api-2097f3054175",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 269,
+          "symbol": "environment_configuration"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/draft",
+      "method": "get",
+      "operation_id": "get_draft_api_model_access_v1_draft_get",
+      "matches": [
+        {
+          "id": "api-f010e4b4d535",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 277,
+          "symbol": "get_draft"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/draft",
+      "method": "put",
+      "operation_id": "save_draft_api_model_access_v1_draft_put",
+      "matches": [
+        {
+          "id": "api-3e59e8e74f09",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 285,
+          "symbol": "save_draft"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/connection-tests",
+      "method": "post",
+      "operation_id": "test_connection_api_model_access_v1_connection_tests_post",
+      "matches": [
+        {
+          "id": "api-47bf70a9ee91",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 295,
+          "symbol": "test_connection"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/catalog",
+      "method": "get",
+      "operation_id": "catalog_api_model_access_v1_catalog_get",
+      "matches": [
+        {
+          "id": "api-33cfeaac11f1",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 305,
+          "symbol": "catalog"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/catalog/refresh",
+      "method": "post",
+      "operation_id": "refresh_catalog_api_model_access_v1_catalog_refresh_post",
+      "matches": [
+        {
+          "id": "api-856f34432b9d",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 315,
+          "symbol": "refresh_catalog"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/draft/validate",
+      "method": "post",
+      "operation_id": "validate_draft_api_model_access_v1_draft_validate_post",
+      "matches": [
+        {
+          "id": "api-9f0c7421ad72",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 325,
+          "symbol": "validate_draft"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/releases",
+      "method": "post",
+      "operation_id": "publish_api_model_access_v1_releases_post",
+      "matches": [
+        {
+          "id": "api-7423f3a76cf8",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 334,
+          "symbol": "publish"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/releases",
+      "method": "get",
+      "operation_id": "releases_api_model_access_v1_releases_get",
+      "matches": [
+        {
+          "id": "api-7afd95125f03",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 397,
+          "symbol": "releases"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/embedding-snapshots/freeze",
+      "method": "post",
+      "operation_id": "freeze_embedding_snapshot_api_model_access_v1_embedding_snapshots_freeze_post",
+      "matches": [
+        {
+          "id": "api-25443da9e276",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 344,
+          "symbol": "freeze_embedding_snapshot"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/embedding-snapshots/activate",
+      "method": "post",
+      "operation_id": "activate_embedding_snapshot_api_model_access_v1_embedding_snapshots_activate_post",
+      "matches": [
+        {
+          "id": "api-06106f1ceef0",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 361,
+          "symbol": "activate_embedding_snapshot"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/rollback",
+      "method": "post",
+      "operation_id": "rollback_api_model_access_v1_rollback_post",
+      "matches": [
+        {
+          "id": "api-c41d55a06da8",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 379,
+          "symbol": "rollback"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/state",
+      "method": "get",
+      "operation_id": "state_api_model_access_v1_state_get",
+      "matches": [
+        {
+          "id": "api-bce801f825ca",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 389,
+          "symbol": "state"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/releases/{release_id}",
+      "method": "get",
+      "operation_id": "release_api_model_access_v1_releases__release_id__get",
+      "matches": [
+        {
+          "id": "api-6eedff0237d0",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 408,
+          "symbol": "release"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/connections/{connection_id}/{operation}",
+      "method": "post",
+      "operation_id": "connection_state_api_model_access_v1_connections__connection_id___operation__post",
+      "matches": [
+        {
+          "id": "api-513b8e3cf74b",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 420,
+          "symbol": "connection_state"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/logo-assets",
+      "method": "post",
+      "operation_id": "upload_logo_api_model_access_v1_logo_assets_post",
+      "matches": [
+        {
+          "id": "api-71dd18b44964",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 445,
+          "symbol": "upload_logo"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/logo-assets/{asset_id}",
+      "method": "get",
+      "operation_id": "logo_api_model_access_v1_logo_assets__asset_id__get",
+      "matches": [
+        {
+          "id": "api-07265625479e",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 481,
+          "symbol": "logo"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/model-access/v1/chat-logo-assets/{asset_id}",
+      "method": "get",
+      "operation_id": "chat_logo_api_model_access_v1_chat_logo_assets__asset_id__get",
+      "matches": [
+        {
+          "id": "api-ed1093591b35",
+          "path": "apps/api/app/api/model_access.py",
+          "line": 490,
+          "symbol": "chat_logo"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/network-policy/egress-grants/sources",
+      "method": "get",
+      "operation_id": "source_choices_api_admin_network_policy_egress_grants_sources_get",
+      "matches": [
+        {
+          "id": "api-c59f61333541",
+          "path": "apps/api/app/api/network_grants.py",
+          "line": 306,
+          "symbol": "source_choices"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/network-policy/egress-grants/source",
+      "method": "get",
+      "operation_id": "resolve_source_api_admin_network_policy_egress_grants_source_get",
+      "matches": [
+        {
+          "id": "api-9491ddd93805",
+          "path": "apps/api/app/api/network_grants.py",
+          "line": 327,
+          "symbol": "resolve_source"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/network-policy/egress-grants/recipients",
+      "method": "get",
+      "operation_id": "recipient_choices_api_admin_network_policy_egress_grants_recipients_get",
+      "matches": [
+        {
+          "id": "api-668579122d13",
+          "path": "apps/api/app/api/network_grants.py",
+          "line": 342,
+          "symbol": "recipient_choices"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/network-policy/egress-grants",
+      "method": "get",
+      "operation_id": "list_grants_api_admin_network_policy_egress_grants_get",
+      "matches": [
+        {
+          "id": "api-f2eb89d2c490",
+          "path": "apps/api/app/api/network_grants.py",
+          "line": 349,
+          "symbol": "list_grants"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/network-policy/egress-grants",
+      "method": "post",
+      "operation_id": "create_grant_api_admin_network_policy_egress_grants_post",
+      "matches": [
+        {
+          "id": "api-e526bd6d31e9",
+          "path": "apps/api/app/api/network_grants.py",
+          "line": 370,
+          "symbol": "create_grant"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/network-policy/egress-grants/{grant_id}",
+      "method": "patch",
+      "operation_id": "set_grant_status_api_admin_network_policy_egress_grants__grant_id__patch",
+      "matches": [
+        {
+          "id": "api-c14ef9005cac",
+          "path": "apps/api/app/api/network_grants.py",
+          "line": 379,
+          "symbol": "set_grant_status"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/queries",
+      "method": "get",
+      "operation_id": "list_queries_api_observability_queries_get",
+      "matches": [
+        {
+          "id": "api-19620982f94a",
+          "path": "apps/api/app/api/observability.py",
+          "line": 82,
+          "symbol": "list_queries"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/query-actors",
+      "method": "get",
+      "operation_id": "query_actors_api_observability_query_actors_get",
+      "matches": [
+        {
+          "id": "api-ebce592d4013",
+          "path": "apps/api/app/api/observability.py",
+          "line": 101,
+          "symbol": "query_actors"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/audit",
+      "method": "get",
+      "operation_id": "list_audit_api_observability_audit_get",
+      "matches": [
+        {
+          "id": "api-a48cff3ec312",
+          "path": "apps/api/app/api/observability.py",
+          "line": 110,
+          "symbol": "list_audit"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/answer-feedback",
+      "method": "get",
+      "operation_id": "feedback_reviews_api_observability_answer_feedback_get",
+      "matches": [
+        {
+          "id": "api-9cc808b65dfc",
+          "path": "apps/api/app/api/observability.py",
+          "line": 122,
+          "symbol": "feedback_reviews"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/badcases",
+      "method": "get",
+      "operation_id": "list_badcases_api_observability_badcases_get",
+      "matches": [
+        {
+          "id": "api-f0dfb388b4b9",
+          "path": "apps/api/app/api/observability.py",
+          "line": 136,
+          "symbol": "list_badcases"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/queries/{request_id}",
+      "method": "get",
+      "operation_id": "query_detail_api_observability_queries__request_id__get",
+      "matches": [
+        {
+          "id": "api-ff35e37bc9d9",
+          "path": "apps/api/app/api/observability.py",
+          "line": 162,
+          "symbol": "query_detail"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/bad-candidates",
+      "method": "get",
+      "operation_id": "bad_candidates_api_observability_bad_candidates_get",
+      "matches": [
+        {
+          "id": "api-a324085d8296",
+          "path": "apps/api/app/api/observability.py",
+          "line": 199,
+          "symbol": "bad_candidates"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/bad-candidates/{request_id}/capture",
+      "method": "post",
+      "operation_id": "capture_bad_candidate_api_observability_bad_candidates__request_id__capture_post",
+      "matches": [
+        {
+          "id": "api-5452a85f1557",
+          "path": "apps/api/app/api/observability.py",
+          "line": 220,
+          "symbol": "capture_bad_candidate"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/router-report",
+      "method": "get",
+      "operation_id": "router_report_api_observability_router_report_get",
+      "matches": [
+        {
+          "id": "api-5c8054dd94e9",
+          "path": "apps/api/app/api/observability.py",
+          "line": 248,
+          "symbol": "router_report"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/badcases/{case_id}/reject",
+      "method": "post",
+      "operation_id": "reject_badcase_api_observability_badcases__case_id__reject_post",
+      "matches": [
+        {
+          "id": "api-78b5df79bd81",
+          "path": "apps/api/app/api/observability.py",
+          "line": 262,
+          "symbol": "reject_badcase"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/badcases/{case_id}/review",
+      "method": "patch",
+      "operation_id": "update_badcase_review_api_observability_badcases__case_id__review_patch",
+      "matches": [
+        {
+          "id": "api-cfe6ea14381d",
+          "path": "apps/api/app/api/observability.py",
+          "line": 284,
+          "symbol": "update_badcase_review"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/badcases/{case_id}/promote",
+      "method": "post",
+      "operation_id": "promote_badcase_api_observability_badcases__case_id__promote_post",
+      "matches": [
+        {
+          "id": "api-16de2f9482e3",
+          "path": "apps/api/app/api/observability.py",
+          "line": 309,
+          "symbol": "promote_badcase"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/evidence/{request_id}",
+      "method": "get",
+      "operation_id": "evidence_detail_api_observability_evidence__request_id__get",
+      "matches": [
+        {
+          "id": "api-57ffe2f17558",
+          "path": "apps/api/app/api/observability.py",
+          "line": 354,
+          "symbol": "evidence_detail"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/spans/{request_id}",
+      "method": "get",
+      "operation_id": "spans_for_request_api_observability_spans__request_id__get",
+      "matches": [
+        {
+          "id": "api-8fd9050870af",
+          "path": "apps/api/app/api/observability.py",
+          "line": 373,
+          "symbol": "spans_for_request"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/observability/export-health",
+      "method": "get",
+      "operation_id": "export_health_api_observability_export_health_get",
+      "matches": [
+        {
+          "id": "api-b24ea5941d07",
+          "path": "apps/api/app/api/observability.py",
+          "line": 391,
+          "symbol": "export_health"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/operations/requests/{request_id}/review",
+      "method": "get",
+      "operation_id": "request_review_api_admin_operations_requests__request_id__review_get",
+      "matches": [
+        {
+          "id": "api-4b8cf339c285",
+          "path": "apps/api/app/api/operations.py",
+          "line": 82,
+          "symbol": "request_review"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/operations/requests/{request_id}",
+      "method": "get",
+      "operation_id": "request_detail_api_admin_operations_requests__request_id__get",
+      "matches": [
+        {
+          "id": "api-11070950363b",
+          "path": "apps/api/app/api/operations.py",
+          "line": 107,
+          "symbol": "request_detail"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/goal-artifacts/{report_snapshot_id}",
+      "method": "get",
+      "operation_id": "get_goal_report_artifact_api_reports_goal_artifacts__report_snapshot_id__get",
+      "matches": [
+        {
+          "id": "api-0390d94e5959",
+          "path": "apps/api/app/api/reports.py",
+          "line": 166,
+          "symbol": "get_goal_report_artifact"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/goal-artifacts/{report_snapshot_id}/preview",
+      "method": "get",
+      "operation_id": "preview_goal_report_artifact_api_reports_goal_artifacts__report_snapshot_id__preview_get",
+      "matches": [
+        {
+          "id": "api-7a6d33143b1e",
+          "path": "apps/api/app/api/reports.py",
+          "line": 175,
+          "symbol": "preview_goal_report_artifact"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/goal-artifacts/{report_snapshot_id}/export",
+      "method": "get",
+      "operation_id": "export_goal_report_artifact_api_reports_goal_artifacts__report_snapshot_id__export_get",
+      "matches": [
+        {
+          "id": "api-607a3524222c",
+          "path": "apps/api/app/api/reports.py",
+          "line": 192,
+          "symbol": "export_goal_report_artifact"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/analysis-outputs",
+      "method": "get",
+      "operation_id": "list_historical_analysis_outputs_api_reports_analysis_outputs_get",
+      "matches": [
+        {
+          "id": "api-f78017017c6a",
+          "path": "apps/api/app/api/reports.py",
+          "line": 214,
+          "symbol": "list_historical_analysis_outputs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/generate",
+      "method": "post",
+      "operation_id": "generate_report_api_reports_generate_post",
+      "matches": [
+        {
+          "id": "api-6e933ba8c8da",
+          "path": "apps/api/app/api/reports.py",
+          "line": 291,
+          "symbol": "generate_report"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/jobs/{job_id}",
+      "method": "get",
+      "operation_id": "get_report_job_api_reports_jobs__job_id__get",
+      "matches": [
+        {
+          "id": "api-5c12d0fb9a56",
+          "path": "apps/api/app/api/reports.py",
+          "line": 312,
+          "symbol": "get_report_job"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/pdf/health",
+      "method": "get",
+      "operation_id": "get_pdf_renderer_health_api_reports_pdf_health_get",
+      "matches": [
+        {
+          "id": "api-e633dad59303",
+          "path": "apps/api/app/api/reports.py",
+          "line": 330,
+          "symbol": "get_pdf_renderer_health"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/{report_id}/export",
+      "method": "post",
+      "operation_id": "export_report_api_reports__report_id__export_post",
+      "matches": [
+        {
+          "id": "api-c59af1271005",
+          "path": "apps/api/app/api/reports.py",
+          "line": 353,
+          "symbol": "export_report"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/{report_id}/export/{artifact_id}",
+      "method": "get",
+      "operation_id": "get_report_export_status_api_reports__report_id__export__artifact_id__get",
+      "matches": [
+        {
+          "id": "api-05f938c0db1a",
+          "path": "apps/api/app/api/reports.py",
+          "line": 616,
+          "symbol": "get_report_export_status"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/{report_id}/export/{artifact_id}/download",
+      "method": "get",
+      "operation_id": "download_report_export_api_reports__report_id__export__artifact_id__download_get",
+      "matches": [
+        {
+          "id": "api-76891007bc1d",
+          "path": "apps/api/app/api/reports.py",
+          "line": 642,
+          "symbol": "download_report_export"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/center",
+      "method": "get",
+      "operation_id": "list_report_center_api_reports_center_get",
+      "matches": [
+        {
+          "id": "api-644deb826ac4",
+          "path": "apps/api/app/api/reports.py",
+          "line": 762,
+          "symbol": "list_report_center"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/export-jobs",
+      "method": "get",
+      "operation_id": "list_report_export_jobs_api_reports_export_jobs_get",
+      "matches": [
+        {
+          "id": "api-873ef55ac2f4",
+          "path": "apps/api/app/api/reports.py",
+          "line": 801,
+          "symbol": "list_report_export_jobs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/by-request/{request_id}",
+      "method": "get",
+      "operation_id": "recover_report_by_request_api_reports_by_request__request_id__get",
+      "matches": [
+        {
+          "id": "api-bcc6a3ec6a06",
+          "path": "apps/api/app/api/reports.py",
+          "line": 824,
+          "symbol": "recover_report_by_request"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/tasks/by-request/{request_id}",
+      "method": "get",
+      "operation_id": "get_report_interaction_state_api_reports_tasks_by_request__request_id__get",
+      "matches": [
+        {
+          "id": "api-10a186a2bbd4",
+          "path": "apps/api/app/api/reports.py",
+          "line": 861,
+          "symbol": "get_report_interaction_state"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "method": "get",
+      "operation_id": "list_report_interaction_states_api_reports_tasks_get",
+      "matches": [
+        {
+          "id": "api-8dc649a6bbd2",
+          "path": "apps/api/app/api/reports.py",
+          "line": 898,
+          "symbol": "list_report_interaction_states"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/tasks/by-request/{request_id}/cancel",
+      "method": "post",
+      "operation_id": "cancel_report_interaction_api_reports_tasks_by_request__request_id__cancel_post",
+      "matches": [
+        {
+          "id": "api-5283d93f9f4a",
+          "path": "apps/api/app/api/reports.py",
+          "line": 917,
+          "symbol": "cancel_report_interaction"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/tasks/by-request/{request_id}/retry",
+      "method": "post",
+      "operation_id": "retry_report_interaction_api_reports_tasks_by_request__request_id__retry_post",
+      "matches": [
+        {
+          "id": "api-598c83fbaf49",
+          "path": "apps/api/app/api/reports.py",
+          "line": 946,
+          "symbol": "retry_report_interaction"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/{report_id}/archive",
+      "method": "post",
+      "operation_id": "set_report_archive_state_api_reports__report_id__archive_post",
+      "matches": [
+        {
+          "id": "api-ae9a3743577c",
+          "path": "apps/api/app/api/reports.py",
+          "line": 989,
+          "symbol": "set_report_archive_state"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/{report_id}",
+      "method": "get",
+      "operation_id": "get_report_api_reports__report_id__get",
+      "matches": [
+        {
+          "id": "api-bd474b96597c",
+          "path": "apps/api/app/api/reports.py",
+          "line": 1023,
+          "symbol": "get_report"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/{report_id}/preview",
+      "method": "get",
+      "operation_id": "preview_report_api_reports__report_id__preview_get",
+      "matches": [
+        {
+          "id": "api-c60bb1c09bad",
+          "path": "apps/api/app/api/reports.py",
+          "line": 1036,
+          "symbol": "preview_report"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports/{report_id}/preview.html",
+      "method": "get",
+      "operation_id": "preview_report_html_api_reports__report_id__preview_html_get",
+      "matches": [
+        {
+          "id": "api-da1ec0ed69c5",
+          "path": "apps/api/app/api/reports.py",
+          "line": 1062,
+          "symbol": "preview_report_html"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/reports",
+      "method": "get",
+      "operation_id": "list_reports_api_reports_get",
+      "matches": [
+        {
+          "id": "api-87f6e6071e62",
+          "path": "apps/api/app/api/reports.py",
+          "line": 1130,
+          "symbol": "list_reports"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules",
+      "method": "get",
+      "operation_id": "list_report_schedules_api_report_schedules_get",
+      "matches": [
+        {
+          "id": "api-23fdaaaf60eb",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 45,
+          "symbol": "list_report_schedules"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules",
+      "method": "post",
+      "operation_id": "create_report_schedule_api_report_schedules_post",
+      "matches": [
+        {
+          "id": "api-346dc7ed888d",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 54,
+          "symbol": "create_report_schedule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}",
+      "method": "get",
+      "operation_id": "get_report_schedule_api_report_schedules__schedule_id__get",
+      "matches": [
+        {
+          "id": "api-abaf95bba8c2",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 63,
+          "symbol": "get_report_schedule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/preview",
+      "method": "post",
+      "operation_id": "preview_report_schedule_api_report_schedules__schedule_id__preview_post",
+      "matches": [
+        {
+          "id": "api-11669c7e117b",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 72,
+          "symbol": "preview_report_schedule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/activate",
+      "method": "post",
+      "operation_id": "activate_report_schedule_api_report_schedules__schedule_id__activate_post",
+      "matches": [
+        {
+          "id": "api-aa842d53c82a",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 82,
+          "symbol": "activate_report_schedule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/pause",
+      "method": "post",
+      "operation_id": "pause_report_schedule_api_report_schedules__schedule_id__pause_post",
+      "matches": [
+        {
+          "id": "api-b5d00332ca10",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 92,
+          "symbol": "pause_report_schedule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/resume",
+      "method": "post",
+      "operation_id": "resume_report_schedule_api_report_schedules__schedule_id__resume_post",
+      "matches": [
+        {
+          "id": "api-56ede0b4e81a",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 102,
+          "symbol": "resume_report_schedule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/edit",
+      "method": "post",
+      "operation_id": "edit_report_schedule_api_report_schedules__schedule_id__edit_post",
+      "matches": [
+        {
+          "id": "api-8426d7688953",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 112,
+          "symbol": "edit_report_schedule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/template-upgrade",
+      "method": "post",
+      "operation_id": "upgrade_report_schedule_template_api_report_schedules__schedule_id__template_upgrade_post",
+      "matches": [
+        {
+          "id": "api-e7629c0aeb91",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 122,
+          "symbol": "upgrade_report_schedule_template"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/recipients",
+      "method": "post",
+      "operation_id": "revise_report_schedule_recipients_api_report_schedules__schedule_id__recipients_post",
+      "matches": [
+        {
+          "id": "api-ffe206946ebc",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 132,
+          "symbol": "revise_report_schedule_recipients"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/runs",
+      "method": "get",
+      "operation_id": "list_report_schedule_runs_api_report_schedules__schedule_id__runs_get",
+      "matches": [
+        {
+          "id": "api-66803fc90348",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 142,
+          "symbol": "list_report_schedule_runs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/retry-latest-backfill",
+      "method": "post",
+      "operation_id": "retry_latest_report_schedule_period_api_report_schedules__schedule_id__retry_latest_backfill_post",
+      "matches": [
+        {
+          "id": "api-420c6fda35ad",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 151,
+          "symbol": "retry_latest_report_schedule_period"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-schedules/{schedule_id}/archive",
+      "method": "post",
+      "operation_id": "archive_report_schedule_api_report_schedules__schedule_id__archive_post",
+      "matches": [
+        {
+          "id": "api-7c3d991a1c59",
+          "path": "apps/api/app/api/report_schedules.py",
+          "line": 166,
+          "symbol": "archive_report_schedule"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-definitions",
+      "method": "get",
+      "operation_id": "list_report_definitions_api_report_definitions_get",
+      "matches": [
+        {
+          "id": "api-0b168402459c",
+          "path": "apps/api/app/api/report_definitions.py",
+          "line": 36,
+          "symbol": "list_report_definitions"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-definitions",
+      "method": "post",
+      "operation_id": "create_report_definition_api_report_definitions_post",
+      "matches": [
+        {
+          "id": "api-65f9dd1cd854",
+          "path": "apps/api/app/api/report_definitions.py",
+          "line": 52,
+          "symbol": "create_report_definition"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-definitions/published",
+      "method": "get",
+      "operation_id": "list_published_report_definitions_api_report_definitions_published_get",
+      "matches": [
+        {
+          "id": "api-383c0fc8926c",
+          "path": "apps/api/app/api/report_definitions.py",
+          "line": 44,
+          "symbol": "list_published_report_definitions"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-definitions/{definition_id}/publish",
+      "method": "post",
+      "operation_id": "publish_report_definition_api_report_definitions__definition_id__publish_post",
+      "matches": [
+        {
+          "id": "api-9a25138165c6",
+          "path": "apps/api/app/api/report_definitions.py",
+          "line": 61,
+          "symbol": "publish_report_definition"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-definitions/{definition_id}/retire",
+      "method": "post",
+      "operation_id": "retire_report_definition_api_report_definitions__definition_id__retire_post",
+      "matches": [
+        {
+          "id": "api-5cdc29862bf3",
+          "path": "apps/api/app/api/report_definitions.py",
+          "line": 76,
+          "symbol": "retire_report_definition"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-notifications",
+      "method": "get",
+      "operation_id": "list_report_notifications_api_report_notifications_get",
+      "matches": [
+        {
+          "id": "api-d21d584dd32c",
+          "path": "apps/api/app/api/report_notifications.py",
+          "line": 40,
+          "symbol": "list_report_notifications"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-notifications/{delivery_record_id}/open",
+      "method": "post",
+      "operation_id": "open_report_notification_api_report_notifications__delivery_record_id__open_post",
+      "matches": [
+        {
+          "id": "api-33511e3d5836",
+          "path": "apps/api/app/api/report_notifications.py",
+          "line": 48,
+          "symbol": "open_report_notification"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/report-notifications/{delivery_record_id}/content",
+      "method": "get",
+      "operation_id": "open_report_notification_content_api_report_notifications__delivery_record_id__content_get",
+      "matches": [
+        {
+          "id": "api-0674d69a6df4",
+          "path": "apps/api/app/api/report_notifications.py",
+          "line": 66,
+          "symbol": "open_report_notification_content"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/notifications/capability",
+      "method": "get",
+      "operation_id": "capability_api_notifications_capability_get",
+      "matches": [
+        {
+          "id": "api-76eaecaaca6f",
+          "path": "apps/api/app/api/notifications.py",
+          "line": 35,
+          "symbol": "capability"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/notifications",
+      "method": "get",
+      "operation_id": "listing_api_notifications_get",
+      "matches": [
+        {
+          "id": "api-1eba6541b531",
+          "path": "apps/api/app/api/notifications.py",
+          "line": 41,
+          "symbol": "listing"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/notifications/read",
+      "method": "post",
+      "operation_id": "read_api_notifications_read_post",
+      "matches": [
+        {
+          "id": "api-a35120a557e4",
+          "path": "apps/api/app/api/notifications.py",
+          "line": 50,
+          "symbol": "read"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/notifications/announcements/{identifier}",
+      "method": "get",
+      "operation_id": "announcement_api_notifications_announcements__identifier__get",
+      "matches": [
+        {
+          "id": "api-d1be5e7f1661",
+          "path": "apps/api/app/api/notifications.py",
+          "line": 63,
+          "symbol": "announcement"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/notifications/announcements",
+      "method": "post",
+      "operation_id": "publish_api_notifications_announcements_post",
+      "matches": [
+        {
+          "id": "api-372e69adfa80",
+          "path": "apps/api/app/api/notifications.py",
+          "line": 72,
+          "symbol": "publish"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/notifications/announcements/{identifier}/withdraw",
+      "method": "post",
+      "operation_id": "withdraw_api_notifications_announcements__identifier__withdraw_post",
+      "matches": [
+        {
+          "id": "api-c3239866afdd",
+          "path": "apps/api/app/api/notifications.py",
+          "line": 85,
+          "symbol": "withdraw"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/kb",
+      "method": "get",
+      "operation_id": "list_kbs_api_admin_kb_get",
+      "matches": [
+        {
+          "id": "api-30a975ce1706",
+          "path": "apps/api/app/api/admin.py",
+          "line": 112,
+          "symbol": "list_kbs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/kb",
+      "method": "post",
+      "operation_id": "create_kb_api_admin_kb_post",
+      "matches": [
+        {
+          "id": "api-f5f9dfa12c2a",
+          "path": "apps/api/app/api/admin.py",
+          "line": 120,
+          "symbol": "create_kb"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/kb/{kb_id}",
+      "method": "delete",
+      "operation_id": "delete_kb_api_admin_kb__kb_id__delete",
+      "matches": [
+        {
+          "id": "api-365c56fbaed1",
+          "path": "apps/api/app/api/admin.py",
+          "line": 138,
+          "symbol": "delete_kb"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/kb/{kb_id}/files",
+      "method": "get",
+      "operation_id": "list_files_api_admin_kb__kb_id__files_get",
+      "matches": [
+        {
+          "id": "api-78b0f8916778",
+          "path": "apps/api/app/api/admin.py",
+          "line": 169,
+          "symbol": "list_files"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/files/{file_id}",
+      "method": "get",
+      "operation_id": "get_file_api_admin_files__file_id__get",
+      "matches": [
+        {
+          "id": "api-5d39e8da4aae",
+          "path": "apps/api/app/api/admin.py",
+          "line": 176,
+          "symbol": "get_file"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/files/{file_id}",
+      "method": "delete",
+      "operation_id": "delete_file_api_admin_files__file_id__delete",
+      "matches": [
+        {
+          "id": "api-4d671a78c069",
+          "path": "apps/api/app/api/admin.py",
+          "line": 222,
+          "symbol": "delete_file"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/files/{file_id}/enable",
+      "method": "post",
+      "operation_id": "enable_file_api_admin_files__file_id__enable_post",
+      "matches": [
+        {
+          "id": "api-7a5dacb57b40",
+          "path": "apps/api/app/api/admin.py",
+          "line": 181,
+          "symbol": "enable_file"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/files/{file_id}/download",
+      "method": "get",
+      "operation_id": "download_file_api_admin_files__file_id__download_get",
+      "matches": [
+        {
+          "id": "api-2360921c12a8",
+          "path": "apps/api/app/api/admin.py",
+          "line": 251,
+          "symbol": "download_file"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/files/{file_id}/reprocess",
+      "method": "post",
+      "operation_id": "reprocess_file_api_admin_files__file_id__reprocess_post",
+      "matches": [
+        {
+          "id": "api-39572cfb3e92",
+          "path": "apps/api/app/api/admin.py",
+          "line": 280,
+          "symbol": "reprocess_file"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/files/{file_id}/chunks",
+      "method": "get",
+      "operation_id": "file_chunks_api_admin_files__file_id__chunks_get",
+      "matches": [
+        {
+          "id": "api-866c693c55fa",
+          "path": "apps/api/app/api/admin.py",
+          "line": 320,
+          "symbol": "file_chunks"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/vector/collections",
+      "method": "get",
+      "operation_id": "vector_collections_api_admin_vector_collections_get",
+      "matches": [
+        {
+          "id": "api-3e3dda765f61",
+          "path": "apps/api/app/api/admin.py",
+          "line": 341,
+          "symbol": "vector_collections"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/vector/clear",
+      "method": "post",
+      "operation_id": "vector_clear_api_admin_vector_clear_post",
+      "matches": [
+        {
+          "id": "api-5dbf8bf7e406",
+          "path": "apps/api/app/api/admin.py",
+          "line": 349,
+          "symbol": "vector_clear"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/summary",
+      "method": "get",
+      "operation_id": "summary_api_admin_summary_get",
+      "matches": [
+        {
+          "id": "api-9985648f291f",
+          "path": "apps/api/app/api/admin.py",
+          "line": 366,
+          "symbol": "summary"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/overview",
+      "method": "get",
+      "operation_id": "overview_api_admin_overview_get",
+      "matches": [
+        {
+          "id": "api-5298cd3900ea",
+          "path": "apps/api/app/api/console.py",
+          "line": 79,
+          "symbol": "overview"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/releases",
+      "method": "get",
+      "operation_id": "list_releases_api_admin_releases_get",
+      "matches": [
+        {
+          "id": "api-5aded857c630",
+          "path": "apps/api/app/api/console.py",
+          "line": 138,
+          "symbol": "list_releases"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/datasets",
+      "method": "get",
+      "operation_id": "list_datasets_api_admin_datasets_get",
+      "matches": [
+        {
+          "id": "api-008e8ec8c8b5",
+          "path": "apps/api/app/api/console.py",
+          "line": 146,
+          "symbol": "list_datasets"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/query-catalog",
+      "method": "get",
+      "operation_id": "query_catalog_api_admin_query_catalog_get",
+      "matches": [
+        {
+          "id": "api-218bff949208",
+          "path": "apps/api/app/api/console.py",
+          "line": 154,
+          "symbol": "query_catalog"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/policies",
+      "method": "get",
+      "operation_id": "policies_api_admin_policies_get",
+      "matches": [
+        {
+          "id": "api-5bc8c0cb9ce7",
+          "path": "apps/api/app/api/console.py",
+          "line": 161,
+          "symbol": "policies"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/datasources",
+      "method": "get",
+      "operation_id": "datasources_api_admin_datasources_get",
+      "matches": [
+        {
+          "id": "api-bf5236671025",
+          "path": "apps/api/app/api/console.py",
+          "line": 191,
+          "symbol": "datasources"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/exports",
+      "method": "post",
+      "operation_id": "export_data_api_admin_exports_post",
+      "matches": [
+        {
+          "id": "api-65b283d1058f",
+          "path": "apps/api/app/api/console.py",
+          "line": 197,
+          "symbol": "export_data"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/knowledge-bases/runtime",
+      "method": "get",
+      "operation_id": "knowledge_base_runtime_api_admin_knowledge_bases_runtime_get",
+      "matches": [
+        {
+          "id": "api-ead87e513c93",
+          "path": "apps/api/app/api/console.py",
+          "line": 116,
+          "symbol": "knowledge_base_runtime"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/skill-catalog",
+      "method": "get",
+      "operation_id": "read_builtin_skill_catalog_api_admin_skill_catalog_get",
+      "matches": [
+        {
+          "id": "api-d007e64a6ada",
+          "path": "apps/api/app/api/skill_catalog.py",
+          "line": 41,
+          "symbol": "read_builtin_skill_catalog"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/skills",
+      "method": "get",
+      "operation_id": "read_chat_skill_shortcuts_api_chat_skills_get",
+      "matches": [
+        {
+          "id": "api-602cc4192e97",
+          "path": "apps/api/app/api/skill_catalog.py",
+          "line": 80,
+          "symbol": "read_chat_skill_shortcuts"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills",
+      "method": "get",
+      "operation_id": "list_skills_api_admin_managed_skills_get",
+      "matches": [
+        {
+          "id": "api-60fe7428587a",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 86,
+          "symbol": "list_skills"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/runs",
+      "method": "get",
+      "operation_id": "list_skill_runs_api_admin_managed_skills_runs_get",
+      "matches": [
+        {
+          "id": "api-0cb85e36f43f",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 100,
+          "symbol": "list_skill_runs"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/register-official",
+      "method": "post",
+      "operation_id": "register_official_api_admin_managed_skills_register_official_post",
+      "matches": [
+        {
+          "id": "api-bb9132b9e890",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 111,
+          "symbol": "register_official"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/import-zip",
+      "method": "post",
+      "operation_id": "import_zip_api_admin_managed_skills_import_zip_post",
+      "matches": [
+        {
+          "id": "api-91031ef5476d",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 120,
+          "symbol": "import_zip"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/import-github",
+      "method": "post",
+      "operation_id": "import_github_api_admin_managed_skills_import_github_post",
+      "matches": [
+        {
+          "id": "api-366e190ac735",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 135,
+          "symbol": "import_github"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/bind-adapter",
+      "method": "post",
+      "operation_id": "bind_adapter_api_admin_managed_skills_bind_adapter_post",
+      "matches": [
+        {
+          "id": "api-a55a29cd17bf",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 156,
+          "symbol": "bind_adapter"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/check",
+      "method": "post",
+      "operation_id": "check_skill_api_admin_managed_skills_check_post",
+      "matches": [
+        {
+          "id": "api-c07aef35ea25",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 165,
+          "symbol": "check_skill"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/prepare-workbook",
+      "method": "post",
+      "operation_id": "prepare_workbook_plan_api_admin_managed_skills_prepare_workbook_post",
+      "matches": [
+        {
+          "id": "api-76dc818183ea",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 177,
+          "symbol": "prepare_workbook_plan"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/review-trial",
+      "method": "post",
+      "operation_id": "review_skill_trial_api_admin_managed_skills_review_trial_post",
+      "matches": [
+        {
+          "id": "api-0d44ddeda390",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 207,
+          "symbol": "review_skill_trial"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/publish",
+      "method": "post",
+      "operation_id": "publish_skill_api_admin_managed_skills_publish_post",
+      "matches": [
+        {
+          "id": "api-31cf3f39bbc3",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 216,
+          "symbol": "publish_skill"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/trial",
+      "method": "post",
+      "operation_id": "trial_skill_api_admin_managed_skills_trial_post",
+      "matches": [
+        {
+          "id": "api-de65d565687e",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 233,
+          "symbol": "trial_skill"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/{skill_id}",
+      "method": "get",
+      "operation_id": "skill_detail_api_admin_managed_skills__skill_id__get",
+      "matches": [
+        {
+          "id": "api-8c1f2d8f9f6b",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 262,
+          "symbol": "skill_detail"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/{skill_id}/disable",
+      "method": "post",
+      "operation_id": "disable_skill_api_admin_managed_skills__skill_id__disable_post",
+      "matches": [
+        {
+          "id": "api-eea75c4d5aeb",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 271,
+          "symbol": "disable_skill"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/admin/managed-skills/{skill_id}/grants",
+      "method": "put",
+      "operation_id": "update_skill_grants_api_admin_managed_skills__skill_id__grants_put",
+      "matches": [
+        {
+          "id": "api-54b111318647",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 283,
+          "symbol": "update_skill_grants"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/managed-skills/prepare-workbook",
+      "method": "post",
+      "operation_id": "prepare_workbook_plan_api_chat_managed_skills_prepare_workbook_post",
+      "matches": [
+        {
+          "id": "api-f19c4643adff",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 177,
+          "symbol": "prepare_workbook_plan"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/managed-skills",
+      "method": "get",
+      "operation_id": "available_skills_api_chat_managed_skills_get",
+      "matches": [
+        {
+          "id": "api-6f695317544d",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 300,
+          "symbol": "available_skills"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/{run_id}",
+      "method": "get",
+      "operation_id": "owned_run_api_chat_managed_skills_runs__run_id__get",
+      "matches": [
+        {
+          "id": "api-16fc3e88179b",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 326,
+          "symbol": "owned_run"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/{run_id}/cancel",
+      "method": "post",
+      "operation_id": "cancel_run_api_chat_managed_skills_runs__run_id__cancel_post",
+      "matches": [
+        {
+          "id": "api-8736c096c932",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 336,
+          "symbol": "cancel_run"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    },
+    {
+      "path": "/api/chat/managed-skills/runs/{run_id}/artifacts/{artifact_id}",
+      "method": "get",
+      "operation_id": "download_skill_artifact_api_chat_managed_skills_runs__run_id__artifacts__artifact_id__get",
+      "matches": [
+        {
+          "id": "api-7879702b7eeb",
+          "path": "apps/api/app/api/managed_skills.py",
+          "line": 349,
+          "symbol": "download_skill_artifact"
+        }
+      ],
+      "runtime_evidence": "live-openapi.json; route schema only"
+    }
+  ]
+}

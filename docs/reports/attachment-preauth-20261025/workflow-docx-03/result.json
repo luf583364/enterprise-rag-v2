@@ -1,0 +1,11 @@
+{
+  "started_at": "2026-10-25T16:32:16.050Z",
+  "kind": "docx",
+  "mocked_responses": 0,
+  "chat": [],
+  "responses": [],
+  "errors": [],
+  "gate": "failed",
+  "error": "Error: apiRequestContext.post: connect ECONNREFUSED 127.0.0.1:5100\nCall log:\n\u001b[2m  - → POST http://127.0.0.1:5100/api/auth/login\u001b[22m\n\u001b[2m    - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36\u001b[22m\n\u001b[2m    - accept: */*\u001b[22m\n\u001b[2m    - accept-encoding: gzip,deflate,br\u001b[22m\n\u001b[2m    - Origin: http://127.0.0.1:5173\u001b[22m\n\u001b[2m    - content-type: application/json\u001b[22m\n\u001b[2m    - content-length: 42\u001b[22m\n",
+  "finished_at": "2026-10-25T16:32:16.424Z"
+}

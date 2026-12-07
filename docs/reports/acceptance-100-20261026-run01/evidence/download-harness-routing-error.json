@@ -1,0 +1,18 @@
+{
+  "case_id": "EDGE-24",
+  "layer": "isolated real HTTP and browser download client",
+  "requests": [],
+  "real_model_calls": 0,
+  "original_sha256": "3d31b9a76b1a508a39ac16cc88a9439d436031fd96cc463da5fe0c20a67f49b7",
+  "bytes": 6085,
+  "first": {
+    "completed": false,
+    "message": "TypeError: Failed to fetch"
+  },
+  "downloads_after_first": 0,
+  "second": {
+    "completed": false,
+    "message": "TypeError: Failed to fetch"
+  },
+  "failure": "TimeoutError: page.waitForEvent: Timeout 30000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+}

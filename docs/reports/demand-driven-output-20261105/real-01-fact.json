@@ -1,0 +1,12 @@
+{
+  "case_id": "real-01-fact",
+  "material": "采购说明.docx",
+  "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+  "started_at": "2026-11-05T05:43:33.157643+00:00",
+  "calls_before": 0,
+  "status": "failed",
+  "error": "HTTP_503: {\"detail\":{\"code\":\"network_policy_unavailable\"}}",
+  "error_type": "RuntimeError",
+  "calls_after": 0,
+  "finished_at": "2026-11-05T05:43:33.407654+00:00"
+}

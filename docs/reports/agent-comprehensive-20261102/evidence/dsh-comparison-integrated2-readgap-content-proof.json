@@ -1,0 +1,45 @@
+{
+  "reads": [
+    {
+      "text_chars": 7848,
+      "scope": "partial",
+      "chunks": [
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:1:8a9072c78b2fc0dd",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:2:d24d510611c15f6c",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:3:2c53fec1c08d0258",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:4:85799beaff6ebcaf",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:5:be7a11342b276846",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:6:2636cc2d4d2aa174",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:7:c030f59d8f4939bd",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:8:7036c2363dac94fc",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:9:a97bde4332aa1036",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:10:559dd1314084fd6c",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:11:e043f40c7e44a453",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:12:8852c9d47dec026e",
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:13:e435c0ac483da344"
+      ],
+      "contains_exact_key_fact": false,
+      "gap": null
+    },
+    {
+      "text_chars": 286,
+      "scope": "partial",
+      "chunks": [
+        "att_5863ee33a76743e6b48bb28694617c49:chunk:25:753316dbb3a62038"
+      ],
+      "contains_exact_key_fact": true,
+      "gap": {
+        "missing": "文末年度台账核对记录的具体数据（2024年实际完成值及其单位、统计对象、期间）",
+        "impact": "缺少该数据就无法判断2023年实际80次与2024年数值是否矛盾，只能确认2024年计划目标100次",
+        "target": "核对2023年与2024年目标及实际表现的口径与数值",
+        "stop_when": "读到第25段台账核对记录全文或确认其不含实际数值"
+      }
+    }
+  ],
+  "first_following_model_request_missing_key_fact": true,
+  "third_model_request_contains_key_fact": true,
+  "source_key_fact_start_char": 15719,
+  "final_candidate_exists": true,
+  "delivered": false,
+  "failure": "ATTACHMENT_DRAFT_BUDGET_EXCEEDED in Analysis before verifier call"
+}

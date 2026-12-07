@@ -1,0 +1,32 @@
+[
+  {
+    "path": "apps/api/app/application/bounded_chat_agent.py",
+    "before_sha256": "8859f834d111428d0c59eeedc9cc9c9b053579c176eb78e19ab9ce0eecbc5b22",
+    "source_sha256": "72e4d152804047e6476f016884d97e873295946afaeec4c2b6d00a277620e2c7",
+    "isolated_sha256": "72e4d152804047e6476f016884d97e873295946afaeec4c2b6d00a277620e2c7"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_read.py",
+    "before_sha256": "d587dfb478727b7e702000874b52b5ff54c130537fcc49b3e7b9ba91d8539e14",
+    "source_sha256": "d587dfb478727b7e702000874b52b5ff54c130537fcc49b3e7b9ba91d8539e14",
+    "isolated_sha256": "d587dfb478727b7e702000874b52b5ff54c130537fcc49b3e7b9ba91d8539e14"
+  },
+  {
+    "path": "apps/api/app/application/verified_section_delivery.py",
+    "before_sha256": "5acb2064effdabacd14c4f900d9e1fb9108b0179b7b7de8986b61d7f0fc2befc",
+    "source_sha256": "ead8a6142dd4f0d3f727c22d0465855c210460dcfbba527c2c6592bfa729e490",
+    "isolated_sha256": "ead8a6142dd4f0d3f727c22d0465855c210460dcfbba527c2c6592bfa729e490"
+  },
+  {
+    "path": "apps/api/app/application/execution_progress.py",
+    "before_sha256": "4f5ea1a6f00ca67278b471f762ab941f2d7504b7eb2ba714a1b3c15f0a9c5b48",
+    "source_sha256": "f1ccf1b7ea5643a6bf308ad411aa2a2da6cb47a7cc2b917470d2de5c275af1c6",
+    "isolated_sha256": "f1ccf1b7ea5643a6bf308ad411aa2a2da6cb47a7cc2b917470d2de5c275af1c6"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/verified_section.py",
+    "before_sha256": "242188b791421522b039b6e84701d12c8b5ee5f4c3da351f645aa9325ee77ca1",
+    "source_sha256": "491997da5f1ab4318e00c669229fd588a2d4f87aba2bb18d3382e67e487fa7a2",
+    "isolated_sha256": "491997da5f1ab4318e00c669229fd588a2d4f87aba2bb18d3382e67e487fa7a2"
+  }
+]

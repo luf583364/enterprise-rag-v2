@@ -1,0 +1,166 @@
+{
+  "run_id": "eb71dfb9615abb45eb1a90350983debb138f53897000daf46417f875bfe352eb",
+  "source_tool_calls": [
+    {
+      "name": "read_attachment",
+      "arguments": {
+        "attachment_ref": "att_aa8c4874d2ff41759b6efd669c6654ce",
+        "chunk_ids": [],
+        "query": "复述能力 第三视角 书写 线下见面 中间人 聚焦眼前的生活 背负着问题前进",
+        "gap": null
+      },
+      "outcome": "completed",
+      "at": 1793622555.4918427
+    },
+    {
+      "name": "read_attachment",
+      "arguments": {
+        "attachment_ref": "att_aa8c4874d2ff41759b6efd669c6654ce",
+        "chunk_ids": [
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:1:3e5fc7c35abbe187",
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:2:75976f14fbb91508",
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:3:094f90d7dfcd5a46",
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:4:85c942d2958457b5",
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:5:295e9bb2b0dfceea",
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:6:063a5611a3962d85",
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:7:cc52aa52240debda",
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:8:6f5b2ad02368b5e6"
+        ],
+        "query": null,
+        "gap": null
+      },
+      "outcome": "completed",
+      "at": 1793622558.690853
+    },
+    {
+      "name": "read_attachment",
+      "arguments": {
+        "attachment_ref": "att_aa8c4874d2ff41759b6efd669c6654ce",
+        "chunk_ids": [
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:9:38917a3447465b71",
+          "att_aa8c4874d2ff41759b6efd669c6654ce:chunk:10:e65bfb6a908b67ba"
+        ],
+        "query": null,
+        "gap": null
+      },
+      "outcome": "completed",
+      "at": 1793622561.1035063
+    }
+  ],
+  "tool_schema": {
+    "type": "function",
+    "function": {
+      "name": "read_attachment",
+      "description": "Read owned source text with stable chunk IDs, locations, coverage and version. Short sources fit one call; long sources return a bounded first part and index. Follow up with chunk_ids OR an exact search query, and gap explaining missing content, impact, target and stop_when. Empty search results mean no evidence, not proof of a business fact.",
+      "parameters": {
+        "properties": {
+          "attachment_ref": {
+            "type": "string"
+          },
+          "chunk_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "properties": {
+                  "missing": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "title": "Missing",
+                    "type": "string"
+                  },
+                  "impact": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "title": "Impact",
+                    "type": "string"
+                  },
+                  "target": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "title": "Target",
+                    "type": "string"
+                  },
+                  "stop_when": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "title": "Stop When",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "missing",
+                  "impact",
+                  "target",
+                  "stop_when"
+                ],
+                "title": "AttachmentReadGap",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "attachment_ref"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "read_results_that_reached_a_subsequent_model_request": [
+    {
+      "request_index": 1,
+      "read_chars": 0,
+      "ordinals": [],
+      "matching_chunk_count": 0,
+      "read_scope": "partial",
+      "total_chunks": 10,
+      "new_chunk_count": 0
+    },
+    {
+      "request_index": 2,
+      "read_chars": 2636,
+      "ordinals": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "matching_chunk_count": 8,
+      "read_scope": "partial",
+      "total_chunks": 10,
+      "new_chunk_count": 8
+    }
+  ],
+  "final_read_result_note": "Third tool read completes after third model response, then fourth model request is blocked by the unchanged three-call limit. State/SSE preserve that tool outcome; no model has consumed the final result.",
+  "final_error": "AGENT_MODEL_CALL_LIMIT",
+  "files": [],
+  "assessment": "Initial query is a multi-keyword string but reader matches a literal substring. Tool schema permits only eight explicit IDs, forcing ten chunks into two selections after empty search; no model-call budget remains for submission."
+}

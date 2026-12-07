@@ -1,0 +1,49 @@
+{
+  "reads": [
+    {
+      "scope": "partial",
+      "text_chars": 7848,
+      "read_chunks": [
+        "att_378bd4c140644967a70793d137c2657c:chunk:1:f738c7c6d3461de8",
+        "att_378bd4c140644967a70793d137c2657c:chunk:2:bd8d9be7cc49186a",
+        "att_378bd4c140644967a70793d137c2657c:chunk:3:a8cee9ce5705ce3c",
+        "att_378bd4c140644967a70793d137c2657c:chunk:4:bc9d262ca0a928b5",
+        "att_378bd4c140644967a70793d137c2657c:chunk:5:1ab536437a862a06",
+        "att_378bd4c140644967a70793d137c2657c:chunk:6:eb43f4a48c33342e",
+        "att_378bd4c140644967a70793d137c2657c:chunk:7:cfbdd4f18d208705",
+        "att_378bd4c140644967a70793d137c2657c:chunk:8:2fcb1cd232c6447c",
+        "att_378bd4c140644967a70793d137c2657c:chunk:9:66d7b140441f4474",
+        "att_378bd4c140644967a70793d137c2657c:chunk:10:6a4b1310651b1a43",
+        "att_378bd4c140644967a70793d137c2657c:chunk:11:33021bd02404527a",
+        "att_378bd4c140644967a70793d137c2657c:chunk:12:469aca369361e2ce",
+        "att_378bd4c140644967a70793d137c2657c:chunk:13:78136b2f5864c8bc"
+      ],
+      "all_payload_contains_exact_key_fact": false,
+      "text_contains_exact_key_fact": false,
+      "gap": null,
+      "unread_count": 12
+    },
+    {
+      "scope": "partial",
+      "text_chars": 286,
+      "read_chunks": [
+        "att_378bd4c140644967a70793d137c2657c:chunk:25:77767f26e83ee997"
+      ],
+      "all_payload_contains_exact_key_fact": true,
+      "text_contains_exact_key_fact": true,
+      "gap": {
+        "missing": "文末年度台账核对记录的具体数值与统计对象说明",
+        "impact": "缺少2024年实际完成值及统计范围，无法判断80次与100次是否矛盾",
+        "target": "核对2023年实际与2024年目标/实际的时期、单位、统计范围与性质",
+        "stop_when": "读取到台账核对记录全文或确认其不含可比较数值"
+      },
+      "unread_count": 24
+    }
+  ],
+  "first_request_missing_key_fact": true,
+  "third_request_contains_key_fact": true,
+  "source_key_fact_start_char": 15719,
+  "candidate_used_new_values": true,
+  "delivery_succeeded": false,
+  "failure": "Malformed JSON tool arguments; provider returned normal response; do not call this an HTTP refusal."
+}

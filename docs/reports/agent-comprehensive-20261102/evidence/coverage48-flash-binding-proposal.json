@@ -1,0 +1,450 @@
+{
+  "artifact_kind": "review_only_model_binding_replacement_proposal",
+  "created_at": "2026-11-04T08:10:57.869026+00:00",
+  "mutations_performed": false,
+  "external_calls_performed": false,
+  "scope": {
+    "database": "tests/dsh_comparison_runtime/ws/data/app.db",
+    "workspace_id": "organization-default",
+    "data_profile_id": "validation_snapshot"
+  },
+  "observed_cas": {
+    "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "activation_revision": 36,
+    "draft_revision": 62,
+    "draft_base_release_id": "ee0117a1d5844551a7aec37b25b109d4"
+  },
+  "baseline": "active published snapshot, not current unpublished draft",
+  "desired_single_change": {
+    "purpose_id": "attachment_analysis",
+    "network_mode": "connected",
+    "before": {
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    "after": {
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    "model_revision": "server-derived from the selected model; not supplied in write payload",
+    "all_other_bindings_timeout_output_unchanged": true
+  },
+  "proposed_purpose_bindings_write": [
+    {
+      "purpose_id": "answer",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "question_decompose",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "query_rewrite",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "conversation_title",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "query_understanding",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "workspace_intent",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "knowledge_analysis",
+      "network_mode": "connected",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "knowledge_base_rerank",
+      "network_mode": "connected",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "knowledge_base_profile",
+      "network_mode": "connected",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "embedding",
+      "network_mode": "connected",
+      "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    },
+    {
+      "purpose_id": "analysis_planning",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null
+    }
+  ],
+  "models": {
+    "from": {
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "model_id": "deepseek-v4-pro",
+      "revision": 3,
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "capabilities": {
+        "context_tokens": 1048576,
+        "max_output_tokens": 393216,
+        "streaming": true,
+        "vision": false,
+        "structured_output": true,
+        "tool_calls": true,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      }
+    },
+    "to": {
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "model_id": "deepseek-flash",
+      "revision": 2,
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "capabilities": {
+        "context_tokens": 1048576,
+        "max_output_tokens": 393216,
+        "streaming": true,
+        "vision": true,
+        "structured_output": true,
+        "tool_calls": true,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      }
+    }
+  },
+  "recipient_comparison": {
+    "same_connection": true,
+    "same_destination": true,
+    "connection": {
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "revision": 1,
+      "provider_key": "deepseek",
+      "adapter_id": "openai_compatible",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "credential_configured": 1,
+      "credential_source": "encrypted",
+      "credential_revision": 1
+    },
+    "credential_material_read": false
+  },
+  "current_draft_conflict": {
+    "diffs_from_active": [
+      {
+        "purpose_id": "conversation_title",
+        "network_mode": "connected",
+        "active_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "current_draft_model_entry_id": "1d0dc86f81a945d68b192061378e651e"
+      },
+      {
+        "purpose_id": "query_understanding",
+        "network_mode": "connected",
+        "active_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "current_draft_model_entry_id": "1d0dc86f81a945d68b192061378e651e"
+      },
+      {
+        "purpose_id": "workspace_intent",
+        "network_mode": "connected",
+        "active_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "current_draft_model_entry_id": "1d0dc86f81a945d68b192061378e651e"
+      },
+      {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "active_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "current_draft_model_entry_id": "1d0dc86f81a945d68b192061378e651e"
+      },
+      {
+        "purpose_id": "analysis_planning",
+        "network_mode": "connected",
+        "active_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "current_draft_model_entry_id": "1d0dc86f81a945d68b192061378e651e"
+      }
+    ],
+    "unrelated_unpublished_binding_changes": 4,
+    "models_equal_active": true,
+    "search_equal_active": true,
+    "public_connection_inputs_equal_active": true,
+    "do_not_publish_current_draft": true,
+    "required_action": "Owner must resolve the four existing unrelated draft changes before an active-based single-purpose proposal is saved. Never silently overwrite them or publish them as part of this proposal."
+  },
+  "normal_gate_plan": {
+    "save": "After explicit draft-conflict resolution, re-read current draft/state CAS and save active-derived complete configuration with this purpose_bindings array; retain credentials normally. This JSON is a proposal, not a complete draft PUT body. Do not assume revision increments in advance.",
+    "validation": "Normal validate checks all configured model/search bindings; refresh only absent, failed or expired exact fingerprint probes. No bypass.",
+    "required_probe_identity_count": 6,
+    "probe_fingerprints": [
+      {
+        "fingerprint_identity": {
+          "workspace_id": "organization-default",
+          "data_profile_id": "validation_snapshot",
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "connection_revision": 1,
+          "credential_revision": 1,
+          "model_id": "deepseek-flash",
+          "normalized_probe_purpose": "answer",
+          "connection_input": "unchanged approved input; server includes it in HMAC"
+        },
+        "covered_purposes": [
+          "answer",
+          "question_decompose",
+          "query_rewrite"
+        ],
+        "connection_test_request": {
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "connection_revision": 1,
+          "model_id": "deepseek-flash",
+          "purpose_id": "answer"
+        },
+        "latest_matching_model_protocol_observation": {
+          "test_id": "0ff6587b6d984b97b6608064b4d9b1da",
+          "status": "passed",
+          "checked_at": "2026-11-03T06:00:07.047784+00:00",
+          "expires_at": "2026-11-03T06:15:07.047784+00:00",
+          "model_id": "deepseek-flash",
+          "purpose_id": "answer",
+          "error_code": null
+        },
+        "fresh_pass_record_observed": false,
+        "authoritative_fingerprint_validation": "Server ModelAccessService._fingerprint must match full connection configuration and credential version; public model/protocol matches alone are not sufficient."
+      },
+      {
+        "fingerprint_identity": {
+          "workspace_id": "organization-default",
+          "data_profile_id": "validation_snapshot",
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "connection_revision": 1,
+          "credential_revision": 1,
+          "model_id": "deepseek-v4-pro",
+          "normalized_probe_purpose": "query_understanding",
+          "connection_input": "unchanged approved input; server includes it in HMAC"
+        },
+        "covered_purposes": [
+          "conversation_title",
+          "query_understanding",
+          "workspace_intent",
+          "analysis_planning"
+        ],
+        "connection_test_request": {
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "connection_revision": 1,
+          "model_id": "deepseek-v4-pro",
+          "purpose_id": "query_understanding"
+        },
+        "latest_matching_model_protocol_observation": {
+          "test_id": "a5a9908d8b76430e879a49e4d33c1c07",
+          "status": "passed",
+          "checked_at": "2026-11-03T06:08:19.186958+00:00",
+          "expires_at": "2026-11-03T06:23:19.186958+00:00",
+          "model_id": "deepseek-v4-pro",
+          "purpose_id": "conversation_title",
+          "error_code": null
+        },
+        "fresh_pass_record_observed": false,
+        "authoritative_fingerprint_validation": "Server ModelAccessService._fingerprint must match full connection configuration and credential version; public model/protocol matches alone are not sufficient."
+      },
+      {
+        "fingerprint_identity": {
+          "workspace_id": "organization-default",
+          "data_profile_id": "validation_snapshot",
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "connection_revision": 1,
+          "credential_revision": 1,
+          "model_id": "deepseek-flash",
+          "normalized_probe_purpose": "query_understanding",
+          "connection_input": "unchanged approved input; server includes it in HMAC"
+        },
+        "covered_purposes": [
+          "attachment_analysis"
+        ],
+        "connection_test_request": {
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "connection_revision": 1,
+          "model_id": "deepseek-flash",
+          "purpose_id": "query_understanding"
+        },
+        "latest_matching_model_protocol_observation": {
+          "test_id": "cd8e70ed9fa5435e89967a21ea91e6ff",
+          "status": "failed",
+          "checked_at": "2026-11-03T06:35:19.920082+00:00",
+          "expires_at": "2026-11-03T06:50:19.920082+00:00",
+          "model_id": "deepseek-flash",
+          "purpose_id": "query_understanding",
+          "error_code": "MODEL_PROVIDER_REJECTED"
+        },
+        "fresh_pass_record_observed": false,
+        "authoritative_fingerprint_validation": "Server ModelAccessService._fingerprint must match full connection configuration and credential version; public model/protocol matches alone are not sufficient."
+      },
+      {
+        "fingerprint_identity": {
+          "workspace_id": "organization-default",
+          "data_profile_id": "validation_snapshot",
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "connection_revision": 1,
+          "credential_revision": 1,
+          "model_id": "glm-5.1",
+          "normalized_probe_purpose": "query_understanding",
+          "connection_input": "unchanged approved input; server includes it in HMAC"
+        },
+        "covered_purposes": [
+          "knowledge_analysis",
+          "knowledge_base_rerank",
+          "knowledge_base_profile"
+        ],
+        "connection_test_request": {
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "connection_revision": 1,
+          "model_id": "glm-5.1",
+          "purpose_id": "query_understanding"
+        },
+        "latest_matching_model_protocol_observation": {
+          "test_id": "4e8ba0d67986463abc4d1a79a2c30113",
+          "status": "passed",
+          "checked_at": "2026-11-03T06:35:17.935957+00:00",
+          "expires_at": "2026-11-03T06:50:17.935957+00:00",
+          "model_id": "glm-5.1",
+          "purpose_id": "query_understanding",
+          "error_code": null
+        },
+        "fresh_pass_record_observed": false,
+        "authoritative_fingerprint_validation": "Server ModelAccessService._fingerprint must match full connection configuration and credential version; public model/protocol matches alone are not sufficient."
+      },
+      {
+        "fingerprint_identity": {
+          "workspace_id": "organization-default",
+          "data_profile_id": "validation_snapshot",
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "connection_revision": 1,
+          "credential_revision": 1,
+          "model_id": "embedding-3",
+          "normalized_probe_purpose": "embedding",
+          "connection_input": "unchanged approved input; server includes it in HMAC"
+        },
+        "covered_purposes": [
+          "embedding"
+        ],
+        "connection_test_request": {
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "connection_revision": 1,
+          "model_id": "embedding-3",
+          "purpose_id": "embedding"
+        },
+        "latest_matching_model_protocol_observation": {
+          "test_id": "a31a077f56a140878bbbe518be16b4f1",
+          "status": "passed",
+          "checked_at": "2026-11-03T06:08:24.052942+00:00",
+          "expires_at": "2026-11-03T06:23:24.052942+00:00",
+          "model_id": "embedding-3",
+          "purpose_id": "embedding",
+          "error_code": null
+        },
+        "fresh_pass_record_observed": false,
+        "authoritative_fingerprint_validation": "Server ModelAccessService._fingerprint must match full connection configuration and credential version; public model/protocol matches alone are not sufficient."
+      },
+      {
+        "fingerprint_identity": {
+          "workspace_id": "organization-default",
+          "data_profile_id": "validation_snapshot",
+          "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+          "connection_revision": 3,
+          "model_id": null,
+          "normalized_probe_purpose": null
+        },
+        "covered_purposes": [
+          "web_search_service"
+        ],
+        "connection_test_request": {
+          "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+          "connection_revision": 3
+        },
+        "fresh_pass_record_observed": false,
+        "note": "Existing search validation remains mandatory; no business document is sent by its fixed synthetic probe."
+      }
+    ],
+    "fingerprint_note": "Actual fingerprint is a server HMAC over workspace/profile, connection/config, credential identity/material, model and normalized purpose. It is not calculated or exported here; no secret/ref/cipher is read.",
+    "publish": "Use returned draft revision and freshly read activation revision; require normal validation success and explicit execution authorization. No publication performed."
+  },
+  "rollback": {
+    "target_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "restored_attachment_analysis_model": "deepseek-v4-pro",
+    "request_template": {
+      "target_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+      "expected_activation_revision": "read at rollback time",
+      "change_reason": "Restore approved pre-validation model binding after the bounded replacement test"
+    },
+    "requires_normal_retest_and_validation": true,
+    "note": "Rollback invokes _retest_snapshot for the target snapshot, including other purposes and search; it is not a single-field silent reset. Preserve/resolve the pre-existing draft independently."
+  },
+  "experiment_interpretation": {
+    "type": "model binding replacement validation, not thinking A/B",
+    "api_model_id": "deepseek-flash",
+    "product_label_mapping": "Owner supplied official clarification that V4.1 Flash uses API ID deepseek-flash; no new model ID created.",
+    "thinking_for_this_existing_json_path": "disabled by shared _apply_chat_protocol; Pro and Flash both use that branch",
+    "thinking_enabled": "No supported published field currently exists. Explicit enabled would require a separately approved contract/runtime/probe/frontend change, not part of this proposal."
+  },
+  "code_references": [
+    "apps/api/app/domain/model_access/contracts.py:238",
+    "apps/api/app/application/model_access_service.py:368",
+    "apps/api/app/application/model_access_service.py:495",
+    "apps/api/app/application/model_access_service.py:799",
+    "apps/api/app/application/model_access_service.py:1018",
+    "apps/api/app/application/model_access_service.py:1054",
+    "apps/api/app/infrastructure/llm/generator.py:534"
+  ],
+  "frozen_code_scope_appendix": {
+    "applies_to": "isolated tests/dsh_comparison_runtime/ws frozen implementation only",
+    "frozen_model_configuration_has_reasoning_effort": false,
+    "root_concurrent_change": "Root working tree concurrently adds model-entry reasoning_effort and transport apply_reasoning. This is a separate in-progress change, excluded from this proposal.",
+    "concurrent_change_acceptance": "Completeness, tests and owner approval are not established by this read-only inspection. Transient wiring observations are not a final defect assessment of that work.",
+    "current_validation": "Replace attachment_analysis with deepseek-flash using the frozen existing configuration and normal gates; do not integrate new reasoning settings for this validation.",
+    "isolation": "Do not bulk-sync root model-access files or related dependencies into the frozen workspace. Any intentionally selected repair must have its dependency closure and loaded hashes reviewed separately; keep the frozen model-access implementation and configuration schema together.",
+    "thinking_statement_scope": "The earlier statement that no configurable enabled path exists applies to the frozen workspace implementation, not to the concurrently changing root working tree.",
+    "frozen_hashes": {
+      "apps/api/app/domain/model_access/contracts.py": "caad4292278afc0fced136e66be3f61073c9571cd8a4643d4c771caf16fbb123",
+      "apps/api/app/application/model_access_service.py": "fc269f307b55e45a13b0d30eeef9b7540f4451c711b440f444b54ef845e08d97",
+      "apps/api/app/infrastructure/llm/model_access_generator.py": "e5f94f3c2596e8a3e1d7a6a77ec27e0ec3472f10e789b5b3792068630c24ab12"
+    }
+  }
+}

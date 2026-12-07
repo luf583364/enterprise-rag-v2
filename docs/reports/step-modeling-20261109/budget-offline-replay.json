@@ -1,0 +1,297 @@
+{
+  "provider_requests": 0,
+  "historical_charge": 289584,
+  "sequential_baseline_peak": 707246,
+  "receipts": [
+    {
+      "call": 5,
+      "kind": "coverage",
+      "repair": false,
+      "units": 5,
+      "minimum": 124,
+      "new_cap": 3354,
+      "recorded_completion": 1463,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 6,
+      "kind": "alignment",
+      "repair": false,
+      "units": 17,
+      "minimum": 2106,
+      "new_cap": 5300,
+      "recorded_completion": 2674,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 7,
+      "kind": "alignment",
+      "repair": false,
+      "units": 18,
+      "minimum": 2244,
+      "new_cap": 5640,
+      "recorded_completion": 2705,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 8,
+      "kind": "alignment",
+      "repair": false,
+      "units": 10,
+      "minimum": 1447,
+      "new_cap": 3534,
+      "recorded_completion": 1492,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 9,
+      "kind": "alignment",
+      "repair": false,
+      "units": 18,
+      "minimum": 2263,
+      "new_cap": 5678,
+      "recorded_completion": 2744,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 10,
+      "kind": "alignment",
+      "repair": false,
+      "units": 15,
+      "minimum": 1842,
+      "new_cap": 4644,
+      "recorded_completion": 2405,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 11,
+      "kind": "alignment",
+      "repair": false,
+      "units": 16,
+      "minimum": 2003,
+      "new_cap": 5030,
+      "recorded_completion": 2421,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 12,
+      "kind": "alignment",
+      "repair": false,
+      "units": 18,
+      "minimum": 2239,
+      "new_cap": 5630,
+      "recorded_completion": 2621,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 13,
+      "kind": "alignment",
+      "repair": false,
+      "units": 6,
+      "minimum": 932,
+      "new_cap": 2248,
+      "recorded_completion": 1016,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 14,
+      "kind": "alignment",
+      "repair": true,
+      "units": 6,
+      "minimum": 932,
+      "new_cap": 2248,
+      "recorded_completion": 1008,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 15,
+      "kind": "alignment",
+      "repair": false,
+      "units": 9,
+      "minimum": 1272,
+      "new_cap": 3120,
+      "recorded_completion": 1362,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 16,
+      "kind": "alignment",
+      "repair": false,
+      "units": 7,
+      "minimum": 967,
+      "new_cap": 2382,
+      "recorded_completion": 1043,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 17,
+      "kind": "alignment",
+      "repair": false,
+      "units": 8,
+      "minimum": 1129,
+      "new_cap": 2770,
+      "recorded_completion": 1212,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 18,
+      "kind": "alignment",
+      "repair": false,
+      "units": 8,
+      "minimum": 1127,
+      "new_cap": 2766,
+      "recorded_completion": 1287,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 19,
+      "kind": "alignment",
+      "repair": false,
+      "units": 3,
+      "minimum": 500,
+      "new_cap": 1192,
+      "recorded_completion": 806,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 25,
+      "kind": "coverage",
+      "repair": false,
+      "units": 5,
+      "minimum": 124,
+      "new_cap": 3354,
+      "recorded_completion": 1619,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 26,
+      "kind": "alignment",
+      "repair": false,
+      "units": 18,
+      "minimum": 2263,
+      "new_cap": 5678,
+      "recorded_completion": 2757,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 27,
+      "kind": "alignment",
+      "repair": false,
+      "units": 18,
+      "minimum": 2244,
+      "new_cap": 5640,
+      "recorded_completion": 2827,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 28,
+      "kind": "alignment",
+      "repair": false,
+      "units": 17,
+      "minimum": 2106,
+      "new_cap": 5300,
+      "recorded_completion": 2583,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 29,
+      "kind": "alignment",
+      "repair": false,
+      "units": 10,
+      "minimum": 1447,
+      "new_cap": 3534,
+      "recorded_completion": 1667,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 30,
+      "kind": "alignment",
+      "repair": false,
+      "units": 31,
+      "minimum": 3865,
+      "new_cap": 9714,
+      "recorded_completion": 4576,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 31,
+      "kind": "alignment",
+      "repair": false,
+      "units": 18,
+      "minimum": 2239,
+      "new_cap": 5630,
+      "recorded_completion": 2630,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 32,
+      "kind": "alignment",
+      "repair": false,
+      "units": 6,
+      "minimum": 932,
+      "new_cap": 2248,
+      "recorded_completion": 989,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 33,
+      "kind": "alignment",
+      "repair": false,
+      "units": 9,
+      "minimum": 1272,
+      "new_cap": 3120,
+      "recorded_completion": 1345,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 34,
+      "kind": "alignment",
+      "repair": true,
+      "units": 6,
+      "minimum": 932,
+      "new_cap": 2248,
+      "recorded_completion": 986,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 35,
+      "kind": "alignment",
+      "repair": false,
+      "units": 7,
+      "minimum": 967,
+      "new_cap": 2382,
+      "recorded_completion": 1037,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 36,
+      "kind": "alignment",
+      "repair": false,
+      "units": 8,
+      "minimum": 1129,
+      "new_cap": 2770,
+      "recorded_completion": 1229,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 37,
+      "kind": "alignment",
+      "repair": false,
+      "units": 8,
+      "minimum": 1127,
+      "new_cap": 2766,
+      "recorded_completion": 1275,
+      "parser_result": "accepted"
+    },
+    {
+      "call": 38,
+      "kind": "alignment",
+      "repair": false,
+      "units": 4,
+      "minimum": 642,
+      "new_cap": 1540,
+      "recorded_completion": 708,
+      "parser_result": "accepted"
+    }
+  ]
+}

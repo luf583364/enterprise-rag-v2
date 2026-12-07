@@ -1,0 +1,222 @@
+[
+  {
+    "kind": "meeting_minutes",
+    "status": 200,
+    "response": {
+      "schema_version": "managed-skill-version.v1",
+      "skill_pin": {
+        "skill_id": "office.meeting-minutes",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "8dc588fd507728e0c3463f2eaf28cc113caa36791a1343f35c2e03b4db06f6cf"
+      },
+      "display_name": "会议纪要",
+      "description": "从已授权会议记录整理结论与待办，生成会议纪要。",
+      "adapter_kind": "meeting_minutes",
+      "origin": "dsh_official",
+      "inspection": {
+        "schema_version": "enterprise-skill-package-inspection.v1",
+        "package_ref": {
+          "schema_version": "versioned-artifact-ref.v1",
+          "artifact_id": "skill-package:meeting-minutes",
+          "artifact_schema_version": "enterprise-skill-package.v1",
+          "revision": 1,
+          "artifact_hash": "4be9f56d2a8354f116c84e36c9650b4b5dead7114afac7a2919e5511f991502e"
+        },
+        "source_repository": null,
+        "source_commit": null,
+        "name": "meeting-minutes",
+        "description": "从已授权会议记录整理结论与待办，生成会议纪要。",
+        "license": null,
+        "compatibility": null,
+        "metadata": {},
+        "files": [
+          {
+            "path": "SKILL.md",
+            "size": 202,
+            "sha256": "09063ccea04f23d062a79faaf2e55bca306b111a4c7314f9d236a2ece23b0cbf"
+          },
+          {
+            "path": "references/dsh/office-docx/SKILL.md",
+            "size": 3725,
+            "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+          },
+          {
+            "path": "references/dsh/office-export-pdf/SKILL.md",
+            "size": 1761,
+            "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+          },
+          {
+            "path": "references/dsh/office-pptx/SKILL.md",
+            "size": 4415,
+            "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+          },
+          {
+            "path": "references/dsh/office-recalculate/SKILL.md",
+            "size": 1723,
+            "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+          },
+          {
+            "path": "references/dsh/office-render/SKILL.md",
+            "size": 4841,
+            "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+          },
+          {
+            "path": "references/dsh/office-xlsx/SKILL.md",
+            "size": 4579,
+            "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+          },
+          {
+            "path": "references/dsh/office/SKILL.md",
+            "size": 957,
+            "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+          },
+          {
+            "path": "references/dsh/office/references/sidecar.md",
+            "size": 2510,
+            "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+          }
+        ],
+        "format_status": "compatible",
+        "runtime_status": "needs_review",
+        "reason_codes": []
+      },
+      "source_directory": null,
+      "sdk_version": "0.2.1rc2",
+      "runtime_version": "0.2.1rc2",
+      "resource_hashes": {
+        "agent-worker.py": "31fcd799a87730ec620c831df206ae484ef470b4bc3e25491eae7cdecc93d30f",
+        "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+        "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+        "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+        "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+        "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+        "office-worker.py": "82fd5a3e7a79744022036b23955c8e5dddaa8065988e36a9baa3699dd89d9c8d",
+        "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+        "profile-policy": "3e33025d4dc1f383d64d8be1387ed0b04f11376b1424c4a250c94489608abdcb",
+        "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+        "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+        "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+        "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+        "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+        "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+        "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+        "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+        "dsh-image-sha256": "f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+        "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+      },
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "created_at": "2026-10-26T15:31:21.206630Z"
+    }
+  },
+  {
+    "kind": "policy_comparison",
+    "status": 200,
+    "response": {
+      "schema_version": "managed-skill-version.v1",
+      "skill_pin": {
+        "skill_id": "office.policy-comparison",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+      },
+      "display_name": "制度对比",
+      "description": "对比两份已授权文档，列出变更及原文出处。",
+      "adapter_kind": "policy_comparison",
+      "origin": "dsh_official",
+      "inspection": {
+        "schema_version": "enterprise-skill-package-inspection.v1",
+        "package_ref": {
+          "schema_version": "versioned-artifact-ref.v1",
+          "artifact_id": "skill-package:policy-comparison",
+          "artifact_schema_version": "enterprise-skill-package.v1",
+          "revision": 1,
+          "artifact_hash": "4233c490eed7b13e866b37b2d34adce61d76f888333fb2b2a39443928e6530bc"
+        },
+        "source_repository": null,
+        "source_commit": null,
+        "name": "policy-comparison",
+        "description": "对比两份已授权文档，列出变更及原文出处。",
+        "license": null,
+        "compatibility": null,
+        "metadata": {},
+        "files": [
+          {
+            "path": "SKILL.md",
+            "size": 198,
+            "sha256": "6847d60e75ec8da8934529e1ec4754931630b4202ec9a4bcf059cc46751f1f38"
+          },
+          {
+            "path": "references/dsh/office-docx/SKILL.md",
+            "size": 3725,
+            "sha256": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24"
+          },
+          {
+            "path": "references/dsh/office-export-pdf/SKILL.md",
+            "size": 1761,
+            "sha256": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723"
+          },
+          {
+            "path": "references/dsh/office-pptx/SKILL.md",
+            "size": 4415,
+            "sha256": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f"
+          },
+          {
+            "path": "references/dsh/office-recalculate/SKILL.md",
+            "size": 1723,
+            "sha256": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf"
+          },
+          {
+            "path": "references/dsh/office-render/SKILL.md",
+            "size": 4841,
+            "sha256": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c"
+          },
+          {
+            "path": "references/dsh/office-xlsx/SKILL.md",
+            "size": 4579,
+            "sha256": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e"
+          },
+          {
+            "path": "references/dsh/office/SKILL.md",
+            "size": 957,
+            "sha256": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885"
+          },
+          {
+            "path": "references/dsh/office/references/sidecar.md",
+            "size": 2510,
+            "sha256": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76"
+          }
+        ],
+        "format_status": "compatible",
+        "runtime_status": "needs_review",
+        "reason_codes": []
+      },
+      "source_directory": null,
+      "sdk_version": "0.2.1rc2",
+      "runtime_version": "0.2.1rc2",
+      "resource_hashes": {
+        "agent-worker.py": "31fcd799a87730ec620c831df206ae484ef470b4bc3e25491eae7cdecc93d30f",
+        "dsh-runtime.exe": "b6f70327db1392b4ff879b8be26c87349b14933c1b4f7a90b391446bb005aae8",
+        "dsh-downloads.json": "a42c1a716dfa6f9c8ab3dc489c762b669394f3b9c4bb3dcbe3a15a5c1159f62b",
+        "primary-runtime.tree": "df54396586c22e4faa1988549e284b0ba8a218cca0a96d66cf3db7150d700f67",
+        "office-sidecar.tree": "6e1152e9e08f62769ab7f3dabcc2f49828a2b562a19cdc8bd4df1a51bd351a02",
+        "sdk-default-profile": "6e19a614ad803f1d8f362c96e79ec6f549d4b3a2334554397fbbd671cdb49234",
+        "office-worker.py": "82fd5a3e7a79744022036b23955c8e5dddaa8065988e36a9baa3699dd89d9c8d",
+        "office-pillow.tree": "e191a876a03e1cb6fc51753b4cc2a4cd66476350250a374e528025ddc5c26614",
+        "profile-policy": "3e33025d4dc1f383d64d8be1387ed0b04f11376b1424c4a250c94489608abdcb",
+        "office/SKILL.md": "d5b9c95af707c95ca5d2d92cd7af21d04811dd8e88b99518947bdde11f2d9885",
+        "office/references/sidecar.md": "4ce0f056c6b483e124cd51dc6c9a104bece03392fac46125388007ab72d95f76",
+        "office-docx/SKILL.md": "5c18a4368834b83494e45eef813143de6d723a2f348b54b013e4779ee3832b24",
+        "office-export-pdf/SKILL.md": "f474f6e2daa61875f4a1e346a83bf566e934ef9469de7b04ca2d137b66630723",
+        "office-pptx/SKILL.md": "3d2f09443f4ac82b4989ff100fc095c7b3e518dbb606df1c260ea1175eca056f",
+        "office-recalculate/SKILL.md": "acc3729600af3660348944f0145f36359d60dabd349660947d6740d73feaceaf",
+        "office-render/SKILL.md": "7ad77f63958bc5e69b1d5b2ebd2dac36eeaa4737563f72c7a941c2e22bfd551c",
+        "office-xlsx/SKILL.md": "5b16d47b06d0b545c99c72f25ba6bd7063843adf2d487b1b0aee5b1f0d6db80e",
+        "dsh-image-sha256": "f3c3061319b3f98ed40635726f140eab5ee1a5a5f319c4261a4256bda7f2b72a",
+        "office-execution-contract.v1": "c0b2b7a06ed6a159761b00c74ddc4333d282d34c8a192815cbbff08c56ed603c"
+      },
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "created_at": "2026-10-26T15:31:21.837062Z"
+    }
+  }
+]

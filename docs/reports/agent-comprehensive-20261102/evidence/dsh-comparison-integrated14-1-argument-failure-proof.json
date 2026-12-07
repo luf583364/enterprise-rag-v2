@@ -1,0 +1,38 @@
+{
+  "json_valid": false,
+  "error": "Expecting ',' delimiter",
+  "line": 1,
+  "column": 963,
+  "offset": 962,
+  "exact_neighborhood": "eae75f:chunk:9:869883761c6588c0\", \"att_f23bd22e59084b2c865d04127aeae75f:chunk:10:ffbf6c6785303ad6\"]}}, {\"candidate_index\": 1, \"document\": {\"slot\": \"overview\", \"title\": \"文件概览\", \"body\": \"文件以问答式标题分段，标题后接",
+  "tool": "revise_attachment_analysis",
+  "provider_finish_reason": "tool_calls",
+  "failure_origin": "local ToolFunctionV1 argument JSON validation; HTTP rejection not demonstrated",
+  "model_measurement": {
+    "seconds": 12.38854960000026,
+    "usage": {
+      "prompt_tokens_estimate": 15672,
+      "streaming": false,
+      "model": "deepseek-flash",
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 18900,
+      "completion_tokens": 2094,
+      "reasoning_tokens": 727,
+      "tool_response_validation": {
+        "type": "ValidationError",
+        "locations": [
+          [
+            "choices",
+            0,
+            "message",
+            "tool_calls",
+            0,
+            "function"
+          ]
+        ],
+        "line": 478
+      }
+    },
+    "status": "failed"
+  }
+}

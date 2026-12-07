@@ -1,0 +1,144 @@
+{
+  "business_requests": 2,
+  "current_batch_requests": 1,
+  "business_limit": 4,
+  "r3_executed": false,
+  "new_files": 0,
+  "probes": 0,
+  "publications": 0,
+  "downloads": [
+    {
+      "case": "19-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "19-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "21-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "21-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "23-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "24-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "26-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "26-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "28-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "32-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "35-2",
+      "status": 200,
+      "hash_matches": true
+    }
+  ],
+  "state": {
+    "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "activation_revision": 36,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T06:08:28.124174+00:00"
+  },
+  "draft_revision": 62,
+  "draft_sha256": "a45063234ee12339a411239ab78cc752b89aa64e77e898659143e876c13d50d3",
+  "temporary_role_absent": true,
+  "old_and_current_grants": [
+    {
+      "grant_id": "cdd8f737cddc458f96c987865cbd078d",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T06:35:36.308403+00:00"
+    },
+    {
+      "grant_id": "614d94b00df44e3b88250b9767a864f7",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T06:35:36.692567+00:00"
+    },
+    {
+      "grant_id": "02275017127149c7a54ce1dd782829d3",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T06:35:37.075322+00:00"
+    },
+    {
+      "grant_id": "5de73d3923e247e785de0c84c070bbcb",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T06:35:37.453119+00:00"
+    },
+    {
+      "grant_id": "873a03b1a31940af9c7abf75a6fe3102",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T07:00:51.731400+00:00"
+    },
+    {
+      "grant_id": "43ed7999b1e64d919f580b6421b342af",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T07:00:52.111594+00:00"
+    },
+    {
+      "grant_id": "9fc0a638cf5443a89f5d16235ec3ae6e",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T08:26:45.446754+00:00"
+    },
+    {
+      "grant_id": "f154cefc0f394f2fbccd133e42167d10",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T08:26:45.827513+00:00"
+    },
+    {
+      "grant_id": "9591c72aba11470fb21670476199417f",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T08:43:02.830721+00:00"
+    },
+    {
+      "grant_id": "f0806a8ed6c04073a1acf19025d93dae",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T08:43:03.218596+00:00"
+    }
+  ],
+  "history_status": 200,
+  "old19_mtime_unchanged": true,
+  "pending_runs": [],
+  "owned_api_stopped": true,
+  "stopped_pid": 10640,
+  "stop_confirmed_at": "2026-11-03T08:44:15.017795+00:00",
+  "shared_services_unchanged": true
+}

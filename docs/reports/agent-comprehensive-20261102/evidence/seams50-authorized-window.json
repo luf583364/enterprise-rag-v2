@@ -1,0 +1,13 @@
+{
+  "authorized": true,
+  "status": "closed_after_failure",
+  "approved_at": "2026-11-05T01:22:01+00:00",
+  "last_new_task_at": "2026-11-05T02:42:01+00:00",
+  "expires_at": "2026-11-05T02:52:01+00:00",
+  "approval_reference": "call_54e848f0667c44fe884a2c83e428955e:authorized-seams50",
+  "verification_calls_limit": 20,
+  "business_requests_limit": 4,
+  "closed_at": "2026-11-05T01:25:41.231907+00:00",
+  "stop_case": "C02_grounded_unknown_and_needed_information",
+  "stop_category": "coverage_failure"
+}

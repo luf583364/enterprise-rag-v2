@@ -1,0 +1,261 @@
+[
+  {
+    "case_id": "SHEET-01",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 16,
+    "real_model_calls": 0,
+    "detail": {
+      "output": {
+        "path": "evidence\\exact-fixtures\\concat.xlsx",
+        "bytes": 6085,
+        "sha256": "3d31b9a76b1a508a39ac16cc88a9439d436031fd96cc463da5fe0c20a67f49b7"
+      },
+      "rows": [
+        [
+          "订单号",
+          "金额"
+        ],
+        [
+          "001",
+          "10"
+        ],
+        [
+          "002",
+          "20"
+        ],
+        [
+          "003",
+          "30"
+        ],
+        [
+          "004",
+          "40"
+        ]
+      ]
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-08",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 15,
+    "real_model_calls": 0,
+    "detail": {
+      "output": {
+        "path": "evidence\\exact-fixtures\\quoted-result.xlsx",
+        "bytes": 6126,
+        "sha256": "1321781c1bbe2912164a158a0ab34b7f37420c55c9f8e40ef96ac9ea9464db73"
+      },
+      "rows": [
+        [
+          "订单号",
+          "备注"
+        ],
+        [
+          "A01",
+          "北京,上海"
+        ],
+        [
+          "A02",
+          "第一行\r\n第二行，含\"引号\""
+        ],
+        [
+          "A03",
+          "普通备注"
+        ]
+      ]
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-09",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 16,
+    "real_model_calls": 0,
+    "detail": {
+      "output": {
+        "path": "evidence\\exact-fixtures\\conflict-result.xlsx",
+        "bytes": 6043,
+        "sha256": "6dfcfe426b98487c9154edaf7dc5613076c19ca42c8745eb39daeef4fd071092"
+      },
+      "rows": [
+        [
+          "订单号",
+          "备注",
+          "客户"
+        ],
+        [
+          "A01",
+          null,
+          null
+        ],
+        [
+          "A02",
+          null,
+          "客户丙"
+        ]
+      ],
+      "issues": [
+        "duplicate_key",
+        "source_conflict"
+      ]
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-25",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 15,
+    "real_model_calls": 0,
+    "detail": {
+      "output": {
+        "path": "evidence\\exact-fixtures\\formula-text.xlsx",
+        "bytes": 6060,
+        "sha256": "ad3f6dee6d838c5a4f5dc1049869d5667373ced3f37a0f407776e1cedc152494"
+      },
+      "rows": [
+        [
+          "编号",
+          "备注"
+        ],
+        [
+          "A01",
+          "=1+1"
+        ],
+        [
+          "A02",
+          "+2+3"
+        ],
+        [
+          "A03",
+          "@SUM(1)"
+        ]
+      ],
+      "formula_nodes": 0
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-27",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 32,
+    "real_model_calls": 0,
+    "detail": {
+      "input": {
+        "path": "evidence\\exact-fixtures\\range-input.xlsx",
+        "bytes": 5460,
+        "sha256": "617ccf1a088e90776a6dac32ccc536769711370677219691213669ed13000408"
+      },
+      "output": {
+        "path": "evidence\\exact-fixtures\\range-result.xlsx",
+        "bytes": 6073,
+        "sha256": "056670d1ee47902b14a165bc0aa59dad41cda86bfbd9603317d4ee1cbb6c31a1"
+      },
+      "rows": [
+        [
+          "订单号",
+          "金额"
+        ],
+        [
+          "A01",
+          100
+        ],
+        [
+          "A02",
+          200
+        ],
+        [
+          "A03",
+          "300"
+        ]
+      ],
+      "selection": "Sheet1!A1:B3",
+      "history_not_exercised": true
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-06",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 234,
+    "real_model_calls": 0,
+    "detail": {
+      "control_ref": "att_d088c22ee978414e85602a1579988e2b",
+      "rejection": "ATTACHMENT_SIGNATURE_INVALID",
+      "history_not_exercised": true
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-07",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 16,
+    "real_model_calls": 0,
+    "detail": {
+      "control_ref": "att_f89fb10fb8ee4fc4840815088bef918e",
+      "rejection": "ATTACHMENT_SIGNATURE_INVALID",
+      "fixture": {
+        "path": "evidence\\exact-fixtures\\fake.xlsx",
+        "bytes": 27,
+        "sha256": "5c0c85795977336a6dd2b5672bc77e5a4e83ea4b1a47fca470231fa76c06341e"
+      }
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-18",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 407,
+    "real_model_calls": 0,
+    "detail": {
+      "limit_bytes": 52428800,
+      "boundary": [
+        {
+          "bytes": 52428799,
+          "sha256": "3c5ceb11e7287766fcf88ec0e43852c97878cf9b02bd219f35d0950d6d589d8d",
+          "valid_utf8": true,
+          "accepted": true,
+          "attachment_ref": "att_4a8a59b2486640ef94739d42537811e3"
+        },
+        {
+          "bytes": 52428800,
+          "sha256": "6eee962a15474b85f96e44010237459674066331478598e41059addf96bda3a8",
+          "valid_utf8": true,
+          "accepted": true,
+          "attachment_ref": "att_83c907ab2dde470cb744269c0376c45a"
+        },
+        {
+          "bytes": 52428801,
+          "sha256": "799176a6d23e498412cae00009fc1eff28ebff36eb405bdee8423c47b7c62687",
+          "valid_utf8": true,
+          "accepted": false,
+          "error": "ATTACHMENT_TOO_LARGE"
+        }
+      ],
+      "entry": "real upload service and TextParser; no browser/HTTP"
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-19",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 0,
+    "real_model_calls": 0,
+    "detail": {
+      "maximum": 32,
+      "accepted": 32,
+      "rejected": 33,
+      "layer": "request validation only; refs intentionally synthetic"
+    },
+    "formal_employee_flow": false
+  }
+]

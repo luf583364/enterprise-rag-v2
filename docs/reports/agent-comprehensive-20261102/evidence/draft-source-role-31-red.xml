@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="5.594" timestamp="2026-11-03T12:23:07.906403+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_draft_input_normalization" name="test_actual31_missing_source_column_preserves_every_row_and_explicit_kind_groups" time="4.315"><failure message="pydantic_core._pydantic_core.ValidationError: 2 validation errors for AttachmentAnalysisDraftV1&#10;claims.0&#10;  Value error, records require statement kind and source type column [type=value_error, input_value={'source_refs': ['att_933...着', '补充建议']]}}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.11/v/value_error&#10;claims&#10;  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'source_refs': ['att_93...', '补充建议']]}}], input_type=list]&#10;    For further information visit https://errors.pydantic.dev/2.11/v/too_short">apps\api\app\tests\test_attachment_draft_input_normalization.py:92: in test_actual31_missing_source_column_preserves_every_row_and_explicit_kind_groups
+    result = AttachmentAnalysisDraftV1.model_validate(raw)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   pydantic_core._pydantic_core.ValidationError: 2 validation errors for AttachmentAnalysisDraftV1
+E   claims.0
+E     Value error, records require statement kind and source type column [type=value_error, input_value={'source_refs': ['att_933...着', '补充建议']]}}, input_type=dict]
+E       For further information visit https://errors.pydantic.dev/2.11/v/value_error
+E   claims
+E     Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'source_refs': ['att_93...', '补充建议']]}}], input_type=list]
+E       For further information visit https://errors.pydantic.dev/2.11/v/too_short</failure></testcase></testsuite></testsuites>

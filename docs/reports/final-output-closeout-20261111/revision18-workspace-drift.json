@@ -1,0 +1,18 @@
+{
+  "apps\\api\\app\\domain\\ingestion\\parsers\\base.py": {
+    "tested_sha256": "04318e98387e578b7a882b647eeb33cd2b7b103babc9d375d7aea1088983918d",
+    "workspace_sha256": "56f357d709814ec2e2ef615a1deb7dfb557a212fae20190b696a097e118dbe45"
+  },
+  "apps\\api\\app\\domain\\retrieval\\chunker.py": {
+    "tested_sha256": "c6ee3cec4342f9280262f3bdf587b49c53eb0af8750c8eea938ea9f52611a63f",
+    "workspace_sha256": "701e9c343da9f97f2c4433c705661547e955c4d1498abeb4fe2b94eae6a98ee6"
+  },
+  "apps\\api\\app\\domain\\retrieval\\table_text_renderer.py": {
+    "tested_sha256": "ebf512c03134fd8025e6dde17684cb0e6cb7b4f0b935068682bd602443840961",
+    "workspace_sha256": "8b83ed7d123595f06ba1af280f18adb23d5b2a38148016376b10338df63187bf"
+  },
+  "apps\\api\\app\\domain\\table_facts\\preprocess.py": {
+    "tested_sha256": "8da6d81e6423a2bed2e5deb6056765c3a4254c855377f63b9ff660100088c63d",
+    "workspace_sha256": "e3af2802c7dc889a038de81b6c23d8f0d911786fa51d0fc6323e86c12746fb53"
+  }
+}

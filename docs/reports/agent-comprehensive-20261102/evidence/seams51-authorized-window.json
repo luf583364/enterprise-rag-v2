@@ -1,0 +1,13 @@
+{
+  "authorized": true,
+  "status": "closed_after_completed_repair",
+  "approved_at": "2026-11-05T01:52:17+00:00",
+  "last_new_task_at": "2026-11-05T03:12:17+00:00",
+  "expires_at": "2026-11-05T03:22:17+00:00",
+  "approval_reference": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+  "verification_calls_limit": 20,
+  "repair_verification_calls_limit": 20,
+  "business_requests_limit": 4,
+  "closed_at": "2026-11-05T02:08:28.725600+00:00",
+  "reason": "All initial and authorized one-wave affected verification finished; prerequisite gate failed. No third verification wave or business bypass permitted."
+}

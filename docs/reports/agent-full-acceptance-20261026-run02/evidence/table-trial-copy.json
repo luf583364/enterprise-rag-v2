@@ -1,0 +1,63 @@
+{
+  "case": "copy",
+  "message": "以验收公式副本为基准，按数量匹配验收单价来源，将单价覆盖为来源单价，保留原Excel格式、金额公式和工作表，生成原格式副本。",
+  "session_id": "45cecf8662e94dea8a1970298ec47071",
+  "uploads": [
+    {
+      "attachment_ref": "att_a02bad6b58794632ae2d2ac6db603f4c",
+      "file_name": "验收公式副本.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 4951,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false
+    },
+    {
+      "attachment_ref": "att_eeadb9dc1d4947a7b93e2baf18618e03",
+      "file_name": "验收单价来源.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 4890,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false
+    }
+  ],
+  "preparation_request": {
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "35bd7082ee8920977d42572bc9802f4f702ca566c07d6a5a70db8f57035ecd05"
+    },
+    "session_id": "45cecf8662e94dea8a1970298ec47071",
+    "message": "以验收公式副本为基准，按数量匹配验收单价来源，将单价覆盖为来源单价，保留原Excel格式、金额公式和工作表，生成原格式副本。",
+    "selections": [
+      {
+        "source_id": "att_a02bad6b58794632ae2d2ac6db603f4c",
+        "role": "source",
+        "sheet": "公式副本",
+        "header_row": 1,
+        "first_row": 2,
+        "last_row": 2,
+        "first_column": 1,
+        "last_column": 3
+      },
+      {
+        "source_id": "att_eeadb9dc1d4947a7b93e2baf18618e03",
+        "role": "source",
+        "sheet": "数据",
+        "header_row": 1,
+        "first_row": 2,
+        "last_row": 2,
+        "first_column": 1,
+        "last_column": 2
+      }
+    ]
+  },
+  "preparation_status": 409,
+  "proposal": {
+    "detail": {
+      "code": "skill_workbook_preparation_failed"
+    }
+  }
+}

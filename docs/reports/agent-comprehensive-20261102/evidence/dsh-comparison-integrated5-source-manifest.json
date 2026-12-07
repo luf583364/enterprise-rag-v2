@@ -1,0 +1,20 @@
+[
+  {
+    "path": "apps/api/app/application/bounded_chat_agent.py",
+    "before_sha256": "72e4d152804047e6476f016884d97e873295946afaeec4c2b6d00a277620e2c7",
+    "source_sha256": "9f6eb02eab4336096150502f19e53a4fa31c9823af9c1ee3d65c3bd73dd92f63",
+    "isolated_sha256": "9f6eb02eab4336096150502f19e53a4fa31c9823af9c1ee3d65c3bd73dd92f63"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+    "before_sha256": "2234685b5c521de99538c7a14595f3e2dc2ec16d2d287c06bd26649bb49e58ac",
+    "source_sha256": "47b45f60a59c18c465b7a302a54bec39d4743a30532c8db91c6662cb6a331a22",
+    "isolated_sha256": "47b45f60a59c18c465b7a302a54bec39d4743a30532c8db91c6662cb6a331a22"
+  },
+  {
+    "path": "apps/web/src/components/delivery/VerifiedSectionsRenderer.vue",
+    "before_sha256": "ef228c3562a99184e7b979377ceda821ff3f3345fc0c4c2c0fc98daac2f31512",
+    "source_sha256": "bb3b31b9e520ea643130999a84ec8be874581237c3c1b7eee7e69410e0d38d26",
+    "isolated_sha256": "bb3b31b9e520ea643130999a84ec8be874581237c3c1b7eee7e69410e0d38d26"
+  }
+]

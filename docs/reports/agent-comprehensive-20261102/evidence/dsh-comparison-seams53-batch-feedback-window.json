@@ -1,0 +1,110 @@
+{
+  "approval_record": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_19c559a84beb44a68f74b636ba01334b",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+      "expires_at": "2026-11-05T06:52:42Z",
+      "grant_id": "64d1e3231f7c431c96e9ce53097974ce",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T05:57:59.647994Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_19c559a84beb44a68f74b636ba01334b",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+      "expires_at": "2026-11-05T06:52:42Z",
+      "grant_id": "e51696436d83490b9b984caebb2ede75",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T05:58:00.119939Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "documents": {
+    "original": {
+      "session": {
+        "session_id": "ec5b43eea21841ff89a8afbac27ba495",
+        "session_type": "dialogue",
+        "title": "dsh-comparison-seams53-batch-feedback",
+        "message_revision": 0,
+        "created_at": "2026-11-05T05:57:56.977876+00:00",
+        "updated_at": "2026-11-05T05:57:56.977876+00:00",
+        "network_binding": {
+          "session_id": "ec5b43eea21841ff89a8afbac27ba495",
+          "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+          "workspace_id": "organization-default",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "answer_method": "cloud",
+          "answer_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+          "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+          "revision": 1,
+          "created_at": "2026-11-05T05:57:56.977876Z"
+        }
+      },
+      "attachment_ref": "att_19c559a84beb44a68f74b636ba01334b",
+      "source": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\dsh-comparison\\视频总结.docx",
+        "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+      }
+    }
+  },
+  "diagnostic_only": true,
+  "cannot_release": true,
+  "assignment": {
+    "assignment_id": "24564ce3-cec3-4f21-ae4a-edbab7afeb7f",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-05T06:52:42Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+    "created_at": "2026-11-05T05:57:58.281051Z",
+    "updated_at": "2026-11-05T05:57:58.281051Z",
+    "effective": true
+  },
+  "manager_absent": true,
+  "role_revocation": {
+    "assignment_id": "24564ce3-cec3-4f21-ae4a-edbab7afeb7f",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-05T06:52:42Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+    "created_at": "2026-11-05T05:57:58.281051",
+    "updated_at": "2026-11-05T05:57:58.281051",
+    "effective": true
+  }
+}

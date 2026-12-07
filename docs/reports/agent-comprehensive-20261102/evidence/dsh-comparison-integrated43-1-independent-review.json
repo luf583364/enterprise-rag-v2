@@ -1,0 +1,58 @@
+{
+  "case": "dsh-comparison-integrated43-1",
+  "reviewer": "dsh_entry",
+  "run_id": "ddd356bbae1557ec8e8a461000bb501f2ce417f715f221ba2fc0b47f175a9802",
+  "assessment": "FAIL_NO_SUBSTANTIVE_DELIVERY",
+  "continue_r2": false,
+  "runtime_status": "completed",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "basis": ["Unchanged original DOCX and frozen four-topic criteria", "integrated43-1.json final answer_view", "integrated43-1-state.json analysis_draft", "integrated43-1-model-wire.json", "integrated43-1-costs.json"],
+  "actual_delivery": {
+    "substantive_sections": [],
+    "limitations": ["当前已核验材料不足以回答该问题。", "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。", "已移除缺少证据支持或不满足证据约束的候选内容。", "无法确定本次分析所依据数据的截至时间。"],
+    "conclusion": "没有结论、概览、四主题核心发现或行动建议正文。显式说明不足符合失败可见性，但未完成用户分析目标。"
+  },
+  "candidate_only_review": [
+    {"candidate_index": 0, "finding": "四主题计数正确；把第一主题态度归纳为贯穿主旨偏宽，不能替代四主题具体分析。未交付。"},
+    {"candidate_index": 1, "finding": "列明四个主题，概览内容基本可识别。未交付。"},
+    {"candidate_index": 2, "finding": "仍写找对爱人、找对事业分别对应归属感和价值感；原文只并列两事与两感，没有明确逐项对应。是候选事实扩写，不是本次核验已接受的结论。"},
+    {"candidate_index": 3, "finding": "第三视角复述、坚持书写与概率视角有原文依据；写信对象新增家人，原文具体举自己、过去五年十年的自己及对象，不能作为原文明确列举。未交付。"},
+    {"candidate_index": 4, "finding": "正文基本保留过度重视结局会使故事成为说教的观点；标题过程比结局更重要比原文不过于在意结局更概括。未交付。"},
+    {"candidate_index": 5, "finding": "线上联系方式起不到促进作用丢掉往往限定。二狗直接问车房钱之后接这种方式正在下沉，可能把原文对直接见面炫示财富方式的描述误挂到二狗的牵线方式，应避免此指代混淆。未交付。"},
+    {"candidate_indexes": [6, 7, 8], "finding": "三项均为typed recommendation；先思考再对照、每天复述录音/日记等额外做法不应算作原文规定。候选归属可以区分，但没有最终建议交付，不能验收该栏。"}
+  ],
+  "technical_observation": {
+    "main_calls": 2,
+    "verification_attempts": 9,
+    "wire_indexes": [2, 3, 4, 5, 6, 7, 8, 9, 10],
+    "wire_errors": "ProviderRequestFailed for all nine; no response or usage objects",
+    "seconds_range": [29.118453979492188, 29.538928031921387],
+    "thinking": "enabled",
+    "max_tokens": 4096,
+    "runtime_diagnostic_reported_by_parent": "BODY MODEL_PROVIDER_TIMEOUT with zero received bytes",
+    "semantic_decisions_available": 0,
+    "interpretation": "技术调用失败不等于九次语义判定失败；未产生可审查的单元决定，也不能据候选未交付称语义缺陷被识别。"
+  },
+  "source_group_repetition": {
+    "canonicalization": "json.dumps(VERIFICATION_DATA.evidence, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')",
+    "shared_hash": "4f3d2f7b91948968390c4aadca0d581a2e09e563df5aafe1bbbd1d5e126d2703",
+    "matching_requests": 9,
+    "total_verification_requests": 9,
+    "distinct_groups": 1,
+    "evidence_items_each": 10,
+    "quote_items_each": 26,
+    "serialized_bytes_each": 11429,
+    "serialized_group_bytes_across_requests": 102861,
+    "duplicate_group_bytes_after_first": 91432,
+    "duplicate_group_fraction": "8/9",
+    "group_percent_of_each_prompt_utf8_bytes": [48.79, 48.42, 49.99, 48.44, 49.77, 55.45, 49.36, 55.55, 55.47],
+    "limit": "这些是序列化字节及组内容相同比例，不是计费token、provider缓存命中或耗时因果。候选和审查单元仍各不相同，不能仅凭组相同跳过核验。"
+  },
+  "cost_boundary": {
+    "request_seconds": 116.03164500001003,
+    "observed_total_tokens": 15367,
+    "usage_records_available": 2,
+    "note": "usage只有两次主调用；九次失败核验无usage，不能将15367声称为已知完整实际成本。"
+  },
+  "no_new_model_network_code_or_expected_changes": true
+}

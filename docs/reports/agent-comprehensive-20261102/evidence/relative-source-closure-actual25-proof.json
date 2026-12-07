@@ -1,0 +1,24 @@
+{
+  "target_message_id": "b36307019c7d4624849a16fd8584e283",
+  "saved_content_hash_matches": true,
+  "input_sources": [
+    {
+      "kind": "conversation_turn",
+      "source_id": "527fafc2658f4b8d8f71e943857ddc69"
+    },
+    {
+      "kind": "attachment",
+      "source_id": "att_9336fe5fda934037b92138d03fe8c1e2"
+    }
+  ],
+  "before_history_count": 12,
+  "retained_message_ids": [
+    "527fafc2658f4b8d8f71e943857ddc69",
+    "b36307019c7d4624849a16fd8584e283"
+  ],
+  "retained_ordinals": [
+    11,
+    12
+  ],
+  "note": "Read-only actual persisted closure and deterministic selection; no model call, no history deletion, no semantic acceptance claim."
+}

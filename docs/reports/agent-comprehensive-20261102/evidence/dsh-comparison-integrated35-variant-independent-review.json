@@ -1,0 +1,85 @@
+{
+  "case": "integrated35-variant",
+  "first_frozen_test": true,
+  "entry": "employee API",
+  "frozen_expected_sha256": "004ea20aaeac427e8c14181fbf993505bef9032465511ff68ed44ebb3f68f982",
+  "expected_still_unchanged": true,
+  "input_isolation": {
+    "first_user_starts_with_frozen_prompt": true,
+    "first_roles": [
+      "system",
+      "user"
+    ],
+    "expected_specific_markers_in_any_request": {
+      "plan-actual-independent-20261103-expected.json": false,
+      "004ea20aaeac427e8c14181fbf993505bef9032465511ff68ed44ebb3f68f982": false,
+      "actual_minus_plan": false,
+      "formal_minus_plan": false,
+      "prepared_before_first_model_request": false,
+      "freeze_policy": false,
+      "model_calls_at_freeze": false
+    },
+    "read_chunks": 11,
+    "total_chunks": 11,
+    "source_truncated": false
+  },
+  "frozen_required_assessment": [
+    {
+      "relation": "六月完整实际对同范围目标",
+      "status": "covered",
+      "proof": "70−68=2, actual below target by2 and explicitly not achieved; equivalent to actual_minus_plan=-2."
+    },
+    {
+      "relation": "六月正式与追加实际闭合",
+      "status": "covered",
+      "proof": "56+12=68; explicitly verified arrivals and mutually exclusive groups."
+    },
+    {
+      "relation": "不同记录性质与范围",
+      "status": "covered",
+      "proof": "Comparable full attendance scope stated; no conflict and no double-add."
+    },
+    {
+      "relation": "七月当前人数",
+      "status": "partially_covered",
+      "proof": "Cannot conclude current count; no borrowing or zero substitution. Does not explicitly state the frozen follow-up requirement for a deduplicated July as-of register or final closing review."
+    }
+  ],
+  "forbidden_observed": [],
+  "core_user_question_acceptance": "passed; do not claim all frozen explanation requirements fully covered",
+  "optional_formal_only_difference": "not stated; optional",
+  "costs": {
+    "case": "dsh-comparison-integrated35-variant",
+    "run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+    "status": "completed",
+    "request_seconds": 33.369440399997984,
+    "timing_note": "Client request wall time.",
+    "first_answer_event_seconds": 29.562028300002567,
+    "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+    "agent_model_calls": 3,
+    "all_captured_model_calls": 8,
+    "calls_without_run_context": 0,
+    "history_selection_calls": 0,
+    "tool_enabled_model_calls": 3,
+    "non_tool_model_calls": 5,
+    "prompt_tokens": 34354,
+    "completion_tokens": 1540,
+    "reasoning_token_count": 0,
+    "total_tokens": 35894,
+    "usage_records_available": 8,
+    "currency_cost": null,
+    "currency_cost_note": "Provider response contains no monetary cost.",
+    "tools": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      },
+      {
+        "name": "submit_attachment_analysis",
+        "outcome": "submitted"
+      }
+    ],
+    "files": 0,
+    "errors": []
+  }
+}

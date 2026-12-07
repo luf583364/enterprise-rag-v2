@@ -1,0 +1,65 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+      "status": "completed",
+      "created_at": 1793609525.9285862,
+      "updated_at": 1793609539.1854,
+      "deadline": 1793609825.9285862,
+      "attempt": 1,
+      "model_calls": 3,
+      "sequence": 15,
+      "file_count": 1,
+      "error": null
+    },
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "62af85d5495648062604a0e6c27a5b13d9fcc279977cc19ccbf66890ddd095d9",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "request_id": "c5e9ef42-c675-4ee2-ae2e-210c6c8625b6",
+      "status": "completed",
+      "created_at": 1793609540.7699153,
+      "updated_at": 1793609549.791654,
+      "deadline": 1793609840.7699153,
+      "attempt": 1,
+      "model_calls": 1,
+      "sequence": 14,
+      "file_count": 0,
+      "error": null
+    },
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "d2739c163f2e756e02dfd48ef74098491f2faeb97fa416eb76034a8e20ddaddf",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "request_id": "576f40fb-3365-4cee-a427-e42b26f5c8f8",
+      "status": "completed",
+      "created_at": 1793609971.8845713,
+      "updated_at": 1793609984.6962717,
+      "deadline": 1793610271.8845713,
+      "attempt": 1,
+      "model_calls": 1,
+      "sequence": 15,
+      "file_count": 0,
+      "error": null
+    },
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "fbd5431fd0ce4362aa8d95367f50480235dc2927e0521796858cc3b5f39e6014",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "request_id": "3d27eadf-fa2d-4eca-a4e1-34c066b6bd62",
+      "status": "completed",
+      "created_at": 1793612165.8538227,
+      "updated_at": 1793612177.9323783,
+      "deadline": 1793612465.8538227,
+      "attempt": 1,
+      "model_calls": 1,
+      "sequence": 19,
+      "file_count": 0,
+      "error": null
+    }
+  ]
+}

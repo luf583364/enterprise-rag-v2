@@ -1,5 +1,9 @@
 # Delivery Stream v1
 
+## 2026-11-05：v2 呈现能力协商
+
+`ChatRequest.delivery_stream_version` 新接受 `delivery-stream.v2`。协商 v2 时，事件 `schema_version` 为 `delivery-stream.v2`，begin 新增 `capabilities`，逐项沿用最终 AnswerView 的能力合同；其它 payload 形状、序号、引用与最终哈希校验不变。新客户端读取两个版本，v2 必须携带能力数组且与最终视图一致，单流不得换版本。请求 v1 时 begin 不序列化该字段；未协商和关闭既有 SSE 开关的兼容行为不变。该变化不增加 Analysis 内容、不修改旧持久结果。前后端需配套加载，详情见[决策](../decisions/2026-11-05-demand-driven-attachment-delivery.md)。
+
 状态：2026-10-20 负责人已批准；实现与本地技术验证完成，共享开发 API 尚未重载，真实业务接入待验。
 批准范围见 [ADR](../decisions/2026-10-20-agent-structured-stream-proposal-v1.md)。
 

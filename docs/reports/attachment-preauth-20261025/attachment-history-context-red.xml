@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="65" time="154.149" timestamp="2026-10-25T23:36:56.299244+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_terminal_history" name="test_terminal_decision_retains_status_after_real_stream_and_reload[analysis-ATTACHMENT_ANALYSIS_FAILED-reject-failed]" time="3.066"><failure message="AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []&#10;  &#10;  Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/logs/attachment-history-temp/pytest-of-19161/pytest-1/test_terminal_decision_retains0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002E18A8C2450&gt;
+stage = 'analysis', reason = 'ATTACHMENT_ANALYSIS_FAILED'
+disposition = 'reject', expected_status = 'failed'
+
+    @pytest.mark.parametrize("stage,reason,disposition,expected_status", [
+        ("analysis", "ATTACHMENT_ANALYSIS_FAILED", "reject", "failed"),
+        ("execution", "ATTACHMENT_EXECUTION_FAILED", "reject", "failed"),
+        ("evidence", "ATTACHMENT_EVIDENCE_FAILED", "reject", "failed"),
+        ("delivery", "ATTACHMENT_DELIVERY_FAILED", "reject", "failed"),
+        ("authorization", "SOURCE_ACCESS_DENIED", "reject", "failed"),
+        ("routing", "CANCELLED_BY_USER", "reject", "complete"),
+        ("routing", "NEEDS_CLARIFICATION", "clarify", "complete"),
+    ])
+    def test_terminal_decision_retains_status_after_real_stream_and_reload(
+        tmp_path, monkeypatch, stage, reason, disposition, expected_status,
+    ):
+        _enable_memory_flags(monkeypatch)
+        sessions = _service(tmp_path)
+        sessions.create_session(session_type="dialogue", title="synthetic", session_id="session-1")
+        memory = ServerMemoryService(sessions, Settings(server_session_memory_mode="primary", _env_file=None))
+        request = ChatRequest(
+            session_id="session-1", message="分析合成工作计划附件", attachment_refs=["synthetic-xlsx"],
+            client_correlation_id="attachment-terminal", expected_session_revision=0,
+        )
+        prepared = memory.prepare(request)
+        explanation = "本次未生成可交付的分析结果。" if expected_status == "failed" else "请补充或开始下一次任务。"
+        sink = JsonlSink(tmp_path / "diagnostics")
+    
+        async def collect():
+            events = _route_plan_terminal_events(
+                request=request, request_id="attachment-request", started=time.monotonic(),
+                disposition=disposition, message=explanation, reason=reason,
+                sink=sink, badcase_store=None, release_id="synthetic-release", workspace_trace_id=None,
+                terminal_stage=stage, authorization_outcome="denied" if stage == "authorization" else "full",
+                execution_invoked=stage in {"execution", "evidence", "analysis", "delivery"},
+                retrieval_invoked=stage in {"evidence", "analysis", "delivery"},
+            )
+            return [event async for event in memory.wrap_stream(events, prepared, retrieval_progress_text="检索中")]
+    
+        events = asyncio.run(collect())
+        assert isinstance(events[-1], DoneEvent)  # A closed stream is not proof of a successful answer.
+        assert next(event for event in events if isinstance(event, RouteEvent)).reason == reason
+        reopened = _service(tmp_path)
+        user, assistant = reopened.list_messages("session-1")
+        assert user.delivery_status == "complete"
+        dto = _to_message_dto(assistant)
+        assert dto.content == explanation
+        assert dto.request_id == "attachment-request"
+        assert dto.delivery_status == expected_status
+        assert dto.error_code == (reason if expected_status == "failed" else None)
+        assert CONVERSATION_OUTCOME_KEY not in (dto.structured_result or {})
+        with reopened._store._sessions() as db:
+            row = db.scalar(select(MessageRow).where(MessageRow.message_id == assistant.message_id))
+            assert (row.delivery_status, row.error_code) == (dto.delivery_status, dto.error_code)
+        assert not reopened.turn_state("session-1").active
+        if expected_status == "failed":
+&gt;           assert reopened.context_history("session-1") == []
+E           AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []
+E             
+E             Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')
+E             Use -v to get more diff
+
+apps\api\app\tests\test_attachment_terminal_history.py:76: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_terminal_history" name="test_terminal_decision_retains_status_after_real_stream_and_reload[execution-ATTACHMENT_EXECUTION_FAILED-reject-failed]" time="3.012"><failure message="AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []&#10;  &#10;  Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/logs/attachment-history-temp/pytest-of-19161/pytest-1/test_terminal_decision_retains1')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002E1CBD002F0&gt;
+stage = 'execution', reason = 'ATTACHMENT_EXECUTION_FAILED'
+disposition = 'reject', expected_status = 'failed'
+
+    @pytest.mark.parametrize("stage,reason,disposition,expected_status", [
+        ("analysis", "ATTACHMENT_ANALYSIS_FAILED", "reject", "failed"),
+        ("execution", "ATTACHMENT_EXECUTION_FAILED", "reject", "failed"),
+        ("evidence", "ATTACHMENT_EVIDENCE_FAILED", "reject", "failed"),
+        ("delivery", "ATTACHMENT_DELIVERY_FAILED", "reject", "failed"),
+        ("authorization", "SOURCE_ACCESS_DENIED", "reject", "failed"),
+        ("routing", "CANCELLED_BY_USER", "reject", "complete"),
+        ("routing", "NEEDS_CLARIFICATION", "clarify", "complete"),
+    ])
+    def test_terminal_decision_retains_status_after_real_stream_and_reload(
+        tmp_path, monkeypatch, stage, reason, disposition, expected_status,
+    ):
+        _enable_memory_flags(monkeypatch)
+        sessions = _service(tmp_path)
+        sessions.create_session(session_type="dialogue", title="synthetic", session_id="session-1")
+        memory = ServerMemoryService(sessions, Settings(server_session_memory_mode="primary", _env_file=None))
+        request = ChatRequest(
+            session_id="session-1", message="分析合成工作计划附件", attachment_refs=["synthetic-xlsx"],
+            client_correlation_id="attachment-terminal", expected_session_revision=0,
+        )
+        prepared = memory.prepare(request)
+        explanation = "本次未生成可交付的分析结果。" if expected_status == "failed" else "请补充或开始下一次任务。"
+        sink = JsonlSink(tmp_path / "diagnostics")
+    
+        async def collect():
+            events = _route_plan_terminal_events(
+                request=request, request_id="attachment-request", started=time.monotonic(),
+                disposition=disposition, message=explanation, reason=reason,
+                sink=sink, badcase_store=None, release_id="synthetic-release", workspace_trace_id=None,
+                terminal_stage=stage, authorization_outcome="denied" if stage == "authorization" else "full",
+                execution_invoked=stage in {"execution", "evidence", "analysis", "delivery"},
+                retrieval_invoked=stage in {"evidence", "analysis", "delivery"},
+            )
+            return [event async for event in memory.wrap_stream(events, prepared, retrieval_progress_text="检索中")]
+    
+        events = asyncio.run(collect())
+        assert isinstance(events[-1], DoneEvent)  # A closed stream is not proof of a successful answer.
+        assert next(event for event in events if isinstance(event, RouteEvent)).reason == reason
+        reopened = _service(tmp_path)
+        user, assistant = reopened.list_messages("session-1")
+        assert user.delivery_status == "complete"
+        dto = _to_message_dto(assistant)
+        assert dto.content == explanation
+        assert dto.request_id == "attachment-request"
+        assert dto.delivery_status == expected_status
+        assert dto.error_code == (reason if expected_status == "failed" else None)
+        assert CONVERSATION_OUTCOME_KEY not in (dto.structured_result or {})
+        with reopened._store._sessions() as db:
+            row = db.scalar(select(MessageRow).where(MessageRow.message_id == assistant.message_id))
+            assert (row.delivery_status, row.error_code) == (dto.delivery_status, dto.error_code)
+        assert not reopened.turn_state("session-1").active
+        if expected_status == "failed":
+&gt;           assert reopened.context_history("session-1") == []
+E           AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []
+E             
+E             Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')
+E             Use -v to get more diff
+
+apps\api\app\tests\test_attachment_terminal_history.py:76: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_terminal_history" name="test_terminal_decision_retains_status_after_real_stream_and_reload[evidence-ATTACHMENT_EVIDENCE_FAILED-reject-failed]" time="3.006"><failure message="AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []&#10;  &#10;  Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/logs/attachment-history-temp/pytest-of-19161/pytest-1/test_terminal_decision_retains2')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002E1CBD00B00&gt;
+stage = 'evidence', reason = 'ATTACHMENT_EVIDENCE_FAILED'
+disposition = 'reject', expected_status = 'failed'
+
+    @pytest.mark.parametrize("stage,reason,disposition,expected_status", [
+        ("analysis", "ATTACHMENT_ANALYSIS_FAILED", "reject", "failed"),
+        ("execution", "ATTACHMENT_EXECUTION_FAILED", "reject", "failed"),
+        ("evidence", "ATTACHMENT_EVIDENCE_FAILED", "reject", "failed"),
+        ("delivery", "ATTACHMENT_DELIVERY_FAILED", "reject", "failed"),
+        ("authorization", "SOURCE_ACCESS_DENIED", "reject", "failed"),
+        ("routing", "CANCELLED_BY_USER", "reject", "complete"),
+        ("routing", "NEEDS_CLARIFICATION", "clarify", "complete"),
+    ])
+    def test_terminal_decision_retains_status_after_real_stream_and_reload(
+        tmp_path, monkeypatch, stage, reason, disposition, expected_status,
+    ):
+        _enable_memory_flags(monkeypatch)
+        sessions = _service(tmp_path)
+        sessions.create_session(session_type="dialogue", title="synthetic", session_id="session-1")
+        memory = ServerMemoryService(sessions, Settings(server_session_memory_mode="primary", _env_file=None))
+        request = ChatRequest(
+            session_id="session-1", message="分析合成工作计划附件", attachment_refs=["synthetic-xlsx"],
+            client_correlation_id="attachment-terminal", expected_session_revision=0,
+        )
+        prepared = memory.prepare(request)
+        explanation = "本次未生成可交付的分析结果。" if expected_status == "failed" else "请补充或开始下一次任务。"
+        sink = JsonlSink(tmp_path / "diagnostics")
+    
+        async def collect():
+            events = _route_plan_terminal_events(
+                request=request, request_id="attachment-request", started=time.monotonic(),
+                disposition=disposition, message=explanation, reason=reason,
+                sink=sink, badcase_store=None, release_id="synthetic-release", workspace_trace_id=None,
+                terminal_stage=stage, authorization_outcome="denied" if stage == "authorization" else "full",
+                execution_invoked=stage in {"execution", "evidence", "analysis", "delivery"},
+                retrieval_invoked=stage in {"evidence", "analysis", "delivery"},
+            )
+            return [event async for event in memory.wrap_stream(events, prepared, retrieval_progress_text="检索中")]
+    
+        events = asyncio.run(collect())
+        assert isinstance(events[-1], DoneEvent)  # A closed stream is not proof of a successful answer.
+        assert next(event for event in events if isinstance(event, RouteEvent)).reason == reason
+        reopened = _service(tmp_path)
+        user, assistant = reopened.list_messages("session-1")
+        assert user.delivery_status == "complete"
+        dto = _to_message_dto(assistant)
+        assert dto.content == explanation
+        assert dto.request_id == "attachment-request"
+        assert dto.delivery_status == expected_status
+        assert dto.error_code == (reason if expected_status == "failed" else None)
+        assert CONVERSATION_OUTCOME_KEY not in (dto.structured_result or {})
+        with reopened._store._sessions() as db:
+            row = db.scalar(select(MessageRow).where(MessageRow.message_id == assistant.message_id))
+            assert (row.delivery_status, row.error_code) == (dto.delivery_status, dto.error_code)
+        assert not reopened.turn_state("session-1").active
+        if expected_status == "failed":
+&gt;           assert reopened.context_history("session-1") == []
+E           AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []
+E             
+E             Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')
+E             Use -v to get more diff
+
+apps\api\app\tests\test_attachment_terminal_history.py:76: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_terminal_history" name="test_terminal_decision_retains_status_after_real_stream_and_reload[delivery-ATTACHMENT_DELIVERY_FAILED-reject-failed]" time="3.049"><failure message="AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []&#10;  &#10;  Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/logs/attachment-history-temp/pytest-of-19161/pytest-1/test_terminal_decision_retains3')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002E1CBE94950&gt;
+stage = 'delivery', reason = 'ATTACHMENT_DELIVERY_FAILED'
+disposition = 'reject', expected_status = 'failed'
+
+    @pytest.mark.parametrize("stage,reason,disposition,expected_status", [
+        ("analysis", "ATTACHMENT_ANALYSIS_FAILED", "reject", "failed"),
+        ("execution", "ATTACHMENT_EXECUTION_FAILED", "reject", "failed"),
+        ("evidence", "ATTACHMENT_EVIDENCE_FAILED", "reject", "failed"),
+        ("delivery", "ATTACHMENT_DELIVERY_FAILED", "reject", "failed"),
+        ("authorization", "SOURCE_ACCESS_DENIED", "reject", "failed"),
+        ("routing", "CANCELLED_BY_USER", "reject", "complete"),
+        ("routing", "NEEDS_CLARIFICATION", "clarify", "complete"),
+    ])
+    def test_terminal_decision_retains_status_after_real_stream_and_reload(
+        tmp_path, monkeypatch, stage, reason, disposition, expected_status,
+    ):
+        _enable_memory_flags(monkeypatch)
+        sessions = _service(tmp_path)
+        sessions.create_session(session_type="dialogue", title="synthetic", session_id="session-1")
+        memory = ServerMemoryService(sessions, Settings(server_session_memory_mode="primary", _env_file=None))
+        request = ChatRequest(
+            session_id="session-1", message="分析合成工作计划附件", attachment_refs=["synthetic-xlsx"],
+            client_correlation_id="attachment-terminal", expected_session_revision=0,
+        )
+        prepared = memory.prepare(request)
+        explanation = "本次未生成可交付的分析结果。" if expected_status == "failed" else "请补充或开始下一次任务。"
+        sink = JsonlSink(tmp_path / "diagnostics")
+    
+        async def collect():
+            events = _route_plan_terminal_events(
+                request=request, request_id="attachment-request", started=time.monotonic(),
+                disposition=disposition, message=explanation, reason=reason,
+                sink=sink, badcase_store=None, release_id="synthetic-release", workspace_trace_id=None,
+                terminal_stage=stage, authorization_outcome="denied" if stage == "authorization" else "full",
+                execution_invoked=stage in {"execution", "evidence", "analysis", "delivery"},
+                retrieval_invoked=stage in {"evidence", "analysis", "delivery"},
+            )
+            return [event async for event in memory.wrap_stream(events, prepared, retrieval_progress_text="检索中")]
+    
+        events = asyncio.run(collect())
+        assert isinstance(events[-1], DoneEvent)  # A closed stream is not proof of a successful answer.
+        assert next(event for event in events if isinstance(event, RouteEvent)).reason == reason
+        reopened = _service(tmp_path)
+        user, assistant = reopened.list_messages("session-1")
+        assert user.delivery_status == "complete"
+        dto = _to_message_dto(assistant)
+        assert dto.content == explanation
+        assert dto.request_id == "attachment-request"
+        assert dto.delivery_status == expected_status
+        assert dto.error_code == (reason if expected_status == "failed" else None)
+        assert CONVERSATION_OUTCOME_KEY not in (dto.structured_result or {})
+        with reopened._store._sessions() as db:
+            row = db.scalar(select(MessageRow).where(MessageRow.message_id == assistant.message_id))
+            assert (row.delivery_status, row.error_code) == (dto.delivery_status, dto.error_code)
+        assert not reopened.turn_state("session-1").active
+        if expected_status == "failed":
+&gt;           assert reopened.context_history("session-1") == []
+E           AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []
+E             
+E             Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')
+E             Use -v to get more diff
+
+apps\api\app\tests\test_attachment_terminal_history.py:76: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_terminal_history" name="test_terminal_decision_retains_status_after_real_stream_and_reload[authorization-SOURCE_ACCESS_DENIED-reject-failed]" time="3.110"><failure message="AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []&#10;  &#10;  Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/logs/attachment-history-temp/pytest-of-19161/pytest-1/test_terminal_decision_retains4')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002E1CA215190&gt;
+stage = 'authorization', reason = 'SOURCE_ACCESS_DENIED', disposition = 'reject'
+expected_status = 'failed'
+
+    @pytest.mark.parametrize("stage,reason,disposition,expected_status", [
+        ("analysis", "ATTACHMENT_ANALYSIS_FAILED", "reject", "failed"),
+        ("execution", "ATTACHMENT_EXECUTION_FAILED", "reject", "failed"),
+        ("evidence", "ATTACHMENT_EVIDENCE_FAILED", "reject", "failed"),
+        ("delivery", "ATTACHMENT_DELIVERY_FAILED", "reject", "failed"),
+        ("authorization", "SOURCE_ACCESS_DENIED", "reject", "failed"),
+        ("routing", "CANCELLED_BY_USER", "reject", "complete"),
+        ("routing", "NEEDS_CLARIFICATION", "clarify", "complete"),
+    ])
+    def test_terminal_decision_retains_status_after_real_stream_and_reload(
+        tmp_path, monkeypatch, stage, reason, disposition, expected_status,
+    ):
+        _enable_memory_flags(monkeypatch)
+        sessions = _service(tmp_path)
+        sessions.create_session(session_type="dialogue", title="synthetic", session_id="session-1")
+        memory = ServerMemoryService(sessions, Settings(server_session_memory_mode="primary", _env_file=None))
+        request = ChatRequest(
+            session_id="session-1", message="分析合成工作计划附件", attachment_refs=["synthetic-xlsx"],
+            client_correlation_id="attachment-terminal", expected_session_revision=0,
+        )
+        prepared = memory.prepare(request)
+        explanation = "本次未生成可交付的分析结果。" if expected_status == "failed" else "请补充或开始下一次任务。"
+        sink = JsonlSink(tmp_path / "diagnostics")
+    
+        async def collect():
+            events = _route_plan_terminal_events(
+                request=request, request_id="attachment-request", started=time.monotonic(),
+                disposition=disposition, message=explanation, reason=reason,
+                sink=sink, badcase_store=None, release_id="synthetic-release", workspace_trace_id=None,
+                terminal_stage=stage, authorization_outcome="denied" if stage == "authorization" else "full",
+                execution_invoked=stage in {"execution", "evidence", "analysis", "delivery"},
+                retrieval_invoked=stage in {"evidence", "analysis", "delivery"},
+            )
+            return [event async for event in memory.wrap_stream(events, prepared, retrieval_progress_text="检索中")]
+    
+        events = asyncio.run(collect())
+        assert isinstance(events[-1], DoneEvent)  # A closed stream is not proof of a successful answer.
+        assert next(event for event in events if isinstance(event, RouteEvent)).reason == reason
+        reopened = _service(tmp_path)
+        user, assistant = reopened.list_messages("session-1")
+        assert user.delivery_status == "complete"
+        dto = _to_message_dto(assistant)
+        assert dto.content == explanation
+        assert dto.request_id == "attachment-request"
+        assert dto.delivery_status == expected_status
+        assert dto.error_code == (reason if expected_status == "failed" else None)
+        assert CONVERSATION_OUTCOME_KEY not in (dto.structured_result or {})
+        with reopened._store._sessions() as db:
+            row = db.scalar(select(MessageRow).where(MessageRow.message_id == assistant.message_id))
+            assert (row.delivery_status, row.error_code) == (dto.delivery_status, dto.error_code)
+        assert not reopened.turn_state("session-1").active
+        if expected_status == "failed":
+&gt;           assert reopened.context_history("session-1") == []
+E           AssertionError: assert [ChatTurn(rol...'分析合成工作计划附件')] == []
+E             
+E             Left contains one more item: ChatTurn(role='user', content='分析合成工作计划附件')
+E             Use -v to get more diff
+
+apps\api\app\tests\test_attachment_terminal_history.py:76: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_terminal_history" name="test_terminal_decision_retains_status_after_real_stream_and_reload[routing-CANCELLED_BY_USER-reject-complete]" time="2.847" /><testcase classname="app.tests.test_attachment_terminal_history" name="test_terminal_decision_retains_status_after_real_stream_and_reload[routing-NEEDS_CLARIFICATION-clarify-complete]" time="2.817" /><testcase classname="app.tests.test_attachment_terminal_history" name="test_legacy_terminal_history_projection_is_read_only[failed]" time="2.801" /><testcase classname="app.tests.test_attachment_terminal_history" name="test_legacy_terminal_history_projection_is_read_only[refused]" time="2.845" /><testcase classname="app.tests.test_attachment_terminal_history" name="test_legacy_terminal_history_projection_is_read_only[ready]" time="3.147" /><testcase classname="app.tests.test_attachment_terminal_history" name="test_legacy_terminal_history_projection_is_read_only[partial]" time="2.959" /><testcase classname="app.tests.test_attachment_terminal_history" name="test_legacy_terminal_history_projection_is_read_only[clarification]" time="2.970" /><testcase classname="app.tests.test_server_memory_primary" name="test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn[disabled]" time="3.304" /><testcase classname="app.tests.test_server_memory_primary" name="test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn[shadow]" time="3.048" /><testcase classname="app.tests.test_server_memory_primary" name="test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn[primary]" time="3.038" /><testcase classname="app.tests.test_server_memory_primary" name="test_failed_retry_rejects_changed_request_binding_after_store_reopen[change0]" time="2.922" /><testcase classname="app.tests.test_server_memory_primary" name="test_failed_retry_rejects_changed_request_binding_after_store_reopen[change1]" time="3.008" /><testcase classname="app.tests.test_server_memory_primary" name="test_failed_retry_rejects_changed_request_binding_after_store_reopen[change2]" time="3.050" /><testcase classname="app.tests.test_server_memory_primary" name="test_failed_retry_rejects_changed_request_binding_after_store_reopen[change3]" time="2.916" /><testcase classname="app.tests.test_server_memory_primary" name="test_failed_retry_rejects_changed_request_binding_after_store_reopen[change4]" time="2.785" /><testcase classname="app.tests.test_server_memory_primary" name="test_failed_retry_rejects_changed_request_binding_after_store_reopen[change5]" time="3.607" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_persists_attachment_refs_on_user_turn_and_checks_retry_identity" time="3.207" /><testcase classname="app.tests.test_server_memory_primary" name="test_message_attachment_block_rejects_unbounded_or_local_metadata[payload0]" time="0.005" /><testcase classname="app.tests.test_server_memory_primary" name="test_message_attachment_block_rejects_unbounded_or_local_metadata[payload1]" time="0.005" /><testcase classname="app.tests.test_server_memory_primary" name="test_message_attachment_block_rejects_unbounded_or_local_metadata[payload2]" time="0.005" /><testcase classname="app.tests.test_server_memory_primary" name="test_message_attachment_block_rejects_unbounded_or_local_metadata[payload3]" time="0.005" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_preserves_owned_history_provenance_from_the_single_read" time="2.920" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_turn_is_single_writer_and_context_excludes_pending_user" time="3.031" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_single_writer_is_per_session_and_completion_does_not_release_others" time="3.052" /><testcase classname="app.tests.test_server_memory_primary" name="test_route_terminal_status_is_preserved_for_history[SOURCE_ACCESS_DENIED-refused]" time="3.038"><failure message="AssertionError: assert [ChatTurn(rol...ed question')] == []&#10;  &#10;  Left contains one more item: ChatTurn(role='user', content='blocked question')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/logs/attachment-history-temp/pytest-of-19161/pytest-1/test_route_terminal_status_is_0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002E1CE284890&gt;
+reason = 'SOURCE_ACCESS_DENIED', outcome = 'refused'
+
+    @pytest.mark.parametrize(
+        "reason, outcome", [("SOURCE_ACCESS_DENIED", "refused"), ("CANCELLED_BY_USER", "ready")]
+    )
+    def test_route_terminal_status_is_preserved_for_history(
+        tmp_path: Path,
+        monkeypatch,
+        reason: str,
+        outcome: str,
+    ) -&gt; None:
+        _enable_memory_flags(monkeypatch)
+        service = _service(tmp_path)
+        service.create_session(session_type="qa", title="QA", session_id="session-1")
+        memory = ServerMemoryService(
+            service,
+            Settings(server_session_memory_mode="primary", _env_file=None),
+        )
+        prepared = memory.prepare(
+            ChatRequest(
+                message="blocked question",
+                session_id="session-1",
+                client_correlation_id="rejected-turn",
+                expected_session_revision=0,
+            )
+        )
+    
+        async def events():
+            yield StartEvent(
+                request_id="request-rejected",
+                session_id="session-1",
+                timestamp="2026-09-21T00:00:00Z",
+            )
+            yield RouteEvent(
+                route="clarify",
+                reason=reason,
+                terminal_stage="authorization",
+                flags={
+                    "route_plan_disposition": "reject",
+                    "reason_codes": [reason],
+                },
+            )
+            yield AnswerDeltaEvent(content="This request cannot be completed.")
+            yield DoneEvent(request_id="request-rejected", latency_ms=1)
+    
+        async def collect():
+            return [
+                event
+                async for event in memory.wrap_stream(
+                    events(),
+                    prepared,
+                    retrieval_progress_text="progress",
+                )
+            ]
+    
+        asyncio.run(collect())
+    
+        messages = service.list_messages("session-1")
+        assert [message.role for message in messages] == ["user", "assistant"]
+        assert messages[-1].content == "This request cannot be completed."
+        assert messages[-1].structured_result[CONVERSATION_OUTCOME_KEY] == {
+            "schema_version": "stored-conversation-outcome.v1",
+            "status": outcome,
+            "reason_codes": [reason],
+        }
+        if outcome == "refused":
+&gt;           assert service.context_history("session-1") == []
+E           AssertionError: assert [ChatTurn(rol...ed question')] == []
+E             
+E             Left contains one more item: ChatTurn(role='user', content='blocked question')
+E             Use -v to get more diff
+
+apps\api\app\tests\test_server_memory_primary.py:389: AssertionError</failure></testcase><testcase classname="app.tests.test_server_memory_primary" name="test_route_terminal_status_is_preserved_for_history[CANCELLED_BY_USER-ready]" time="3.031" /><testcase classname="app.tests.test_server_memory_primary" name="test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicate_user" time="3.010" /><testcase classname="app.tests.test_server_memory_primary" name="test_expired_turn_reads_fail_without_writes_and_late_completion_is_rejected" time="2.922" /><testcase classname="app.tests.test_server_memory_primary" name="test_expired_turn_lease_is_failed_before_a_new_writer_is_admitted" time="2.967" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_chat_api_ignores_client_history_and_persists_one_complete_round" time="3.324" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_chat_api_rejects_second_writer_before_sse" time="3.065" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_stream_error_marks_user_failed_and_does_not_create_assistant" time="3.062" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_stream_persists_citations_and_table_for_history_reload" time="2.991" /><testcase classname="app.tests.test_server_memory_primary" name="test_primary_stream_persists_the_same_answer_view_for_history_reload" time="3.306" /><testcase classname="app.tests.test_owned_session_message_store" name="test_owned_store_isolates_actor_and_legacy_namespaces" time="2.987" /><testcase classname="app.tests.test_owned_session_message_store" name="test_owned_append_is_idempotent_and_does_not_advance_revision_twice" time="2.907" /><testcase classname="app.tests.test_owned_session_message_store" name="test_idempotency_payload_conflict_and_revision_conflict_do_not_write" time="2.965" /><testcase classname="app.tests.test_owned_session_message_store" name="test_structured_result_roundtrips_and_participates_in_idempotency" time="2.731" /><testcase classname="app.tests.test_owned_session_message_store" name="test_enabled_api_returns_404_for_every_cross_actor_operation" time="2.813" /><testcase classname="app.tests.test_owned_session_message_store" name="test_disabled_api_preserves_unowned_legacy_path_without_exposing_owned_sessions" time="2.904" /><testcase classname="app.tests.test_owned_session_message_store" name="test_enabled_api_requires_authenticated_principal" time="2.846" /><testcase classname="app.tests.test_owned_session_message_store" name="test_enabled_api_keeps_old_client_payload_writable_with_atomic_ordinals" time="3.018" /><testcase classname="app.tests.test_owned_session_message_store" name="test_owned_write_rejects_partial_concurrency_fields" time="3.102" /><testcase classname="app.tests.test_owned_session_message_store" name="test_compat_owned_append_concurrently_allocates_unique_ordinals" time="3.150" /><testcase classname="app.tests.test_owned_session_message_store" name="test_owned_session_migration_roundtrip_preserves_legacy_rows" time="10.244" /><testcase classname="app.tests.test_chat_memory_compatibility" name="test_shared_context_keeps_rag_memory_log_and_event_contract" time="0.142" /><testcase classname="app.tests.test_chat_memory_compatibility" name="test_shared_context_is_passed_to_business_before_workspace_execution" time="0.067" /><testcase classname="app.tests.test_chat_memory_compatibility" name="test_conversation_memory_actions_need_their_own_explicit_gate" time="0.010" /><testcase classname="app.tests.test_chat_memory_compatibility" name="test_disabled_memory_actions_keep_business_on_the_legacy_context_path" time="0.009" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_primary_runtime_runs_one_closed_attachment_chain_to_delivery[0]" time="0.095" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_primary_runtime_runs_one_closed_attachment_chain_to_delivery[1]" time="0.079" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_primary_runtime_runs_one_closed_attachment_chain_to_delivery[35]" time="0.072" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_primary_runtime_does_not_block_event_loop_during_sync_analysis" time="0.213" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_primary_runtime_refuses_route_lineage_mismatch_before_attachment_access[actor]" time="0.037" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_primary_runtime_refuses_route_lineage_mismatch_before_attachment_access[packet_revision]" time="0.035" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_primary_reason_projection_retains_nested_safe_analysis_diagnostics" time="0.005" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_validation_failure_reason_is_specific_and_payload_free[full]" time="0.034" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_validation_failure_reason_is_specific_and_payload_free[targeted]" time="0.005" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_attachment_exception_survives_terminal_log_and_diagnostic_read" time="0.081" /><testcase classname="app.tests.test_attachment_full_text_primary_runtime" name="test_safe_failure_projection_handles_unknown_timeout_and_cause_cycles" time="0.005" /></testsuite></testsuites>

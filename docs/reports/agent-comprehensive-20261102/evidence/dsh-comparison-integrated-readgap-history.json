@@ -1,0 +1,118 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "6aaf51c69c974382bb6e2f056902954c",
+      "session_id": "779b02df1d7849268f83d1f24882d23a",
+      "role": "user",
+      "content": "请比较文中2023年度与2024年度的目标及实际表现，判断这些数字是否矛盾。请核对时期、单位、统计范围和目标或实际性质，给出简短结论及依据；无法确认的地方明确说明，不推测。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "eff1e6be-1a6c-4986-84d5-e1bf2c832b7e",
+          "agent_run_id": "669e129f6d314b710a5d1985f14eaac829b857eddec65e2cd875916b803aa0d2",
+          "sequence": 14,
+          "plan_revision": 0,
+          "phase": "execution",
+          "status": "failed",
+          "nodes": [],
+          "started_at": "2026-11-02T09:37:12.074955Z",
+          "elapsed_ms": 20260,
+          "operations": [
+            {
+              "operation_id": "op-4ab3cb2486fb873b",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T09:37:19.548411Z",
+              "finished_at": "2026-11-02T09:37:21.626752Z",
+              "elapsed_ms": 2049,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-c6e7baf589ab4d4e",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 13 个片段，共 25 个；新增 13 个",
+              "source_ref": "att_378bd4c140644967a70793d137c2657c",
+              "source_name": "年度点检核对测试.docx",
+              "started_at": "2026-11-02T09:37:21.657929Z",
+              "finished_at": "2026-11-02T09:37:21.782098Z",
+              "elapsed_ms": 116,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-6995b382fc11ac5d",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T09:37:21.862458Z",
+              "finished_at": "2026-11-02T09:37:24.775912Z",
+              "elapsed_ms": 2883,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-c085beb66963c44d",
+              "ordinal": 4,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 1 个片段，共 25 个；新增 1 个；文末年度台账核对记录的具体数值与统计对象说明；缺少2024年实际完成值及统计范围，无法判断80次与100次是否矛盾；核对2023年实际与2024年目标/实际的时期、单位、统计范围与性质；读取到台账核对记录全文或确认其不含可比较数值",
+              "source_ref": "att_378bd4c140644967a70793d137c2657c",
+              "source_name": "年度点检核对测试.docx",
+              "started_at": "2026-11-02T09:37:24.821862Z",
+              "finished_at": "2026-11-02T09:37:24.962837Z",
+              "elapsed_ms": 134,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-e131106cb9410643",
+              "ordinal": 5,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T09:37:25.047923Z",
+              "finished_at": "2026-11-02T09:37:32.292698Z",
+              "elapsed_ms": 7209,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_378bd4c140644967a70793d137c2657c"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": "eff1e6be-1a6c-4986-84d5-e1bf2c832b7e",
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "MODEL_PROVIDER_REJECTED",
+      "created_at": "2026-11-02T09:37:15.713156+00:00"
+    }
+  ]
+}

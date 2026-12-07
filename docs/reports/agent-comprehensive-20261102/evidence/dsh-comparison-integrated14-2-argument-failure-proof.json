@@ -1,0 +1,38 @@
+{
+  "json_valid": false,
+  "error": "Expecting property name enclosed in double quotes",
+  "line": 1,
+  "column": 474,
+  "offset": 473,
+  "exact_neighborhood": "dy\": \"文件以四个问句/标题分块排列，每块对应一段视频的口语化叙述：先设问，再用例子和类比展开，最后给出观点；“嘴笨、反应慢怎么办？”一段末尾集中给出两条具体做法，其余段落以观点陈述为主。\"}, {\"source_refs\": [\"att_f23bd22e59084b2c865d04127aeae75f\"], \"document\": {\"slot\": \"finding\", \"title\": \"",
+  "tool": "submit_attachment_analysis",
+  "provider_finish_reason": "tool_calls",
+  "failure_origin": "local ToolFunctionV1 argument JSON validation; HTTP rejection not demonstrated",
+  "model_measurement": {
+    "seconds": 29.25628219999635,
+    "usage": {
+      "prompt_tokens_estimate": 11077,
+      "streaming": false,
+      "model": "deepseek-flash",
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 11046,
+      "completion_tokens": 4387,
+      "reasoning_tokens": 2079,
+      "tool_response_validation": {
+        "type": "ValidationError",
+        "locations": [
+          [
+            "choices",
+            0,
+            "message",
+            "tool_calls",
+            0,
+            "function"
+          ]
+        ],
+        "line": 478
+      }
+    },
+    "status": "failed"
+  }
+}

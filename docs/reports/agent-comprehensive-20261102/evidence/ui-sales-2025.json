@@ -1,0 +1,26 @@
+{
+  "entry": "employee browser chat",
+  "status": 200,
+  "runId": "66eb3750cad52ab0d1760543ab0b4eea5da1d5a52397237fa9a31873661b50bf",
+  "input": {
+    "message": "查询2025年每个月的销售订单数，完整展示并生成Excel。",
+    "session_id": "session-019146a1-e3d6-4bbb-bf01-5f441f81d435",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": "report-delivery-progress.v1",
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": "verified-section-stream.v1",
+    "client_correlation_id": "turn-78915377-f015-4571-9e61-ff36d11e2430",
+    "expected_session_revision": 0,
+    "attachment_refs": [],
+    "attachment_analysis_refresh": false,
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "wire": "id: 1\nevent: start\ndata: {\"type\": \"start\", \"request_id\": \"c0198550-1aaa-4f04-91ad-19bd12fa748d\", \"session_id\": \"session-019146a1-e3d6-4bbb-bf01-5f441f81d435\", \"timestamp\": \"2026-11-02T07:35:18.234356+00:00\"}\n\nid: 2\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"c0198550-1aaa-4f04-91ad-19bd12fa748d\", \"agent_run_id\": \"66eb3750cad52ab0d1760543ab0b4eea5da1d5a52397237fa9a31873661b50bf\", \"sequence\": 2, \"plan_revision\": 0, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": []}}\n\nid: 3\nevent: table\ndata: {\"type\": \"table\", \"columns\": [\"sales_month\", \"sales_order_count\"], \"rows\": [[\"2025-01\", 2049], [\"2025-02\", 1498], [\"2025-03\", 1661], [\"2025-04\", 1675], [\"2025-05\", 2069], [\"2025-06\", 2107], [\"2025-07\", 2687], [\"2025-08\", 2252], [\"2025-09\", 2331], [\"2025-10\", 1796], [\"2025-11\", 2052], [\"2025-12\", 2201]], \"table_name\": null, \"presentation\": null, \"source\": {\"version\": \"table-source.v1\", \"source_kind\": \"analytics\", \"source_profile\": \"validation_snapshot\", \"source_id\": \"sales_lf_2024_2025\", \"source_name\": null}}\n\nid: 4\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"c0198550-1aaa-4f04-91ad-19bd12fa748d\", \"agent_run_id\": \"66eb3750cad52ab0d1760543ab0b4eea5da1d5a52397237fa9a31873661b50bf\", \"sequence\": 4, \"plan_revision\": 0, \"phase\": \"delivery\", \"status\": \"completed\", \"nodes\": []}}\n\nid: 5\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"2025-01-01 至 2026-01-01（结束日不含）的月度结果。\\n\"}\n\nid: 6\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nid: 7\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"[下载 Excel](/api/chat/agent-runs/66eb3750cad52ab0d1760543ab0b4eea\"}\n\nid: 8\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"5da1d5a52397237fa9a31873661b50bf/files/query-57fba99c6f8f8106938\"}\n\nid: 9\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"6357f)\"}\n\nid: 10\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"c0198550-1aaa-4f04-91ad-19bd12fa748d\", \"latency_ms\": 24796}\n\n",
+  "errors": []
+}

@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-11-03T01:49:09.340176+00:00",
+  "grants": [
+    {
+      "grant_id": "d50a24e50430440eaf7c6f10c74e568e",
+      "stored_status": "ACTIVE",
+      "purpose": "answer",
+      "expires_at": "2026-11-03T01:46:59.299806Z",
+      "expired_now": true
+    },
+    {
+      "grant_id": "2d2f9661cd67409aa6ce949de802c61f",
+      "stored_status": "ACTIVE",
+      "purpose": "attachment_analysis",
+      "expires_at": "2026-11-03T01:46:59.299806Z",
+      "expired_now": true
+    }
+  ],
+  "new_window_authorized": false,
+  "model_requests": 0,
+  "permission_mutations": 0
+}

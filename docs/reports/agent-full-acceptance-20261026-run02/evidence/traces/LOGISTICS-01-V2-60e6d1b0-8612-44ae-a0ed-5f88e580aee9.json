@@ -1,0 +1,782 @@
+{
+  "case_id": "LOGISTICS-01-V2",
+  "request_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+  "reads": {
+    "queries": {
+      "status": 200,
+      "body": {
+        "query": {
+          "request_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+          "actor_username": "acceptance26_employee",
+          "actor_display_name": "验收专用-employee",
+          "actor_department": null,
+          "session_id": "session-6645bec6-08d6-4a12-93ab-1beda18f79fa",
+          "record_source": "runtime",
+          "workspace_trace_id": null,
+          "ts": "2026-10-26T15:33:28.125598+00:00",
+          "route": "db",
+          "query_type": "governed_lf_analytics",
+          "kb_id": null,
+          "db_query_id": null,
+          "release_id": "rel-20260721-073257",
+          "latency_ms": 25750,
+          "table_fact_hits": 0,
+          "vector_hits": 0,
+          "rerank_hits": 0,
+          "semantic_query_type": "",
+          "working_memory_total_turns": 0,
+          "working_memory_selected_turns": 0,
+          "working_memory_selection_mode": "",
+          "working_memory_tokens": 0,
+          "context_selected_assembly": "",
+          "context_query_allocated_tokens": 0,
+          "context_query_used_tokens": 0,
+          "context_memory_allocated_tokens": 0,
+          "context_memory_used_tokens": 0,
+          "context_memory_dropped_blocks": 0,
+          "context_memory_drop_reason_codes": [],
+          "context_evidence_allocated_tokens": 0,
+          "context_evidence_used_tokens": 0,
+          "context_evidence_dropped_blocks": 0,
+          "context_evidence_drop_reason_codes": [],
+          "context_output_allocated_tokens": 0,
+          "context_output_used_tokens": 0,
+          "candidate_k": 0,
+          "retrieved_count": 0,
+          "rerank_top_n": 0,
+          "rerank_input_count": 0,
+          "rerank_output_count": 0,
+          "context_default_top_n": 0,
+          "context_selected_count": 0,
+          "context_dropped_count": 0,
+          "context_tokens": 0,
+          "context_selection_mode": "",
+          "max_output_tokens": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "reasoning_tokens": 0,
+          "finish_reason": "",
+          "answer_strategy": "",
+          "map_groups": 0,
+          "map_partials": 0,
+          "refused": false,
+          "reason_codes": [
+            "DELIVERY_PLAN_DEGRADED",
+            "DELIVERY_ANALYSIS_OUTPUT_LIMITED"
+          ],
+          "disposition": "proceed",
+          "terminal_stage": "delivery",
+          "authorization_outcome": "unavailable",
+          "execution_invoked": false,
+          "retrieval_invoked": false,
+          "standalone_query": "查询2025年每个月的实际出库运单数量。",
+          "answer_preview": "metric.shipment_count: 65522 count\nPOLICY_FILTER_COUNTS_UNAVAILABLE",
+          "schema_version": 6
+        },
+        "audit": [],
+        "conversation": {
+          "question": "查询2025年每个月的实际出库运单数量。",
+          "answer": "metric.shipment_count: 65522 count\nPOLICY_FILTER_COUNTS_UNAVAILABLE"
+        }
+      }
+    },
+    "spans": {
+      "status": 200,
+      "body": [
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "c56fe39941ed4c01",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.runtime_bound",
+          "start_ts": "2026-10-26T15:33:15.639303+00:00",
+          "end_ts": "2026-10-26T15:33:15.639303+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "runtime_versions": "{\"release_id\":\"rel-20260721-073257\",\"configuration_version\":\"configuration.sha256:a3920b69d52e776c4d7c31a5e9117d493a5c7dbc1bb3b07915605690fb2d9f35\",\"capability_registry_version\":\"capability-registry.sha256:3c521478ea075269a2213a1b5d89607e9333d1ae2253e03a4b61ea6ca3d9f8ac\",\"data_profile_version\":\"data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc\",\"source_binding_version\":\"source-binding.sha256:9e74e1588d48bb8f6aee2aec0f92c05d4a62595c8e24ed4ba14f71da86128dd8\",\"policy_snapshot_version\":null,\"index_versions\":[]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "5b3efed5153d4393",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "request.received",
+          "start_ts": "2026-10-26T15:33:15.708450+00:00",
+          "end_ts": "2026-10-26T15:33:15.708450+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "request",
+            "version": 1,
+            "reason": "STARTED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "f58a159150c74a74",
+          "parent_span_id": "5b3efed5153d4393",
+          "linked_parent_span_ids": [],
+          "name": "identity.resolved",
+          "start_ts": "2026-10-26T15:33:15.717450+00:00",
+          "end_ts": "2026-10-26T15:33:15.717450+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "identity",
+            "version": 1,
+            "count": 1,
+            "reason": "IDENTITY_RESOLVED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "29c2f31bcaa84ccc",
+          "parent_span_id": "f58a159150c74a74",
+          "linked_parent_span_ids": [],
+          "name": "session.validated",
+          "start_ts": "2026-10-26T15:33:15.730450+00:00",
+          "end_ts": "2026-10-26T15:33:15.730450+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "session",
+            "version": 1,
+            "count": 0,
+            "reason": "SESSION_VALIDATED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "8289495bfc864248",
+          "parent_span_id": "29c2f31bcaa84ccc",
+          "linked_parent_span_ids": [],
+          "name": "runtime.snapshot.bound",
+          "start_ts": "2026-10-26T15:33:15.737590+00:00",
+          "end_ts": "2026-10-26T15:33:15.737590+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "runtime_snapshot",
+            "version": 1,
+            "hash": "sha256:98691d6fa58dcff29dd9c663e81efeb7668143b565237f7889bc8745b996c9b9",
+            "ref": "runtime:98691d6fa58dcff29dd9c663e81efeb7",
+            "count": 6,
+            "reason": "RELEASE_BOUND"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "f3ab3b851ac94611",
+          "parent_span_id": "8289495bfc864248",
+          "linked_parent_span_ids": [],
+          "name": "query.envelope.created",
+          "start_ts": "2026-10-26T15:33:15.744752+00:00",
+          "end_ts": "2026-10-26T15:33:15.744752+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "query_envelope",
+            "version": 1,
+            "hash": "sha256:43eae7490002fb41633e907932f9df775764fd5f45e9e7519b485a4a6d1c8b35",
+            "ref": "envelope:43eae7490002fb41633e907932f9df77",
+            "count": 0,
+            "reason": "QUERY_ENVELOPE_CREATED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "2569cdeed2d242f3",
+          "parent_span_id": "f3ab3b851ac94611",
+          "linked_parent_span_ids": [],
+          "name": "context.packet.created",
+          "start_ts": "2026-10-26T15:33:15.876011+00:00",
+          "end_ts": "2026-10-26T15:33:15.876011+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "context_packet",
+            "version": 1,
+            "ref": "context:e463d65c-a957-4c1d-a1b6-52458d00d9eb",
+            "count": 0,
+            "reason": "CONTEXT_BUILT"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "5d1a46806f314304",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.query_routing",
+          "start_ts": "2026-10-26T15:33:15.884011+00:00",
+          "end_ts": "2026-10-26T15:33:27.803657+00:00",
+          "duration_ms": 11921,
+          "status": "ok",
+          "attributes": {},
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "c0e762d630fc4278",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "model.completion",
+          "start_ts": "2026-10-26T15:33:15.900381+00:00",
+          "end_ts": "2026-10-26T15:33:27.710004+00:00",
+          "duration_ms": 11813,
+          "status": "ok",
+          "attributes": {
+            "purpose": "query_understanding",
+            "operation": "generate"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "2b84a0212cf041d5",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "routing.semantic_candidate_validation",
+          "start_ts": "2026-10-26T15:33:27.724546+00:00",
+          "end_ts": "2026-10-26T15:33:27.733269+00:00",
+          "duration_ms": 15,
+          "status": "ok",
+          "attributes": {
+            "response_chars": 629,
+            "attempt": 1
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "88d1fdcf82134b5b",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "routing.candidate_validation",
+          "start_ts": "2026-10-26T15:33:27.740269+00:00",
+          "end_ts": "2026-10-26T15:33:27.746269+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "response_chars": 1140
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "fb26557968ab4dd3",
+          "parent_span_id": "2569cdeed2d242f3",
+          "linked_parent_span_ids": [],
+          "name": "understanding.candidate.created",
+          "start_ts": "2026-10-26T15:33:27.753269+00:00",
+          "end_ts": "2026-10-26T15:33:27.753269+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "understanding_candidate",
+            "version": 1,
+            "hash": "sha256:3dc557bb85ed7cfd7d27049ecc11e29eb94e5bc1d19b5a9a4d6033681edecccc",
+            "count": 1,
+            "reason": "UNDERSTANDING_RESOLVED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "6a62bb4356b945bb",
+          "parent_span_id": "fb26557968ab4dd3",
+          "linked_parent_span_ids": [],
+          "name": "slots.resolved",
+          "start_ts": "2026-10-26T15:33:27.760274+00:00",
+          "end_ts": "2026-10-26T15:33:27.760274+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "resolved_slots",
+            "version": 1,
+            "hash": "sha256:f4d2b4f62cfe3cc96416891d1247cea815210750e843c9e61a584a2d7411ccb0",
+            "count": 1,
+            "reason": "SLOTS_RESOLVED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "ab003e6e93794dfc",
+          "parent_span_id": "6a62bb4356b945bb",
+          "linked_parent_span_ids": [],
+          "name": "scope.authorized",
+          "start_ts": "2026-10-26T15:33:27.787205+00:00",
+          "end_ts": "2026-10-26T15:33:27.787205+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "authorized_scope",
+            "version": 1,
+            "hash": "sha256:b8eb6aaa6f96c9601d1e1902f120e136bfb9c9a7376d48fc3268beb4f2280d87",
+            "ref": "scope:b8eb6aaa6f96c9601d1e1902",
+            "count": 1,
+            "reason": "SCOPE_AUTHORIZED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "80f5d31606c94a87",
+          "parent_span_id": "ab003e6e93794dfc",
+          "linked_parent_span_ids": [],
+          "name": "route.plan.created",
+          "start_ts": "2026-10-26T15:33:27.796211+00:00",
+          "end_ts": "2026-10-26T15:33:27.796211+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "route_plan",
+            "version": 1,
+            "hash": "sha256:64b62bd7b3820435353f4bf1833f8aef559882391e315cb63dd2dc8fd9c7294b",
+            "ref": "route-plan:d721aa002ffafed1bbafd4cd",
+            "count": 1,
+            "reason": "ROUTE_PLANNED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "df8df5acc6a04a0a",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.execution",
+          "start_ts": "2026-10-26T15:33:28.203641+00:00",
+          "end_ts": "2026-10-26T15:33:28.218689+00:00",
+          "duration_ms": 16,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "executing"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "1a278cbacc064507",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.execution",
+          "start_ts": "2026-10-26T15:33:28.226142+00:00",
+          "end_ts": "2026-10-26T15:33:33.516298+00:00",
+          "duration_ms": 5295,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "execution_ready",
+            "operation_stage": "{\"layer\":\"execution\",\"status\":\"succeeded\",\"authority\":\"primary\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[{\"artifact_type\":\"execution_plan\",\"artifact_id\":\"execution:governed-analytics:db12f1aa24171409f662ab69\",\"artifact_hash\":\"d3b9865f25fbb9c8c03fbbc711e9eb80349e646a7eeaf6902d4348a67b3463ec\",\"revision\":1},{\"artifact_type\":\"execution_batch\",\"artifact_id\":\"batch-v2-63948de3c32c49f87dc55b54\",\"artifact_hash\":\"596eb98714a18ea6d94c764da275d14bd7e2ebf917fa7ecc530d8ddc8bd95173\",\"revision\":1}],\"metrics\":[],\"reason_codes\":[\"EXECUTION_RESULT_SUCCEEDED\",\"GOVERNED_ANALYTICS_ROUTE_READY\",\"GOVERNED_ANALYTICS_EXECUTION_BOUND\",\"GOVERNED_ANALYTICS_EXECUTION_READY\"]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "f8f22e9193ff4061",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "execution.tool",
+          "start_ts": "2026-10-26T15:33:28.266299+00:00",
+          "end_ts": "2026-10-26T15:33:33.497792+00:00",
+          "duration_ms": 5219,
+          "status": "ok",
+          "attributes": {
+            "node_id": "node:governed-analytics:db12f1aa24171409f662ab69",
+            "tool_name": "descriptive_analytics",
+            "outcome": "ok",
+            "tool_call_id": "tool-call:957067c64355893924c10ff0647a7ad48f508fa67adeed93f1b72c5a8879ed51",
+            "result_hash": "14944a898f81b7474a8e80e88886677d0039956eef5fcdad71badfb5dc9a9851"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "b2cf390b621a4b05",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.evidence",
+          "start_ts": "2026-10-26T15:33:33.524298+00:00",
+          "end_ts": "2026-10-26T15:33:33.531298+00:00",
+          "duration_ms": 16,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "evidence_processing"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "97073fd91c4b40f0",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.evidence",
+          "start_ts": "2026-10-26T15:33:33.539297+00:00",
+          "end_ts": "2026-10-26T15:33:33.860511+00:00",
+          "duration_ms": 328,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "evidence_ready",
+            "operation_stage": "{\"layer\":\"evidence\",\"status\":\"succeeded\",\"authority\":\"primary\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[{\"artifact_type\":\"execution_batch\",\"artifact_id\":\"batch-v2-63948de3c32c49f87dc55b54\",\"artifact_hash\":\"596eb98714a18ea6d94c764da275d14bd7e2ebf917fa7ecc530d8ddc8bd95173\",\"revision\":1},{\"artifact_type\":\"evidence_bundle\",\"artifact_id\":\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:bundle\",\"artifact_hash\":\"284e4a54007d368b72402ea73659e233d1bc462a5731029989329366a01125e5\",\"revision\":1}],\"metrics\":[],\"reason_codes\":[\"EVIDENCE_RESULT_SUCCEEDED\",\"GOVERNED_ANALYTICS_ROUTE_READY\",\"GOVERNED_ANALYTICS_EXECUTION_BOUND\",\"GOVERNED_ANALYTICS_EXECUTION_READY\",\"GOVERNED_ANALYTICS_EVIDENCE_PROCESSING\",\"GOVERNED_ANALYTICS_EVIDENCE_READY\"]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "9690f8618a674a82",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.analysis",
+          "start_ts": "2026-10-26T15:33:33.881165+00:00",
+          "end_ts": "2026-10-26T15:33:33.893040+00:00",
+          "duration_ms": 14,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "analyzing"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "ee18e16b69424946",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.analysis",
+          "start_ts": "2026-10-26T15:33:33.901899+00:00",
+          "end_ts": "2026-10-26T15:33:35.162949+00:00",
+          "duration_ms": 1266,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "analysis_ready_limited",
+            "operation_stage": "{\"layer\":\"analysis\",\"status\":\"limited\",\"authority\":\"primary\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[{\"artifact_type\":\"evidence_bundle\",\"artifact_id\":\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:bundle\",\"artifact_hash\":\"284e4a54007d368b72402ea73659e233d1bc462a5731029989329366a01125e5\",\"revision\":1},{\"artifact_type\":\"analysis_output\",\"artifact_id\":\"analysis-output-1ebbc5a3af212cd28ab488d8\",\"artifact_hash\":\"79313d6d0761fad378ae48d3bce28aeb12f350f41419cae38096a0b2d5c2717c\",\"revision\":1}],\"metrics\":[],\"reason_codes\":[\"ANALYSIS_RESULT_LIMITED\",\"GOVERNED_ANALYTICS_ROUTE_READY\",\"GOVERNED_ANALYTICS_EXECUTION_BOUND\",\"GOVERNED_ANALYTICS_EXECUTION_READY\",\"GOVERNED_ANALYTICS_EVIDENCE_PROCESSING\",\"GOVERNED_ANALYTICS_EVIDENCE_READY\",\"GOVERNED_ANALYTICS_ANALYSIS_RUNNING\",\"GOVERNED_ANALYTICS_ANALYSIS_READY_LIMITED\"]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "3cecc02f5fed49e7",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.delivery",
+          "start_ts": "2026-10-26T15:33:35.179676+00:00",
+          "end_ts": "2026-10-26T15:33:35.191676+00:00",
+          "duration_ms": 15,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "delivery_planning"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "0ba1db5452b743f2",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.delivery",
+          "start_ts": "2026-10-26T15:33:35.201996+00:00",
+          "end_ts": "2026-10-26T15:33:37.456347+00:00",
+          "duration_ms": 2250,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "delivery_ready_degraded",
+            "operation_stage": "{\"layer\":\"delivery\",\"status\":\"limited\",\"authority\":\"primary\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[{\"artifact_type\":\"analysis_output\",\"artifact_id\":\"analysis-output-1ebbc5a3af212cd28ab488d8\",\"artifact_hash\":\"79313d6d0761fad378ae48d3bce28aeb12f350f41419cae38096a0b2d5c2717c\",\"revision\":1},{\"artifact_type\":\"delivery_plan\",\"artifact_id\":\"delivery-plan-0bc6e0448b09a44f7dde34c8\",\"artifact_hash\":\"75b0541cddfb17832e49d0bd4d51da41c9844fde220337b24993e8f6e9531e1b\",\"revision\":1},{\"artifact_type\":\"answer_view\",\"artifact_id\":\"answer-view-26f40491b49368b70ea711fa\",\"artifact_hash\":\"380a39f43c432dd6ee1846d93cdd718c8a333ee37db8989a8d2a03e49bb9b01e\",\"revision\":1}],\"metrics\":[],\"reason_codes\":[\"DELIVERY_RESULT_LIMITED\",\"GOVERNED_ANALYTICS_ROUTE_READY\",\"GOVERNED_ANALYTICS_EXECUTION_BOUND\",\"GOVERNED_ANALYTICS_EXECUTION_READY\",\"GOVERNED_ANALYTICS_EVIDENCE_PROCESSING\",\"GOVERNED_ANALYTICS_EVIDENCE_READY\",\"GOVERNED_ANALYTICS_ANALYSIS_RUNNING\",\"GOVERNED_ANALYTICS_ANALYSIS_READY_LIMITED\",\"GOVERNED_ANALYTICS_DELIVERY_PLANNING\",\"GOVERNED_ANALYTICS_DELIVERY_READY_DEGRADED\"]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+          "span_id": "8fce4a8cd746409c",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.delivery_transport",
+          "start_ts": "2026-10-26T15:33:41.404842+00:00",
+          "end_ts": "2026-10-26T15:33:41.404842+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "operation_stage": "{\"layer\":\"delivery\",\"status\":\"succeeded\",\"authority\":\"legacy\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[{\"artifact_type\":\"answer_view\",\"artifact_id\":\"answer-view-26f40491b49368b70ea711fa\",\"artifact_hash\":\"380a39f43c432dd6ee1846d93cdd718c8a333ee37db8989a8d2a03e49bb9b01e\",\"revision\":null}],\"metrics\":[],\"reason_codes\":[\"SERVER_OUTPUT_COMPLETED\"]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        }
+      ]
+    },
+    "evidence": {
+      "status": 404,
+      "body": {
+        "detail": "unknown request_id: 60e6d1b0-8612-44ae-a0ed-5f88e580aee9"
+      }
+    },
+    "operation": {
+      "status": 200,
+      "body": {
+        "schema_version": "operation-snapshot.v1",
+        "request_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+        "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+        "generated_at": "2026-10-26T15:59:59.135950Z",
+        "overall_status": "partial",
+        "runtime": {
+          "release_id": "rel-20260721-073257",
+          "configuration_version": "configuration.sha256:a3920b69d52e776c4d7c31a5e9117d493a5c7dbc1bb3b07915605690fb2d9f35",
+          "capability_registry_version": "capability-registry.sha256:3c521478ea075269a2213a1b5d89607e9333d1ae2253e03a4b61ea6ca3d9f8ac",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "source_binding_version": "source-binding.sha256:9e74e1588d48bb8f6aee2aec0f92c05d4a62595c8e24ed4ba14f71da86128dd8",
+          "policy_snapshot_version": null,
+          "index_versions": []
+        },
+        "stages": [
+          {
+            "layer": "query_routing",
+            "status": "succeeded",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": 11921,
+            "artifact_refs": [
+              {
+                "artifact_type": "query_envelope",
+                "artifact_id": "envelope:43eae7490002fb41633e907932f9df77",
+                "artifact_hash": "43eae7490002fb41633e907932f9df775764fd5f45e9e7519b485a4a6d1c8b35",
+                "revision": null
+              },
+              {
+                "artifact_type": "route_plan",
+                "artifact_id": "route-plan:d721aa002ffafed1bbafd4cd",
+                "artifact_hash": "64b62bd7b3820435353f4bf1833f8aef559882391e315cb63dd2dc8fd9c7294b",
+                "revision": null
+              }
+            ],
+            "metrics": [
+              {
+                "name": "routing.goal_count",
+                "value": 1,
+                "unit": "count"
+              }
+            ],
+            "reason_codes": [
+              "ROUTING_RUNTIME_SPAN_RECORDED",
+              "ROUTING_OPERATION_RECORDED"
+            ]
+          },
+          {
+            "layer": "execution",
+            "status": "succeeded",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": 5311,
+            "artifact_refs": [
+              {
+                "artifact_type": "execution_plan",
+                "artifact_id": "execution:governed-analytics:db12f1aa24171409f662ab69",
+                "artifact_hash": "d3b9865f25fbb9c8c03fbbc711e9eb80349e646a7eeaf6902d4348a67b3463ec",
+                "revision": 1
+              },
+              {
+                "artifact_type": "execution_batch",
+                "artifact_id": "batch-v2-63948de3c32c49f87dc55b54",
+                "artifact_hash": "596eb98714a18ea6d94c764da275d14bd7e2ebf917fa7ecc530d8ddc8bd95173",
+                "revision": 1
+              }
+            ],
+            "metrics": [],
+            "reason_codes": [
+              "EXECUTION_RESULT_SUCCEEDED",
+              "GOVERNED_ANALYTICS_ROUTE_READY",
+              "GOVERNED_ANALYTICS_EXECUTION_BOUND",
+              "GOVERNED_ANALYTICS_EXECUTION_READY"
+            ]
+          },
+          {
+            "layer": "evidence",
+            "status": "succeeded",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": 343,
+            "artifact_refs": [
+              {
+                "artifact_type": "execution_batch",
+                "artifact_id": "batch-v2-63948de3c32c49f87dc55b54",
+                "artifact_hash": "596eb98714a18ea6d94c764da275d14bd7e2ebf917fa7ecc530d8ddc8bd95173",
+                "revision": 1
+              },
+              {
+                "artifact_type": "evidence_bundle",
+                "artifact_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:bundle",
+                "artifact_hash": "284e4a54007d368b72402ea73659e233d1bc462a5731029989329366a01125e5",
+                "revision": 1
+              }
+            ],
+            "metrics": [],
+            "reason_codes": [
+              "EVIDENCE_RESULT_SUCCEEDED",
+              "GOVERNED_ANALYTICS_ROUTE_READY",
+              "GOVERNED_ANALYTICS_EXECUTION_BOUND",
+              "GOVERNED_ANALYTICS_EXECUTION_READY",
+              "GOVERNED_ANALYTICS_EVIDENCE_PROCESSING",
+              "GOVERNED_ANALYTICS_EVIDENCE_READY"
+            ]
+          },
+          {
+            "layer": "analysis",
+            "status": "limited",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": 1280,
+            "artifact_refs": [
+              {
+                "artifact_type": "evidence_bundle",
+                "artifact_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:bundle",
+                "artifact_hash": "284e4a54007d368b72402ea73659e233d1bc462a5731029989329366a01125e5",
+                "revision": 1
+              },
+              {
+                "artifact_type": "analysis_output",
+                "artifact_id": "analysis-output-1ebbc5a3af212cd28ab488d8",
+                "artifact_hash": "79313d6d0761fad378ae48d3bce28aeb12f350f41419cae38096a0b2d5c2717c",
+                "revision": 1
+              }
+            ],
+            "metrics": [],
+            "reason_codes": [
+              "ANALYSIS_RESULT_LIMITED",
+              "GOVERNED_ANALYTICS_ROUTE_READY",
+              "GOVERNED_ANALYTICS_EXECUTION_BOUND",
+              "GOVERNED_ANALYTICS_EXECUTION_READY",
+              "GOVERNED_ANALYTICS_EVIDENCE_PROCESSING",
+              "GOVERNED_ANALYTICS_EVIDENCE_READY",
+              "GOVERNED_ANALYTICS_ANALYSIS_RUNNING",
+              "GOVERNED_ANALYTICS_ANALYSIS_READY_LIMITED"
+            ]
+          },
+          {
+            "layer": "delivery",
+            "status": "limited",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": 2265,
+            "artifact_refs": [
+              {
+                "artifact_type": "analysis_output",
+                "artifact_id": "analysis-output-1ebbc5a3af212cd28ab488d8",
+                "artifact_hash": "79313d6d0761fad378ae48d3bce28aeb12f350f41419cae38096a0b2d5c2717c",
+                "revision": 1
+              },
+              {
+                "artifact_type": "delivery_plan",
+                "artifact_id": "delivery-plan-0bc6e0448b09a44f7dde34c8",
+                "artifact_hash": "75b0541cddfb17832e49d0bd4d51da41c9844fde220337b24993e8f6e9531e1b",
+                "revision": 1
+              },
+              {
+                "artifact_type": "answer_view",
+                "artifact_id": "answer-view-26f40491b49368b70ea711fa",
+                "artifact_hash": "380a39f43c432dd6ee1846d93cdd718c8a333ee37db8989a8d2a03e49bb9b01e",
+                "revision": 1
+              },
+              {
+                "artifact_type": "answer_view",
+                "artifact_id": "answer-view-26f40491b49368b70ea711fa",
+                "artifact_hash": "380a39f43c432dd6ee1846d93cdd718c8a333ee37db8989a8d2a03e49bb9b01e",
+                "revision": null
+              }
+            ],
+            "metrics": [],
+            "reason_codes": [
+              "DELIVERY_RESULT_LIMITED",
+              "GOVERNED_ANALYTICS_ROUTE_READY",
+              "GOVERNED_ANALYTICS_EXECUTION_BOUND",
+              "GOVERNED_ANALYTICS_EXECUTION_READY",
+              "GOVERNED_ANALYTICS_EVIDENCE_PROCESSING",
+              "GOVERNED_ANALYTICS_EVIDENCE_READY",
+              "GOVERNED_ANALYTICS_ANALYSIS_RUNNING",
+              "GOVERNED_ANALYTICS_ANALYSIS_READY_LIMITED",
+              "GOVERNED_ANALYTICS_DELIVERY_PLANNING",
+              "GOVERNED_ANALYTICS_DELIVERY_READY_DEGRADED"
+            ]
+          }
+        ],
+        "availability": [
+          {
+            "source_kind": "query_log",
+            "status": "available",
+            "reason_codes": [
+              "QUERY_LOG_AVAILABLE"
+            ]
+          },
+          {
+            "source_kind": "audit",
+            "status": "not_recorded",
+            "reason_codes": [
+              "AUDIT_NOT_RECORDED"
+            ]
+          },
+          {
+            "source_kind": "runtime_span",
+            "status": "available",
+            "reason_codes": [
+              "RUNTIME_SPAN_AVAILABLE"
+            ]
+          },
+          {
+            "source_kind": "evidence_store",
+            "status": "not_recorded",
+            "reason_codes": [
+              "EVIDENCE_STORE_NOT_RECORDED"
+            ]
+          }
+        ],
+        "audit_summary": {
+          "record_count": 0,
+          "allowed_count": 0,
+          "denied_count": 0,
+          "failed_count": 0,
+          "reason_codes": [
+            "AUDIT_NOT_RECORDED"
+          ]
+        }
+      }
+    }
+  }
+}

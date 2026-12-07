@@ -1,0 +1,270 @@
+{
+  "readonly": true,
+  "real_model_calls": 0,
+  "results": [
+    {
+      "query_id": "sales_order_count_by_month",
+      "month": "2025-10",
+      "parameter_kind": "date",
+      "params": [
+        "2025-10-01",
+        "2025-11-01"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-10"
+      ],
+      "sql_sha256": "a048cae2ac9c9dd7210ef16ac7a9d24dfff83ea64799e8e902194dfb6de715d7",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_order_count_by_month",
+      "month": "2025-10",
+      "parameter_kind": "datetime",
+      "params": [
+        "2025-10-01T00:00:00.000000+08:00",
+        "2025-11-01T00:00:00.000000+08:00"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-10"
+      ],
+      "sql_sha256": "c3e3b7ea0feee51c40d24621573f2f3eba8742d757c5cd984a33324c324af29e",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_amount_total_by_month",
+      "month": "2025-10",
+      "parameter_kind": "date",
+      "params": [
+        "2025-10-01",
+        "2025-11-01"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-10"
+      ],
+      "sql_sha256": "dec0fc4883e7667f43b4a190848e6feb023b6d23659d083a6e04bd24f3e9061d",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_amount_total_by_month",
+      "month": "2025-10",
+      "parameter_kind": "datetime",
+      "params": [
+        "2025-10-01T00:00:00.000000+08:00",
+        "2025-11-01T00:00:00.000000+08:00"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-10"
+      ],
+      "sql_sha256": "0fad82c9c49d367a926084a1244c0d7af661567e832f55ed7476d6b7be75bb3a",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_actual_payable_by_month",
+      "month": "2025-10",
+      "parameter_kind": "date",
+      "params": [
+        "2025-10-01",
+        "2025-11-01"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-10"
+      ],
+      "sql_sha256": "ee3ec872179e7c1a04b7567e3ef717d8fa96f5e78af1ba2786e76dfd9b16efd8",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_actual_payable_by_month",
+      "month": "2025-10",
+      "parameter_kind": "datetime",
+      "params": [
+        "2025-10-01T00:00:00.000000+08:00",
+        "2025-11-01T00:00:00.000000+08:00"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-10"
+      ],
+      "sql_sha256": "b98479d356f5ac390c040cc20798da81318c28f67ae84a3a8302aa983ad3480b",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_order_count_by_month",
+      "month": "2025-11",
+      "parameter_kind": "date",
+      "params": [
+        "2025-11-01",
+        "2025-12-01"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-11"
+      ],
+      "sql_sha256": "a048cae2ac9c9dd7210ef16ac7a9d24dfff83ea64799e8e902194dfb6de715d7",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_order_count_by_month",
+      "month": "2025-11",
+      "parameter_kind": "datetime",
+      "params": [
+        "2025-11-01T00:00:00.000000+08:00",
+        "2025-12-01T00:00:00.000000+08:00"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-11"
+      ],
+      "sql_sha256": "c3e3b7ea0feee51c40d24621573f2f3eba8742d757c5cd984a33324c324af29e",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_amount_total_by_month",
+      "month": "2025-11",
+      "parameter_kind": "date",
+      "params": [
+        "2025-11-01",
+        "2025-12-01"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-11"
+      ],
+      "sql_sha256": "dec0fc4883e7667f43b4a190848e6feb023b6d23659d083a6e04bd24f3e9061d",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_amount_total_by_month",
+      "month": "2025-11",
+      "parameter_kind": "datetime",
+      "params": [
+        "2025-11-01T00:00:00.000000+08:00",
+        "2025-12-01T00:00:00.000000+08:00"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-11"
+      ],
+      "sql_sha256": "0fad82c9c49d367a926084a1244c0d7af661567e832f55ed7476d6b7be75bb3a",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_actual_payable_by_month",
+      "month": "2025-11",
+      "parameter_kind": "date",
+      "params": [
+        "2025-11-01",
+        "2025-12-01"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-11"
+      ],
+      "sql_sha256": "ee3ec872179e7c1a04b7567e3ef717d8fa96f5e78af1ba2786e76dfd9b16efd8",
+      "validation": "accepted"
+    },
+    {
+      "query_id": "sales_actual_payable_by_month",
+      "month": "2025-11",
+      "parameter_kind": "datetime",
+      "params": [
+        "2025-11-01T00:00:00.000000+08:00",
+        "2025-12-01T00:00:00.000000+08:00"
+      ],
+      "row_count": 1,
+      "rows_type": "list",
+      "cell_types": [
+        [
+          "str",
+          "Decimal"
+        ]
+      ],
+      "periods": [
+        "2025-11"
+      ],
+      "sql_sha256": "b98479d356f5ac390c040cc20798da81318c28f67ae84a3a8302aa983ad3480b",
+      "validation": "accepted"
+    }
+  ]
+}

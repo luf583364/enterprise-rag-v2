@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="8" time="14.372" timestamp="2026-11-02T16:20:52.339331+08:00" hostname="Shuker"><testcase classname="app.tests.test_agent_files_event" name="test_agent_file_rejects_unbound_download_path[https://example.com/file]" time="0.003" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_file_rejects_unbound_download_path[/api/chat/agent-runs/other/files/file-1]" time="0.004" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_file_rejects_unbound_download_path[/api/chat/agent-runs/run-1/files/file-1?token=secret]" time="0.003" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_file_rejects_unbound_download_path[/api/chat/agent-runs/run-1/files/../file-1]" time="0.003" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_files_survive_real_memory_persistence_and_dto_reload[False]" time="2.479" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_files_survive_real_memory_persistence_and_dto_reload[True]" time="2.474"><failure message="pydantic_core._pydantic_core.ValidationError: 1 validation error for AnswerViewEvent&#10;view_model.`answer-view-model.v1`&#10;  Value error, request_id must equal trace_id during compatibility rollout [type=value_error, input_value=AnswerViewModelV1(view_mo...3409ab75cd9e51cecf71df'), input_type=AnswerViewModelV1]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/value_error">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.tmp-agent-files/test_agent_files_survive_real_1')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002106C3C6C60&gt;
+view = True
+
+    @pytest.mark.parametrize("view", [False, True])
+    def test_agent_files_survive_real_memory_persistence_and_dto_reload(tmp_path, monkeypatch, view):
+        _enable_memory_flags(monkeypatch)
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="files", session_id="session-1")
+        memory = ServerMemoryService(service, Settings(server_session_memory_mode="primary", _env_file=None))
+        prepared = memory.prepare(ChatRequest(message="export", session_id="session-1",
+                                  client_correlation_id="files", expected_session_revision=0))
+        file_event = AgentFilesEvent(**manifest())
+        async def source():
+            yield StartEvent(request_id="request-1", session_id="session-1", timestamp="now")
+            yield AnswerDeltaEvent(content="Created the requested file.")
+            if view:
+                _, answer_view, _ = document_result()
+                yield AnswerViewEvent(view_model=answer_view.model_copy(update={"request_id": "request-1"}))
+            yield file_event
+            yield DoneEvent(request_id="request-1", latency_ms=1)
+        async def collect():
+            token = CURRENT_RUN.set((None, "run-1"))
+            try:
+                return [event async for event in memory.wrap_stream(source(), prepared, retrieval_progress_text="progress")]
+            finally:
+                CURRENT_RUN.reset(token)
+&gt;       assert not any(event.type == "error" for event in asyncio.run(collect()))
+                                                          ^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_agent_files_event.py:56: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+E:\python3.12.8\Lib\asyncio\runners.py:194: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\asyncio\base_events.py:686: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+apps\api\app\tests\test_agent_files_event.py:53: in collect
+    return [event async for event in memory.wrap_stream(source(), prepared, retrieval_progress_text="progress")]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\server_memory_service.py:174: in wrap_stream
+    async for event in events:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def source():
+        yield StartEvent(request_id="request-1", session_id="session-1", timestamp="now")
+        yield AnswerDeltaEvent(content="Created the requested file.")
+        if view:
+            _, answer_view, _ = document_result()
+&gt;           yield AnswerViewEvent(view_model=answer_view.model_copy(update={"request_id": "request-1"}))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           pydantic_core._pydantic_core.ValidationError: 1 validation error for AnswerViewEvent
+E           view_model.`answer-view-model.v1`
+E             Value error, request_id must equal trace_id during compatibility rollout [type=value_error, input_value=AnswerViewModelV1(view_mo...3409ab75cd9e51cecf71df'), input_type=AnswerViewModelV1]
+E               For further information visit https://errors.pydantic.dev/2.13/v/value_error
+
+apps\api\app\tests\test_agent_files_event.py:47: ValidationError</failure></testcase><testcase classname="app.tests.test_agent_files_event" name="test_memory_rejects_foreign_agent_manifest[other-session-1]" time="2.459" /><testcase classname="app.tests.test_agent_files_event" name="test_memory_rejects_foreign_agent_manifest[run-1-other]" time="2.446" /></testsuite></testsuites>

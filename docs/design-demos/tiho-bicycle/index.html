@@ -1,0 +1,281 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="醍醐骑自行车的 SVG 2D 动画海报" />
+  <title>醍醐夜骑 · SVG 2D 动画</title>
+  <style>
+    :root {
+      --night: #142435;
+      --night-soft: #1f3847;
+      --paper: #f4ebd3;
+      --gold: #e5b65c;
+      --gold-light: #f6d994;
+      --teal: #548d82;
+      --teal-deep: #315d5d;
+      --road: #bf8364;
+      --line: #f4ebd3;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: var(--night);
+      color: var(--paper);
+      font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .poster {
+      width: min(1280px, 96vw);
+      height: min(760px, 91vh);
+      min-height: 460px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(244, 235, 211, .24);
+      border-radius: 30px;
+      background: var(--night);
+      box-shadow: 0 26px 70px rgba(5, 12, 20, .42);
+      isolation: isolate;
+    }
+    .poster::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: .11;
+      mix-blend-mode: screen;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
+    }
+    .label {
+      position: absolute;
+      z-index: 6;
+      top: clamp(22px, 4vw, 42px);
+      left: clamp(22px, 5vw, 70px);
+      max-width: 340px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--gold-light);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { content: ""; width: 32px; height: 1px; background: var(--gold); }
+    h1 {
+      margin: 14px 0 0;
+      color: var(--paper);
+      font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+      font-size: clamp(42px, 7vw, 88px);
+      font-weight: 700;
+      letter-spacing: -.08em;
+      line-height: .92;
+      text-wrap: balance;
+    }
+    .label p {
+      max-width: 240px;
+      margin: 18px 0 0;
+      color: rgba(244, 235, 211, .64);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .meta {
+      position: absolute;
+      z-index: 6;
+      top: clamp(24px, 4vw, 46px);
+      right: clamp(22px, 5vw, 70px);
+      color: rgba(244, 235, 211, .65);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .18em;
+      text-align: right;
+      text-transform: uppercase;
+    }
+    .meta strong { display: block; margin-bottom: 7px; color: var(--gold-light); font-size: 18px; letter-spacing: .06em; }
+    .controls {
+      position: absolute;
+      z-index: 7;
+      right: clamp(22px, 5vw, 70px);
+      bottom: clamp(22px, 4vw, 44px);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .control {
+      border: 1px solid rgba(244, 235, 211, .45);
+      border-radius: 999px;
+      padding: 10px 15px;
+      background: rgba(20, 36, 53, .45);
+      color: var(--paper);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      cursor: pointer;
+      transition: background .22s ease, border-color .22s ease, transform .22s ease;
+      backdrop-filter: blur(10px);
+    }
+    .control:hover { border-color: var(--gold-light); background: rgba(229, 182, 92, .18); transform: translateY(-2px); }
+    .control:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 4px; }
+    .hint { color: rgba(244, 235, 211, .46); font-size: 11px; }
+    svg { display: block; width: 100%; height: 100%; }
+    .float { animation: float 7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .float.slow { animation-duration: 11s; animation-delay: -2s; }
+    .parallax-far { animation: slide-far 24s linear infinite; }
+    .parallax-near { animation: slide-near 12s linear infinite; }
+    .dust { animation: dust 1.8s ease-out infinite; opacity: 0; }
+    .dust.d2 { animation-delay: .6s; }
+    .dust.d3 { animation-delay: 1.2s; }
+    .paused *, .paused .parallax-far, .paused .parallax-near { animation-play-state: paused !important; }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    @keyframes slide-far { to { transform: translateX(-720px); } }
+    @keyframes slide-near { to { transform: translateX(-720px); } }
+    @keyframes dust { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .44; } 100% { opacity: 0; transform: translate(-52px, -11px) scale(1.35); } }
+    @media (max-width: 700px) {
+      .poster { min-height: 400px; border-radius: 20px; }
+      .label { max-width: 220px; }
+      .label p, .hint { display: none; }
+      h1 { font-size: clamp(38px, 11vw, 64px); }
+      .meta strong { font-size: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="poster" id="poster" aria-label="醍醐骑自行车的 SVG 2D 动画">
+    <header class="label">
+      <div class="eyebrow">night ride / 02</div>
+      <h1>醍醐<br>去吹风</h1>
+      <p>一小段没有目的地的路，刚好够把晚风装进口袋。</p>
+    </header>
+    <div class="meta"><strong>SVG MOTION STUDY</strong>hand-drawn loop · 01:00</div>
+    <div class="controls">
+      <span class="hint">点击按钮停下来看月亮</span>
+      <button class="control" id="pause" type="button" aria-pressed="false">暂停动画</button>
+    </div>
+
+    <svg id="scene" viewBox="0 0 1440 820" role="img" aria-labelledby="scene-title scene-desc">
+      <title id="scene-title">醍醐骑行</title>
+      <desc id="scene-desc">夜色中，金色的醍醐骑着一辆深红色自行车沿着弯曲的道路前进。</desc>
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop stop-color="#1a3247"/><stop offset=".62" stop-color="#264c59"/><stop offset="1" stop-color="#b97861"/>
+        </linearGradient>
+        <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+          <stop stop-color="#f6d994" stop-opacity=".44"/><stop offset="1" stop-color="#f6d994" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+          <stop stop-color="#c68b6b"/><stop offset="1" stop-color="#955c53"/>
+        </linearGradient>
+        <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+          <stop stop-color="#f6d994"/><stop offset="1" stop-color="#d99e4d"/>
+        </linearGradient>
+        <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="180%">
+          <feDropShadow dx="0" dy="15" stdDeviation="10" flood-color="#0c1925" flood-opacity=".36"/>
+        </filter>
+        <g id="tree">
+          <path d="M24 208V90h15v118" fill="#1a3b49"/>
+          <path d="M0 110Q4 52 47 52q36 0 44 44 30 1 30 33 0 35-40 35H34Q0 164 0 130z" fill="#2e625e"/>
+          <path d="M18 108q10-25 32-25 19 0 30 16-22 8-49 27z" fill="#4e8a75" opacity=".8"/>
+        </g>
+      </defs>
+
+      <rect width="1440" height="820" fill="url(#sky)"/>
+      <circle cx="1098" cy="184" r="164" fill="url(#halo)"/>
+      <circle cx="1098" cy="184" r="72" fill="#f6d994"/>
+      <circle cx="1076" cy="164" r="6" fill="#dfb96d" opacity=".46"/>
+      <circle cx="1121" cy="204" r="9" fill="#dfb96d" opacity=".36"/>
+      <g class="float slow" fill="#f6d994" opacity=".8">
+        <path d="M282 148l7 19 19 7-19 7-7 19-7-19-19-7 19-7z"/>
+        <path d="M1238 310l5 14 14 5-14 5-5 14-5-14-14-5 14-5z"/>
+      </g>
+      <path d="M0 388q190-132 387-21t361-21q176-102 350 8t342-17v220H0z" fill="#315d5d" opacity=".92"/>
+      <path d="M0 454q198-116 394-7t371-11q182-99 356 10t319-13v186H0z" fill="#2a4f55" stroke="#1a3247" stroke-width="3"/>
+
+      <g class="parallax-far">
+        <g transform="translate(0 0)"><use href="#tree" x="70" y="300"/><use href="#tree" x="300" y="260"/><use href="#tree" x="544" y="318"/><use href="#tree" x="792" y="268"/><use href="#tree" x="1014" y="314"/><use href="#tree" x="1260" y="268"/></g>
+        <g transform="translate(720 0)"><use href="#tree" x="70" y="300"/><use href="#tree" x="300" y="260"/><use href="#tree" x="544" y="318"/><use href="#tree" x="792" y="268"/><use href="#tree" x="1014" y="314"/><use href="#tree" x="1260" y="268"/></g>
+      </g>
+      <path d="M0 602Q175 571 347 592t360-2q185-27 374 4t359-4v230H0z" fill="url(#road)"/>
+      <path d="M0 620Q175 589 347 610t360-2q185-27 374 4t359-4" fill="none" stroke="#e8b98a" stroke-width="4" opacity=".62"/>
+      <path d="M0 697Q175 668 347 688t360-2q185-27 374 4t359-4" fill="none" stroke="#f4ebd3" stroke-width="8" stroke-linecap="round" stroke-dasharray="38 32" opacity=".8">
+        <animate attributeName="stroke-dashoffset" from="0" to="-140" dur="1.3s" repeatCount="indefinite"/>
+      </path>
+      <g class="parallax-near" opacity=".9">
+        <g transform="translate(0 0)" fill="#315d5d"><path d="M0 602h1440v82H0z"/><path d="M130 602v-55h18v55zM530 602v-78h18v78zM1040 602v-64h18v64z" fill="#1a3b49"/><circle cx="140" cy="538" r="32"/><circle cx="539" cy="520" r="43"/><circle cx="1048" cy="528" r="36"/></g>
+        <g transform="translate(720 0)" fill="#315d5d"><path d="M0 602h1440v82H0z"/><path d="M130 602v-55h18v55zM530 602v-78h18v78zM1040 602v-64h18v64z" fill="#1a3b49"/><circle cx="140" cy="538" r="32"/><circle cx="539" cy="520" r="43"/><circle cx="1048" cy="528" r="36"/></g>
+      </g>
+
+      <ellipse cx="720" cy="685" rx="250" ry="36" fill="#152b39" opacity=".38"/>
+      <g id="rider" filter="url(#soft-shadow)">
+        <g stroke="#162938" stroke-linecap="round" stroke-linejoin="round">
+          <g fill="none" stroke-width="10">
+            <path d="M512 615 650 476l126 139H512l138-139 54 139"/>
+            <path d="M776 615 758 453M731 445h90M745 447l-17-23"/>
+          </g>
+          <g fill="#9b4d4d" stroke-width="11">
+            <circle cx="512" cy="615" r="96"/>
+            <circle cx="862" cy="615" r="96"/>
+          </g>
+          <g fill="none" stroke="#f4ebd3" stroke-width="4">
+            <g>
+              <path d="M512 519v192M416 615h192M444 547l136 136M580 547 444 683"/>
+              <animateTransform attributeName="transform" type="rotate" from="0 512 615" to="360 512 615" dur="1s" repeatCount="indefinite"/>
+            </g>
+            <g>
+              <path d="M862 519v192M766 615h192M794 547l136 136M930 547 794 683"/>
+              <animateTransform attributeName="transform" type="rotate" from="0 862 615" to="360 862 615" dur="1s" repeatCount="indefinite"/>
+            </g>
+          </g>
+          <g fill="#e5b65c" stroke-width="7">
+            <circle cx="650" cy="615" r="22"/>
+            <path d="M650 615l51 28M650 615l-29-47" fill="none"/>
+            <animateTransform attributeName="transform" type="rotate" from="0 650 615" to="360 650 615" dur="1s" repeatCount="indefinite"/>
+          </g>
+        </g>
+        <g id="body" class="float" transform="translate(0 0)">
+          <path d="M640 478q-22-93 32-137" fill="#e5b65c" stroke="#162938" stroke-width="11" stroke-linecap="round"/>
+          <path d="M619 346q16-74 87-78 74 3 90 80-13 81-87 84-75-6-90-86z" fill="url(#body)" stroke="#162938" stroke-width="11"/>
+          <path d="M636 311q21-55 71-50 55 4 77 58-37-21-74-18-40 1-74 27z" fill="#f6d994" stroke="#162938" stroke-width="9"/>
+          <path d="M619 332q-37-9-59 15 31 22 68 9" fill="#e5b65c" stroke="#162938" stroke-width="9"/>
+          <circle cx="677" cy="356" r="8" fill="#162938" stroke="none"/><circle cx="749" cy="356" r="8" fill="#162938" stroke="none"/>
+          <path d="M692 387q21 17 42-1" fill="none" stroke="#162938" stroke-width="7" stroke-linecap="round"/>
+          <path d="M718 409q-10 22-31 46" fill="none" stroke="#162938" stroke-width="11" stroke-linecap="round"/>
+          <path d="M714 415q42 14 84-6l55 47-67-10 21 49-55-42z" fill="#9b4d4d" stroke="#162938" stroke-width="10" stroke-linejoin="round"/>
+          <path d="M720 420q-54 10-78 45" fill="none" stroke="#162938" stroke-width="15" stroke-linecap="round"/>
+          <path d="M725 423q39 20 72 58" fill="none" stroke="#162938" stroke-width="14" stroke-linecap="round"/>
+          <circle cx="800" cy="480" r="12" fill="#e5b65c" stroke="#162938" stroke-width="8"/>
+          <g fill="none" stroke="#162938" stroke-width="14" stroke-linecap="round">
+            <path d="M649 481q56 32 82 120"/>
+            <path d="M650 485q-45 47-30 113"/>
+          </g>
+          <path d="M731 597l35 10M621 598l-34 9" fill="none" stroke="#162938" stroke-width="14" stroke-linecap="round"/>
+          <animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" dur="1s" repeatCount="indefinite"/>
+        </g>
+        <g class="dust" fill="#f4ebd3" stroke="#162938" stroke-width="5"><circle cx="433" cy="592" r="13"/><circle cx="405" cy="579" r="7"/></g>
+        <g class="dust d2" fill="#f4ebd3" stroke="#162938" stroke-width="5"><circle cx="433" cy="592" r="13"/><circle cx="405" cy="579" r="7"/></g>
+        <g class="dust d3" fill="#f4ebd3" stroke="#162938" stroke-width="5"><circle cx="433" cy="592" r="13"/><circle cx="405" cy="579" r="7"/></g>
+      </g>
+      <path d="M86 750h280" stroke="#f4ebd3" stroke-width="1" opacity=".35"/>
+      <text x="86" y="778" fill="#f4ebd3" opacity=".58" font-size="12" letter-spacing="3">FOLLOW THE WARM LIGHT</text>
+    </svg>
+  </main>
+  <script>
+    const poster = document.getElementById('poster');
+    const scene = document.getElementById('scene');
+    const pause = document.getElementById('pause');
+    pause.addEventListener('click', () => {
+      const isPaused = poster.classList.toggle('paused');
+      if (isPaused) scene.pauseAnimations();
+      else scene.unpauseAnimations();
+      pause.textContent = isPaused ? '继续动画' : '暂停动画';
+      pause.setAttribute('aria-pressed', String(isPaused));
+    });
+  </script>
+</body>
+</html>

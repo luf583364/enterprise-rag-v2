@@ -1,0 +1,408 @@
+{
+  "business_entry": "ordinary employee POST /api/chat for both R1 and R2; browser history read-only after rollback",
+  "business_requests": 2,
+  "r3_executed": false,
+  "r3_stop_reason": "R2 omitted all supplementary recommendations and delivered no expression-training rows; unavailable current baseline, never reuse older file",
+  "same_session": "c15fff501e994238a581644587ac0cd3",
+  "source_ref": "att_9336fe5fda934037b92138d03fe8c1e2",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "source_truncated": false,
+  "read_chunk_count": 10,
+  "generated_tables_in_actual_read": false,
+  "r2_input_history_roles": [
+    "user",
+    "assistant",
+    "user"
+  ],
+  "r2_history_has_current_supplementary": [
+    false,
+    false,
+    false
+  ],
+  "r2_history_has_old_r3": false,
+  "r2_candidate_rows": [
+    [
+      "人的意义",
+      "问山顶问题不如聚焦眼前",
+      "停止追问“怎样才算成功/幸福”，关注眼前具体满足的“手抓饼”",
+      "原文明确"
+    ],
+    [
+      "人的意义",
+      "放下执念",
+      "面对问题时不必一定解决，背负问题前行，直到放下",
+      "原文明确"
+    ],
+    [
+      "表达训练",
+      "锻炼复述能力",
+      "用第三视角讲述自己的经历",
+      "原文明确"
+    ],
+    [
+      "表达训练",
+      "坚持书写",
+      "给自己写信等，把内心想法表达出来",
+      "原文明确"
+    ],
+    [
+      "过程与结局",
+      "重过程、轻结局",
+      "不过于在意结局，让过程本身熠熠生辉",
+      "原文明确"
+    ],
+    [
+      "线下社交",
+      "线下见面、中间人牵线",
+      "通过中间人牵线搭桥，当面快速了解彼此，在轻松氛围中完成“轻松社交”",
+      "原文明确"
+    ]
+  ],
+  "r2_candidate_kinds": [
+    "fact"
+  ],
+  "r2_delivered": {
+    "行动清单": [
+      [
+        "主题",
+        "行动建议",
+        "具体做法",
+        "来源类型"
+      ],
+      [
+        "人的意义",
+        "放下执念",
+        "面对问题时不必一定解决，背负问题前行，直到放下",
+        "原文明确"
+      ],
+      [
+        "过程与结局",
+        "重过程、轻结局",
+        "不过于在意结局，让过程本身熠熠生辉",
+        "原文明确"
+      ]
+    ],
+    "来源明细": [
+      [
+        "结果工作表",
+        "结果行",
+        "基准或原记录引用",
+        "原记录工作表",
+        "原记录行"
+      ],
+      [
+        "行动清单",
+        2,
+        "answer-view-a5897d48b4658ad15b172e87",
+        "attachment-records-0a7e58a937d10b75a7a2394a",
+        1
+      ],
+      [
+        "行动清单",
+        3,
+        "answer-view-a5897d48b4658ad15b172e87",
+        "attachment-records-0a7e58a937d10b75a7a2394a",
+        2
+      ]
+    ],
+    "交付说明": [
+      [
+        "核对范围与限制"
+      ],
+      [
+        "本次仅交付通过核对的 2 行；候选共 6 行，另有 4 行未通过核对并已移除。此文件为部分结果，不能视为全部建议均已确认。\n已移除缺少证据支持或不满足证据约束的候选内容。"
+      ]
+    ]
+  },
+  "protocol_observations": [
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": true,
+      "verifier_result": null
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": true,
+      "verifier_result": null
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 1,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "acceptable",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": true,
+      "verifier_result": null
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": true,
+      "verifier_result": null
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": true,
+      "verifier_result": null
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "unsupported",
+        "evidence_scope": "supplied_group",
+        "unsupported_summary": "行动建议“问山顶问题不如聚焦眼前”与具体做法“停止追问‘怎样才算成功/幸福’，关注眼前具体满足的‘手抓饼’”在证据中无直接对应表述。"
+      }
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "unsupported",
+        "evidence_scope": "supplied_group",
+        "unsupported_summary": "行动清单中的主题、行动建议、具体做法和来源类型未在证据中找到对应内容。"
+      }
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "unsupported",
+        "evidence_scope": "supplied_group",
+        "unsupported_summary": "行动清单标题及表格结构（主题、行动建议、具体做法、来源类型）在证据中未出现，且具体做法“给自己写信等，把内心想法表达出来”与原文“给自己写个信”不完全一致，原文未明确“把内心想法表达出来”作为做法。"
+      }
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group"
+      }
+    },
+    {
+      "turn": 2,
+      "model": "deepseek-v4-pro",
+      "thinking": {
+        "type": "disabled"
+      },
+      "tools": false,
+      "verifier_result": {
+        "outcome": "unsupported",
+        "evidence_scope": "supplied_group",
+        "unsupported_summary": "行动建议“线下见面、中间人牵线”和具体做法“通过中间人牵线搭桥，当面快速了解彼此，在轻松氛围中完成‘轻松社交’”在证据中无对应支持。"
+      }
+    }
+  ],
+  "total_calls": 19,
+  "total_tokens": 90927,
+  "business_request_seconds": 65.20669409999391,
+  "currency_cost": null,
+  "probe_accounting": "Publication: 1 synthetic Pro attachment_analysis probe, passed. Normal rollback server retests separate from business; no complete token usage available, not counted as zero.",
+  "quality_limitations": [
+    "R1 makes unsupported one-to-one mapping via ??.",
+    "R1 drops source qualifier ?? for online-contact effectiveness.",
+    "R2 receives complete current R1 but omits its supplementary advice from first and final drafts.",
+    "R2 verifier rejects table presentation structure as absent from source, despite structure being user requested."
+  ],
+  "rollback": {
+    "state": {
+      "active_release_id": "0c1925cde94b4b90a9f449368a554b33",
+      "activation_revision": 27,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-03T03:38:47.070510Z"
+    },
+    "temporary_capability_absent": true,
+    "draft_restored": true,
+    "release_restored": true,
+    "downloads": [
+      {
+        "case": "dsh-comparison-integrated19-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated19-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated21-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated21-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated23-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated24-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated26-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated26-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated28-2",
+        "status": 200,
+        "hash_matches": true
+      }
+    ],
+    "history_status": 200,
+    "old19_mtime_unchanged": true
+  },
+  "r2_previous_answer_contains_current_r1_supplementary_text": false
+}

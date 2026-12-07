@@ -1,0 +1,256 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "cards": [
+    {
+      "id": "F-FE-01",
+      "symbols": "router.beforeEach / auth.initialize",
+      "sources": [
+        "../../../../apps/web/src/router/index.ts#L57",
+        "../../../../apps/web/src/stores/auth.ts#L56"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-02",
+      "symbols": "hydrateSessionList",
+      "sources": [
+        "../../../../apps/web/src/stores/sessions.ts#L164"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-03",
+      "symbols": "ensurePersistedSession",
+      "sources": [
+        "../../../../apps/web/src/stores/sessions.ts#L218"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-04",
+      "symbols": "dialogue.selectSession",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L183"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-05",
+      "symbols": "dialogue.hydrateMessages",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L337"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-06",
+      "symbols": "dialogue.sendMessageForSession",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L486"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-07",
+      "symbols": "dialogue.resolveMemoryCapability",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L1144"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-08",
+      "symbols": "completedChatHistory",
+      "sources": [
+        "../../../../apps/web/src/utils/chatHistory.ts#L30"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-09",
+      "symbols": "runBusinessTurn / runChatTurn",
+      "sources": [
+        "../../../../apps/web/src/api/business.ts#L130"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-10",
+      "symbols": "streamChat",
+      "sources": [
+        "../../../../apps/web/src/api/chat.ts#L36"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-11",
+      "symbols": "SseParser.feed / parseBlock",
+      "sources": [
+        "../../../../apps/web/src/utils/sseParser.ts#L65",
+        "../../../../apps/api/app/application/orchestration/bounded_agent_online.py#L118"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-12",
+      "symbols": "SseParser.parseEvent",
+      "sources": [
+        "../../../../apps/web/src/utils/sseParser.ts#L98"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-13",
+      "symbols": "SseParser.enforceSequence",
+      "sources": [
+        "../../../../apps/web/src/utils/sseParser.ts#L153"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-14",
+      "symbols": "SseParser.finish",
+      "sources": [
+        "../../../../apps/web/src/utils/sseParser.ts#L84"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-15",
+      "symbols": "dialogue.applyChatEvent / sealAssistant",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L1207"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-16",
+      "symbols": "dialogue.abortStream",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L858"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-17",
+      "symbols": "restoreAgentTask / resumeAgentTask",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L906",
+        "../../../../apps/api/app/api/bounded_agent.py#L267"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-18",
+      "symbols": "loadPendingTask / recoverPendingTask / cancelPendingTask",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L378"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-19",
+      "symbols": "restoreReportTask / recoverCompletedReport",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L970",
+        "../../../../apps/web/src/api/reportExport.ts#L260"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-20",
+      "symbols": "structuredResultFromMessage / 历史投影函数",
+      "sources": [
+        "../../../../apps/web/src/utils/messageStructuredResult.ts#L12"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-21",
+      "symbols": "dialogue.toChatMessage / chatMessageStatus",
+      "sources": [
+        "../../../../apps/web/src/stores/dialogue.ts#L1453",
+        "../../../../apps/web/src/utils/chatHistory.ts#L17"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-22",
+      "symbols": "兼容 chat.sendMessage / abortStream / applyEvent",
+      "sources": [
+        "../../../../apps/web/src/stores/chat.ts#L234"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-23",
+      "symbols": "applyDeliveryChunk / requireDeliveryFinal",
+      "sources": [
+        "../../../../apps/web/src/utils/deliveryStream.ts#L225"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-24",
+      "symbols": "SkillRunPanel.refresh / cancel / download",
+      "sources": [
+        "../../../../apps/web/src/components/dialogue/SkillRunPanel.vue#L20"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    },
+    {
+      "id": "F-FE-25",
+      "symbols": "validateAgentFiles / MessageBubble.additionalAgentFiles",
+      "sources": [
+        "../../../../apps/web/src/utils/sseParser.ts#L198",
+        "../../../../apps/web/src/components/MessageBubble.vue#L188"
+      ],
+      "source_evidence": true,
+      "live_runtime_evidence": false
+    }
+  ],
+  "card_count": 25,
+  "frontend_source_count": 244,
+  "baseline_matches": 244,
+  "source_drift": [],
+  "broken_local_links": [],
+  "coverage": {
+    "leaf_routes_registered": 30,
+    "route_to_component_static_mapped": 30,
+    "page_files": 29,
+    "deep_primary_dialogue_entry": 1,
+    "template_event_bindings": 951,
+    "template_bindings_all_understood": false,
+    "live_business_requests": 0,
+    "pure_parser_cases": 4
+  },
+  "notes": [
+    "Cards can group related forwarding and validation functions; 25 cards is not 25 unique symbols.",
+    "BusinessView uses analytics API, not useChatStore; type imports are not runtime calls.",
+    "Shared parser heartbeat mismatch reproduced in isolation; causal connection to a live user failure remains unverified."
+  ]
+}

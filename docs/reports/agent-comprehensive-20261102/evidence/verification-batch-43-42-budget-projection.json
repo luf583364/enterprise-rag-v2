@@ -1,0 +1,340 @@
+{
+  "method": "Offline packing projection through production _batch_context using saved private prompt payloads. No provider call or semantic replay. Canonical IDs not reconstructed; saved source strings and private aliases retained for size projection. Missing historical verification_date filled from recorded request UTC date.",
+  "cases": [
+    {
+      "prefix": "dsh-comparison-integrated43-1",
+      "calls": [
+        {
+          "wire_index": 2,
+          "units": 4,
+          "input_estimate": 5855
+        },
+        {
+          "wire_index": 3,
+          "units": 5,
+          "input_estimate": 5895
+        },
+        {
+          "wire_index": 4,
+          "units": 3,
+          "input_estimate": 5714
+        },
+        {
+          "wire_index": 5,
+          "units": 4,
+          "input_estimate": 5892
+        },
+        {
+          "wire_index": 6,
+          "units": 2,
+          "input_estimate": 5739
+        },
+        {
+          "wire_index": 7,
+          "units": 2,
+          "input_estimate": 5149
+        },
+        {
+          "wire_index": 8,
+          "units": 4,
+          "input_estimate": 5783
+        },
+        {
+          "wire_index": 9,
+          "units": 2,
+          "input_estimate": 5142
+        },
+        {
+          "wire_index": 10,
+          "units": 2,
+          "input_estimate": 5149
+        }
+      ],
+      "source_groups": 1,
+      "budgets": [
+        {
+          "output_limit": 512,
+          "job_count": 3,
+          "jobs": [
+            {
+              "wire_indices": [
+                2,
+                3,
+                4,
+                5
+              ],
+              "unit_count": 16,
+              "input_estimate": 7191,
+              "minimum_visible_output_estimate": 325,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                6,
+                7,
+                8,
+                9
+              ],
+              "unit_count": 10,
+              "input_estimate": 7876,
+              "minimum_visible_output_estimate": 200,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                10
+              ],
+              "unit_count": 2,
+              "input_estimate": 5306,
+              "minimum_visible_output_estimate": 41,
+              "source_payload_exact": true,
+              "fits": true
+            }
+          ]
+        },
+        {
+          "output_limit": 2048,
+          "job_count": 3,
+          "jobs": [
+            {
+              "wire_indices": [
+                2,
+                3,
+                4,
+                5
+              ],
+              "unit_count": 16,
+              "input_estimate": 7191,
+              "minimum_visible_output_estimate": 325,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                6,
+                7,
+                8,
+                9
+              ],
+              "unit_count": 10,
+              "input_estimate": 7876,
+              "minimum_visible_output_estimate": 200,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                10
+              ],
+              "unit_count": 2,
+              "input_estimate": 5306,
+              "minimum_visible_output_estimate": 41,
+              "source_payload_exact": true,
+              "fits": true
+            }
+          ]
+        },
+        {
+          "output_limit": 4096,
+          "job_count": 3,
+          "jobs": [
+            {
+              "wire_indices": [
+                2,
+                3,
+                4,
+                5
+              ],
+              "unit_count": 16,
+              "input_estimate": 7191,
+              "minimum_visible_output_estimate": 325,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                6,
+                7,
+                8,
+                9
+              ],
+              "unit_count": 10,
+              "input_estimate": 7876,
+              "minimum_visible_output_estimate": 200,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                10
+              ],
+              "unit_count": 2,
+              "input_estimate": 5306,
+              "minimum_visible_output_estimate": 41,
+              "source_payload_exact": true,
+              "fits": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "prefix": "dsh-comparison-integrated42-maintenance",
+      "calls": [
+        {
+          "wire_index": 3,
+          "units": 3,
+          "input_estimate": 5524
+        },
+        {
+          "wire_index": 4,
+          "units": 6,
+          "input_estimate": 5674
+        },
+        {
+          "wire_index": 5,
+          "units": 3,
+          "input_estimate": 5711
+        },
+        {
+          "wire_index": 6,
+          "units": 3,
+          "input_estimate": 4961
+        },
+        {
+          "wire_index": 7,
+          "units": 4,
+          "input_estimate": 5597
+        },
+        {
+          "wire_index": 8,
+          "units": 2,
+          "input_estimate": 5563
+        }
+      ],
+      "source_groups": 1,
+      "budgets": [
+        {
+          "output_limit": 512,
+          "job_count": 3,
+          "jobs": [
+            {
+              "wire_indices": [
+                3,
+                4,
+                5
+              ],
+              "unit_count": 12,
+              "input_estimate": 7715,
+              "minimum_visible_output_estimate": 245,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                6
+              ],
+              "unit_count": 3,
+              "input_estimate": 5964,
+              "minimum_visible_output_estimate": 59,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                7,
+                8
+              ],
+              "unit_count": 6,
+              "input_estimate": 7054,
+              "minimum_visible_output_estimate": 124,
+              "source_payload_exact": true,
+              "fits": true
+            }
+          ]
+        },
+        {
+          "output_limit": 2048,
+          "job_count": 3,
+          "jobs": [
+            {
+              "wire_indices": [
+                3,
+                4,
+                5
+              ],
+              "unit_count": 12,
+              "input_estimate": 7715,
+              "minimum_visible_output_estimate": 245,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                6
+              ],
+              "unit_count": 3,
+              "input_estimate": 5964,
+              "minimum_visible_output_estimate": 59,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                7,
+                8
+              ],
+              "unit_count": 6,
+              "input_estimate": 7054,
+              "minimum_visible_output_estimate": 124,
+              "source_payload_exact": true,
+              "fits": true
+            }
+          ]
+        },
+        {
+          "output_limit": 4096,
+          "job_count": 3,
+          "jobs": [
+            {
+              "wire_indices": [
+                3,
+                4,
+                5
+              ],
+              "unit_count": 12,
+              "input_estimate": 7715,
+              "minimum_visible_output_estimate": 245,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                6
+              ],
+              "unit_count": 3,
+              "input_estimate": 5964,
+              "minimum_visible_output_estimate": 59,
+              "source_payload_exact": true,
+              "fits": true
+            },
+            {
+              "wire_indices": [
+                7,
+                8
+              ],
+              "unit_count": 6,
+              "input_estimate": 7054,
+              "minimum_visible_output_estimate": 124,
+              "source_payload_exact": true,
+              "fits": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "production_sha256": "7d900b51aca31ac876a448eabe4081c072832ecbd877801feab8bebd24a12fff"
+}

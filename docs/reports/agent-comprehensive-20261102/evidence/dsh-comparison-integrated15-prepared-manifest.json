@@ -1,0 +1,28 @@
+{
+  "status": "prepared_manifest_only_no_sync_no_restart_no_model_request",
+  "files": [
+    {
+      "path": "apps/api/app/domain/model_access/tool_turn.py",
+      "root_sha256": "118039659e83bd73745189ba1c924d35796609cc361df74eaea7550f4669d473",
+      "current_snapshot_sha256": "d98d8c10c1bb719f8880db1b9679e08378d67e1c8bfb25c1187d70c6f4d7066f"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "root_sha256": "756e540bf1473377c98317e54411dc20d41167ee3598410d35cfc5af9c6b6d9c",
+      "current_snapshot_sha256": "462cce98508590eb3fe0e332e21b2473ebea84a59d7000eda7542a6814eb5e4a"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "root_sha256": "c626842c56b6a00a0c2d920cf5aeba547b6404c5b9617e8a82e4a65188018f8c",
+      "current_snapshot_sha256": "03c77443843adc15f53cf6852bfb9801c435cba78058036cc9b0c95d7c68a5c4"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "root_sha256": "c2fe3b9176d2dff06c36a44a36bdc1b4c6f1f0ca8c6201f02eddd08185ae53c9",
+      "current_snapshot_sha256": "3998df75b95e850ec73376d3ea0a5a586dc5a23d74e1b0010b9c477fbc20e424"
+    }
+  ],
+  "preserve_main_call_limit": 3,
+  "preserve_request_seconds": 300,
+  "thinking": "unchanged; do not conflate with malformed-JSON recovery"
+}

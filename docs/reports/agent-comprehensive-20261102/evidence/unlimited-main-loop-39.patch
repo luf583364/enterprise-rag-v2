@@ -1,0 +1,123 @@
+--- a/apps/api/app/application/bounded_chat_agent.py
++++ b/apps/api/app/application/bounded_chat_agent.py
+@@ -11,6 +11,7 @@
+ import io
+ import json
+ import re
++import sys
+ import time
+ import traceback
+ from typing import Annotated
+@@ -35,7 +36,7 @@
+ from app.infrastructure.llm.bounded_agent_model import BoundedAgentModel
+ from app.infrastructure.office_table_files import write_table_candidate
+ from app.infrastructure.office_table_operations import SourceRow, Table
+-from app.infrastructure.storage.bounded_agent_runs import MODEL_CALL_LIMIT, digest
++from app.infrastructure.storage.bounded_agent_runs import digest
+ from app.domain.query_routing.hashing import canonical_sha256
+ from app.domain.context.resolver import references_previous_output
+ from app.schemas.events import AgentFilesEvent, AnswerDeltaEvent, DoneEvent, ErrorEvent, RouteEvent, StartEvent, TableEvent, TableSourceMeta, TaskProgressEvent, WarningEvent
+@@ -518,8 +519,6 @@
+                     'started_at':now,'finished_at':now,'elapsed_ms':0,
+                     'reason_code':'AGENT_ANALYSIS_FORMAT_INVALID',
+                     'detail':'当前正文超出短答格式；需要分段提交并核对，尚未作为答案交付。'})
+-            if self.state()['model_calls']>=MODEL_CALL_LIMIT:
+-                raise RuntimeError('AGENT_MODEL_CALL_LIMIT')
+             return {'messages':[HumanMessage(content=feedback)],
+                 'jump_to':'model'}
+ 
+@@ -604,8 +603,7 @@
+                 if prior is not None and prior!=context:raise ValueError('AGENT_NETWORK_CONTEXT_CHANGED')
+                 self.store.update(self.run_id,network_context=context)
+             model=BoundedAgentModel(adapter_factory=lambda:runtime.resolve('answer',None),before_call=before_call,
+-                record_call=record_model,require_source_submission=require_source_submission,
+-                remaining_model_calls=lambda: max(0,MODEL_CALL_LIMIT-self.state()['model_calls']))
++                record_call=record_model,require_source_submission=require_source_submission)
+             rules=self.check()
+             messages=[{'role':t.role,'content':t.content} for t in request.history]
+             if references_previous_output(request.message):
+@@ -642,7 +640,8 @@
+                 if revision:available.append(revise_attachment_analysis)
+                 async with AsyncSqliteSaver.from_conn_string(str(self.store.path(self.run_id)/'checkpoint.sqlite')) as saver:
+                     agent=create_agent(model,tools=available,system_prompt=SYSTEM,checkpointer=saver,middleware=[finish_submitted,validate_model_output,observe_tool])
+-                    config={'configurable':{'thread_id':self.run_id},'recursion_limit':16,'callbacks':[]}
++                    # LangGraph requires an integer; the run deadline/cancellation bounds this loop.
++                    config={'configurable':{'thread_id':self.run_id},'recursion_limit':sys.maxsize,'callbacks':[]}
+                     if graph_input is None and revision and self.state().get('draft_revision_feedback'):
+                         feedback=ToolMessage.model_validate(self.state()['draft_revision_feedback'])
+                         checkpoint=await agent.aget_state(config)
+@@ -691,8 +690,7 @@
+                         draft_review=review
+                     extra={'attachment_capability':True} if attachment_analysis else {}
+                     can_revise=(review_attempt==0 and not self.state().get('draft_revision_attempted')
+-                        and analysis_draft is not None
+-                        and self.state()['model_calls']<MODEL_CALL_LIMIT)
++                        and analysis_draft is not None)
+                     if analysis_draft is not None:
+                         extra.update(attachment_analysis_draft=analysis_draft,delivery_view_consumer=receive_view)
+                         if can_revise:extra['attachment_draft_review_consumer']=receive_review
+@@ -738,11 +736,8 @@
+                         self.store.update(self.run_id,delegation=None,draft_revision_attempted=True,
+                             draft_review=draft_review.model_dump(mode='json'),draft_review_request_id=request_id,
+                             draft_revision_feedback=replacement.model_dump(mode='json'))
+-                        try:
+-                            repair_mode=True
+-                            output=await run_graph({'messages':[replacement]},revision=True)
+-                        except RuntimeError as exc:
+-                            if str(exc)!='AGENT_MODEL_CALL_LIMIT':raise
++                        repair_mode=True
++                        output=await run_graph({'messages':[replacement]},revision=True)
+                         if repair_submitted and canonical_sha256(analysis_draft)!=canonical_sha256(original_draft):continue
+                         self.store.update(self.run_id,delegation='attachment')
+                         pending.append(WarningEvent(code='AGENT_DRAFT_REVISION_INCOMPLETE',message='候选修订未完成，以下仅交付已通过核对的部分。'))
+--- a/apps/api/app/infrastructure/llm/bounded_agent_model.py
++++ b/apps/api/app/infrastructure/llm/bounded_agent_model.py
+@@ -19,7 +19,6 @@
+     before_call: Callable[[], float] = Field(exclude=True)
+     record_call: Callable[[dict], None] = Field(exclude=True)
+     require_source_submission: Callable[[], bool] | None = Field(default=None, exclude=True)
+-    remaining_model_calls: Callable[[], int] | None = Field(default=None, exclude=True)
+ 
+     @property
+     def _llm_type(self):
+@@ -44,15 +43,13 @@
+         if payload['tools'] and self.require_source_submission is not None and self.require_source_submission():
+             if metadata['model'] in {'deepseek-flash','deepseek-v4-pro'}:
+                 payload['tool_choice']='required'
+-            if self.remaining_model_calls is not None:
+-                remaining_calls=self.remaining_model_calls()
+-                wire_messages.insert(1 if wire_messages[0]['role']=='system' else 0,{'role':'system','content':(
+-                    f'Execution budget: after this model call, {remaining_calls} main model calls remain. '
+-                    'A read/query needs a later model call to interpret its result. On the last call, submit '
+-                    'a source-bound candidate or requested governed output instead of another read. '
+-                    'If evidence is insufficient, submit a brief conclusion stating only what the actual '
+-                    'read scope cannot confirm. Do not claim unsearched parts or the whole file lack a value. '
+-                    'These limits do not change authorization or the registered tool scope.')})
++            wire_messages.insert(1 if wire_messages[0]['role']=='system' else 0,{'role':'system','content':(
++                f'Execution time remaining: {remaining:.1f} seconds. '
++                'Use actual tool results to decide whether another read or correction is needed. '
++                'If evidence cannot be obtained in the remaining time, submit a brief source-bound '
++                'conclusion stating only what the actual read scope cannot confirm. '
++                'Do not claim unsearched parts or the whole file lack a value. '
++                'The deadline does not change authorization or the registered tool scope.')})
+         started, usage = time.perf_counter(), {}
+         status = 'failed'
+         invalid_tool_arguments = False
+--- a/apps/api/app/infrastructure/storage/bounded_agent_runs.py
++++ b/apps/api/app/infrastructure/storage/bounded_agent_runs.py
+@@ -15,7 +15,6 @@
+ 
+ LOCK = RLock()
+ ACTIVE = {"accepted", "running", "recovering"}
+-MODEL_CALL_LIMIT = 3
+ 
+ 
+ def digest(value):
+@@ -99,7 +98,6 @@
+     def reserve_model(self, run_id):
+         def reserve(state):
+             self.require_live(state)
+-            if state["model_calls"] >= MODEL_CALL_LIMIT:raise RuntimeError("AGENT_MODEL_CALL_LIMIT")
+             state["model_calls"] += 1
+         state=self.change(run_id,reserve)
+         return max(.001,state["deadline"]-time.time())

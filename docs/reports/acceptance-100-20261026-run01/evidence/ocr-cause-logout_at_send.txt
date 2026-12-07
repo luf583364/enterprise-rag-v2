@@ -1,0 +1,34 @@
+Traceback (most recent call last):
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\application\chat_attachment_service.py", line 195, in upload
+    parsed = parser.parse(
+             ^^^^^^^^^^^^^
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\domain\ingestion\parsers\advanced.py", line 138, in parse
+    return self._ocr_parse(path, file_id, file_name, content_type)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\domain\ingestion\parsers\advanced.py", line 144, in _ocr_parse
+    result = self._ocr.recognize(path, content_type=content_type, lang=self._lang, pages=None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\infrastructure\llm\model_runtime_scope.py", line 380, in recognize
+    return self._resolve().recognize(path, content_type=content_type, lang=lang, pages=pages)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\infrastructure\ocr\model_access_engine.py", line 210, in recognize
+    send_glm_ocr_image(
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\infrastructure\ocr\model_access_engine.py", line 88, in send_glm_ocr_image
+    response = client.request_json(
+               ^^^^^^^^^^^^^^^^^^^^
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\infrastructure\governed_http.py", line 120, in request_json
+    body = b"".join(self._request_chunks(policy, url, **kwargs))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\infrastructure\governed_http.py", line 333, in _request_chunks
+    raise failure from None
+app.infrastructure.governed_http.ProviderRequestFailed: MODEL_PROVIDER_REJECTED
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "E:\TraeWorkStation\enterprise-rag-v2\docs\reports\acceptance-100-20261026-run01\focused_tests.py", line 39, in traced
+    try:return original(self,**kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\application\chat_attachment_service.py", line 216, in upload
+    raise ChatAttachmentRejected(
+app.domain.context.chat_attachment.ChatAttachmentRejected: attachment text extraction failed

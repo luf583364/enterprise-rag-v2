@@ -1,0 +1,39 @@
+{
+  "case": "dsh-comparison-integrated2-3",
+  "run_id": "2e98bcaa9e2927a2c4e1c18f1b98bfd2987cf0f4effda2d67c53eb74a21551fb",
+  "status": "failed",
+  "request_seconds": 49.97092920000432,
+  "first_answer_event_seconds": 49.28877750000538,
+  "first_answer_note": "First answer_delta/view/table; inspect content for usefulness. Progress excluded.",
+  "agent_model_calls": 3,
+  "all_captured_model_calls": 6,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 3,
+  "non_tool_model_calls": 3,
+  "prompt_tokens": 30411,
+  "completion_tokens": 2812,
+  "reasoning_token_count": 1938,
+  "total_tokens": 33223,
+  "usage_records_available": 6,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "submit_attachment_analysis",
+      "outcome": "submitted"
+    }
+  ],
+  "files": 0,
+  "errors": [
+    "AGENT_TABLE_COLUMNS_CONFLICT"
+  ]
+}

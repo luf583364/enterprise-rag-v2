@@ -1,0 +1,130 @@
+{
+  "status": "published_single_attachment_binding",
+  "published": true,
+  "rolled_back": false,
+  "draft_restored": true,
+  "probes": [
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "connection_revision": 1,
+        "model_id": "deepseek-flash",
+        "purpose_id": "answer"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "66e19f6e31c1422ebc17d0872b78de56",
+        "status": "passed",
+        "model_id": "deepseek-flash",
+        "purpose_id": "answer",
+        "latency_ms": 1016,
+        "error_code": null,
+        "checked_at": "2026-11-05T07:30:04.738762Z",
+        "expires_at": "2026-11-05T07:45:04.738762Z"
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "connection_revision": 1,
+        "model_id": "deepseek-v4-pro",
+        "purpose_id": "conversation_title"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "7dca826656f5482badb6db0df7c7d204",
+        "status": "passed",
+        "model_id": "deepseek-v4-pro",
+        "purpose_id": "conversation_title",
+        "latency_ms": 1375,
+        "error_code": null,
+        "checked_at": "2026-11-05T07:30:06.213410Z",
+        "expires_at": "2026-11-05T07:45:06.213410Z"
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "connection_revision": 1,
+        "model_id": "glm-5.1",
+        "purpose_id": "attachment_analysis"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "d1ba2a32bc324f0b8ac9d23a45e5049a",
+        "status": "passed",
+        "model_id": "glm-5.1",
+        "purpose_id": "attachment_analysis",
+        "latency_ms": 2032,
+        "error_code": null,
+        "checked_at": "2026-11-05T07:30:08.056879Z",
+        "expires_at": "2026-11-05T07:45:08.056879Z"
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "connection_revision": 1,
+        "model_id": "embedding-3",
+        "purpose_id": "embedding"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "e534ed93f8344a1397e3b7f62cbae93a",
+        "status": "passed",
+        "model_id": "embedding-3",
+        "purpose_id": "embedding",
+        "latency_ms": 389,
+        "error_code": null,
+        "checked_at": "2026-11-05T07:30:10.544446Z",
+        "expires_at": "2026-11-05T07:45:10.544446Z"
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "connection_revision": 3
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "047d2ad2f02949abb86323cca5381ff1",
+        "status": "passed",
+        "model_id": null,
+        "purpose_id": null,
+        "latency_ms": 3217,
+        "error_code": null,
+        "checked_at": "2026-11-05T07:30:11.390069Z",
+        "expires_at": "2026-11-05T07:45:11.390069Z"
+      }
+    }
+  ],
+  "http_failures": [],
+  "before_state": {
+    "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+    "activation_revision": 38,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-04T11:06:01.053504Z"
+  },
+  "before_draft_revision": 67,
+  "original_draft_editable_sha256": "c59e34771364c6d4d50a27dbd1ccef0b5a7dbd1a894ad6d8b8fd436f425ed872",
+  "rollback_probe_ceiling": 5,
+  "validation": {
+    "draft_revision": 68,
+    "status": "ready",
+    "issues": []
+  },
+  "state": {
+    "active_release_id": "e09b7217a98d4731b711fda674df44cb",
+    "activation_revision": 39,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-05T07:30:15.481735Z"
+  },
+  "restored_draft_revision": 69,
+  "restored_draft_editable_sha256": "c59e34771364c6d4d50a27dbd1ccef0b5a7dbd1a894ad6d8b8fd436f425ed872",
+  "ended_at": "2026-11-05T07:30:15.931320+00:00"
+}

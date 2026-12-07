@@ -1,0 +1,31 @@
+{
+  "original": {
+    "compared_files": 2744,
+    "changed": [
+      "AGENTS.md",
+      "apps/api/app/domain/analytics/time_model.py",
+      "apps/api/app/tests/test_attachment_model_preauthorization.py",
+      "apps/api/app/tests/test_attachment_model_runtime.py",
+      "apps/api/app/tests/test_model_access_store.py",
+      "apps/api/app/tests/test_office_skill_chat.py",
+      "apps/api/app/tests/test_routing_flexible_metrics.py",
+      "docs/decisions/2026-07-21-compact-sales-date-range-v1.md",
+      "docs/decisions/2026-07-21-shared-relative-time-report-v1.md",
+      "docs/decisions/2026-10-26-business-relative-time-reference-proposed.md"
+    ],
+    "missing": []
+  },
+  "acceptance": {
+    "compared_files": 2744,
+    "changed": [
+      "apps/api/app/tests/test_attachment_model_preauthorization.py",
+      "apps/api/app/tests/test_attachment_model_runtime.py",
+      "apps/api/app/tests/test_model_access_store.py",
+      "apps/api/app/tests/test_office_skill_chat.py"
+    ],
+    "missing": []
+  },
+  "original_env_unchanged": true,
+  "original_env_sha256": "a2510d0ff599aadb55cc0ff15a196c4afc2871752d65e9340a8c4831645dbd93",
+  "checked_at": "2026-10-26T16:46:47.915127+00:00"
+}

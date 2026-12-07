@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="5.288" timestamp="2026-11-02T19:00:46.370222+08:00" hostname="Shuker"><testcase classname="" name="app.tests.test_generated_table_base_api" time="0.000"><error message="collection failure">ImportError while importing test module 'E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\tests\test_generated_table_base_api.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+E:\python3.12.8\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\tests\test_generated_table_base_api.py:10: in &lt;module&gt;
+    from app.application import bounded_agent_online as online, bounded_chat_agent
+app\application\bounded_chat_agent.py:18: in &lt;module&gt;
+    from langchain.agents import create_agent
+E   ModuleNotFoundError: No module named 'langchain'</error></testcase></testsuite></testsuites>

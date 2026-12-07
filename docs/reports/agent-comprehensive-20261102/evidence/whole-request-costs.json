@@ -1,0 +1,62 @@
+[
+  {
+    "case": "measured-chat",
+    "run_id": "5b091f1c003c34a8bccff69b90f1408687713f12c7b7be311e142b71648c98ae",
+    "full_request_model_calls": 1,
+    "candidate_model_calls": 1,
+    "other_model_calls": 0,
+    "embedding_calls": 0,
+    "tool_calls": 0,
+    "seconds": 12.340517299999192,
+    "first_result_seconds": 12.340426199996728,
+    "provider_seconds": 3.0979175567626953
+  },
+  {
+    "case": "measured-sales",
+    "run_id": "32f71e527855a853e6adf967c54359c6352c4b8ace05efe0c45dcbde95f1bfd6",
+    "full_request_model_calls": 2,
+    "candidate_model_calls": 2,
+    "other_model_calls": 0,
+    "embedding_calls": 0,
+    "tool_calls": 1,
+    "seconds": 26.689043799997307,
+    "first_result_seconds": 26.5037971999991,
+    "provider_seconds": 10.59377908706665
+  },
+  {
+    "case": "final-integrated-sales-2024",
+    "run_id": "10112ab851ed2a687b9c5bb40a8b2053e078e6424a4d6e7f3a89508287e78571",
+    "full_request_model_calls": 3,
+    "candidate_model_calls": 2,
+    "other_model_calls": 1,
+    "embedding_calls": 0,
+    "tool_calls": 1,
+    "seconds": 35.99019179999959,
+    "first_result_seconds": 35.989822299998195,
+    "provider_seconds": 17.780296087265015
+  },
+  {
+    "case": "ui-meeting",
+    "run_id": "48e9e16954a7ca84dfab14890b5a72e2e6fc7a3b2c57716e4f94738c18038947",
+    "full_request_model_calls": 3,
+    "candidate_model_calls": 3,
+    "other_model_calls": 0,
+    "embedding_calls": 0,
+    "tool_calls": 2,
+    "seconds": 19.431323051452637,
+    "first_result_seconds": null,
+    "provider_seconds": 14.193805456161499
+  },
+  {
+    "case": "ui-rag",
+    "run_id": "19bc85d8ae72c33557b240cabbb6768ae5df8e4df06dc0abf76e1491f9b35bda",
+    "full_request_model_calls": 5,
+    "candidate_model_calls": 1,
+    "other_model_calls": 4,
+    "embedding_calls": 1,
+    "tool_calls": 1,
+    "seconds": 53.916640520095825,
+    "first_result_seconds": null,
+    "provider_seconds": 24.441704750061035
+  }
+]

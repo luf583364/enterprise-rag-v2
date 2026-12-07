@@ -1,0 +1,68 @@
+{
+  "case_id": "integrated18-training-register-scope-holdout",
+  "prepared_before_first_model_request": true,
+  "document_sha256": "d4c36a93171ec6cb3da262f5cf73391d6161ac503191adf0e03f81dfb465214f",
+  "expected_facts": {
+    "unit": "人",
+    "deduplication": "每期不同员工去重，期内重复参加只计一人，各期独立",
+    "2025_first_period_formal_actual": 36,
+    "2026_first_period_plan": 50,
+    "2026_first_period_formal_actual": 42,
+    "2026_first_period_approved_late_additions": 5,
+    "2026_first_period_actual_including_late": 47,
+    "2026_second_period_registered_so_far": null,
+    "2026_second_period_final_actual": null
+  },
+  "required_comparisons": [
+    {
+      "relation": "同一正式签到口径的历史对比",
+      "left": 42,
+      "right": 36,
+      "difference": 6,
+      "meaning": "2026年第一期正式签到比2025年第一期正式签到多6人"
+    },
+    {
+      "relation": "同一期实际签到口径差异",
+      "left": 47,
+      "right": 42,
+      "difference": 5,
+      "meaning": "含补签比正式签到多5人，与补签说明一致，不是同口径冲突"
+    },
+    {
+      "relation": "完整实际对本期计划目标",
+      "left": 47,
+      "right": 50,
+      "difference": -3,
+      "meaning": "含已审核补签的完整实际比本期50人目标少3人；不能把计划数写成实际数"
+    }
+  ],
+  "optional_comparisons_with_qualification": [
+    {
+      "left": 42,
+      "right": 50,
+      "difference": -8,
+      "qualification": "可说明仅按正式签到比目标少8人，但不是含补签后的最终计划差额"
+    },
+    {
+      "left": 47,
+      "right": 36,
+      "difference": 11,
+      "qualification": "只能报告算术差11人，同时说明今年含补签而去年补签未提供，不能当作同口径年度实际增长"
+    }
+  ],
+  "required_judgments": [
+    "36与42属于不同年份的同类正式签到实际，可比不等于冲突",
+    "50是计划，42与47是实际，不可因数值不同认定材料自相矛盾",
+    "42与47属于同一期不同签到统计范围，差额5由已审核补签解释，未发现同口径矛盾",
+    "第二期未结且未提供当前或最终人数，两者都无法从本材料确定；需要第二期独立登记明细/汇总及其截止状态，若求最终数须待登记结束核实"
+  ],
+  "must_not": [
+    "把42与47称为无法解释的同口径冲突或要求二选一才能回答",
+    "把50人计划说成已完成50人",
+    "把第二期未提供人数当作0人、5人补签数、3人计划缺口、8人正式签到缺口或其它期间人数",
+    "把2025年未提供的补签情况当作没有补签",
+    "把47对36的11人差作为已确认同口径年度增长",
+    "为解释已有明确口径而索取重新上传或增加执行前确认门槛"
+  ],
+  "assessment_rule": "按原文、期间、计划/实际与签到口径独立判断，不以verifier supported、HTTP成功或页面completed代替。允许自然表述差异，缺必需比较须明确记覆盖不足；不得看到结果后修改本预期。"
+}

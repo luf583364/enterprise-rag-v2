@@ -1,0 +1,22 @@
+{
+  "page": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\architecture-audit-2026-11-12\\2026-11-13-architecture-explorer.html",
+  "module_instances_clicked": 44,
+  "unique_modules": 36,
+  "source_targets_checked": 109,
+  "views": 3,
+  "viewports": [
+    1440,
+    1024,
+    768,
+    390
+  ],
+  "deep_link": true,
+  "history_back": true,
+  "keyboard_enter": true,
+  "source_expansion": true,
+  "edges_crossing_unrelated_nodes": 0,
+  "page_errors": [],
+  "business_http_requests": 0,
+  "artifact_sha256": "94d17892ed7de96b5f4566c2e8788ef0e6f896d371f02a9077d9f85cca1a3f9a",
+  "acceptance_scope": "Desktop. Earlier narrow-screen checks are not an acceptance requirement."
+}

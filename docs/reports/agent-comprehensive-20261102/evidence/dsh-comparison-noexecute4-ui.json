@@ -1,0 +1,216 @@
+{
+  "entry": "ordinary employee browser send button",
+  "input": {
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_analysis_refresh": false,
+    "message": "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+    "skill_selection": null,
+    "instruction_skill_selection": null,
+    "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+    "kb_id": null,
+    "resource_scope_mode": null,
+    "resource_ids": [],
+    "attachment_refs": [],
+    "collection_name": null,
+    "history": [],
+    "stream": true,
+    "delivery_preference": "answer",
+    "requested_analysis_output_ref": null,
+    "workspace_mode": "auto",
+    "routing_trace_id": null,
+    "client_correlation_id": "turn-c9fd71e9-2227-49bd-9eb1-42b0a0bd81ca",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": "report-delivery-progress.v1",
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": "verified-section-stream.v1",
+    "expected_session_revision": 8,
+    "clarification_resume": null
+  },
+  "seconds": 13.747205972671509,
+  "timing_note": "Recovered server elapsed; browser SSE body retrieval failed. Not client request wall time.",
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "60733f12-2b5f-4262-976a-49a318a6192c",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "timestamp": "2026-11-02T09:55:40.453305+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "60733f12-2b5f-4262-976a-49a318a6192c",
+        "agent_run_id": "616d0403ff5317912252fee033f4a808d1a0f0773e4c60e67cce483774bef903",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T09:55:33.208915Z",
+        "elapsed_ms": 9583,
+        "operations": [
+          {
+            "operation_id": "op-81f7cc7b4774afad",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "running",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:55:42.792016Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "60733f12-2b5f-4262-976a-49a318a6192c",
+        "agent_run_id": "616d0403ff5317912252fee033f4a808d1a0f0773e4c60e67cce483774bef903",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T09:55:33.208915Z",
+        "elapsed_ms": 13412,
+        "operations": [
+          {
+            "operation_id": "op-81f7cc7b4774afad",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:55:42.792016Z",
+            "finished_at": "2026-11-02T09:55:46.620481Z",
+            "elapsed_ms": 3801,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "60733f12-2b5f-4262-976a-49a318a6192c",
+        "agent_run_id": "616d0403ff5317912252fee033f4a808d1a0f0773e4c60e67cce483774bef903",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": [],
+        "started_at": "2026-11-02T09:55:33.208915Z",
+        "elapsed_ms": 13466,
+        "operations": [
+          {
+            "operation_id": "op-81f7cc7b4774afad",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:55:42.792016Z",
+            "finished_at": "2026-11-02T09:55:46.620481Z",
+            "elapsed_ms": 3801,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "60733f12-2b5f-4262-976a-49a318a6192c",
+        "agent_run_id": "616d0403ff5317912252fee033f4a808d1a0f0773e4c60e67cce483774bef903",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": [],
+        "started_at": "2026-11-02T09:55:33.208915Z",
+        "elapsed_ms": 13466,
+        "operations": [
+          {
+            "operation_id": "op-81f7cc7b4774afad",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:55:42.792016Z",
+            "finished_at": "2026-11-02T09:55:46.620481Z",
+            "elapsed_ms": 3801,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "核对方式简要说明（本轮不读取、不生成、不查询）：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. **对齐三列**：以“任务、负责人、截止日期”为固定列顺序，逐条与交接记录原文一一对应。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. **逐字摘录**：任务、负责人、日期都直接取原文文字，不改写、不统一格式、不推断；原文怎么写就怎么录。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. **日期不加工**：不做日期换算或补全，原文没有的日期不填、不推测。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "4. **缺失处理**：原文未写负责人或截止日期的，按你最初的要求标为「待确认」（若按原方案则留空为 null，二者需你确认口径"
+    },
+    {
+      "type": "answer_delta",
+      "content": "），并在核验时逐行指出对应原文位置。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "5. **逐行溯源**：每行都保留对应原文引用与出处位置，便于你抽查某一行是否确为原文摘录、有无被改写或补写。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "6. **边界自检**：不加入分析结论、不添加建议列，行数应与交接记录中的任务条目数一致。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "需要开始读取并出表时告诉我即可，我会先读原文再生成 Excel。"
+    },
+    {
+      "type": "done",
+      "request_id": "60733f12-2b5f-4262-976a-49a318a6192c",
+      "latency_ms": 6375
+    }
+  ],
+  "event_source": "Server persisted events recovered after browser protocol response-body limitation; no second execution."
+}

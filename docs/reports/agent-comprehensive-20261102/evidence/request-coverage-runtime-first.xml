@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="10" time="8.107" timestamp="2026-11-04T14:11:32.919665+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_missing_requests_are_reported_even_with_advice_slot_and_verified_facts" time="2.171" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_grounded_unknown_with_specific_information_needed_can_cover_request" time="0.038" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_requirement_is_lost_when_its_advice_is_removed_by_semantic_verification" time="0.036" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[{&quot;units&quot;:[]}-ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID]" time="0.033" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[{&quot;units&quot;:[{&quot;id&quot;:&quot;R1&quot;,&quot;status&quot;:&quot;answered&quot;,&quot;claims&quot;:[&quot;foreign&quot;]}]}-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]" time="0.033" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[failure2-ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT]" time="0.033"><failure message="AssertionError: assert 'ATTACHMENT_S...R_UNAVAILABLE' == 'ATTACHMENT_S...IFIER_TIMEOUT'&#10;  &#10;  - ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT&#10;  ?                              ^ ^ ^ ^&#10;  + ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE&#10;  ?                              ^^^^ ^ ^^ ^^^^^^^^^^">failure = TimeoutError('provider timeout')
+reason = 'ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT'
+
+    @pytest.mark.parametrize('failure,reason', [
+        ('{"units":[]}', 'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID'),
+        ('{"units":[{"id":"R1","status":"answered","claims":["foreign"]}]}', 'ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH'),
+        (TimeoutError('provider timeout'), 'ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT'),
+    ])
+    def test_coverage_failure_is_technical_not_a_false_missing_content_judgment(failure,reason):
+        request=handoff('说明当前执行状态')
+        proposal=draft(unknown=True,advice=True)
+        artifact,_,_=analyze(proposal,Completion(failure=failure),request)
+&gt;       assert artifact.request_coverage.failure_code==reason
+E       AssertionError: assert 'ATTACHMENT_S...R_UNAVAILABLE' == 'ATTACHMENT_S...IFIER_TIMEOUT'
+E         
+E         - ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT
+E         ?                              ^ ^ ^ ^
+E         + ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE
+E         ?                              ^^^^ ^ ^^ ^^^^^^^^^^
+
+apps\api\app\tests\test_attachment_request_coverage_runtime.py:150: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_output_budget_fails_before_provider_and_keeps_request_units" time="0.012" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[complete]" time="3.374" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[decline]" time="0.469"><failure message="AssertionError: assert (1 == 1 and 'completed' == 'limited'&#10; +  where 1 = len([AttachmentFullTextVerifiedAnalysisV1(schema_version='attachment-full-text-verified-analysis.v1', analysis_artifact_id...aim_ids=('attachment-semantic-claim-54548e42ef7066ef9aa0a8c5',), explanation='已明确未知和需要补充的检查记录。')), failure_code=None))])&#10;  &#10;  - limited&#10;  + completed)">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/agent_comprehensive_runtime/coverage47a/test_real_loop_fills_missing_c1')
+mode = 'decline'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('mode',['complete','decline','foreign_source'])
+    async def test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice(tmp_path,mode):
+        from app.application.answer_view_projector_v1 import attachment_compatibility_text
+        from app.application.bounded_chat_agent import BoundedChatAgent
+        from app.schemas.events import AnswerDeltaEvent,DoneEvent
+        from app.tests.test_bounded_chat_agent import Adapter,request as chat_request,setup
+        query='说明当前执行状态；列出待确认资料；给出后续建议。'
+        chat=chat_request(attachment_refs=[REF]).model_copy(update={'message':query})
+        store,run_id=setup(tmp_path,chat)
+        proposal=draft(advice=True)
+        complete=draft(unknown=True,advice=True)
+        extra=complete.claims[3].model_dump(mode='json')
+        if mode=='foreign_source':
+            extra['source_refs']=['outside-source']
+        repair=(None,{'content':'无法完成'}) if mode=='decline' else ('revise_attachment_analysis',{'additions':[extra]})
+        adapter=Adapter([('read_attachment',{'attachment_ref':REF}),
+            ('submit_attachment_analysis',{'draft':proposal.model_dump(mode='json')}),repair])
+        seen=[]
+        async def delegate(req,**kwargs):
+            candidate=kwargs['attachment_analysis_draft']
+            artifact,_,controlled_request=analyze(candidate,request=handoff(query))
+            seen.append(artifact)
+            review=attachment_draft_review(candidate,artifact,controlled_request.evidence)
+            if review is not None:
+                kwargs['attachment_draft_review_consumer'](review)
+            delivered=AttachmentFullTextDeliveryCoordinator().deliver(controlled_request.evidence,artifact,
+                locale='zh-CN',timezone='Asia/Shanghai',observed_at=NOW+timedelta(seconds=4))
+            kwargs['delivery_view_consumer'](delivered.answer_view)
+            yield AnswerDeltaEvent(content=attachment_compatibility_text(delivered.answer_view))
+            yield DoneEvent(request_id='req-1',latency_ms=1)
+        source=NS(source_id=REF,text=SOURCE,content_sha256='b'*64,
+            text_sha256=hashlib.sha256(SOURCE.encode()).hexdigest(),source_version='1')
+        agent=BoundedChatAgent(store=store,run_id=run_id,guard=lambda:[],query=None,
+            read_sources=lambda:[source],bind_sources=lambda _:None)
+        events=[event async for event in agent.stream(chat,runtime=NS(resolve=lambda *args:adapter),
+            sources=None,legacy=delegate,request_id_override='req-1')]
+        state=store.read(run_id)
+        assert len(adapter.inputs)==3
+        feedback=json.loads([m for m in adapter.inputs[-1]['messages'] if m['role']=='tool'][-1]['content'])
+        assert len(feedback['missing_requirements'])==2
+        assert feedback['allowed_source_refs']==[REF]
+        answer=''.join(event.content for event in events if event.type=='answer_delta')
+        if mode=='complete':
+            assert len(seen)==2 and UNKNOWN in answer and ADVICE in answer
+            assert '未完成请求' not in answer and state['execution_progress']['status']=='completed'
+            assert not any(event.type=='error' for event in events)
+            assert state['analysis_draft']['claims'][:3]==proposal.model_dump(mode='json')['claims'][:3]
+        elif mode=='decline':
+&gt;           assert len(seen)==1 and state['execution_progress']['status']=='limited'
+E           AssertionError: assert (1 == 1 and 'completed' == 'limited'
+E            +  where 1 = len([AttachmentFullTextVerifiedAnalysisV1(schema_version='attachment-full-text-verified-analysis.v1', analysis_artifact_id...aim_ids=('attachment-semantic-claim-54548e42ef7066ef9aa0a8c5',), explanation='已明确未知和需要补充的检查记录。')), failure_code=None))])
+E             
+E             - limited
+E             + completed)
+
+apps\api\app\tests\test_attachment_request_coverage_runtime.py:217: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[foreign_source]" time="0.480" /></testsuite></testsuites>

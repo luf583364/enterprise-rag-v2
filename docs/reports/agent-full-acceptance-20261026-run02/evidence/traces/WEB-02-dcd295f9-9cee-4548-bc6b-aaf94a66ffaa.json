@@ -1,0 +1,641 @@
+{
+  "case_id": "WEB-02",
+  "request_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+  "reads": {
+    "queries": {
+      "status": 200,
+      "body": {
+        "query": {
+          "request_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+          "actor_username": "acceptance26_employee",
+          "actor_display_name": "验收专用-employee",
+          "actor_department": null,
+          "session_id": "2fb8b241f82e40d78bb94d83d3ff9025",
+          "record_source": "runtime",
+          "workspace_trace_id": null,
+          "ts": "2026-10-26T16:12:56.911814+00:00",
+          "route": "chat",
+          "query_type": "unknown",
+          "kb_id": null,
+          "db_query_id": null,
+          "release_id": "rel-20260721-073257",
+          "latency_ms": 2811,
+          "table_fact_hits": 0,
+          "vector_hits": 0,
+          "rerank_hits": 0,
+          "semantic_query_type": "summary",
+          "working_memory_total_turns": 0,
+          "working_memory_selected_turns": 0,
+          "working_memory_selection_mode": "none",
+          "working_memory_tokens": 0,
+          "context_selected_assembly": "",
+          "context_query_allocated_tokens": 0,
+          "context_query_used_tokens": 0,
+          "context_memory_allocated_tokens": 4000,
+          "context_memory_used_tokens": 0,
+          "context_memory_dropped_blocks": 0,
+          "context_memory_drop_reason_codes": [
+            "ATOMIC_CONTEXT_ASSEMBLY"
+          ],
+          "context_evidence_allocated_tokens": 0,
+          "context_evidence_used_tokens": 0,
+          "context_evidence_dropped_blocks": 0,
+          "context_evidence_drop_reason_codes": [],
+          "context_output_allocated_tokens": 0,
+          "context_output_used_tokens": 0,
+          "candidate_k": 0,
+          "retrieved_count": 0,
+          "rerank_top_n": 0,
+          "rerank_input_count": 0,
+          "rerank_output_count": 0,
+          "context_default_top_n": 0,
+          "context_selected_count": 0,
+          "context_dropped_count": 0,
+          "context_tokens": 0,
+          "context_selection_mode": "",
+          "max_output_tokens": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "reasoning_tokens": 0,
+          "finish_reason": "",
+          "answer_strategy": "",
+          "map_groups": 0,
+          "map_partials": 0,
+          "refused": false,
+          "reason_codes": [
+            "ROUTE_PLAN_EXECUTION_ADAPTED",
+            "LEGACY_ROUTE_WEB_SEARCH",
+            "DELIVERY_PLAN_READY"
+          ],
+          "disposition": "proceed",
+          "terminal_stage": "delivery",
+          "authorization_outcome": "full",
+          "execution_invoked": true,
+          "retrieval_invoked": true,
+          "standalone_query": "请联网查找LangSmith官方如何评估Agent轨迹的文档，概括两点并附原文链接。",
+          "answer_preview": "从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.ten\n当前回答依据搜索结果摘要，打开引用来源可查看网页原文。",
+          "schema_version": 6
+        },
+        "audit": [],
+        "conversation": {
+          "question": "请联网查找LangSmith官方如何评估Agent轨迹的文档，概括两点并附原文链接。",
+          "answer": "从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.ten\n\n证据限制：\n- 当前回答依据搜索结果摘要，打开引用来源可查看网页原文。"
+        }
+      }
+    },
+    "spans": {
+      "status": 200,
+      "body": [
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "539aa36a3a2e49ba",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.runtime_bound",
+          "start_ts": "2026-10-26T16:12:54.094311+00:00",
+          "end_ts": "2026-10-26T16:12:54.094311+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "runtime_versions": "{\"release_id\":\"rel-20260721-073257\",\"configuration_version\":\"configuration.sha256:a3920b69d52e776c4d7c31a5e9117d493a5c7dbc1bb3b07915605690fb2d9f35\",\"capability_registry_version\":\"capability-registry.sha256:df2f4738479117ec445877b2c1f3017bd2ca8376b125d0dcc178af28bf86d102\",\"data_profile_version\":\"data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc\",\"source_binding_version\":\"source-binding.sha256:e125062769f858bb3c58f1dcccb4097804dece6da392d985f2e03a87a5a532c3\",\"policy_snapshot_version\":null,\"index_versions\":[]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "0bf172988bea42a0",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "request.received",
+          "start_ts": "2026-10-26T16:12:54.163082+00:00",
+          "end_ts": "2026-10-26T16:12:54.163082+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "request",
+            "version": 1,
+            "reason": "STARTED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "52ba6f2c9a444c5f",
+          "parent_span_id": "0bf172988bea42a0",
+          "linked_parent_span_ids": [],
+          "name": "identity.resolved",
+          "start_ts": "2026-10-26T16:12:54.178340+00:00",
+          "end_ts": "2026-10-26T16:12:54.178340+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "identity",
+            "version": 1,
+            "count": 1,
+            "reason": "IDENTITY_RESOLVED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "40d88564586845a8",
+          "parent_span_id": "52ba6f2c9a444c5f",
+          "linked_parent_span_ids": [],
+          "name": "session.validated",
+          "start_ts": "2026-10-26T16:12:54.189352+00:00",
+          "end_ts": "2026-10-26T16:12:54.189352+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "session",
+            "version": 1,
+            "count": 0,
+            "reason": "SESSION_VALIDATED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "82b9192c8d914610",
+          "parent_span_id": "40d88564586845a8",
+          "linked_parent_span_ids": [],
+          "name": "runtime.snapshot.bound",
+          "start_ts": "2026-10-26T16:12:54.198367+00:00",
+          "end_ts": "2026-10-26T16:12:54.198367+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "runtime_snapshot",
+            "version": 1,
+            "hash": "sha256:9f01d8eebb1fad058d6057117462684604da3d85c709d6085f119176e06415c2",
+            "ref": "runtime:9f01d8eebb1fad058d60571174626846",
+            "count": 6,
+            "reason": "RELEASE_BOUND"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "e1c4ad2a44964a0e",
+          "parent_span_id": "82b9192c8d914610",
+          "linked_parent_span_ids": [],
+          "name": "query.envelope.created",
+          "start_ts": "2026-10-26T16:12:54.208123+00:00",
+          "end_ts": "2026-10-26T16:12:54.208123+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "query_envelope",
+            "version": 1,
+            "hash": "sha256:fe23da4df6d0db589f0b5bc827f1c6c4729f615bfb41fcbd82e8ab3bd33960ea",
+            "ref": "envelope:fe23da4df6d0db589f0b5bc827f1c6c4",
+            "count": 0,
+            "reason": "QUERY_ENVELOPE_CREATED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "1b1a1c69af0f4354",
+          "parent_span_id": "e1c4ad2a44964a0e",
+          "linked_parent_span_ids": [],
+          "name": "context.packet.created",
+          "start_ts": "2026-10-26T16:12:54.341088+00:00",
+          "end_ts": "2026-10-26T16:12:54.341088+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "context_packet",
+            "version": 1,
+            "ref": "context:b4446dc8-45f3-4934-b6bb-db4f30d3801f",
+            "count": 0,
+            "reason": "CONTEXT_BUILT"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "f38a5586c6914f94",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.memory",
+          "start_ts": "2026-10-26T16:12:54.341088+00:00",
+          "end_ts": "2026-10-26T16:12:54.715738+00:00",
+          "duration_ms": 375,
+          "status": "ok",
+          "attributes": {
+            "total_turns": 0,
+            "selected_turns": 0,
+            "selection_mode": "none",
+            "memory_tokens": 0,
+            "relevance_reason": "no_substantive_history",
+            "context_assembly_schema": "context_assembly_plan.v1",
+            "context_assembly_budget_tokens": 4000,
+            "context_assembly_selected_blocks": 0,
+            "context_assembly_dropped_blocks": 0,
+            "context_assembly_overflow": false,
+            "context_assembly_reason_codes": "ATOMIC_CONTEXT_ASSEMBLY",
+            "context_assembly_applied": true
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "f1e190464e644251",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.query_routing",
+          "start_ts": "2026-10-26T16:12:54.349136+00:00",
+          "end_ts": "2026-10-26T16:12:54.394683+00:00",
+          "duration_ms": 45,
+          "status": "ok",
+          "attributes": {},
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "ca4c8ec5160842c1",
+          "parent_span_id": "1b1a1c69af0f4354",
+          "linked_parent_span_ids": [],
+          "name": "understanding.candidate.created",
+          "start_ts": "2026-10-26T16:12:54.356138+00:00",
+          "end_ts": "2026-10-26T16:12:54.356138+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "understanding_candidate",
+            "version": 1,
+            "hash": "sha256:73a916353b7effe2759eae3fab8b593dc91d6efc5dffb8d17ffb636c746cdd64",
+            "count": 1,
+            "reason": "UNDERSTANDING_RESOLVED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "c9bbf4afd83043cc",
+          "parent_span_id": "ca4c8ec5160842c1",
+          "linked_parent_span_ids": [],
+          "name": "slots.resolved",
+          "start_ts": "2026-10-26T16:12:54.362741+00:00",
+          "end_ts": "2026-10-26T16:12:54.362741+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "resolved_slots",
+            "version": 1,
+            "hash": "sha256:0b249fc52fb1fa420bfda795b94e768dd4d13308b5e4b055d7d6bb2b4dd5ebcc",
+            "count": 0,
+            "reason": "SLOTS_RESOLVED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "11be79ee6f8c49e2",
+          "parent_span_id": "c9bbf4afd83043cc",
+          "linked_parent_span_ids": [],
+          "name": "scope.authorized",
+          "start_ts": "2026-10-26T16:12:54.373263+00:00",
+          "end_ts": "2026-10-26T16:12:54.373263+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "authorized_scope",
+            "version": 1,
+            "hash": "sha256:8048b9c5ff364f10992d814b776de94937ce2e7b0679dde7e7a5bfe85c182457",
+            "ref": "scope:8048b9c5ff364f10992d814b",
+            "count": 1,
+            "reason": "SCOPE_AUTHORIZED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "5c64a776f61141a7",
+          "parent_span_id": "11be79ee6f8c49e2",
+          "linked_parent_span_ids": [],
+          "name": "route.plan.created",
+          "start_ts": "2026-10-26T16:12:54.380263+00:00",
+          "end_ts": "2026-10-26T16:12:54.380263+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "route_plan",
+            "version": 1,
+            "hash": "sha256:02598e40b7933bcb722e6e47e4797f23c5bd3e23b7b370fdb7125e7826ea2360",
+            "ref": "route-plan:d277ec56194bf50f072d917d",
+            "count": 1,
+            "reason": "ROUTE_PLANNED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "e93d1884f0404de0",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.context",
+          "start_ts": "2026-10-26T16:12:54.730179+00:00",
+          "end_ts": "2026-10-26T16:12:54.730179+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "history_turns": 0,
+            "history_turns_raw": 0,
+            "has_kb": false,
+            "dialogue_act": "new_question",
+            "rewrite": "none",
+            "turn_kind": "standalone",
+            "query_action": "pass_through",
+            "conversation_action": "new_question",
+            "history_scope": "none",
+            "rule_hit": "resolver_standalone",
+            "llm_called": false,
+            "llm_confidence": "1.000",
+            "history_turn_count": 0,
+            "recent_memory_turn_count": 0,
+            "selected_turn_indices": "",
+            "reason_tags": ""
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "02a9b1ff93e14222",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.route",
+          "start_ts": "2026-10-26T16:12:54.738921+00:00",
+          "end_ts": "2026-10-26T16:12:54.738921+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "route": "chat",
+            "reason_count": 2,
+            "has_valid_db_slot": false,
+            "execution_mode": "normal",
+            "retrieval_skipped": false,
+            "router_required": true
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "5b2ecb257b1a4edf",
+          "parent_span_id": "5c64a776f61141a7",
+          "linked_parent_span_ids": [],
+          "name": "replay.snapshot.created",
+          "start_ts": "2026-10-26T16:12:54.752678+00:00",
+          "end_ts": "2026-10-26T16:12:54.752678+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "schema": "replay_snapshot",
+            "version": 4,
+            "hash": "sha256:ca8795d7c1b2d59171930cc7a9531fa9a11fb086d618762fe7213fa9aaf34890",
+            "ref": "replay:9b338f088b83afe1d5b8745503c4bd8f",
+            "count": 7,
+            "reason": "RESTRICTED_REPLAY_CAPTURED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "f157940d618f4447",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "execution.tool",
+          "start_ts": "2026-10-26T16:12:54.761290+00:00",
+          "end_ts": "2026-10-26T16:12:56.802720+00:00",
+          "duration_ms": 2046,
+          "status": "ok",
+          "attributes": {
+            "node_id": "node:web-search:ada8ee98967717b6b745625a",
+            "tool_name": "web_search",
+            "outcome": "ok",
+            "tool_call_id": "1787fa84-27fc-4577-8e46-29c7566f05b2"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "e83766cb0f97478c",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.answer",
+          "start_ts": "2026-10-26T16:12:54.761290+00:00",
+          "end_ts": "2026-10-26T16:12:56.898765+00:00",
+          "duration_ms": 2139,
+          "status": "ok",
+          "attributes": {
+            "chunks": 1,
+            "refused": false,
+            "max_output_tokens": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "reasoning_tokens": 0,
+            "finish_reason": "",
+            "answer_strategy": ""
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "span_id": "2a0a7d96ed8e4e18",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.delivery_transport",
+          "start_ts": "2026-10-26T16:12:56.923956+00:00",
+          "end_ts": "2026-10-26T16:12:56.923956+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "operation_stage": "{\"layer\":\"delivery\",\"status\":\"succeeded\",\"authority\":\"legacy\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[{\"artifact_type\":\"answer_view\",\"artifact_id\":\"answer-view-92b6000c426e1cfa49639084\",\"artifact_hash\":\"406c363cb55d1fedd5a875df2db00ef61b11845e824e48df62effca115cf7ef3\",\"revision\":null}],\"metrics\":[],\"reason_codes\":[\"SERVER_OUTPUT_COMPLETED\"]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        }
+      ]
+    },
+    "evidence": {
+      "status": 404,
+      "body": {
+        "detail": "unknown request_id: dcd295f9-9cee-4548-bc6b-aaf94a66ffaa"
+      }
+    },
+    "operation": {
+      "status": 200,
+      "body": {
+        "schema_version": "operation-snapshot.v1",
+        "request_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+        "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+        "generated_at": "2026-10-26T16:23:14.222484Z",
+        "overall_status": "partial",
+        "runtime": {
+          "release_id": "rel-20260721-073257",
+          "configuration_version": "configuration.sha256:a3920b69d52e776c4d7c31a5e9117d493a5c7dbc1bb3b07915605690fb2d9f35",
+          "capability_registry_version": "capability-registry.sha256:df2f4738479117ec445877b2c1f3017bd2ca8376b125d0dcc178af28bf86d102",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "source_binding_version": "source-binding.sha256:e125062769f858bb3c58f1dcccb4097804dece6da392d985f2e03a87a5a532c3",
+          "policy_snapshot_version": null,
+          "index_versions": []
+        },
+        "stages": [
+          {
+            "layer": "query_routing",
+            "status": "succeeded",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": 45,
+            "artifact_refs": [
+              {
+                "artifact_type": "query_envelope",
+                "artifact_id": "envelope:fe23da4df6d0db589f0b5bc827f1c6c4",
+                "artifact_hash": "fe23da4df6d0db589f0b5bc827f1c6c4729f615bfb41fcbd82e8ab3bd33960ea",
+                "revision": null
+              },
+              {
+                "artifact_type": "route_plan",
+                "artifact_id": "route-plan:d277ec56194bf50f072d917d",
+                "artifact_hash": "02598e40b7933bcb722e6e47e4797f23c5bd3e23b7b370fdb7125e7826ea2360",
+                "revision": null
+              }
+            ],
+            "metrics": [
+              {
+                "name": "routing.goal_count",
+                "value": 1,
+                "unit": "count"
+              }
+            ],
+            "reason_codes": [
+              "ROUTING_RUNTIME_SPAN_RECORDED",
+              "ROUTING_OPERATION_RECORDED"
+            ]
+          },
+          {
+            "layer": "execution",
+            "status": "not_recorded",
+            "authority": "none",
+            "source_kinds": [],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "SOURCE_NOT_RECORDED"
+            ]
+          },
+          {
+            "layer": "evidence",
+            "status": "not_recorded",
+            "authority": "none",
+            "source_kinds": [],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "SOURCE_NOT_RECORDED"
+            ]
+          },
+          {
+            "layer": "analysis",
+            "status": "limited",
+            "authority": "legacy",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": 2139,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "RECORDED_OPERATION_WITHOUT_LAYER_OUTCOME",
+              "COMPATIBILITY_ANSWER_NOT_VERIFIED_ANALYSIS"
+            ]
+          },
+          {
+            "layer": "delivery",
+            "status": "succeeded",
+            "authority": "legacy",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [
+              {
+                "artifact_type": "answer_view",
+                "artifact_id": "answer-view-92b6000c426e1cfa49639084",
+                "artifact_hash": "406c363cb55d1fedd5a875df2db00ef61b11845e824e48df62effca115cf7ef3",
+                "revision": null
+              }
+            ],
+            "metrics": [],
+            "reason_codes": [
+              "SERVER_OUTPUT_COMPLETED"
+            ]
+          }
+        ],
+        "availability": [
+          {
+            "source_kind": "query_log",
+            "status": "available",
+            "reason_codes": [
+              "QUERY_LOG_AVAILABLE"
+            ]
+          },
+          {
+            "source_kind": "audit",
+            "status": "not_recorded",
+            "reason_codes": [
+              "AUDIT_NOT_RECORDED"
+            ]
+          },
+          {
+            "source_kind": "runtime_span",
+            "status": "available",
+            "reason_codes": [
+              "RUNTIME_SPAN_AVAILABLE"
+            ]
+          },
+          {
+            "source_kind": "evidence_store",
+            "status": "not_recorded",
+            "reason_codes": [
+              "EVIDENCE_STORE_NOT_RECORDED"
+            ]
+          }
+        ],
+        "audit_summary": {
+          "record_count": 0,
+          "allowed_count": 0,
+          "denied_count": 0,
+          "failed_count": 0,
+          "reason_codes": [
+            "AUDIT_NOT_RECORDED"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "status": "prepared_only",
+  "source_manifest": "Both final approved hashes/test handoffs pending; neither file synchronized",
+  "rollback_base": "4db6b50b676945fbb32008d7481374db",
+  "business_hard_deadline": "2026-11-03T01:46:59.299806Z",
+  "new_session": false,
+  "new_grant": false,
+  "role_restore": false,
+  "model_requests": 0,
+  "next": "Explicit start required; originalR1->R2->R3 same session each once, current result dependency checks; keep exact extraction verification",
+  "pending_runtime_paths": [
+    "apps/api/app/application/chat_model_sources.py",
+    "apps/api/app/application/bounded_chat_agent.py"
+  ],
+  "holdout_limitation": "New plan-vs-actual guidance is not a retest or repair proof for frozen holdout; no new sample/model request"
+}

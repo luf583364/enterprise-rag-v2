@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="76" time="35.879" timestamp="2026-11-05T12:35:05.147740+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[supported]" time="2.123" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[wrong_slot]" time="0.545" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[declined]" time="0.417" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[malformed]" time="0.495" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_draft_review_identity_mismatch_is_not_repairable" time="0.301" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[False]" time="0.500" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[True]" time="0.443" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[targeted]" time="0.738" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel" time="0.395"><failure message="AssertionError: assert ('failed' == 'completed'&#10;  &#10;  - completed&#10;  + failed)">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/pytest-seams53-filechain/test_real_analysis_protocol_re0')
+
+    @pytest.mark.anyio
+    async def test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel(tmp_path):
+        """Real graph/Evidence/Analysis/Delivery/export; only model decisions are scripted."""
+        import hashlib
+        import json
+        from datetime import timedelta
+        from openpyxl import load_workbook
+        from app.application.answer_view_projector_v1 import attachment_compatibility_text
+        from app.application.attachment_draft_review import attachment_draft_review
+        from app.application.attachment_draft_strategy import AttachmentDraftStrategy
+        from app.application.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
+        from app.application.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
+        from app.application.attachment_semantic_entailment_verifier import BatchAttachmentSemanticEntailmentVerifier
+        from app.application.bounded_chat_agent import BoundedChatAgent
+        from app.application.claim_verifier_v2 import ClaimVerifierV2
+        from app.tests._evidence_ingress_fixtures import NOW
+        from app.tests.test_attachment_execution_evidence_contract import _payload
+        from app.tests.test_attachment_full_text_analysis import _request
+        from app.tests.test_bounded_chat_agent import Adapter, request, setup
+    
+        original = 'Inspect before restart;Record the result after restart.'
+        source_ref = 'att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        good, bad, corrected = 'Inspect before restart', 'Restart without inspection', 'Record the result after restart'
+        payload = _payload()
+        excerpt = payload.excerpts[0].model_copy(update={
+            'text': original, 'char_end': len(original),
+            'content_hash': hashlib.sha256(original.encode()).hexdigest(),
+        })
+        handoff = _request(payload=payload.model_copy(update={'excerpts': (excerpt,)}))
+        proposal = AttachmentAnalysisDraftV1.model_validate({'claims': [{
+            'source_refs': [source_ref], 'statement_kind': 'fact', 'source_type_column': 1,
+            'record_set': {'title': 'Inspection', 'columns': ['Action', 'Source'],
+                           'rows': [[good, '原文明确'], [bad, '原文明确']]},
+        }]})
+    
+        class Completion:
+            def __init__(self):
+                self.calls = []
+                self.broken_once = False
+    
+            def complete(self, request):
+                data = json.loads(request.prompt.split('VERIFICATION_DATA_START\n')[1]
+                                  .split('\nVERIFICATION_DATA_END')[0])
+                self.calls.append((request, data))
+                if data.get('task') == 'request_coverage':
+                    from app.tests.test_attachment_full_text_analysis import _covered_response
+                    return _covered_response(data)
+                candidates = data.get('candidates', [{'id': 'single', 'claim': data.get('claim')}])
+                texts = {candidate['id']: candidate['claim']['content']['rows'][0][0]
+                         for candidate in candidates}
+                if bad in texts.values() and not self.broken_once:
+                    self.broken_once = True
+                    return '{"units":'  # Technical failure, never a semantic verdict.
+                decisions = []
+                for unit in data['review_units']:
+                    text = texts[unit.get('candidate_id', 'single')]
+                    rejected = text == bad and unit['path'].endswith('rows[0][0]')
+                    decision = {'id': unit['id'], 'verdict': 'unsupported' if rejected else 'supported',
+                                'reason': 'contradiction' if rejected else 'source_support',
+                                'evidence': ['Q2' if text == corrected else 'Q1']}
+                    if rejected:
+                        decision['gap'] = 'The source requires inspection before restart.'
+                    decisions.append(decision)
+                return json.dumps({'units': decisions})
+    
+        completion = Completion()
+        coordinator = AttachmentFullTextAnalysisCoordinator(verifier=ClaimVerifierV2(
+            semantic_verifier=BatchAttachmentSemanticEntailmentVerifier(completion, repair_protocol=True, max_output_tokens=4096)))
+        analyses, views, drafts, reviews = [], [], [], []
+    
+        async def delegate(chat_request, **kwargs):
+            candidate = kwargs['attachment_analysis_draft']
+            drafts.append(candidate)
+            result = coordinator.analyze(handoff, produced_at=NOW + timedelta(seconds=3),
+                                         strategy=AttachmentDraftStrategy(candidate))
+            analyses.append(result)
+            assert result.artifact is not None
+            review = attachment_draft_review(candidate, result.artifact, handoff.evidence)
+            if review is not None:
+                reviews.append(review)
+                kwargs['attachment_draft_review_consumer'](review)
+            delivered = AttachmentFullTextDeliveryCoordinator().deliver(
+                handoff.evidence, result.artifact, locale='zh-CN', timezone='Asia/Shanghai',
+                observed_at=NOW + timedelta(seconds=4))
+            assert delivered.answer_view is not None
+            views.append(delivered.answer_view)
+            kwargs['delivery_view_consumer'](delivered.answer_view)
+            yield AnswerDeltaEvent(content=attachment_compatibility_text(delivered.answer_view))
+            yield DoneEvent(request_id='req-1', latency_ms=1)
+    
+        chat = request(attachment_refs=[source_ref])
+        store, run_id = setup(tmp_path, chat)
+        adapter = Adapter([
+            ('read_attachment', {'attachment_ref': source_ref}),
+            ('submit_attachment_analysis', {'draft': proposal.model_dump(mode='json'), 'sheet_name': 'Checklist'}),
+            ('revise_attachment_analysis', {'record_revisions': [
+                {'candidate_index': 0, 'row_index': 1, 'values': [corrected, '原文明确']},
+            ]}),
+        ])
+        source = NS(source_id=source_ref, text=original, content_sha256='b'*64,
+                    text_sha256=excerpt.content_hash, source_version='1')
+        agent = BoundedChatAgent(store=store, run_id=run_id, guard=lambda:[], query=None,
+                                read_sources=lambda:[source], bind_sources=lambda value:None)
+        events = [event async for event in agent.stream(
+            chat, runtime=NS(resolve=lambda *args:adapter), sources=None,
+            legacy=delegate, request_id_override='req-1')]
+        state = store.read(run_id)
+        # API owns the outer run terminal write; this fixture executes the real graph
+        # through its completed progress, final answer and file events.
+&gt;       assert state['execution_progress']['status'] == 'completed' and state['error'] is None
+E       AssertionError: assert ('failed' == 'completed'
+E         
+E         - completed
+E         + failed)
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:248: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_explicitly_requested_content_cannot_be_silently_omitted_from_draft[advice]" time="0.464" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_explicitly_requested_content_cannot_be_silently_omitted_from_draft[current_status_and_confirmation]" time="0.461" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_workbook_with_missing_requested_source_class_returns_to_graph_before_writing" time="0.494" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_workbook_followup_reuses_only_verified_row_sources_and_delivers_prose" time="0.602" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_limitations_without_verified_content_do_not_complete_task" time="0.309" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[supported]" time="0.534" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[supported_after_format_error]" time="0.690"><failure message="assert False&#10; +  where False = any(&lt;generator object test_rejected_table_row_uses_remaining_main_call_before_export.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001F558C30660&gt;)">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/pytest-seams53-filechain/test_rejected_table_row_uses_r1')
+revision = 'supported_after_format_error'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('revision',['supported','supported_after_format_error','source_label','accepted_row','width','duplicate','declined','unchanged'])
+    async def test_rejected_table_row_uses_remaining_main_call_before_export(tmp_path,revision):
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentDraftReviewV1
+        from app.domain.query_routing.hashing import canonical_sha256
+        from openpyxl import load_workbook
+        proposal=draft().model_dump(mode='json')
+        proposal['claims'][0]['record_set']['rows'].append(['每天必须完成十封信','原文明确'])
+        captured=[]
+        async def legacy(request,**kwargs):
+            candidate=kwargs['attachment_analysis_draft'];captured.append(candidate)
+            first=len(captured)==1
+            if first:
+                kwargs['attachment_draft_review_consumer'](AttachmentDraftReviewV1(
+                    request_id='test-request',draft_hash=canonical_sha256(candidate),rejected_documents=[],rejected_records=[{
+                        'candidate_index':0,'row_index':1,'reason_code':'ATTACHMENT_SEMANTIC_NOT_ENTAILED',
+                        'unsupported_summary':'原文只提出书写，没有每天十封的要求。'}]))
+            else:
+                assert candidate.claims[0].record_set.rows[0]==('坚持书写','原文明确')
+                assert candidate.claims[0].source_refs==captured[0].claims[0].source_refs
+                assert 'attachment_draft_review_consumer' not in kwargs
+            rows=[list(row) for row in candidate.claims[0].record_set.rows[:1 if first else 2]]
+            result=view(rows);result.status='partial' if first else 'ready'
+            kwargs['delivery_view_consumer'](result)
+            yield AnswerDeltaEvent(content='部分清单' if first else '修正后清单')
+            yield DoneEvent(request_id='test-request',latency_ms=1)
+        replacement=['给过去的自己写信','原文明确']
+        if revision=='source_label':replacement[1]='补充建议'
+        if revision=='width':replacement.append('多一格')
+        if revision=='unchanged':replacement=proposal['claims'][0]['record_set']['rows'][1]
+        target={'candidate_index':0,'row_index':0 if revision=='accepted_row' else 1,'values':replacement}
+        corrections=[target,target] if revision=='duplicate' else [target]
+        turns=[('read_attachment',{'attachment_ref':'attachment'}),
+            ('submit_attachment_analysis',{'draft':proposal,'sheet_name':'清单'}),
+            (None,{}) if revision=='declined' else ('revise_attachment_analysis',{'record_revisions':corrections})]
+        if revision=='supported_after_format_error':
+            # Real graph: invalid invocation (no read side effect), read, submit, then semantic repair.
+            turns.insert(0,('read_attachment',{}))
+        elif revision in {'source_label','accepted_row','width','duplicate'}:
+            turns.append((None,{}))
+        source=NS(source_id='attachment',text='坚持书写，给过去的自己写信。',content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        state,inputs,events,agent=await run_agent(tmp_path,turns,read=lambda:[source],delegate=legacy)
+        supported=revision in {'supported','supported_after_format_error'}
+        expected_calls=4 if revision in {'supported_after_format_error','source_label','accepted_row','width','duplicate'} else 3
+        assert state['model_calls']==len(inputs)==expected_calls
+        repair_input=3 if revision=='supported_after_format_error' else 2
+        feedback=next(message['content'] for message in inputs[repair_input]['messages'] if message['role']=='tool' and 'revision_required' in message['content'])
+        assert '每天十封' in feedback and 'rejected_records' in feedback
+        if revision=='supported_after_format_error':
+&gt;           assert any('Error invoking tool' in message.get('content','') for message in inputs[1]['messages'] if message['role']=='tool')
+E           assert False
+E            +  where False = any(&lt;generator object test_rejected_table_row_uses_remaining_main_call_before_export.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001F558C30660&gt;)
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:531: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[source_label]" time="0.575" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[accepted_row]" time="0.570" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[width]" time="0.651" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[duplicate]" time="0.634" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[declined]" time="0.536" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[unchanged]" time="0.537" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_of_generated_table_preserves_all_original_cells[False]" time="0.609" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_of_generated_table_preserves_all_original_cells[True]" time="0.604" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[before_checkpoint]" time="0.553" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[after_feedback]" time="0.604" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[after_submission]" time="0.548" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_reverification_failure_never_exports_a_late_or_unverified_file[provider]" time="0.446" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_reverification_failure_never_exports_a_late_or_unverified_file[cancelled]" time="0.456" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_refuses_missing_or_changed_verified_rows[rows0]" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_refuses_missing_or_changed_verified_rows[rows1]" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_uses_verified_identity_and_preserves_cells" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_partial_export_keeps_only_verified_rows_in_submitted_order" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_retains_range_limitations_when_all_candidate_rows_pass" time="0.416" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_projects_old_cells_and_verifies_appended_values[False]" time="0.371" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_projects_old_cells_and_verifies_appended_values[True]" time="0.385" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-False]" time="0.357" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-True]" time="0.439"><failure message="assert False&#10; +  where False = any(&lt;generator object test_graph_submits_candidate_once_and_exports_only_verified_result.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001F55A56FAE0&gt;)">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/pytest-seams53-filechain/test_graph_submits_candidate_o1')
+invalid_kind = True, partial = False
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('invalid_kind', [False, True, 'prose'])
+    @pytest.mark.parametrize('partial', [False, True])
+    async def test_graph_submits_candidate_once_and_exports_only_verified_result(tmp_path, invalid_kind, partial):
+        calls = []
+        async def legacy(request, **kwargs):
+            calls.append(kwargs['attachment_analysis_draft'])
+            assert kwargs['attachment_capability'] is True
+            kwargs['delivery_view_consumer'](view())
+            yield AnswerDeltaEvent(content='核验后的内容')
+            yield DoneEvent(request_id='test-request', latency_ms=1)
+        source = NS(source_id='attachment',text='坚持书写',content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        proposal=draft().model_dump(mode='json')
+        if partial:proposal['claims'][0]['record_set']['rows'].append(['无依据断言','原文明确'])
+        turns = [('read_attachment', {'attachment_ref': 'attachment'})]
+        if invalid_kind:
+            invalid = draft().model_dump(mode='json')
+            invalid['claims'][0]['statement_kind'] = None
+            if invalid_kind=='prose':
+                invalid={'claims':[{'source_refs':['attachment'],'document':{'slot':'conclusion','body':'坚持书写'}}]}
+            turns.append(('submit_attachment_analysis', {'draft': invalid, 'sheet_name': '行动'}))
+        turns.append(('submit_attachment_analysis', {'draft': proposal, 'sheet_name': '行动'}))
+        state, inputs, events, agent = await run_agent(tmp_path, turns, read=lambda: [source], delegate=legacy)
+        assert len(calls) == 1 and len(inputs) == 2 + bool(invalid_kind)
+        if invalid_kind:
+            expected_error='record_set' if invalid_kind=='prose' else 'statement_kind'
+&gt;           assert any(expected_error in m['content'] for m in inputs[2]['messages'] if m['role'] == 'tool')
+E           assert False
+E            +  where False = any(&lt;generator object test_graph_submits_candidate_once_and_exports_only_verified_result.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001F55A56FAE0&gt;)
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:800: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-prose]" time="0.466" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-False]" time="0.361" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-True]" time="0.518"><failure message="assert False&#10; +  where False = any(&lt;generator object test_graph_submits_candidate_once_and_exports_only_verified_result.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001F55A7E0900&gt;)">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/pytest-seams53-filechain/test_graph_submits_candidate_o4')
+invalid_kind = True, partial = True
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('invalid_kind', [False, True, 'prose'])
+    @pytest.mark.parametrize('partial', [False, True])
+    async def test_graph_submits_candidate_once_and_exports_only_verified_result(tmp_path, invalid_kind, partial):
+        calls = []
+        async def legacy(request, **kwargs):
+            calls.append(kwargs['attachment_analysis_draft'])
+            assert kwargs['attachment_capability'] is True
+            kwargs['delivery_view_consumer'](view())
+            yield AnswerDeltaEvent(content='核验后的内容')
+            yield DoneEvent(request_id='test-request', latency_ms=1)
+        source = NS(source_id='attachment',text='坚持书写',content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        proposal=draft().model_dump(mode='json')
+        if partial:proposal['claims'][0]['record_set']['rows'].append(['无依据断言','原文明确'])
+        turns = [('read_attachment', {'attachment_ref': 'attachment'})]
+        if invalid_kind:
+            invalid = draft().model_dump(mode='json')
+            invalid['claims'][0]['statement_kind'] = None
+            if invalid_kind=='prose':
+                invalid={'claims':[{'source_refs':['attachment'],'document':{'slot':'conclusion','body':'坚持书写'}}]}
+            turns.append(('submit_attachment_analysis', {'draft': invalid, 'sheet_name': '行动'}))
+        turns.append(('submit_attachment_analysis', {'draft': proposal, 'sheet_name': '行动'}))
+        state, inputs, events, agent = await run_agent(tmp_path, turns, read=lambda: [source], delegate=legacy)
+        assert len(calls) == 1 and len(inputs) == 2 + bool(invalid_kind)
+        if invalid_kind:
+            expected_error='record_set' if invalid_kind=='prose' else 'statement_kind'
+&gt;           assert any(expected_error in m['content'] for m in inputs[2]['messages'] if m['role'] == 'tool')
+E           assert False
+E            +  where False = any(&lt;generator object test_graph_submits_candidate_once_and_exports_only_verified_result.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001F55A7E0900&gt;)
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:800: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-prose]" time="0.486" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_same_request_replays_but_changed_input_conflicts" time="0.013" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_new_transport_negotiation_does_not_rebind_old_task" time="0.019" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_model_accounting_deadline_and_cancel_survive_restart" time="0.122" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_model_without_execution_deadline_keeps_published_output_budget" time="0.003" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_prior_output_reference_designates_existing_history_without_copying_its_content[\u628a\u4e0a\u9762\u7684\u884c\u52a8\u5efa\u8bae\u6574\u7406\u4e3a\u8868\u683c\u3002-True]" time="0.128" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_prior_output_reference_designates_existing_history_without_copying_its_content[\u56de\u5230\u4e0a\u9762\u5bf9\u300a\u89c6\u9891\u603b\u7ed3.docx\u300b\u7684\u5b8c\u6574\u5206\u6790\uff0c\u628a\u5176\u4e2d\u7684\u53ef\u6267\u884c\u539f\u6587\u65b9\u6cd5\u548c\u8865\u5145\u5efa\u8bae\u4e00\u5e76\u6574\u7406\u6210 Excel \u884c\u52a8\u6e05\u5355\u3002-True]" time="0.131" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_prior_output_reference_designates_existing_history_without_copying_its_content[\u6839\u636e\u6587\u6863\u4e0a\u9762\u5bf9\u9879\u76ee\u7684\u5b8c\u6574\u5206\u6790\u8ba1\u7b97\u6210\u672c\u3002-False]" time="0.146" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_real_graph_passes_read_result_into_write_and_generates_exact_file" time="0.604" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_source_submission_choice_preserves_model_tool_selection_and_final_answer[deepseek-flash]" time="0.382" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_source_submission_choice_preserves_model_tool_selection_and_final_answer[deepseek-v4-pro]" time="0.373" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_source_submission_choice_preserves_model_tool_selection_and_final_answer[legacy-model]" time="0.363" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_invalid_parameters_reach_next_turn_without_side_effects" time="0.434" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_malformed_arguments_return_to_same_graph_without_execution" time="0.324" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_repeated_malformed_arguments_continue_until_real_deadline" time="0.608" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_malformed_response_cannot_retry_after_cancel_or_deadline[cancelled]" time="0.142" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_malformed_response_cannot_retry_after_cancel_or_deadline[deadline]" time="0.151" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_export_reuses_verified_file_and_refuses_changed_values" time="0.323" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_disjoint_periods_preserve_all_rows_in_one_table_and_download" time="0.296" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_read_without_write_uses_grounded_attachment_delivery" time="0.259" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_submission_before_read_recovers_only_for_authorized_source[True]" time="0.408" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_submission_before_read_recovers_only_for_authorized_source[False]" time="0.158" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_recorded_business_drafts_identify_actual_finding_limit_without_echoing_content" time="0.006" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_slot_limit_feedback_drives_complete_resubmission_without_deleting_recommendations[\u8bbe\u5907\u5de1\u68c0-source_refs0]" time="0.404" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_slot_limit_feedback_drives_complete_resubmission_without_deleting_recommendations[\u8bfe\u7a0b\u56de\u987e-source_refs1]" time="0.466" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_slot_feedback_reports_all_violated_groups_and_keeps_brief_and_record_paths" time="0.003" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_long_free_answer_returns_to_original_graph_for_structured_submission[True]" time="0.391" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_long_free_answer_returns_to_original_graph_for_structured_submission[False]" time="0.500" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_delegated_terminal_route_preserves_rejection_without_error_event[reject-failed]" time="0.178" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_delegated_terminal_route_preserves_rejection_without_error_event[clarify-completed]" time="0.192" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_real_graph_can_recover_beyond_old_call_and_recursion_limits" time="1.233" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_repeated_invalid_parameters_cannot_call_after_cancellation_or_deadline[cancelled-AGENT_CANCELLED]" time="0.802" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_repeated_invalid_parameters_cannot_call_after_cancellation_or_deadline[deadline-AGENT_DEADLINE_EXCEEDED]" time="0.847" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_export_failure_resume_reuses_query_result_and_original_checkpoint" time="0.372" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_published_transport_duplicate_arguments_recover_through_graph_and_real_excel" time="0.465" /></testsuite></testsuites>

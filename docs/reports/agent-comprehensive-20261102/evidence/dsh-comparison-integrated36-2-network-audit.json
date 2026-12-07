@@ -1,0 +1,114 @@
+[
+  {
+    "operation": "egress_decision",
+    "object_id": "d3b1f984b55942ea96ebb92ae34538ba",
+    "outcome": "egress_source_denied",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:49.668411+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "671be1eb888d4507ab3f9f34aa1df0ae",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:41.938786+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "5218f7217ec348e5bdf7bb0d275058ae",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:41.781590+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "38175431f0074ca0a9bfba3df676c26f",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:41.589179+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "6f0db0009fb14bd3a349d4eae57ccd8e",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:31.822505+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "6f35b562799e415d820d9169e34f9b10",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:31.657710+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "bb34d1d4fec844debf557b83ed9c1924",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:31.459610+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "95eeda85838a41659fa41312dece5356",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:28.842058+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "4450443bfe944479b34556b516068b8e",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:28.671506+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "34b2e3b4999b46abb53f3532b37f7e56",
+    "outcome": "egress_allowed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:28.480637+00:00"
+  },
+  {
+    "operation": "admit_conversation_turn",
+    "object_id": "bed734c24b62487888247046eaa2a0b0",
+    "outcome": "completed",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "created_at": "2026-11-03T06:33:26.432127+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "353e43745c874616bf537551a8e72aee",
+    "outcome": "egress_allowed",
+    "request_id": "8a2b8cf6-2ac1-4740-b52c-3c46d5a54b20",
+    "created_at": "2026-11-03T06:24:15.355534+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "1520b75794a749e98edc1074eb623dd7",
+    "outcome": "egress_allowed",
+    "request_id": "8a2b8cf6-2ac1-4740-b52c-3c46d5a54b20",
+    "created_at": "2026-11-03T06:24:15.219103+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "4ec02477cace48789a22567689e23eb3",
+    "outcome": "egress_allowed",
+    "request_id": "8a2b8cf6-2ac1-4740-b52c-3c46d5a54b20",
+    "created_at": "2026-11-03T06:24:15.144769+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "b6a17c2517904fe08d2d77326c817464",
+    "outcome": "egress_allowed",
+    "request_id": "8a2b8cf6-2ac1-4740-b52c-3c46d5a54b20",
+    "created_at": "2026-11-03T06:24:14.968429+00:00"
+  },
+  {
+    "operation": "egress_decision",
+    "object_id": "7187f67f9fd640f790f774ff4a3b93d4",
+    "outcome": "egress_allowed",
+    "request_id": "8a2b8cf6-2ac1-4740-b52c-3c46d5a54b20",
+    "created_at": "2026-11-03T06:24:14.669272+00:00"
+  }
+]

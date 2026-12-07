@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="3" time="6.514" timestamp="2026-11-03T11:26:51.260167+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_supplied_group_binds_only_selected_canonical_evidence[fact-supported]" time="4.344"><failure message="AssertionError: assert 'unsupported' == 'supported'&#10;  &#10;  - supported&#10;  + unsupported&#10;  ? ++">apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:57: in test_supplied_group_binds_only_selected_canonical_evidence
+    assert result.outcome == 'supported'
+E   AssertionError: assert 'unsupported' == 'supported'
+E     
+E     - supported
+E     + unsupported
+E     ? ++</failure></testcase><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_supplied_group_binds_only_selected_canonical_evidence[inference-supported]" time="0.010"><failure message="AssertionError: assert 'unsupported' == 'supported'&#10;  &#10;  - supported&#10;  + unsupported&#10;  ? ++">apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:57: in test_supplied_group_binds_only_selected_canonical_evidence
+    assert result.outcome == 'supported'
+E   AssertionError: assert 'unsupported' == 'supported'
+E     
+E     - supported
+E     + unsupported
+E     ? ++</failure></testcase><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_supplied_group_binds_only_selected_canonical_evidence[recommendation-acceptable]" time="0.012"><failure message="AssertionError: assert 'unsupported' == 'supported'&#10;  &#10;  - supported&#10;  + unsupported&#10;  ? ++">apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:57: in test_supplied_group_binds_only_selected_canonical_evidence
+    assert result.outcome == 'supported'
+E   AssertionError: assert 'unsupported' == 'supported'
+E     
+E     - supported
+E     + unsupported
+E     ? ++</failure></testcase></testsuite></testsuites>

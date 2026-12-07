@@ -1,0 +1,11 @@
+﻿{
+    "stopped_at":  "2026-11-05T08:07:52.9213129Z",
+    "api_pid":  26352,
+    "web_pid":  24808,
+    "ports_closed":  [
+                         5128,
+                         5198
+                     ],
+    "last_loaded_candidate":  "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+    "shared_services_touched":  false
+}

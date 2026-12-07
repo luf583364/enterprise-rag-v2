@@ -1,0 +1,20 @@
+[
+  {
+    "path": "apps/web/src/components/ChatContainer.vue",
+    "before_sha256": "df2b4846aa5ae80cc8eb02cad7ed5e532de63b225da9f656346d48d4d43034fd",
+    "source_sha256": "bd5ae7b99ff18a5b9714a51057a6e98329c34851fd7804c34a6435394475e9ff",
+    "isolated_sha256": "bd5ae7b99ff18a5b9714a51057a6e98329c34851fd7804c34a6435394475e9ff"
+  },
+  {
+    "path": "apps/web/src/components/ExecutionTaskProgress.vue",
+    "before_sha256": "8d34b72d361501d36c9c12cab7b519d2cfc82c319083be210570c8d8e495ecd7",
+    "source_sha256": "f24bff7fba0eb8872198ca861580465be717b3ac6f6d7bd4a191b40bba35eb11",
+    "isolated_sha256": "f24bff7fba0eb8872198ca861580465be717b3ac6f6d7bd4a191b40bba35eb11"
+  },
+  {
+    "path": "apps/web/src/components/MessageBubble.vue",
+    "before_sha256": "542017910bbe742715ec6f723095b737790e3d8b7fb385087e6848ce9bcc238a",
+    "source_sha256": "901b2d0dcc17eaf187df3b3842ee1b5c73e4df53b59f53f8a82944b1d42c52e1",
+    "isolated_sha256": "901b2d0dcc17eaf187df3b3842ee1b5c73e4df53b59f53f8a82944b1d42c52e1"
+  }
+]

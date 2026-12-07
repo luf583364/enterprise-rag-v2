@@ -1,0 +1,328 @@
+{
+  "observed_at": "2026-11-05T06:52:01.769821+00:00",
+  "review_type": "read_only_saved_receipts_plus_independent_SQLite_mode_ro_and_live_state_files",
+  "external_calls": 0,
+  "write_interfaces_called": false,
+  "candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+  "loaded_proof": {
+    "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-loaded-proof.json",
+    "sha256": "7cb5cd1e81a2f84039f2e7b5fdeef496db423b3f8fc01cf5630c40f7883ca3ee"
+  },
+  "loaded_pid_from_proof": 15984,
+  "module_checks": {
+    "app.application.attachment_semantic_entailment_verifier": {
+      "loaded_proof_sha256": "0986617f12a9db2e3f939990d83bc1393f32c37f62aa99d754fd6704f91c1d82",
+      "current_snapshot_sha256": "0986617f12a9db2e3f939990d83bc1393f32c37f62aa99d754fd6704f91c1d82",
+      "matches_loaded": true
+    },
+    "app.application.attachment_verification_alignment": {
+      "loaded_proof_sha256": "9b960dfa6de9740ebbb38ce8c23ff942a5fbade8792c8909b1c747726c1a8233",
+      "current_snapshot_sha256": "9b960dfa6de9740ebbb38ce8c23ff942a5fbade8792c8909b1c747726c1a8233",
+      "matches_loaded": true
+    }
+  },
+  "phases": [
+    {
+      "kind": "fixed_case_diagnostic",
+      "phase_file": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-initial-coverage-path-phase.json",
+        "sha256": "5ba79bd02d01e4c0645cbe48575905a397a38eca026530b58dc590c4cb5b3e04"
+      },
+      "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+      "provider_calls": 3,
+      "grants": [
+        {
+          "grant_id": "c5c75136ad3546c2b10f2bcce5190d6a",
+          "purpose": "attachment_analysis",
+          "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T05:40:13.638716+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        },
+        {
+          "grant_id": "4277e0911c36428cbd57356c81bb4deb",
+          "purpose": "attachment_analysis",
+          "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T05:40:14.056630+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        }
+      ],
+      "manager_absent_receipt": true
+    },
+    {
+      "kind": "fixed_case_diagnostic",
+      "phase_file": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-repair-fields-roles-phase.json",
+        "sha256": "2efec14dc61832cccd18444447d3f237adb36a3777d403ab9b92fcafbe024534"
+      },
+      "candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+      "provider_calls": 6,
+      "grants": [
+        {
+          "grant_id": "256730d1e1af41f492bec21aecfb228e",
+          "purpose": "attachment_analysis",
+          "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:37:40.302263+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        },
+        {
+          "grant_id": "bf58caa332ba4996a2d9c80d1c15fea6",
+          "purpose": "attachment_analysis",
+          "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:37:40.720807+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        },
+        {
+          "grant_id": "cf72849d4eb54b12a089922e3f169939",
+          "purpose": "attachment_analysis",
+          "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:37:41.136462+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        },
+        {
+          "grant_id": "2ccade8a8fa34417b3364a7b87fcfa0f",
+          "purpose": "attachment_analysis",
+          "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:37:41.550691+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        }
+      ],
+      "manager_absent_receipt": true
+    },
+    {
+      "kind": "business",
+      "phase": "initial",
+      "window": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-initial-window.json",
+        "sha256": "8de4a3f8bb7b6f76ae8e0c09841dab1d37cf57ef25f3ee549ff55227359c213f"
+      },
+      "cleanup": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-initial-cleanup.json",
+        "sha256": "0a88afeed32058e14d1cf1ce606ee94ac640716deee8c9a9df9f8b44db56dc9a"
+      },
+      "grants": [
+        {
+          "grant_id": "c0c3981bd2b44a14b1ad1ff9cfe6e782",
+          "purpose": "answer",
+          "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T05:49:47.046208+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        },
+        {
+          "grant_id": "63f94dcae331467ab6472adf56f34318",
+          "purpose": "attachment_analysis",
+          "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T05:49:47.455281+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        }
+      ],
+      "manager_absent_receipt": true
+    },
+    {
+      "kind": "business",
+      "phase": "batch-feedback",
+      "window": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-batch-feedback-window.json",
+        "sha256": "706700abd5e5e857278e52db2dabf271ac3723575a28d53fe24d8c9da6daf550"
+      },
+      "cleanup": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-batch-feedback-cleanup.json",
+        "sha256": "672764ab87ef1817980ff920b7474e1599abab8d4f78f2a008521c958edc697d"
+      },
+      "grants": [
+        {
+          "grant_id": "64d1e3231f7c431c96e9ce53097974ce",
+          "purpose": "answer",
+          "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:06:41.752700+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        },
+        {
+          "grant_id": "e51696436d83490b9b984caebb2ede75",
+          "purpose": "attachment_analysis",
+          "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:06:42.153981+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        }
+      ],
+      "manager_absent_receipt": true
+    },
+    {
+      "kind": "business",
+      "phase": "coverage-feedback",
+      "window": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-coverage-feedback-window.json",
+        "sha256": "238c59b8fa18dc39291690d8ccf500c19d0ee5f138d544f5fec4fb1ee7eeb342"
+      },
+      "cleanup": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-coverage-feedback-cleanup.json",
+        "sha256": "232ce690228a82d496a1459acc89985bf963c3791008391b733c528cea8b818b"
+      },
+      "grants": [
+        {
+          "grant_id": "05dd539f60764828b94fe8602dacffb8",
+          "purpose": "answer",
+          "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:23:42.607460+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        },
+        {
+          "grant_id": "cd0d2146f1a94c63b33837407cc9cacf",
+          "purpose": "attachment_analysis",
+          "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:23:43.049304+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        }
+      ],
+      "manager_absent_receipt": true
+    },
+    {
+      "kind": "business",
+      "phase": "fields-roles",
+      "window": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-window.json",
+        "sha256": "b42bbb6a411af7e6928d4247587f6199460398ed905cd45a5611b8771c9d1e11"
+      },
+      "cleanup": {
+        "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-cleanup.json",
+        "sha256": "1dc3b9d22c6a65d9d3d291a2e3cf3f46ad21c60ed0b1ac36f228d52b639a226c"
+      },
+      "grants": [
+        {
+          "grant_id": "3e4e677806734b43ab257b4907a43758",
+          "purpose": "answer",
+          "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:50:17.939464+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        },
+        {
+          "grant_id": "67177567e8374f2f904133013cb62f89",
+          "purpose": "attachment_analysis",
+          "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+          "receipt_status": "REVOKED",
+          "database_status": "REVOKED",
+          "database_revision": 2,
+          "revoked_at": "2026-11-05T06:50:18.336353+00:00",
+          "expires_at": "2026-11-05T06:52:42Z"
+        }
+      ],
+      "manager_absent_receipt": true
+    }
+  ],
+  "business_runs": [
+    {
+      "phase": "initial",
+      "run_id": "0b72f953b8c86ba6e9b40dd85f69e6a91cdd7ec3d2dd5b30fc13db854f6804ca",
+      "state_file": {
+        "path": "tests/dsh_comparison_runtime/ws/data/bounded-chat-runs/0b72f953b8c86ba6e9b40dd85f69e6a91cdd7ec3d2dd5b30fc13db854f6804ca/state.json",
+        "sha256": "d40b6fa5ee939c4a747b954968ad5c853a17e130d585e642da336b44d7f031a9"
+      },
+      "actual_status": "completed",
+      "terminal": true,
+      "business_content_accepted": false,
+      "error": null,
+      "updated_at": 1793857663.2108529
+    },
+    {
+      "phase": "batch-feedback",
+      "run_id": "83ef4bb9497cee46896db868c94b40ba7416a48e0f9f3657691fb5fa433920b5",
+      "state_file": {
+        "path": "tests/dsh_comparison_runtime/ws/data/bounded-chat-runs/83ef4bb9497cee46896db868c94b40ba7416a48e0f9f3657691fb5fa433920b5/state.json",
+        "sha256": "7c8f737c2ec3cb25ee25facba286eb36a5422c6fb140c5a93fb308fbc147e375"
+      },
+      "actual_status": "completed",
+      "terminal": true,
+      "business_content_accepted": false,
+      "error": null,
+      "updated_at": 1793858642.634625
+    },
+    {
+      "phase": "coverage-feedback",
+      "run_id": "d0f7dbcfd03beb5c5a74e5404b2aa74243bd247701943ae35b163eba5c51d2c4",
+      "state_file": {
+        "path": "tests/dsh_comparison_runtime/ws/data/bounded-chat-runs/d0f7dbcfd03beb5c5a74e5404b2aa74243bd247701943ae35b163eba5c51d2c4/state.json",
+        "sha256": "e810400289b2b2866769152a02ed35e903afb305ec0f27c97a2e6dc748281c9e"
+      },
+      "actual_status": "completed",
+      "terminal": true,
+      "business_content_accepted": false,
+      "error": null,
+      "updated_at": 1793859693.938112
+    },
+    {
+      "phase": "fields-roles",
+      "run_id": "e8e20ec44f84c1eed5bef733db6ff7e0648cd7240eee1563e2f5378fa3a2f725",
+      "state_file": {
+        "path": "tests/dsh_comparison_runtime/ws/data/bounded-chat-runs/e8e20ec44f84c1eed5bef733db6ff7e0648cd7240eee1563e2f5378fa3a2f725/state.json",
+        "sha256": "87c80c5be7834650304d3d07553cf65fef1e6ddfebb2bf9f59c79c3624eaaf17"
+      },
+      "actual_status": "failed",
+      "terminal": true,
+      "business_content_accepted": false,
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "updated_at": 1793861363.6309474
+    }
+  ],
+  "unique_grants": 14,
+  "all_declared_grants_revoked_in_receipts_and_database": true,
+  "temporary_role_assignment_count_in_database": 0,
+  "all_phase_manager_absent_receipts": true,
+  "all_four_runs_terminal": true,
+  "published_configuration": {
+    "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+    "activation_revision": 38,
+    "draft_original_string_utf8_sha256": "e60ef8c9bedb1cbbb4e4227b4f2b18285f99b88dea1228d94b62dfc4bf80584a",
+    "baseline": {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-active-bindings.json",
+      "sha256": "a095f39d8520ce02de5ba0885f2dc9203a0eb6d678fcbc91a1528c6122632073"
+    },
+    "active_release_matches_baseline": true,
+    "activation_matches_baseline": true,
+    "draft_matches_baseline": true
+  },
+  "preflight_not_dispatched": true,
+  "business_acceptance": false,
+  "limitations": [
+    "Terminal run status is cleanup evidence, not evidence of correct business content. Fourth run is failed, not completed.",
+    "Process/port shutdown is owned by parent and is not asserted by this database/receipt review.",
+    "No secrets, credentials or draft contents are included; only approved source hashes and configuration fingerprints."
+  ]
+}

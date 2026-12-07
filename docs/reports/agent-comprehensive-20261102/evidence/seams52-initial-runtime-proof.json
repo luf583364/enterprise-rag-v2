@@ -1,0 +1,28 @@
+{
+  "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+  "loaded_modules_match": true,
+  "not_loaded_in_fixed_path": {
+    "fixed": [
+      "app.application.bounded_chat_agent",
+      "app.infrastructure.llm.bounded_agent_model",
+      "app.tests.test_model_access_api",
+      "app.tests.test_reasoning_selection",
+      "tests.agent_acceptance.dsh_comparison_verifier_binding34aux",
+      "tests.agent_acceptance.test_model_draft_projection"
+    ],
+    "heldout": [
+      "app.application.bounded_chat_agent",
+      "app.infrastructure.llm.bounded_agent_model",
+      "app.tests.test_model_access_api",
+      "app.tests.test_reasoning_selection",
+      "tests.agent_acceptance.dsh_comparison_verifier_binding34aux",
+      "tests.agent_acceptance.test_model_draft_projection"
+    ]
+  },
+  "fixed_calls": 12,
+  "heldout_calls": 4,
+  "grants_revoked": 10,
+  "temporary_manager_absent": true,
+  "path": "normal authenticated isolated ASGI fixed-candidate diagnostics",
+  "business_requests": 0
+}

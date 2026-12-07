@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="8.816" timestamp="2026-10-25T19:56:51.402540+08:00" hostname="Shuker"><testcase classname="app.tests.test_network_mode_context" name="test_attachment_policy_hint_does_not_relabel_a_retained_session_recipient" time="4.170"><failure message="AssertionError: assert AttachmentModelPreauthorizationV1(schema_version='attachment-model-preauthorization.v1', policy_hash='aea6e26aedb76863...AttachmentPreauthorizationRecipientV1(destination_id='approved-model', destination_revision=1, purposes=('answer',)),)) is None&#10; +  where AttachmentModelPreauthorizationV1(schema_version='attachment-model-preauthorization.v1', policy_hash='aea6e26aedb76863...AttachmentPreauthorizationRecipientV1(destination_id='approved-model', destination_revision=1, purposes=('answer',)),)) = NetworkAvailabilityV1(contract_version='model-access.v1', availability_revision='7842ac3a8d877c7cc254efd6cb1edf9c221fa...ttachmentPreauthorizationRecipientV1(destination_id='approved-model', destination_revision=1, purposes=('answer',)),))).attachment_preauthorization&#10; +    where NetworkAvailabilityV1(contract_version='model-access.v1', availability_revision='7842ac3a8d877c7cc254efd6cb1edf9c221fa...ttachmentPreauthorizationRecipientV1(destination_id='approved-model', destination_revision=1, purposes=('answer',)),))) = &lt;function test_attachment_policy_hint_does_not_relabel_a_retained_session_recipient.&lt;locals&gt;.bound_availability at 0x000002A833A9EE80&gt;()">configured = namespace(actor=AuthorizationContext(actor_id='test-admin', actor_username='test-admin', user_status=&lt;UserStatus.ACTIV...c8098756276b2168079101', revision=1, created_at=datetime.datetime(2026, 10, 25, 11, 56, 59, 482629, tzinfo=TzInfo(0))))
+
+    def test_attachment_policy_hint_does_not_relabel_a_retained_session_recipient(configured):
+        h = configured
+        rule = _attachment_rule(h)
+        h.network.attachment_preauthorizations = lambda: (rule,)
+        _create(h)
+    
+        def bound_availability():
+            return h.network.availability(h.actor, h.auth.session_id, h.runtime, h.conversation.session_id)
+    
+        assert bound_availability().attachment_preauthorization is not None
+        payload = _write_back(h.draft)
+        payload["connections"][0]["input"]["base_url"] += "/another-recipient"
+        payload["connections"][0]["credential"] = {"action": "replace", "value": "synthetic-reentered-key"}
+        changed = _ok(h.client.put(PREFIX + "/draft", json=payload))
+        _ok(h.client.post(PREFIX + "/connection-tests", json=_saved_test(changed)))
+        _ok(_publish(h, changed, activation=1))
+        assert _availability(h).attachment_preauthorization is not None
+        assert bound_availability().network_binding_revision == h.binding.revision
+&gt;       assert bound_availability().attachment_preauthorization is None
+E       AssertionError: assert AttachmentModelPreauthorizationV1(schema_version='attachment-model-preauthorization.v1', policy_hash='aea6e26aedb76863...AttachmentPreauthorizationRecipientV1(destination_id='approved-model', destination_revision=1, purposes=('answer',)),)) is None
+E        +  where AttachmentModelPreauthorizationV1(schema_version='attachment-model-preauthorization.v1', policy_hash='aea6e26aedb76863...AttachmentPreauthorizationRecipientV1(destination_id='approved-model', destination_revision=1, purposes=('answer',)),)) = NetworkAvailabilityV1(contract_version='model-access.v1', availability_revision='7842ac3a8d877c7cc254efd6cb1edf9c221fa...ttachmentPreauthorizationRecipientV1(destination_id='approved-model', destination_revision=1, purposes=('answer',)),))).attachment_preauthorization
+E        +    where NetworkAvailabilityV1(contract_version='model-access.v1', availability_revision='7842ac3a8d877c7cc254efd6cb1edf9c221fa...ttachmentPreauthorizationRecipientV1(destination_id='approved-model', destination_revision=1, purposes=('answer',)),))) = &lt;function test_attachment_policy_hint_does_not_relabel_a_retained_session_recipient.&lt;locals&gt;.bound_availability at 0x000002A833A9EE80&gt;()
+
+app\tests\test_network_mode_context.py:801: AssertionError</failure></testcase></testsuite></testsuites>

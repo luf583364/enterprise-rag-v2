@@ -1,0 +1,96 @@
+{
+  "sources": [
+    {
+      "path": "apps/api/app/domain/agent_run/generated_table_edit.py",
+      "before_sha256": null,
+      "source_sha256": "570ac30dbfbb8d0c5f5cdbd49a7498aa7725f14a48af0cc7ebfd44a5c756ff00",
+      "isolated_sha256": "570ac30dbfbb8d0c5f5cdbd49a7498aa7725f14a48af0cc7ebfd44a5c756ff00"
+    },
+    {
+      "path": "apps/api/app/application/bounded_agent_table_edit.py",
+      "before_sha256": null,
+      "source_sha256": "797b87c553c4125b3cc8d63a4038fcf163e7a8d9e71f1782a14419eecdd76c9f",
+      "isolated_sha256": "797b87c553c4125b3cc8d63a4038fcf163e7a8d9e71f1782a14419eecdd76c9f"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "2932c5dd8e6621b724ed74fdee6555ebdcfd18eba4b5c84093321d4ce0ee1ef8",
+      "source_sha256": "22f158ac0caa6758fad0b57517a300954d254be8175c286c62429432ea14633f",
+      "isolated_sha256": "22f158ac0caa6758fad0b57517a300954d254be8175c286c62429432ea14633f"
+    },
+    {
+      "path": "apps/api/app/application/bounded_agent_online.py",
+      "before_sha256": "d02e644fe5857addda689973b4a7bc086e607f170a2ffa30c19d24eb8580c496",
+      "source_sha256": "5f46a42f0e2cb505908b70f35ea1acae43596db8cc502440f314d8372fad2413",
+      "isolated_sha256": "5f46a42f0e2cb505908b70f35ea1acae43596db8cc502440f314d8372fad2413"
+    },
+    {
+      "path": "apps/api/app/application/chat_model_sources.py",
+      "before_sha256": "ac70dfe527aeee14c98d024009f0fc7982aa2a61e24262ee53b386a6dfc8ad6c",
+      "source_sha256": "18496dce5174d6762b7d0adbb8488deb85a4f60cea0dad5a02578f942e962148",
+      "isolated_sha256": "18496dce5174d6762b7d0adbb8488deb85a4f60cea0dad5a02578f942e962148"
+    },
+    {
+      "path": "apps/api/app/api/bounded_agent.py",
+      "before_sha256": "bd8d4ff130d5645d91a068f3ac524a66183457ed0b0b1822620b3c89832e6ddf",
+      "source_sha256": "3e067696045e7cb416538daeb0d48e86341a17fa617aaaa32a88c8c6031b7551",
+      "isolated_sha256": "3e067696045e7cb416538daeb0d48e86341a17fa617aaaa32a88c8c6031b7551"
+    },
+    {
+      "path": "apps/api/app/application/chat_service.py",
+      "before_sha256": "b10230e72d08389d7d6aca0022c42a6860f2b4c10d196a8293dc3ce608dee01b",
+      "source_sha256": "c58dbffd1976d613bff1bd2bf6767281f4d36be0b254097c97d6b791bfde6576",
+      "isolated_sha256": "c58dbffd1976d613bff1bd2bf6767281f4d36be0b254097c97d6b791bfde6576"
+    },
+    {
+      "path": "apps/api/app/application/route_plan_service.py",
+      "before_sha256": "ef96ade95b3d60822d26b3fa7cb741ab59431ae784f4439d6663314ed680ddbd",
+      "source_sha256": "44fb08bcc5cf6dae7c7f73ec2c8ecd7f1b07f4c0d3857fa5d0529183daca3f92",
+      "isolated_sha256": "44fb08bcc5cf6dae7c7f73ec2c8ecd7f1b07f4c0d3857fa5d0529183daca3f92"
+    },
+    {
+      "path": "apps/api/app/application/goal_routing_service.py",
+      "before_sha256": "3695e545f434466406bb4803992288540c6aca9425b8c8e15b3e12164ada2802",
+      "source_sha256": "a3b8642769224184677075777d8ebc3801ba02cfa00d50e11e7835e71952f037",
+      "isolated_sha256": "a3b8642769224184677075777d8ebc3801ba02cfa00d50e11e7835e71952f037"
+    },
+    {
+      "path": "apps/web/src/views/DialogueView.vue",
+      "before_sha256": "588757fb1f7325c6ca33dfd7c6aa9940842214706839389029ee24d695348869",
+      "source_sha256": "588757fb1f7325c6ca33dfd7c6aa9940842214706839389029ee24d695348869",
+      "isolated_sha256": "588757fb1f7325c6ca33dfd7c6aa9940842214706839389029ee24d695348869"
+    },
+    {
+      "path": "apps/web/src/styles/agentConversation.css",
+      "before_sha256": "e1359ac37fbefcca3afcd18d54589f7fb894f6c5bafa711a9cd75e554f039b75",
+      "source_sha256": "e1359ac37fbefcca3afcd18d54589f7fb894f6c5bafa711a9cd75e554f039b75",
+      "isolated_sha256": "e1359ac37fbefcca3afcd18d54589f7fb894f6c5bafa711a9cd75e554f039b75"
+    }
+  ],
+  "frontend_consistency": [
+    {
+      "path": "apps/web/src/components/ChatContainer.vue",
+      "root": "bd5ae7b99ff18a5b9714a51057a6e98329c34851fd7804c34a6435394475e9ff",
+      "snapshot": "bd5ae7b99ff18a5b9714a51057a6e98329c34851fd7804c34a6435394475e9ff",
+      "same": true
+    },
+    {
+      "path": "apps/web/src/components/ExecutionTaskProgress.vue",
+      "root": "f24bff7fba0eb8872198ca861580465be717b3ac6f6d7bd4a191b40bba35eb11",
+      "snapshot": "f24bff7fba0eb8872198ca861580465be717b3ac6f6d7bd4a191b40bba35eb11",
+      "same": true
+    },
+    {
+      "path": "apps/web/src/components/MessageBubble.vue",
+      "root": "901b2d0dcc17eaf187df3b3842ee1b5c73e4df53b59f53f8a82944b1d42c52e1",
+      "snapshot": "901b2d0dcc17eaf187df3b3842ee1b5c73e4df53b59f53f8a82944b1d42c52e1",
+      "same": true
+    },
+    {
+      "path": "apps/web/src/components/delivery/VerifiedSectionsRenderer.vue",
+      "root": "bb3b31b9e520ea643130999a84ec8be874581237c3c1b7eee7e69410e0d38d26",
+      "snapshot": "bb3b31b9e520ea643130999a84ec8be874581237c3c1b7eee7e69410e0d38d26",
+      "same": true
+    }
+  ]
+}

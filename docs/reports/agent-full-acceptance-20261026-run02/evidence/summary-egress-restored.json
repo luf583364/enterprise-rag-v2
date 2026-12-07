@@ -1,0 +1,15 @@
+{
+  "files": [
+    {
+      "path": ".env",
+      "restored_sha256": "4b3d7844c01defa8895c14085e8d4765fb04675a8e3d6d348a372d22235a6e18",
+      "matches_before": true
+    },
+    {
+      "path": "apps/api/config/application.local.yaml",
+      "restored_sha256": "a547f5da3dd6c22474338d0f786a8d3914c31747e4c8befd90f9ea92427acb1a",
+      "matches_before": true
+    }
+  ],
+  "runtime_action_required": "Stop the owned API process to unload the true configuration; process cleanup is recorded separately."
+}

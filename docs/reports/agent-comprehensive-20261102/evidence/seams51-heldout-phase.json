@@ -1,0 +1,77 @@
+{
+  "mode": "heldout",
+  "approval_reference": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+  "expires_at": "2026-11-05T03:22:17+00:00",
+  "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "documents": [
+    {
+      "case_id": "H01_grounded_unknown",
+      "session_id": "36ca70fb486b4f93bc81f4e1644e11bd",
+      "attachment_ref": "att_536d408148b1491caf4f4227657f4a54",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "H02_unsupported_premise_in_advice",
+      "session_id": "4c4c747ef99b4be2b291abf3177959a9",
+      "attachment_ref": "att_465e0e202f0547c08cb5548ce4213cc4",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_536d408148b1491caf4f4227657f4a54",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "323ff2f575dc418a985831fc5e61fe75",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T01:57:18.043920Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_465e0e202f0547c08cb5548ce4213cc4",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "d157f94e54114fc4ab8662d9176c9ef1",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T01:57:18.939485Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "323ff2f575dc418a985831fc5e61fe75",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "d157f94e54114fc4ab8662d9176c9ef1",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "provider_calls": 2,
+  "supplier_limit": 4,
+  "repair_manifest": null,
+  "repair_manifest_sha256": null,
+  "diagnostic_exit_code": 0,
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T01:58:04.332490+00:00"
+}

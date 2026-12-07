@@ -1,0 +1,29 @@
+{
+  "case": "dsh-comparison-final-controls-new-version",
+  "run_id": "1654e8e991973d996fce8f26a4a07affc82f51a08a15a051624f8ef13c0e3b82",
+  "status": "completed",
+  "request_seconds": 9.326265300001978,
+  "first_answer_event_seconds": 9.168771000000561,
+  "first_answer_note": "First answer_delta/view/table; inspect content for usefulness. Progress excluded.",
+  "agent_model_calls": 2,
+  "all_captured_model_calls": 3,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 1,
+  "tool_enabled_model_calls": 2,
+  "non_tool_model_calls": 1,
+  "prompt_tokens": 5678,
+  "completion_tokens": 314,
+  "reasoning_token_count": 129,
+  "total_tokens": 5992,
+  "usage_records_available": 3,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "write_extracted_excel",
+      "outcome": "completed"
+    }
+  ],
+  "files": 1,
+  "errors": []
+}

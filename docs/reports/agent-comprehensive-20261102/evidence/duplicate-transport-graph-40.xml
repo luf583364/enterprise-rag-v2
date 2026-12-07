@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="2" time="8.550" timestamp="2026-11-03T16:31:06.324396+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_chat_agent" name="test_real_graph_can_recover_beyond_old_call_and_recursion_limits" time="3.388" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_published_transport_duplicate_arguments_recover_through_graph_and_real_excel" time="0.475"><failure message="AssertionError: assert ['事项', '来源明细'] == ['事项']&#10;  &#10;  Left contains one more item: '来源明细'&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/pytest-duplicate-transport-40/test_published_transport_dupli0')
+
+    @pytest.mark.anyio
+    async def test_published_transport_duplicate_arguments_recover_through_graph_and_real_excel(tmp_path):
+        from copy import deepcopy
+        from openpyxl import load_workbook
+        from pydantic import ValidationError
+        from app.domain.model_access.tool_turn import ToolTurnRequestV1
+        from app.tests.test_model_access_generator import FakeClient
+        from app.tests.test_office_model_broker import model, reply
+    
+        source=SimpleNamespace(source_id='attachment',text='整理清单，负责人待定。',
+            content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        store,run=setup(tmp_path)
+        valid=json.dumps(table(source='attachment'),ensure_ascii=False)
+        # A non-document nested key: neither the first nor last sheet name may be selected.
+        invalid=valid.replace('"sheet_name": "事项"','"sheet_name": "must-not-write", "sheet_name": "事项"')
+        assert invalid!=valid
+        turns=[('read_attachment',json.dumps({'attachment_ref':'attachment'})),
+               ('write_extracted_excel',invalid),('write_extracted_excel',valid),(None,None)]
+    
+        class Client(FakeClient):
+            def request_json(self,policy,url,**kwargs):
+                number=len(self.calls)
+                assert number&lt;len(turns), 'Unexpected extra model request'
+                payload=kwargs['payload']
+                if number==2:
+                    state=store.read(run)
+                    assert state['files']==[]
+                    assert [call['name'] for call in state['tool_calls']]==['read_attachment']
+                    assert not list(store.path(run).glob('*.xlsx'))
+                    diagnostics=[json.loads(message['content']) for message in payload['messages']
+                        if message['role']=='assistant' and 'invalid_tool_arguments' in (message.get('content') or '')]
+                    assert len(diagnostics)==1
+                    assert diagnostics[0]['arguments']==invalid and diagnostics[0]['executed'] is False
+                    assert 'Duplicate JSON object key' in diagnostics[0]['error']
+                    assert payload['messages'][-1]['role']=='user' and 'not executed' in payload['messages'][-1]['content']
+                for message in payload['messages']:
+                    for call in message.get('tool_calls',[]):
+                        assert call['id']!='transport-2' and call['function']['arguments']!=invalid
+                    assert message.get('tool_call_id')!='transport-2'
+                name,arguments=turns[number]
+                response=reply(tool=name is not None)
+                if name is not None:
+                    call=response['choices'][0]['message']['tool_calls'][0]
+                    call.update(id=f'transport-{number+1}')
+                    call['function']={'name':name,'arguments':arguments}
+                self.responses=response
+                return super().request_json(policy,url,**kwargs)
+    
+        client=Client(None)
+        generator,_=model(client=client)
+        agent=BoundedChatAgent(store=store,run_id=run,guard=lambda:[],query=None,
+            read_sources=lambda:[source],bind_sources=lambda ref:None)
+        events=[event async for event in agent.stream(request(),
+            runtime=SimpleNamespace(resolve=lambda *args:generator),sources=None,legacy=None,
+            request_id_override='test-request')]
+        state=store.read(run)
+        assert len(client.calls)==state['model_calls']==4
+        assert [call['name'] for call in state['tool_calls']]==['read_attachment','write_extracted_excel']
+        assert state['model_measurements'][1]['invalid_tool_arguments'] is True
+        assert len(state['files'])==1 and not any(event.type=='error' for event in events)
+        assert state['execution_progress']['status']=='completed'
+        book=load_workbook(store.path(run)/state['files'][0]['filename'])
+        try:
+&gt;           assert book.sheetnames==['事项']
+E           AssertionError: assert ['事项', '来源明细'] == ['事项']
+E             
+E             Left contains one more item: '来源明细'
+E             Use -v to get more diff
+
+apps\api\app\tests\test_bounded_chat_agent.py:456: AssertionError</failure></testcase></testsuite></testsuites>

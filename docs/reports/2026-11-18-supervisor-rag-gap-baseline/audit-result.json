@@ -1,0 +1,351 @@
+{
+  "schema": "supervisor-rag-gap-baseline-audit.v1",
+  "generated_on": "2026-11-18",
+  "execution_mode": "offline_read_only",
+  "network_calls": 0,
+  "model_calls": 0,
+  "business_system_calls": 0,
+  "reusable_entries": {
+    "synthetic_gap_signal": true,
+    "retrieval_before_after": true,
+    "complex_evidence_failure_cases": true,
+    "same_goal_supplement_benefit_comparison": false
+  },
+  "evidence": {
+    "gap_run": {
+      "kind": "synthetic_gap_loop",
+      "status": "observed",
+      "files": [
+        {
+          "path": ".tmp/verification/conversation-context/local/last-tool/test_knowledge_query_gap_loop_0/runs/cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2/summary.json",
+          "bytes": 230,
+          "sha256": "ad8e3d77008aa24f2c3abe6360c4fd4c25894669cd26d7180c4a86039999dad3"
+        },
+        {
+          "path": ".tmp/verification/conversation-context/local/last-tool/test_knowledge_query_gap_loop_0/runs/cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2/state.json",
+          "bytes": 61955,
+          "sha256": "7ff1704396dfa014bbb12a315b9908974807af5bd9ab3667f3e6a62e6b2df957"
+        },
+        {
+          "path": ".tmp/verification/conversation-context/local/last-tool/test_knowledge_query_gap_loop_0/runs/cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2/events.jsonl",
+          "bytes": 51147,
+          "sha256": "276fe2cf308a4dc9e647b07418178950414e31cea2c3b2ba20f3420098316edd"
+        }
+      ],
+      "original_request": "先核对企业规则，查询2025年前两个月订单数并生成Excel，再补查适用范围。；总结《差旅制度.pdf》；总结《产品手册.pdf》",
+      "gap_calls": [
+        {
+          "name": "search_enterprise_knowledge",
+          "query": "核对规则适用范围",
+          "gap": "首次结果未核对适用范围",
+          "goal_ids": [
+            "goal:e86543bb685706de36c243c0"
+          ],
+          "outcome": "completed"
+        }
+      ],
+      "initial_knowledge_goal_ids": [
+        "goal:5b96dda9229fabf325c93d9a"
+      ],
+      "gap_goal_ids": [
+        "goal:e86543bb685706de36c243c0"
+      ],
+      "same_goal_gap_followup": false,
+      "knowledge_result_artifact_hashes": [
+        "ba4b23d944e93932e08f40b8765c1d21f3752c63423338fd9160784e828e8696",
+        "e32b3d2316b5c19fe0c3c4629ac8b1c819df371fc8789f2f8c90f96c0334246c"
+      ],
+      "interpretation": "The artifact records a non-empty gap argument, but the gap call targets another original knowledge Goal. It is a multi-Goal selection trace, not a same-Goal supplement with parent Evidence merged into a new revision."
+    },
+    "retrieval_baseline": {
+      "kind": "retrieval_baseline_comparison",
+      "status": "usable_as_retrieval_only",
+      "files": [
+        {
+          "path": "docs/reports/2026-11-10-rag-relevance-metrics.json",
+          "bytes": 27161,
+          "sha256": "974a7c6a3c56c7603835a6d1027c958574ba9857c7a6360c1e108613554ee211"
+        },
+        {
+          "path": "docs/reports/2026-11-10-rag-relevance-real-metrics.json",
+          "bytes": 116610,
+          "sha256": "56a48b049c8601df2262b86e16bf4b241e7fa628c5d8c67cff7d4674902cc48c"
+        }
+      ],
+      "release_id": "release-17784424f9d447e4b5a584732ce29954",
+      "index_id": "document-index-4ec17929c7c344b2a7a2264e92e1b95f",
+      "query_count": 6,
+      "comparisons": [
+        {
+          "query": "介绍一下东华能源？",
+          "before_best_target_rank": 43,
+          "after_best_target_rank": 1,
+          "rank_improved": true,
+          "rank_worsened": false
+        },
+        {
+          "query": "我想了解东华能源",
+          "before_best_target_rank": 41,
+          "after_best_target_rank": 1,
+          "rank_improved": true,
+          "rank_worsened": false
+        },
+        {
+          "query": "东华能源公司概况",
+          "before_best_target_rank": 1,
+          "after_best_target_rank": 2,
+          "rank_improved": false,
+          "rank_worsened": true
+        },
+        {
+          "query": "东华能源有几个生产基地？",
+          "before_best_target_rank": 6,
+          "after_best_target_rank": 2,
+          "rank_improved": true,
+          "rank_worsened": false
+        },
+        {
+          "query": "茂名碳纤维公司什么时候成立？",
+          "before_best_target_rank": 10,
+          "after_best_target_rank": 2,
+          "rank_improved": true,
+          "rank_worsened": false
+        },
+        {
+          "query": "银河航天基地的联系电话是什么？",
+          "before_best_target_rank": 25,
+          "after_best_target_rank": 24,
+          "rank_improved": true,
+          "rank_worsened": false
+        }
+      ],
+      "real_query_attempts": 6,
+      "new_provider_calls_in_selector_replay": 0,
+      "interpretation": "This is a before/after retrieval ranking comparison on fixed material. It has no same-Goal supplement action, merged Evidence revision, or post-supplement Analysis/Delivery proof."
+    },
+    "complex_synthetic_chain": {
+      "kind": "complex_synthetic_chain",
+      "status": "usable_as_contract_and_failure_evidence",
+      "files": [
+        {
+          "path": ".tmp/verification/rag-chain/analysis-red2.xml",
+          "bytes": 2826,
+          "sha256": "61ed7ab2d0a1354da00a665fa48d60ea0390aa7ea5d542a9580e2988e406f55f"
+        },
+        {
+          "path": ".tmp/verification/rag-chain/agent-final.xml",
+          "bytes": 12307,
+          "sha256": "6eec5d562dd68c0b6e973df58757a40a32737a30847c2309c1642818ca4bca7c"
+        },
+        {
+          "path": ".tmp/verification/rag-chain/selection-red.xml",
+          "bytes": 1831,
+          "sha256": "cf3cf8aabbd5fb5c6497b041ea6705f021bb39a78e1a5771d4764b56cdd0a51f"
+        }
+      ],
+      "suites": [
+        {
+          "path": ".tmp/verification/rag-chain/analysis-red2.xml",
+          "tests": 4,
+          "failures": 2,
+          "errors": 0,
+          "has_gap_language": true
+        },
+        {
+          "path": ".tmp/verification/rag-chain/agent-final.xml",
+          "tests": 66,
+          "failures": 0,
+          "errors": 0,
+          "has_gap_language": true
+        },
+        {
+          "path": ".tmp/verification/rag-chain/selection-red.xml",
+          "tests": 2,
+          "failures": 2,
+          "errors": 0,
+          "has_gap_language": true
+        }
+      ],
+      "interpretation": "The frozen synthetic chain covers missing/conflicting/stale evidence classification and delivery boundaries. It does not contain a paired same-Goal pre-supplement/post-supplement result with new source evidence."
+    },
+    "agent_before_after": {
+      "kind": "synthetic_agent_before_after",
+      "status": "usable_with_strict_limits",
+      "files": [
+        {
+          "path": ".tmp/verification/rag-real/verified-summary.json",
+          "bytes": 265292,
+          "sha256": "402bbbc0561acabd0863a105a594d6b6beb5ee0f7e8336af35a8c1aadf89bfe1"
+        },
+        {
+          "path": ".tmp/verification/rag-real/before-results.json",
+          "bytes": 7884,
+          "sha256": "5fad85ba6fdf441a2c25aeffa2ccefed38d1989f4d05bb5c9b2c8bb94f66c389"
+        },
+        {
+          "path": ".tmp/verification/rag-real/after-results.json",
+          "bytes": 7866,
+          "sha256": "0e51c3ae2cd2ce81f87991f29b2ff8705b8834104300a1dd61ad7cce9771a72c"
+        },
+        {
+          "path": ".tmp/verification/rag-real/before-followup.json",
+          "bytes": 866,
+          "sha256": "5f2578ff11978e4e1f55585ffd111cafe70685200e6633af2aff2c36a0dfe51c"
+        },
+        {
+          "path": ".tmp/verification/rag-real/after-followup.json",
+          "bytes": 826,
+          "sha256": "853f0810129c03513fb0da756e74b8efe2c1f9076ce4e2e3bba33b46cf3626a0"
+        }
+      ],
+      "same_model_release": true,
+      "status_changes": [
+        {
+          "case_id": "conflict",
+          "before_progress": "failed",
+          "after_progress": "failed",
+          "before_answer_prefix": "本次请求未形成可交付回答，逐项目标状态如下：\n1. 该需求的能力尚未就绪。",
+          "after_answer_prefix": "本次请求未形成可交付回答，逐项目标状态如下：\n1. 该需求的能力尚未就绪。"
+        },
+        {
+          "case_id": "effective",
+          "before_progress": "completed",
+          "after_progress": "completed",
+          "before_answer_prefix": "请补充第 1 项中第 1 份文档的完整名称。",
+          "after_answer_prefix": "请补充第 1 项中第 1 份文档的完整名称。"
+        },
+        {
+          "case_id": "entity",
+          "before_progress": "completed",
+          "after_progress": "completed",
+          "before_answer_prefix": "### 青栖设备服务公司每天能装配多少台？\n\n青栖设备服务公司的日装配能力为48台。〔1〕\n\n> 时间范围以所引资料明确记载为限；未记载的时间不作推定。",
+          "after_answer_prefix": "### 青栖设备服务公司每天能装配多少台？\n\n青栖设备服务公司的日装配能力为48台。〔1〕\n\n> 时间范围以所引资料明确记载为限；未记载的时间不作推定。"
+        },
+        {
+          "case_id": "followup",
+          "before_progress": "failed",
+          "after_progress": "failed",
+          "before_answer_prefix": "请补充需要分析的时间范围。",
+          "after_answer_prefix": "请补充需要分析的时间范围。"
+        },
+        {
+          "case_id": "missing",
+          "before_progress": "failed",
+          "after_progress": "refused",
+          "before_answer_prefix": "### 青栖设备集团仓库盘点由谁签字？请给负责人的姓名。\n\n青栖设备集团：暂无可核验答案。\n\n> 现有获准资料不足以证明该主体所问事实，请补充相关文档；暂无可核验的适用时间。",
+          "after_answer_prefix": "### 青栖设备集团仓库盘点由谁签字？请给负责人的姓名。\n\n青栖设备集团：暂无可核验答案。\n\n> 现有获准资料不足以证明该主体所问事实，请补充相关文档；暂无可核验的适用时间。"
+        },
+        {
+          "case_id": "planned",
+          "before_progress": "completed",
+          "after_progress": "completed",
+          "before_answer_prefix": "### 松丘试验区改造原计划更换多少套组件？已完成多少套？\n\n松丘试验区改造原计划更换8套组件。〔1〕\n\n松丘试验区改造验收记录确认已更换5套组件，其余仍是计划。〔1〕\n\n> 时间范围以所引资料明确记载为限；未记载的时间不作推定。",
+          "after_answer_prefix": "### 松丘试验区改造原计划更换多少套组件？已完成多少套？\n\n松丘试验区改造原计划更换8套组件。〔1〕\n\n松丘试验区验收记录确认已更换5套，其余仍是计划。〔1〕\n\n> 时间范围以所引资料明确记载为限；未记载的时间不作推定。"
+        },
+        {
+          "case_id": "single",
+          "before_progress": "failed",
+          "after_progress": "failed",
+          "before_answer_prefix": "我还不能确定你想完成的具体任务。请补充要查询的对象和希望得到的结果。",
+          "after_answer_prefix": "我还不能确定你想完成的具体任务。请补充要查询的对象和希望得到的结果。"
+        },
+        {
+          "case_id": "table",
+          "before_progress": "failed",
+          "after_progress": "failed",
+          "before_answer_prefix": "我还不能确定你想完成的具体任务。请补充要查询的对象和希望得到的结果。",
+          "after_answer_prefix": "我还不能确定你想完成的具体任务。请补充要查询的对象和希望得到的结果。"
+        }
+      ],
+      "meter": {
+        "seed": {
+          "requests": 10,
+          "embedding": 10,
+          "input": 904,
+          "output": 0,
+          "token": 904,
+          "cached_input": 0,
+          "last": "2026-11-10T20:49:23.899611+08:00"
+        },
+        "before": {
+          "requests": 29,
+          "embedding": 3,
+          "input": 112013,
+          "output": 2642,
+          "token": 114655,
+          "cached_input": 61568,
+          "last": "2026-11-10T20:53:19.865695+08:00"
+        },
+        "after": {
+          "requests": 30,
+          "embedding": 3,
+          "input": 116328,
+          "output": 2871,
+          "token": 119199,
+          "cached_input": 67328,
+          "last": "2026-11-10T20:53:22.782249+08:00"
+        },
+        "candidates": {
+          "requests": 243,
+          "embedding": 243,
+          "input": 671761,
+          "output": 0,
+          "token": 671761,
+          "cached_input": 0,
+          "last": "2026-11-10T20:43:53.939156+08:00"
+        }
+      },
+      "interpretation": "The paired Agent material is useful for frozen synthetic regression and status classification. It changes broader runtime/candidate conditions and does not isolate a bounded knowledge supplement."
+    }
+  },
+  "blockers": [
+    {
+      "id": "B1",
+      "statement": "No existing artifact pairs the same original Goal before and after a bounded supplement with a new Evidence revision.",
+      "impact": "Cannot prove supplement filled a concrete missing fact."
+    },
+    {
+      "id": "B2",
+      "statement": "The available gap-loop trace uses a non-empty gap argument for another original Goal, so it is not same-Goal supplementation.",
+      "impact": "Cannot use it as Supervisor supplement execution evidence."
+    },
+    {
+      "id": "B3",
+      "statement": "The available retrieval and Agent before/after materials vary retrieval/index or runtime conditions, rather than supplement only.",
+      "impact": "A ranking or status change cannot be attributed to the supplement path."
+    },
+    {
+      "id": "B4",
+      "statement": "No paired post-supplement citation catalog, Analysis hash, and Delivery hash is present in the offline materials.",
+      "impact": "Cannot prove end-to-end governed delivery after supplement."
+    }
+  ],
+  "required_follow_up_authorization": [
+    {
+      "scope": "offline_synthetic",
+      "request": "Authorize or provide one frozen same-Goal fixture containing parent Evidence, explicit missing requirement, one bounded supplement result, cumulative Evidence, Analysis and Delivery hashes, plus a no-progress control.",
+      "needed_to_prove": [
+        "gap is typed and tied to original Goal",
+        "supplement result is new and source-bound",
+        "parent Evidence remains immutable",
+        "post-supplement Analysis/Delivery uses the new revision",
+        "no-progress and duplicate supplement stop"
+      ]
+    },
+    {
+      "scope": "real_benefit",
+      "request": "Separate future authorization for real model/embedding/network and approved source scope, with explicit request/token/time budget, if formal switching evidence is required.",
+      "needed_to_prove": [
+        "real complex RAG adds a supported fact or removes repeated retrieval",
+        "benefit is isolated from index/runtime changes",
+        "citations and final user delivery remain correct"
+      ]
+    }
+  ],
+  "decision": {
+    "current": "partial_offline_evidence_only",
+    "switch_recommendation": "保留试验入口",
+    "benefit_claim": "not established",
+    "goal_completion_effect": "This subtask advances evidence packaging but does not close the complex RAG benefit or Supervisor supplement acceptance criteria."
+  }
+}

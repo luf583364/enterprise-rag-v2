@@ -1,0 +1,70 @@
+﻿url=http://127.0.0.1:5178/
+title=enterprise-rag-v2
+
+[1]<button type=button title=首页 invalid=false />
+[2]<button type=button title=展开侧边栏 aria-label=展开侧边栏 aria-expanded=false invalid=false expanded=false />
+[3]<a title=工作台 aria-label=工作台 />
+[4]<a title=智能对话 aria-label=智能对话 />
+[5]<section aria-label=知识与数据 />
+	[6]<a title=企业知识库 aria-label=企业知识库 />
+[7]<a title=报告导出 aria-label=报告导出 />
+[8]<a title=报告通知 aria-label=报告通知 />
+[9]<a title=个人中心：验收专用-viewer />
+	验
+[10]<button type=button aria-expanded=false aria-label=选择配色，当前：原始配色 invalid=false expanded=false />
+	配色
+[11]<button type=button title=报告通知 aria-label=报告通知 invalid=false />
+[12]<button type=button title=个人中心 invalid=false />
+	验
+	验收专用-viewer
+DHE 企业智能工作台
+工作台
+您好，验收专用-viewer
+可查询当前账号获授权且已发布的企业知识；系统会根据问题自动选择可访问的知识库。
+[13]<section class=home-query-stage />
+	开始新分析
+	从一个问题开始
+	[14]<textarea placeholder=输入想了解的知识问题，或上传资料开始... aria-label=输入问题 invalid=false required=false />
+	[15]<button type=button invalid=false />
+		进入对话上传
+	PDF、Word、Excel、图片
+	[16]<button type=submit invalid=false />
+		进入对话
+	不会检索当前账号未获授权或尚未发布的知识内容。
+	也可以试试：
+	[17]<button type=button invalid=false />
+		公司有哪些常用制度？
+	[18]<button type=button invalid=false />
+		请总结已授权知识中的重点内容
+	[19]<button type=button invalid=false />
+		查找与当前工作相关的流程说明
+	[20]<button type=button invalid=false />
+		知识库中有哪些常见问题？
+最近工作
+[21]<button type=button invalid=false />
+	全部会话
+[22]<button type=button invalid=false />
+	智能对话 2
+	智能对话会话
+	创建于 10/27 00:21
+[23]<button type=button invalid=false />
+	验收他人附件报告
+	智能对话会话
+	创建于 10/27 00:15
+知识索引
+已授权知识库
+[24]<button type=button invalid=false />
+	DHE
+	KNOWLEDGE
+	人力资源与行政制度知识库
+	收录员工考勤、工作时间、打卡、迟到早退、旷工、请假休假、加班值班、外勤公出、国内外出差、差旅补助与报销，以及对外接待、宴请、礼品、参观和接待费用审批等管理制度。用于回答制度适用范围、办理流程、审批权限、费用标准和违规处理问题。不包含招聘、薪酬绩效、社保公积金及采购付款等未收录制度。
+	13 个已发布文件 · 全员授权
+已展示 1 / 1 个
+[25]<button type=button invalid=false />
+	进入知识库
+[26]<button type=button title=从当前账号已授权的企业知识开始提问 invalid=false />
+	智能对话
+	从当前账号已授权的企业知识开始提问
+[27]<button type=button title=上传图片、PDF、Word 或 Excel 文档并提炼内容 invalid=false />
+	文件解读
+	上传图片、PDF、Word 或 Excel 文档并提炼内容

@@ -1,0 +1,8 @@
+{
+  "scope": "Read-only API compatibility repair after business evaluation; no model requests",
+  "path": "apps/api/app/schemas/bounded_agent.py",
+  "before_sha256": "ea1d2540664b36587f8d96771b1d8a7f26b7af41c80a538e864d3d63a762f2f8",
+  "after_sha256": "31aa231d84a8078448f3c944726e57f2579af2576d4ac8514942956408ece893",
+  "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated41-summary-api\\apps\\api\\app\\schemas\\bounded_agent.py",
+  "rollback": "Restore this single backup; keep grants revoked and API stopped."
+}

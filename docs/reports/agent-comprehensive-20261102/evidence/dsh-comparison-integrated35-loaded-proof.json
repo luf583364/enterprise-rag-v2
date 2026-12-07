@@ -1,0 +1,59 @@
+{
+  "checked_at": "2026-11-03T06:18:09.088079+00:00",
+  "pid": 26812,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "health": 200,
+  "modules": [
+    {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "9e593852085e3c5722d62c2d86f009d9536a5ea3b69d7cc8d2ac4934fa6aa969"
+    },
+    {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "908ac74da07b65a61fdcf718801fa9166b194ee871e9f663d14cd1378f6b0d8e"
+    }
+  ],
+  "controls": {
+    "state": {
+      "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+      "activation_revision": 36,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-03T06:08:28.124174+00:00"
+    },
+    "draft_revision": 61,
+    "draft_sha256": "fd65d7230199e4cfe57b97c60f63be3ff1cdbd85888ca0aed758d7d69176222b",
+    "role_absent": true,
+    "grants": [
+      {
+        "grant_id": "cdd8f737cddc458f96c987865cbd078d",
+        "status": "ACTIVE",
+        "revision": 1,
+        "purpose": "answer",
+        "expires_at": "2026-11-03T06:43:30Z"
+      },
+      {
+        "grant_id": "614d94b00df44e3b88250b9767a864f7",
+        "status": "ACTIVE",
+        "revision": 1,
+        "purpose": "attachment_analysis",
+        "expires_at": "2026-11-03T06:43:30Z"
+      },
+      {
+        "grant_id": "02275017127149c7a54ce1dd782829d3",
+        "status": "ACTIVE",
+        "revision": 1,
+        "purpose": "answer",
+        "expires_at": "2026-11-03T06:43:30Z"
+      },
+      {
+        "grant_id": "5de73d3923e247e785de0c84c070bbcb",
+        "status": "ACTIVE",
+        "revision": 1,
+        "purpose": "attachment_analysis",
+        "expires_at": "2026-11-03T06:43:30Z"
+      }
+    ],
+    "env_sha256": "d14de0cbaa272f483d0a964417471728c411bdde45cc44abdc20cd685c1170a6"
+  },
+  "no_configuration_or_permission_change": true
+}

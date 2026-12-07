@@ -1,0 +1,11 @@
+{
+  "status": "prepared_only",
+  "source_manifest": "pending parent approved hash; no sync",
+  "rollback_base": "eb4091d481af41139b755b18e6055e32",
+  "business_hard_deadline": "2026-11-03T01:46:59.299806Z",
+  "new_session": false,
+  "new_grant": false,
+  "role_restore": false,
+  "model_requests": 0,
+  "next": "Wait explicit start; originalR1->R2->R3 same session each once, dependencies checked"
+}

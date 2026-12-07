@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="3" time="4.942" timestamp="2026-11-04T12:12:43.031595+08:00" hostname="Shuker"><testcase classname="app.tests.test_generated_table_edit" name="test_pure_filter_preserves_original_cells_order_and_source_metadata[fields0]" time="3.541"><failure message="pydantic_core._pydantic_core.ValidationError: 2 validation errors for GeneratedTableEditV1&#10;new_columns&#10;  Field required [type=missing, input_value={'base_ref': 'base-curren..., 'row_numbers': [3, 1]}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/missing&#10;new_values&#10;  Field required [type=missing, input_value={'base_ref': 'base-curren..., 'row_numbers': [3, 1]}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/missing">fields = {}
+
+    @pytest.mark.parametrize('fields', [{}, {'new_columns': [], 'new_values': []},
+                                        {'new_columns': [], 'new_values': [[], []]}])
+    def test_pure_filter_preserves_original_cells_order_and_source_metadata(fields):
+        before = base()
+        saved = before.model_dump()
+&gt;       selection = GeneratedTableEditV1.model_validate({
+            'base_ref': before.base_ref, 'row_numbers': [3, 1], **fields})
+E       pydantic_core._pydantic_core.ValidationError: 2 validation errors for GeneratedTableEditV1
+E       new_columns
+E         Field required [type=missing, input_value={'base_ref': 'base-curren..., 'row_numbers': [3, 1]}, input_type=dict]
+E           For further information visit https://errors.pydantic.dev/2.13/v/missing
+E       new_values
+E         Field required [type=missing, input_value={'base_ref': 'base-curren..., 'row_numbers': [3, 1]}, input_type=dict]
+E           For further information visit https://errors.pydantic.dev/2.13/v/missing
+
+apps\api\app\tests\test_generated_table_edit.py:57: ValidationError</failure></testcase><testcase classname="app.tests.test_generated_table_edit" name="test_pure_filter_preserves_original_cells_order_and_source_metadata[fields1]" time="0.007"><failure message="pydantic_core._pydantic_core.ValidationError: 2 validation errors for GeneratedTableEditV1&#10;new_columns&#10;  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[], input_type=list]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/too_short&#10;new_values&#10;  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[], input_type=list]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/too_short">fields = {'new_columns': [], 'new_values': []}
+
+    @pytest.mark.parametrize('fields', [{}, {'new_columns': [], 'new_values': []},
+                                        {'new_columns': [], 'new_values': [[], []]}])
+    def test_pure_filter_preserves_original_cells_order_and_source_metadata(fields):
+        before = base()
+        saved = before.model_dump()
+&gt;       selection = GeneratedTableEditV1.model_validate({
+            'base_ref': before.base_ref, 'row_numbers': [3, 1], **fields})
+E       pydantic_core._pydantic_core.ValidationError: 2 validation errors for GeneratedTableEditV1
+E       new_columns
+E         Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[], input_type=list]
+E           For further information visit https://errors.pydantic.dev/2.13/v/too_short
+E       new_values
+E         Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[], input_type=list]
+E           For further information visit https://errors.pydantic.dev/2.13/v/too_short
+
+apps\api\app\tests\test_generated_table_edit.py:57: ValidationError</failure></testcase><testcase classname="app.tests.test_generated_table_edit" name="test_pure_filter_preserves_original_cells_order_and_source_metadata[fields2]" time="0.006"><failure message="pydantic_core._pydantic_core.ValidationError: 1 validation error for GeneratedTableEditV1&#10;new_columns&#10;  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[], input_type=list]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/too_short">fields = {'new_columns': [], 'new_values': [[], []]}
+
+    @pytest.mark.parametrize('fields', [{}, {'new_columns': [], 'new_values': []},
+                                        {'new_columns': [], 'new_values': [[], []]}])
+    def test_pure_filter_preserves_original_cells_order_and_source_metadata(fields):
+        before = base()
+        saved = before.model_dump()
+&gt;       selection = GeneratedTableEditV1.model_validate({
+            'base_ref': before.base_ref, 'row_numbers': [3, 1], **fields})
+E       pydantic_core._pydantic_core.ValidationError: 1 validation error for GeneratedTableEditV1
+E       new_columns
+E         Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[], input_type=list]
+E           For further information visit https://errors.pydantic.dev/2.13/v/too_short
+
+apps\api\app\tests\test_generated_table_edit.py:57: ValidationError</failure></testcase></testsuite></testsuites>

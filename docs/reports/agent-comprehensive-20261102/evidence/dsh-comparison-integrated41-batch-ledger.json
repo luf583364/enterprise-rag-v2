@@ -1,0 +1,23 @@
+{
+  "approval": "Owner approved two files, 45 minutes, four business requests on2026-11-04",
+  "expires_at_utc": "2026-11-04T01:43:20Z",
+  "hard_stop_utc": "2026-11-04T01:42:20Z",
+  "business_limit": 4,
+  "business_started": 2,
+  "remaining_business_slots": 2,
+  "business_requests": [
+    {
+      "name": "dsh-comparison-integrated41-1",
+      "status": "completed_transport_content_rejected",
+      "run_id": "297f45515bf75181163ffe7c6f8ef72f9986c2419e8cadf3e4c8b4128c2973d8"
+    },
+    {
+      "name": "dsh-comparison-integrated41-maintenance",
+      "status": "completed_transport",
+      "run_id": "14a607c8a326e667744ef5d080fa8fa83dafde60dfa6aad15b55086527bee6d6"
+    }
+  ],
+  "status": "both_authorized_independent_results_awaiting_review_original_dependencies_stopped",
+  "model_call_count_limit": null,
+  "per_request_seconds": 300
+}

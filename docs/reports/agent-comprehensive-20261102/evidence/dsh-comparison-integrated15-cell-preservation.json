@@ -1,0 +1,69 @@
+{
+  "tool_arguments": {
+    "edit": {
+      "base_ref": "generated-e1d09934dabce4a6121886ef6f1bcd48adcdfe9337cb2e34dbef81a61b020a34",
+      "row_numbers": [
+        3,
+        4,
+        5,
+        11
+      ],
+      "new_columns": [
+        "完成标准"
+      ],
+      "new_column_kinds": [
+        "supplementary"
+      ],
+      "new_values": [
+        [
+          "能用自己的话说明嘴笨源于逻辑与表达能力的缺失，并举出自己一次“没搞清重点”或“先回应情绪”的具体例子；对一次沟通做复盘时，三项自查（是否讲清重点、是否先回应情绪、是否只看单一视角）均能给出判断"
+        ],
+        [
+          "连续两周、每次沟通后用第三视角复述一遍要点；复述控制在1分钟内讲清人物、起因、经过、结果，听者能把重点回述出来"
+        ],
+        [
+          "连续4周每周完成1封书信式写作，每封不少于300字；每封至少写出一个自己的真实判断，而非套用网络流行语，并能指出与上周相比的表达变化"
+        ],
+        [
+          "连续4周同时执行“每次沟通后口头复述+每周1次写作”，每周记录三项自查结果；4周结束时能列出至少2项已改善之处和1项下一轮调整动作"
+        ]
+      ]
+    }
+  },
+  "actual_delivered_old_data_rows": [
+    3,
+    4,
+    5
+  ],
+  "expected_expression_rows": [
+    3,
+    4,
+    5,
+    11
+  ],
+  "filter_complete": false,
+  "partial_delivered": 3,
+  "selected_candidate_rows": 4,
+  "old_values_preserved": true,
+  "value_missing_rows": [],
+  "old_styles_preserved": true,
+  "style_differences": [],
+  "row_height_differences": [],
+  "old_column_widths_preserved": true,
+  "sheet_name_preserved": true,
+  "freeze_panes_preserved": true,
+  "new_column_last": true,
+  "actual_new_values": [
+    "补充建议：能用自己的话说明嘴笨源于逻辑与表达能力的缺失，并举出自己一次“没搞清重点”或“先回应情绪”的具体例子；对一次沟通做复盘时，三项自查（是否讲清重点、是否先回应情绪、是否只看单一视角）均能给出判断",
+    "补充建议：连续两周、每次沟通后用第三视角复述一遍要点；复述控制在1分钟内讲清人物、起因、经过、结果，听者能把重点回述出来",
+    "补充建议：连续4周每周完成1封书信式写作，每封不少于300字；每封至少写出一个自己的真实判断，而非套用网络流行语，并能指出与上周相比的表达变化"
+  ],
+  "delivery_notes": [
+    [
+      "核对范围与限制"
+    ],
+    [
+      "本次仅交付通过核对的 3 行；候选共 4 行，另有 1 行未通过核对并已移除。此文件为部分结果，不能视为全部建议均已确认。\n已移除缺少证据支持或不满足证据约束的候选内容。\n来源类型列沿用原表，说明原有内容的来源；新增列中标注“补充建议”的内容为本次建议，不是原文既定要求。"
+    ]
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": "managed-skill-run.v1",
+  "run_id": "7854ddcd-d2d8-4d8b-8c9e-989ed81bde62",
+  "actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+  "workspace_id": "organization-default",
+  "session_id": "8888055598ce4985a6fd9aef729a001d",
+  "skill_pin": {
+    "skill_id": "office.meeting-minutes",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "8dc588fd507728e0c3463f2eaf28cc113caa36791a1343f35c2e03b4db06f6cf"
+  },
+  "idempotency_key": "a26-2086d26df57a406491e4e51c6c3221cc",
+  "payload_hash": "905f3a5cbfc92481be63d5aa00d199c0d3b9cd9de6e41f8b22fd9a1cfd6bc7f7",
+  "mode": "trial",
+  "status": "timed_out",
+  "attempt": 1,
+  "trace_id": "73241368-1553-4648-8660-26d8afd21f00",
+  "input_ref": "f30d97a2031602b40d4b7759615eea8aca16bbbbc2c9ff644b97ee94e1c3c874",
+  "artifacts": [],
+  "workbook_summary": null,
+  "error_code": "skill_run_timeout",
+  "events": [
+    {
+      "status": "queued",
+      "occurred_at": "2026-10-26T15:37:19.379573Z",
+      "error_code": null
+    },
+    {
+      "status": "running",
+      "occurred_at": "2026-10-26T15:37:19.445332Z",
+      "error_code": null
+    },
+    {
+      "status": "timed_out",
+      "occurred_at": "2026-10-26T15:39:20.549999Z",
+      "error_code": "skill_run_timeout"
+    }
+  ],
+  "revision": 3,
+  "created_at": "2026-10-26T15:37:19.379573Z",
+  "updated_at": "2026-10-26T15:39:20.549999Z"
+}

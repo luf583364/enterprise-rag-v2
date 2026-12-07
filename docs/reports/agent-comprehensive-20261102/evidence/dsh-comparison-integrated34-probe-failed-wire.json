@@ -1,0 +1,87 @@
+[
+  {
+    "run_id": null,
+    "request_id": null,
+    "started": 1793685607.0477846,
+    "request": {
+      "model": "deepseek-flash",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Reply OK."
+        }
+      ],
+      "max_tokens": 64
+    },
+    "response": {
+      "model": "deepseek-flash",
+      "usage": {
+        "prompt_tokens": 33,
+        "completion_tokens": 12,
+        "total_tokens": 45,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 33
+      },
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": "OK."
+          }
+        }
+      ]
+    },
+    "seconds": 1.3043735027313232
+  },
+  {
+    "run_id": null,
+    "request_id": null,
+    "started": 1793685608.784723,
+    "request": {
+      "model": "deepseek-flash",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Return JSON {\"ok\":true}."
+        }
+      ],
+      "max_tokens": 64,
+      "thinking": {
+        "type": "disabled"
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    },
+    "response": {
+      "model": "deepseek-flash",
+      "usage": {
+        "prompt_tokens": 35,
+        "completion_tokens": 6,
+        "total_tokens": 41,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 35
+      },
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": "{\"ok\":;true}"
+          }
+        }
+      ]
+    },
+    "seconds": 0.7773563861846924
+  }
+]

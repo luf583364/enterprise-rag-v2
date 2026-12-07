@@ -1,0 +1,77 @@
+{
+  "checks": [
+    {
+      "case": "A",
+      "mode": "lexical",
+      "request_id": "1d152f47395540e2ac286d53589eeb8b",
+      "status": 200,
+      "seconds": 1.547,
+      "rerank": null,
+      "count": 8,
+      "vector_hits": 0,
+      "audit": []
+    },
+    {
+      "case": "C",
+      "mode": "lexical",
+      "request_id": "1bf9d54918f74b30aaad74f6d2043d83",
+      "status": 200,
+      "seconds": 1.531,
+      "rerank": null,
+      "count": 8,
+      "vector_hits": 0,
+      "audit": []
+    },
+    {
+      "case": "A",
+      "mode": "hybrid",
+      "request_id": "cee6c012f88441cda77d6fe5c453b2d6",
+      "status": 200,
+      "seconds": 11.766,
+      "rerank": "failed",
+      "count": 8,
+      "vector_hits": 8,
+      "audit": [
+        [
+          "egress_decision",
+          "egress_allowed",
+          3
+        ]
+      ]
+    },
+    {
+      "case": "C",
+      "mode": "hybrid",
+      "request_id": "e4f6f72180194fa9b9a2c1b85c15fe55",
+      "status": 200,
+      "seconds": 11.766,
+      "rerank": "failed",
+      "count": 8,
+      "vector_hits": 8,
+      "audit": [
+        [
+          "egress_decision",
+          "egress_allowed",
+          3
+        ]
+      ]
+    }
+  ],
+  "attempts": 2,
+  "estimated_input_tokens": 32,
+  "source_hashes": {
+    "apps/api/app/api/knowledge_base_retrieval_preview.py": "c3761d749fc309209dc813c4dc71951fab435305a4b3711b5c6492b167c65864",
+    "apps/api/app/application/knowledge_base/knowledge_base_retrieval_preview.py": "1c649e3af1ce0c3edf64061e1576577f908fb30b5a19e4fde94fb8491246601d",
+    "apps/api/app/infrastructure/vector/sqlite_store.py": "75130fea1661a568c7c47deb7bb2e377d968bfe0074154a2302ceb28e8be8713",
+    "apps/api/app/infrastructure/governed_http.py": "1244ffc2008b31e316ce93fb6d9450599fd5e35f7925f416f400ec759ee1f0c5",
+    "apps/web/src/components/KnowledgeRetrievalPreview.vue": "b3d59507d216c1056ac0e22495f0826e10c6734de9f0e42dce8a7d2a40d94713"
+  },
+  "evidence_origin": "historical isolated API run, not executed in this audit",
+  "current_source_matches": {
+    "apps/api/app/api/knowledge_base_retrieval_preview.py": false,
+    "apps/api/app/application/knowledge_base/knowledge_base_retrieval_preview.py": false,
+    "apps/api/app/infrastructure/vector/sqlite_store.py": false,
+    "apps/api/app/infrastructure/governed_http.py": true,
+    "apps/web/src/components/KnowledgeRetrievalPreview.vue": false
+  }
+}

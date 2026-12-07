@@ -1,0 +1,62 @@
+{
+  "pid": 24276,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "health": 200,
+  "modules": [
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "sha256": "3196efb2e3812dbe80e5ae7409e5675cbc3eaa59b018edeeb8986fe6f5dedf14",
+      "actual": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+        "sha256": "3196efb2e3812dbe80e5ae7409e5675cbc3eaa59b018edeeb8986fe6f5dedf14"
+      }
+    },
+    {
+      "path": "apps/api/app/application/answer_view_projector_v1.py",
+      "sha256": "282ba2a49aefb12d379e531e34ed4ee0f27fea9e08b35fcb99a9802e053aceb4",
+      "actual": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\answer_view_projector_v1.py",
+        "sha256": "282ba2a49aefb12d379e531e34ed4ee0f27fea9e08b35fcb99a9802e053aceb4"
+      }
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "sha256": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f",
+      "actual": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+        "sha256": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f"
+      }
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/generated_table_edit.py",
+      "sha256": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01",
+      "actual": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\generated_table_edit.py",
+        "sha256": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01"
+      }
+    },
+    {
+      "path": "apps/api/app/application/chat_model_sources.py",
+      "sha256": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32",
+      "actual": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\chat_model_sources.py",
+        "sha256": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32"
+      }
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "sha256": "dd48c051396a21cdb61bc4e261e5fcb12f31e48f669098a616fa8e32eeda119c",
+      "actual": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py",
+        "sha256": "dd48c051396a21cdb61bc4e261e5fcb12f31e48f669098a616fa8e32eeda119c"
+      }
+    }
+  ]
+}

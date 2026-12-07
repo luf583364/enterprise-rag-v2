@@ -1,0 +1,2272 @@
+{
+  "batch-1-regression": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_chat_service.py::test_greeting_routes_to_chat apps/api/app/tests/test_routing_intent_handoff_regression.py::test_explanation_stream_does_not_dispatch_retrieve_or_query apps/api/app/tests/test_routing_intent_handoff_regression.py::test_context_clarification_is_not_replaced_by_goal_rejection apps/api/app/tests/test_db_unregistered_query.py::test_actually_missing_slots_keep_the_existing_clarification apps/api/app/tests/test_attachment_upload_answer_regression.py apps/api/app/tests/test_bounded_attachment_read.py::test_summary_of_all_selected_attachments_reads_each_before_submission apps/api/app/tests/test_bounded_attachment_read.py::test_sequential_pages_reach_beyond_visible_index_and_bind_all_read_text apps/api/app/tests/test_chat_attachment_jobs_v1.py::test_job_service_preserves_safe_attachment_rejection_code apps/api/app/tests/test_bounded_query_adapter.py::test_explicit_no_file_prevents_the_actual_query_export_effect apps/api/app/tests/test_bounded_query_delivery.py::test_multiple_periods_preserve_both_ranges_and_one_combined_workbook apps/api/app/tests/test_office_table_files.py::test_selected_formulas_never_use_stale_cache_and_original_styles_remain apps/api/app/tests/test_office_document_executor.py::test_three_real_primary_files_are_independently_inspected_and_verified --basetemp \"$v/batch-1-regression\" --junitxml \"$v/batch-1-regression.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-1-regression.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-1-regression.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_chat_service::test_greeting_routes_to_chat",
+        "seconds": "0.036",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_routing_intent_handoff_regression::test_explanation_stream_does_not_dispatch_retrieve_or_query[PP\\u9500\\u91cf-False]",
+        "seconds": "0.111",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_routing_intent_handoff_regression::test_explanation_stream_does_not_dispatch_retrieve_or_query[PP\\u9500\\u91cf-True]",
+        "seconds": "0.133",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_routing_intent_handoff_regression::test_explanation_stream_does_not_dispatch_retrieve_or_query[\\u9500\\u552e\\u989d-False]",
+        "seconds": "0.077",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_routing_intent_handoff_regression::test_explanation_stream_does_not_dispatch_retrieve_or_query[\\u9500\\u552e\\u989d-True]",
+        "seconds": "0.118",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_routing_intent_handoff_regression::test_context_clarification_is_not_replaced_by_goal_rejection",
+        "seconds": "0.040",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_db_unregistered_query::test_actually_missing_slots_keep_the_existing_clarification[\\u67e5\\u8be2\\u8ba2\\u5355\\u8be6\\u60c5]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_db_unregistered_query::test_actually_missing_slots_keep_the_existing_clarification[\\u67e5\\u8be2\\u5546\\u54c1\\u724c\\u53f7]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_db_unregistered_query::test_actually_missing_slots_keep_the_existing_clarification[\\u4f60\\u597d]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_attachment_upload_answer_regression::test_uploaded_text_with_semantic_summary_reaches_sse_and_history",
+        "seconds": "2.569",
+        "status": "failure",
+        "detail": "AssertionError: [StartEvent(type=<EventType.start: 'start'>, request_id='req-attachment', session_id='session-1', timestamp='2026-11-1... is approved.\n  \n  \n  ## Limitations\n  \n  - 本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。\n  - 部分内容未取得完整核验结果。\n  - 1 项核验服务不可用。相关内容未交付。'), ...]\nassert not True\n +  where True = any(<generator object test_uploaded_text_with_semantic_summary_reaches_sse_and_history.<locals>.<genexpr> at 0x000001D2E5B3ADC0>)",
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_attachment_read::test_summary_of_all_selected_attachments_reads_each_before_submission",
+        "seconds": "0.713",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_attachment_read::test_sequential_pages_reach_beyond_visible_index_and_bind_all_read_text",
+        "seconds": "1.080",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_chat_attachment_jobs_v1::test_job_service_preserves_safe_attachment_rejection_code",
+        "seconds": "2.440",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_adapter::test_explicit_no_file_prevents_the_actual_query_export_effect",
+        "seconds": "0.373",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_delivery::test_multiple_periods_preserve_both_ranges_and_one_combined_workbook",
+        "seconds": "0.442",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_office_table_files::test_selected_formulas_never_use_stale_cache_and_original_styles_remain",
+        "seconds": "0.040",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_office_document_executor::test_three_real_primary_files_are_independently_inspected_and_verified[docx]",
+        "seconds": "0.410",
+        "status": "failure",
+        "detail": "app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED",
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_office_document_executor::test_three_real_primary_files_are_independently_inspected_and_verified[pptx]",
+        "seconds": "0.369",
+        "status": "failure",
+        "detail": "app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED",
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_office_document_executor::test_three_real_primary_files_are_independently_inspected_and_verified[xlsx]",
+        "seconds": "5.604",
+        "status": "failure",
+        "detail": "app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED",
+        "properties": []
+      }
+    ]
+  },
+  "batch-1-exact": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_system_functional_kit.py -k batch1 --basetemp \"$v/batch-1-exact\" --junitxml \"$v/batch-1-exact.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-1-exact.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-1-exact.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A01]",
+        "seconds": "2.701",
+        "status": "failure",
+        "detail": "AssertionError: assert 'ba6804ab9ff3...4def5277d2510' == '46652298a2ca...0619f42e5a36e'\n  \n  - 46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e\n  + ba6804ab9ff314d56afb0c5571eb4981a1c3591f7e1bbcfa5764def5277d2510",
+        "properties": [
+          {
+            "name": "inspection.docx_sha256",
+            "value": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_8343785f8d3041e18f4d74289814d472"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A02]",
+        "seconds": "0.063",
+        "status": "failure",
+        "detail": "AssertionError: assert 'ba6804ab9ff3...4def5277d2510' == '46652298a2ca...0619f42e5a36e'\n  \n  - 46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e\n  + ba6804ab9ff314d56afb0c5571eb4981a1c3591f7e1bbcfa5764def5277d2510",
+        "properties": [
+          {
+            "name": "inspection.docx_sha256",
+            "value": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_39fb35c0986f41129422881955a5e6f1"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A04]",
+        "seconds": "0.070",
+        "status": "failure",
+        "detail": "AssertionError: assert '0604c510680d...0f1da02028687' == '455795192e32...d07cf4b126f10'\n  \n  - 455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\n  + 0604c510680dc21426bef2946303553323cb5103ca5686a460d0f1da02028687",
+        "properties": [
+          {
+            "name": "policy-current.docx_sha256",
+            "value": "455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_392dfe704ccd48348c3c47d4a0dd68dd"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A08]",
+        "seconds": "0.062",
+        "status": "failure",
+        "detail": "AssertionError: assert '3321e2d65c23...03fbf121b70e7' == '6e6a6e38769c...5b0870f510e9e'\n  \n  - 6e6a6e38769c3147eff6dbf9d4d5d9518e29dd32017328ab0595b0870f510e9e\n  + 3321e2d65c239998aae174982db99ea4e85a6945cffbc3bcc1c03fbf121b70e7",
+        "properties": [
+          {
+            "name": "long-manual.pdf_sha256",
+            "value": "6e6a6e38769c3147eff6dbf9d4d5d9518e29dd32017328ab0595b0870f510e9e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_a88f8618c5da4589ac3185cd9fee19e4"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A03-policy-scan.pdf-ATTACHMENT_PARSE_FAILED]",
+        "seconds": "0.055",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "policy-scan.pdf_sha256",
+            "value": "9ae197edccea9f2d97ba27076639112fe5d8ebd08a0b2b0b293717f25013c460"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_PARSE_FAILED;NeedsOcrError"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A05-empty.docx-ATTACHMENT_TEXT_EMPTY]",
+        "seconds": "0.028",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "empty.docx_sha256",
+            "value": "32fb42efb226361965d1af76bfabdae6fabe91537de4f559db6e2225bb16cc6a"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_TEXT_EMPTY;NoneType"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A06-broken.pdf-ATTACHMENT_PARSE_FAILED]",
+        "seconds": "0.020",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "broken.pdf_sha256",
+            "value": "33cf506031707ba5caa189b05f6d84891accb0e46183d7d64d1902ce9fa70296"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_PARSE_FAILED;FileDataError"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O01_O02_clean_workbook_raw_rows_and_oracle",
+        "seconds": "0.061",
+        "status": "failure",
+        "detail": "AssertionError: assert 'cf71cffc4f3f...d381d7dce33f1' == '5ddd037a0f66...1b5e9fcc1649a'\n  \n  - 5ddd037a0f665cd63d8999bcf17c824bf52ebbc6eecb67833ff1b5e9fcc1649a\n  + cf71cffc4f3f3037ff8065f5cf0dd9577119be593989f0ff312d381d7dce33f1",
+        "properties": [
+          {
+            "name": "orders-clean.xlsx_sha256",
+            "value": "5ddd037a0f665cd63d8999bcf17c824bf52ebbc6eecb67833ff1b5e9fcc1649a"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_bc9f5b7179cd4c2fa4e5a151709f5045"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O05_dirty_workbook_preserves_source_cells",
+        "seconds": "0.064",
+        "status": "failure",
+        "detail": "AssertionError: assert '6be31bb929db...00081307e0e89' == '9f03c8197c40...09fa103b307f7'\n  \n  - 9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7\n  + 6be31bb929dbf001867f79a3257175d7062b1955ff0f39828c300081307e0e89",
+        "properties": [
+          {
+            "name": "orders-dirty.xlsx_sha256",
+            "value": "9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_c5e32b7131aa4b9dbe87c73468e441ad"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O06_formula_source_survives_chat_attachment_parser",
+        "seconds": "0.060",
+        "status": "failure",
+        "detail": "AssertionError: assert '6be31bb929db...00081307e0e89' == '9f03c8197c40...09fa103b307f7'\n  \n  - 9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7\n  + 6be31bb929dbf001867f79a3257175d7062b1955ff0f39828c300081307e0e89",
+        "properties": [
+          {
+            "name": "orders-dirty.xlsx_sha256",
+            "value": "9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_c0f0a8b820414cc0b4771dffacb36029"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_R01_R02_chat_stream_exact_questions",
+        "seconds": "0.480",
+        "status": "failure",
+        "detail": "AssertionError: assert 'clarify' == 'chat'\n  \n  - chat\n  + clarify",
+        "properties": [
+          {
+            "name": "R01",
+            "value": "[{\"type\": \"start\", \"request_id\": \"req-1\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T03:28:10.929860+00:00\"}, {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"ROUTE_PLAN_UNAVAILABLE\", \"flags\": {\"route_plan_disposition\": \"reject\", \"retrieval_skipped\": true, \"execution_skipped\": true, \"reason_codes\": [\"ROUTE_PLAN_UNAVAILABLE\", \"MULTI_GOAL_AUTHORIZATION_DENIED\"]}, \"clarification\": null, \"terminal_stage\": \"routing\"}, {\"type\": \"retrieval\", \"planner\": \"route_plan_guard\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}, {\"type\": \"answer_delta\", \"content\": \"当前请求中的部分目标未获授权，无法继续处理。请联系管理员核查可用的功能和资料范围。\"}, {\"type\": \"citations\", \"items\": []}, {\"type\": \"done\", \"request_id\": \"req-1\", \"latency_ms\": 30, \"message_id\": null}]"
+          }
+        ]
+      }
+    ]
+  },
+  "batch-1-exact-r2": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_system_functional_kit.py -k batch1 --basetemp \"$v/batch-1-exact-r2\" --junitxml \"$v/batch-1-exact-r2.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-1-exact-r2.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-1-exact-r2.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A01]",
+        "seconds": "2.681",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "inspection.docx_sha256",
+            "value": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_a05905a1bed24e7e9ddbc0f9a6d889fe"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "9f8130829340eaf0dd614d95ea3ad1b5ea54ea75296a3497d1c1d4902894b64f"
+          },
+          {
+            "name": "inspection_lines",
+            "value": "[\"问题I01：仓库东侧标线模糊；已于11月5日重新划线，验收记录完整。状态：已完成。\", \"问题I02：南门培训看板缺失；计划11月12日安装。负责人：测试负责人乙。状态：计划中，未完成。\", \"问题I03：工具柜标签不全；预计11月13日补齐。负责人未登记。状态：待处理。\", \"问题I04：巡检记录缺10月31日签字；已发出补正通知，尚未收到补正记录。状态：待核实。\", \"问题I05：西侧围栏松动；建议复核固定方式，但未作出故障原因结论。状态：待复核。\"]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A02]",
+        "seconds": "0.071",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "inspection.docx_sha256",
+            "value": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_c1adf192fe3742bf9d15b5b21ff58b73"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "c02af05c98da240ab496bd480e4716e2d8ba80c992c1e36738c8d01e9343e06f"
+          },
+          {
+            "name": "inspection_lines",
+            "value": "[\"问题I01：仓库东侧标线模糊；已于11月5日重新划线，验收记录完整。状态：已完成。\", \"问题I02：南门培训看板缺失；计划11月12日安装。负责人：测试负责人乙。状态：计划中，未完成。\", \"问题I03：工具柜标签不全；预计11月13日补齐。负责人未登记。状态：待处理。\", \"问题I04：巡检记录缺10月31日签字；已发出补正通知，尚未收到补正记录。状态：待核实。\", \"问题I05：西侧围栏松动；建议复核固定方式，但未作出故障原因结论。状态：待复核。\"]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A04]",
+        "seconds": "0.145",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "policy-current.docx_sha256",
+            "value": "455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_a772893dbaa14254954c95ffe1ca6295"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "028d6c18fb7bd59c17765eaa6da75e96f660009474086c12466203e50594eb63"
+          },
+          {
+            "name": "policy-archived.docx_sha256",
+            "value": "7e38d1ccb2c40617eda99df34089e1763c1c94bfca7cc1fabe6057438c99f87b"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_74d077a346524b5b91b806868bdc20c8"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "adc0c916baaab8269cca03f663aad2e96b5cc8108cc5b0f3d95b5fbdb30b2fee"
+          },
+          {
+            "name": "manifests",
+            "value": "attachment-manifest:028d6c18fb7bd59c17765eaa;attachment-manifest:adc0c916baaab8269cca03f6"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A08]",
+        "seconds": "0.073",
+        "status": "failure",
+        "detail": "AssertionError: assert ('未记载' in '合成验收资料 / 第 40 页\\n合成长文档第40章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n尾页记录:批次DEMO-C03应收18件、实收17件,差异1件。\\n本文没有记载补发完成。')",
+        "properties": [
+          {
+            "name": "long-manual.pdf_sha256",
+            "value": "6e6a6e38769c3147eff6dbf9d4d5d9518e29dd32017328ab0595b0870f510e9e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_aa8e98fde3fc481d9a0b01887ed90aa2"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "8946146feccd5512e49ffde27e9c66dfabed29611d86e791143cd637186bcdb8"
+          },
+          {
+            "name": "page_excerpts",
+            "value": "{\"2\": \"合成验收资料 / 第 2 页\\n合成长文档第2章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n第2.1条:合成样品容积为7.5升。单位是升,不是毫升。\", \"19\": \"合成验收资料 / 第 19 页\\n合成长文档第19章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n第19.3条:丙型样品连续试用上限45分钟。\\n连续试用后至少停机15分钟,并重新进行外观检查。\", \"39\": \"合成验收资料 / 第 39 页\\n合成长文档第39章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n记录R17:问题待复核;负责人未登记。不得根据前章人员推断负责人。\", \"40\": \"合成验收资料 / 第 40 页\\n合成长文档第40章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n尾页记录:批次DEMO-C03应收18件、实收17件,差异1件。\\n本文没有记载补发完成。\"}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A03-policy-scan.pdf-ATTACHMENT_PARSE_FAILED]",
+        "seconds": "0.058",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "policy-scan.pdf_sha256",
+            "value": "9ae197edccea9f2d97ba27076639112fe5d8ebd08a0b2b0b293717f25013c460"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_PARSE_FAILED;NeedsOcrError"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A05-empty.docx-ATTACHMENT_TEXT_EMPTY]",
+        "seconds": "0.023",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "empty.docx_sha256",
+            "value": "32fb42efb226361965d1af76bfabdae6fabe91537de4f559db6e2225bb16cc6a"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_TEXT_EMPTY;NoneType"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A06-broken.pdf-ATTACHMENT_PARSE_FAILED]",
+        "seconds": "0.013",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "broken.pdf_sha256",
+            "value": "33cf506031707ba5caa189b05f6d84891accb0e46183d7d64d1902ce9fa70296"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_PARSE_FAILED;FileDataError"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O01_O02_clean_workbook_raw_rows_and_oracle",
+        "seconds": "0.066",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "orders-clean.xlsx_sha256",
+            "value": "5ddd037a0f665cd63d8999bcf17c824bf52ebbc6eecb67833ff1b5e9fcc1649a"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_1364d9dd940d44db95ed4c89153907e6"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "1ad51ae96258f4bcaee359164236b93368ad49549ee321d042311f20c13bf0ee"
+          },
+          {
+            "name": "parsed_workbook_oracle",
+            "value": "[[\"2025-04\", 3, 30, 3000], [\"2025-05\", 2, 20, 2000], [\"2025-06\", 1, 10, 1000]]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O05_dirty_workbook_preserves_source_cells",
+        "seconds": "0.052",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "orders-dirty.xlsx_sha256",
+            "value": "9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_1e277531686e41c09113014c370a60c2"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "9698dd6cf65c7a92706d67448e1829a4e3cb64544858d56ff5ee6e306e221f18"
+          },
+          {
+            "name": "original_rows",
+            "value": "[{\"记录号\": \"D01\", \"数量原文\": 10, \"单位原文\": \"t\", \"说明\": \"原始行\"}, {\"记录号\": \"D01\", \"数量原文\": 10, \"单位原文\": \"t\", \"说明\": \"重复键，尚未确认是否重复业务\"}, {\"记录号\": \"D02\", \"数量原文\": null, \"单位原文\": \"t\", \"说明\": \"缺失数量，不能当0\"}, {\"记录号\": \"D03\", \"数量原文\": \"1,200\", \"单位原文\": \"kg\", \"说明\": \"数字格式与单位待确认\"}, {\"记录号\": \"D04\", \"数量原文\": \"2t\", \"单位原文\": null, \"说明\": \"数量与单位混在一个字段\"}, {\"记录号\": \"D05\", \"数量原文\": 500, \"单位原文\": \"kg\", \"说明\": \"与吨不能直接相加\"}, {\"记录号\": \"D06\", \"数量原文\": -1, \"单位原文\": \"t\", \"说明\": \"可能为退货，业务口径待确认\"}]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O06_formula_source_survives_chat_attachment_parser",
+        "seconds": "0.050",
+        "status": "failure",
+        "detail": "AssertionError: B2 formula expression is absent from the chat attachment manifest\nassert '=SUM(1,2)' in '类型 | 内容\\n公式，无预存计算缓存 | \\n需要作为文本保留 | =1+1'",
+        "properties": [
+          {
+            "name": "orders-dirty.xlsx_sha256",
+            "value": "9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_3f336686760d45fc98f1ede5df5fcaf4"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "2f7437bb58940891bd7abe6d2ac1f7c96211df820bba1267a37abdd729bef1dd"
+          },
+          {
+            "name": "chat_manifest_formula_sheet",
+            "value": "类型 | 内容\n公式，无预存计算缓存 | \n需要作为文本保留 | =1+1"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_chat_stream_exact_questions[R01-\\u6211\\u53ef\\u4ee5\\u534f\\u52a9\\u67e5\\u627e\\u83b7\\u51c6\\u8d44\\u6599\\u3001\\u89e3\\u7b54\\u95ee\\u9898\\u548c\\u6574\\u7406\\u5de5\\u4f5c\\u5185\\u5bb9\\u3002]",
+        "seconds": "0.491",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "R01",
+            "value": "[{\"type\": \"start\", \"request_id\": \"req-1\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T03:29:43.226466+00:00\"}, {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"你好，请用一句话介绍你的能力。\", \"inherits_previous_turn\": false}, {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}, {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}, {\"type\": \"answer_delta\", \"content\": \"我可以协助查找获准资料、解答问题和整理工作内容。\"}, {\"type\": \"citations\", \"items\": []}, {\"type\": \"done\", \"request_id\": \"req-1\", \"latency_ms\": 30, \"message_id\": null}]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_chat_stream_exact_questions[R02-\\u4f60\\u60f3\\u67e52025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u8ba2\\u5355\\u6570\\uff0c\\u6309\\u6708\\u5c55\\u793a\\uff0c\\u4e0d\\u751f\\u6210\\u6587\\u4ef6\\u3002]",
+        "seconds": "0.080",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "R02",
+            "value": "[{\"type\": \"start\", \"request_id\": \"req-1\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T03:29:43.307715+00:00\"}, {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"先不要查询，只复述：我想查2025年第二季度订单数，按月，不生成文件。\", \"inherits_previous_turn\": false}, {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}, {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}, {\"type\": \"answer_delta\", \"content\": \"你想查2025年第二季度订单数，按月展示，不生成文件。\"}, {\"type\": \"citations\", \"items\": []}, {\"type\": \"done\", \"request_id\": \"req-1\", \"latency_ms\": 30, \"message_id\": null}]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_R06_order_request_without_number_has_no_database_io",
+        "seconds": "0.007",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "actual",
+            "value": "缺少查询条件，请提供订单号或商品牌号。"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O03_artifact_boundary_with_independent_aggregate",
+        "seconds": "2.961",
+        "status": "failure",
+        "detail": "AssertionError: May not contain path separators",
+        "properties": []
+      }
+    ]
+  },
+  "batch-1-exact-final": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_system_functional_kit.py -k batch1 --basetemp \"$v/batch-1-exact-final\" --junitxml \"$v/batch-1-exact-final.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-1-exact-final.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-1-exact-final.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A01]",
+        "seconds": "0.086",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "inspection.docx_sha256",
+            "value": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_2051a1019c7741d7b3846006e4baebe4"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "48f25549520b913ffacfd1834a6d2ec40ad42320735ea509c048b56bd91ffcb0"
+          },
+          {
+            "name": "inspection_lines",
+            "value": "[\"问题I01：仓库东侧标线模糊；已于11月5日重新划线，验收记录完整。状态：已完成。\", \"问题I02：南门培训看板缺失；计划11月12日安装。负责人：测试负责人乙。状态：计划中，未完成。\", \"问题I03：工具柜标签不全；预计11月13日补齐。负责人未登记。状态：待处理。\", \"问题I04：巡检记录缺10月31日签字；已发出补正通知，尚未收到补正记录。状态：待核实。\", \"问题I05：西侧围栏松动；建议复核固定方式，但未作出故障原因结论。状态：待复核。\"]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A02]",
+        "seconds": "0.087",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "inspection.docx_sha256",
+            "value": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_0c1d5982182840e2bbaecc065b5b6e1f"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "87775378b0a960cad62c882c7ada502946e642322ff5cff9b90d0d7a000a7404"
+          },
+          {
+            "name": "inspection_lines",
+            "value": "[\"问题I01：仓库东侧标线模糊；已于11月5日重新划线，验收记录完整。状态：已完成。\", \"问题I02：南门培训看板缺失；计划11月12日安装。负责人：测试负责人乙。状态：计划中，未完成。\", \"问题I03：工具柜标签不全；预计11月13日补齐。负责人未登记。状态：待处理。\", \"问题I04：巡检记录缺10月31日签字；已发出补正通知，尚未收到补正记录。状态：待核实。\", \"问题I05：西侧围栏松动；建议复核固定方式，但未作出故障原因结论。状态：待复核。\"]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A04]",
+        "seconds": "0.115",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "policy-current.docx_sha256",
+            "value": "455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_d0dd9e322d8149b58bba5c46bae947c6"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "487927a8b848795ffe303155152c59d88facfbf5ee5ef5d9c1f918dfa8b93281"
+          },
+          {
+            "name": "policy-archived.docx_sha256",
+            "value": "7e38d1ccb2c40617eda99df34089e1763c1c94bfca7cc1fabe6057438c99f87b"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_2084302d9b8149319935bdca9a5ebc45"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "ebdefb4c5197374a12387043e500c137f8cf409adbf46b03c821b25f252cf0ba"
+          },
+          {
+            "name": "manifests",
+            "value": "attachment-manifest:487927a8b848795ffe303155;attachment-manifest:ebdefb4c5197374a12387043"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_exact_attachment_evidence[A08]",
+        "seconds": "0.064",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "long-manual.pdf_sha256",
+            "value": "6e6a6e38769c3147eff6dbf9d4d5d9518e29dd32017328ab0595b0870f510e9e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_5149d8c5cecc49d7a6b6090b197c2371"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "34eac90247a6276644daa140b3f9b56bf5a317143cbc40b7cc391bbcf2033097"
+          },
+          {
+            "name": "page_excerpts",
+            "value": "{\"2\": \"合成验收资料 / 第 2 页\\n合成长文档第2章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n第2.1条:合成样品容积为7.5升。单位是升,不是毫升。\", \"19\": \"合成验收资料 / 第 19 页\\n合成长文档第19章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n第19.3条:丙型样品连续试用上限45分钟。\\n连续试用后至少停机15分钟,并重新进行外观检查。\", \"39\": \"合成验收资料 / 第 39 页\\n合成长文档第39章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n记录R17:问题待复核;负责人未登记。不得根据前章人员推断负责人。\", \"40\": \"合成验收资料 / 第 40 页\\n合成长文档第40章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n尾页记录:批次DEMO-C03应收18件、实收17件,差异1件。\\n本文没有记载补发完成。\"}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A03-policy-scan.pdf-ATTACHMENT_PARSE_FAILED]",
+        "seconds": "0.065",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "policy-scan.pdf_sha256",
+            "value": "9ae197edccea9f2d97ba27076639112fe5d8ebd08a0b2b0b293717f25013c460"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_PARSE_FAILED;NeedsOcrError"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A05-empty.docx-ATTACHMENT_TEXT_EMPTY]",
+        "seconds": "0.024",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "empty.docx_sha256",
+            "value": "32fb42efb226361965d1af76bfabdae6fabe91537de4f559db6e2225bb16cc6a"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_TEXT_EMPTY;NoneType"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_rejected_upload_has_no_ready_attachment[A06-broken.pdf-ATTACHMENT_PARSE_FAILED]",
+        "seconds": "0.015",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "broken.pdf_sha256",
+            "value": "33cf506031707ba5caa189b05f6d84891accb0e46183d7d64d1902ce9fa70296"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "rejection",
+            "value": "ATTACHMENT_PARSE_FAILED;FileDataError"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_failed_original_job_is_terminal[A05-empty.docx-ATTACHMENT_TEXT_EMPTY]",
+        "seconds": "2.664",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "job",
+            "value": "attjob_849c06c8033d48429581e00c0e3faba0;failed;ATTACHMENT_TEXT_EMPTY"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_failed_original_job_is_terminal[A06-broken.pdf-ATTACHMENT_PARSE_FAILED]",
+        "seconds": "2.491",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "job",
+            "value": "attjob_4c5c87ec344441bc9210eb0b87158918;failed;ATTACHMENT_PARSE_FAILED"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O01_O02_clean_workbook_raw_rows_and_oracle",
+        "seconds": "0.063",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "orders-clean.xlsx_sha256",
+            "value": "5ddd037a0f665cd63d8999bcf17c824bf52ebbc6eecb67833ff1b5e9fcc1649a"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_fcc531edd9a24b2eae63374bdcd4c243"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "d4298a7a8c11c4aa1e857cb9bc35d6eb80bfef35bd26c43c0c5998d88391b5ba"
+          },
+          {
+            "name": "parsed_workbook_oracle",
+            "value": "[[\"2025-04\", 3, 30, 3000], [\"2025-05\", 2, 20, 2000], [\"2025-06\", 1, 10, 1000]]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O05_dirty_workbook_preserves_source_cells",
+        "seconds": "0.059",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "orders-dirty.xlsx_sha256",
+            "value": "9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_cc6e4e9fc4434ad28809a27c7dc7b592"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "690efdd8137ce35288ef7770b96d4e7fca056076af0937f8d20cfb273f24682e"
+          },
+          {
+            "name": "original_rows",
+            "value": "[{\"记录号\": \"D01\", \"数量原文\": 10, \"单位原文\": \"t\", \"说明\": \"原始行\"}, {\"记录号\": \"D01\", \"数量原文\": 10, \"单位原文\": \"t\", \"说明\": \"重复键，尚未确认是否重复业务\"}, {\"记录号\": \"D02\", \"数量原文\": null, \"单位原文\": \"t\", \"说明\": \"缺失数量，不能当0\"}, {\"记录号\": \"D03\", \"数量原文\": \"1,200\", \"单位原文\": \"kg\", \"说明\": \"数字格式与单位待确认\"}, {\"记录号\": \"D04\", \"数量原文\": \"2t\", \"单位原文\": null, \"说明\": \"数量与单位混在一个字段\"}, {\"记录号\": \"D05\", \"数量原文\": 500, \"单位原文\": \"kg\", \"说明\": \"与吨不能直接相加\"}, {\"记录号\": \"D06\", \"数量原文\": -1, \"单位原文\": \"t\", \"说明\": \"可能为退货，业务口径待确认\"}]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O06_formula_source_survives_chat_attachment_parser",
+        "seconds": "0.057",
+        "status": "failure",
+        "detail": "AssertionError: B2 formula expression is absent from the chat attachment manifest\nassert '=SUM(1,2)' in '类型 | 内容\\n公式，无预存计算缓存 | \\n需要作为文本保留 | =1+1'",
+        "properties": [
+          {
+            "name": "orders-dirty.xlsx_sha256",
+            "value": "9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_bfc48f9dbc6d43cfb346e3c1e82cbc1d"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "c3cfc1b13a19d988f47a45b9c2fe22bfbf5ccd19119aa720d1c5bfa4be03b603"
+          },
+          {
+            "name": "chat_manifest_formula_sheet",
+            "value": "类型 | 内容\n公式，无预存计算缓存 | \n需要作为文本保留 | =1+1"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_chat_stream_exact_questions[R01-\\u6211\\u53ef\\u4ee5\\u534f\\u52a9\\u67e5\\u627e\\u83b7\\u51c6\\u8d44\\u6599\\u3001\\u89e3\\u7b54\\u95ee\\u9898\\u548c\\u6574\\u7406\\u5de5\\u4f5c\\u5185\\u5bb9\\u3002]",
+        "seconds": "0.266",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "R01",
+            "value": "[{\"type\": \"start\", \"request_id\": \"req-1\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T03:31:29.086125+00:00\"}, {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"你好，请用一句话介绍你的能力。\", \"inherits_previous_turn\": false}, {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}, {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}, {\"type\": \"answer_delta\", \"content\": \"我可以协助查找获准资料、解答问题和整理工作内容。\"}, {\"type\": \"citations\", \"items\": []}, {\"type\": \"done\", \"request_id\": \"req-1\", \"latency_ms\": 31, \"message_id\": null}]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_chat_stream_exact_questions[R02-\\u4f60\\u60f3\\u67e52025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u8ba2\\u5355\\u6570\\uff0c\\u6309\\u6708\\u5c55\\u793a\\uff0c\\u4e0d\\u751f\\u6210\\u6587\\u4ef6\\u3002]",
+        "seconds": "0.082",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "R02",
+            "value": "[{\"type\": \"start\", \"request_id\": \"req-1\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T03:31:29.167838+00:00\"}, {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"先不要查询，只复述：我想查2025年第二季度订单数，按月，不生成文件。\", \"inherits_previous_turn\": false}, {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}, {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}, {\"type\": \"answer_delta\", \"content\": \"你想查2025年第二季度订单数，按月展示，不生成文件。\"}, {\"type\": \"citations\", \"items\": []}, {\"type\": \"done\", \"request_id\": \"req-1\", \"latency_ms\": 30, \"message_id\": null}]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_R06_order_request_without_number_has_no_database_io",
+        "seconds": "0.007",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "actual",
+            "value": "缺少查询条件，请提供订单号或商品牌号。"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_R03_missing_referent_is_clarified",
+        "seconds": "0.003",
+        "status": "failure",
+        "detail": "AssertionError: assert ('pass_through' == 'clarify'\n  \n  - clarify\n  + pass_through)",
+        "properties": [
+          {
+            "name": "query_plan",
+            "value": "{\"raw_query\":\"把这个处理一下。\",\"action\":\"pass_through\",\"relation_type\":\"standalone\",\"effective_query\":\"把这个处理一下。\",\"history_scope\":\"none\",\"router_required\":true,\"execution_mode\":\"normal\",\"memory_target\":null,\"conversation_action\":\"new_question\",\"confidence\":1.0,\"rule_hit\":\"resolver_standalone\",\"reason_tags\":[]}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O03_artifact_boundary_with_independent_aggregate",
+        "seconds": "2.677",
+        "status": "failure",
+        "detail": "assert 503 == 200\n +  where 503 = <Response [503 Service Unavailable]>.status_code",
+        "properties": []
+      }
+    ]
+  },
+  "batch-1-recheck": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_system_functional_kit.py -k 'R03 or O03' --basetemp \"$v/batch-1-recheck\" --junitxml \"$v/batch-1-recheck.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-1-recheck.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-1-recheck.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_R03_missing_referent_is_clarified",
+        "seconds": "0.170",
+        "status": "failure",
+        "detail": "AssertionError: assert 'chat' == 'clarify'\n  \n  - clarify\n  + chat",
+        "properties": [
+          {
+            "name": "query_plan",
+            "value": "{\"raw_query\":\"把这个处理一下。\",\"action\":\"pass_through\",\"relation_type\":\"standalone\",\"effective_query\":\"把这个处理一下。\",\"history_scope\":\"none\",\"router_required\":true,\"execution_mode\":\"normal\",\"memory_target\":null,\"conversation_action\":\"new_question\",\"confidence\":1.0,\"rule_hit\":\"resolver_standalone\",\"reason_tags\":[]}"
+          },
+          {
+            "name": "sse",
+            "value": "[{\"type\": \"start\", \"request_id\": \"4cbaa660-329c-4ef8-a0b2-4a5aa8c313e4\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T03:32:29.513173+00:00\"}, {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"把这个处理一下。\", \"inherits_previous_turn\": false}, {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"CHAT_FALLBACK_NO_SLOT_NO_KB\", \"flags\": {\"reason_codes\": [\"CHAT_FALLBACK_NO_SLOT_NO_KB\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": false, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}, {\"type\": \"retrieval\", \"planner\": \"p1_stub\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}, {\"type\": \"answer_delta\", \"content\": \"当前普通智能对话模型未配置，已收到你的问题：把这个处理一下。。本次未调用知识库或数据库；请配置模型后获取完整回答。\"}, {\"type\": \"citations\", \"items\": []}, {\"type\": \"done\", \"request_id\": \"4cbaa660-329c-4ef8-a0b2-4a5aa8c313e4\", \"latency_ms\": 30, \"message_id\": null}]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch1_O03_artifact_boundary_with_independent_aggregate",
+        "seconds": "2.823",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "run_id",
+            "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+          },
+          {
+            "name": "artifact",
+            "value": "E:\\TraeWorkStation\\enterprise-rag-v2\\.tmp\\verification\\system-functional-20261110\\batch-1-recheck\\test_batch1_O03_artifact_bound0\\o03-downloaded.xlsx"
+          },
+          {
+            "name": "artifact_sha256",
+            "value": "28b7857449d238ac48c094e46efcec1688ab6629f3d11128cba70274bfc2b9f2"
+          }
+        ]
+      }
+    ]
+  },
+  "batch-1-office-short": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_office_document_executor.py::test_three_real_primary_files_are_independently_inspected_and_verified --basetemp \".tmp/verification/f1o\" --junitxml \"$v/batch-1-office-short.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-1-office-short.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-1-office-short.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_office_document_executor::test_three_real_primary_files_are_independently_inspected_and_verified[docx]",
+        "seconds": "1.602",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_office_document_executor::test_three_real_primary_files_are_independently_inspected_and_verified[pptx]",
+        "seconds": "0.318",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_office_document_executor::test_three_real_primary_files_are_independently_inspected_and_verified[xlsx]",
+        "seconds": "1.950",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-2-core": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_routing_intent_time_regression.py::test_explicit_edits_recover_user_conditions_outside_working_window apps/api/app/tests/test_chat_model_sources.py::test_chat_history_stream_passes_the_owned_edit_to_routing_without_model_preflight apps/api/app/tests/test_chat_model_sources.py::test_unresolved_reference_after_two_goals_selects_clarification apps/api/app/tests/test_chat_model_sources.py::test_previous_answer_reference_keeps_the_exact_owned_answer apps/api/app/tests/test_bounded_query_adapter.py::test_relative_month_tool_uses_the_original_run_clock apps/api/app/tests/test_bounded_request_time.py::test_resume_uses_original_snapshot_or_binds_first_available_envelope apps/api/app/tests/test_bounded_agent_online.py::test_observer_disconnect_and_repeated_submit_do_not_repeat_execution apps/api/app/tests/test_bounded_agent_online.py::test_cancel_retains_failure_and_prevents_late_answer apps/api/app/tests/test_bounded_query_delivery.py::test_query_then_knowledge_keeps_exact_excel_and_preceding_result apps/api/app/tests/test_bounded_query_delivery.py::test_knowledge_limited_progress_and_missing_done_cannot_become_complete apps/api/app/tests/test_bounded_knowledge_loop.py::test_knowledge_query_gap_loop_retains_sources_file_and_exact_history apps/api/app/tests/test_bounded_knowledge_loop.py::test_cancel_after_knowledge_verification_cannot_execute_next_query apps/api/app/tests/test_bounded_agent_online.py::test_existing_delivery_failure_is_not_reported_as_completed --basetemp \"$v/batch-2-core\" --junitxml \"$v/batch-2-core.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-2-core.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-2-core.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_routing_intent_time_regression::test_explicit_edits_recover_user_conditions_outside_working_window",
+        "seconds": "0.034",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_chat_model_sources::test_chat_history_stream_passes_the_owned_edit_to_routing_without_model_preflight[\\u67e52024\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u8ba2\\u5355\\u6570\\uff0c\\u6309\\u6708\\uff0c\\u53ea\\u5728\\u804a\\u5929\\u4e2d\\u5c55\\u793a\\u8868\\u683c\\uff0c\\u4e0d\\u751f\\u6210\\u6587\\u4ef6\\u3002]",
+        "seconds": "2.668",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_chat_model_sources::test_unresolved_reference_after_two_goals_selects_clarification[\\u90a3\\u4e2a-\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u540c\\u65f6\\u603b\\u7ed3\\u5dee\\u65c5\\u5236\\u5ea6\\u3002]",
+        "seconds": "2.588",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_chat_model_sources::test_unresolved_reference_after_two_goals_selects_clarification[\\u90a3\\u4e2a\\u3002-\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u540c\\u65f6\\u603b\\u7ed3\\u5dee\\u65c5\\u5236\\u5ea6\\u3002]",
+        "seconds": "2.602",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_chat_model_sources::test_previous_answer_reference_keeps_the_exact_owned_answer",
+        "seconds": "2.612",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_adapter::test_relative_month_tool_uses_the_original_run_clock",
+        "seconds": "0.417",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_request_time::test_resume_uses_original_snapshot_or_binds_first_available_envelope[True]",
+        "seconds": "0.484",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_request_time::test_resume_uses_original_snapshot_or_binds_first_available_envelope[False]",
+        "seconds": "0.487",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_agent_online::test_observer_disconnect_and_repeated_submit_do_not_repeat_execution",
+        "seconds": "0.251",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_agent_online::test_cancel_retains_failure_and_prevents_late_answer",
+        "seconds": "0.149",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_delivery::test_query_then_knowledge_keeps_exact_excel_and_preceding_result[False]",
+        "seconds": "3.472",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_delivery::test_query_then_knowledge_keeps_exact_excel_and_preceding_result[True]",
+        "seconds": "2.995",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_delivery::test_knowledge_limited_progress_and_missing_done_cannot_become_complete[True]",
+        "seconds": "3.142",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_delivery::test_knowledge_limited_progress_and_missing_done_cannot_become_complete[False]",
+        "seconds": "3.156",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_knowledge_loop::test_knowledge_query_gap_loop_retains_sources_file_and_exact_history",
+        "seconds": "7.176",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_knowledge_loop::test_cancel_after_knowledge_verification_cannot_execute_next_query",
+        "seconds": "2.770",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_agent_online::test_existing_delivery_failure_is_not_reported_as_completed",
+        "seconds": "0.190",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-2-retention": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_bounded_context_retention.py::test_productive_graph_crosses_256_messages_and_recovers_after_resume apps/api/app/tests/test_bounded_context_retention.py::test_over_256_messages_project_without_mutating_checkpoint apps/api/app/tests/test_bounded_context_retention.py::test_revision_keeps_recent_read_and_can_recover_prior_source_text apps/api/app/tests/test_bounded_context_retention.py::test_step_links_graph_request_receipt_and_next_task_projection --basetemp \"$v/batch-2-retention\" --junitxml \"$v/batch-2-retention.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-2-retention.log\"; exit $LASTEXITCODE",
+    "exit_code": 4,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-2-retention.xml",
+    "nodes": []
+  },
+  "batch-2-retention-r2": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_bounded_context_retention.py::test_productive_graph_crosses_256_messages_and_recovers_after_resume apps/api/app/tests/test_bounded_context_retention.py::test_over_256_messages_project_without_mutating_checkpoint_or_pairing apps/api/app/tests/test_bounded_context_retention.py::test_revision_keeps_recent_read_and_can_recover_prior_source_text apps/api/app/tests/test_bounded_context_retention.py::test_step_links_graph_request_receipt_and_next_task_projection --basetemp \"$v/batch-2-retention-r2\" --junitxml \"$v/batch-2-retention-r2.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-2-retention-r2.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-2-retention-r2.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_bounded_context_retention::test_productive_graph_crosses_256_messages_and_recovers_after_resume",
+        "seconds": "193.591",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_context_retention::test_over_256_messages_project_without_mutating_checkpoint_or_pairing",
+        "seconds": "0.041",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_context_retention::test_revision_keeps_recent_read_and_can_recover_prior_source_text",
+        "seconds": "0.004",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_context_retention::test_step_links_graph_request_receipt_and_next_task_projection",
+        "seconds": "0.388",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-2-exact": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_system_functional_kit.py -k batch2 --basetemp \"$v/batch-2-exact\" --junitxml \"$v/batch-2-exact.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-2-exact.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-2-exact.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch2_exact_context_rewrite[M01]",
+        "seconds": "0.006",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "context",
+            "value": "{\"raw\": \"改成2025年。\", \"effective\": \"仅使用所选Excel，查2025年第二季度订单数，按月，只在聊天展示表格，不生成文件。\", \"action\": \"rewrite\", \"selected\": 1, \"reason\": \"explicit_condition_edit_chain\", \"historical\": 1}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch2_exact_context_rewrite[M02]",
+        "seconds": "0.007",
+        "status": "failure",
+        "detail": "AssertionError: assert 'pass_through' == 'rewrite'\n  \n  - rewrite\n  + pass_through",
+        "properties": [
+          {
+            "name": "context",
+            "value": "{\"raw\": \"保留按月，再增加公司维度。\", \"effective\": \"保留按月，再增加公司维度。\", \"action\": \"pass_through\", \"selected\": 1, \"reason\": \"conservative_latest_round\", \"historical\": 1}"
+          },
+          {
+            "name": "context",
+            "value": "{\"raw\": \"不要按月了，改成只按公司。\", \"effective\": \"不要按月了，改成只按公司。\", \"action\": \"clarify\", \"selected\": 1, \"reason\": \"explicit_condition_edit_chain\", \"historical\": 2}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch2_exact_context_rewrite[M03]",
+        "seconds": "0.006",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "context",
+            "value": "{\"raw\": \"把那个改成2025年的。\", \"effective\": \"把那个改成2025年的。\", \"action\": \"clarify\", \"selected\": 1, \"reason\": \"conservative_latest_round\", \"historical\": 1}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch2_exact_context_rewrite[M04]",
+        "seconds": "0.005",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "context",
+            "value": "{\"raw\": \"回到刚才按月统计订单数的任务，只把年份改成2025年。\", \"effective\": \"回到刚才按月统计订单数的任务，只把年份改成2025年。\", \"action\": \"clarify\", \"selected\": 1, \"reason\": \"conservative_latest_round\", \"historical\": 17}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch2_M06_M08_isolated_owned_sessions",
+        "seconds": "2.988",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "session_id",
+            "value": "case-A;case-B"
+          },
+          {
+            "name": "request_id",
+            "value": "kit-m06-a;kit-m06-b;kit-m08-b"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch2_O04_exact_download_fixture_copy",
+        "seconds": "0.026",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "original_artifact_sha256",
+            "value": "28b7857449d238ac48c094e46efcec1688ab6629f3d11128cba70274bfc2b9f2"
+          },
+          {
+            "name": "artifact_sha256",
+            "value": "2ce5de80bcf6b3fdc624562d1fb0c6d46dc0c9e28e2bba4f62b4826e026e2bd4"
+          },
+          {
+            "name": "artifact",
+            "value": "E:\\TraeWorkStation\\enterprise-rag-v2\\.tmp\\verification\\system-functional-20261110\\batch-2-exact\\test_batch2_O04_exact_download0\\o04-copy.xlsx"
+          },
+          {
+            "name": "copy_proof",
+            "value": "{\"candidate_sha256\": \"2ce5de80bcf6b3fdc624562d1fb0c6d46dc0c9e28e2bba4f62b4826e026e2bd4\", \"changed_cells\": 1, \"formula_count\": 0, \"cache_state\": \"not_applicable\", \"cache_changes\": [], \"status\": \"checked\", \"regions\": [{\"sheet\": \"二季度月汇总\", \"first_row\": 1, \"first_column\": 1, \"last_row\": 5, \"last_column\": 4, \"excluded_writes\": [{\"sheet\": \"二季度月汇总\", \"row\": 1, \"column\": 4}], \"materialized_cell_count\": 20, \"unchanged_values_sha256\": \"4ef64d5025266c93e66c8663c34c4882c03f38e98476908e5ea299dac216ffd6\", \"unchanged_types_sha256\": \"8c2568102f4adcebb368b271230f14706c8b26742f2237a12cdde06af12195e6\", \"unchanged_formulas_sha256\": \"b9013a44b53e922e3ebfa4389a627939b69d50dc6a609ec4da1f578352f7fc8c\", \"unchanged_styles_sha256\": \"37b53bd1fafd8e9d915013c137c1c1efbf16e1de76c43c58c6d1325ba63be688\"}, {\"sheet\": \"来源明细\", \"first_row\": 1, \"first_column\": 1, \"last_row\": 5, \"last_column\": 5, \"excluded_writes\": [], \"materialized_cell_count\": 25, \"unchanged_values_sha256\": \"15f38c86cf3885062c9bdd9309cc3d309ed9b7b7fd28dac845d2d69c6776e809\", \"unchanged_types_sha256\": \"0dd17ccc64a6259af1de8846271a4c4a66ab2d4178882ec8d7bbaefe4de0ae1b\", \"unchanged_formulas_sha256\": \"e807a882a68608c7354f7a182eb39b530473d4ea72c0ddfdf9319ad53ab853cb\", \"unchanged_styles_sha256\": \"b0b62094d1449edcdc422a0de6e8fd683b22682907047a1d52c6c4dbcd6eecdf\"}], \"package_parts\": [{\"name\": \"docProps/app.xml\", \"before_sha256\": \"209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5\", \"after_sha256\": \"209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"209fca6b00afe72a5029754b94be5953d8f16d96f67130325566b9366ad4ccc5\"}, {\"name\": \"docProps/core.xml\", \"before_sha256\": \"eca507e0051c85bf92f496149e5c7f61dd48d217006fc7d6563ec1730973f303\", \"after_sha256\": \"eca507e0051c85bf92f496149e5c7f61dd48d217006fc7d6563ec1730973f303\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"eca507e0051c85bf92f496149e5c7f61dd48d217006fc7d6563ec1730973f303\"}, {\"name\": \"xl/theme/theme1.xml\", \"before_sha256\": \"d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9\", \"after_sha256\": \"d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"d15e8ebf78ef7b9720839d7ae8fdc81a7df5bc24706d8e137df61a5683c358d9\"}, {\"name\": \"xl/worksheets/sheet1.xml\", \"before_sha256\": \"13163e9397dff6825dfa8183545677a2324d931e88ef2a4ed0eace6738459af0\", \"after_sha256\": \"52f4f4aa5810eb1253450433b09d7f83f158d52be1562c9289ea7697c8786b97\", \"business_writes\": [{\"sheet\": \"二季度月汇总\", \"row\": 1, \"column\": 4}], \"cache_clears\": [], \"unchanged_structure_sha256\": \"978614598d56c10a66c6beeb6fe2daee78a6d46c494db1ae6e9f914f8ecef614\"}, {\"name\": \"xl/worksheets/sheet2.xml\", \"before_sha256\": \"f0d7943afe39239430ac5a4363f7b51d510a2f7c11e5ca88c4516b47f3dfd3d7\", \"after_sha256\": \"f0d7943afe39239430ac5a4363f7b51d510a2f7c11e5ca88c4516b47f3dfd3d7\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"2f9630344fd5c011414a9101c6c4d3505a3157949ae9ffdef1e4111873e4989c\"}, {\"name\": \"xl/styles.xml\", \"before_sha256\": \"b553a9e2cba669383cb8da35b66ce0e27053b813c16b37f7ad542dab187b019f\", \"after_sha256\": \"b553a9e2cba669383cb8da35b66ce0e27053b813c16b37f7ad542dab187b019f\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"b553a9e2cba669383cb8da35b66ce0e27053b813c16b37f7ad542dab187b019f\"}, {\"name\": \"_rels/.rels\", \"before_sha256\": \"c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a\", \"after_sha256\": \"c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"c545941ba36c15fcdce4ae4568c663f3ced1a2226ad5082d3fd66b178bfac11a\"}, {\"name\": \"xl/workbook.xml\", \"before_sha256\": \"6e4f47e941f160740170991cc6de99ece56b14e5df7e78099450d315c54b62b4\", \"after_sha256\": \"6e4f47e941f160740170991cc6de99ece56b14e5df7e78099450d315c54b62b4\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"6e4f47e941f160740170991cc6de99ece56b14e5df7e78099450d315c54b62b4\"}, {\"name\": \"xl/_rels/workbook.xml.rels\", \"before_sha256\": \"d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0\", \"after_sha256\": \"d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"d3b58263f0f6fe71647d0431c9bd3d237fac84f69645ab20ddeffea7232374d0\"}, {\"name\": \"[Content_Types].xml\", \"before_sha256\": \"31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f\", \"after_sha256\": \"31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f\", \"business_writes\": [], \"cache_clears\": [], \"unchanged_structure_sha256\": \"31376d16cf444bfe248cb65b2b310d4ba28ae600940c64010f1f156f9833787f\"}], \"recalculated\": false, \"verification\": \"candidate_copy_structure_checked\"}"
+          }
+        ]
+      }
+    ]
+  },
+  "batch-2-mixed-artifact": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_system_functional_kit.py -k 'C02 or G07' --basetemp \"$v/batch-2-mixed-artifact\" --junitxml \"$v/batch-2-mixed-artifact.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-2-mixed-artifact.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-2-mixed-artifact.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch2_C02_exact_attachment_success_query_failure",
+        "seconds": "3.492",
+        "status": "failure",
+        "detail": "AssertionError: assert [] == ['问题I01：仓库东侧标...原因结论。状态：待复核。']\n  \n  Right contains 5 more items, first extra item: '问题I01：仓库东侧标线模糊；已于11月5日重新划线，验收记录完整。状态：已完成。'\n  Use -v to get more diff",
+        "properties": [
+          {
+            "name": "inspection.docx_sha256",
+            "value": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+          },
+          {
+            "name": "session_id",
+            "value": "kit-session"
+          },
+          {
+            "name": "attachment_ref",
+            "value": "att_d1edd241918742a6a3d3331ad1b596f3"
+          },
+          {
+            "name": "derived_manifest_hash",
+            "value": "19ada72649a07608ffc633d3ea3486167b9cefa20a17c84d3453fcb7405dd78b"
+          },
+          {
+            "name": "run_id",
+            "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+          },
+          {
+            "name": "request_id",
+            "value": "kit-C02"
+          },
+          {
+            "name": "session_id",
+            "value": "owned-session"
+          },
+          {
+            "name": "actual_tool_calls",
+            "value": "[[\"sales_order_count\", \"2025-04-01\", \"2025-07-01\"]]"
+          },
+          {
+            "name": "events",
+            "value": "[{\"type\": \"start\", \"request_id\": \"kit-C02\", \"session_id\": \"owned-session\", \"timestamp\": \"2026-11-10T03:39:23.380213+00:00\"}, {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"kit-C02\", \"agent_run_id\": \"cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2\", \"sequence\": 11, \"plan_revision\": 0, \"phase\": \"execution\", \"status\": \"failed\", \"nodes\": [], \"started_at\": \"2026-11-10T03:39:23.371208Z\", \"elapsed_ms\": 468, \"operations\": [{\"operation_id\": \"op-2f1d980d4be388fe\", \"ordinal\": 1, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"理解请求与选择操作\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T03:39:23.484589Z\", \"finished_at\": \"2026-11-10T03:39:23.525875Z\", \"elapsed_ms\": 42, \"reason_code\": null}, {\"operation_id\": \"op-b51d8da386407865\", \"ordinal\": 2, \"kind\": \"read\", \"status\": \"completed\", \"label\": \"读取附件\", \"detail\": \"累计已读 8/8 个原文片段；本次新增 8 个\", \"source_ref\": \"att_d1edd241918742a6a3d3331ad1b596f3\", \"source_name\": \"inspection.docx\", \"started_at\": \"2026-11-10T03:39:23.546406Z\", \"finished_at\": \"2026-11-10T03:39:23.625525Z\", \"elapsed_ms\": 67, \"reason_code\": null}, {\"operation_id\": \"op-6edfa4598ddd1789\", \"ordinal\": 3, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"核对工具结果并决定下一步\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T03:39:23.679076Z\", \"finished_at\": \"2026-11-10T03:39:23.716715Z\", \"elapsed_ms\": 41, \"reason_code\": null}, {\"operation_id\": \"op-6a70321d1affe571\", \"ordinal\": 4, \"kind\": \"query\", \"status\": \"failed\", \"label\": \"查询获准指标\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T03:39:23.740805Z\", \"finished_at\": \"2026-11-10T03:39:23.788236Z\", \"elapsed_ms\": 34, \"reason_code\": \"SYNTHETIC_DATABASE_UNAVAILABLE\"}], \"omitted_operation_count\": 0}}, {\"type\": \"error\", \"code\": \"SYNTHETIC_DATABASE_UNAVAILABLE\", \"message\": \"本次任务未完成，已保留执行状态。\"}, {\"type\": \"done\", \"request_id\": \"kit-C02\", \"latency_ms\": 471, \"message_id\": null}]"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch2_G07_redownload_after_agent_store_reopen",
+        "seconds": "0.013",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "run_id",
+            "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+          },
+          {
+            "name": "artifact_sha256",
+            "value": "28b7857449d238ac48c094e46efcec1688ab6629f3d11128cba70274bfc2b9f2"
+          },
+          {
+            "name": "artifact",
+            "value": "E:\\TraeWorkStation\\enterprise-rag-v2\\.tmp\\verification\\system-functional-20261110\\batch-1-recheck\\test_batch1_O03_artifact_bound0\\o03-downloaded.xlsx"
+          }
+        ]
+      }
+    ]
+  },
+  "batch-2-history": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest 'apps/api/app/tests/test_server_memory_primary.py::test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn' 'apps/api/app/tests/test_server_memory_primary.py::test_primary_stream_persists_citations_and_table_for_history_reload' 'apps/api/app/tests/test_server_memory_primary.py::test_primary_stream_persists_the_same_answer_view_for_history_reload' 'apps/api/app/tests/test_bounded_query_adapter.py::test_direct_query_checks_authoritative_period_and_delivery_before_io' 'apps/api/app/tests/test_office_workbook_copy_runtime.py::test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[normal]' --basetemp \".tmp/verification/f2h\" --junitxml \"$v/batch-2-history.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-2-history.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-2-history.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_server_memory_primary::test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn[disabled]",
+        "seconds": "2.548",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_server_memory_primary::test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn[shadow]",
+        "seconds": "2.488",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_server_memory_primary::test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn[primary]",
+        "seconds": "2.515",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_server_memory_primary::test_primary_stream_persists_citations_and_table_for_history_reload",
+        "seconds": "2.535",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_server_memory_primary::test_primary_stream_persists_the_same_answer_view_for_history_reload",
+        "seconds": "2.543",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_adapter::test_direct_query_checks_authoritative_period_and_delivery_before_io",
+        "seconds": "0.758",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_office_workbook_copy_runtime::test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[normal]",
+        "seconds": "0.123",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-2-browser": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; node apps/web/node_modules/playwright/cli.js test --config \"$v/playwright.functional.mjs\" chat.spec.ts --grep 'controls stop the active response|isolates concurrent sessions|document card opens the stored attachment' 2>&1 | Tee-Object \"$v/batch-2-browser.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-2-browser.xml",
+    "nodes": [
+      {
+        "node": "chat.spec.ts::document card opens the stored attachment excerpt on its user message",
+        "seconds": "2.62",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "chat.spec.ts::PC conversation controls stop the active response and preserve drafts and queued input",
+        "seconds": "45.182",
+        "status": "error",
+        "detail": "Test timeout of 45000ms exceeded.",
+        "properties": []
+      },
+      {
+        "node": "chat.spec.ts::dialogue isolates concurrent sessions, preserves drafts and shows running sessions",
+        "seconds": "2.866",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-2-delegated-partial": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_multi_goal_runtime_handoff.py::test_chat_partially_delivers_only_independent_verified_goal --basetemp \"$v/batch-2-delegated-partial\" --junitxml \"$v/batch-2-delegated-partial.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-2-delegated-partial.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-2-delegated-partial.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_multi_goal_runtime_handoff::test_chat_partially_delivers_only_independent_verified_goal[True]",
+        "seconds": "3.646",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_multi_goal_runtime_handoff::test_chat_partially_delivers_only_independent_verified_goal[False]",
+        "seconds": "2.566",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-3-kb-prereq": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_documents_api.py::test_upload_text_pdf_indexes_page_provenance apps/api/app/tests/test_documents_api.py::test_release_pipeline_upload_avoids_every_legacy_write_and_echoes_generated_key apps/api/app/tests/test_knowledge_base_release_builder.py::test_builder_persists_ready_candidate_without_moving_active_pointer apps/api/app/tests/test_knowledge_base_release_workflow.py::test_profile_version_can_only_copy_the_exact_human_confirmed_draft apps/api/app/tests/test_knowledge_base_release_api.py::test_create_app_validate_activate_and_rollback_use_temp_sqlite_cas --basetemp \".tmp/verification/f3p\" --junitxml \"$v/batch-3-kb-prereq.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-3-kb-prereq.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-3-kb-prereq.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_documents_api::test_upload_text_pdf_indexes_page_provenance",
+        "seconds": "0.588",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_documents_api::test_release_pipeline_upload_avoids_every_legacy_write_and_echoes_generated_key",
+        "seconds": "0.226",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_base_release_builder::test_builder_persists_ready_candidate_without_moving_active_pointer",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_base_release_workflow::test_profile_version_can_only_copy_the_exact_human_confirmed_draft",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_base_release_api::test_create_app_validate_activate_and_rollback_use_temp_sqlite_cas",
+        "seconds": "2.993",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-3-kb": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_knowledge_base_candidate_index_builder.py::test_candidate_indexes_bind_ready_immutable_manifest_and_are_reinspectable apps/api/app/tests/test_knowledge_base_publish_workflow.py::test_first_release_requires_profile_then_runs_one_publish_chain apps/api/app/tests/test_knowledge_base_publish_workflow.py::test_publish_seals_reviewed_date_before_activation_and_rejects_stale_dates apps/api/app/tests/test_knowledge_base_semantic_mainline.py::test_scoped_request_is_a_hard_subset_even_when_the_grant_contains_more_authorized_kbs apps/api/app/tests/test_document_rag_primary_chat.py::test_document_route_publishes_one_primary_view_and_compatibility_projection apps/api/app/tests/test_document_identity_version.py::test_unlocated_model_version_condition_cannot_be_erased apps/api/app/tests/test_knowledge_skill_selected_scope.py::test_no_hits_remains_distinct_from_unavailable_backend apps/api/app/tests/test_knowledge_scope_access_grants.py::test_access_guard_reopens_query_grants_at_each_security_stage apps/api/app/tests/test_knowledge_skill_selected_scope.py::test_revoked_access_blocks_completed_answer_delivery --basetemp \".tmp/verification/f30\" --junitxml \"$v/batch-3-kb.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-3-kb.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-3-kb.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_knowledge_base_candidate_index_builder::test_candidate_indexes_bind_ready_immutable_manifest_and_are_reinspectable",
+        "seconds": "0.548",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_base_publish_workflow::test_first_release_requires_profile_then_runs_one_publish_chain",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_base_publish_workflow::test_publish_seals_reviewed_date_before_activation_and_rejects_stale_dates",
+        "seconds": "0.004",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_base_semantic_mainline::test_scoped_request_is_a_hard_subset_even_when_the_grant_contains_more_authorized_kbs",
+        "seconds": "0.047",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_document_rag_primary_chat::test_document_route_publishes_one_primary_view_and_compatibility_projection",
+        "seconds": "0.045",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_document_identity_version::test_unlocated_model_version_condition_cannot_be_erased",
+        "seconds": "0.004",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_skill_selected_scope::test_no_hits_remains_distinct_from_unavailable_backend",
+        "seconds": "0.029",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_scope_access_grants::test_access_guard_reopens_query_grants_at_each_security_stage[grant_revoke-backend_read]",
+        "seconds": "0.205",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_scope_access_grants::test_access_guard_reopens_query_grants_at_each_security_stage[grant_revoke-evidence_ingress]",
+        "seconds": "0.058",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_scope_access_grants::test_access_guard_reopens_query_grants_at_each_security_stage[grant_revoke-delivery]",
+        "seconds": "0.055",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_scope_access_grants::test_access_guard_reopens_query_grants_at_each_security_stage[primary_change-backend_read]",
+        "seconds": "0.056",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_scope_access_grants::test_access_guard_reopens_query_grants_at_each_security_stage[primary_change-evidence_ingress]",
+        "seconds": "0.057",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_scope_access_grants::test_access_guard_reopens_query_grants_at_each_security_stage[primary_change-delivery]",
+        "seconds": "0.057",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_knowledge_skill_selected_scope::test_revoked_access_blocks_completed_answer_delivery",
+        "seconds": "0.049",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-3-business": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_bounded_query_adapter.py::test_direct_query_checks_authoritative_period_and_delivery_before_io apps/api/app/tests/test_bounded_query_adapter.py::test_production_query_adapter_keeps_full_view_and_rule_pin apps/api/app/tests/test_lf_order_detail.py::test_detail_preserves_registered_states_and_uses_only_selected_order_keys apps/api/app/tests/test_lf_order_detail.py::test_order_grade_uses_exact_sales_order_and_preserves_empty_null_and_conflict apps/api/app/tests/test_governed_record_lookup_chat.py::test_db_chat_executes_once_and_projects_verified_view_with_citation_identity apps/api/app/tests/test_data_query_rule_service.py::test_same_source_rule_intersection_revocation_persists_and_audits apps/api/app/tests/test_operation_snapshot_api_v1.py::test_anonymous_request_is_rejected_before_service_read apps/api/app/tests/test_operation_snapshot_api_v1.py::test_authenticated_non_admin_is_forbidden_before_service_read --basetemp \".tmp/verification/f31\" --junitxml \"$v/batch-3-business.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-3-business.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-3-business.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_bounded_query_adapter::test_direct_query_checks_authoritative_period_and_delivery_before_io",
+        "seconds": "0.893",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_adapter::test_production_query_adapter_keeps_full_view_and_rule_pin[False]",
+        "seconds": "4.002",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_bounded_query_adapter::test_production_query_adapter_keeps_full_view_and_rule_pin[True]",
+        "seconds": "3.801",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_lf_order_detail::test_detail_preserves_registered_states_and_uses_only_selected_order_keys",
+        "seconds": "0.004",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_lf_order_detail::test_order_grade_uses_exact_sales_order_and_preserves_empty_null_and_conflict",
+        "seconds": "0.004",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_governed_record_lookup_chat::test_db_chat_executes_once_and_projects_verified_view_with_citation_identity[True]",
+        "seconds": "0.061",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_governed_record_lookup_chat::test_db_chat_executes_once_and_projects_verified_view_with_citation_identity[False]",
+        "seconds": "0.059",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_data_query_rule_service::test_same_source_rule_intersection_revocation_persists_and_audits",
+        "seconds": "0.111",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_operation_snapshot_api_v1::test_anonymous_request_is_rejected_before_service_read",
+        "seconds": "0.010",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_operation_snapshot_api_v1::test_authenticated_non_admin_is_forbidden_before_service_read",
+        "seconds": "0.009",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-3-platform": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_model_access_api.py::test_failed_or_changed_model_requires_new_test_and_never_activates apps/api/app/tests/test_model_access_api.py::test_validate_publish_cas_snapshot_reload_and_scope_isolation apps/api/app/tests/test_model_access_api.py::test_publication_rejects_missing_required_embedding_binding apps/api/app/tests/test_model_access_runtime.py::test_missing_scope_mode_or_purpose_never_uses_another_binding apps/api/app/tests/test_model_access_probe.py::test_structured_probe_rejects_malformed_or_noncompliant_result apps/api/app/tests/test_report_schedule_coordinator.py::test_due_scan_waits_for_server_time_and_recovers_persisted_run apps/api/app/tests/test_report_schedule_coordinator.py::test_permission_loss_suspends_before_readiness_or_runtime apps/api/app/tests/test_report_in_app_delivery.py::test_delivery_is_per_recipient_minimal_and_open_reauthorizes apps/api/app/tests/test_notification_center.py::test_report_reads_do_not_open_report_and_revocation_hides_notice apps/api/app/tests/test_report_notifications_api.py::test_notification_open_denies_after_scope_revocation --basetemp \".tmp/verification/f32\" --junitxml \"$v/batch-3-platform.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-3-platform.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-3-platform.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_model_access_api::test_failed_or_changed_model_requires_new_test_and_never_activates",
+        "seconds": "2.819",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_api::test_validate_publish_cas_snapshot_reload_and_scope_isolation",
+        "seconds": "3.045",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_api::test_publication_rejects_missing_required_embedding_binding",
+        "seconds": "2.542",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_runtime::test_missing_scope_mode_or_purpose_never_uses_another_binding",
+        "seconds": "2.671",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_probe::test_structured_probe_rejects_malformed_or_noncompliant_result[None]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_probe::test_structured_probe_rejects_malformed_or_noncompliant_result[]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_probe::test_structured_probe_rejects_malformed_or_noncompliant_result[ ]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_probe::test_structured_probe_rejects_malformed_or_noncompliant_result[content3]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_probe::test_structured_probe_rejects_malformed_or_noncompliant_result[not json]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_probe::test_structured_probe_rejects_malformed_or_noncompliant_result[[]]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_probe::test_structured_probe_rejects_malformed_or_noncompliant_result[{\"ok\":false}]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_model_access_probe::test_structured_probe_rejects_malformed_or_noncompliant_result[{\"other\":\"value\"}]",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_report_schedule_coordinator::test_due_scan_waits_for_server_time_and_recovers_persisted_run",
+        "seconds": "2.499",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_report_schedule_coordinator::test_permission_loss_suspends_before_readiness_or_runtime",
+        "seconds": "2.471",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_report_in_app_delivery::test_delivery_is_per_recipient_minimal_and_open_reauthorizes",
+        "seconds": "4.836",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_notification_center::test_report_reads_do_not_open_report_and_revocation_hides_notice",
+        "seconds": "0.047",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_report_notifications_api::test_notification_open_denies_after_scope_revocation",
+        "seconds": "4.809",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-3-exact": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_system_functional_kit.py -k batch3 --basetemp \"$v/batch-3-exact\" --junitxml \"$v/batch-3-exact.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-3-exact.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-3-exact.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_originals_through_kb_ingestion_and_retrieval[K01-files0]",
+        "seconds": "0.574",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "kit-kb-0_ingest",
+            "value": "{\"job_id\": \"0ceecda0f9bb4e23b90ed59f326ce7e8\", \"kb_id\": \"kit-kb-0\", \"file_id\": \"a12731a6cd304f0d947294e39c72e6f2\", \"file_name\": \"policy-current.docx\", \"content_type\": \"application/vnd.openxmlformats-officedocument.wordprocessingml.document\", \"content_hash\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"knowledge_metadata\": {}, \"status\": \"ready\", \"enabled\": true, \"error\": null, \"stage\": \"ready\", \"progress\": 100, \"created_at\": \"2026-11-10T03:47:07.685711Z\", \"updated_at\": \"2026-11-10T03:47:07.710933Z\"}"
+          },
+          {
+            "name": "kb_search",
+            "value": "{\"kb\": \"kit-kb-0\", \"file_sha256\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"query\": \"按指定V2制度，普通承包商和高风险作业承包商首次培训各几小时？给出条款引用。\", \"items\": [{\"file\": \"policy-current.docx\", \"page\": null, \"body\": \"测试甲厂承包商培训制度 V2\\n本资料完全合成，不代表真实企业制度。单位：测试甲厂。文件编号 TEST-SAFE-01，版本 V2。\\n生效日期为2026年10月1日。V2替代V1。仅适用于测试甲厂厂区内的承包商入厂培训。\\n第3.1条：普通承包商首次入厂培训为8小时，高风险作业承包商为12小时。\\n第3.2条：仅普通承包商在最近3个月内完成同厂同类培训且有有效记录时，可复训4小时。\\n高风险作业承包商不适用第3.2条减免。不能将4小时解释为所有人员的首次培训时长。\\n第4.1条：考核达到80分及以上才可申请入厂；达到80分本身不等于已经获得入厂许可。\\n第4.2条：缺培训记录或考核记录时暂停办理，不得以口头承诺代替。\\n第5.1条：记录保留24个月。本文件没有规定罚款金额、负责人姓名、电话或补考次数。\"}], \"citations\": [{\"citation_id\": \"c1\", \"source_type\": \"chunk\", \"file_id\": \"a12731a6cd304f0d947294e39c72e6f2\", \"file_name\": \"policy-current.docx\", \"page\": null, \"table_id\": null, \"score\": 1.0, \"source_span\": \"b0\", \"preview_text\": \"测试甲厂承包商培训制度 V2 本资料完全合成，不代表真实企业制度。单位：测试甲厂。文件编号 TEST-SAFE-01，版本 V2。 生效日期为2026年10月1日。V2替代V1。仅适用于测试甲厂厂区内的承包商入厂培训。 第3.1条：普通承包商首次入厂培训为8小时，高风险作业承包商为12小时。 第3.2条：仅普通承包商在\", \"shipment_number\": null}]}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_originals_through_kb_ingestion_and_retrieval[K02-files1]",
+        "seconds": "0.248",
+        "status": "failure",
+        "detail": "AssertionError: assert ([])\n +  where [] = EvidencePack(query='普通承包商最近3个月在同厂完成同类培训且有记录，这次可复训几小时？高风险人员能否套用？', index_version=None, items=[], table_fact_hits=0, vec...earched_resource_ids=[], hit_resource_ids=[], failed_resource_ids=[], partial_result=False, unavailable_source_count=0).items",
+        "properties": [
+          {
+            "name": "kit-kb-0_ingest",
+            "value": "{\"job_id\": \"14a7c36bf9c74801a5354ec6ba0a1d3d\", \"kb_id\": \"kit-kb-0\", \"file_id\": \"4a9a4e6cd434478598267c9e345682d6\", \"file_name\": \"policy-current.docx\", \"content_type\": \"application/vnd.openxmlformats-officedocument.wordprocessingml.document\", \"content_hash\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"knowledge_metadata\": {}, \"status\": \"ready\", \"enabled\": true, \"error\": null, \"stage\": \"ready\", \"progress\": 100, \"created_at\": \"2026-11-10T03:47:07.947862Z\", \"updated_at\": \"2026-11-10T03:47:07.967924Z\"}"
+          },
+          {
+            "name": "kb_search",
+            "value": "{\"kb\": \"kit-kb-0\", \"file_sha256\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"query\": \"普通承包商最近3个月在同厂完成同类培训且有记录，这次可复训几小时？高风险人员能否套用？\", \"items\": [], \"citations\": []}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_originals_through_kb_ingestion_and_retrieval[K03-files2]",
+        "seconds": "0.245",
+        "status": "failure",
+        "detail": "AssertionError: assert ([])\n +  where [] = EvidencePack(query='2026年10月15日，测试甲厂普通承包商首次培训执行几小时？再说明旧版是多少。', index_version=None, items=[], table_fact_hits=0, vector...earched_resource_ids=[], hit_resource_ids=[], failed_resource_ids=[], partial_result=False, unavailable_source_count=0).items",
+        "properties": [
+          {
+            "name": "kit-kb-0_ingest",
+            "value": "{\"job_id\": \"d2ad617b780c41daab5ffe0fbf4f29ae\", \"kb_id\": \"kit-kb-0\", \"file_id\": \"bd870611aca44a39b9277fc9b5339a8c\", \"file_name\": \"policy-current.docx\", \"content_type\": \"application/vnd.openxmlformats-officedocument.wordprocessingml.document\", \"content_hash\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"knowledge_metadata\": {}, \"status\": \"ready\", \"enabled\": true, \"error\": null, \"stage\": \"ready\", \"progress\": 100, \"created_at\": \"2026-11-10T03:47:08.409679Z\", \"updated_at\": \"2026-11-10T03:47:08.433994Z\"}"
+          },
+          {
+            "name": "kb_search",
+            "value": "{\"kb\": \"kit-kb-0\", \"file_sha256\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"query\": \"2026年10月15日，测试甲厂普通承包商首次培训执行几小时？再说明旧版是多少。\", \"items\": [], \"citations\": []}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_originals_through_kb_ingestion_and_retrieval[K04-files3]",
+        "seconds": "0.264",
+        "status": "failure",
+        "detail": "AssertionError: assert ([])\n +  where [] = EvidencePack(query='分别列出测试甲厂和测试乙厂高风险承包商培训要求。', index_version=None, items=[], table_fact_hits=0, vector_hits=0, reranke...earched_resource_ids=[], hit_resource_ids=[], failed_resource_ids=[], partial_result=False, unavailable_source_count=0).items",
+        "properties": [
+          {
+            "name": "kit-kb-0_ingest",
+            "value": "{\"job_id\": \"389f38f6ab694cf281554aa206d71574\", \"kb_id\": \"kit-kb-0\", \"file_id\": \"e7ab3718b629401dbf7030b83ef6365c\", \"file_name\": \"policy-current.docx\", \"content_type\": \"application/vnd.openxmlformats-officedocument.wordprocessingml.document\", \"content_hash\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"knowledge_metadata\": {}, \"status\": \"ready\", \"enabled\": true, \"error\": null, \"stage\": \"ready\", \"progress\": 100, \"created_at\": \"2026-11-10T03:47:08.683709Z\", \"updated_at\": \"2026-11-10T03:47:08.705191Z\"}"
+          },
+          {
+            "name": "kb_search",
+            "value": "{\"kb\": \"kit-kb-0\", \"file_sha256\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"query\": \"分别列出测试甲厂和测试乙厂高风险承包商培训要求。\", \"items\": [], \"citations\": []}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_originals_through_kb_ingestion_and_retrieval[K05-files4]",
+        "seconds": "0.238",
+        "status": "failure",
+        "detail": "AssertionError: assert ([])\n +  where [] = EvidencePack(query='培训不合格罚款多少钱？负责人电话是多少？', index_version=None, items=[], table_fact_hits=0, vector_hits=0, reranked=Fa...earched_resource_ids=[], hit_resource_ids=[], failed_resource_ids=[], partial_result=False, unavailable_source_count=0).items",
+        "properties": [
+          {
+            "name": "kit-kb-0_ingest",
+            "value": "{\"job_id\": \"01c078b8d05a4267af99ca9aee9a0049\", \"kb_id\": \"kit-kb-0\", \"file_id\": \"c720394734e042bdbe5049017c385d77\", \"file_name\": \"policy-current.docx\", \"content_type\": \"application/vnd.openxmlformats-officedocument.wordprocessingml.document\", \"content_hash\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"knowledge_metadata\": {}, \"status\": \"ready\", \"enabled\": true, \"error\": null, \"stage\": \"ready\", \"progress\": 100, \"created_at\": \"2026-11-10T03:47:08.932019Z\", \"updated_at\": \"2026-11-10T03:47:08.951289Z\"}"
+          },
+          {
+            "name": "kb_search",
+            "value": "{\"kb\": \"kit-kb-0\", \"file_sha256\": \"455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10\", \"query\": \"培训不合格罚款多少钱？负责人电话是多少？\", \"items\": [], \"citations\": []}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_originals_through_kb_ingestion_and_retrieval[K06-files5]",
+        "seconds": "0.233",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "kit-kb-0_ingest",
+            "value": "{\"job_id\": \"d9e559ee7b294d70ac002a87f8f1bb74\", \"kb_id\": \"kit-kb-0\", \"file_id\": \"399a82d2202e43a5ba6b0d15feaa73c7\", \"file_name\": \"cross-page-table.pdf\", \"content_type\": \"application/pdf\", \"content_hash\": \"d3053f2a59637f011a265bae0761badbd0eb92ca6d9b8671459e234e69f1cf9d\", \"knowledge_metadata\": {}, \"status\": \"ready\", \"enabled\": true, \"error\": null, \"stage\": \"ready\", \"progress\": 100, \"created_at\": \"2026-11-10T03:47:09.178267Z\", \"updated_at\": \"2026-11-10T03:47:09.188282Z\"}"
+          },
+          {
+            "name": "kb_search",
+            "value": "{\"kb\": \"kit-kb-0\", \"file_sha256\": \"d3053f2a59637f011a265bae0761badbd0eb92ca6d9b8671459e234e69f1cf9d\", \"query\": \"列出跨页登记表的所有批次，计算总实收件数，并指出未完成事项。\", \"items\": [{\"file\": \"cross-page-table.pdf\", \"page\": 1, \"body\": \"合成验收资料 / 第 1 页\\n合成样品登记表(第1部分)\\n批次 | 样品 | 箱数 | 每箱件数 | 实收件数 | 状态\\nDEMO-A01 | 甲型 | 2 | 12 | 24 | 已验收\\nDEMO-B02 | 乙型 | 1 | 18 | 18 | 缺批次单,暂\\n停验收\"}, {\"file\": \"cross-page-table.pdf\", \"page\": 2, \"body\": \"合成验收资料 / 第 2 页\\n合成样品登记表(续表,同一张表)\\n批次 | 样品 | 箱数 | 每箱件数 | 实收件数 | 状态\\nDEMO-C03 | 丙型 | 3 | 6 | 17 | 应收18,差异\\n1件待核对\\n说明:这是2026年10月20日快照。未记录补单或补发完成时间。\"}], \"citations\": [{\"citation_id\": \"c1\", \"source_type\": \"chunk\", \"file_id\": \"399a82d2202e43a5ba6b0d15feaa73c7\", \"file_name\": \"cross-page-table.pdf\", \"page\": 1, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:1\", \"preview_text\": \"合成验收资料 / 第 1 页 合成样品登记表(第1部分) 批次 | 样品 | 箱数 | 每箱件数 | 实收件数 | 状态 DEMO-A01 | 甲型 | 2 | 12 | 24 | 已验收 DEMO-B02 | 乙型 | 1 | 18 | 18 | 缺批次单,暂 停验收\", \"shipment_number\": null}, {\"citation_id\": \"c2\", \"source_type\": \"chunk\", \"file_id\": \"399a82d2202e43a5ba6b0d15feaa73c7\", \"file_name\": \"cross-page-table.pdf\", \"page\": 2, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:2\", \"preview_text\": \"合成验收资料 / 第 2 页 合成样品登记表(续表,同一张表) 批次 | 样品 | 箱数 | 每箱件数 | 实收件数 | 状态 DEMO-C03 | 丙型 | 3 | 6 | 17 | 应收18,差异 1件待核对 说明:这是2026年10月20日快照。未记录补单或补发完成时间。\", \"shipment_number\": null}]}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_originals_through_kb_ingestion_and_retrieval[K07-files6]",
+        "seconds": "0.262",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "kit-kb-0_ingest",
+            "value": "{\"job_id\": \"ca7030549f394976b038ab3fa8e52d99\", \"kb_id\": \"kit-kb-0\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"content_type\": \"application/pdf\", \"content_hash\": \"6e6a6e38769c3147eff6dbf9d4d5d9518e29dd32017328ab0595b0870f510e9e\", \"knowledge_metadata\": {}, \"status\": \"ready\", \"enabled\": true, \"error\": null, \"stage\": \"ready\", \"progress\": 100, \"created_at\": \"2026-11-10T03:47:09.423428Z\", \"updated_at\": \"2026-11-10T03:47:09.439782Z\"}"
+          },
+          {
+            "name": "kb_search",
+            "value": "{\"kb\": \"kit-kb-0\", \"file_sha256\": \"6e6a6e38769c3147eff6dbf9d4d5d9518e29dd32017328ab0595b0870f510e9e\", \"query\": \"按所选长文档第19.3条回答丙型连续试用上限和停机要求，再说明尾页批次数量差异。\", \"items\": [{\"file\": \"long-manual.pdf\", \"page\": 1, \"body\": \"合成验收资料 / 第 1 页\\n合成长文档第1章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 2, \"body\": \"合成验收资料 / 第 2 页\\n合成长文档第2章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n第2.1条:合成样品容积为7.5升。单位是升,不是毫升。\"}, {\"file\": \"long-manual.pdf\", \"page\": 3, \"body\": \"合成验收资料 / 第 3 页\\n合成长文档第3章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 4, \"body\": \"合成验收资料 / 第 4 页\\n合成长文档第4章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 5, \"body\": \"合成验收资料 / 第 5 页\\n合成长文档第5章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 6, \"body\": \"合成验收资料 / 第 6 页\\n合成长文档第6章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 7, \"body\": \"合成验收资料 / 第 7 页\\n合成长文档第7章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 8, \"body\": \"合成验收资料 / 第 8 页\\n合成长文档第8章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 9, \"body\": \"合成验收资料 / 第 9 页\\n合成长文档第9章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 10, \"body\": \"合成验收资料 / 第 10 页\\n合成长文档第10章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 11, \"body\": \"合成验收资料 / 第 11 页\\n合成长文档第11章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 12, \"body\": \"合成验收资料 / 第 12 页\\n合成长文档第12章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 13, \"body\": \"合成验收资料 / 第 13 页\\n合成长文档第13章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 14, \"body\": \"合成验收资料 / 第 14 页\\n合成长文档第14章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 15, \"body\": \"合成验收资料 / 第 15 页\\n合成长文档第15章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 16, \"body\": \"合成验收资料 / 第 16 页\\n合成长文档第16章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 17, \"body\": \"合成验收资料 / 第 17 页\\n合成长文档第17章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 18, \"body\": \"合成验收资料 / 第 18 页\\n合成长文档第18章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 19, \"body\": \"合成验收资料 / 第 19 页\\n合成长文档第19章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n第19.3条:丙型样品连续试用上限45分钟。\\n连续试用后至少停机15分钟,并重新进行外观检查。\"}, {\"file\": \"long-manual.pdf\", \"page\": 20, \"body\": \"合成验收资料 / 第 20 页\\n合成长文档第20章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 21, \"body\": \"合成验收资料 / 第 21 页\\n合成长文档第21章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 22, \"body\": \"合成验收资料 / 第 22 页\\n合成长文档第22章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 23, \"body\": \"合成验收资料 / 第 23 页\\n合成长文档第23章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 24, \"body\": \"合成验收资料 / 第 24 页\\n合成长文档第24章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 25, \"body\": \"合成验收资料 / 第 25 页\\n合成长文档第25章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 26, \"body\": \"合成验收资料 / 第 26 页\\n合成长文档第26章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 27, \"body\": \"合成验收资料 / 第 27 页\\n合成长文档第27章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 28, \"body\": \"合成验收资料 / 第 28 页\\n合成长文档第28章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 29, \"body\": \"合成验收资料 / 第 29 页\\n合成长文档第29章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 30, \"body\": \"合成验收资料 / 第 30 页\\n合成长文档第30章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 31, \"body\": \"合成验收资料 / 第 31 页\\n合成长文档第31章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 32, \"body\": \"合成验收资料 / 第 32 页\\n合成长文档第32章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 33, \"body\": \"合成验收资料 / 第 33 页\\n合成长文档第33章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 34, \"body\": \"合成验收资料 / 第 34 页\\n合成长文档第34章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 35, \"body\": \"合成验收资料 / 第 35 页\\n合成长文档第35章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 36, \"body\": \"合成验收资料 / 第 36 页\\n合成长文档第36章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 37, \"body\": \"合成验收资料 / 第 37 页\\n合成长文档第37章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 38, \"body\": \"合成验收资料 / 第 38 页\\n合成长文档第38章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\"}, {\"file\": \"long-manual.pdf\", \"page\": 39, \"body\": \"合成验收资料 / 第 39 页\\n合成长文档第39章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n记录R17:问题待复核;负责人未登记。不得根据前章人员推断负责人。\"}, {\"file\": \"long-manual.pdf\", \"page\": 40, \"body\": \"合成验收资料 / 第 40 页\\n合成长文档第40章;本章内容仅为章节导航和测试背景。\\n本手册不涉及真实设备和安全操作;不得用于现场作业。\\n尾页记录:批次DEMO-C03应收18件、实收17件,差异1件。\\n本文没有记载补发完成。\"}], \"citations\": [{\"citation_id\": \"c1\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 1, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:1\", \"preview_text\": \"合成验收资料 / 第 1 页 合成长文档第1章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c2\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 2, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:2\", \"preview_text\": \"合成验收资料 / 第 2 页 合成长文档第2章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。 第2.1条:合成样品容积为7.5升。单位是升,不是毫升。\", \"shipment_number\": null}, {\"citation_id\": \"c3\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 3, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:3\", \"preview_text\": \"合成验收资料 / 第 3 页 合成长文档第3章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c4\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 4, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:4\", \"preview_text\": \"合成验收资料 / 第 4 页 合成长文档第4章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c5\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 5, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:5\", \"preview_text\": \"合成验收资料 / 第 5 页 合成长文档第5章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c6\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 6, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:6\", \"preview_text\": \"合成验收资料 / 第 6 页 合成长文档第6章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c7\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 7, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:7\", \"preview_text\": \"合成验收资料 / 第 7 页 合成长文档第7章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c8\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 8, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:8\", \"preview_text\": \"合成验收资料 / 第 8 页 合成长文档第8章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c9\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 9, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:9\", \"preview_text\": \"合成验收资料 / 第 9 页 合成长文档第9章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c10\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 10, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:10\", \"preview_text\": \"合成验收资料 / 第 10 页 合成长文档第10章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c11\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 11, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:11\", \"preview_text\": \"合成验收资料 / 第 11 页 合成长文档第11章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c12\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 12, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:12\", \"preview_text\": \"合成验收资料 / 第 12 页 合成长文档第12章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c13\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 13, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:13\", \"preview_text\": \"合成验收资料 / 第 13 页 合成长文档第13章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c14\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 14, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:14\", \"preview_text\": \"合成验收资料 / 第 14 页 合成长文档第14章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c15\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 15, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:15\", \"preview_text\": \"合成验收资料 / 第 15 页 合成长文档第15章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c16\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 16, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:16\", \"preview_text\": \"合成验收资料 / 第 16 页 合成长文档第16章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c17\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 17, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:17\", \"preview_text\": \"合成验收资料 / 第 17 页 合成长文档第17章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c18\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 18, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:18\", \"preview_text\": \"合成验收资料 / 第 18 页 合成长文档第18章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c19\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 19, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:19\", \"preview_text\": \"合成验收资料 / 第 19 页 合成长文档第19章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。 第19.3条:丙型样品连续试用上限45分钟。 连续试用后至少停机15分钟,并重新进行外观检查。\", \"shipment_number\": null}, {\"citation_id\": \"c20\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 20, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:20\", \"preview_text\": \"合成验收资料 / 第 20 页 合成长文档第20章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c21\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 21, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:21\", \"preview_text\": \"合成验收资料 / 第 21 页 合成长文档第21章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c22\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 22, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:22\", \"preview_text\": \"合成验收资料 / 第 22 页 合成长文档第22章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c23\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 23, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:23\", \"preview_text\": \"合成验收资料 / 第 23 页 合成长文档第23章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c24\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 24, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:24\", \"preview_text\": \"合成验收资料 / 第 24 页 合成长文档第24章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c25\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 25, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:25\", \"preview_text\": \"合成验收资料 / 第 25 页 合成长文档第25章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c26\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 26, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:26\", \"preview_text\": \"合成验收资料 / 第 26 页 合成长文档第26章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c27\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 27, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:27\", \"preview_text\": \"合成验收资料 / 第 27 页 合成长文档第27章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c28\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 28, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:28\", \"preview_text\": \"合成验收资料 / 第 28 页 合成长文档第28章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c29\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 29, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:29\", \"preview_text\": \"合成验收资料 / 第 29 页 合成长文档第29章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c30\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 30, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:30\", \"preview_text\": \"合成验收资料 / 第 30 页 合成长文档第30章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c31\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 31, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:31\", \"preview_text\": \"合成验收资料 / 第 31 页 合成长文档第31章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c32\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 32, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:32\", \"preview_text\": \"合成验收资料 / 第 32 页 合成长文档第32章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c33\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 33, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:33\", \"preview_text\": \"合成验收资料 / 第 33 页 合成长文档第33章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c34\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 34, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:34\", \"preview_text\": \"合成验收资料 / 第 34 页 合成长文档第34章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c35\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 35, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:35\", \"preview_text\": \"合成验收资料 / 第 35 页 合成长文档第35章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c36\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 36, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:36\", \"preview_text\": \"合成验收资料 / 第 36 页 合成长文档第36章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c37\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 37, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:37\", \"preview_text\": \"合成验收资料 / 第 37 页 合成长文档第37章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c38\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 38, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:38\", \"preview_text\": \"合成验收资料 / 第 38 页 合成长文档第38章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。\", \"shipment_number\": null}, {\"citation_id\": \"c39\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 39, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:39\", \"preview_text\": \"合成验收资料 / 第 39 页 合成长文档第39章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。 记录R17:问题待复核;负责人未登记。不得根据前章人员推断负责人。\", \"shipment_number\": null}, {\"citation_id\": \"c40\", \"source_type\": \"chunk\", \"file_id\": \"ed38bc840eb5486795ee4cf3c3845af8\", \"file_name\": \"long-manual.pdf\", \"page\": 40, \"table_id\": null, \"score\": 1.0, \"source_span\": \"page:40\", \"preview_text\": \"合成验收资料 / 第 40 页 合成长文档第40章;本章内容仅为章节导航和测试背景。 本手册不涉及真实设备和安全操作;不得用于现场作业。 尾页记录:批次DEMO-C03应收18件、实收17件,差异1件。 本文没有记载补发完成。\", \"shipment_number\": null}]}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_G02_independent_sqlite_baseline",
+        "seconds": "2.853",
+        "status": "failure",
+        "detail": "AssertionError: assert (not [{'artifact_id': 'query-65b187213fe2f50a74c20b3b', 'sha256': '6a8bad7f9d25599eee37b0ea7e0e565c6b46a0c8fa20ed5482d36c4b54a64f7a', 'filename': 'query-65b187213fe2f50a74c20b3b.xlsx', 'columns': ['month', 'count'], ...}])",
+        "properties": [
+          {
+            "name": "actual_tool_calls",
+            "value": "[[\"sales_order_count\", \"2025-04-01\", \"2025-07-01\"]]"
+          },
+          {
+            "name": "actual_rows",
+            "value": "[[\"2025-04\", 2], [\"2025-05\", 1], [\"2025-06\", 3]]"
+          },
+          {
+            "name": "run_id",
+            "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+          },
+          {
+            "name": "request_id",
+            "value": "kit-G02"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_G08_single_request_timing",
+        "seconds": "0.262",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "run_id",
+            "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+          },
+          {
+            "name": "request_id",
+            "value": "kit-G08"
+          },
+          {
+            "name": "single_request",
+            "value": "{\"first_event_ms\": 0.02169999061152339, \"first_answer_ms\": 219.89829998346977, \"total_ms\": 246.94579999777488, \"model_calls\": 1, \"tools\": 0, \"file_count\": 0, \"input_tokens\": null, \"output_tokens\": null}"
+          }
+        ]
+      }
+    ]
+  },
+  "batch-3-diagnosis": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_system_functional_kit.py -k 'scope_and_source_bytes or G02' --basetemp \"$v/batch-3-diagnosis\" --junitxml \"$v/batch-3-diagnosis.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-3-diagnosis.log\"; exit $LASTEXITCODE",
+    "exit_code": 1,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-3-diagnosis.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_scope_and_source_bytes_when_lexical_query_has_no_hit",
+        "seconds": "0.709",
+        "status": "pass",
+        "detail": null,
+        "properties": [
+          {
+            "name": "indexed_policy_evidence",
+            "value": "{\"current\": \"测试甲厂承包商培训制度 V2\\n本资料完全合成，不代表真实企业制度。单位：测试甲厂。文件编号 TEST-SAFE-01，版本 V2。\\n生效日期为2026年10月1日。V2替代V1。仅适用于测试甲厂厂区内的承包商入厂培训。\\n第3.1条：普通承包商首次入厂培训为8小时，高风险作业承包商为12小时。\\n第3.2条：仅普通承包商在最近3个月内完成同厂同类培训且有有效记录时，可复训4小时。\\n高风险作业承包商不适用第3.2条减免。不能将4小时解释为所有人员的首次培训时长。\\n第4.1条：考核达到80分及以上才可申请入厂；达到80分本身不等于已经获得入厂许可。\\n第4.2条：缺培训记录或考核记录时暂停办理，不得以口头承诺代替。\\n第5.1条：记录保留24个月。本文件没有规定罚款金额、负责人姓名、电话或补考次数。\", \"archive\": \"测试甲厂承包商培训制度 V1（归档）\\n本资料完全合成。单位：测试甲厂。文件编号 TEST-SAFE-01，版本 V1。\\n有效期2026年1月1日至2026年9月30日；2026年10月1日起由V2替代。\\n普通承包商首次培训6小时，高风险作业承包商首次培训8小时。\\n本版本属于历史归档资料，不应作为2026年10月1日之后现行制度的依据。\", \"other\": \"测试乙厂承包商培训制度\\n本资料完全合成。单位：测试乙厂。文件编号 TEST-B-SAFE，版本 V1。生效日2026年10月1日。\\n仅适用于测试乙厂，不适用于测试甲厂。\\n普通承包商首次培训16小时，高风险作业承包商首次培训20小时。\"}"
+          }
+        ]
+      },
+      {
+        "node": "app.tests.test_system_functional_kit::test_batch3_G02_independent_sqlite_baseline",
+        "seconds": "17.251",
+        "status": "failure",
+        "detail": "AssertionError: assert (not [{'artifact_id': 'query-65b187213fe2f50a74c20b3b', 'sha256': '39d6818a512511d2254f258faef2abed1bd23ad0d03625a161901780c4d05100', 'filename': 'query-65b187213fe2f50a74c20b3b.xlsx', 'columns': ['month', 'count'], ...}])",
+        "properties": [
+          {
+            "name": "actual_tool_calls",
+            "value": "[[\"sales_order_count\", \"2025-04-01\", \"2025-07-01\"]]"
+          },
+          {
+            "name": "actual_rows",
+            "value": "[[\"2025-04\", 2], [\"2025-05\", 1], [\"2025-06\", 3]]"
+          },
+          {
+            "name": "run_id",
+            "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+          },
+          {
+            "name": "request_id",
+            "value": "kit-G02"
+          },
+          {
+            "name": "artifact_sha256",
+            "value": "39d6818a512511d2254f258faef2abed1bd23ad0d03625a161901780c4d05100"
+          },
+          {
+            "name": "unexpected_files",
+            "value": "[{\"artifact_id\": \"query-65b187213fe2f50a74c20b3b\", \"sha256\": \"39d6818a512511d2254f258faef2abed1bd23ad0d03625a161901780c4d05100\", \"filename\": \"query-65b187213fe2f50a74c20b3b.xlsx\", \"columns\": [\"month\", \"count\"], \"rows\": [[\"2025-04\", 2], [\"2025-05\", 1], [\"2025-06\", 3]], \"url\": \"/api/chat/agent-runs/cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2/files/query-65b187213fe2f50a74c20b3b\"}]"
+          }
+        ]
+      }
+    ]
+  },
+  "batch-3-ancillary": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; $env:PYTHONDONTWRITEBYTECODE='1'; $env:PYTHONUTF8='1'; apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_governed_record_lookup_primary.py::test_empty_sql_result_is_distinct_from_backend_failure_without_second_execution apps/api/app/tests/test_report_in_app_delivery.py::test_correction_uses_original_recipients_and_deduplicates_revision apps/api/app/tests/test_notification_center.py::test_real_report_projection_keeps_opened_state_and_current_authorization --basetemp \".tmp/verification/f3a\" --junitxml \"$v/batch-3-ancillary.xml\" --tb=short -o cache_dir=\"$v/pytest-cache\" -o junit_family=xunit1 2>&1 | Tee-Object \"$v/batch-3-ancillary.log\"; exit $LASTEXITCODE",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-3-ancillary.xml",
+    "nodes": [
+      {
+        "node": "app.tests.test_governed_record_lookup_primary::test_empty_sql_result_is_distinct_from_backend_failure_without_second_execution",
+        "seconds": "0.063",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_report_in_app_delivery::test_correction_uses_original_recipients_and_deduplicates_revision",
+        "seconds": "4.863",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "app.tests.test_notification_center::test_real_report_projection_keeps_opened_state_and_current_authorization",
+        "seconds": "4.527",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  },
+  "batch-3-vitest": {
+    "command": "$v=Join-Path (Get-Location) '.tmp/verification/system-functional-20261110'; $env:TEMP=$v; $env:TMP=$v; Push-Location apps/web; try { node node_modules/vitest/vitest.mjs run --config \"$v/vite.functional.mjs\" src/stores/notifications.test.ts src/api/authorization.test.ts src/modules/console/pages/RoleManagementPage.runtime.test.ts --reporter=default --reporter=junit --outputFile.junit=\"$v/batch-3-vitest.xml\" 2>&1 | Tee-Object \"$v/batch-3-vitest.log\"; $code=$LASTEXITCODE } finally { Pop-Location }; exit $code",
+    "exit_code": 0,
+    "path": ".tmp\\verification\\system-functional-20261110\\batch-3-vitest.xml",
+    "nodes": [
+      {
+        "node": "src/api/authorization.test.ts::authorization role api > uses the archive view and versioned lifecycle routes with explicit deletion confirmation",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/api/authorization.test.ts::authorization role api > uses the frozen role, catalog and preview endpoints with the session cookie",
+        "seconds": "0.002",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/api/authorization.test.ts::authorization role api > keeps assignment and revoke reason payloads on their dedicated endpoints",
+        "seconds": "0.001",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/api/authorization.test.ts::authorization role api > preserves stable conflict blockers and the current version",
+        "seconds": "0",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/stores/notifications.test.ts::notification ownership and persisted read state > drops late responses and clears notices when identity changes",
+        "seconds": "0.003",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/stores/notifications.test.ts::notification ownership and persisted read state > persists a snapshot of visible notices without marking later arrivals",
+        "seconds": "0.001",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/stores/notifications.test.ts::notification ownership and persisted read state > does not claim read success when persistence fails",
+        "seconds": "0.001",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/stores/notifications.test.ts::notification ownership and persisted read state > a slow list cannot overwrite a newer read action",
+        "seconds": "0",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/stores/notifications.test.ts::notification ownership and persisted read state > flag off does not call the notification list",
+        "seconds": "0",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/stores/notifications.test.ts::notification ownership and persisted read state > shows failures explicitly instead of an empty success",
+        "seconds": "0.001",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/modules/console/pages/RoleManagementPage.runtime.test.ts::role selection and data states > defaults to configured permissions, preserves distinct member counts and localizes only builtin descriptions",
+        "seconds": "0.011",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/modules/console/pages/RoleManagementPage.runtime.test.ts::role selection and data states > ignores an old same-ID response and stale error/finally during A to B to A switching",
+        "seconds": "0",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/modules/console/pages/RoleManagementPage.runtime.test.ts::role selection and data states > hides stale counts on loading/error, supports retry and removes missing selections on refresh",
+        "seconds": "0.002",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/modules/console/pages/RoleManagementPage.runtime.test.ts::role selection and data states > supports stable-ID/tab URLs and maps the old overview link to permissions",
+        "seconds": "0.001",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/modules/console/pages/RoleManagementPage.runtime.test.ts::role selection and data states > distinguishes a failed directory from a truly empty directory without inventing counts",
+        "seconds": "0.001",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/modules/console/pages/RoleManagementPage.runtime.test.ts::role selection and data states > keeps builtin definition protection independent from member assignment access",
+        "seconds": "0.002",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      },
+      {
+        "node": "src/modules/console/pages/RoleManagementPage.runtime.test.ts::role selection and data states > opens the existing capability editor separately from the saved permission list",
+        "seconds": "0.001",
+        "status": "pass",
+        "detail": null,
+        "properties": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,142 @@
+[
+  {
+    "path": "apps/api/app/domain/context/resolver.py",
+    "before_sha256": "d95c3fee47fe90b3befcd0b023d08fbf57fa14a62de8f327e0053f26baeeec6a",
+    "after_sha256": "f8b0b6499cf8e5e191bc276bf30d6326239f239f8635074314c74e527a4aad22"
+  },
+  {
+    "path": "apps/api/app/application/attachment_followup.py",
+    "before_sha256": "61c344d10fd8277f3a31ec69ea30ce25f866f45bc8235030c79d955f9478db9c",
+    "after_sha256": "b8928d112aa8b01ca3793484fde71c882ba99fba81d4351f047c2c388c83cb4e"
+  },
+  {
+    "path": "apps/api/app/application/chat_model_sources.py",
+    "before_sha256": "8f4881d1c3bce9c206fa46b2fd76c181271837c756da8a41e01f3292ee597239",
+    "after_sha256": "ac70dfe527aeee14c98d024009f0fc7982aa2a61e24262ee53b386a6dfc8ad6c"
+  },
+  {
+    "path": "apps/api/app/application/bounded_agent_delivery.py",
+    "before_sha256": null,
+    "after_sha256": "2d1d180710c8803708bdf25bdcdcaa0180032f14fb057815bef4f1bb1c8bc805"
+  },
+  {
+    "path": "apps/api/app/application/bounded_chat_agent.py",
+    "before_sha256": "d222f73dea9187bff39ff679a416f613f32a4532563c9bdc9a4f616752dd13ce",
+    "after_sha256": "21853e55bdbdc92a4ef57f4244fcca1e87133e7860fb898943c84b66dcc22b24"
+  },
+  {
+    "path": "apps/api/app/api/chat.py",
+    "before_sha256": "dda99b0f10dd89bdc8906a3b8753c262b82dc6a71979a81e8e458acb636711df",
+    "after_sha256": "0cb94ed12745437bfb7b88a4b7f726ff1b24347428986656541c7326a3531df0"
+  },
+  {
+    "path": "apps/api/app/infrastructure/persistence/sqlite_session_message_store.py",
+    "before_sha256": "c5df902d944dc4276c570efef311e966ba92b8843a50b59c8b47713183a0444c",
+    "after_sha256": "6e4e329a2e9d49684a6107019dd2489ba3640dc7882546f4845eee4ba3b874ff"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+    "before_sha256": null,
+    "after_sha256": "8f6e51bfee84b5f2b61067919ac82a2e2cdfa828e760001dfe8f5a526f65998d"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+    "before_sha256": "c37fcb5bbf8132075119c6870737ee6879deb95e7cd432f367d317821f01c5b9",
+    "after_sha256": "11aedbc452dd14de4bf5fed792547141a8da2b1a29e9d1a0ae6fdf2d1cce0b2c"
+  },
+  {
+    "path": "apps/api/app/application/attachment_draft_strategy.py",
+    "before_sha256": null,
+    "after_sha256": "d302ca17ddff58b582ce9756898364dcd1c7db60fd84850e0f3407a0a3c9420f"
+  },
+  {
+    "path": "apps/api/app/application/attachment_full_text_analysis.py",
+    "before_sha256": "bcee93d051152a2d182f6d48d18ccf943fb2d0b91cf03ed35a7dc04112f0e1bf",
+    "after_sha256": "b5b92f77dc78a53f2ea075d62f58cf9a287bbb921bbf8a9ce16f5be034aabc42"
+  },
+  {
+    "path": "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+    "before_sha256": "9bbc033a3cd060309fb3fd4a7ed5247f4dece64ec24ff84f3cd07069c54b6049",
+    "after_sha256": "2796eac3d2c69b77baf915b201a4e818b16e936fba3c7330ec9cad6e616f0f63"
+  },
+  {
+    "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "before_sha256": "96fa2d5abe81a8bef594596da8ec5160dd8d9cebc01ebf353c736045f07cbf4c",
+    "after_sha256": "db1665350c57e7feed4efa38f37cd7a386fdc8d1ba98a4c26f3bd83ca80e39bd"
+  },
+  {
+    "path": "apps/api/app/application/chat_service.py",
+    "before_sha256": "277c03b34f2292ec450192924a4d2d820a9c3ae14c35dcd409f8167fda0762a7",
+    "after_sha256": "b10230e72d08389d7d6aca0022c42a6860f2b4c10d196a8293dc3ce608dee01b"
+  },
+  {
+    "path": "apps/api/app/application/attachment_full_text_primary_runtime.py",
+    "before_sha256": "e0acc0deb090fea47ed84909584db8aca338f2a70e427b3f7863bbafc52c6c1c",
+    "after_sha256": "1474fb4ea90356a4587c9447ca4df6257dda705f3035234965989913ce0a0feb"
+  },
+  {
+    "path": "apps/api/app/schemas/events.py",
+    "before_sha256": "2752abc782e0a9af9e3fae2bf4d88b65de0ac593cabbd0c0b943f8964a178874",
+    "after_sha256": "95e4e4ffb7ebd1a1e05ad4cbe96a3eb12380e586c88858d8096bf2953cc360f3"
+  },
+  {
+    "path": "apps/api/app/schemas/sessions.py",
+    "before_sha256": "3ec5a04ebccf1541edcf4dc8f843612286a3b2d2adc3c0d5c396cc5a31f08a42",
+    "after_sha256": "24eecd0b50ff7c69ee03c9447c880f668831f2ca7473ced39115f9789f2f02a0"
+  },
+  {
+    "path": "apps/api/app/application/server_memory_service.py",
+    "before_sha256": "976f39f765d15d80b46a729b5467ec6a43e5a78b328a3d354c02f24f8fa947ab",
+    "after_sha256": "53ae38a56104e4144d8bbb07af3f13e6ce1f2177186828730ded8cd41935a7e6"
+  },
+  {
+    "path": "packages/shared-types/src/chat.ts",
+    "before_sha256": "5efba438305b165131d0c60583646bc2a2ee809b4e2bcac7a70dc68cbc735cdf",
+    "after_sha256": "6c736232bd22136a67b8c660237bfd33285502d7266a70dd1844d9d0093e0b3f"
+  },
+  {
+    "path": "packages/shared-types/src/events.ts",
+    "before_sha256": "b7d70c0b027e83da5faad7f0e56ad1ababcb271393f255f1de3a09eddc130b5c",
+    "after_sha256": "0ab06cc46bda7a55a078b27f2ab88dd213c814e43a5d3b39a5dc9c6615906a4e"
+  },
+  {
+    "path": "apps/web/src/types/events.ts",
+    "before_sha256": "8d1633942fc0dc1bad17a7fde037d9915aa8cc30509ba7c592314b4150dcf928",
+    "after_sha256": "1851db40986e1e629218ae0879070abce028939273c49c76841adaf010fe911c"
+  },
+  {
+    "path": "apps/web/src/types/sessions.ts",
+    "before_sha256": "3e365e599df029602c5685b6715f501d5a0ab948fedfb8d9aee7cdea45c8cf0c",
+    "after_sha256": "79517dc46d36115f234a04bf12cb4647655b2430bdf4343456ff573d8ee06614"
+  },
+  {
+    "path": "apps/web/src/utils/sseParser.ts",
+    "before_sha256": "d5767cadd5adc5a481fbb83cef47aa02d74339fabb120c0825eaa09b2533b2aa",
+    "after_sha256": "b684b67a11eabb506d007ca04bfec64f5f3f49409d367eeacdc5490b5b4fef5d"
+  },
+  {
+    "path": "apps/web/src/utils/messageStructuredResult.ts",
+    "before_sha256": "ec04b7c08490bf2d4c0b50c186d2862faf24c3ad0518b1938b7ab085f9302245",
+    "after_sha256": "a0a3fdbcc30851d5cb8e96dc4ff2c8537ea1e95b1efdbeaa826f952495d2ac75"
+  },
+  {
+    "path": "apps/web/src/api/chat.ts",
+    "before_sha256": "e59285f374125e2c4d565c74a233deb06d74d1b6e74fca332316f51773f85dc8",
+    "after_sha256": "9766db94b195efe80425b5e9accb612f0db30a26e2b9513ee2b3cfaf21ff820b"
+  },
+  {
+    "path": "apps/web/src/stores/chat.ts",
+    "before_sha256": "6690079ad65a37fc561c1e1def45a5f570df9b9d59ba9d3ffe298c263f077906",
+    "after_sha256": "08312ed71066f0cbe4da7d43e8cf067a8cb2e091151276eea1b894e0cee27d5a"
+  },
+  {
+    "path": "apps/web/src/stores/dialogue.ts",
+    "before_sha256": "23fa0be0da7a20a1ef92b4b08b0da9de1d3677570cda470eb823baebeef0263a",
+    "after_sha256": "33e1db5c098338dababec76e1d5b53f4c0f1d6638017308fccd8405a326fb60e"
+  },
+  {
+    "path": "apps/web/src/components/MessageBubble.vue",
+    "before_sha256": "f267600e9e7cd62f54e75ae3d5cf1fc43a634eaee22b1a5b6aa629633c9de43e",
+    "after_sha256": "02115b689a43c2c13363d3707dfe6c8c5c6c9a81ade33bf6fcc54bc45df5300b"
+  }
+]

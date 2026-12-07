@@ -1,0 +1,109 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "把“明天下班前交材料，别拖了”改写成礼貌的工作通知。不要查询或生成文件。",
+    "session_id": "1222a3770dc746af8291a778b57687fe",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "d4cd26ed-cd64-43f8-bd7b-e37aedc03e8f",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 10.460213899998053,
+  "first_result_seconds": 10.280075700000452,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "bf320144-f024-4118-8d8c-54dd49f49db2",
+      "session_id": "1222a3770dc746af8291a778b57687fe",
+      "timestamp": "2026-11-02T06:36:03.219841+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "bf320144-f024-4118-8d8c-54dd49f49db2",
+        "agent_run_id": "d284f4ea9b09ad21848187d5b125ec227585bc0c259944a64037219e5380102b",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "好的，以下是改写后的礼貌工作通知：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "---\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "**材料提交通知**\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "各位同事：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "大家好！烦请于**明日下班前**提交相关材料，以便后续工作顺利推进。如有特殊情况或需要协助，请及时沟通。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "感谢大家的配合与支持！\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "---\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "如需调整语气风格（更正式/更简洁）或补充具体材料名称、提交方式等细节，请告诉我。"
+    },
+    {
+      "type": "done",
+      "request_id": "bf320144-f024-4118-8d8c-54dd49f49db2",
+      "latency_ms": 5875
+    }
+  ]
+}

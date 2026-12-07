@@ -1,0 +1,161 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "查询2025年每个月的销售订单数，完整展示并生成Excel。",
+    "session_id": "9f4dea50926943998fe382e240467aaf",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "50aa3082-09b5-4f44-85c6-5b98b8d01e13",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 25.014025099997525,
+  "first_result_seconds": 24.8407933999988,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "08980de2-d693-449a-bfa5-d160578228e1",
+      "session_id": "9f4dea50926943998fe382e240467aaf",
+      "timestamp": "2026-11-02T06:21:56.456939+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "08980de2-d693-449a-bfa5-d160578228e1",
+        "agent_run_id": "96929456de23b6d66fdbba7c12b1fc59193313b339b52b7f5128befe6a66f464",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "08980de2-d693-449a-bfa5-d160578228e1",
+        "agent_run_id": "96929456de23b6d66fdbba7c12b1fc59193313b339b52b7f5128befe6a66f464",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "sales_month",
+        "sales_order_count"
+      ],
+      "rows": [
+        [
+          "2025-01",
+          2049
+        ],
+        [
+          "2025-02",
+          1498
+        ],
+        [
+          "2025-03",
+          1661
+        ],
+        [
+          "2025-04",
+          1675
+        ],
+        [
+          "2025-05",
+          2069
+        ],
+        [
+          "2025-06",
+          2107
+        ],
+        [
+          "2025-07",
+          2687
+        ],
+        [
+          "2025-08",
+          2252
+        ],
+        [
+          "2025-09",
+          2331
+        ],
+        [
+          "2025-10",
+          1796
+        ],
+        [
+          "2025-11",
+          2052
+        ],
+        [
+          "2025-12",
+          2201
+        ]
+      ],
+      "table_name": null,
+      "presentation": null,
+      "source": {
+        "version": "table-source.v1",
+        "source_kind": "analytics",
+        "source_profile": "validation_snapshot",
+        "source_id": "sales_lf_2024_2025",
+        "source_name": null
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "08980de2-d693-449a-bfa5-d160578228e1",
+        "agent_run_id": "96929456de23b6d66fdbba7c12b1fc59193313b339b52b7f5128befe6a66f464",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "2025-01-01 至 2026-01-01（结束日不含）的月度结果。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "[下载 Excel](/api/chat/agent-runs/96929456de23b6d66fdbba7c12b1fc59"
+    },
+    {
+      "type": "answer_delta",
+      "content": "193313b339b52b7f5128befe6a66f464/files/query-2964aa0ae9812d8c242"
+    },
+    {
+      "type": "answer_delta",
+      "content": "ad1d0)"
+    },
+    {
+      "type": "done",
+      "request_id": "08980de2-d693-449a-bfa5-d160578228e1",
+      "latency_ms": 20313
+    }
+  ]
+}

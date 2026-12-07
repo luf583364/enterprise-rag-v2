@@ -1,0 +1,283 @@
+{
+  "before": {
+    "run_id": "ad64a5f43a25cc063b05eb3dc2872b3cb71f0be9ffcd72b662f8b12464302f96",
+    "request_id": "e66452c6-9082-4f96-90f8-73a5a5e0d6c4",
+    "seconds": 114.37609170000002,
+    "first_verified_seconds": null,
+    "provider_usage": {
+      "main": {
+        "calls": 2,
+        "prompt_tokens": 17678,
+        "completion_tokens": 3521,
+        "total_tokens": 21199,
+        "prompt_cache_hit_tokens": 9856,
+        "prompt_cache_miss_tokens": 7822,
+        "reasoning_tokens": null
+      },
+      "query_understanding": {
+        "calls": 2,
+        "prompt_tokens": 9495,
+        "completion_tokens": 327,
+        "total_tokens": 9822,
+        "prompt_cache_hit_tokens": 9088,
+        "prompt_cache_miss_tokens": 407,
+        "reasoning_tokens": null
+      },
+      "coverage": {
+        "calls": 1,
+        "prompt_tokens": 7219,
+        "completion_tokens": 1479,
+        "total_tokens": 8698,
+        "prompt_cache_hit_tokens": 1152,
+        "prompt_cache_miss_tokens": 6067,
+        "reasoning_tokens": null
+      },
+      "verification": {
+        "calls": 7,
+        "prompt_tokens": 34561,
+        "completion_tokens": 17090,
+        "total_tokens": 51651,
+        "prompt_cache_hit_tokens": 16128,
+        "prompt_cache_miss_tokens": 18433,
+        "reasoning_tokens": null
+      }
+    },
+    "provider_responses": 12,
+    "actual_tokens": 91370,
+    "estimated_tokens_in_original_ledger": 424386,
+    "preflight_denials": [
+      {
+        "outcome": "egress_budget_exceeded",
+        "at": "2026-11-09T06:46:16.778879+00:00",
+        "matched_transport_error": "NetworkPolicyError",
+        "timeout_elapsed_s": 0.336
+      }
+    ],
+    "charged_calls_in_original_ledger": 13,
+    "max_reservation": 429609,
+    "peak_in_flight": 429609,
+    "token_wait_calls": 7,
+    "wait_seconds_sum": 165.729,
+    "stops": {
+      "TOKEN_LIMIT": 5
+    },
+    "verification_caps": {
+      "coverage": [
+        393216
+      ],
+      "verification": [
+        393216
+      ]
+    },
+    "finish_reasons": {
+      "tool_calls": 2,
+      "stop": 10,
+      "no_response": 1
+    },
+    "state": "failed",
+    "error": "AGENT_DELIVERY_NOT_COMPLETED",
+    "delivery": "failed",
+    "view": null,
+    "tools": {
+      "read_attachment": 1,
+      "submit_attachment_analysis": 1
+    },
+    "app_attempts": {
+      "tool_turn/completed": 2,
+      "generate/completed": 2,
+      "verification_reduce/completed": 8,
+      "verification_reduce/failed": 5,
+      "verification_repair/failed": 1
+    },
+    "citations": {
+      "count": 0,
+      "mismatched": []
+    },
+    "journal_matches": true,
+    "case": {
+      "filename": "attachment_round_20261109.md",
+      "sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+      "size": 3463,
+      "prompt": "请总结这份文件，重点对比三类样品的包装、试用条件和交接要求；逐批说明当前待处理事项；说明保修期限和负责人是谁。区分已登记事实、文档建议和无法确认的信息。",
+      "classification": "synthetic-only"
+    },
+    "binding": {
+      "answer_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "model_access_release_id": "e3578b4a24df420c88859b92e95814ca",
+      "release_id": "rel-20260721-073257",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "source_binding_version": "source-binding.sha256:a6c8e8496a8929629a8be3678804db8210c3fc893a770c9736ab2299d81bff6b",
+      "authorization_revision": 49,
+      "recipient_set_hash": "f7953f25b69dcf37ecd1013d6a3bd6be51863987556c60ef50e1f350810864c0"
+    },
+    "provider_settings": [
+      "{\"model\": \"deepseek-flash\", \"reasoning_effort\": null, \"temperature\": 0, \"thinking\": {\"type\": \"disabled\"}}",
+      "{\"model\": \"deepseek-flash\", \"reasoning_effort\": null, \"temperature\": null, \"thinking\": {\"type\": \"disabled\"}}"
+    ],
+    "source_manifest_sha256": "7ad81f5f756206b4d9bf3f1357917958c635ac7e47738125f13532e8de0ab3e1",
+    "limits": {
+      "calls": 60,
+      "tokens": 850000,
+      "seconds": 720,
+      "authorized_deadline": 1794208358.4901938
+    },
+    "loaded_source_hashes": {
+      "apps/api/app/application/attachment_semantic_entailment_verifier.py": "b9fc123bc6877397271d5f49a9cdd6c52e64c24ad4584e9ffeca0516b2f38d22",
+      "apps/api/app/infrastructure/llm/model_access_generator.py": "856ada98ec8f70e9ae418d7becd6e4751cddcc75fd3fcaebb08c1abd8634dc8a",
+      "apps/api/app/infrastructure/llm/model_runtime_scope.py": "3b053eb9e0050e0e940737d0ecbf36124d826e52e8d93a0a07cd76459c133d62"
+    }
+  },
+  "after": {
+    "run_id": "2857bd0ccd24339d484fe68d4f0300ff37ace37f14c409d4ec9edd9260cbc68b",
+    "request_id": "890e448a-f3bd-4316-9636-a52c48670e49",
+    "seconds": 134.0104355,
+    "first_verified_seconds": 78.81608670000001,
+    "provider_usage": {
+      "main": {
+        "calls": 3,
+        "prompt_tokens": 31282,
+        "completion_tokens": 5416,
+        "total_tokens": 36698,
+        "prompt_cache_hit_tokens": 19712,
+        "prompt_cache_miss_tokens": 11570,
+        "reasoning_tokens": null
+      },
+      "query_understanding": {
+        "calls": 4,
+        "prompt_tokens": 18990,
+        "completion_tokens": 654,
+        "total_tokens": 19644,
+        "prompt_cache_hit_tokens": 18176,
+        "prompt_cache_miss_tokens": 814,
+        "reasoning_tokens": null
+      },
+      "coverage": {
+        "calls": 2,
+        "prompt_tokens": 12986,
+        "completion_tokens": 3322,
+        "total_tokens": 16308,
+        "prompt_cache_hit_tokens": 2432,
+        "prompt_cache_miss_tokens": 10554,
+        "reasoning_tokens": null
+      },
+      "verification": {
+        "calls": 14,
+        "prompt_tokens": 68261,
+        "completion_tokens": 28619,
+        "total_tokens": 96880,
+        "prompt_cache_hit_tokens": 33408,
+        "prompt_cache_miss_tokens": 34853,
+        "reasoning_tokens": null
+      },
+      "protocol_repair": {
+        "calls": 3,
+        "prompt_tokens": 18331,
+        "completion_tokens": 4583,
+        "total_tokens": 22914,
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 17563,
+        "reasoning_tokens": null
+      },
+      "revision": {
+        "calls": 2,
+        "prompt_tokens": 42696,
+        "completion_tokens": 355,
+        "total_tokens": 43051,
+        "prompt_cache_hit_tokens": 17024,
+        "prompt_cache_miss_tokens": 25672,
+        "reasoning_tokens": null
+      }
+    },
+    "provider_responses": 28,
+    "actual_tokens": 235495,
+    "estimated_tokens_in_original_ledger": 0,
+    "preflight_denials": [],
+    "charged_calls_in_original_ledger": 28,
+    "max_reservation": 418270,
+    "peak_in_flight": 418270,
+    "token_wait_calls": 0,
+    "wait_seconds_sum": 0,
+    "stops": {},
+    "verification_caps": {
+      "coverage": [
+        3244
+      ],
+      "verification": [
+        2038,
+        2560,
+        4148,
+        4218,
+        4644,
+        4986,
+        4998,
+        5102,
+        5306,
+        5316,
+        5630,
+        5646,
+        5690
+      ],
+      "protocol_repair": [
+        2038,
+        5690
+      ]
+    },
+    "finish_reasons": {
+      "tool_calls": 5,
+      "stop": 23
+    },
+    "state": "completed",
+    "error": null,
+    "delivery": "limited",
+    "view": "partial",
+    "tools": {
+      "read_attachment": 1,
+      "submit_attachment_analysis": 1,
+      "revise_attachment_analysis": 1
+    },
+    "app_attempts": {
+      "tool_turn/completed": 4,
+      "tool_turn/failed": 1,
+      "generate/completed": 4,
+      "verification_reduce/completed": 16,
+      "verification_repair/completed": 3
+    },
+    "citations": {
+      "count": 12,
+      "mismatched": []
+    },
+    "journal_matches": true,
+    "case": {
+      "filename": "attachment_round_20261109.md",
+      "sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+      "size": 3463,
+      "prompt": "请总结这份文件，重点对比三类样品的包装、试用条件和交接要求；逐批说明当前待处理事项；说明保修期限和负责人是谁。区分已登记事实、文档建议和无法确认的信息。",
+      "classification": "synthetic-only"
+    },
+    "binding": {
+      "answer_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "model_access_release_id": "e3578b4a24df420c88859b92e95814ca",
+      "release_id": "rel-20260721-073257",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "source_binding_version": "source-binding.sha256:a6c8e8496a8929629a8be3678804db8210c3fc893a770c9736ab2299d81bff6b",
+      "authorization_revision": 49,
+      "recipient_set_hash": "f7953f25b69dcf37ecd1013d6a3bd6be51863987556c60ef50e1f350810864c0"
+    },
+    "provider_settings": [
+      "{\"model\": \"deepseek-flash\", \"reasoning_effort\": null, \"temperature\": 0, \"thinking\": {\"type\": \"disabled\"}}",
+      "{\"model\": \"deepseek-flash\", \"reasoning_effort\": null, \"temperature\": null, \"thinking\": {\"type\": \"disabled\"}}"
+    ],
+    "source_manifest_sha256": "1e2aa4a8e03d28d051827c849e0a40e6e2eb0ab7a404fbcf468eeaa68a2e42bd",
+    "limits": {
+      "calls": 60,
+      "tokens": 850000,
+      "seconds": 720,
+      "authorized_deadline": 1794208358.4901938
+    },
+    "loaded_source_hashes": {
+      "apps/api/app/application/attachment_semantic_entailment_verifier.py": "4b0645424843d4b0d8a05f189fa3286473b14cffab8b9c163b53246234748d4b",
+      "apps/api/app/infrastructure/llm/model_access_generator.py": "68b103cd2a808014fcd87a382aae41b40dcad0dceb28b38ca1c46d60d3edd832",
+      "apps/api/app/infrastructure/llm/model_runtime_scope.py": "8fd1bcb9d979dd4da314a09f4eb67c4fd4fa4e2b29f4ee0dab84ae8506dddfcc"
+    }
+  }
+}

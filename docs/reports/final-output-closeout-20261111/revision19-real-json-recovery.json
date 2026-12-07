@@ -1,0 +1,26 @@
+{
+  "failed_call": 17,
+  "repair_call": 18,
+  "same_tool": true,
+  "tool_name": "revise_attachment_analysis",
+  "original_sha256": "32a60aa5d0ead1a25f70100f01ce2bed9129b6aac73b4564c7cf77e6d19a1011",
+  "repaired_sha256": "99859154d62d5b53935cb89806e547a7523ce5fe5a3305b4327186e17af710d7",
+  "keys_and_scalar_types_values_order_equal": true,
+  "repair_request_message_count": 2,
+  "next_tool_receipts": [
+    {
+      "call": 18,
+      "status": "invalid_parameters",
+      "reason": "draft exceeds attachment claim limits; conclusion actual=2 maximum=1",
+      "side_effects": false
+    },
+    {
+      "call": 19,
+      "status": "submitted",
+      "next_model_call": 20,
+      "next_stage": "original analysis pipeline"
+    }
+  ],
+  "semantic_verification_continued": true,
+  "syntax_recovery_is_not_schema_or_fact_approval": true
+}

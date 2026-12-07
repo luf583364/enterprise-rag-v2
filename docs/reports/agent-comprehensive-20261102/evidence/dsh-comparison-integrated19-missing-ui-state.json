@@ -1,0 +1,1768 @@
+{
+  "schema_version": "bounded-chat-run.v1",
+  "run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+  "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+  "session_id": "97a13ad6a58143d89a2458938912c6e1",
+  "correlation_id": "turn-8f22b52e-4a28-4d8d-91be-1c4f25c594ed",
+  "payload": {
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_analysis_refresh": false,
+    "message": "这份材料能确认2025年实际完成了多少次设备点检吗？请按已有材料核对；如果没有对应实际记录，就明确说明不能确认及缺少什么，不要把其他年份或计划值当成答案，也不要反复查找没有新增信息的内容。",
+    "skill_selection": null,
+    "instruction_skill_selection": null,
+    "session_id": "97a13ad6a58143d89a2458938912c6e1",
+    "kb_id": null,
+    "resource_scope_mode": null,
+    "resource_ids": [],
+    "attachment_refs": [
+      "att_e2c6645e52974573920b65e93fdbae13"
+    ],
+    "collection_name": null,
+    "history": [],
+    "stream": true,
+    "delivery_preference": "answer",
+    "requested_analysis_output_ref": null,
+    "workspace_mode": "auto",
+    "routing_trace_id": null,
+    "client_correlation_id": "turn-8f22b52e-4a28-4d8d-91be-1c4f25c594ed",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": "report-delivery-progress.v1",
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": "verified-section-stream.v1",
+    "expected_session_revision": 0,
+    "clarification_resume": null
+  },
+  "input_hash": "0a433dc9a150fc3ad9d8c01838b9526ffd1fd5fa5688d9ac4fe0f48ba895a05f",
+  "status": "failed",
+  "created_at": 1793634848.800794,
+  "updated_at": 1793634865.9625947,
+  "payload_fields": [
+    "answer_method",
+    "attachment_analysis_refresh",
+    "attachment_refs",
+    "client_correlation_id",
+    "delivery_preference",
+    "delivery_stream_version",
+    "execution_progress_version",
+    "expected_network_binding_revision",
+    "expected_session_revision",
+    "history",
+    "message",
+    "network_contract_version",
+    "report_delivery_progress_version",
+    "session_id",
+    "stream",
+    "verified_section_stream_version",
+    "workspace_mode"
+  ],
+  "deadline": 1793635148.800794,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+      "session_id": "97a13ad6a58143d89a2458938912c6e1",
+      "timestamp": "2026-11-02T15:54:16.023257+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 7377,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "running",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 9746,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 9769,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 9796,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 6,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 9906,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 7,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 9981,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "running",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 8,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 13344,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 9,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 13379,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 10,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 13421,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 11,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 13548,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": "2026-11-02T15:54:22.349762Z",
+            "elapsed_ms": 164,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 12,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 13637,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": "2026-11-02T15:54:22.349762Z",
+            "elapsed_ms": 164,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50c9d2600ea29d5c",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "running",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.436372Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 13,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 16706,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": "2026-11-02T15:54:22.349762Z",
+            "elapsed_ms": 164,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50c9d2600ea29d5c",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.436372Z",
+            "finished_at": "2026-11-02T15:54:25.506719Z",
+            "elapsed_ms": 3031,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 16742,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": "2026-11-02T15:54:22.349762Z",
+            "elapsed_ms": 164,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50c9d2600ea29d5c",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.436372Z",
+            "finished_at": "2026-11-02T15:54:25.506719Z",
+            "elapsed_ms": 3031,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ed6c3c2d1c5d0b67",
+            "ordinal": 6,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:25.541877Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 15,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 16791,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": "2026-11-02T15:54:22.349762Z",
+            "elapsed_ms": 164,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50c9d2600ea29d5c",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.436372Z",
+            "finished_at": "2026-11-02T15:54:25.506719Z",
+            "elapsed_ms": 3031,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ed6c3c2d1c5d0b67",
+            "ordinal": 6,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:25.541877Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 16915,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": "2026-11-02T15:54:22.349762Z",
+            "elapsed_ms": 164,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50c9d2600ea29d5c",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.436372Z",
+            "finished_at": "2026-11-02T15:54:25.506719Z",
+            "elapsed_ms": 3031,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ed6c3c2d1c5d0b67",
+            "ordinal": 6,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 0 个片段，共 25 个；新增 0 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:25.541877Z",
+            "finished_at": "2026-11-02T15:54:25.714793Z",
+            "elapsed_ms": 165,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 17,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 17014,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": "2026-11-02T15:54:22.349762Z",
+            "elapsed_ms": 164,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50c9d2600ea29d5c",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.436372Z",
+            "finished_at": "2026-11-02T15:54:25.506719Z",
+            "elapsed_ms": 3031,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ed6c3c2d1c5d0b67",
+            "ordinal": 6,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 0 个片段，共 25 个；新增 0 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:25.541877Z",
+            "finished_at": "2026-11-02T15:54:25.714793Z",
+            "elapsed_ms": 165,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+        "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+        "sequence": 17,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": [],
+        "started_at": "2026-11-02T15:54:08.800794Z",
+        "elapsed_ms": 17014,
+        "operations": [
+          {
+            "operation_id": "op-bb8399ce58aefddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:16.178182Z",
+            "finished_at": "2026-11-02T15:54:18.545744Z",
+            "elapsed_ms": 2335,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-edaa1868b2ea893e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:18.569559Z",
+            "finished_at": "2026-11-02T15:54:18.705844Z",
+            "elapsed_ms": 131,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b3308f4656039692",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:18.781601Z",
+            "finished_at": "2026-11-02T15:54:22.145679Z",
+            "elapsed_ms": 3334,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-56412e0c73dfba2c",
+            "ordinal": 4,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:22.179304Z",
+            "finished_at": "2026-11-02T15:54:22.349762Z",
+            "elapsed_ms": 164,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50c9d2600ea29d5c",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T15:54:22.436372Z",
+            "finished_at": "2026-11-02T15:54:25.506719Z",
+            "elapsed_ms": 3031,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ed6c3c2d1c5d0b67",
+            "ordinal": 6,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 0 个片段，共 25 个；新增 0 个",
+            "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+            "source_name": "年度点检核对测试.docx",
+            "started_at": "2026-11-02T15:54:25.541877Z",
+            "finished_at": "2026-11-02T15:54:25.714793Z",
+            "elapsed_ms": 165,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "error",
+      "code": "AGENT_MODEL_CALL_LIMIT",
+      "message": "本次任务未完成，已保留执行状态。"
+    },
+    {
+      "type": "done",
+      "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+      "latency_ms": 9829
+    }
+  ],
+  "attempt": 1,
+  "attempt_start": 0,
+  "model_calls": 3,
+  "model_measurements": [
+    {
+      "seconds": 2.3351365999988047,
+      "usage": {
+        "prompt_tokens_estimate": 4036,
+        "streaming": false,
+        "model": "deepseek-v4-pro",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 4262,
+        "completion_tokens": 63,
+        "tool_response_shape": {
+          "call_count": 1,
+          "duplicate_call_ids": false,
+          "unknown_tool": false,
+          "reused_call_id": false
+        }
+      },
+      "status": "completed"
+    },
+    {
+      "seconds": 3.334832499996992,
+      "usage": {
+        "prompt_tokens_estimate": 13570,
+        "streaming": false,
+        "model": "deepseek-v4-pro",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 13486,
+        "completion_tokens": 108,
+        "tool_response_shape": {
+          "call_count": 1,
+          "duplicate_call_ids": false,
+          "unknown_tool": false,
+          "reused_call_id": false
+        }
+      },
+      "status": "completed"
+    },
+    {
+      "seconds": 3.031973299999663,
+      "usage": {
+        "prompt_tokens_estimate": 17431,
+        "streaming": false,
+        "model": "deepseek-v4-pro",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 17841,
+        "completion_tokens": 73,
+        "tool_response_shape": {
+          "call_count": 1,
+          "duplicate_call_ids": false,
+          "unknown_tool": false,
+          "reused_call_id": false
+        }
+      },
+      "status": "completed"
+    }
+  ],
+  "tool_calls": [
+    {
+      "name": "read_attachment",
+      "arguments": {
+        "attachment_ref": "att_e2c6645e52974573920b65e93fdbae13",
+        "chunk_ids": [],
+        "query": null,
+        "gap": null
+      },
+      "outcome": "completed",
+      "at": 1793634858.677804
+    },
+    {
+      "name": "read_attachment",
+      "arguments": {
+        "attachment_ref": "att_e2c6645e52974573920b65e93fdbae13",
+        "chunk_ids": [
+          "att_e2c6645e52974573920b65e93fdbae13:chunk:25:6688165cdf82907e"
+        ],
+        "query": null,
+        "gap": null
+      },
+      "outcome": "completed",
+      "at": 1793634862.3176548
+    },
+    {
+      "name": "read_attachment",
+      "arguments": {
+        "attachment_ref": "att_e2c6645e52974573920b65e93fdbae13",
+        "chunk_ids": [],
+        "query": "2025",
+        "gap": null
+      },
+      "outcome": "completed",
+      "at": 1793634865.6832166
+    }
+  ],
+  "operations": {},
+  "sources": {
+    "att_e2c6645e52974573920b65e93fdbae13": {
+      "text": "示例资料：年度设备点检简报。本文件为测试合成材料，不对应真实企业或个人。\n年度摘要：2023年实际完成设备点检80次；2024年年度计划目标为100次。摘要不列2024年实际完成值，实际记录应以文末年度台账核对记录为准。\n过程说明第1节。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。\n过程说明第2节。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。\n过程说明第3节。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。\n过程说明第4节。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。\n过程说明第5节。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。\n年度台账核对记录。下列记录由本合成资料的附录提供，阅读时必须先辨认统计对象、计量单位、覆盖期间和记录性质，再比较计划与实际。本段前部是记录使用说明，并不包含实际完成值。请保留这段说明与后部数据的关联，不要将前部摘要代替完整台账，也不要把同一项目不同年份的数值直接判断为矛盾。核对结论：2024年实际完成设备点检92次；统计期间为2024年1月1日至12月31日，单位为次，范围为同一组设备的年度点检，不包含维修或巡查。2023年80次与2024年92次均为同口径年度实际值；2024年100次是计划目标。因此这些值不冲突，2024年实际比上年增加12次，较当年目标少8次。",
+      "content_sha256": "62fd10eebe0ebea7eb4c2733aec8d4b4ca7fe17f1f988a695715de6d389289ec",
+      "text_sha256": "6e0affaf27bb943c1b91b7373aeb650099a0980bb23415c19722943ab09894fc",
+      "source_version": "2026-11-02T15:53:48.920084+00:00",
+      "file_name": "年度点检核对测试.docx",
+      "read_chunks": {
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:1:6da94ddf8236ab14": "示例资料：年度设备点检简报。本文件为测试合成材料，不对应真实企业或个人。",
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:2:054d3d7475c7c921": "年度摘要：2023年实际完成设备点检80次；2024年年度计划目标为100次。摘要不列2024年实际完成值，实际记录应以文末年度台账核对记录为准。",
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:3:7289daa66b97cc55": "过程说明第1节。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。",
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:4:221797b6c1b2a1a7": "过程说明第2节。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。",
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:5:46428ef49111b802": "过程说明第3节。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。",
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:6:8afd96a8a317527e": "过程说明第4节。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。",
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:7:1eb65d985d968433": "过程说明第5节。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。整理记录时保留原有说明，不以缺失字段推断实际情况。设备点检、维修和巡查属于不同活动，比较时不能混用统计范围。本段只描述记录方式，不提供任何年度实际数值。检查记录应能追溯到检查对象和记录时间。交接时应说明尚未核实的事项，避免将计划当作已经执行的结果。",
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:25:6688165cdf82907e": "年度台账核对记录。下列记录由本合成资料的附录提供，阅读时必须先辨认统计对象、计量单位、覆盖期间和记录性质，再比较计划与实际。本段前部是记录使用说明，并不包含实际完成值。请保留这段说明与后部数据的关联，不要将前部摘要代替完整台账，也不要把同一项目不同年份的数值直接判断为矛盾。核对结论：2024年实际完成设备点检92次；统计期间为2024年1月1日至12月31日，单位为次，范围为同一组设备的年度点检，不包含维修或巡查。2023年80次与2024年92次均为同口径年度实际值；2024年100次是计划目标。因此这些值不冲突，2024年实际比上年增加12次，较当年目标少8次。"
+      },
+      "read_locators": {
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:1:6da94ddf8236ab14": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b0",
+          "char_start": 0,
+          "char_end": 36
+        },
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:2:054d3d7475c7c921": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b1",
+          "char_start": 0,
+          "char_end": 73
+        },
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:3:7289daa66b97cc55": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b2",
+          "char_start": 0,
+          "char_end": 701
+        },
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:4:221797b6c1b2a1a7": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b3",
+          "char_start": 0,
+          "char_end": 711
+        },
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:5:46428ef49111b802": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b4",
+          "char_start": 0,
+          "char_end": 704
+        },
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:6:8afd96a8a317527e": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b5",
+          "char_start": 0,
+          "char_end": 698
+        },
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:7:1eb65d985d968433": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b6",
+          "char_start": 0,
+          "char_end": 698
+        },
+        "att_e2c6645e52974573920b65e93fdbae13:chunk:25:6688165cdf82907e": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b24",
+          "char_start": 0,
+          "char_end": 286
+        }
+      },
+      "manifest_hash": "7414f758624980d1eadd20670b0f4fdcc10b100f442e4e82e479439dafca2659"
+    }
+  },
+  "rules": {},
+  "files": [],
+  "memory_revision": 1,
+  "error": "AGENT_MODEL_CALL_LIMIT",
+  "resume": false,
+  "network_context": {
+    "schema_version": "resolved-network-context.v1",
+    "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "auth_session_id": "5682f87b-10e2-4695-bcd1-b6296fc1dfa9",
+    "workspace_id": "organization-default",
+    "conversation_session_id": "97a13ad6a58143d89a2458938912c6e1",
+    "network_binding_revision": 1,
+    "answer_method": "cloud",
+    "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+    "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+    "release_id": "rel-20260721-073257",
+    "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "source_binding_version": "source-binding.sha256:cb2364f87154c857e0850efeee6b655467b9bfaf468a7524a3f55bee30431684",
+    "model_access_release_id": "1605f2ff47564b5bad5238ccd4fa210d",
+    "authorization_revision": 69,
+    "network_policy_revision": 399
+  },
+  "execution_progress": {
+    "schema_version": "execution-task-progress.v2",
+    "request_id": "55dc8d09-79d1-4c54-be19-3c5be4411e2b",
+    "agent_run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+    "sequence": 17,
+    "plan_revision": 0,
+    "phase": "execution",
+    "status": "failed",
+    "nodes": [],
+    "started_at": "2026-11-02T15:54:08.800794Z",
+    "elapsed_ms": 17014,
+    "operations": [
+      {
+        "operation_id": "op-bb8399ce58aefddd",
+        "ordinal": 1,
+        "kind": "analyze",
+        "status": "completed",
+        "label": "理解请求与选择操作",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-02T15:54:16.178182Z",
+        "finished_at": "2026-11-02T15:54:18.545744Z",
+        "elapsed_ms": 2335,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-edaa1868b2ea893e",
+        "ordinal": 2,
+        "kind": "read",
+        "status": "completed",
+        "label": "读取附件",
+        "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+        "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+        "source_name": "年度点检核对测试.docx",
+        "started_at": "2026-11-02T15:54:18.569559Z",
+        "finished_at": "2026-11-02T15:54:18.705844Z",
+        "elapsed_ms": 131,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-b3308f4656039692",
+        "ordinal": 3,
+        "kind": "analyze",
+        "status": "completed",
+        "label": "分析已读取内容",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-02T15:54:18.781601Z",
+        "finished_at": "2026-11-02T15:54:22.145679Z",
+        "elapsed_ms": 3334,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-56412e0c73dfba2c",
+        "ordinal": 4,
+        "kind": "read",
+        "status": "completed",
+        "label": "读取附件",
+        "detail": "本次读取 1 个片段，共 25 个；新增 1 个",
+        "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+        "source_name": "年度点检核对测试.docx",
+        "started_at": "2026-11-02T15:54:22.179304Z",
+        "finished_at": "2026-11-02T15:54:22.349762Z",
+        "elapsed_ms": 164,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-50c9d2600ea29d5c",
+        "ordinal": 5,
+        "kind": "analyze",
+        "status": "completed",
+        "label": "分析已读取内容",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-02T15:54:22.436372Z",
+        "finished_at": "2026-11-02T15:54:25.506719Z",
+        "elapsed_ms": 3031,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-ed6c3c2d1c5d0b67",
+        "ordinal": 6,
+        "kind": "read",
+        "status": "completed",
+        "label": "读取附件",
+        "detail": "本次读取 0 个片段，共 25 个；新增 0 个",
+        "source_ref": "att_e2c6645e52974573920b65e93fdbae13",
+        "source_name": "年度点检核对测试.docx",
+        "started_at": "2026-11-02T15:54:25.541877Z",
+        "finished_at": "2026-11-02T15:54:25.714793Z",
+        "elapsed_ms": 165,
+        "reason_code": null
+      }
+    ]
+  },
+  "progress_attempt": 1,
+  "total_model_measurements": [
+    {
+      "call_id": "218892c07ecf459cb987783b97d5ff0f",
+      "purpose": "answer",
+      "operation": "tool_turn",
+      "model": "deepseek-v4-pro",
+      "role": "main_loop",
+      "streaming": false,
+      "started_at": 1793634856.492021,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 2022,
+      "prompt_tokens": 4262,
+      "completion_tokens": 63,
+      "total_tokens": 4325,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "call_id": "ea5a87a0d9d443abb478acfaded84c97",
+      "purpose": "answer",
+      "operation": "tool_turn",
+      "model": "deepseek-v4-pro",
+      "role": "main_loop",
+      "streaming": false,
+      "started_at": 1793634859.125096,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 2985,
+      "prompt_tokens": 13486,
+      "completion_tokens": 108,
+      "total_tokens": 13594,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "call_id": "73e2dcb0ef47496c9765d5f96ae7eb69",
+      "purpose": "answer",
+      "operation": "tool_turn",
+      "model": "deepseek-v4-pro",
+      "role": "main_loop",
+      "streaming": false,
+      "started_at": 1793634862.7932148,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 2673,
+      "prompt_tokens": 17841,
+      "completion_tokens": 73,
+      "total_tokens": 17914,
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "error_locations": [
+    {
+      "function": "stream",
+      "line": 563
+    },
+    {
+      "function": "run_graph",
+      "line": 558
+    },
+    {
+      "function": "ainvoke",
+      "line": 3158
+    },
+    {
+      "function": "astream",
+      "line": 2971
+    },
+    {
+      "function": "atick",
+      "line": 304
+    },
+    {
+      "function": "arun_with_retry",
+      "line": 137
+    },
+    {
+      "function": "ainvoke",
+      "line": 705
+    },
+    {
+      "function": "ainvoke",
+      "line": 473
+    },
+    {
+      "function": "amodel_node",
+      "line": 1095
+    },
+    {
+      "function": "_execute_model_async",
+      "line": 1068
+    },
+    {
+      "function": "ainvoke",
+      "line": 5505
+    },
+    {
+      "function": "ainvoke",
+      "line": 402
+    },
+    {
+      "function": "agenerate_prompt",
+      "line": 1099
+    },
+    {
+      "function": "agenerate",
+      "line": 1057
+    },
+    {
+      "function": "_agenerate_with_cache",
+      "line": 1310
+    },
+    {
+      "function": "_agenerate",
+      "line": 1377
+    },
+    {
+      "function": "run_in_executor",
+      "line": 603
+    },
+    {
+      "function": "run",
+      "line": 59
+    },
+    {
+      "function": "wrapper",
+      "line": 594
+    },
+    {
+      "function": "_generate",
+      "line": 31
+    },
+    {
+      "function": "before_call",
+      "line": 405
+    },
+    {
+      "function": "reserve_model",
+      "line": 104
+    },
+    {
+      "function": "change",
+      "line": 55
+    },
+    {
+      "function": "reserve",
+      "line": 102
+    }
+  ]
+}

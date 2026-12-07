@@ -1,0 +1,36 @@
+{
+  "08": {
+    "scope": "actual context and time resolver only; not a fresh model/SQL/full delivery run",
+    "inputs": [
+      "查询2025年每个月的销售订单数，完整展示。",
+      "请把刚才的全部月份导出成 Excel。",
+      "改成2024年，其余不变。"
+    ],
+    "plan": {
+      "raw_query": "改成2024年，其余不变。",
+      "action": "clarify",
+      "relation_type": "ambiguous",
+      "effective_query": null,
+      "history_scope": "none",
+      "router_required": false,
+      "execution_mode": "clarification",
+      "memory_target": null,
+      "conversation_action": "clarify",
+      "confidence": 1.0,
+      "rule_hit": "unresolved_context_replacement",
+      "reason_tags": []
+    },
+    "passed": false,
+    "actual_api_branch": "chat.py bypasses BoundedChatAgent for clarify/EXPLICIT_CONDITION_EDIT; earlier direct-agent fixture missed this branch"
+  },
+  "10": {
+    "scope": "actual run scheduler/store/status/events handlers; synthetic owner guards and producer; no shared service",
+    "existing_body_retained": true,
+    "while_disconnected": "running",
+    "tail_only_after_cursor": true,
+    "execution_count": 1,
+    "after_completion": "completed",
+    "model_answer_reused_from": "01 actual final",
+    "body_sha256": "60d8b3a841d3be5d6bebe6091acd2433641aebe04b1fc8f1a7926d74c93b9a60"
+  }
+}

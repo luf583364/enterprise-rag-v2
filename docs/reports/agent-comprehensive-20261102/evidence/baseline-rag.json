@@ -1,0 +1,230 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "员工出差住宿费用报销需要什么材料？请查询公司制度并给出可定位的引用。",
+    "session_id": "920fc2fd72d6428787a3899dc758cf8d",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "0618cacd-b2c9-4e10-b102-7f81db519cb6",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 22.49621190000107,
+  "first_result_seconds": 22.463650800000323,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+      "session_id": "920fc2fd72d6428787a3899dc758cf8d",
+      "timestamp": "2026-11-02T05:55:10.419097+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": null,
+        "sequence": 1,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": null,
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "sequence": 4,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-37c12ae8629c92f6",
+            "ordinal": 1,
+            "status": "running"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "sequence": 5,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-37c12ae8629c92f6",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "sequence": 6,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-37c12ae8629c92f6",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "sequence": 7,
+        "plan_revision": 1,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-37c12ae8629c92f6",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "sequence": 8,
+        "plan_revision": 1,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-37c12ae8629c92f6",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "sequence": 9,
+        "plan_revision": 1,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-37c12ae8629c92f6",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "agent_run_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+        "sequence": 10,
+        "plan_revision": 1,
+        "phase": "delivery",
+        "status": "failed",
+        "nodes": [
+          {
+            "node_id": "step-37c12ae8629c92f6",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "route",
+      "route": "clarify",
+      "reason": "GOAL_DELIVERY_NOT_READY",
+      "flags": {
+        "route_plan_disposition": "reject",
+        "retrieval_skipped": false,
+        "execution_skipped": false,
+        "reason_codes": [
+          "GOAL_DELIVERY_NOT_READY"
+        ]
+      },
+      "clarification": null,
+      "terminal_stage": "delivery"
+    },
+    {
+      "type": "retrieval",
+      "planner": "route_plan_guard",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "### 1. 员工出差住宿费用报销需要什么材料？请查询公司制度并给出可定位的引用。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 现有获准资料不足以证明所问主体的该项事实；请补充相关文档，暂无可交付的事实回答。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "done",
+      "request_id": "2a84e7c7-e9d1-432b-a899-81fd9418b776",
+      "latency_ms": 18281
+    }
+  ]
+}

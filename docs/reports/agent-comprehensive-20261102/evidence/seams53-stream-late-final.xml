@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="31" failures="0" errors="0" time="1.637">
+    <testsuite name="src/utils/deliveryStream.test.ts" timestamp="2026-11-05T04:44:03.945Z" hostname="Shuker" tests="31" failures="0" errors="0" skipped="0" time="0.026">
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects invalid v2 capability metadata {&quot;capabilities&quot;:[{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:false}]}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects invalid v2 capability metadata {&quot;capabilities&quot;:[{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:true,&quot;disabled_reason&quot;:&quot;disabled&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects invalid v2 capability metadata {&quot;capabilities&quot;:[{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:true,&quot;extra&quot;:true}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects invalid v2 capability metadata {&quot;capabilities&quot;:[{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:true},{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:true}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; retains explicit presentation capabilities and rejects a changed final presentation" time="0.002">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; reconstructs every original value, citation, binding and exact Decimal without a fake ViewModel" time="0.002">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; never receives future metric/row/period values in block headers" time="0.012">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed request identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed view identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed sequence identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed version identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed extra identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects duplicates, skipped events, incomplete completion and data after an error" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; fails closed if the final sealed result differs from received facts or provenance" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; keeps the original complete-view protocol compatible when not negotiated" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects invalid v2 capability metadata {&quot;capabilities&quot;:[{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:false}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects invalid v2 capability metadata {&quot;capabilities&quot;:[{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:true,&quot;disabled_reason&quot;:&quot;disabled&quot;}]}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects invalid v2 capability metadata {&quot;capabilities&quot;:[{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:true,&quot;extra&quot;:true}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects invalid v2 capability metadata {&quot;capabilities&quot;:[{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:true},{&quot;capability_id&quot;:&quot;x&quot;,&quot;enabled&quot;:true}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; retains explicit presentation capabilities and rejects a changed final presentation" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; reconstructs every original value, citation, binding and exact Decimal without a fake ViewModel" time="0.002">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; never receives future metric/row/period values in block headers" time="0.002">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed request identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed view identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed sequence identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed version identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed extra identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects duplicates, skipped events, incomplete completion and data after an error" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; fails closed if the final sealed result differs from received facts or provenance" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; keeps the original complete-view protocol compatible when not negotiated" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="rejects a half period, duplicate row and imprecise V2 value before rendering it" time="0.001">
+        </testcase>
+    </testsuite>
+</testsuites>

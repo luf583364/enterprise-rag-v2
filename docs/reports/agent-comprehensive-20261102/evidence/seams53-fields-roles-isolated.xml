@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="2" failures="0" skipped="0" tests="2" time="0.921" timestamp="2026-11-05T14:32:08.089077+08:00" hostname="Shuker"><testcase classname="" name="app.tests.test_attachment_coverage_field_references" time="0.000"><error message="collection failure">ImportError while importing test module 'E:\TraeWorkStation\enterprise-rag-v2\tests\dsh_comparison_runtime\ws\apps\api\app\tests\test_attachment_coverage_field_references.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+E:\python3.12.8\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_attachment_coverage_field_references.py:7: in &lt;module&gt;
+    from app.tests.test_attachment_coverage_domain_feedback import context, task
+E   ModuleNotFoundError: No module named 'app.tests.test_attachment_coverage_domain_feedback'</error></testcase><testcase classname="" name="app.tests.test_attachment_clause_review_roles" time="0.000"><error message="collection failure">ImportError while importing test module 'E:\TraeWorkStation\enterprise-rag-v2\tests\dsh_comparison_runtime\ws\apps\api\app\tests\test_attachment_clause_review_roles.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+E:\python3.12.8\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_attachment_clause_review_roles.py:13: in &lt;module&gt;
+    from app.tests.test_attachment_semantic_entailment_verifier import _claim
+E   ModuleNotFoundError: No module named 'app.tests.test_attachment_semantic_entailment_verifier'</error></testcase></testsuite></testsuites>

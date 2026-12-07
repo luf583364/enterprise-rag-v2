@@ -1,0 +1,12 @@
+{
+  "health_status": 200,
+  "pid": 38284,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  }
+}

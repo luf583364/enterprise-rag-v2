@@ -1,0 +1,35 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "61aeab6ac8a1459bd40f9a24b03a353f6af98791eff6d8a8e9701018f33d9c00",
+      "session_id": "86bc9f50300f4487b2d0eaece5c5c815",
+      "request_id": "af0f3563-a3b0-45a6-b95a-a0c967695377",
+      "status": "failed",
+      "created_at": 1793631860.5269313,
+      "updated_at": 1793631915.699224,
+      "deadline": 1793632160.5269313,
+      "attempt": 1,
+      "model_calls": 3,
+      "sequence": 17,
+      "file_count": 0,
+      "error": "AGENT_MODEL_CALL_LIMIT"
+    },
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "8beb5fcccdddc53af13d7e27d218f173ea49fed6b735ef5c3181fe4e0c730a9b",
+      "session_id": "86bc9f50300f4487b2d0eaece5c5c815",
+      "request_id": "e1f78cd7-dcf6-444e-8213-7c9a20ab7485",
+      "status": "completed",
+      "created_at": 1793632005.8827364,
+      "updated_at": 1793632057.3472068,
+      "deadline": 1793632305.8827364,
+      "attempt": 1,
+      "model_calls": 2,
+      "sequence": 84,
+      "file_count": 1,
+      "error": null
+    }
+  ]
+}

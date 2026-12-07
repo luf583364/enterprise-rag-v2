@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="4.746" timestamp="2026-10-26T01:05:34.967434+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_overview_premises" name="test_finding_support_narrowing_does_not_discard_independent_intro_summary" time="2.946"><failure message="AssertionError: assert ['—', '—'] == ['本需求文档描述企业知识...供员工和管理员讨论需求。']&#10;  &#10;  At index 0 diff: '—' != '本需求文档描述企业知识助手的建设目标，供员工和管理员讨论需求。'&#10;  Use -v to get more diff">def test_finding_support_narrowing_does_not_discard_independent_intro_summary():
+        strategy, verifier, view, intro_id, details_id = _run(broad_finding=True, narrow_facts=True)
+&gt;       assert [b.body for b in view.blocks if b.kind == "summary"][:2] == [INTRO, INTRO]
+E       AssertionError: assert ['—', '—'] == ['本需求文档描述企业知识...供员工和管理员讨论需求。']
+E         
+E         At index 0 diff: '—' != '本需求文档描述企业知识助手的建设目标，供员工和管理员讨论需求。'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_overview_premises.py:153: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_overview_premises" name="test_partial_rejections_log_only_safe_claim_identity_and_reason" time="0.062"><failure message="AssertionError: assert 'attachment analysis candidates rejected' in ''&#10; +  where '' = &lt;_pytest.logging.LogCaptureFixture object at 0x00000273280DF410&gt;.text">caplog = &lt;_pytest.logging.LogCaptureFixture object at 0x00000273280DF410&gt;
+
+    def test_partial_rejections_log_only_safe_claim_identity_and_reason(caplog):
+        marker = "https://private.invalid/?token=SECRET_CREDENTIAL"
+        strategy, _, _, _, _ = _run(intro=INTRO + marker, reject_summary=True)
+&gt;       assert "attachment analysis candidates rejected" in caplog.text
+E       AssertionError: assert 'attachment analysis candidates rejected' in ''
+E        +  where '' = &lt;_pytest.logging.LogCaptureFixture object at 0x00000273280DF410&gt;.text
+
+apps\api\app\tests\test_attachment_overview_premises.py:164: AssertionError</failure></testcase></testsuite></testsuites>

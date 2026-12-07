@@ -1,0 +1,102 @@
+﻿{
+    "captured_at":  "2026-10-25T19:35:19.7582943+08:00",
+    "head":  "c9bc4377146f417715803001cfd493688850e9cf",
+    "note":  "Source/config fingerprints only; no secrets, no runtime verification. Concurrent agents may have begun test-only edits.",
+    "files":  [
+                  {
+                      "path":  "apps/api/app/domain/network_policy/contracts.py",
+                      "sha256":  "FD82DF95825EEB09DE7143BBF7D2DC13C09FC51800FFDE8BEB720B1E12AD5DA7",
+                      "length":  18513
+                  },
+                  {
+                      "path":  "apps/api/app/domain/network_policy/policy.py",
+                      "sha256":  "D88837EA9007DB8459F677FEED577FD31F43ECEF1A0274B748A264DACA7F610D",
+                      "length":  18846
+                  },
+                  {
+                      "path":  "apps/api/app/application/network_policy_service.py",
+                      "sha256":  "F1CD3C7F4A732CFC73308154949D54E32EA2CF68E8692C8DC69CAE2677D55694",
+                      "length":  27453
+                  },
+                  {
+                      "path":  "apps/api/app/infrastructure/persistence/sqlite_network_policy_store.py",
+                      "sha256":  "40A333595663C9BE86D4A1D945A2729275F5620BD13CEF47C507AE8D422485F6",
+                      "length":  35926
+                  },
+                  {
+                      "path":  "apps/api/app/api/network_policy.py",
+                      "sha256":  "FE462978A7F044393B41F47F143F2969DE837D78451B73C052FD37EF138BC0A2",
+                      "length":  3848
+                  },
+                  {
+                      "path":  "apps/api/app/core/config.py",
+                      "sha256":  "57C5A476CB23BADF5240186F7A44CF5CD586CF49BA61D0E9E43F51833FFBD885",
+                      "length":  51005
+                  },
+                  {
+                      "path":  "apps/api/app/application/network_source_service.py",
+                      "sha256":  "AEA36FAB860CE1B1B25787C5299CBB5AA6FB64ACF5B4E934101D94A9C4EE5050",
+                      "length":  25074
+                  },
+                  {
+                      "path":  "apps/api/app/infrastructure/governed_http.py",
+                      "sha256":  "A442B333F716F24597B635EE6538A9A54215607FA4FC7F1961F6515E64621EAC",
+                      "length":  11902
+                  },
+                  {
+                      "path":  "apps/web/src/views/DialogueView.vue",
+                      "sha256":  "8C60A5C4BD2B9067046A7CF869803014EB9AFF8C71859071EB36F3F782F1AC36",
+                      "length":  62917
+                  },
+                  {
+                      "path":  "apps/web/src/stores/dialogue.ts",
+                      "sha256":  "710CF8D3DE51FE5660C2A95A0773702024DFE71EF82B1D879B7FCE96E740E18D",
+                      "length":  58317
+                  },
+                  {
+                      "path":  "apps/web/src/components/SourceEgressGrants.vue",
+                      "sha256":  "A3AE761299D3E9BF162F4636BCA456DF31E1AFD9423188AE2992D2A45625EC25",
+                      "length":  12411
+                  },
+                  {
+                      "path":  "apps/web/src/api/networkPolicy.ts",
+                      "sha256":  "6C10FA4F2C40ECEF067F8405CFEBA45D9CF8F7B2272BA4A33D38794B2DEC8AA9",
+                      "length":  2187
+                  },
+                  {
+                      "path":  "packages/shared-types/src/networkPolicy.ts",
+                      "sha256":  "D2E23393EE66B510D8F3342DB73D0BDAC282C76276355EB3795441A54D8B197C",
+                      "length":  7212
+                  },
+                  {
+                      "path":  ".env",
+                      "sha256":  "E92AB75AF08FA6BD56BFBBD0FEBE3798642AE754AA434EE100A17CEC8FA148B0",
+                      "length":  40663
+                  },
+                  {
+                      "path":  ".env.example",
+                      "sha256":  "B2A63FF37989347188D9CDA672A7B2AC35AEE20D020410BD9B8CD6C8829B713C",
+                      "length":  37276
+                  },
+                  {
+                      "path":  "apps/api/config/application.local.yaml",
+                      "sha256":  "3AF230EFB141D6507DA00B65CD179463ADA648473CAABAD9570D04A304B14B31",
+                      "length":  36014
+                  },
+                  {
+                      "path":  "apps/api/config/application.example.yaml",
+                      "sha256":  "82DE4881B15AE9FD0ADA5A6E112DE339ADC074EF01C53AC1D4A2BFF7D24E291D",
+                      "length":  45295
+                  },
+                  {
+                      "path":  "docs/api/network_policy_v1.md",
+                      "sha256":  "8517EA5EA71D882B7DC22087F1D6BEAE6352C6134C98FC06067D94D2FE6D09D8",
+                      "length":  36328
+                  },
+                  {
+                      "path":  "docs/architecture/system_operating_guide.md",
+                      "sha256":  "3F129E1514D64F9AC32F7A15234C91A3C3CE26D40D14B39AA42F1387A77361A1",
+                      "length":  319257
+                  }
+              ]
+}

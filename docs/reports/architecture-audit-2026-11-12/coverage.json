@@ -1,0 +1,502 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "denominator_policy": "Separate source declarations, semantic function mapping, runtime schema matches and executed traces; unknowns never counted as understood.",
+  "whole_source": {
+    "file": 2896,
+    "api": 314,
+    "registration": 163,
+    "configuration": 273,
+    "data_object": 95
+  },
+  "api": {
+    "live_paths": 277,
+    "live_operations": 309,
+    "unique_source_matches": 309,
+    "ambiguous": 0,
+    "unmatched": 0,
+    "static_decorators": 314,
+    "framework_non_openapi_routes": [
+      "/openapi.json",
+      "/docs",
+      "/docs/oauth2-redirect",
+      "/redoc"
+    ],
+    "limits": "No in-process app.routes dump; dynamic mounts/websocket/dependency overrides remain source-only unless observed",
+    "deep_core_endpoints": 12,
+    "authorized_live_end_to_end": 0
+  },
+  "frontend": {
+    "leaf_routes_registered": 30,
+    "route_to_component_static_mapped": 30,
+    "page_files": 29,
+    "deep_primary_dialogue_entry": 1,
+    "template_event_bindings": 951,
+    "template_bindings_all_understood": false,
+    "live_business_requests": 0,
+    "pure_parser_cases": 4
+  },
+  "runtime_data": {
+    "baseline_id": "audit-20261112-b01",
+    "scope": "Independent backend assembly/configuration/P3/P5 appendix; overlaps parent inventory and must not be summed with it.",
+    "inventory": {
+      "version": 4,
+      "registered": 935,
+      "navigable_to_source": 935,
+      "categories": {
+        "background_schedule": 23,
+        "registry_task_store": 178,
+        "container_binding": 163,
+        "cli_entry": 7,
+        "configuration": 273,
+        "data_table": 95,
+        "registry_declaration": 14,
+        "yaml_configuration": 152,
+        "tool_declaration": 18,
+        "container_extension": 12
+      },
+      "denominator_history": [
+        {
+          "version": 1,
+          "count": 753
+        },
+        {
+          "version": 2,
+          "count": 905
+        },
+        {
+          "version": 3,
+          "count": 923
+        },
+        {
+          "version": 4,
+          "count": 935
+        }
+      ],
+      "parse_errors": 0,
+      "runtime_verified": 0,
+      "semantic_deep_read_registered_inventory_count": null,
+      "semantic_limit": "Registration categories overlap symbols and are not a function deep-reading denominator; use selected_symbols below."
+    },
+    "selected_symbols": {
+      "denominator": 59,
+      "source_hash_and_line_verified": 59,
+      "core_body_read": 54,
+      "partial": 2,
+      "navigation_only": 3,
+      "runtime_verified": 0,
+      "criteria": "Core-body read means inputs, branches, output, state/effects, exception and termination described in grouped card; no claim of exhaustive transitive callees or executed behavior."
+    },
+    "cards": {
+      "denominator": 22,
+      "written": 22,
+      "items": [
+        {
+          "card_id": "F-RD-01",
+          "symbol_ids": [
+            "RDF-03cc69de938b",
+            "RDF-26977de8cc13",
+            "RDF-b27100d14c06",
+            "RDF-fe6af6e1dd43"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-02",
+          "symbol_ids": [
+            "RDF-cb0db6fe108e",
+            "RDF-0f22eaf67f37",
+            "RDF-3a6d9b42b94c",
+            "RDF-614d7e1dc34a",
+            "RDF-6402c4309ebc",
+            "RDF-4ea88582c0f3",
+            "RDF-cfd0b10c7ac5",
+            "RDF-03965445a6a1"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-03",
+          "symbol_ids": [
+            "RDF-7bd2f3169bd7",
+            "RDF-e422452d8c51",
+            "RDF-2fd143c4669e"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-04",
+          "symbol_ids": [
+            "RDF-8e917cff6e9c",
+            "RDF-fcd6c63587db",
+            "RDF-220ed86bcb99",
+            "RDF-798ac5f7aa96"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-05",
+          "symbol_ids": [
+            "RDF-41b09802e808"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-06",
+          "symbol_ids": [
+            "RDF-f00ee5c7cf58",
+            "RDF-1d5f74f8ee9d",
+            "RDF-baea73c833a7"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-07",
+          "symbol_ids": [
+            "RDF-2b39ca0acd8a",
+            "RDF-0eda1bb17fea"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-08",
+          "symbol_ids": [
+            "RDF-600e95d95fb8"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-09",
+          "symbol_ids": [
+            "RDF-329f99c7fcd1"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-10",
+          "symbol_ids": [
+            "RDF-ebcb3ff94ddf"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-11",
+          "symbol_ids": [
+            "RDF-dc4ae27bd4a8",
+            "RDF-d62f9d6e5885"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-12",
+          "symbol_ids": [
+            "RDF-3692d0870daf",
+            "RDF-ccf56286d9a9",
+            "RDF-4e64f2d37a0e"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-13",
+          "symbol_ids": [
+            "RDF-b6c963eb6481"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-14",
+          "symbol_ids": [
+            "RDF-a6a33635a30f"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-15",
+          "symbol_ids": [
+            "RDF-352fe4c6c90a",
+            "RDF-240ba326e970"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-16",
+          "symbol_ids": [
+            "RDF-6f86fdd2ef81",
+            "RDF-82119a6f908d",
+            "RDF-7c85e4e93d57"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-17",
+          "symbol_ids": [
+            "RDF-00d5de9ac348",
+            "RDF-9ba476e84a5d",
+            "RDF-70d47f17f7ca",
+            "RDF-f1c45c1c5f49"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-18",
+          "symbol_ids": [
+            "RDF-85e7ac4c73d5"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-19",
+          "symbol_ids": [
+            "RDF-c5acec841cdf",
+            "RDF-3fcf63dcd8c4",
+            "RDF-df3a18e76704",
+            "RDF-d7793a1096f9"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-20",
+          "symbol_ids": [
+            "RDF-553b47eb75de",
+            "RDF-d67b11194b14",
+            "RDF-10f8aa8246d3",
+            "RDF-46713d849def",
+            "RDF-3d1b7330d6f4"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-21",
+          "symbol_ids": [
+            "RDF-54594cd29cad",
+            "RDF-1285eb925d0a"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        },
+        {
+          "card_id": "F-RD-22",
+          "symbol_ids": [
+            "RDF-75f8708c64e2",
+            "RDF-f1b7a3518052",
+            "RDF-627de32ed1db"
+          ],
+          "status": "written_source_card",
+          "runtime_verified": false
+        }
+      ]
+    },
+    "chains": {
+      "denominator": 2,
+      "source_orchestration_mapped": 2,
+      "chain_ids": [
+        "P3",
+        "P5"
+      ],
+      "end_to_end_runtime_verified": 0,
+      "exhaustive_transitive_branch_coverage": false
+    },
+    "data_lifecycle": {
+      "orm_table_declarations_registered": 95,
+      "object_groups_lifecycle_mapped": 12,
+      "all_table_read_write_invalidation_paths_complete": 0
+    },
+    "configuration": {
+      "typed_fields": 273,
+      "typed_fields_with_lexical_read_site": 210,
+      "typed_fields_without_read_site": 63,
+      "yaml_behavior_leaves": 152,
+      "yaml_leaf_consumers_individually_mapped": 0,
+      "default_source_refresh_runtime_status_recorded_typed_fields": 273,
+      "fully_runtime_verified": 0
+    },
+    "configuration_disk_projection": {
+      "declaration_rows": 1297,
+      "whitelisted_values": 858,
+      "runtime_values_verified": 0
+    },
+    "audit_actions": {
+      "business_requests": 0,
+      "tests_executed": 0,
+      "application_imports": 0,
+      "production_changes": 0
+    },
+    "unread_boundaries": [
+      "All parser format internals",
+      "Oracle driver internals",
+      "All non-core administration CRUD",
+      "All registry/store/worker lifecycle methods",
+      "All mathematical formula boundaries",
+      "Current serving process object identity and loaded feature values"
+    ],
+    "no_runtime_defect_claim": "BusinessView compatibility denial is conditional source behavior. Actual enabled path and user result remain unconfirmed."
+  },
+  "chat_artifacts": {
+    "registered_symbols": 579,
+    "files": 31,
+    "api_entries": 67,
+    "tool_entries": 12,
+    "mapped_symbols": 80,
+    "unmapped_symbols": 499,
+    "cards": 25,
+    "live_invocations": 0,
+    "tests_executed": 0
+  },
+  "grouped_cards": {
+    "chat-artifacts.md": 25,
+    "frontend-state-stream.md": 25,
+    "retrieval-preview.md": 18,
+    "runtime-data.md": 22
+  },
+  "total_grouped_cards": 90,
+  "runtime_scenarios": {
+    "denominator": 12,
+    "controlled_local": 4,
+    "current_state_only": 1,
+    "historical_partial": 1,
+    "blocked": 6,
+    "complete_current_authenticated_e2e": 0
+  },
+  "source_drift": [
+    {
+      "path": "apps/api/app/application/analysis/attachment_verification_alignment.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "f258222c308dbcdef746bafb748cb0a81772bbb3ca00e33297381b73e337f86b",
+      "current_sha256": "5e3bd15b0d43fe568534efc3d5f6c2f8fc958ee7e2bddb0f2d921f405b96622a",
+      "baseline_size": 46622,
+      "current_size": 46910
+    },
+    {
+      "path": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "69a32717ae3cda13e2e0f8e487ed89b036e26b3bed22d36f54ed5c21b30add66",
+      "current_sha256": "b2c639c6a573097bc5b72ad061280e0f80ab7e5703eb8161728a8b82aef90d92",
+      "baseline_size": 171448,
+      "current_size": 171540
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "c76ac4fcb9b3c822c07ae7a1117c7c9dd7080c7d43ca0df538fd112aa24ac4fc",
+      "current_sha256": "09ec818acc26e9c919964f07e1b7fbbd1cd1db9c13bb538ef982b7a6435615cb",
+      "baseline_size": 24103,
+      "current_size": 24253
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "05047bb29d5d4a8544b6129e318a19ea55f3ad9a170a01e34150f70ab835fe21",
+      "current_sha256": "7f3abcb5e1671061d47c18513555a3f367cff69c6d09d351fae26259b26ea872",
+      "baseline_size": 8957,
+      "current_size": 9021
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_template.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "f09938b0d59c705a7d7354c3159ba3e2ee29510b5e9570c7d0e7ef5f5a2143d0",
+      "current_sha256": "15baf3af5918116954fb87985592b25ddd160443401ed1f25534da2088fc4f17",
+      "baseline_size": 8375,
+      "current_size": 8568
+    },
+    {
+      "path": "apps/api/app/domain/context/rewriter.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "b1cc14a3826de1952eb0657cb9c90d76f9c3c01538c355b409507ae8416fdf58",
+      "current_sha256": "10b39e64fba92f9bef24bbcd868f7bbf49786afa328203b864a039bc66e188c4",
+      "baseline_size": 58540,
+      "current_size": 59333
+    },
+    {
+      "path": "apps/api/app/domain/query_routing/semantic_task_context.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "740f4a03098467d1e5c98f71902084f92f920a0d5bf33e979ae9104900f96add",
+      "current_sha256": "c6d46e94dba7cbe2bb7509cfec3cd5ea101bffdf8f2bb3f82b22a3c6deb6af2c",
+      "baseline_size": 22286,
+      "current_size": 22760
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "74bd11466780eaaa12d96dc142d090e7ffffade0d2c7043ba5b8c5ac678c5674",
+      "current_sha256": "c63bb38230d58cb4f0fc2c5680008d0a5d09f95a2218c3a76de0135f73322f60",
+      "baseline_size": 15540,
+      "current_size": 16744
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_draft_strategy.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "d6bd407200eb07acc72263d76d8cde22562dfebc4686f85cc82d82e0c0b551f9",
+      "current_sha256": "e198722deb213a6b986db2fc33da1a2571c8e4fbaff8500f1f1400488511ab26",
+      "baseline_size": 37958,
+      "current_size": 39386
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_revision_read_seam.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "71e32a3f41bb6d13607104e351e961fcd0d6e2e098a7d6ff737c56047967e35e",
+      "current_sha256": "5d3ea4ce30df65f3ae254cd612e2dcce79247e151d47a9bb262ff7df280038d4",
+      "baseline_size": 28743,
+      "current_size": 29123
+    },
+    {
+      "path": "apps/api/app/tests/test_full_revision_content_purpose.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "1ee5c5399e79ed6b39ff3e2075a83d05d6c31ed1a60c303f791fbb2001cb0e1b",
+      "current_sha256": "0043e7d48b09d6c39ff31b09869c7b43aa4c76d37d818e1e912fcc6f5a62bea4",
+      "baseline_size": 9596,
+      "current_size": 9948
+    },
+    {
+      "path": "apps/api/app/tests/test_generated_table_edit.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "8bbac5d0dfc58e8c25822060ed54339128dc418a6671eb4b223c70b8577a16a6",
+      "current_sha256": "456551a1491369946755437dd5f55fc44178f9f6255d509e8f4e7c7739bd2d3a",
+      "baseline_size": 20145,
+      "current_size": 20351
+    },
+    {
+      "path": "apps/api/app/tests/test_routing_intent_handoff_regression.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "55237c4ab66b3b463ace06a865fd2d8a7db6368a8fbb07b9fe9fd3a9991badca",
+      "current_sha256": "3c07dad92e43258e7d13073a9fb5de45acad15ee23827f8091f1141db7a5d75f",
+      "baseline_size": 9709,
+      "current_size": 10745
+    },
+    {
+      "path": "apps/api/app/tests/test_tool_argument_syntax_diagnostic.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "d371331764e477a437824f2b45d406944e0ea9031f4dbf9aced4db9525e07bc4",
+      "current_sha256": "a9b9005d5df1bc5ba05fb45fb2ed71d7fe9c053878dea4298cf9aa60017b06a1",
+      "baseline_size": 15204,
+      "current_size": 16983
+    },
+    {
+      "path": "docs/api/attachment_analysis_draft_v1.md",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "333dd56e4605f8e4b2cc21baf48f399ed97bbcbd19ac707a89a5aab043535b8e",
+      "current_sha256": "7a5cb6652289868396083a3f13b29cf3ca7a055965a50b0c030d317e3fdf7ade",
+      "baseline_size": 26648,
+      "current_size": 27122
+    }
+  ],
+  "all_items_registered_is_not_semantic_completion": true
+}

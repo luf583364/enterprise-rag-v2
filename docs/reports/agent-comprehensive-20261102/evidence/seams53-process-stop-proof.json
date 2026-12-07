@@ -1,0 +1,12 @@
+﻿{
+    "remaining_listeners":  [
+
+                            ],
+    "no_shared_services_changed":  true,
+    "stopped_at":  "2026-11-05T06:52:24.6914377+00:00",
+    "checked_owned_pids":  [
+                               15984,
+                               29424,
+                               5700
+                           ]
+}

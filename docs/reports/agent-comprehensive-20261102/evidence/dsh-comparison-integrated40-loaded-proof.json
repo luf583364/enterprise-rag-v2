@@ -1,0 +1,51 @@
+{
+  "pid": 10640,
+  "actual_imported_modules": [
+    {
+      "module": "app.application.bounded_chat_agent",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "46c045aaa8d295b7c892ae6c742237fe565d62f0e84516180966775fe3d1072e"
+    },
+    {
+      "module": "app.domain.model_access.tool_turn",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\model_access\\tool_turn.py",
+      "sha256": "1983d4b9ce48254842c0db2d5728285d1dab8c668bc84621d912fcc50bd02ea6"
+    },
+    {
+      "module": "app.infrastructure.llm.model_access_generator",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py",
+      "sha256": "317b85b77dec3b11777cddafe45af97890e7bcc6f3315f6b35b5c5a52ce65801"
+    },
+    {
+      "module": "app.application.chat_model_sources",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\chat_model_sources.py",
+      "sha256": "0b4a24af9fd5f52e20aa8edaa5ad8049035aa1abf5e6cccc076651adbad21340"
+    },
+    {
+      "module": "app.domain.context.resolver",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\context\\resolver.py",
+      "sha256": "83de40ed764029ad1844ee3eba11c69f2e4f51f13512aaf52cad072889185942"
+    },
+    {
+      "module": "app.application.attachment_semantic_entailment_verifier",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "908ac74da07b65a61fdcf718801fa9166b194ee871e9f663d14cd1378f6b0d8e"
+    },
+    {
+      "module": "app.infrastructure.llm.bounded_agent_model",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\bounded_agent_model.py",
+      "sha256": "7b03267fe37c5f21ef8b11d6fc9087f8f2bc508d88c897589dd13bcdbcef4c96"
+    },
+    {
+      "module": "app.infrastructure.storage.bounded_agent_runs",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\storage\\bounded_agent_runs.py",
+      "sha256": "cc3caf7705b4d0fded53731857345f59b8d37e3dabdbd58f2bd26182cdc15c16"
+    }
+  ],
+  "same_window_deadline": "2026-11-03T08:46:30Z",
+  "business_hard_stop": "2026-11-03T08:45:30Z",
+  "main_call_count_limit": null,
+  "request_deadline_seconds": 300,
+  "scope": "same39 employee session/ref only",
+  "grants_evidence": "dsh-comparison-integrated40-window-renewal.json"
+}

@@ -1,0 +1,33 @@
+{
+  "status": "candidate_synced_stopped_snapshot",
+  "snapshot": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "files": [
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "756a10a02d2029436809c9ada999b4e58e5c1047ab604f6a46dd8b3b32909941",
+      "after_sha256": "6c6a4012e5a38cacffca16f25458c7e0ebaa09309f75a0239f9083e65261187a",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated44/apps/api/app/application/attachment_semantic_entailment_verifier.py"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "0b76204542fd8d5e7438c67e6ad25b9c58f905bb556a24ed23f0d59d29dae2d3",
+      "after_sha256": "ce43e07e93160a897b2e952290e13039a434228e534ff0a15aed60c9e9fa6b80",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated44/apps/api/app/application/bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_template.py",
+      "before_sha256": "7bacfc4eaf7151ba3b29eacbb41ce7fe092937966162c43e5b93b5cfc3d399a8",
+      "after_sha256": "b1cd8a693b48c6f8e11276d8e9c4b5a7e1ef1e94092e49ee958d83a8234434d4",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated44/apps/api/app/domain/agent_run/attachment_document_template.py"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "before_sha256": "52016a593f29ecdb50e01ef6fa29fdd094180613ace2d97519d1d251824b1737",
+      "after_sha256": "e5f94f3c2596e8a3e1d7a6a77ec27e0ec3472f10e789b5b3792068630c24ab12",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated44/apps/api/app/infrastructure/llm/model_access_generator.py"
+    }
+  ],
+  "rollback": "With isolated API stopped, restore only the four backup_path files to their matching relative paths under snapshot and verify each before_sha256.",
+  "previous_source_manifest": "dsh-comparison-integrated43-published-limits-source-manifest.json",
+  "previous_43_runtime_proof": "dsh-comparison-integrated43-maintenance-loaded-proof.json"
+}

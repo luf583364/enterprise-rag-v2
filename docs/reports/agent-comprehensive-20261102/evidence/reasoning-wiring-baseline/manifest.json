@@ -1,0 +1,22 @@
+[
+  {
+    "path": "apps/api/app/infrastructure/llm/generator.py",
+    "sha256": "f409191b6a78bf3783b30bc1be42844f0bb5347c5ed68a95d285d86b523d895b"
+  },
+  {
+    "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+    "sha256": "be9a89f233a0b2c30ff96d990ff966ab425e7f01f1bc8b7e9141f8f2dd111797"
+  },
+  {
+    "path": "apps/api/app/tests/test_reasoning_selection.py",
+    "sha256": "dac7aa1e3d866f0431c5e163039c50c4f68b7edc810f2479bfd12620d0db3d7e"
+  },
+  {
+    "path": "apps/api/app/tests/test_model_access_api.py",
+    "sha256": "4bb1478babd9f732953a25aad450ea58ce712c787d1cebf8d42e788fffcfec4e"
+  },
+  {
+    "path": "docs/api/model_access_v1.md",
+    "sha256": "1d539cf00c6eca90f29a128fbe453e512daa79802d230b6731d91255b3926586"
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "actor": "employee",
+    "path": "/recipients",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "network.egress_grant.manage"
+      }
+    }
+  },
+  {
+    "actor": "employee",
+    "path": "/source",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "network.egress_grant.manage"
+      }
+    }
+  },
+  {
+    "actor": "admin",
+    "path": "/source",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "network.egress_grant.manage"
+      }
+    }
+  }
+]

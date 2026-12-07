@@ -1,0 +1,45 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "source_id": "customer_sales_prod",
+      "display_name": "客户生产销售数据源",
+      "status": "draft",
+      "source_kind": "analytics_source",
+      "capabilities": [
+        "aggregate_query",
+        "governed_database_lookup"
+      ]
+    },
+    {
+      "source_id": "logistics_lf_2024_2025",
+      "display_name": "物流运单验收数据源",
+      "status": "enabled",
+      "source_kind": "analytics_source",
+      "capabilities": [
+        "aggregate_query",
+        "governed_database_lookup"
+      ]
+    },
+    {
+      "source_id": "sales_lf_2024_2025",
+      "display_name": "销售订单验收数据源",
+      "status": "enabled",
+      "source_kind": "analytics_source",
+      "capabilities": [
+        "aggregate_query",
+        "governed_database_lookup"
+      ]
+    },
+    {
+      "source_id": "sales_smoke",
+      "display_name": "销售 Smoke 验证源",
+      "status": "draft",
+      "source_kind": "analytics_source",
+      "capabilities": [
+        "aggregate_query",
+        "governed_database_lookup"
+      ]
+    }
+  ]
+}

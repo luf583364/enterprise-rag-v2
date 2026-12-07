@@ -1,0 +1,20 @@
+{
+  "local_retest": "three affected suites passed",
+  "exit_code": 0,
+  "real_requests_stopped": true,
+  "scope": "two synthetic materials only",
+  "final_source_hashes": {
+    "apps\\api\\app\\application\\bounded_chat_agent.py": "59fa7b1d33fcd151ef26841ff253ba3f902c39f2642f4f758076df4be2c714ea",
+    "apps\\api\\app\\application\\attachment_semantic_analysis_strategy.py": "ce7a9b546ab2433f1b3699dbb6d29ee09ee9186c8b135a9be1feec9e6257ad37",
+    "apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py": "d24a6aed9357b67a674bc4ce9e3453c4fc9903109554a0d03bdc46558036a760",
+    "apps/api/app/application/attachment_analysis_reuse.py": "5ea485f9e1ba4d5fdfa40be037582afdd44217e81a3d1d082316f1981f97936d",
+    "apps/api/app/application/attachment_full_text_delivery.py": "9f035e4c8a00f624bda859fde961eeb227a8e79e919c0ecc51d9ac5fd4568800",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "26e737f93a2b6ffd38c011454fa38f2db6de8b57ce355b412cb758f25eb5c3d5"
+  },
+  "cache_delivery_retest": {
+    "exit_code": 0,
+    "passed": 32,
+    "evidence": "cache-retest.txt"
+  },
+  "isolation_cleanup": "completed after all validation processes exited; only this task directory removed"
+}

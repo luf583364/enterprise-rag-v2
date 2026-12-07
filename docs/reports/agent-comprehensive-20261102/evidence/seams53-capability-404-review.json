@@ -1,0 +1,31 @@
+{
+  "method": "Read-only browser history restore with GET capability request capture; no upload/chat/create/cancel calls.",
+  "original_capture_limitation": "Original final capture stored path/status only, not query/body; this follow-up reproduces the same single 404 during normal page restore and preserves its full query/body.",
+  "session_id": "ec5b43eea21841ff89a8afbac27ba495",
+  "capability_responses": [
+    {
+      "url": "http://127.0.0.1:5198/api/chat/attachments/capability?session_id=dialogue-default",
+      "status": 404,
+      "sessionId": "dialogue-default",
+      "body": "{\"detail\":\"session not found\"}"
+    },
+    {
+      "url": "http://127.0.0.1:5198/api/chat/attachments/capability?session_id=ec5b43eea21841ff89a8afbac27ba495",
+      "status": 200,
+      "sessionId": "ec5b43eea21841ff89a8afbac27ba495",
+      "body": "{\"mode\":\"original_job_v1\",\"allow_csv\":true}"
+    }
+  ],
+  "conclusion": "404 belongs to the local initial placeholder dialogue-default before history hydration. Current valid business session returns 200 original_job_v1. No evidence that this 404 blocks the current session upload capability; actual upload was not exercised.",
+  "frontend_behavior": "Immediate capability watcher initially sees dialogue-default; failed optional-format query leaves allowCsv false. Hydrated current session query succeeds. Actual upload path queries capability again for targetSessionId.",
+  "no_production_change": true,
+  "business_requests_started": 0,
+  "new_uploads": 0,
+  "raw_capture_sha256": "3941371afa43ce6dda12ad2f66437f16b9b5ea1264d00ece26f8a690803e593b",
+  "source_sha256": {
+    "apps/api/app/api/chat_attachments.py": "a1ecf5b5ba4dba6ed8ab8f82268768cb7df8b069375dedc259ab7d29d5db2225",
+    "apps/web/src/stores/sessions.ts": "142a3a76cc07c7d99f46d5163b7d6f887b77273c9def8d745816b8a5bd416d2c",
+    "apps/web/src/views/DialogueView.vue": "c7cd052916dc8e8f983a4a2689c6e21340e96546307ddc30934bf562163c0636"
+  },
+  "api_endpoint_workspace_equals_loaded_copy": true
+}

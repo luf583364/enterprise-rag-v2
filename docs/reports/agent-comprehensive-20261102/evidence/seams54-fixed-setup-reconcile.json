@@ -1,0 +1,14 @@
+{
+  "approved_by_root": true,
+  "controls_safe_to_continue": true,
+  "owned_runs_terminal": true,
+  "cleanup_confirmed": true,
+  "approval_reference": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+  "key": "seams54-fixed",
+  "actual_supplier_calls": 0,
+  "failure_stage": "published binding evidence projection comparison, before upload or supplier dispatch",
+  "finding": "Published release unchanged; baseline evidence uses all-purpose full shape instead of the two-purpose six-field consumer projection. Correct evidence projection, preserve original raw snapshot and failed phase. No semantic case was sent.",
+  "evidence_sha256": {
+    "docs/reports/agent-comprehensive-20261102/evidence/seams54-fixed-phase.json": "78c46708d6a5ad79074cb2b0f42a23b679b486e30aaa9aed0d993eaab33984bf"
+  }
+}

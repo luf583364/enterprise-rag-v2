@@ -1,0 +1,11 @@
+{
+  "status": "prepared_only",
+  "source_manifest": "pending approved verifier hash/localtests and explicit start; no sync",
+  "rollback_base": "5834109dcf1149dd8bb7e230d91212ef",
+  "hard_deadline": "2026-11-03T04:10:00Z",
+  "new_grants": false,
+  "role_restore": false,
+  "model_requests": 0,
+  "requests": "originalR1->R2->R3 each once from existing session; derive current suggestions/expected rows from actual current outputs; stop dependency failure",
+  "other_documents": "not authorized; untouched"
+}

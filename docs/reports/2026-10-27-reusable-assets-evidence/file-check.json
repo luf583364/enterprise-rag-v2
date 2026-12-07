@@ -1,0 +1,8 @@
+{
+  "rows_equal": 12,
+  "source_rows": 12,
+  "formula_like_text_stays_text": true,
+  "xlsx_sha256": "ea4251321d1cda30cba8637eee488535d291a1030c7d17d28357224c49fd7a21",
+  "model_calls": 0,
+  "limit": "Local values-only writer; not authenticated download, money Decimal conversion, original-layout copy or DSH flow."
+}

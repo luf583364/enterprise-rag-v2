@@ -1,0 +1,132 @@
+[
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "connection_revision": 1,
+      "model_id": "deepseek-flash",
+      "purpose_id": "answer"
+    },
+    "result": {
+      "test_id": "97835f69a5b248c480ef15889234080e",
+      "status": "passed",
+      "checked_at": "2026-11-03T03:55:33.379179Z",
+      "expires_at": "2026-11-03T04:10:33.379179Z",
+      "connection_fingerprint": "07534b69ce8043bfa9cf7447418f88c7",
+      "model_id": "deepseek-flash",
+      "purpose_id": "answer",
+      "latency_ms": 875,
+      "error_code": null
+    },
+    "previous_issue_count": 13,
+    "remaining_issue_count": 10
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "connection_revision": 1,
+      "model_id": "deepseek-flash",
+      "purpose_id": "conversation_title"
+    },
+    "result": {
+      "test_id": "98a191b3472f4521bc9734a6f523ae97",
+      "status": "passed",
+      "checked_at": "2026-11-03T03:55:34.959974Z",
+      "expires_at": "2026-11-03T04:10:34.959974Z",
+      "connection_fingerprint": "0b7807963b204733a504d71de34e6b46",
+      "model_id": "deepseek-flash",
+      "purpose_id": "conversation_title",
+      "latency_ms": 577,
+      "error_code": null
+    },
+    "previous_issue_count": 10,
+    "remaining_issue_count": 6
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "connection_revision": 1,
+      "model_id": "deepseek-v4-pro",
+      "purpose_id": "attachment_analysis"
+    },
+    "result": {
+      "test_id": "2c35b6faf1a941658c65037072e6f8ef",
+      "status": "passed",
+      "checked_at": "2026-11-03T03:55:35.972898Z",
+      "expires_at": "2026-11-03T04:10:35.972898Z",
+      "connection_fingerprint": "b7d8300dee2140fcaae006f8eeb17ee5",
+      "model_id": "deepseek-v4-pro",
+      "purpose_id": "attachment_analysis",
+      "latency_ms": 906,
+      "error_code": null
+    },
+    "previous_issue_count": 6,
+    "remaining_issue_count": 5
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+      "connection_revision": 1,
+      "model_id": "glm-5.1",
+      "purpose_id": "knowledge_analysis"
+    },
+    "result": {
+      "test_id": "d4da5bbd18da4fd3a412796c1c1ca722",
+      "status": "passed",
+      "checked_at": "2026-11-03T03:55:37.376630Z",
+      "expires_at": "2026-11-03T04:10:37.376630Z",
+      "connection_fingerprint": "8b8f7e9fb64340edb4d218271ff8daee",
+      "model_id": "glm-5.1",
+      "purpose_id": "knowledge_analysis",
+      "latency_ms": 1405,
+      "error_code": null
+    },
+    "previous_issue_count": 5,
+    "remaining_issue_count": 2
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+      "connection_revision": 1,
+      "model_id": "embedding-3",
+      "purpose_id": "embedding"
+    },
+    "result": {
+      "test_id": "441b5d09e55b404fbb7b4bbdb307eb33",
+      "status": "passed",
+      "checked_at": "2026-11-03T03:55:39.230560Z",
+      "expires_at": "2026-11-03T04:10:39.230560Z",
+      "connection_fingerprint": "4e7b873164cd452ea8d2f322a4b6ed65",
+      "model_id": "embedding-3",
+      "purpose_id": "embedding",
+      "latency_ms": 577,
+      "error_code": null
+    },
+    "previous_issue_count": 2,
+    "remaining_issue_count": 1
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+      "connection_revision": 3
+    },
+    "result": {
+      "test_id": "4ac85cf1b48f4e4a97ca3877ba5b18c0",
+      "status": "passed",
+      "checked_at": "2026-11-03T03:55:40.248297Z",
+      "expires_at": "2026-11-03T04:10:40.248297Z",
+      "connection_fingerprint": "df92e1d3b6be47f4a76db9c65ffdd053",
+      "model_id": null,
+      "purpose_id": null,
+      "latency_ms": 1046,
+      "error_code": null
+    },
+    "previous_issue_count": 1,
+    "remaining_issue_count": 0
+  }
+]

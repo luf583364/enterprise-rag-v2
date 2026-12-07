@@ -1,0 +1,50 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "19f5d5f139eabe401e3f8f04cfe73de94320011a99f345e58313fdd3bb745a61",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "request_id": "62835114-c18d-4528-aedb-a79a02d84927",
+      "status": "completed",
+      "created_at": 1793606713.3342903,
+      "updated_at": 1793606720.0729058,
+      "deadline": 1793607013.3342903,
+      "attempt": 1,
+      "model_calls": 1,
+      "sequence": 14,
+      "file_count": 0,
+      "error": null
+    },
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "61848f5f2e56e0a37d821107234ecb816bf16b62d9735467f783fb0ae5a3f695",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "request_id": "9b5d4a6b-b3d1-473d-bfb8-d946c2929d07",
+      "status": "completed",
+      "created_at": 1793606720.8762887,
+      "updated_at": 1793606728.3181424,
+      "deadline": 1793607020.8762887,
+      "attempt": 1,
+      "model_calls": 1,
+      "sequence": 20,
+      "file_count": 0,
+      "error": null
+    },
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "346be43921845c4f24454ae09a7dffd27f13ca0ec2e53128f56eed3aa8414805",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "request_id": "baf39dca-117e-4673-b46a-d7f68687df59",
+      "status": "completed",
+      "created_at": 1793606729.205447,
+      "updated_at": 1793606740.0147855,
+      "deadline": 1793607029.205447,
+      "attempt": 1,
+      "model_calls": 1,
+      "sequence": 28,
+      "file_count": 0,
+      "error": null
+    }
+  ]
+}

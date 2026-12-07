@@ -1,0 +1,19 @@
+{
+  "negotiated": "verified-section-stream.v1",
+  "section_count": 3,
+  "section_sequences": [
+    1,
+    2,
+    3
+  ],
+  "section_arrival_seconds": [
+    35.44857849999971,
+    35.62861079999857,
+    37.02393350000057
+  ],
+  "all_before_final_view": true,
+  "final_view_arrival_seconds": 42.45390490000136,
+  "history_contains_transient_section_ids": false,
+  "browser_visual_replacement_verified": false,
+  "scope": "Formal API event stream and persistent history only; UI replacement needs separate browser evidence."
+}

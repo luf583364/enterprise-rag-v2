@@ -1,0 +1,27 @@
+{
+  "model_calls": 0,
+  "scope": "Actual failure enters compact repair request; no repaired candidate or final answer fabricated",
+  "cases": [
+    {
+      "original_arguments_sha256": "b7054006a3fae2a3b6974d569af09e6ee71e1f95ebea3d3d794ca877772d8214",
+      "ordered_literals": 190,
+      "same_tool_only": true,
+      "original_arguments_unchanged": true,
+      "repair_context_messages": 2
+    },
+    {
+      "original_arguments_sha256": "8efeaff590d689b15e5950f9510db6f492fb5755079d1f32628a7555bf85b37c",
+      "ordered_literals": 211,
+      "same_tool_only": true,
+      "original_arguments_unchanged": true,
+      "repair_context_messages": 2
+    },
+    {
+      "original_arguments_sha256": "8efeaff590d689b15e5950f9510db6f492fb5755079d1f32628a7555bf85b37c",
+      "ordered_literals": 211,
+      "same_tool_only": true,
+      "original_arguments_unchanged": true,
+      "repair_context_messages": 2
+    }
+  ]
+}

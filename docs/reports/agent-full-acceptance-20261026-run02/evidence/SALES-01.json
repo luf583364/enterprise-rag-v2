@@ -1,0 +1,124 @@
+{
+  "captured_at": "2026-10-26T15:13:22.029Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n当前对话\n本次附件\n对话目录\n1\n个问题\n\n查询2025年全年的销售额，给出月度趋势、季度对照和对应文字说明。\n\n23:13\n复制\nDHE 助手\n23:13\n处理失败\n回答未完成\n用时 14 秒\n\n当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。\n\n当前账号权限不足\n\n请联系管理员核对所需的业务权限与资料许可；重新发送不会自动获得授权。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T15:12:57.442Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T15:13:02.070Z",
+        "request_body": "{\"message\":\"查询2025年全年的销售额，给出月度趋势、季度对照和对应文字说明。\",\"session_id\":\"6941481a8fe2471e8dc10ea757e1c60d\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-356c16b8-ba24-4c51-a53e-9058cac076b7\",\"expected_session_revision\":0,\"attachment_refs\":[],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"ad804ec5-eb74-4cc1-a8f9-aa179fd77bf4\", \"session_id\": \"6941481a8fe2471e8dc10ea757e1c60d\", \"timestamp\": \"2026-10-26T15:13:05.961152+00:00\"}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"ROUTE_PLAN_REJECT\", \"flags\": {\"route_plan_disposition\": \"reject\", \"retrieval_skipped\": true, \"execution_skipped\": true, \"reason_codes\": [\"ROUTE_PLAN_REJECT\", \"DATA_QUERY_RULE_FORBIDDEN\"]}, \"clarification\": null, \"terminal_stage\": \"authorization\"}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"route_plan_guard\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"ad804ec5-eb74-4cc1-a8f9-aa179fd77bf4\", \"latency_ms\": 14125}\n\n",
+        "completed": "2026-10-26T15:13:20.133Z"
+      }
+    ]
+  },
+  "session_id": "6941481a8fe2471e8dc10ea757e1c60d",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "f367cb4abe024e73b4ac059e5b4a298c",
+        "session_id": "6941481a8fe2471e8dc10ea757e1c60d",
+        "role": "user",
+        "content": "查询2025年全年的销售额，给出月度趋势、季度对照和对应文字说明。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:13:04.180240+00:00"
+      },
+      {
+        "message_id": "d9b46aa0a6f44818bb33cb2ae377dd36",
+        "session_id": "6941481a8fe2471e8dc10ea757e1c60d",
+        "role": "assistant",
+        "content": "当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "ad804ec5-eb74-4cc1-a8f9-aa179fd77bf4",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T15:13:20.097668+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:01:53.833498Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:01:53.833498Z"
+    }
+  },
+  "case_id": "SALES-01",
+  "question": "查询2025年全年的销售额，给出月度趋势、季度对照和对应文字说明。",
+  "elapsed_s": 27.19929265975952,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "f367cb4abe024e73b4ac059e5b4a298c",
+        "session_id": "6941481a8fe2471e8dc10ea757e1c60d",
+        "role": "user",
+        "content": "查询2025年全年的销售额，给出月度趋势、季度对照和对应文字说明。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:13:04.180240+00:00"
+      },
+      {
+        "message_id": "d9b46aa0a6f44818bb33cb2ae377dd36",
+        "session_id": "6941481a8fe2471e8dc10ea757e1c60d",
+        "role": "assistant",
+        "content": "当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "ad804ec5-eb74-4cc1-a8f9-aa179fd77bf4",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T15:13:20.097668+00:00"
+      }
+    ],
+    "text": "验\n配色\n验收 PPT-02\n本次附件\n对话目录\n1\n个问题\n验收材料A.docx\n验收材料B.docx\n验收材料C.docx\n\n根据验收材料A、B、C制作三页PPT，每个来源单独一页，完整保留标题、事实和来源。\n\n23:13\n复制\nDHE 助手\n23:13\n执行中\n1.0.0 · 第 1 次执行\n取消任务\n\n正在按所选技能版本处理本次资料。\n\n23:13\n复制\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。"
+  },
+  "history_equal_after_reload": true
+}

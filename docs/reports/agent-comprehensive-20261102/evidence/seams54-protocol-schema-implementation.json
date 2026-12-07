@@ -1,0 +1,62 @@
+{
+  "change": "Send the actual response DTO JSON schema before both first completions and all protocol repairs. Alignment and coverage keep their distinct reason semantics.",
+  "root_cause_evidence": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-1-independent-review.json",
+  "shared_seams": [
+    "single semantic verification",
+    "shared-evidence batch verification",
+    "coverage verification",
+    "protocol repair",
+    "batch input packing and dispatch capacity check",
+    "global batch unit/action metadata projection"
+  ],
+  "input_contract": [
+    "Schema derives dynamically from response_model.model_json_schema; no static fork.",
+    "Server-derived aggregate outcome is omitted from model-request schema.",
+    "Nested enum reason, relations array and positive-title evidence/proof obligations are explicit.",
+    "The full schema occurs once per first/repair request and counts against input capacity.",
+    "No coercion or inferred positive judgement is added."
+  ],
+  "original_failures_preserved": [
+    "wire1261 substantive title lacks evidence/parts/relations",
+    "wire1267 relations object violates array DTO",
+    "wire1272 explanatory reason violates enum DTO"
+  ],
+  "tests": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "139",
+    "time": "7.200",
+    "timestamp": "2026-11-05T15:06:13.711413+08:00",
+    "hostname": "Shuker"
+  },
+  "test_evidence": "docs/reports/agent-comprehensive-20261102/evidence/seams54-protocol-schema-tests.xml",
+  "test_command": "workspace-local tempfile.tempdir; pytest test_attachment_verifier_response_schema.py test_attachment_batch_protocol_feedback.py test_attachment_coverage_field_references.py test_attachment_semantic_entailment_verifier.py -q --tb=short",
+  "test_fixture_updates": [
+    "Synthetic ChecklistCompletion positive typed audience adds required proposed_recipient part_role; real raw responses remain untouched.",
+    "Old 61-row v3 budget-headroom test now proves complete current-schema input exceeds unchanged 8000 capacity, fails before provider dispatch, and keeps every original row and locator.",
+    "Input overflow tests expect precise ATTACHMENT_SEMANTIC_VERIFIER_INPUT_BUDGET_EXCEEDED."
+  ],
+  "files": [
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "sha256": "7e425c6792569fa071ca96570b21f88d8a97dacf0592b1fa6042e987102870c0"
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_verifier_response_schema.py",
+      "sha256": "6e7fd20f40d442da9a8879934578f3093b1090aac1860d4a401b17ac786fa4b0"
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_semantic_entailment_verifier.py",
+      "sha256": "9d69f941afd80b313db4677fba1616a9b67cb87aba349763458028dea4ebc818"
+    }
+  ],
+  "parallel_work": "Verifier hash includes root-owned timeout change completed before final test run; alignment v5.2 and audience contracts are owned by the parallel alignment agent. No numeric-source rules were edited by this agent.",
+  "external_calls": 0,
+  "runtime_loaded_by_this_agent": false,
+  "limits": [
+    "Passing scripted request/old-response tests does not establish model protocol compliance or semantic accuracy.",
+    "Original natural four-round business remains unpassed."
+  ]
+}

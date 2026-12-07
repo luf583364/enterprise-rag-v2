@@ -1,0 +1,14 @@
+{
+  "approved_by_root": true,
+  "controls_safe_to_continue": true,
+  "owned_runs_terminal": true,
+  "cleanup_confirmed": true,
+  "evidence_sha256": {
+    "docs/reports/agent-comprehensive-20261102/evidence/seams53-initial-coverage-preflight-failure.json": "e206aa13b30bf4693831088e50e002b87ff884a524d5318deabc27ec34aa5995"
+  },
+  "approval_reference": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+  "key": "seams53-initial-coverage",
+  "actual_supplier_calls": 0,
+  "not_dispatched": true,
+  "dispatch_failure_stage": "before_phase_receipt_and_client_creation"
+}

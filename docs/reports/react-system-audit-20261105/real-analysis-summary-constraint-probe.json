@@ -1,0 +1,74 @@
+[
+  {
+    "task": "purchase-summary",
+    "original_user_query": "总结这份材料，只要三句话，不用提出建议。",
+    "directive_query": "总结这份材料，只要三句话，不用提出建议。",
+    "reconstructed_proposal_operation": "proposal_map",
+    "reconstructed_data_query": "总结这份材料，只要三句话，不用提出建议。",
+    "reconstructed_prompt_sha256": "5121be6f2751dfd154ccd67190464db719a9733550213e86523bb217a157b612",
+    "sentence_count_instruction_present": true,
+    "reconstructed_input_upper_bound": 14278,
+    "actual_call_input_upper_bound": 14278,
+    "same_request_size": true,
+    "actual_returned_text": "这份材料说明验收期限为到货后五天，并规定资料缺失时暂停验收。\n\n## 限制说明\n\n- 未完成请求“只要三句话，”：要求恰好三句话，候选仅一句，句数不足。\n- 本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+    "coverage_limitations": [
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-c7c1ea6638f6f48ba0201bc7",
+        "code": "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE",
+        "message": "本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      },
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-6faf5c4bff38e33844ec471d",
+        "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+        "message": "未完成请求“只要三句话，”：要求恰好三句话，候选仅一句，句数不足。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      }
+    ],
+    "evidence_note": "Local deterministic prompt reconstruction with unchanged production source; live request body was not retained. Size equality is supporting evidence, not a recorded wire hash."
+  },
+  {
+    "task": "shift-summary",
+    "original_user_query": "总结这份材料，只要三句话，不用提出建议。",
+    "directive_query": "总结这份材料，只要三句话，不用提出建议。",
+    "reconstructed_proposal_operation": "proposal_map",
+    "reconstructed_data_query": "总结这份材料，只要三句话，不用提出建议。",
+    "reconstructed_prompt_sha256": "380e982a5e51aba2397bc2e5b1f754ba1d0512682e036ef6af8d49664dc25a4b",
+    "sentence_count_instruction_present": true,
+    "reconstructed_input_upper_bound": 14281,
+    "actual_call_input_upper_bound": 14281,
+    "same_request_size": true,
+    "actual_returned_text": "这份材料说明了交接的时限要求以及记录缺失时的处理方式。\n\n交接期限为换班前十分钟；记录缺失时应暂停交接。\n\n## 限制说明\n\n- 未完成请求“只要三句话，”：要求恰好三句话，实际仅两句，句数约束未满足。\n- 本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+    "coverage_limitations": [
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-9867d939c10692bb461224be",
+        "code": "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE",
+        "message": "本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      },
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-64bf9929c8bf40b38d6fac24",
+        "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+        "message": "未完成请求“只要三句话，”：要求恰好三句话，实际仅两句，句数约束未满足。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      }
+    ],
+    "evidence_note": "Local deterministic prompt reconstruction with unchanged production source; live request body was not retained. Size equality is supporting evidence, not a recorded wire hash."
+  }
+]

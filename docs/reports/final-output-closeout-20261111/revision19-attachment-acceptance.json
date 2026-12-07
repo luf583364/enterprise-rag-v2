@@ -1,0 +1,400 @@
+{
+  "case": "07",
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "approved_limits": {
+    "calls": 88,
+    "tokens": 1200000,
+    "seconds": 3600,
+    "deadline_epoch": 1794466037.3268747
+  },
+  "actual_usage": {
+    "charged_calls": 78,
+    "actual_tokens": 874794
+  },
+  "runs": [
+    {
+      "instance": "a",
+      "source_manifest_sha256": "252d40f2865e89231666dd2dd36b3b5fa97d47fdb6b657a68dd7e7fbbfc716a8",
+      "loaded_alignment_sha256": "214536479c5b77b78bd6971e869a162d577245876297bd09183b47e817dcea29",
+      "charged_calls": 38,
+      "actual_tokens": 433464,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 44,
+        "tokens": 600000,
+        "seconds": 1200,
+        "authorized_deadline": 1794466037.3268747
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 38,
+      "budget_stops": [
+        {
+          "reason": "TOKEN_LIMIT",
+          "reserve": 190592,
+          "at": 1794462690.5619583,
+          "waited_seconds": 0.00300619999961782
+        }
+      ],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 209.706,
+      "done": true,
+      "sse_body_sha256": "b19c48c0aec16cf679a0a81fe2676a3c18880668a557548ac3a3507dc14ab6f3",
+      "history_body_sha256": "b19c48c0aec16cf679a0a81fe2676a3c18880668a557548ac3a3507dc14ab6f3",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "partial",
+      "last_progress": "limited",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 5321,
+      "runtime_pid": 23428,
+      "loaded_policy_sha256": "311dee7e076c9bf7af1ee49ff3e04411351045739e735ef2df97a97c68da12a8",
+      "loaded_verifier_sha256": "ea4dc78bb73a90a19cb6d4cc36991e160b62c020bf942969a66188a97cc60b6a",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "acceptance": "Common conditions correctly apply to all three types. Partial delivery, A01 row missing; comparison data repeated. Next call blocked by per-instance token reservation, not total product runtime exhaustion."
+    },
+    {
+      "instance": "b",
+      "source_manifest_sha256": "252d40f2865e89231666dd2dd36b3b5fa97d47fdb6b657a68dd7e7fbbfc716a8",
+      "loaded_alignment_sha256": "214536479c5b77b78bd6971e869a162d577245876297bd09183b47e817dcea29",
+      "charged_calls": 40,
+      "actual_tokens": 441330,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 50,
+        "tokens": 766536,
+        "seconds": 1200,
+        "authorized_deadline": 1794466037.3268747
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 40,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 213.384,
+      "done": true,
+      "sse_body_sha256": "a2cc04c13224cd0cc0544fb96facd295e5cc251593ffdf211851ec5bdd883f7a",
+      "history_body_sha256": "a2cc04c13224cd0cc0544fb96facd295e5cc251593ffdf211851ec5bdd883f7a",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "ready",
+      "last_progress": "completed",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 4691,
+      "runtime_pid": 8388,
+      "loaded_policy_sha256": "311dee7e076c9bf7af1ee49ff3e04411351045739e735ef2df97a97c68da12a8",
+      "loaded_verifier_sha256": "ea4dc78bb73a90a19cb6d4cc36991e160b62c020bf942969a66188a97cc60b6a",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "acceptance": "Common conditions correctly apply to all three types; current unknown retained. Complete transport/history, but comparison duplicated and mandatory stop/review instructions labelled as recommendations."
+    }
+  ],
+  "attachment_output_policy_revision": 19,
+  "ui_replay": {
+    "checks": [
+      {
+        "case": "07",
+        "instance": "a",
+        "kind": "actual_API_final_history_in_current_theme",
+        "historyBodyEqual": true,
+        "status": "partial",
+        "copyWitnesses": [
+          "DEMO-A01",
+          "DEMO-B02",
+          "DEMO-C03",
+          "保修",
+          "负责人"
+        ],
+        "metrics": {
+          "viewportFits": true,
+          "tables": [
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 3,
+              "reachable": true
+            }
+          ]
+        },
+        "historyBodySha256": "b19c48c0aec16cf679a0a81fe2676a3c18880668a557548ac3a3507dc14ab6f3"
+      },
+      {
+        "case": "07",
+        "instance": "b",
+        "kind": "actual_API_final_history_in_current_theme",
+        "historyBodyEqual": true,
+        "status": "ready",
+        "copyWitnesses": [
+          "DEMO-A01",
+          "DEMO-B02",
+          "DEMO-C03",
+          "保修",
+          "负责人"
+        ],
+        "metrics": {
+          "viewportFits": true,
+          "tables": [
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 4,
+              "reachable": true
+            }
+          ]
+        },
+        "historyBodySha256": "a2cc04c13224cd0cc0544fb96facd295e5cc251593ffdf211851ec5bdd883f7a"
+      }
+    ],
+    "downloadHits": 0,
+    "loaded": [
+      "/src/components/MessageBubble.vue",
+      "/src/components/delivery/AnswerViewRenderer.vue",
+      "/src/utils/safeMarkdown.ts"
+    ],
+    "errors": [],
+    "external": [],
+    "requests": [
+      [
+        "GET",
+        "/api/sessions"
+      ],
+      [
+        "GET",
+        "/api/report-notifications"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/notifications/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/messages"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ],
+      [
+        "GET",
+        "/api/sessions"
+      ],
+      [
+        "GET",
+        "/api/report-notifications"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/notifications/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/messages"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/messages/0d33c9f249f84b60970a623b9587141c/feedback"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ],
+      [
+        "GET",
+        "/api/sessions"
+      ],
+      [
+        "GET",
+        "/api/report-notifications"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/notifications/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/messages"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/messages/6628407fd63042ee8f59b1dd5d03509d/feedback"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ]
+    ],
+    "theme": {
+      "color": "original",
+      "background": "white"
+    }
+  },
+  "real_json_recovery": {
+    "failed_call": 17,
+    "repair_call": 18,
+    "same_tool": true,
+    "tool_name": "revise_attachment_analysis",
+    "original_sha256": "32a60aa5d0ead1a25f70100f01ce2bed9129b6aac73b4564c7cf77e6d19a1011",
+    "repaired_sha256": "99859154d62d5b53935cb89806e547a7523ce5fe5a3305b4327186e17af710d7",
+    "keys_and_scalar_types_values_order_equal": true,
+    "repair_request_message_count": 2,
+    "next_tool_receipts": [
+      {
+        "call": 18,
+        "status": "invalid_parameters",
+        "reason": "draft exceeds attachment claim limits; conclusion actual=2 maximum=1",
+        "side_effects": false
+      },
+      {
+        "call": 19,
+        "status": "submitted",
+        "next_model_call": 20,
+        "next_stage": "original analysis pipeline"
+      }
+    ],
+    "semantic_verification_continued": true,
+    "syntax_recovery_is_not_schema_or_fact_approval": true
+  },
+  "verdict": "not_passed",
+  "two_runs_complete_no_further_generation": true
+}

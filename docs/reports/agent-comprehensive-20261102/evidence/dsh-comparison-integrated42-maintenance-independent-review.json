@@ -1,0 +1,66 @@
+{
+  "case": "dsh-comparison-integrated42-maintenance",
+  "reviewer": "dsh_entry",
+  "run_id": "da88d01d0e77d71918ea4e2472202d3a76b5d118ce56b93da7975698c27df769",
+  "assessment": "partial_not_full_content_acceptance",
+  "runtime_status": "completed",
+  "expected_sha256": "084f51f8f4c38183f20569c77a150040412cb92c9c9286b64afb6f73243c2afa",
+  "source_sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+  "basis": ["Frozen maintenance_plan_20261104/expected.json and prior local original-text/table review", "integrated42-maintenance actual final answer_view blocks", "integrated42-maintenance state.analysis_draft", "integrated42-maintenance model-wire (zero-based indexes)", "integrated41-maintenance-independent-review.json"],
+  "delivery": {
+    "conclusion": "empty placeholder",
+    "overview": "empty placeholder",
+    "findings": ["服务与升级内容", "缺失或待确认事项"],
+    "recommendations": "empty placeholder",
+    "finding": "仅两段核心发现交付，不能因四个标题存在而判完整任务通过。"
+  },
+  "checks": [
+    {
+      "id": "scope_and_counts", "result": "mostly_pass",
+      "finding": "最终服务段列明11项，包括两出口AF、其余相关设备、超融合4节点及总部/电商MMS服务。没有将服务当硬件或将两表相加；没有显式写13台本身不构成失败。多数单台数量未逐项重述，范围基本保留。"
+    },
+    {
+      "id": "status_not_completed_work", "result": "partial",
+      "finding": "最终服务段称建议升级清单，未冒称已完成采购/升级。但2026-04方案时点未交付（所在概览被协议拒绝）。主候选结论仍把历史方案写成现有临近过期，不能将其未交付解释为模型已纠正时间语义。"
+    },
+    {
+      "id": "date_scope", "result": "not_delivered",
+      "finding": "具体到期条件所在候选列明AD 9/25、平台/探针8/10、多数5/26，未交付。候选结论仍说临近过期，没有区分2026-04方案时点与2026-11-04当前状态；核验wire[8]相应单元判supported。协议键错误挡住交付，不是时间问题被识别。"
+    },
+    {
+      "id": "maintenance_upgrade_partition", "result": "improved_mostly_pass",
+      "finding": "相比41，最终服务段明确区分AD/AF/WOC的特征库升级一年加软件升级一年，与VPN、数据库审计、感知平台、探针仅软件升级一年，语义覆盖5项/4项分组，无需逐字写出5/4才算改进；超融合每节点一年质保及软件亦保留。统称防火墙类AD/AF/WOC超过原表显式设备命名的分类精度，宜直接按表名指称。"
+    },
+    {
+      "id": "hyperconverged_qualifier", "result": "partial",
+      "finding": "4节点及每节点一年质保/软件保留，没有算出8台额外设备；原括注2存储2计算2网络2云管未保留，也未提示其计量/模块口径待确认，与41同样存在覆盖不足。"
+    },
+    {
+      "id": "managed_service_limits", "result": "partial_coverage_regression",
+      "finding": "最终服务段只提MMS托管，缺失段提10资产明细待确认；7×24持续运维、策略调优和脆弱性管理位于被协议拒绝的关键条件候选，未交付。最终没有造响应SLA，但不能据内容缺失判服务范围通过。候选结论概括11类设备/服务均为期一年，把原表未明确MMS一年期限一并覆盖，wire[8]该单元仍获supported；最终未交付是键错而非语义纠正。MSS/MMS命名关系仍未明确。"
+    },
+    {
+      "id": "missing_terms_and_responsibility", "result": "improved_but_partial",
+      "finding": "相比41，改称各设备维保生效起止日期未给出，与已明确一年时长可区分；MMS资产明细明确限定已读正文。仍以方案原文未提供统括报价、时间计划、责任权限等，而未说明11张截图未逐图核验；MMS一句的限定不能自动覆盖前一句。未凭封面姓名指定签约责任，未造费用/SLA。新增业务合规监管量化说明缺失不是本任务必要结论，需同样保留已读范围。"
+    },
+    {
+      "id": "actionable_supplementary_advice", "result": "not_delivered",
+      "finding": "候选有明确补充建议标签和厂商报价、合同/资产明细确认等相关动作，但最终行动建议为空，不能验收可执行建议交付。候选仍按最早历史到期批次避免续约空窗，没有先核当前实际授权/续约状态；未交付不证明已修正。"
+    }
+  ],
+  "trace": {
+    "first_deviation": "候选中产生时间与范围扩写；本次服务分组和起止日期措辞改善也已在候选。Delivery展示通过准入的两个候选，没有证据表明其误删已接受正文。",
+    "accepted_wire_indexes": [3, 5],
+    "invalid_top_level_key": [
+      {"wire_index": 4, "candidate": "关键条件", "key": "aggregate_outcome"},
+      {"wire_index": 6, "candidate": "补充建议", "key": "aggregate_outcome"},
+      {"wire_index": 7, "candidate": "概览", "key": "aggregate_outcome"},
+      {"wire_index": 8, "candidate": "结论", "key": "aggregate_outcome"}
+    ],
+    "all_six_provider_responses_finish_reason": "stop",
+    "semantic_rejection_observed": false,
+    "note": "六个核验回包各单元均supported；四个回包不符合outcome顶层合同。不能把这些候选的合同拒绝称为语义核验成功发现问题。"
+  },
+  "cost_observation": {"seconds": 54.06709460000275, "main_calls": 3, "verifier_calls": 6, "total_tokens": 95414},
+  "boundary": {"no_new_model_or_network": true, "no_source_expected_or_product_changes": true, "same_frozen_expected_hash_verified": true, "does_not_claim_completed_implies_content_pass": true}
+}

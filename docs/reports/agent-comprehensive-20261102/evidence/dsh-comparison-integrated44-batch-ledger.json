@@ -1,0 +1,32 @@
+{
+  "business_started": 4,
+  "business_limit": 5,
+  "requests": [
+    {
+      "case": "1",
+      "run_id": "062246fa29010c22d10b69e9e0bc1c1f7461040a112c0c86340f1620b8cc2735",
+      "correlation_id": "ef9f81f9-e1e1-4f81-8f24-1e755ec818b4",
+      "content_accepted": false
+    },
+    {
+      "case": "1-recheck",
+      "run_id": "251823c295097bc07c96034cf4f4914458f25ea9d706d67369ddf85ed35376b5",
+      "correlation_id": "66e95162-4959-4f10-aa37-643da2112058",
+      "content_accepted": true,
+      "review_file": "dsh-comparison-integrated44-1-recheck-independent-review.json",
+      "review_sha256": "f99c61ea2d71b495ea4d177cc45fd2e4656a5056f07f7720c7757a99a24b5396"
+    },
+    {
+      "case": "2",
+      "run_id": "b3b268eff02b54fc3f14729539214e1d2630c98353eb44095d18c41813492caa",
+      "correlation_id": "f491dec9-282e-4045-bc1f-0c790a0ba306",
+      "content_accepted": false
+    },
+    {
+      "case": "maintenance",
+      "run_id": "34a1f7f47ed8792c560cc5afb03750ba04d4549d2a9bd1690b10308901bb718d",
+      "correlation_id": "782463ee-d58b-4662-9c4e-620ea2456900",
+      "content_accepted": false
+    }
+  ]
+}

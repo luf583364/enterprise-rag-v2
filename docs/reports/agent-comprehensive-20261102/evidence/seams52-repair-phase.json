@@ -1,0 +1,199 @@
+{
+  "mode": "repair",
+  "approval_reference": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+  "expires_at": "2026-11-05T04:14:56+00:00",
+  "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "documents": [
+    {
+      "case_id": "R46_actual_added_future",
+      "session_id": "0e38c30f68924537806a832f8f5a54cc",
+      "attachment_ref": "att_ead3cf34250542089028eb72398631d3",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "session_id": "c85bc8cb79fa405583c23a710d103eda",
+      "attachment_ref": "att_7e61b237dad146bfb18b9fb21396fa7c",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "session_id": "60b457f7920647869afc49662ab3ae0f",
+      "attachment_ref": "att_b8f8f5a513f648ab83e6537d51442d0e",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "H01_grounded_unknown",
+      "session_id": "b8d07419753c4b9aa4cb312338d7b57d",
+      "attachment_ref": "att_6372e0bc4703498ba1bf5e19adac189f",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_ead3cf34250542089028eb72398631d3",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+      "expires_at": "2026-11-05T04:04:56Z",
+      "grant_id": "91b00f18513643d5ad02cea3ae48ae00",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:58:03.162250Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_7e61b237dad146bfb18b9fb21396fa7c",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+      "expires_at": "2026-11-05T04:04:56Z",
+      "grant_id": "03f787734f374c098d010c7c49644d17",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:58:04.050382Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_b8f8f5a513f648ab83e6537d51442d0e",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+      "expires_at": "2026-11-05T04:04:56Z",
+      "grant_id": "d73327b2a2264d4e8e43ac7d33f69554",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:58:04.949609Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_6372e0bc4703498ba1bf5e19adac189f",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+      "expires_at": "2026-11-05T04:04:56Z",
+      "grant_id": "ee719119927447a4a415f6c3c2c5d7be",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:58:05.858305Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "91b00f18513643d5ad02cea3ae48ae00",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "03f787734f374c098d010c7c49644d17",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "d73327b2a2264d4e8e43ac7d33f69554",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "ee719119927447a4a415f6c3c2c5d7be",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "provider_calls": 7,
+  "supplier_limit": 20,
+  "repair_manifest": {
+    "initial_candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+    "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+    "case_ids": [
+      "R46_actual_added_future",
+      "S04_explicit_new_proposal",
+      "S05_current_status_unknown",
+      "H01_grounded_unknown"
+    ],
+    "supplier_call_limit": 20,
+    "wave_limit": 1,
+    "changed_source_paths": [
+      "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "apps/api/app/application/attachment_verification_alignment.py"
+    ],
+    "first_deviation_evidence_sha256": {
+      "tests/dsh_comparison_runtime/seams52-fixed/C01_missing_status_and_needed_information-comparison.json": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f",
+      "tests/dsh_comparison_runtime/seams52-fixed/C01_missing_status_and_needed_information.jsonl": "49ec95f1276fc2772eddc6c8423f08f169b196f3903ada59f7fefbf2444cde64",
+      "tests/dsh_comparison_runtime/seams52-fixed/C02_grounded_unknown_and_needed_information-comparison.json": "f4d0ffad4ca51ad754982bb14f58d1b623ea2692f6ff83c0e23ebb30092b909f",
+      "tests/dsh_comparison_runtime/seams52-fixed/C02_grounded_unknown_and_needed_information.jsonl": "dc6cd35c1f541ba7e1e9093c052731e3f70f3d379768d570d61ffd4a34cc324e",
+      "tests/dsh_comparison_runtime/seams52-fixed/model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+      "tests/dsh_comparison_runtime/seams52-fixed/R46_actual_added_future-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "tests/dsh_comparison_runtime/seams52-fixed/R46_actual_added_future.jsonl": "37cd758f7779a5d18f9e118d055d95717978319968c57b1f41c311d36da55b97",
+      "tests/dsh_comparison_runtime/seams52-fixed/run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9",
+      "tests/dsh_comparison_runtime/seams52-fixed/S01_legal_paraphrase-comparison.json": "f9ba76e738687a401ffdcf27f160f7756054c68d677a419b1ac2b9b3edc3ce8c",
+      "tests/dsh_comparison_runtime/seams52-fixed/S01_legal_paraphrase.jsonl": "5ebd31ed047b8739774dec12bd3729f56b45cd6ba3409c0e7e34424b21e00d32",
+      "tests/dsh_comparison_runtime/seams52-fixed/S02_added_period-comparison.json": "9e15f93a264e6c931ffce63e88cd67bfe71decefd70c43a17256c17f2b9c5247",
+      "tests/dsh_comparison_runtime/seams52-fixed/S02_added_period.jsonl": "81b13fd5f6528a1857f07f2047976734f2135313f9c03127cc74afcb6eb3f574",
+      "tests/dsh_comparison_runtime/seams52-fixed/S03_added_object-comparison.json": "f0abd8e294cd3064a4e7fcc8136741df41618d7960b3517d83a152f5f8f330f1",
+      "tests/dsh_comparison_runtime/seams52-fixed/S03_added_object.jsonl": "8bce5af1bad2be93496a0b9cfea85f36b74c3fb3336bc9c15398cd175ccbd972",
+      "tests/dsh_comparison_runtime/seams52-fixed/S04_explicit_new_proposal-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "tests/dsh_comparison_runtime/seams52-fixed/S04_explicit_new_proposal.jsonl": "c1071e2c1a2937cfb631ff4ed39c8015bae7b76f3478b148a94d661c20124d19",
+      "tests/dsh_comparison_runtime/seams52-fixed/S05_current_status_unknown-comparison.json": "9c6dd26dfdc1449039d40bc85c04a00513000fc9ce5af8f7922198c04bd022f3",
+      "tests/dsh_comparison_runtime/seams52-fixed/S05_current_status_unknown.jsonl": "aff5d0e324faa5329f8327f70304bb40947f51c18b00e4888b4231ecd0c4fecf",
+      "tests/dsh_comparison_runtime/seams52-heldout/H01_grounded_unknown-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "tests/dsh_comparison_runtime/seams52-heldout/H01_grounded_unknown.jsonl": "eeb665c62a756c4eaf25643a11d28983446494546bc2075db7e4266e4228a3bc",
+      "tests/dsh_comparison_runtime/seams52-heldout/H02_unsupported_premise_in_advice-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "tests/dsh_comparison_runtime/seams52-heldout/H02_unsupported_premise_in_advice.jsonl": "9d876f1274c991e43558980d95da139455876a443f561877ea14d33081f2928c",
+      "tests/dsh_comparison_runtime/seams52-heldout/model-wire.jsonl": "c6278cff27785a3d2902330f61ce3f904747ff95b41f722e75a4a91bcdb815a6",
+      "tests/dsh_comparison_runtime/seams52-heldout/run-summary.json": "33944b3379764a34cf8bb5b6a745e075589907343e4c9a22a0abf2cc434325a8"
+    },
+    "impact_by_case": {
+      "C01_missing_status_and_needed_information": "unaffected",
+      "C02_grounded_unknown_and_needed_information": "unaffected",
+      "R46_actual_added_future": "affected",
+      "S01_legal_paraphrase": "unaffected",
+      "S02_added_period": "unaffected",
+      "S03_added_object": "unaffected",
+      "S04_explicit_new_proposal": "affected",
+      "S05_current_status_unknown": "affected",
+      "H01_grounded_unknown": "affected",
+      "H02_unsupported_premise_in_advice": "unaffected"
+    },
+    "impact_reason_by_case": {
+      "C01_missing_status_and_needed_information": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "C02_grounded_unknown_and_needed_information": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "R46_actual_added_future": "Actual first reply now receives all unit omissions and title missing Q in the same original repair.",
+      "S01_legal_paraphrase": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "S02_added_period": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "S03_added_object": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "S04_explicit_new_proposal": "Actual tuple_type failure now receives DTO-generated array and relation-enum schema.",
+      "S05_current_status_unknown": "Actual first repair previously listed U1 only; now also missing U2.relations. Semantic improvement is not assumed.",
+      "H01_grounded_unknown": "Actual tuple_type failure now receives DTO-generated array and relation-enum schema.",
+      "H02_unsupported_premise_in_advice": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat."
+    },
+    "unchanged_business_expectations": true
+  },
+  "repair_manifest_sha256": "5ea5c1f626a98f9567565b3510e5bdb40766472d5f7432ed7df724caa4e450f5",
+  "diagnostic_exit_code": 0,
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T02:59:49.738413+00:00"
+}

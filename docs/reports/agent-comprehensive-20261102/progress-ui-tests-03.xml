@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="168" failures="1" errors="0" time="2.136">
+    <testsuite name="src/components/ExecutionTaskProgress.test.ts" timestamp="2026-11-02T09:18:11.668Z" hostname="Shuker" tests="7" failures="0" errors="0" skipped="0" time="0.011">
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; shows only the actual current action, measured time and expansion control by default" time="0.007">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; restores manual expansion and preserves failed attempts alongside a running follow-up" time="0.002">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps completed duration fixed and defaults to collapsed history" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps failed duration fixed and defaults to collapsed history" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps cancelled duration fixed and defaults to collapsed history" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; does not invent operations or elapsed time for old snapshots" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; marks a disconnected live snapshot as interrupted" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/components/MessageBubble.test.ts" timestamp="2026-11-02T09:18:11.672Z" hostname="Shuker" tests="49" failures="0" errors="0" skipped="0" time="0.282">
+        <testcase classname="src/components/MessageBubble.test.ts" name="distinguishes a local stop from a service failure while retaining the received answer" time="0.008">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress failed before done arrives" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress refused before done arrives" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress cancelled before done arrives" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="explains a restored error user turn without inventing a running task" time="0.003">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="explains a restored streaming user turn without inventing a running task" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders persisted failed work below the user turn without creating assistant facts" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=complete and submitting=false" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=complete and submitting=true" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=streaming and submitting=true" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows an active generic clarification without inferring missing fields (expired=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows an active generic clarification without inferring missing fields (expired=true)" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows safe next steps for a failed plain-text record query and preserves the server answer" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="uses the typed clarification route for progress without masking a real complete outcome" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="uses the typed clarification route for progress without masking a real error outcome" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows recovery once when a business result uses AnswerView=false" time="0.237">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows recovery once when a business result uses AnswerView=true" time="0.002">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders accessible subject choices, expired=false" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders accessible subject choices, expired=true" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the thinking animation in report mode with progress=undefined" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the thinking animation in report mode with progress={ schema_version: &apos;execution-task-progress.v2&apos;, request_id: &apos;r&apos;, agent_run_id: null, sequence: 1, plan_revision: 1, phase: &apos;planning&apos;, status: &apos;running&apos;, nodes: [] }" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the planning animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the execution animation" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the evidence animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the analysis animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the delivery animation" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; describes execution as processing when no retrieval activity was reported" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; offers one-click reanalysis for a failed attachment request without citations" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; offers one-click reanalysis for a failed attachment request without citations" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps an explicit interruption visible when an approved view arrived before transport failed" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; shows an animated retrieval state only while the assistant is streaming" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase undefined" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity retrieving / phase undefined" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity retrieving / phase evidence" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase analysis" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase delivery" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / complete / " time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / error / " time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / streaming / 已有回答" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for user / streaming / " time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps activity visible after the first answer text without progress events" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=streaming, progress=running" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=false, message=streaming, progress=running" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=complete, progress=running" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=error, progress=running" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=streaming, progress=failed" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; shows recorded seconds for complete" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; shows recorded seconds for error" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; does not invent timing for restored history without a trace" time="0.01">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/dialogue.network.test.ts" timestamp="2026-11-02T09:18:11.677Z" hostname="Shuker" tests="33" failures="1" errors="0" skipped="0" time="0.668">
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; retains actual completed process records across duplicates and history reopen" time="0.01">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; retains actual failed process records across duplicates and history reopen" time="0.006">
+            <failure message="expected undefined to deeply equal { …(10) }" type="AssertionError">
+AssertionError: expected undefined to deeply equal { …(10) }
+
+- Expected: 
+Object {
+  &quot;agent_run_id&quot;: &quot;process-run&quot;,
+  &quot;elapsed_ms&quot;: 1200,
+  &quot;nodes&quot;: Array [],
+  &quot;operations&quot;: Array [
+    Object {
+      &quot;elapsed_ms&quot;: 1200,
+      &quot;kind&quot;: &quot;read&quot;,
+      &quot;label&quot;: &quot;Read selected source&quot;,
+      &quot;operation_id&quot;: &quot;op-0123456789abcdef&quot;,
+      &quot;ordinal&quot;: 1,
+      &quot;status&quot;: &quot;failed&quot;,
+    },
+  ],
+  &quot;phase&quot;: &quot;execution&quot;,
+  &quot;plan_revision&quot;: 0,
+  &quot;request_id&quot;: &quot;request&quot;,
+  &quot;schema_version&quot;: &quot;execution-task-progress.v2&quot;,
+  &quot;sequence&quot;: 2,
+  &quot;status&quot;: &quot;failed&quot;,
+}
+
++ Received: 
+undefined
+
+ ❯ src/stores/dialogue.network.test.ts:97:81
+            </failure>
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; retains server file delivery on the current run and restores it from history" time="0.003">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; renders verified sections during analysis and clears them at termination (failure=false)" time="0.057">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; renders verified sections during analysis and clears them at termination (failure=true)" time="0.056">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; waits for the current answer before synchronizing the default for the next request" time="0.112">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; synchronizes the published default on the current session and preserves failed bindings (false)" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; synchronizes the published default on the current session and preserves failed bindings (true)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps queued text when its bound mode changes, and retries through current server checks" time="0.17">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; an unavailable background queue restores its text without changing the selected conversation" time="0.12">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; preserves a first-binding draft while a separate new conversation starts empty" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; rejecting A preparation releases only A while B is streaming" time="0.112">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; ignores an availability result belonging to a previously selected session" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; reuses preparation for the same identity and session, but explicit refresh fetches again" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; coalesces concurrent availability preparation without duplicate requests" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; does not reuse preparation after the bound session revision changes or identity ends" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; refreshes published model choices in the background without locking the open picker" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; retries a failed preparation and never treats it as a successful cached policy" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps disabled menu visible without changing retained binding protection (false)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps disabled menu visible without changing retained binding protection (true)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; adds the first binding to historical conversation without creating another session" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; switches the current conversation in place without adding history rows" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; changes the answer model on the current conversation and applies it to the next request" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; does not switch or retry stale historical binding" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; rejects unavailable choices without creating sessions" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; restores bindings from server sessions and refuses flag-off legacy fallback" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; requires primary memory before any controlled message append or send" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; does not resend controlled 409 network_context_changed" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; does not resend controlled 409 session_revision_conflict" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps in-flight output on the old bound session when the mode creates a new context" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps this turn&apos;s method and model fixed while preparing" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; keeps this turn&apos;s method and model fixed while streaming" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.network.test.ts" name="controlled dialogue context &gt; ignores a late historical binding result after the user selects another conversation" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/executionProgressHistory.test.ts" timestamp="2026-11-02T09:18:11.681Z" hostname="Shuker" tests="7" failures="0" errors="0" skipped="0" time="0.003">
+        <testcase classname="src/utils/executionProgressHistory.test.ts" name="process history contract &gt; restores the same snapshot only for its own message request, with legacy compatibility" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/executionProgressHistory.test.ts" name="process history contract &gt; rejects invalid operation metadata {&quot;elapsed_ms&quot;:-1}" time="0">
+        </testcase>
+        <testcase classname="src/utils/executionProgressHistory.test.ts" name="process history contract &gt; rejects invalid operation metadata {&quot;started_at&quot;:&quot;not-a-time&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/executionProgressHistory.test.ts" name="process history contract &gt; rejects invalid operation metadata {&quot;agent_run_id&quot;:null}" time="0">
+        </testcase>
+        <testcase classname="src/utils/executionProgressHistory.test.ts" name="process history contract &gt; rejects invalid operation metadata {&quot;operations&quot;:[{&quot;operation_id&quot;:&quot;op-0123456789abcdef&quot;,&quot;ordinal&quot;:1,&quot;kind&quot;:&quot;read&quot;,&quot;status&quot;:&quot;failed&quot;,&quot;label&quot;:&quot;Read selected source&quot;,&quot;elapsed_ms&quot;:2500},{&quot;operation_id&quot;:&quot;op-0123456789abcdef&quot;,&quot;ordinal&quot;:1,&quot;kind&quot;:&quot;read&quot;,&quot;status&quot;:&quot;failed&quot;,&quot;label&quot;:&quot;Read selected source&quot;,&quot;elapsed_ms&quot;:2500}]}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/executionProgressHistory.test.ts" name="process history contract &gt; rejects invalid operation metadata {&quot;operations&quot;:[{&quot;operation_id&quot;:&quot;op-0123456789abcdef&quot;,&quot;ordinal&quot;:1,&quot;kind&quot;:&quot;read&quot;,&quot;status&quot;:&quot;failed&quot;,&quot;label&quot;:&quot;xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx&quot;,&quot;elapsed_ms&quot;:2500}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/executionProgressHistory.test.ts" name="process history contract &gt; rejects invalid operation metadata {&quot;operations&quot;:[{&quot;operation_id&quot;:&quot;op-0123456789abcdef&quot;,&quot;ordinal&quot;:1,&quot;kind&quot;:&quot;read&quot;,&quot;status&quot;:&quot;failed&quot;,&quot;label&quot;:&quot;Read selected source&quot;,&quot;elapsed_ms&quot;:2500,&quot;started_at&quot;:&quot;2026-11-02T00:00:02Z&quot;,&quot;finished_at&quot;:&quot;2026-11-02T00:00:01Z&quot;}]}" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/sseParser.test.ts" timestamp="2026-11-02T09:18:11.682Z" hostname="Shuker" tests="72" failures="0" errors="0" skipped="0" time="0.011">
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts queued then succeeded office tasks with exact pins and verified artifact identity" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the running office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the verifying office state without artifacts" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the failed office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the cancelling office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the cancelled office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the timed_out office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;ready&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;contract_version&quot;:&quot;office-skill-run.v2&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;run_id&quot;:42}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;session_id&quot;:{}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;error_code&quot;:{&quot;private&quot;:true}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:null}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:0,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1.1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;unnamespaced&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;latest&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;unverified&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}],&quot;error_code&quot;:&quot;verification_failed&quot;}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[null]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;candidate&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;wrong&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;../candidate.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;..&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in queued" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in running" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in verifying" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in failed" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in cancelling" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in cancelled" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in timed_out" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects office events belonging to a different request" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; keeps office events inside start/error/done sequencing" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts one pending report summary before the final answer and rejects premature ready or foreign views" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves server PDF/DOCX full-revision citation locators (&apos;revision:r1:page:2:table:1:chars:80-1…&apos;)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves server PDF/DOCX full-revision citation locators (&apos;revision:r2:body:3:table:chars:10-80&apos;)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves subject choices and rejects duplicate or fabricated all-choice views" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams ()" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams (event: start
+data: {&quot;type&quot;:&quot;start&quot;}
+
+)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams (event: error
+data: {&quot;type&quot;:&quot;error&quot;,&quot;code&quot;:&quot;unavailable&quot;,&quot;message&quot;:&quot;failed&quot;}
+
+)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves CRLF boundaries split across reads and accepts an unterminated done block" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; dispatches events by explicit SSE event type across chunk boundaries" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts safe public web citations and rejects unsafe legacy links" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects payloads whose type does not match the SSE event name" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; parses retrieval and citations events by explicit event name" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves authorized resource selection trace metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed authorized resource selection trace metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects answer_delta after error" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; parses one final answer_view before done and rejects duplicates" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates native temporary attachment citations in AnswerViewModelV1" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; version-dispatches AnswerViewModelV2 without coercing Decimal strings" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects a numeric Decimal value in AnswerViewModelV2" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts V2 report artifact/actions blocks and validates its inline KPI summary" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects answer_view after error" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves optional governed table presentation metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves governed table source metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed governed table source metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects unsupported table presentation metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves a QR-09 clarification credential" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed QR-09 clarification credentials" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the routing route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the authorization route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the execution route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the evidence route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the analysis route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the delivery route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts missing or null route terminal stage projections" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects an unknown non-null route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects events after done" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="accepts verified workbook counts and rejects unverified or malformed summaries" time="0">
+        </testcase>
+    </testsuite>
+</testsuites>

@@ -1,0 +1,88 @@
+[
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "connection_revision": 1,
+      "model_id": "deepseek-v4-pro",
+      "purpose_id": "conversation_title"
+    },
+    "result": {
+      "test_id": "a5a9908d8b76430e879a49e4d33c1c07",
+      "status": "passed",
+      "checked_at": "2026-11-03T06:08:19.186958Z",
+      "expires_at": "2026-11-03T06:23:19.186958Z",
+      "connection_fingerprint": "986e6e8a2e74486e835ffac5fd0f0467",
+      "model_id": "deepseek-v4-pro",
+      "purpose_id": "conversation_title",
+      "latency_ms": 1047,
+      "error_code": null
+    },
+    "previous_issue_count": 10,
+    "remaining_issue_count": 5
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+      "connection_revision": 1,
+      "model_id": "glm-5.1",
+      "purpose_id": "knowledge_analysis"
+    },
+    "result": {
+      "test_id": "333630a2c79748f5b157a46fb163cff3",
+      "status": "passed",
+      "checked_at": "2026-11-03T06:08:20.662319Z",
+      "expires_at": "2026-11-03T06:23:20.662319Z",
+      "connection_fingerprint": "a347a03c1eef46b98bba6805e07fda20",
+      "model_id": "glm-5.1",
+      "purpose_id": "knowledge_analysis",
+      "latency_ms": 2953,
+      "error_code": null
+    },
+    "previous_issue_count": 5,
+    "remaining_issue_count": 2
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+      "connection_revision": 1,
+      "model_id": "embedding-3",
+      "purpose_id": "embedding"
+    },
+    "result": {
+      "test_id": "a31a077f56a140878bbbe518be16b4f1",
+      "status": "passed",
+      "checked_at": "2026-11-03T06:08:24.052942Z",
+      "expires_at": "2026-11-03T06:23:24.052942Z",
+      "connection_fingerprint": "0f7bb85080704b7790ac565637704734",
+      "model_id": "embedding-3",
+      "purpose_id": "embedding",
+      "latency_ms": 328,
+      "error_code": null
+    },
+    "previous_issue_count": 2,
+    "remaining_issue_count": 1
+  },
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+      "connection_revision": 3
+    },
+    "result": {
+      "test_id": "c6b9ad0aaddc48adb2da3458718f9372",
+      "status": "passed",
+      "checked_at": "2026-11-03T06:08:24.819843Z",
+      "expires_at": "2026-11-03T06:23:24.819843Z",
+      "connection_fingerprint": "02af08cd4c65461980cfefbfcf88a641",
+      "model_id": null,
+      "purpose_id": null,
+      "latency_ms": 2483,
+      "error_code": null
+    },
+    "previous_issue_count": 1,
+    "remaining_issue_count": 0
+  }
+]

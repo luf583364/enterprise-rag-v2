@@ -1,0 +1,18 @@
+{
+  "apps/api/app/application/bounded_chat_agent.py": {
+    "before": "0c6e2ced8396aca8c8f46f79315a04ede333076b5c63e13c5d9d1fa4065279c0",
+    "after": "041530ba6ea9fda7841fadc9484e751a2191ad0769741b72e4584600dd5547ce"
+  },
+  "apps/api/app/infrastructure/llm/bounded_agent_model.py": {
+    "before": "38ea8f9a9315bab821e8354b044155041de6c8bd1b2b47bebbe6cf461040b91a",
+    "after": "25ab1afd29c97b85d76502dffa55a0c264edcf04b0da5c82dd6f6129f39983e6"
+  },
+  "apps/api/app/domain/agent_run/context_retention.py": {
+    "before": "d3d918609ef67ea43f6ca84027decc016b22e89db31b70fc2d80be5fbf62cfb7",
+    "after": "c73120d23f59f218e5a383b4d7ed7dcb2b51d9c0893b14119616a66415a19f39"
+  },
+  "apps/api/app/domain/observability/model_calls.py": {
+    "before": "86d9bd22ddd6f3ec980a35b2bae39e8af7f0ab922e36a4fd8ba6b73ae9eb9140",
+    "after": "a4a50eaf6555860322699c8a6462ed36a411574ebd449694745bc520d275b735"
+  }
+}

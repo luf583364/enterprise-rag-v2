@@ -1,0 +1,19 @@
+{
+  "status": "rolled_back",
+  "published": false,
+  "rolled_back": true,
+  "draft_restored": true,
+  "probes": [],
+  "http_failures": [],
+  "probe_operations_reserved": 5,
+  "state": {
+    "active_release_id": "8410e5176261474cae9be3848069ca46",
+    "activation_revision": 40,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-05T08:06:10.010675Z"
+  },
+  "actual_probe_operations": 5,
+  "restored_draft_revision": 69,
+  "restored_draft_editable_sha256": "c59e34771364c6d4d50a27dbd1ccef0b5a7dbd1a894ad6d8b8fd436f425ed872",
+  "ended_at": "2026-11-05T08:06:10.235235+00:00"
+}

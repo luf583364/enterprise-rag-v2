@@ -1,0 +1,165 @@
+{
+  "status": "stopped_candidate_frozen_not_real_validated",
+  "checked_at": "2026-11-04T08:18:29.891891+00:00",
+  "candidate_version": "a1a2ac61b3bdcff28dad5f69f026db5a5403edd7d9a98f58e58d765371b1e7ec",
+  "previous_candidate_version": "711b4105491557fbbcdee5814db3d0b6389053c0f4be73a34d774478d6d48238",
+  "files": [
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_request_coverage.py",
+      "before_sha256": "e878ce791114ea8995ae1c5363a874b6109ce6a9b9877d2e893554f183dfacab",
+      "after_sha256": "e878ce791114ea8995ae1c5363a874b6109ce6a9b9877d2e893554f183dfacab",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_strategy_ports.py",
+      "before_sha256": "156737a58e8a86922540100cd4e4e8c22a4a60274e1c682f2e8736c54df64d8c",
+      "after_sha256": "156737a58e8a86922540100cd4e4e8c22a4a60274e1c682f2e8736c54df64d8c",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_verification.py",
+      "before_sha256": "9d5eb04aea1b040a27ce728239e49e3ae3768600ceb1bb0b57fe85ba5e90ca54",
+      "after_sha256": "9d5eb04aea1b040a27ce728239e49e3ae3768600ceb1bb0b57fe85ba5e90ca54",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_full_text_analysis.py",
+      "before_sha256": "3386dd269b15989573a5882dee3396afd58209991e56b58d7c0ecfee8067ee98",
+      "after_sha256": "3386dd269b15989573a5882dee3396afd58209991e56b58d7c0ecfee8067ee98",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "99b6db93ac3c6b163bcc4f0798104ad0ff93843929a9423749cc96d39ce5ee92",
+      "after_sha256": "99b6db93ac3c6b163bcc4f0798104ad0ff93843929a9423749cc96d39ce5ee92",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "bda5fa019c7b2e3403163d373d565e81381b678ba220b5e5cab5d855aaf3824f",
+      "after_sha256": "64f1692302f1bf4e2594b5ed010e87bdaefbc5a2e16ea53b3bac7844943899d3",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage48/apps/api/app/application/attachment_semantic_entailment_verifier.py"
+    },
+    {
+      "path": "apps/api/app/application/claim_verifier_v2.py",
+      "before_sha256": "c74b03f6793fdbc3cd8326611fac44ad2fd21f795c8ef0695f3cc9ffde462039",
+      "after_sha256": "c74b03f6793fdbc3cd8326611fac44ad2fd21f795c8ef0695f3cc9ffde462039",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_analysis.py",
+      "before_sha256": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+      "after_sha256": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_delivery.py",
+      "before_sha256": "f585cbf0c75fa296431da50471eb88c3d2f9e1232d3be0c07b94aad17083eba2",
+      "after_sha256": "f585cbf0c75fa296431da50471eb88c3d2f9e1232d3be0c07b94aad17083eba2",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/analysis_output_adapter_v1.py",
+      "before_sha256": "11d7f1e3aaa67718986df08395dbfa02cd7b9e751bc25b795fde96556204e2a9",
+      "after_sha256": "11d7f1e3aaa67718986df08395dbfa02cd7b9e751bc25b795fde96556204e2a9",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/delivery_planner_v1.py",
+      "before_sha256": "6c77591bef064cb8a183040664896139d1b0d8896066ed278a09c728d307b468",
+      "after_sha256": "6c77591bef064cb8a183040664896139d1b0d8896066ed278a09c728d307b468",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "before_sha256": "2343d947799533aa3c927477f52ff1c4fc8ebaeb7a90354acd9f2b44f5a72522",
+      "after_sha256": "2343d947799533aa3c927477f52ff1c4fc8ebaeb7a90354acd9f2b44f5a72522",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "0af85e2d273b8192ee24effdf07c9a919ebf5eca9f6b634e4480c10412d4b700",
+      "after_sha256": "0af85e2d273b8192ee24effdf07c9a919ebf5eca9f6b634e4480c10412d4b700",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_failures.py",
+      "before_sha256": "7759829bfc08ce383e8a5a7f1b77fc6ecc890082ce9bca19d5fcca7cb375d3e7",
+      "after_sha256": "7759829bfc08ce383e8a5a7f1b77fc6ecc890082ce9bca19d5fcca7cb375d3e7",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_analysis_reuse.py",
+      "before_sha256": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7",
+      "after_sha256": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "before_sha256": "a33ccc50d8686f39d5bce978a91a0b8d57e7214c71df8ed90b745733e32fc2e1",
+      "after_sha256": "a33ccc50d8686f39d5bce978a91a0b8d57e7214c71df8ed90b745733e32fc2e1",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+      "before_sha256": "162e986b991e80a1a186a48377c2fb2b889a0176e62ff0c2d9a5fbf8e2037765",
+      "after_sha256": "162e986b991e80a1a186a48377c2fb2b889a0176e62ff0c2d9a5fbf8e2037765",
+      "backup_path": null
+    }
+  ],
+  "frozen_model_integration": [
+    {
+      "path": "apps/api/app/domain/model_access/contracts.py",
+      "frozen_snapshot_sha256": "caad4292278afc0fced136e66be3f61073c9571cd8a4643d4c771caf16fbb123",
+      "workspace_sha256_at_check": "1546835f15afabb604e353eeaa1d097815254948cf0bd7a1b3cdb818be519132",
+      "workspace_matches": false
+    },
+    {
+      "path": "apps/api/app/application/model_access_service.py",
+      "frozen_snapshot_sha256": "fc269f307b55e45a13b0d30eeef9b7540f4451c711b440f444b54ef845e08d97",
+      "workspace_sha256_at_check": "60f38cc8919534f4eae98c108c61d305c78b2097b1125c0a005dc286d1869792",
+      "workspace_matches": false
+    },
+    {
+      "path": "apps/api/app/application/model_access_runtime.py",
+      "frozen_snapshot_sha256": "1e1453c9df8a9645b66f4414739c1700048a91ea0443a864591ca6a069386df6",
+      "workspace_sha256_at_check": "1e1453c9df8a9645b66f4414739c1700048a91ea0443a864591ca6a069386df6",
+      "workspace_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "frozen_snapshot_sha256": "e5f94f3c2596e8a3e1d7a6a77ec27e0ec3472f10e789b5b3792068630c24ab12",
+      "workspace_sha256_at_check": "50273fa8eab7b66653876a963e95a2e41e406df9bb97f6cbc1e934426b819c10",
+      "workspace_matches": false
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_probe.py",
+      "frozen_snapshot_sha256": "549275363f93f1bda48967fd3d25b0d43557150f45f6b9048a79f31e85c96260",
+      "workspace_sha256_at_check": "549275363f93f1bda48967fd3d25b0d43557150f45f6b9048a79f31e85c96260",
+      "workspace_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/generator.py",
+      "frozen_snapshot_sha256": "f409191b6a78bf3783b30bc1be42844f0bb5347c5ed68a95d285d86b523d895b",
+      "workspace_sha256_at_check": "f409191b6a78bf3783b30bc1be42844f0bb5347c5ed68a95d285d86b523d895b",
+      "workspace_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_runtime_scope.py",
+      "frozen_snapshot_sha256": "3b053eb9e0050e0e940737d0ecbf36124d826e52e8d93a0a07cd76459c133d62",
+      "workspace_sha256_at_check": "3b053eb9e0050e0e940737d0ecbf36124d826e52e8d93a0a07cd76459c133d62",
+      "workspace_matches": true
+    },
+    {
+      "path": "apps/api/app/schemas/model_access.py",
+      "frozen_snapshot_sha256": "f74ac9b7b5c241638c00bde76fe18bbfc2191465c153a1c3d3ac6aff3d732879",
+      "workspace_sha256_at_check": "f74ac9b7b5c241638c00bde76fe18bbfc2191465c153a1c3d3ac6aff3d732879",
+      "workspace_matches": true
+    }
+  ],
+  "concurrent_model_reasoning_changes_included": false,
+  "provider_calls": 0,
+  "runtime_started": false,
+  "published_configuration_changed": false,
+  "port_5128_closed": true
+}

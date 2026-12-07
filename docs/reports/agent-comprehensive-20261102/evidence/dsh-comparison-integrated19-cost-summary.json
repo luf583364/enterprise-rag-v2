@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "case": "dsh-comparison-integrated19-1",
+      "run_id": "79470e3d1bd97e219b61ab4414f40cc78c36fed54cd2f0fcb6eecbb4f0cf74b6",
+      "status": "completed",
+      "request_seconds": 56.276,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 48.265,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 10,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 7,
+      "prompt_tokens": 53860,
+      "completion_tokens": 2458,
+      "reasoning_token_count": 0,
+      "total_tokens": 56318,
+      "usage_records_available": 10,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated19-2",
+      "run_id": "005e38076143ac7c6e52d29473eff70fe027d5af4a8a3a404e48d19f0ce890d1",
+      "status": "completed",
+      "request_seconds": 31.695399799995357,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 30.668413299994427,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 10,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 8,
+      "prompt_tokens": 44507,
+      "completion_tokens": 676,
+      "reasoning_token_count": 0,
+      "total_tokens": 45183,
+      "usage_records_available": 10,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 1,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated19-3",
+      "run_id": "872e052345da392236e2cf95466a284bea0ba056741b111469903d5b9e2c8b08",
+      "status": "completed",
+      "request_seconds": 22.924,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 22.015,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 4,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 2,
+      "prompt_tokens": 25057,
+      "completion_tokens": 278,
+      "reasoning_token_count": 0,
+      "total_tokens": 25335,
+      "usage_records_available": 4,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "revise_generated_table",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 1,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated19-missing-ui",
+      "run_id": "5e9a71b219aa121cf3cf30dc31a2be83eb34215d4107c05c5713b4f3be82b4ae",
+      "status": "failed",
+      "request_seconds": 21.374,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": null,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 3,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 0,
+      "prompt_tokens": 35589,
+      "completion_tokens": 244,
+      "reasoning_token_count": 0,
+      "total_tokens": 35833,
+      "usage_records_available": 3,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        }
+      ],
+      "files": 0,
+      "errors": [
+        "AGENT_MODEL_CALL_LIMIT"
+      ]
+    }
+  ],
+  "business_request_count": 4,
+  "total_model_calls": 27,
+  "total_tokens": 162669,
+  "business_request_seconds_sum": 132.26939979999537,
+  "currency_cost": null,
+  "publication_probes_separate": 6,
+  "fresh_holdout_executed": false,
+  "rollback_pending_for_parent_integrated20": true
+}

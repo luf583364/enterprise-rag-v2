@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_0e8c4bc091ca4e8c90d03660e036b306",
+    "file_name": "counts.csv",
+    "content_type": "text/csv",
+    "size_bytes": 59,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

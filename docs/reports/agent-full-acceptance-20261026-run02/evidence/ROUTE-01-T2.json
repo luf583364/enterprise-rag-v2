@@ -1,0 +1,888 @@
+{
+  "captured_at": "2026-10-26T16:05:35.357Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n智能对话 46\n本次附件\n对话目录\n2\n个问题\n\n销售额是什么意思？\n\n00:03\n复制\nDHE 助手\n00:04\n回答已完成\n\n销售额是指企业在一定时期内，通过销售商品、提供劳务或转让资产等日常经营活动所取得的总收入。简单来说，就是卖出的商品或服务按售价计算的总金额，通常不扣除成本、费用或税费。\n\n查2025年全年的销售额。\n\n00:04\n复制\nDHE 助手\n00:04\n回答包含资料局限\n查看 1 个处理步骤\n一句话结论\n\n2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。\n\n查看 12 项依据\n核心指标概览\n1 项已核验指标\n销售总额\n142.05 亿元\n数据范围与限制\n\n当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。\n\n数据截止：2025-12-31 16:42:29（北京时间）\n\n查看 12 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T16:04:32.939Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T16:04:38.507Z",
+        "request_body": "{\"message\":\"查2025年全年的销售额。\",\"session_id\":\"session-3c9a72c8-ea69-41c5-8167-ada668f6ca23\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-d8e1603f-8424-41f0-bd57-9567a26a4079\",\"expected_session_revision\":2,\"attachment_refs\":[],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"session_id\": \"session-3c9a72c8-ea69-41c5-8167-ada668f6ca23\", \"timestamp\": \"2026-10-26T16:04:48.435745+00:00\"}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"agent_run_id\": null, \"sequence\": 1, \"plan_revision\": 0, \"phase\": \"planning\", \"status\": \"running\", \"nodes\": []}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"agent_run_id\": \"896f15c9-feb3-494a-a7f4-41372bba4c6c\", \"sequence\": 4, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-6856ea753561c707\", \"ordinal\": 1, \"status\": \"pending\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"agent_run_id\": \"896f15c9-feb3-494a-a7f4-41372bba4c6c\", \"sequence\": 5, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-6856ea753561c707\", \"ordinal\": 1, \"status\": \"running\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"agent_run_id\": \"896f15c9-feb3-494a-a7f4-41372bba4c6c\", \"sequence\": 6, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-6856ea753561c707\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"agent_run_id\": \"896f15c9-feb3-494a-a7f4-41372bba4c6c\", \"sequence\": 10, \"plan_revision\": 1, \"phase\": \"analysis\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-6856ea753561c707\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"agent_run_id\": \"896f15c9-feb3-494a-a7f4-41372bba4c6c\", \"sequence\": 12, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-6856ea753561c707\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"查2025年全年的销售额。\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"db\", \"reason\": \"governed_lf_analytics\", \"flags\": {\"governed_analytics\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"agent_run_id\": \"896f15c9-feb3-494a-a7f4-41372bba4c6c\", \"sequence\": 13, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"limited\", \"nodes\": [{\"node_id\": \"step-6856ea753561c707\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 1, \"payload\": {\"operation\": \"begin\", \"view_schema_version\": \"answer-view-model.v2\", \"expected_content_hash\": \"2bb0dc4b88b5c863af44f250d53b347f4b50fb9130188acb8a36c6b87e8899dc\", \"delivery_plan_ref\": {\"schema_version\": \"versioned-artifact-ref.v1\", \"artifact_id\": \"delivery-plan-84506a9ec8500f9c2c8722fa\", \"artifact_schema_version\": \"delivery-plan.v2\", \"revision\": 1, \"artifact_hash\": \"b569124888d417713d81619f5b625e4dd16ed8cf1fe06f1da72f07e35982b11b\"}, \"view_revision\": 1, \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": \"2025-12-31T16:42:29+08:00\", \"citations\": [{\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}], \"blocks\": [{\"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"kind\": \"summary\", \"order\": 0, \"total_items\": 44}, {\"block_id\": \"delivery-section-8a3b935450a57e7d54041c79\", \"kind\": \"metric_grid\", \"order\": 1, \"total_items\": 1}, {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"kind\": \"limitations\", \"order\": 2, \"total_items\": 1}, {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"kind\": \"citations\", \"order\": 3, \"total_items\": 1}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 2, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"label\": \"一句话结论\", \"order\": 0, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-47a2b2bd2eefe95c56a0a06c\", \"monthly-summary-916140d07f67474cfa11070f\", \"monthly-summary-dada88539166619d17f19458\", \"monthly-summary-5346d800ff1048a885e50f19\", \"monthly-summary-2f2a02ffdbe1d109d626f6af\", \"monthly-summary-24b0914575b5e6a3b298d4e4\", \"monthly-summary-02c4d47643d1cf64bfb9792f\", \"monthly-summary-f21b0a399c22162b1a240a94\", \"monthly-summary-07eb80b2dbb3d9cfa1067c83\", \"monthly-summary-22563bc09b2e2dd2cfd85252\", \"monthly-summary-23bdcfe4d7afd976952b7973\", \"monthly-summary-37f42a452639f66a40e7d734\", \"monthly-summary-e549b23cf524f2abbe9d1c25\", \"monthly-summary-e84f698d7016379af5fe37cb\", \"monthly-summary-aebd25c97fa3cd8a97cf6976\", \"monthly-summary-bc4423ef4a02c7b7e490907f\", \"monthly-summary-bd54ce4933f4fa0c6d446ff7\", \"monthly-summary-99430771098144834406a97a\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"primary\", \"kind\": \"summary\", \"headline\": \"一句话结论\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 3, \"payload\": {\"operation\": \"text\", \"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"content\": \"2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。\"}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 4, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"received_items\": 44, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 5, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-8a3b935450a57e7d54041c79\", \"label\": \"delivery.metrics.primary\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [\"analysis-calculation-view-f534c44a8000117bf776c0e3\"], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-47a2b2bd2eefe95c56a0a06c\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"primary\", \"kind\": \"metric_grid\", \"items\": [{\"metric_id\": \"sales_amount_total\", \"label\": \"metric.sales_amount_total\", \"unit\": \"CNY\"}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 6, \"payload\": {\"operation\": \"metric\", \"block_id\": \"delivery-section-8a3b935450a57e7d54041c79\", \"item\": {\"metric_id\": \"sales_amount_total\", \"label\": \"metric.sales_amount_total\", \"value\": \"14204779443.75\", \"formatted_value\": \"14204779443.75 CNY\", \"unit\": \"CNY\", \"trend\": \"unknown\", \"comparison_text\": null, \"claim_id\": null, \"calculation_id\": \"period-sum-47a2b2bd2eefe95c56a0a06c\", \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"], \"value_type\": \"decimal\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 7, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-8a3b935450a57e7d54041c79\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 8, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-ec398c1b8e0b9d15f90e2907\"], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 9, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-ec398c1b8e0b9d15f90e2907\"], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-ec398c1b8e0b9d15f90e2907\", \"code\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"message\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"severity\": \"warning\"}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 10, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 11, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 3, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 12, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 3, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"sequence\": 13, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: answer_view\ndata: {\"type\": \"answer_view\", \"view_model\": {\"view_model_id\": \"answer-view-e0bf25ab4d9c9a0ffacafede\", \"revision\": 1, \"delivery_plan_ref\": {\"schema_version\": \"versioned-artifact-ref.v1\", \"artifact_id\": \"delivery-plan-84506a9ec8500f9c2c8722fa\", \"artifact_schema_version\": \"delivery-plan.v2\", \"revision\": 1, \"artifact_hash\": \"b569124888d417713d81619f5b625e4dd16ed8cf1fe06f1da72f07e35982b11b\"}, \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"trace_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"status\": \"partial\", \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": \"2025-12-31T16:42:29+08:00\", \"blocks\": [{\"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"label\": \"一句话结论\", \"order\": 0, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-47a2b2bd2eefe95c56a0a06c\", \"monthly-summary-916140d07f67474cfa11070f\", \"monthly-summary-dada88539166619d17f19458\", \"monthly-summary-5346d800ff1048a885e50f19\", \"monthly-summary-2f2a02ffdbe1d109d626f6af\", \"monthly-summary-24b0914575b5e6a3b298d4e4\", \"monthly-summary-02c4d47643d1cf64bfb9792f\", \"monthly-summary-f21b0a399c22162b1a240a94\", \"monthly-summary-07eb80b2dbb3d9cfa1067c83\", \"monthly-summary-22563bc09b2e2dd2cfd85252\", \"monthly-summary-23bdcfe4d7afd976952b7973\", \"monthly-summary-37f42a452639f66a40e7d734\", \"monthly-summary-e549b23cf524f2abbe9d1c25\", \"monthly-summary-e84f698d7016379af5fe37cb\", \"monthly-summary-aebd25c97fa3cd8a97cf6976\", \"monthly-summary-bc4423ef4a02c7b7e490907f\", \"monthly-summary-bd54ce4933f4fa0c6d446ff7\", \"monthly-summary-99430771098144834406a97a\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"primary\", \"kind\": \"summary\", \"headline\": \"一句话结论\", \"body\": \"2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。\"}, {\"block_id\": \"delivery-section-8a3b935450a57e7d54041c79\", \"label\": \"delivery.metrics.primary\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [\"analysis-calculation-view-f534c44a8000117bf776c0e3\"], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-47a2b2bd2eefe95c56a0a06c\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"primary\", \"kind\": \"metric_grid\", \"items\": [{\"metric_id\": \"sales_amount_total\", \"label\": \"metric.sales_amount_total\", \"value\": \"14204779443.75\", \"formatted_value\": \"14204779443.75 CNY\", \"unit\": \"CNY\", \"trend\": \"unknown\", \"comparison_text\": null, \"claim_id\": null, \"calculation_id\": \"period-sum-47a2b2bd2eefe95c56a0a06c\", \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"], \"value_type\": \"decimal\"}]}, {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-ec398c1b8e0b9d15f90e2907\"], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-ec398c1b8e0b9d15f90e2907\", \"code\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"message\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"severity\": \"warning\"}]}, {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 3, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}], \"citations\": [{\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12\", \"evidence_id\": \"pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}], \"artifacts\": [], \"report_summary\": null, \"capabilities\": [], \"reason_codes\": [\"DELIVERY_PLAN_DEGRADED\", \"DELIVERY_ANALYSIS_OUTPUT_LIMITED\", \"EXPLANATION_EGRESS_DENIED\"], \"created_at\": \"2026-10-26T16:05:13.615322Z\", \"schema_version\": \"answer-view-model.v2\", \"content_hash\": \"2bb0dc4b88b5c863af44f250d53b347f4b50fb9130188acb8a36c6b87e8899dc\"}}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"2fcb7922-4bf6-4917-b3a5-4804e1ac164f\", \"latency_ms\": 40172}\n\n",
+        "completed": "2026-10-26T16:05:28.667Z"
+      }
+    ]
+  },
+  "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "8a74be25648e473887fc8cb838e46852",
+        "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+        "role": "user",
+        "content": "销售额是什么意思？",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:03:44.658991+00:00"
+      },
+      {
+        "message_id": "865a36b074dc4591aa4b3533100eb5fa",
+        "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+        "role": "assistant",
+        "content": "销售额是指企业在一定时期内，通过销售商品、提供劳务或转让资产等日常经营活动所取得的总收入。简单来说，就是卖出的商品或服务按售价计算的总金额，通常不扣除成本、费用或税费。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "e3b3a52e-5e07-48ca-b84d-b5feee39c2a4",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:04:13.840262+00:00"
+      },
+      {
+        "message_id": "1fd165d6aff6440ab79cf501d8ce38cb",
+        "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+        "role": "user",
+        "content": "查2025年全年的销售额。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 3,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:04:44.787285+00:00"
+      },
+      {
+        "message_id": "39676f57036e4fcfacf72adbb2915ca6",
+        "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+        "role": "assistant",
+        "content": "2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": null,
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-e0bf25ab4d9c9a0ffacafede",
+            "revision": 1,
+            "delivery_plan_ref": {
+              "schema_version": "versioned-artifact-ref.v1",
+              "artifact_id": "delivery-plan-84506a9ec8500f9c2c8722fa",
+              "artifact_schema_version": "delivery-plan.v2",
+              "revision": 1,
+              "artifact_hash": "b569124888d417713d81619f5b625e4dd16ed8cf1fe06f1da72f07e35982b11b"
+            },
+            "request_id": "2fcb7922-4bf6-4917-b3a5-4804e1ac164f",
+            "trace_id": "2fcb7922-4bf6-4917-b3a5-4804e1ac164f",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": "2025-12-31T16:42:29+08:00",
+            "blocks": [
+              {
+                "block_id": "delivery-section-dd1f45ad0cd4da7c0fe187e9",
+                "label": "一句话结论",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-47a2b2bd2eefe95c56a0a06c",
+                    "monthly-summary-916140d07f67474cfa11070f",
+                    "monthly-summary-dada88539166619d17f19458",
+                    "monthly-summary-5346d800ff1048a885e50f19",
+                    "monthly-summary-2f2a02ffdbe1d109d626f6af",
+                    "monthly-summary-24b0914575b5e6a3b298d4e4",
+                    "monthly-summary-02c4d47643d1cf64bfb9792f",
+                    "monthly-summary-f21b0a399c22162b1a240a94",
+                    "monthly-summary-07eb80b2dbb3d9cfa1067c83",
+                    "monthly-summary-22563bc09b2e2dd2cfd85252",
+                    "monthly-summary-23bdcfe4d7afd976952b7973",
+                    "monthly-summary-37f42a452639f66a40e7d734",
+                    "monthly-summary-e549b23cf524f2abbe9d1c25",
+                    "monthly-summary-e84f698d7016379af5fe37cb",
+                    "monthly-summary-aebd25c97fa3cd8a97cf6976",
+                    "monthly-summary-bc4423ef4a02c7b7e490907f",
+                    "monthly-summary-bd54ce4933f4fa0c6d446ff7",
+                    "monthly-summary-99430771098144834406a97a"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "summary",
+                "headline": "一句话结论",
+                "body": "2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。"
+              },
+              {
+                "block_id": "delivery-section-8a3b935450a57e7d54041c79",
+                "label": "delivery.metrics.primary",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [
+                    "analysis-calculation-view-f534c44a8000117bf776c0e3"
+                  ],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-47a2b2bd2eefe95c56a0a06c"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "metric_grid",
+                "items": [
+                  {
+                    "metric_id": "sales_amount_total",
+                    "label": "metric.sales_amount_total",
+                    "value": "14204779443.75",
+                    "formatted_value": "14204779443.75 CNY",
+                    "unit": "CNY",
+                    "trend": "unknown",
+                    "comparison_text": null,
+                    "claim_id": null,
+                    "calculation_id": "period-sum-47a2b2bd2eefe95c56a0a06c",
+                    "evidence_ids": [
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                    ],
+                    "value_type": "decimal"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-96034f0387c0770382b2261b",
+                "label": "delivery.limitations",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-ec398c1b8e0b9d15f90e2907"
+                  ],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12"
+                ],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-ec398c1b8e0b9d15f90e2907",
+                    "code": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "message": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-57df0946bf195dc10756c919",
+                "label": "delivery.citations",
+                "order": 3,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              }
+            ],
+            "artifacts": [],
+            "report_summary": null,
+            "capabilities": [],
+            "reason_codes": [
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_OUTPUT_LIMITED",
+              "EXPLANATION_EGRESS_DENIED"
+            ],
+            "created_at": "2026-10-26T16:05:13.615322Z",
+            "schema_version": "answer-view-model.v2",
+            "content_hash": "2bb0dc4b88b5c863af44f250d53b347f4b50fb9130188acb8a36c6b87e8899dc"
+          }
+        },
+        "request_id": "2fcb7922-4bf6-4917-b3a5-4804e1ac164f",
+        "ordinal": 4,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:05:28.621760+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T16:05:30.293042Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T16:05:30.293042Z"
+    }
+  },
+  "case_id": "ROUTE-01-T2",
+  "question": "查2025年全年的销售额。",
+  "elapsed_s": 63.8924834728241,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "8a74be25648e473887fc8cb838e46852",
+        "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+        "role": "user",
+        "content": "销售额是什么意思？",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:03:44.658991+00:00"
+      },
+      {
+        "message_id": "865a36b074dc4591aa4b3533100eb5fa",
+        "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+        "role": "assistant",
+        "content": "销售额是指企业在一定时期内，通过销售商品、提供劳务或转让资产等日常经营活动所取得的总收入。简单来说，就是卖出的商品或服务按售价计算的总金额，通常不扣除成本、费用或税费。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "e3b3a52e-5e07-48ca-b84d-b5feee39c2a4",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:04:13.840262+00:00"
+      },
+      {
+        "message_id": "1fd165d6aff6440ab79cf501d8ce38cb",
+        "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+        "role": "user",
+        "content": "查2025年全年的销售额。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 3,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:04:44.787285+00:00"
+      },
+      {
+        "message_id": "39676f57036e4fcfacf72adbb2915ca6",
+        "session_id": "session-3c9a72c8-ea69-41c5-8167-ada668f6ca23",
+        "role": "assistant",
+        "content": "2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": null,
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-e0bf25ab4d9c9a0ffacafede",
+            "revision": 1,
+            "delivery_plan_ref": {
+              "schema_version": "versioned-artifact-ref.v1",
+              "artifact_id": "delivery-plan-84506a9ec8500f9c2c8722fa",
+              "artifact_schema_version": "delivery-plan.v2",
+              "revision": 1,
+              "artifact_hash": "b569124888d417713d81619f5b625e4dd16ed8cf1fe06f1da72f07e35982b11b"
+            },
+            "request_id": "2fcb7922-4bf6-4917-b3a5-4804e1ac164f",
+            "trace_id": "2fcb7922-4bf6-4917-b3a5-4804e1ac164f",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": "2025-12-31T16:42:29+08:00",
+            "blocks": [
+              {
+                "block_id": "delivery-section-dd1f45ad0cd4da7c0fe187e9",
+                "label": "一句话结论",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-47a2b2bd2eefe95c56a0a06c",
+                    "monthly-summary-916140d07f67474cfa11070f",
+                    "monthly-summary-dada88539166619d17f19458",
+                    "monthly-summary-5346d800ff1048a885e50f19",
+                    "monthly-summary-2f2a02ffdbe1d109d626f6af",
+                    "monthly-summary-24b0914575b5e6a3b298d4e4",
+                    "monthly-summary-02c4d47643d1cf64bfb9792f",
+                    "monthly-summary-f21b0a399c22162b1a240a94",
+                    "monthly-summary-07eb80b2dbb3d9cfa1067c83",
+                    "monthly-summary-22563bc09b2e2dd2cfd85252",
+                    "monthly-summary-23bdcfe4d7afd976952b7973",
+                    "monthly-summary-37f42a452639f66a40e7d734",
+                    "monthly-summary-e549b23cf524f2abbe9d1c25",
+                    "monthly-summary-e84f698d7016379af5fe37cb",
+                    "monthly-summary-aebd25c97fa3cd8a97cf6976",
+                    "monthly-summary-bc4423ef4a02c7b7e490907f",
+                    "monthly-summary-bd54ce4933f4fa0c6d446ff7",
+                    "monthly-summary-99430771098144834406a97a"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "summary",
+                "headline": "一句话结论",
+                "body": "2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。"
+              },
+              {
+                "block_id": "delivery-section-8a3b935450a57e7d54041c79",
+                "label": "delivery.metrics.primary",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [
+                    "analysis-calculation-view-f534c44a8000117bf776c0e3"
+                  ],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-47a2b2bd2eefe95c56a0a06c"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "metric_grid",
+                "items": [
+                  {
+                    "metric_id": "sales_amount_total",
+                    "label": "metric.sales_amount_total",
+                    "value": "14204779443.75",
+                    "formatted_value": "14204779443.75 CNY",
+                    "unit": "CNY",
+                    "trend": "unknown",
+                    "comparison_text": null,
+                    "claim_id": null,
+                    "calculation_id": "period-sum-47a2b2bd2eefe95c56a0a06c",
+                    "evidence_ids": [
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                      "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                    ],
+                    "value_type": "decimal"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-96034f0387c0770382b2261b",
+                "label": "delivery.limitations",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-ec398c1b8e0b9d15f90e2907"
+                  ],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12"
+                ],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-ec398c1b8e0b9d15f90e2907",
+                    "code": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "message": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-57df0946bf195dc10756c919",
+                "label": "delivery.citations",
+                "order": 3,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                    "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                  "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-01",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-01",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-02",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-02",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-03",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-03",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-04",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-04",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-05",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-05",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-06",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-06",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-07",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-07",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-08",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-08",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-09",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-09",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-10",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-10",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-11",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-11",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:citation:sales_amount_total:2025-12",
+                "evidence_id": "pipeline:governed-analytics:c879fd8779575bebc8a9450f:evidence:sales_amount_total:2025-12",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              }
+            ],
+            "artifacts": [],
+            "report_summary": null,
+            "capabilities": [],
+            "reason_codes": [
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_OUTPUT_LIMITED",
+              "EXPLANATION_EGRESS_DENIED"
+            ],
+            "created_at": "2026-10-26T16:05:13.615322Z",
+            "schema_version": "answer-view-model.v2",
+            "content_hash": "2bb0dc4b88b5c863af44f250d53b347f4b50fb9130188acb8a36c6b87e8899dc"
+          }
+        },
+        "request_id": "2fcb7922-4bf6-4917-b3a5-4804e1ac164f",
+        "ordinal": 4,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:05:28.621760+00:00"
+      }
+    ],
+    "text": "验\n配色\n智能对话 46\n本次附件\n对话目录\n2\n个问题\n\n销售额是什么意思？\n\n00:03\n复制\nDHE 助手\n00:04\n回答已完成\n\n销售额是指企业在一定时期内，通过销售商品、提供劳务或转让资产等日常经营活动所取得的总收入。简单来说，就是卖出的商品或服务按售价计算的总金额，通常不扣除成本、费用或税费。\n\n查2025年全年的销售额。\n\n00:04\n复制\nDHE 助手\n00:05\n部分交付\n部分交付\n\n数据截止：2025-12-31 16:42:29（北京时间）\n\n结果已生成；使用时请留意下方的数据范围与限制。\n一句话结论\n\n2025年01月至2025年12月，当前已验证范围内的销售额合计为 142.05 亿元。\n\n查看 12 项依据\n核心指标概览\n1 项已核验指标\n销售总额\n142.05 亿元\n数据范围与限制\n\n当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。\n\n查看 12 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。"
+  },
+  "history_equal_after_reload": true
+}

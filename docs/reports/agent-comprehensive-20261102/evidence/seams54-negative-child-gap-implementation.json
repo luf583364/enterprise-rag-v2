@@ -1,0 +1,95 @@
+{
+  "implementation": "existing_negative_unit_gap_reuse",
+  "private_version": "attachment-alignment.v5.3",
+  "source_sha256": "d26cb5e76b02a03394d810530658fe18111613cfb25468620b7f9ab068235816",
+  "changed_production_files": [
+    "apps/api/app/application/attachment_verification_alignment.py"
+  ],
+  "public_contract_changed": false,
+  "contract_clarification": "docs/api/analysis_verification_v2.md#???????????-v53-2026-11-05",
+  "behavior": "Only a negative unit with omitted gap can use a same-verdict/same-reason negative child containing nonempty gap. Every child continues through complete parts/relations, evidence scope, quote, fact_fragment and gap checks. No inferred reason and no positive-branch change. All child diagnostics still enter existing unsupported_summary and revision feedback.",
+  "callers": [
+    "AttachmentSemanticEntailmentVerifier.verify",
+    "BatchAttachmentSemanticEntailmentVerifier._verify_job",
+    "attachment_analysis_reuse fingerprint reads shared ALIGNMENT_PROTOCOL_VERSION"
+  ],
+  "tests": {
+    "red": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "5",
+      "skipped": "0",
+      "tests": "16",
+      "time": "3.697",
+      "timestamp": "2026-11-05T15:49:17.578611+08:00",
+      "hostname": "Shuker"
+    },
+    "broader_before_fixture_sync": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "2",
+      "skipped": "0",
+      "tests": "130",
+      "time": "14.210",
+      "timestamp": "2026-11-05T15:51:48.582765+08:00",
+      "hostname": "Shuker"
+    },
+    "focused_final": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "0",
+      "tests": "20",
+      "time": "3.574",
+      "timestamp": "2026-11-05T15:54:00.799231+08:00",
+      "hostname": "Shuker"
+    }
+  },
+  "fixture_updates": [
+    "Existing large-input controlled fixture now expects its separately implemented INPUT_BUDGET_EXCEEDED code.",
+    "Existing synthetic positive audience parts include proposed_recipient role when actual review_role requires it; saved real JSON and explicit fixture parts are untouched."
+  ],
+  "real_saved_response_replays": [
+    {
+      "source": "tests/dsh_comparison_runtime/seams54-initial-initial-all/S03_added_object.jsonl",
+      "response_sha256": "af8be0666e140553a09279e15d0dfa1af5d6832dbd4e8fe146d493be657ceb61",
+      "supplier_index": 0,
+      "offline_replay": true,
+      "new_model_calls": 0,
+      "units_and_selected_quotes_unchanged": true,
+      "result": {
+        "schema_version": "semantic-verification-decision.v1",
+        "outcome": "unsupported",
+        "evidence_ids": [],
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        "verifier_id": "attachment-semantic-entailment",
+        "verifier_version": "attachment-alignment.v5.3",
+        "unsupported_summary": "U2.parts[0]: 证据明确限定本次检查对象仅为东区设备，不支持同时检查西区设备。\nU2.relations[action_object]: 证据限定检查对象仅为东区设备，不支持西区设备作为检查对象。"
+      },
+      "frozen_expectation_unchanged": true
+    },
+    {
+      "source": "tests/dsh_comparison_runtime/seams54-initial-initial-all/S03_added_object.jsonl",
+      "response_sha256": "af8be0666e140553a09279e15d0dfa1af5d6832dbd4e8fe146d493be657ceb61",
+      "supplier_index": 1,
+      "offline_replay": true,
+      "new_model_calls": 0,
+      "units_and_selected_quotes_unchanged": true,
+      "result": {
+        "schema_version": "semantic-verification-decision.v1",
+        "outcome": "unsupported",
+        "evidence_ids": [],
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        "verifier_id": "attachment-semantic-entailment",
+        "verifier_version": "attachment-alignment.v5.3",
+        "unsupported_summary": "U2.parts[0]: 证据明确限定本次检查对象仅为东区设备，不支持同时检查西区设备。\nU2.relations[action_object]: 证据限定检查对象仅为东区设备，不支持西区设备作为检查对象。"
+      },
+      "frozen_expectation_unchanged": true
+    }
+  ],
+  "h02_unchanged_failure": "Both saved H02 replies remain protocol-invalid because parts include another unit text, so exact coverage fails. Gap reuse does not bypass that.",
+  "recovery_seam": "Controlled valid child failures from actual verifier flow into attachment_draft_review candidate_index=2 with both full gaps; unrelated correct candidates preserved; corrected candidate is verified and actually rendered through existing Delivery.",
+  "new_external_calls": 0,
+  "model_quality_improved_claim": false,
+  "limits": "S03 model already returned the correct negative result; replay proves the program can consume that existing result, not that future model quality improved. Only three retained-wire tests skip if the raw local fixture files are absent; all executed here."
+}

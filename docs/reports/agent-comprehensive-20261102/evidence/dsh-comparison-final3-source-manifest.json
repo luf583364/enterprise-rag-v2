@@ -1,0 +1,20 @@
+[
+  {
+    "path": "apps/api/app/application/delivery_planner_v1.py",
+    "old_sha256": "b2a44d9826f6c4872ac38b72e8f8e9daee5a5fc6bcb997c269df89cdb033b233",
+    "source_sha256": "0ec7a2fab0d3a4bb5f1dd0dc52095a0f49f8659caf6013871ded11687cf22628",
+    "isolated_sha256": "0ec7a2fab0d3a4bb5f1dd0dc52095a0f49f8659caf6013871ded11687cf22628"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+    "old_sha256": "11aedbc452dd14de4bf5fed792547141a8da2b1a29e9d1a0ae6fdf2d1cce0b2c",
+    "source_sha256": "60aef350d73c33de0ec278f20f32e8d8ec40a41dcdcb1dafa8856db0f7b1c9c7",
+    "isolated_sha256": "60aef350d73c33de0ec278f20f32e8d8ec40a41dcdcb1dafa8856db0f7b1c9c7"
+  },
+  {
+    "path": "apps/api/app/application/bounded_chat_agent.py",
+    "old_sha256": "c1b270b366d0468d30c015204e0dfe4b3debc60d561d54627ac6b70c860c8d58",
+    "source_sha256": "0122ef8e56e706fb7e6aba649a596a8cf1f560f6d698a0460e5716c6ca051f90",
+    "isolated_sha256": "0122ef8e56e706fb7e6aba649a596a8cf1f560f6d698a0460e5716c6ca051f90"
+  }
+]

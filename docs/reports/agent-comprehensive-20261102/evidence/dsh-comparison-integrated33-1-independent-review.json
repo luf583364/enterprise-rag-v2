@@ -1,0 +1,78 @@
+{
+  "case": "integrated33-1",
+  "entry": "employee API",
+  "verdict": "content acceptance failed; R2/R3 stopped",
+  "first_main_submit_raw_contains_wrong_count": true,
+  "first_submit_json_error": {
+    "message": "Expecting ',' delimiter",
+    "line": 1,
+    "column": 603,
+    "position": 602
+  },
+  "final_draft_overview": {
+    "schema_version": "attachment-document.v2",
+    "slot": "overview",
+    "title": "文件概览",
+    "body": "材料以若干提问为标题分段，主要包含五个主题：人生意义、嘴笨与反应慢的成因及改进、过程与结局孰轻孰重，以及“二狗专访”关于年轻人线下社交的观点。",
+    "items": [
+      {
+        "text": "人活着的意义是什么（含“找对爱人、找对事业”与“不要问山顶的问题”等观点）",
+        "children": []
+      },
+      {
+        "text": "嘴笨、反应慢怎么办（成因与两条改进建议）",
+        "children": []
+      },
+      {
+        "text": "过程和结局哪个更重要",
+        "children": []
+      },
+      {
+        "text": "二狗专访（关于年轻人陌生社交与牵线搭桥）",
+        "children": []
+      }
+    ],
+    "note": "",
+    "audience": ""
+  },
+  "overview_listed_items": 4,
+  "actual_overview_verifier_wire_index": 7,
+  "actual_verifier_candidate_equals_saved_document": true,
+  "coverage": [
+    {
+      "available_chunks": 10,
+      "evidence_kinds": [
+        "attachment_chunk_support"
+      ],
+      "file_id": "F1",
+      "reported_execution_coverage": [
+        "complete"
+      ],
+      "reported_source_truncated": false,
+      "selected_chunks": 10,
+      "unselected_available_chunks": 0
+    }
+  ],
+  "actual_verdict": {
+    "outcome": "supported",
+    "evidence_scope": "supplied_group"
+  },
+  "final_answer_delta_contains_wrong_count": true,
+  "final_answer_view_contains_wrong_count": true,
+  "persisted_latest_assistant_contains_wrong_count": true,
+  "current_delivered_advice_baseline": [
+    "少追问抽象山顶目标，多记录珍惜眼前具体体验",
+    "主动练习第三视角复述",
+    "坚持书写",
+    "评价事件和判断他人引入概率视角，不以单一经验下结论"
+  ],
+  "no_expected_fixed_table_row_count": true,
+  "record_repair_triggered": false,
+  "budget": {
+    "main_calls": 3,
+    "verifier_calls": 6,
+    "total_tokens": 51136,
+    "seconds": 33.47417970000242
+  },
+  "other_review": "Four source themes covered; no unsupported respective mapping, no absolute online-effect assertion, no grammatical-third-person substitution. 即兴 is an unsupported style descriptor, a lesser issue than the concrete count mismatch."
+}

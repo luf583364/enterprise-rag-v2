@@ -1,0 +1,111 @@
+{
+  "isolated_database": "sqlite:///E:/TraeWorkStation/enterprise-rag-v2/tests/.demand-real-20261105/workspace/data/app.db",
+  "bindings": [
+    {
+      "purpose": "answer",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "question_decompose",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "query_rewrite",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "conversation_title",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "query_understanding",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "workspace_intent",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "attachment_analysis",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "knowledge_analysis",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "knowledge_base_rerank",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "knowledge_base_profile",
+      "mode": "connected",
+      "model": "deepseek-flash",
+      "destination": "deepseek-official",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 393216
+    },
+    {
+      "purpose": "ocr",
+      "mode": "connected",
+      "model": "glm-ocr",
+      "destination": "glm-current",
+      "max_output_tokens": null,
+      "model_max_output_tokens": null
+    },
+    {
+      "purpose": "embedding",
+      "mode": "connected",
+      "model": "embedding-3",
+      "destination": "glm-current",
+      "max_output_tokens": null,
+      "model_max_output_tokens": null
+    },
+    {
+      "purpose": "analysis_planning",
+      "mode": "connected",
+      "model": "glm-5.1",
+      "destination": "glm-current",
+      "max_output_tokens": null,
+      "model_max_output_tokens": 131072
+    }
+  ],
+  "release_id": "e3578b4a24df420c88859b92e95814ca",
+  "network_calls": 34
+}

@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+    "file_name": "两场消防演练登记单.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 37505,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

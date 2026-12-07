@@ -1,0 +1,110 @@
+{
+  "source_hashes_unchanged": true,
+  "checks": [
+    {
+      "task": "purchase-fact",
+      "view_available": true,
+      "canonical_json_roundtrip_equal": true,
+      "copy_text_equal": true,
+      "whole_stream_blocks_equal": true,
+      "begin_citations_equal": true,
+      "summary_stream_text_equal": true,
+      "table_stream_rows_equal": true,
+      "artifact_count": 0,
+      "block_kinds": [
+        "key_findings",
+        "citations"
+      ],
+      "claim_count": 1,
+      "note": "Transport projection and canonical DTO roundtrip; not a live browser/session-history test."
+    },
+    {
+      "task": "shift-fact",
+      "view_available": true,
+      "canonical_json_roundtrip_equal": true,
+      "copy_text_equal": true,
+      "whole_stream_blocks_equal": true,
+      "begin_citations_equal": true,
+      "summary_stream_text_equal": true,
+      "table_stream_rows_equal": true,
+      "artifact_count": 0,
+      "block_kinds": [
+        "key_findings",
+        "citations"
+      ],
+      "claim_count": 1,
+      "note": "Transport projection and canonical DTO roundtrip; not a live browser/session-history test."
+    },
+    {
+      "task": "purchase-summary",
+      "view_available": true,
+      "canonical_json_roundtrip_equal": true,
+      "copy_text_equal": true,
+      "whole_stream_blocks_equal": true,
+      "begin_citations_equal": true,
+      "summary_stream_text_equal": true,
+      "table_stream_rows_equal": true,
+      "artifact_count": 0,
+      "block_kinds": [
+        "summary",
+        "limitations",
+        "citations"
+      ],
+      "claim_count": 0,
+      "note": "Transport projection and canonical DTO roundtrip; not a live browser/session-history test."
+    },
+    {
+      "task": "purchase-table",
+      "view_available": true,
+      "canonical_json_roundtrip_equal": true,
+      "copy_text_equal": true,
+      "whole_stream_blocks_equal": true,
+      "begin_citations_equal": true,
+      "summary_stream_text_equal": true,
+      "table_stream_rows_equal": true,
+      "artifact_count": 0,
+      "block_kinds": [
+        "data_table",
+        "citations"
+      ],
+      "claim_count": 0,
+      "note": "Transport projection and canonical DTO roundtrip; not a live browser/session-history test."
+    },
+    {
+      "task": "shift-summary",
+      "view_available": true,
+      "canonical_json_roundtrip_equal": true,
+      "copy_text_equal": true,
+      "whole_stream_blocks_equal": true,
+      "begin_citations_equal": true,
+      "summary_stream_text_equal": true,
+      "table_stream_rows_equal": true,
+      "artifact_count": 0,
+      "block_kinds": [
+        "summary",
+        "key_findings",
+        "limitations",
+        "citations"
+      ],
+      "claim_count": 1,
+      "note": "Transport projection and canonical DTO roundtrip; not a live browser/session-history test."
+    },
+    {
+      "task": "shift-table",
+      "view_available": true,
+      "canonical_json_roundtrip_equal": true,
+      "copy_text_equal": true,
+      "whole_stream_blocks_equal": true,
+      "begin_citations_equal": true,
+      "summary_stream_text_equal": true,
+      "table_stream_rows_equal": true,
+      "artifact_count": 0,
+      "block_kinds": [
+        "data_table",
+        "citations"
+      ],
+      "claim_count": 0,
+      "note": "Transport projection and canonical DTO roundtrip; not a live browser/session-history test."
+    }
+  ]
+}

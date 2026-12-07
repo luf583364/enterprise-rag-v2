@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="37" time="23.239" timestamp="2026-11-02T19:51:10.939750+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[supported]" time="5.384"><failure message="assert (3 == 3 and 2 == 3)&#10; +  where 2 = len([{'max_tokens': 1000, 'messages': [{'content': '你是企业助手。只在用户请求实际执行时调用工具；聊天、改写、解释、讨论方案直接回答。\n用户说不查询、不生成文件时严格遵守。只更换用户修改的条...t&quot;, &quot;text&quot;: &quot;坚持书写。&quot;}', 'role': 'tool', 'tool_call_id': 'call-1'}], 'model': 'fake', 'parallel_tool_calls': False, ...}])">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/pytest-draft-revision-15/test_rejected_document_returns0')
+revision = 'supported'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('revision', ['supported', 'wrong_slot', 'declined'])
+    async def test_rejected_document_returns_to_same_graph_with_original_budget(tmp_path, revision):
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentDraftReviewV1
+        from app.domain.query_routing.hashing import canonical_sha256
+        proposal=AttachmentAnalysisDraftV1.model_validate({'claims':[
+            {'source_refs':['attachment'],'document':{'slot':'conclusion','body':'材料建议坚持书写。'}},
+            {'source_refs':['attachment'],'document':{'slot':'overview','title':'概览','body':'全文没有任何方法。'}},
+            {'source_refs':['attachment'],'document':{'slot':'finding','title':'方法','body':'坚持书写。'}},
+        ]})
+        received=[]
+        async def legacy(request,**kwargs):
+            candidate=kwargs['attachment_analysis_draft']
+            received.append(candidate)
+            first=len(received)==1
+            if first:
+                kwargs['attachment_draft_review_consumer'](AttachmentDraftReviewV1(
+                    request_id=kwargs['request_id_override'],draft_hash=canonical_sha256(candidate),
+                    rejected_documents=[{'candidate_index':1,'slot':'overview','reason_code':'ATTACHMENT_SEMANTIC_NOT_ENTAILED'}]))
+                yield NS(type='verified_section',marker='already-verified-fact')
+            else:
+                assert request.verified_section_stream_version is None
+                assert 'attachment_draft_review_consumer' not in kwargs
+                assert candidate.claims[0]==proposal.claims[0] and candidate.claims[2]==proposal.claims[2]
+                assert candidate.claims[1].source_refs==proposal.claims[1].source_refs
+            kwargs['delivery_view_consumer'](View(view_model_id='final',status='partial' if first else 'ready',blocks=[]))
+            yield AnswerDeltaEvent(content='首次部分结果' if first else '修订后结果')
+            yield DoneEvent(request_id='test-request',latency_ms=1)
+        correction={'candidate_index':1,'document':{'slot':'overview' if revision!='wrong_slot' else 'finding',
+            'title':'概览','body':'材料讨论书写练习。'}}
+        turns=[('read_attachment',{'attachment_ref':'attachment'}),
+            ('submit_attachment_analysis',{'draft':proposal.model_dump(mode='json')})]
+        turns.append((None,{}) if revision=='declined' else ('revise_attachment_analysis',{'revisions':[correction]}))
+        source=NS(source_id='attachment',text='坚持书写。',content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        state,inputs,events,_=await run_agent(tmp_path,turns,read=lambda:[source],delegate=legacy)
+&gt;       assert state['model_calls']==3 and len(inputs)==3
+E       assert (3 == 3 and 2 == 3)
+E        +  where 2 = len([{'max_tokens': 1000, 'messages': [{'content': '你是企业助手。只在用户请求实际执行时调用工具；聊天、改写、解释、讨论方案直接回答。\n用户说不查询、不生成文件时严格遵守。只更换用户修改的条...t", "text": "坚持书写。"}', 'role': 'tool', 'tool_call_id': 'call-1'}], 'model': 'fake', 'parallel_tool_calls': False, ...}])
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:46: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[wrong_slot]" time="0.494"><failure message="assert (3 == 3 and 2 == 3)&#10; +  where 2 = len([{'max_tokens': 1000, 'messages': [{'content': '你是企业助手。只在用户请求实际执行时调用工具；聊天、改写、解释、讨论方案直接回答。\n用户说不查询、不生成文件时严格遵守。只更换用户修改的条...t&quot;, &quot;text&quot;: &quot;坚持书写。&quot;}', 'role': 'tool', 'tool_call_id': 'call-1'}], 'model': 'fake', 'parallel_tool_calls': False, ...}])">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/pytest-draft-revision-15/test_rejected_document_returns1')
+revision = 'wrong_slot'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('revision', ['supported', 'wrong_slot', 'declined'])
+    async def test_rejected_document_returns_to_same_graph_with_original_budget(tmp_path, revision):
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentDraftReviewV1
+        from app.domain.query_routing.hashing import canonical_sha256
+        proposal=AttachmentAnalysisDraftV1.model_validate({'claims':[
+            {'source_refs':['attachment'],'document':{'slot':'conclusion','body':'材料建议坚持书写。'}},
+            {'source_refs':['attachment'],'document':{'slot':'overview','title':'概览','body':'全文没有任何方法。'}},
+            {'source_refs':['attachment'],'document':{'slot':'finding','title':'方法','body':'坚持书写。'}},
+        ]})
+        received=[]
+        async def legacy(request,**kwargs):
+            candidate=kwargs['attachment_analysis_draft']
+            received.append(candidate)
+            first=len(received)==1
+            if first:
+                kwargs['attachment_draft_review_consumer'](AttachmentDraftReviewV1(
+                    request_id=kwargs['request_id_override'],draft_hash=canonical_sha256(candidate),
+                    rejected_documents=[{'candidate_index':1,'slot':'overview','reason_code':'ATTACHMENT_SEMANTIC_NOT_ENTAILED'}]))
+                yield NS(type='verified_section',marker='already-verified-fact')
+            else:
+                assert request.verified_section_stream_version is None
+                assert 'attachment_draft_review_consumer' not in kwargs
+                assert candidate.claims[0]==proposal.claims[0] and candidate.claims[2]==proposal.claims[2]
+                assert candidate.claims[1].source_refs==proposal.claims[1].source_refs
+            kwargs['delivery_view_consumer'](View(view_model_id='final',status='partial' if first else 'ready',blocks=[]))
+            yield AnswerDeltaEvent(content='首次部分结果' if first else '修订后结果')
+            yield DoneEvent(request_id='test-request',latency_ms=1)
+        correction={'candidate_index':1,'document':{'slot':'overview' if revision!='wrong_slot' else 'finding',
+            'title':'概览','body':'材料讨论书写练习。'}}
+        turns=[('read_attachment',{'attachment_ref':'attachment'}),
+            ('submit_attachment_analysis',{'draft':proposal.model_dump(mode='json')})]
+        turns.append((None,{}) if revision=='declined' else ('revise_attachment_analysis',{'revisions':[correction]}))
+        source=NS(source_id='attachment',text='坚持书写。',content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        state,inputs,events,_=await run_agent(tmp_path,turns,read=lambda:[source],delegate=legacy)
+&gt;       assert state['model_calls']==3 and len(inputs)==3
+E       assert (3 == 3 and 2 == 3)
+E        +  where 2 = len([{'max_tokens': 1000, 'messages': [{'content': '你是企业助手。只在用户请求实际执行时调用工具；聊天、改写、解释、讨论方案直接回答。\n用户说不查询、不生成文件时严格遵守。只更换用户修改的条...t", "text": "坚持书写。"}', 'role': 'tool', 'tool_call_id': 'call-1'}], 'model': 'fake', 'parallel_tool_calls': False, ...}])
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:46: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[declined]" time="0.500"><failure message="assert (3 == 3 and 2 == 3)&#10; +  where 2 = len([{'max_tokens': 1000, 'messages': [{'content': '你是企业助手。只在用户请求实际执行时调用工具；聊天、改写、解释、讨论方案直接回答。\n用户说不查询、不生成文件时严格遵守。只更换用户修改的条...t&quot;, &quot;text&quot;: &quot;坚持书写。&quot;}', 'role': 'tool', 'tool_call_id': 'call-1'}], 'model': 'fake', 'parallel_tool_calls': False, ...}])">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/pytest-draft-revision-15/test_rejected_document_returns2')
+revision = 'declined'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('revision', ['supported', 'wrong_slot', 'declined'])
+    async def test_rejected_document_returns_to_same_graph_with_original_budget(tmp_path, revision):
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentDraftReviewV1
+        from app.domain.query_routing.hashing import canonical_sha256
+        proposal=AttachmentAnalysisDraftV1.model_validate({'claims':[
+            {'source_refs':['attachment'],'document':{'slot':'conclusion','body':'材料建议坚持书写。'}},
+            {'source_refs':['attachment'],'document':{'slot':'overview','title':'概览','body':'全文没有任何方法。'}},
+            {'source_refs':['attachment'],'document':{'slot':'finding','title':'方法','body':'坚持书写。'}},
+        ]})
+        received=[]
+        async def legacy(request,**kwargs):
+            candidate=kwargs['attachment_analysis_draft']
+            received.append(candidate)
+            first=len(received)==1
+            if first:
+                kwargs['attachment_draft_review_consumer'](AttachmentDraftReviewV1(
+                    request_id=kwargs['request_id_override'],draft_hash=canonical_sha256(candidate),
+                    rejected_documents=[{'candidate_index':1,'slot':'overview','reason_code':'ATTACHMENT_SEMANTIC_NOT_ENTAILED'}]))
+                yield NS(type='verified_section',marker='already-verified-fact')
+            else:
+                assert request.verified_section_stream_version is None
+                assert 'attachment_draft_review_consumer' not in kwargs
+                assert candidate.claims[0]==proposal.claims[0] and candidate.claims[2]==proposal.claims[2]
+                assert candidate.claims[1].source_refs==proposal.claims[1].source_refs
+            kwargs['delivery_view_consumer'](View(view_model_id='final',status='partial' if first else 'ready',blocks=[]))
+            yield AnswerDeltaEvent(content='首次部分结果' if first else '修订后结果')
+            yield DoneEvent(request_id='test-request',latency_ms=1)
+        correction={'candidate_index':1,'document':{'slot':'overview' if revision!='wrong_slot' else 'finding',
+            'title':'概览','body':'材料讨论书写练习。'}}
+        turns=[('read_attachment',{'attachment_ref':'attachment'}),
+            ('submit_attachment_analysis',{'draft':proposal.model_dump(mode='json')})]
+        turns.append((None,{}) if revision=='declined' else ('revise_attachment_analysis',{'revisions':[correction]}))
+        source=NS(source_id='attachment',text='坚持书写。',content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        state,inputs,events,_=await run_agent(tmp_path,turns,read=lambda:[source],delegate=legacy)
+&gt;       assert state['model_calls']==3 and len(inputs)==3
+E       assert (3 == 3 and 2 == 3)
+E        +  where 2 = len([{'max_tokens': 1000, 'messages': [{'content': '你是企业助手。只在用户请求实际执行时调用工具；聊天、改写、解释、讨论方案直接回答。\n用户说不查询、不生成文件时严格遵守。只更换用户修改的条...t", "text": "坚持书写。"}', 'role': 'tool', 'tool_call_id': 'call-1'}], 'model': 'fake', 'parallel_tool_calls': False, ...}])
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:46: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_draft_review_identity_mismatch_is_not_repairable" time="0.381" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_refuses_missing_or_changed_verified_rows[rows0]" time="0.005" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_refuses_missing_or_changed_verified_rows[rows1]" time="0.006" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_uses_verified_identity_and_preserves_cells" time="0.005" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_partial_export_keeps_only_verified_rows_in_submitted_order" time="0.005" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_retains_range_limitations_when_all_candidate_rows_pass" time="0.483" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_projects_old_cells_and_verifies_appended_values[False]" time="0.467" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_projects_old_cells_and_verifies_appended_values[True]" time="0.503" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-False]" time="0.461" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-True]" time="0.574" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-prose]" time="0.584" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-False]" time="0.476" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-True]" time="0.602" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-prose]" time="0.599" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_same_request_replays_but_changed_input_conflicts" time="0.021" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_new_transport_negotiation_does_not_rebind_old_task" time="0.028" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_budget_and_cancel_survive_restart" time="0.068" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_real_graph_passes_read_result_into_write_and_generates_exact_file" time="0.467" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_invalid_parameters_reach_next_turn_without_side_effects" time="0.445" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_export_reuses_verified_file_and_refuses_changed_values" time="0.349" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_disjoint_periods_preserve_all_rows_in_one_table_and_download" time="0.365" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_read_without_write_uses_grounded_attachment_delivery" time="0.331" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_delegated_terminal_route_preserves_rejection_without_error_event[reject-failed]" time="0.236" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_delegated_terminal_route_preserves_rejection_without_error_event[clarify-completed]" time="0.241" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_graph_stops_at_original_budget_after_repeated_invalid_parameters" time="0.449" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_export_failure_resume_reuses_query_result_and_original_checkpoint" time="0.480" /><testcase classname="app.tests.test_bounded_operation_progress" name="test_cancel_freezes_progress_and_new_attempt_retains_operation_history" time="0.076" /><testcase classname="app.tests.test_bounded_operation_progress" name="test_manifest_change_blocks_same_original_hash_replay" time="0.029" /><testcase classname="app.tests.test_bounded_operation_progress" name="test_derived_file_guard_rejects_changed_base[content]" time="0.056" /><testcase classname="app.tests.test_bounded_operation_progress" name="test_derived_file_guard_rejects_changed_base[hash]" time="0.066" /><testcase classname="app.tests.test_bounded_operation_progress" name="test_derived_file_guard_rejects_changed_base[actor]" time="0.067" /><testcase classname="app.tests.test_bounded_operation_progress" name="test_derived_file_guard_rejects_changed_base[session]" time="0.059" /><testcase classname="app.tests.test_bounded_operation_progress" name="test_derived_file_guard_rejects_changed_base[status]" time="0.066" /><testcase classname="app.tests.test_bounded_operation_progress" name="test_derived_file_guard_rejects_changed_base[path]" time="0.068" /></testsuite></testsuites>

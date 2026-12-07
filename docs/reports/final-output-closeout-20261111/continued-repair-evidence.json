@@ -1,0 +1,137 @@
+{
+  "score": 90,
+  "scope": "frozen development cases, with disclosed reuse and local replay",
+  "cases": {
+    "01": "passed_in_recorded_scope",
+    "02": "passed_in_recorded_scope",
+    "03": "passed_in_recorded_scope",
+    "04": "passed_in_recorded_scope",
+    "05": "passed_in_recorded_scope",
+    "06": "passed_in_recorded_scope",
+    "07": "pending_two_real_runs",
+    "08": "passed_in_recorded_scope",
+    "09": "passed_in_recorded_scope",
+    "10": "passed_in_recorded_scope"
+  },
+  "source_file_hashes": {
+    "apps/api/app/api/bounded_agent.py": "0081773e48c7040609498f8e90819bac93d46d33d9331007d4802e6da2a0425e",
+    "apps/api/app/api/chat.py": "879acf697c1474fd6dcfd4d8a12fcc4d819bf97e7c8d3457f869265b4f3822b2",
+    "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py": "6355fe382010be923f31ab8ed815ac2b983ac634331af5b8562cba3c5fbc58a7",
+    "apps/api/app/application/model_access/chat_model_sources.py": "41075d76f6b6c83273e76434b30932935bfc403ad27cb7b1f89f61758044cccb",
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "dca874debd47cbf51cd89a3639caa9f87f76804e371cbf99a1e3db6ba5feba5f",
+    "apps/api/app/domain/context/agent.py": "d3ac6e0db22a098d7c49824bfa8124f3b948c810bf96ff3370fed256f0653682",
+    "apps/api/app/domain/context/resolver.py": "f2100f81262c3ffe76b21caf92603a2af5b0d8fccd694bc8c0b8d4d4cef77fb5",
+    "apps/api/app/tests/test_attachment_request_coverage_runtime.py": "3ff4659ddfd3a50a791a14b3cf8a4e354ef1312e6e050fa08eb7cb9c7ff47061",
+    "apps/api/app/tests/test_bounded_chat_agent.py": "953aa8c9f19d60d112d9f7098a16bb10ab7527ce167d9dd9cf4e1da628bd8190",
+    "apps/api/app/tests/test_bounded_query_adapter.py": "9b8124e1f231c7c4078367192976f873c67c26be0c1569914a9738c893fca5cd",
+    "apps/api/app/tests/test_chat_model_sources.py": "3303ba06db4a10e392ffe00ddb5348650bc8a9c2db08ec5342beac843f206dbe"
+  },
+  "unrelated_workspace_changes_preserved": [
+    "apps/api/app/api/knowledge_base_retrieval_preview.py",
+    "apps/api/app/application/knowledge_base/knowledge_base_retrieval_preview.py",
+    "apps/api/app/domain/retrieval/lexical.py",
+    "apps/api/app/infrastructure/governed_http.py",
+    "apps/api/app/infrastructure/vector/sqlite_store.py",
+    "apps/api/app/tests/test_governed_http_diagnostics.py",
+    "apps/api/app/tests/test_knowledge_base_retrieval_preview.py",
+    "apps/web/src/components/KnowledgeRetrievalPreview.vue"
+  ],
+  "production_deployment": false,
+  "order_validation": [
+    {
+      "turn": 1,
+      "year": 2025,
+      "rows": 12,
+      "all_values_match_frozen_local_oracle": true,
+      "model_output_reused": true
+    },
+    {
+      "turn": 2,
+      "year": 2025,
+      "rows": 12,
+      "all_values_match_frozen_local_oracle": true,
+      "model_output_reused": false,
+      "workbook_sha256": "2df25d79bbeff927103421e8e0274ec79f2fe07f50913f00106a55a687bed4c0",
+      "workbook_rows_equal": true
+    },
+    {
+      "turn": 3,
+      "year": 2024,
+      "rows": 12,
+      "all_values_match_frozen_local_oracle": true,
+      "model_output_reused": false,
+      "workbook_sha256": "f21bbc87dd309498593fe3bf4e42df644ebf6d6319e6b69cc9fab42328d1da0c",
+      "workbook_rows_equal": true
+    }
+  ],
+  "order_fresh_model_calls": 4,
+  "order_frozen_data_local_only": true,
+  "knowledge_preflight_model_attempt_before_final_fix": {
+    "raw_query": "改成表格，保留型号、规格和引用。",
+    "action": "clarify",
+    "relation_type": "ambiguous",
+    "effective_query": null,
+    "history_scope": "none",
+    "router_required": false,
+    "execution_mode": "clarification",
+    "memory_target": null,
+    "conversation_action": "clarify",
+    "confidence": 1.0,
+    "rule_hit": "llm_fallback_context_dependent",
+    "reason_tags": [
+      "llm_called",
+      "llm_failed"
+    ]
+  },
+  "knowledge_final_effective_queries_equal_to_previous_two_verified_runs": true,
+  "knowledge_replay_limitation": "Exact whole-prompt replay can stop on row/chunk order; previous real final bodies retained, no output or evidence aliases edited.",
+  "prior_authorization_used": {
+    "requests": 112,
+    "tokens": 820004,
+    "deadline_utc": "2026-11-11T09:13:47Z"
+  },
+  "new_attachment_authorization": "pending",
+  "tests": {
+    "round-three": {
+      "tests": 252,
+      "failures": 0,
+      "errors": 0
+    },
+    "coverage-final": {
+      "tests": 77,
+      "failures": 0,
+      "errors": 0
+    },
+    "record-rebind": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0
+    },
+    "exports-fixed": {
+      "tests": 26,
+      "failures": 0,
+      "errors": 0
+    },
+    "presentation-final": {
+      "tests": 64,
+      "failures": 0,
+      "errors": 0
+    }
+  },
+  "order_history_download": [
+    {
+      "turn": 2,
+      "history_body_equal": true,
+      "same_file_receipt": true,
+      "download_status": 200,
+      "sha256": "2df25d79bbeff927103421e8e0274ec79f2fe07f50913f00106a55a687bed4c0"
+    },
+    {
+      "turn": 3,
+      "history_body_equal": true,
+      "same_file_receipt": true,
+      "download_status": 200,
+      "sha256": "f21bbc87dd309498593fe3bf4e42df644ebf6d6319e6b69cc9fab42328d1da0c"
+    }
+  ]
+}

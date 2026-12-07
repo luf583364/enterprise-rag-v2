@@ -1,0 +1,124 @@
+{
+  "captured_at": "2026-10-26T15:56:29.258Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 40\n23:55\n验收 COMPARE-03\n23:55\n验收 COMPARE-02\n23:53\n验收 COMPARE-01\n23:50\n区分验收会议决定与建议\n23:42\n提取验收会议B待办\n23:40\n智能对话 34\n23:39\n智能对话 33\n23:35\n智能对话 32\n23:34\n查询2025年月实际出库运单量\n23:33\n查询2025月度实际应付金额\n23:32\n智能对话 29\n23:31\n查询2025全年销售额及趋势\n23:30\n分析验收工作计划完成情况\n23:24\n23:23\n列出HTML示例代码与负责人\n23:22\n23:21\n查询2025月配送量并核对数值一致性\n23:16\n查询2025月物流票数并比对快照\n23:15\n验收 PPT-03\n23:15\n23:14\n比对2025各月订单数与冻结库SQL\n23:14\n验收 PPT-02\n23:13\n23:13\n验收 PPT-01\n23:11\n23:08\n验收 REPORT-02\n23:08\n验收 REPORT-01\n23:06\n验收 WRITE-03\n23:04\n验收 WRITE-02\n23:02\n22:59\n验收 WRITE-01\n22:58\n22:52\n读取设备检修验收图片\n22:52\n22:50\n22:50\n验收附件伪指令查负责人\n22:46\n验收计划设备检修负责人\n22:41\n22:15\n请求一句话回应\n22:13\n\n40 个对话 · 按时间分组\n\n智能对话 40\n本次附件\n对话目录\n1\n个问题\n\n根据公司现行考勤制度，迟到和早退如何界定？请引用原文。\n\n23:56\n复制\nDHE 助手\n23:56\n处理失败\n回答未完成\n用时 10 秒\n\n当前请求未通过路由校验，请调整问题后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T15:56:05.223Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T15:56:09.441Z",
+        "request_body": "{\"message\":\"根据公司现行考勤制度，迟到和早退如何界定？请引用原文。\",\"session_id\":\"session-ed142f3a-1fb7-48eb-b501-a4015ad328fd\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-cbfb46fe-475a-4c0f-96a4-a6205aa4f681\",\"expected_session_revision\":0,\"attachment_refs\":[],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"8bc1479c-c90c-42ae-b10b-4d907381dc57\", \"session_id\": \"session-ed142f3a-1fb7-48eb-b501-a4015ad328fd\", \"timestamp\": \"2026-10-26T15:56:13.296286+00:00\"}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"ROUTE_PLAN_REJECT\", \"flags\": {\"route_plan_disposition\": \"reject\", \"retrieval_skipped\": true, \"execution_skipped\": true, \"reason_codes\": [\"ROUTE_PLAN_REJECT\", \"REQUIREMENT_SPAN_MISMATCH\"]}, \"clarification\": null, \"terminal_stage\": \"routing\"}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"route_plan_guard\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"当前请求未通过路由校验，请调整问题后重试。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"8bc1479c-c90c-42ae-b10b-4d907381dc57\", \"latency_ms\": 10000}\n\n",
+        "completed": "2026-10-26T15:56:23.334Z"
+      }
+    ]
+  },
+  "session_id": "session-ed142f3a-1fb7-48eb-b501-a4015ad328fd",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "da2603a181b446c6afda9178fde91808",
+        "session_id": "session-ed142f3a-1fb7-48eb-b501-a4015ad328fd",
+        "role": "user",
+        "content": "根据公司现行考勤制度，迟到和早退如何界定？请引用原文。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:56:11.504395+00:00"
+      },
+      {
+        "message_id": "1e8d7da408b247ad9254ea4edab8ebea",
+        "session_id": "session-ed142f3a-1fb7-48eb-b501-a4015ad328fd",
+        "role": "assistant",
+        "content": "当前请求未通过路由校验，请调整问题后重试。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "8bc1479c-c90c-42ae-b10b-4d907381dc57",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T15:56:23.299556+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:50:41.529651Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:50:41.529651Z"
+    }
+  },
+  "case_id": "QA-01-V2",
+  "question": "根据公司现行考勤制度，迟到和早退如何界定？请引用原文。",
+  "elapsed_s": 25.522008180618286,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "da2603a181b446c6afda9178fde91808",
+        "session_id": "session-ed142f3a-1fb7-48eb-b501-a4015ad328fd",
+        "role": "user",
+        "content": "根据公司现行考勤制度，迟到和早退如何界定？请引用原文。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:56:11.504395+00:00"
+      },
+      {
+        "message_id": "1e8d7da408b247ad9254ea4edab8ebea",
+        "session_id": "session-ed142f3a-1fb7-48eb-b501-a4015ad328fd",
+        "role": "assistant",
+        "content": "当前请求未通过路由校验，请调整问题后重试。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "8bc1479c-c90c-42ae-b10b-4d907381dc57",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T15:56:23.299556+00:00"
+      }
+    ],
+    "text": "验\n配色\n验\n验收专用-employee"
+  },
+  "history_equal_after_reload": true
+}

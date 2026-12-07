@@ -1,0 +1,251 @@
+{
+  "case_id": "PPT-02",
+  "layer": "real_employee_http",
+  "question": "根据验收材料A、B、C制作三页PPT，每个来源单独一页，完整保留标题、事实和来源。",
+  "events": [
+    {
+      "type": "start",
+      "request_id": "ab67a673-142d-4063-94e1-35465a3d1463",
+      "session_id": "a114fad744ec408d986130d3b8d67db6",
+      "timestamp": "2026-10-26T15:13:19.828997+00:00"
+    },
+    {
+      "type": "office_skill_run",
+      "contract_version": "office-skill-run.v1",
+      "request_id": "ab67a673-142d-4063-94e1-35465a3d1463",
+      "run_id": "6781de9c-7d0f-4b5b-9d77-43b2b380e138",
+      "session_id": "a114fad744ec408d986130d3b8d67db6",
+      "status": "queued",
+      "skill_pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。"
+    },
+    {
+      "type": "done",
+      "request_id": "ab67a673-142d-4063-94e1-35465a3d1463",
+      "latency_ms": 1781
+    }
+  ],
+  "session": {
+    "session_id": "a114fad744ec408d986130d3b8d67db6",
+    "session_type": "dialogue",
+    "title": "验收 PPT-02",
+    "message_revision": 0,
+    "created_at": "2026-10-26T15:13:15.244673+00:00",
+    "updated_at": "2026-10-26T15:13:15.244673+00:00",
+    "network_binding": {
+      "session_id": "a114fad744ec408d986130d3b8d67db6",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T15:13:15.244673Z"
+    }
+  },
+  "uploads": [
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_28d9909fe36a4ca98d1f55637c1c589b",
+        "file_name": "验收材料A.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36742,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    },
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_fd2b41290c7b4e17afdcff1baf771ba9",
+        "file_name": "验收材料B.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36741,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    },
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_3749ac4080b045db931195351cbc8b48",
+        "file_name": "验收材料C.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36710,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    }
+  ],
+  "request": {
+    "message": "根据验收材料A、B、C制作三页PPT，每个来源单独一页，完整保留标题、事实和来源。",
+    "session_id": "a114fad744ec408d986130d3b8d67db6",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-e10a6520c8be4ae496870c11a82e909e",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_28d9909fe36a4ca98d1f55637c1c589b",
+      "att_fd2b41290c7b4e17afdcff1baf771ba9",
+      "att_3749ac4080b045db931195351cbc8b48"
+    ],
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "skill_selection": {
+      "pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "output_format": "pptx",
+      "title": "验收 PPT-02"
+    }
+  },
+  "chat_status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"ab67a673-142d-4063-94e1-35465a3d1463\", \"session_id\": \"a114fad744ec408d986130d3b8d67db6\", \"timestamp\": \"2026-10-26T15:13:19.828997+00:00\"}\n\nevent: office_skill_run\ndata: {\"type\": \"office_skill_run\", \"contract_version\": \"office-skill-run.v1\", \"request_id\": \"ab67a673-142d-4063-94e1-35465a3d1463\", \"run_id\": \"6781de9c-7d0f-4b5b-9d77-43b2b380e138\", \"session_id\": \"a114fad744ec408d986130d3b8d67db6\", \"status\": \"queued\", \"skill_pin\": {\"skill_id\": \"office.source-report\", \"revision\": 1, \"skill_version\": \"1.0.0\", \"content_hash\": \"085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f\"}, \"artifacts\": [], \"workbook_summary\": null, \"error_code\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"已创建办公任务，可在任务卡查看进度和验证后的文件。\"}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"ab67a673-142d-4063-94e1-35465a3d1463\", \"latency_ms\": 1781}\n\n",
+  "run_status": 200,
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "6781de9c-7d0f-4b5b-9d77-43b2b380e138",
+    "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+    "workspace_id": "organization-default",
+    "session_id": "a114fad744ec408d986130d3b8d67db6",
+    "skill_pin": {
+      "skill_id": "office.source-report",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+    },
+    "idempotency_key": "a26-e10a6520c8be4ae496870c11a82e909e",
+    "payload_hash": "76e22d9e54c6ba03381eab47934794b5f33bf971938cdf98b24725eb3e7aad01",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "ab67a673-142d-4063-94e1-35465a3d1463",
+    "input_ref": "25625483025ca9acc75a150bbceef6a1b749e171995cb45652a4dc121e898fa9",
+    "artifacts": [
+      {
+        "artifact_id": "office-a5875529152ca4974ce8ebe0e4a8c09d2ceb40fbc8c06c990e5f65714c030bc5",
+        "filename": "result.pptx",
+        "media_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "size_bytes": 31649,
+        "sha256": "a5875529152ca4974ce8ebe0e4a8c09d2ceb40fbc8c06c990e5f65714c030bc5",
+        "verified_content_hash": "023ba8507f0ab14f9fb14e41353484c98ee4ee29fed7e41e863f618372274b86"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:13:21.459406Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T15:13:21.483859Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-26T15:15:29.614896Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-26T15:15:30.977193Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-26T15:13:21.459406Z",
+    "updated_at": "2026-10-26T15:15:30.977193Z"
+  },
+  "history": [
+    {
+      "message_id": "fd08895988154c59a6c5e2f4dedde8b0",
+      "session_id": "a114fad744ec408d986130d3b8d67db6",
+      "role": "user",
+      "content": "根据验收材料A、B、C制作三页PPT，每个来源单独一页，完整保留标题、事实和来源。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_28d9909fe36a4ca98d1f55637c1c589b",
+                "att_fd2b41290c7b4e17afdcff1baf771ba9",
+                "att_3749ac4080b045db931195351cbc8b48"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:13:18.051658+00:00"
+    },
+    {
+      "message_id": "ce329c0637554cc98c7f1cdd6df77c9f",
+      "session_id": "a114fad744ec408d986130d3b8d67db6",
+      "role": "assistant",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": {
+          "type": "office_skill_run",
+          "contract_version": "office-skill-run.v1",
+          "request_id": "ab67a673-142d-4063-94e1-35465a3d1463",
+          "run_id": "6781de9c-7d0f-4b5b-9d77-43b2b380e138",
+          "session_id": "a114fad744ec408d986130d3b8d67db6",
+          "status": "queued",
+          "skill_pin": {
+            "skill_id": "office.source-report",
+            "revision": 1,
+            "skill_version": "1.0.0",
+            "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+          },
+          "artifacts": [],
+          "workbook_summary": null,
+          "error_code": null
+        }
+      },
+      "request_id": "ab67a673-142d-4063-94e1-35465a3d1463",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:13:21.637365+00:00"
+    }
+  ]
+}

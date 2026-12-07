@@ -1,0 +1,68 @@
+[
+  {
+    "id": "glm-current",
+    "url": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+    "status": "401",
+    "curl_exit": 0
+  },
+  {
+    "id": "deepseek-official",
+    "url": "https://api.deepseek.com/models",
+    "status": "401",
+    "curl_exit": 0
+  },
+  {
+    "id": "moonshot-cn-official",
+    "url": "https://api.moonshot.cn/v1/models",
+    "status": "401",
+    "curl_exit": 0
+  },
+  {
+    "id": "openai-official",
+    "url": "https://api.openai.com/v1/models",
+    "status": "000",
+    "curl_exit": 28
+  },
+  {
+    "id": "qwen-official",
+    "url": "https://dashscope.aliyuncs.com/compatible-mode/v1/models",
+    "status": "401",
+    "curl_exit": 0
+  },
+  {
+    "id": "doubao-official",
+    "url": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+    "status": "401",
+    "curl_exit": 0
+  },
+  {
+    "id": "minimax-official",
+    "url": "https://api.minimax.cn/v1/chat/completions",
+    "status": "404",
+    "curl_exit": 0
+  },
+  {
+    "id": "siliconflow-official",
+    "url": "https://api.siliconflow.cn/v1/models",
+    "status": "401",
+    "curl_exit": 0
+  },
+  {
+    "id": "gemini-official",
+    "url": "https://generativelanguage.googleapis.com/v1beta/openai/models",
+    "status": "000",
+    "curl_exit": 28
+  },
+  {
+    "id": "openrouter-official",
+    "url": "https://openrouter.ai/api/v1/models",
+    "status": "200",
+    "curl_exit": 0
+  },
+  {
+    "id": "jina-official",
+    "url": "https://api.jina.ai/v1/rerank",
+    "status": "000",
+    "curl_exit": 28
+  }
+]

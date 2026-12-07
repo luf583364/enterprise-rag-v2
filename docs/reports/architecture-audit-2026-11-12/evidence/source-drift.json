@@ -1,0 +1,128 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "checked_at": "2026-11-12T15:50:18.955162+00:00",
+  "checked": 9560,
+  "changes": [
+    {
+      "path": "apps/api/app/application/analysis/attachment_verification_alignment.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "f258222c308dbcdef746bafb748cb0a81772bbb3ca00e33297381b73e337f86b",
+      "current_sha256": "5e3bd15b0d43fe568534efc3d5f6c2f8fc958ee7e2bddb0f2d921f405b96622a",
+      "baseline_size": 46622,
+      "current_size": 46910
+    },
+    {
+      "path": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "69a32717ae3cda13e2e0f8e487ed89b036e26b3bed22d36f54ed5c21b30add66",
+      "current_sha256": "b2c639c6a573097bc5b72ad061280e0f80ab7e5703eb8161728a8b82aef90d92",
+      "baseline_size": 171448,
+      "current_size": 171540
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "c76ac4fcb9b3c822c07ae7a1117c7c9dd7080c7d43ca0df538fd112aa24ac4fc",
+      "current_sha256": "09ec818acc26e9c919964f07e1b7fbbd1cd1db9c13bb538ef982b7a6435615cb",
+      "baseline_size": 24103,
+      "current_size": 24253
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "05047bb29d5d4a8544b6129e318a19ea55f3ad9a170a01e34150f70ab835fe21",
+      "current_sha256": "7f3abcb5e1671061d47c18513555a3f367cff69c6d09d351fae26259b26ea872",
+      "baseline_size": 8957,
+      "current_size": 9021
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_template.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "f09938b0d59c705a7d7354c3159ba3e2ee29510b5e9570c7d0e7ef5f5a2143d0",
+      "current_sha256": "15baf3af5918116954fb87985592b25ddd160443401ed1f25534da2088fc4f17",
+      "baseline_size": 8375,
+      "current_size": 8568
+    },
+    {
+      "path": "apps/api/app/domain/context/rewriter.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "b1cc14a3826de1952eb0657cb9c90d76f9c3c01538c355b409507ae8416fdf58",
+      "current_sha256": "10b39e64fba92f9bef24bbcd868f7bbf49786afa328203b864a039bc66e188c4",
+      "baseline_size": 58540,
+      "current_size": 59333
+    },
+    {
+      "path": "apps/api/app/domain/query_routing/semantic_task_context.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "740f4a03098467d1e5c98f71902084f92f920a0d5bf33e979ae9104900f96add",
+      "current_sha256": "c6d46e94dba7cbe2bb7509cfec3cd5ea101bffdf8f2bb3f82b22a3c6deb6af2c",
+      "baseline_size": 22286,
+      "current_size": 22760
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "74bd11466780eaaa12d96dc142d090e7ffffade0d2c7043ba5b8c5ac678c5674",
+      "current_sha256": "c63bb38230d58cb4f0fc2c5680008d0a5d09f95a2218c3a76de0135f73322f60",
+      "baseline_size": 15540,
+      "current_size": 16744
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_draft_strategy.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "d6bd407200eb07acc72263d76d8cde22562dfebc4686f85cc82d82e0c0b551f9",
+      "current_sha256": "e198722deb213a6b986db2fc33da1a2571c8e4fbaff8500f1f1400488511ab26",
+      "baseline_size": 37958,
+      "current_size": 39386
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_revision_read_seam.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "71e32a3f41bb6d13607104e351e961fcd0d6e2e098a7d6ff737c56047967e35e",
+      "current_sha256": "5d3ea4ce30df65f3ae254cd612e2dcce79247e151d47a9bb262ff7df280038d4",
+      "baseline_size": 28743,
+      "current_size": 29123
+    },
+    {
+      "path": "apps/api/app/tests/test_full_revision_content_purpose.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "1ee5c5399e79ed6b39ff3e2075a83d05d6c31ed1a60c303f791fbb2001cb0e1b",
+      "current_sha256": "0043e7d48b09d6c39ff31b09869c7b43aa4c76d37d818e1e912fcc6f5a62bea4",
+      "baseline_size": 9596,
+      "current_size": 9948
+    },
+    {
+      "path": "apps/api/app/tests/test_generated_table_edit.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "8bbac5d0dfc58e8c25822060ed54339128dc418a6671eb4b223c70b8577a16a6",
+      "current_sha256": "456551a1491369946755437dd5f55fc44178f9f6255d509e8f4e7c7739bd2d3a",
+      "baseline_size": 20145,
+      "current_size": 20351
+    },
+    {
+      "path": "apps/api/app/tests/test_routing_intent_handoff_regression.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "55237c4ab66b3b463ace06a865fd2d8a7db6368a8fbb07b9fe9fd3a9991badca",
+      "current_sha256": "3c07dad92e43258e7d13073a9fb5de45acad15ee23827f8091f1141db7a5d75f",
+      "baseline_size": 9709,
+      "current_size": 10745
+    },
+    {
+      "path": "apps/api/app/tests/test_tool_argument_syntax_diagnostic.py",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "d371331764e477a437824f2b45d406944e0ea9031f4dbf9aced4db9525e07bc4",
+      "current_sha256": "a9b9005d5df1bc5ba05fb45fb2ed71d7fe9c053878dea4298cf9aa60017b06a1",
+      "baseline_size": 15204,
+      "current_size": 16983
+    },
+    {
+      "path": "docs/api/attachment_analysis_draft_v1.md",
+      "status": "changed_by_other_work_not_this_audit",
+      "baseline_sha256": "333dd56e4605f8e4b2cc21baf48f399ed97bbcbd19ac707a89a5aab043535b8e",
+      "current_sha256": "7a5cb6652289868396083a3f13b29cf3ca7a055965a50b0c030d317e3fdf7ade",
+      "baseline_size": 26648,
+      "current_size": 27122
+    }
+  ],
+  "limits": "Hash snapshots do not recover old bytes or identify author; no files restored. Runtime module identity remains unconfirmed."
+}

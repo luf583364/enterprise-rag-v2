@@ -1,0 +1,50 @@
+{
+  "kind": "offline_driver_checks_recorded_without_rerun",
+  "checks": [
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/test_seams51_driver.py",
+      "result": "5 tests passed",
+      "exit_code": 0,
+      "final_repair_budget": 20
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/seams51_business.py check",
+      "result": "Offline entry ready; no authority inferred and no HTTP performed",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/test_seams50_business.py",
+      "result": "seams50 business offline authority/gate checks passed; external calls=0",
+      "exit_code": 0
+    }
+  ],
+  "external_calls": 0,
+  "services_started": 0,
+  "authorized_window_present": false,
+  "window_status": "prepared_not_authorized",
+  "source_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+  "scripts_sha256": {
+    "semantic_focus46_execute.py": "3ebfc2d5d3afc25cf51076a9ac4580b3736b32f098c0dacfbdfae221201b0ca9",
+    "coverage48_authorized.py": "e56aa0dd08f34fb07d0a8926a51d3686baad6c7764197a7122f76f6b20f3399a",
+    "controlled_high_case_check.py": "3ded0c3d936d59b83a391a0050d6246af680a3127874b12dc8ce22f744a3b469",
+    "seams51_authorized.py": "11111da2ee19871b310a57a633f5277f025167e6837b8aaab05580d1c4c86409",
+    "seams51_business.py": "fe925f3a4c3c075be9dfbe55229806f67b96e9a5b86fec9a881845c1454a9420",
+    "seams50_business.py": "fdfbe6e64a6a519f2f94c215ca0e0d8804acb8b7c2086b7be124acc3ab259c11",
+    "dsh_comparison_acceptance.py": "f1b8576405cd5914c3e68dd2fb0769ff5529f20fb2954c1945e61ad593f2c332",
+    "test_seams51_driver.py": "b14fff22df41198da53b47dcd1e5647b5c45241883c23681d75540acdd555b8c",
+    "test_seams50_business.py": "fa0a01d6b8a539e0f7ba16b4c57898c3dd541f575f59ca4f791a356b3a7bcecd",
+    "fixtures/semantic_coverage_focus46/coverage-v3-expected.json": "5d6a661532133409377a5bd559059f8a237d35b31c97a14a89a4e181e503cb7d"
+  },
+  "scope": "Driver logic and gate evidence checks only; no model quality or four-turn business acceptance claimed.",
+  "execution_limits": {
+    "initial_verification_calls": 20,
+    "single_affected_repair_calls": 20,
+    "max_affected_cases": 10,
+    "business_requests": 4
+  },
+  "pending_preconditions": [
+    "Fresh explicit authorization and matching active window are required before execution.",
+    "Repair, if necessary, requires frozen case-impact manifest, new loaded source version and exact first-deviation evidence hashes.",
+    "Business requires root independent review of all ten applicable case results and exact loaded-version proof."
+  ]
+}

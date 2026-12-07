@@ -1,0 +1,71 @@
+{
+  "case_id": "plan-actual-independent-20261103",
+  "path": "E:/TraeWorkStation/enterprise-rag-v2/tests/agent_acceptance/fixtures/plan_actual_20261103/两场消防演练登记单.docx",
+  "sha256": "420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+  "bytes": 37505,
+  "prompt": "请帮我审阅这张演练登记单：六月的目标完成情况怎样，各登记数字是否打架？请把能算清的差异算出来并说明依据。另外，七月目前参加了多少人，凭这张单能下结论吗？",
+  "blocks": [
+    {
+      "kind": "paragraph",
+      "text": "消防演练登记单（合成样本）"
+    },
+    {
+      "kind": "paragraph",
+      "text": "以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。"
+    },
+    {
+      "kind": "paragraph",
+      "text": "本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。"
+    },
+    {
+      "kind": "table",
+      "rows": [
+        [
+          "登记项目",
+          "2027年六月场",
+          "2027年七月场"
+        ],
+        [
+          "预定参加目标",
+          "70人",
+          "本单未列"
+        ],
+        [
+          "正式名册内已核实到场",
+          "56人",
+          "本单未列"
+        ],
+        [
+          "名册外现场追加、已核实到场",
+          "12人",
+          "本单未列"
+        ],
+        [
+          "复核后的实际到场合计",
+          "68人",
+          "尚无汇总数"
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "text": "范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。"
+    },
+    {
+      "kind": "paragraph",
+      "text": "范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。"
+    },
+    {
+      "kind": "paragraph",
+      "text": "范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。"
+    }
+  ],
+  "text_path": "E:/TraeWorkStation/enterprise-rag-v2/docs/reports/agent-comprehensive-20261102/evidence/plan-actual-independent-20261103-source.txt",
+  "text_sha256": "514e55a03f688bd67e4e600d35eaf4a493fe8b70914cc05f4570a3dc40928f16",
+  "expected_path": "E:/TraeWorkStation/enterprise-rag-v2/docs/reports/agent-comprehensive-20261102/evidence/plan-actual-independent-20261103-expected.json",
+  "expected_sha256": "004ea20aaeac427e8c14181fbf993505bef9032465511ff68ed44ebb3f68f982",
+  "frozen_at_utc": "2026-11-03T01:36:40.206720+00:00",
+  "model_calls_at_freeze": 0,
+  "external_authorization": "none: local preparation only; upload/grant/model request require separate permission",
+  "freeze_policy": "Independent new case; never replace or tune after first result. Existing frozen20 remains untouched. Expected JSON must not be sent to the model."
+}

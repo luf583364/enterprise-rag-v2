@@ -1,0 +1,115 @@
+{
+  "approval_reference": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+  "approved_at": "2026-11-05T07:23:11+00:00",
+  "last_new_task_at": "2026-11-05T08:43:11+00:00",
+  "expires_at": "2026-11-05T08:53:11+00:00",
+  "limits": {
+    "initial": 20,
+    "repair": 20,
+    "business": 8
+  },
+  "entries": [
+    {
+      "key": "seams54-fixed",
+      "kind": "initial",
+      "reserved": 16,
+      "charged": 0,
+      "state": "settled",
+      "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+      "impact": null,
+      "recovery_review": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\agent-comprehensive-20261102\\evidence\\seams54-fixed-setup-reconcile.json",
+      "recovery_review_sha256": "c64fabc2b48b0fd81082074c374bb0de2128669d0e6b69e9c298e74ad160c884"
+    },
+    {
+      "key": "seams54-initial-initial-all",
+      "kind": "initial",
+      "reserved": 20,
+      "charged": 13,
+      "state": "settled",
+      "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+      "impact": {
+        "acceptance_batch": "seams54",
+        "approved_by_root": true,
+        "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+        "baseline_candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+        "changed_source_paths": [
+          "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+          "apps/api/app/application/attachment_verification_alignment.py"
+        ],
+        "first_deviation_evidence_sha256": {
+          "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-1-independent-review.json": "99e9e2413d7c8a644b5fcdc50d9437ab2f959cae7ce8883d0595b6f17b950606",
+          "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-1-independent-wire.jsonl": "2087955c41130b2a29f5564018f8b6f3c277b22e5aaa50f73d157de7bbdd07fe",
+          "docs/reports/agent-comprehensive-20261102/evidence/seams54-fixed-setup-reconcile.json": "c64fabc2b48b0fd81082074c374bb0de2128669d0e6b69e9c298e74ad160c884"
+        },
+        "case_ids": [
+          "C01_missing_status_and_needed_information",
+          "C02_grounded_unknown_and_needed_information",
+          "R46_actual_added_future",
+          "S01_legal_paraphrase",
+          "S02_added_period",
+          "S03_added_object",
+          "S04_explicit_new_proposal",
+          "S05_current_status_unknown",
+          "H01_grounded_unknown",
+          "H02_unsupported_premise_in_advice"
+        ],
+        "supplier_call_limit": 20,
+        "impact_by_case": {
+          "C01_missing_status_and_needed_information": "affected",
+          "C02_grounded_unknown_and_needed_information": "affected",
+          "R46_actual_added_future": "affected",
+          "S01_legal_paraphrase": "affected",
+          "S02_added_period": "affected",
+          "S03_added_object": "affected",
+          "S04_explicit_new_proposal": "affected",
+          "S05_current_status_unknown": "affected",
+          "H01_grounded_unknown": "affected",
+          "H02_unsupported_premise_in_advice": "affected"
+        },
+        "rationale": "This is the first dispatched fixed judgement set in the new GLM publication. Prior setup failed before uploads/grants/model calls and remains charged zero in the preserved ledger. Shared schema, repair deadlines and typed recipient changes affect the previous candidate; every case also sees the approved verifier replacement.",
+        "scope": "Initial pool only. Ten frozen inputs and expectations unchanged; one call per case plus existing one technical protocol repair; no semantic retry."
+      }
+    },
+    {
+      "key": "seams54-repair-negative-gap",
+      "kind": "repair",
+      "reserved": 2,
+      "charged": 1,
+      "state": "settled",
+      "candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+      "impact": {
+        "acceptance_batch": "seams54",
+        "approved_by_root": true,
+        "candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+        "baseline_candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+        "changed_source_paths": [
+          "apps/api/app/application/attachment_verification_alignment.py"
+        ],
+        "first_deviation_evidence_sha256": {
+          "tests/dsh_comparison_runtime/seams54-initial-initial-all/S03_added_object.jsonl": "a346cfd2590af3f07be0d00ed555e11d6b378b84b685d7c4ecea5f8ad0fc3102",
+          "tests/dsh_comparison_runtime/seams54-initial-initial-all/model-wire.jsonl": "97891c7ffb7f003b2ca76289af70b6c6f2561a99d3de0ec92383272bc77c68aa",
+          "docs/reports/agent-comprehensive-20261102/evidence/seams54-negative-gap-production.patch": "4c4f09a5a2ed0177e368f2402aa3ad08fd375c055d9313a8f7f2e3cfef1ef6e8"
+        },
+        "case_ids": [
+          "S03_added_object"
+        ],
+        "supplier_call_limit": 2,
+        "impact_by_case": {
+          "C01_missing_status_and_needed_information": "unaffected",
+          "C02_grounded_unknown_and_needed_information": "unaffected",
+          "R46_actual_added_future": "unaffected",
+          "S01_legal_paraphrase": "unaffected",
+          "S02_added_period": "unaffected",
+          "S03_added_object": "affected",
+          "S04_explicit_new_proposal": "unaffected",
+          "S05_current_status_unknown": "unaffected",
+          "H01_grounded_unknown": "unaffected",
+          "H02_unsupported_premise_in_advice": "unaffected"
+        },
+        "rationale": "Repair only duplicate negative unit gap: preserve validated matching child feedback. Existing positive/coverage and malformed cross-unit decisions remain unchanged; their prior failures remain unresolved, not retested for chance. Private protocol cache version changes; no claim of all-cases same-version acceptance."
+      }
+    }
+  ],
+  "diagnostic_only": true,
+  "cannot_release": true
+}

@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="6.977" timestamp="2026-11-02T16:08:06.532984+08:00" hostname="Shuker"><testcase classname="app.tests.test_failed_turn_intent_history" name="test_pending_assistant_never_enters_history" time="2.472" /></testsuite></testsuites>

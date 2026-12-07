@@ -1,0 +1,2349 @@
+{
+  "case_id": "real-04-summary",
+  "material": "采购说明.docx",
+  "query": "总结这份材料，只要三句话。",
+  "started_at": "2026-11-05T05:48:30.084643+00:00",
+  "calls_before": 4,
+  "session_id": "96f69aa66dcd4360a99ef34378cb623c",
+  "upload_only_model_calls": 0,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+      "session_id": "96f69aa66dcd4360a99ef34378cb623c",
+      "timestamp": "2026-11-05T05:48:30.936384+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 325,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "running",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 1428,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 1445,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 1462,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 6,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 1536,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 7,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 1582,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "running",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 8,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3191,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 9,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3213,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "running",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 10,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3272,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 11,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3327,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 12,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3467,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 12,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3467,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3499,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3499,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3529,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3529,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 18,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3551,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 18,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3551,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 20,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3582,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 20,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3582,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 22,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3812,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 22,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3812,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 24,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3854,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 24,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3854,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 26,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3896,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": "2026-11-05T05:48:34.648185Z",
+            "elapsed_ms": 568,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 26,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 3896,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": "2026-11-05T05:48:34.648185Z",
+            "elapsed_ms": 568,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "总结这份材料，只要三句话。",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "doc",
+      "reason": "attachment_full_text_primary",
+      "flags": {
+        "attachment_full_text_primary": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "attachment_full_text_primary",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "warning",
+      "code": "attachment_analysis_partial",
+      "message": "附件分析仅完成部分内容，请查看结果中的限制说明。"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 限制说明\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 当前已核验材料不足以回答该问题。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 限制说明\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 无法确定本次分析所依据数据的截至时间。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 已移除缺少证据支持或不满足证据约束的候选内容。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "error",
+      "code": "AGENT_NO_VERIFIED_CONTENT",
+      "message": "本次没有通过核对的正文或表格内容，已保留实际限制说明。"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 44,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "failed",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 4132,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": "2026-11-05T05:48:34.648185Z",
+            "elapsed_ms": 568,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+        "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+        "sequence": 44,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "failed",
+        "nodes": [],
+        "started_at": "2026-11-05T05:48:30.752300Z",
+        "elapsed_ms": 4132,
+        "operations": [
+          {
+            "operation_id": "op-8d376d10a9bcd05b",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:31.077982Z",
+            "finished_at": "2026-11-05T05:48:32.181079Z",
+            "elapsed_ms": 1080,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9f96e0d8251e060e",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+            "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+            "source_name": "采购说明.docx",
+            "started_at": "2026-11-05T05:48:32.197309Z",
+            "finished_at": "2026-11-05T05:48:32.289014Z",
+            "elapsed_ms": 87,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-57901bdc64df0e46",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:32.334953Z",
+            "finished_at": "2026-11-05T05:48:33.943804Z",
+            "elapsed_ms": 1581,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-7033f9013a6e8e32",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:33.964488Z",
+            "finished_at": "2026-11-05T05:48:34.024482Z",
+            "elapsed_ms": 56,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-ae278613c26e1102",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-05T05:48:34.080186Z",
+            "finished_at": "2026-11-05T05:48:34.648185Z",
+            "elapsed_ms": 568,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "done",
+      "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+      "latency_ms": 4159
+    }
+  ],
+  "history": [
+    {
+      "message_id": "65bc8415160845589e6e7e60d7cc7efb",
+      "session_id": "96f69aa66dcd4360a99ef34378cb623c",
+      "role": "user",
+      "content": "总结这份材料，只要三句话。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+          "agent_run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+          "sequence": 44,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "failed",
+          "nodes": [],
+          "started_at": "2026-11-05T05:48:30.752300Z",
+          "elapsed_ms": 4132,
+          "operations": [
+            {
+              "operation_id": "op-8d376d10a9bcd05b",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-05T05:48:31.077982Z",
+              "finished_at": "2026-11-05T05:48:32.181079Z",
+              "elapsed_ms": 1080,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-9f96e0d8251e060e",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 1 个片段，共 1 个；新增 1 个",
+              "source_ref": "att_c8ebb24eaa1643a8898b72ff64e485ff",
+              "source_name": "采购说明.docx",
+              "started_at": "2026-11-05T05:48:32.197309Z",
+              "finished_at": "2026-11-05T05:48:32.289014Z",
+              "elapsed_ms": 87,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-57901bdc64df0e46",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-05T05:48:32.334953Z",
+              "finished_at": "2026-11-05T05:48:33.943804Z",
+              "elapsed_ms": 1581,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-7033f9013a6e8e32",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-05T05:48:33.964488Z",
+              "finished_at": "2026-11-05T05:48:34.024482Z",
+              "elapsed_ms": 56,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-ae278613c26e1102",
+              "ordinal": 5,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-05T05:48:34.080186Z",
+              "finished_at": "2026-11-05T05:48:34.648185Z",
+              "elapsed_ms": 568,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_c8ebb24eaa1643a8898b72ff64e485ff"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "AGENT_NO_VERIFIED_CONTENT",
+      "created_at": "2026-11-05T05:48:30.864566+00:00"
+    }
+  ],
+  "transport_status": 200,
+  "run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+  "run": {
+    "schema_version": "bounded-chat-run.v1",
+    "run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+    "session_id": "96f69aa66dcd4360a99ef34378cb623c",
+    "request_id": "050a14d6-879e-4a79-9cf0-a9e30a0cf70f",
+    "status": "failed",
+    "created_at": 1793857710.7522998,
+    "updated_at": 1793857714.9807076,
+    "deadline": null,
+    "attempt": 1,
+    "model_calls": 2,
+    "sequence": 46,
+    "file_count": 0,
+    "error": "AGENT_DELIVERY_NOT_COMPLETED"
+  },
+  "status": "returned",
+  "calls_after": 6,
+  "finished_at": "2026-11-05T05:48:35.016668+00:00"
+}

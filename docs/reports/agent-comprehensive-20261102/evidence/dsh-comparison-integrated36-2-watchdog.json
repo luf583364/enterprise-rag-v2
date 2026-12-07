@@ -1,0 +1,10 @@
+{
+  "session_id": "c15fff501e994238a581644587ac0cd3",
+  "correlation_id": "0af6ea1c-ab42-4dd3-8155-1a7c8d171e45",
+  "run_id": "42730b7440abb773823f9ec4b028a0f0b9d01278815e31517d5225dcd5275b9a",
+  "hard_stop_utc": "2026-11-03T06:42:30Z",
+  "attempts": [],
+  "late_result_accepted": false,
+  "request_finished_utc": "2026-11-03T06:33:49.862567+00:00",
+  "finished_before_stop": true
+}

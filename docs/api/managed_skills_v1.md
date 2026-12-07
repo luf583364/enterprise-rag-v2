@@ -1,5 +1,8 @@
 # 企业技能与办公任务 V1
 
+> 2026-11-16 已从当前源码移除本入口。本文保留为历史合同；旧记录及数据库迁移不在本次删除范围。
+
+
 当前执行边界见 [受控 DSH Agent ADR](../decisions/2026-10-22-managed-skills-office-agent-v1.md)。DSH 官方 `DeepSeekHarness.run` 是既有 Execution 层内的一次有界能力调用，复用主链 `Query Routing → Execution → Evidence → Analysis → Delivery`。确定性转换、重算、预览继续作为文件处理工具复用。
 
 2026-10-23：合同、接线与合成回归已有实现；目标 Linux 镜像的实际隔离通过，真实 Agent 使用批准 GLM 完成合成 DOCX/PPTX 生成、内容门禁与授权下载。其他场景、完整生命周期和质量验收仍在验证，真实业务验收保持暂停。各项状态与证据见[执行计划](../plans/2026-10-22-enterprise-skills-v1/task_plan.md)，不以固定 Office 操作或镜像 health 代替 Agent 验收。
@@ -49,7 +52,9 @@ POST `/api/chat` 可携带 `skill_selection: {pin,output_format,title}`。选择
 
 来源上限仍为16个，每源50万字符、合计100万字符；非空当前消息占一个来源，因此最多15份附件（若另有分析来源还需占位）。服务端在创建任务前检查数量/文本预算，超限返回 `skill_input_limit_exceeded`；不默默截断或只处理部分附件。Chat普通附件上限不因Office限制改变。
 
-每轮宿主代理都复用当前 ModelRequestRuntime 的已发布模型、接收方、用途与来源授权。`complete_tool_turn` 将完整 messages、tool_calls、工具返回和 tools 定义一起计入输入预算，在读取凭据前与实际 GovernedHTTP 发送边界检查授权；Worker 不能覆盖模型、提供方 URL 或密钥。Worker metadata 的输出预算不超过 32768 token，并与已发布模型、绑定及单次调用预算取较小值，不能放大模型限额。GLM 仍按既有参数关闭 thinking。工具调用只返回已声明函数、严格 JSON 参数与白名单完成结果；工具业务参数由注册工具校验。实际多轮调用、文件内容核验和授权下载分别保留证据，不能仅凭 SDK 成功文本放行。
+每轮宿主代理都复用当前 ModelRequestRuntime 的已发布模型、接收方、用途与来源授权。`complete_tool_turn` 将完整 messages、tool_calls、工具返回和 tools 定义一起计入输入预算，在读取凭据前与实际 GovernedHTTP 发送边界检查授权；Worker 不能覆盖模型、提供方 URL 或密钥。Worker metadata 的输出预算不超过 32768 token，并与已发布模型、绑定及单次调用预算取较小值，不能放大模型限额。GLM 仍按既有参数处理 thinking。工具调用只返回已声明函数、严格 JSON 参数与白名单完成结果；工具业务参数由注册工具校验。实际多轮调用、文件内容核验和授权下载分别保留证据，不能仅凭 SDK 成功文本放行。
+
+当前公开工具消息合同不携带 `reasoning_content`。对 provider_key 为 `deepseek` 且模型为 `deepseek-flash` / `deepseek-v4-pro` 的非空 tools 请求，共享协议适配器显式发送 `thinking: {type: disabled}`，覆盖首次调用、工具结果续轮以及仍带 tools 的最终回答（包括 tool_choice=none）。这是对当前非推理内容工具传输的模式选择：DeepSeek thinking 工具模式要求后续回传 reasoning_content，不能依靠供应商默认值与响应字段剥离同时满足该协议。[官方 thinking 文档](https://api-docs.deepseek.com/guides/thinking_mode/)。既有 JSON 请求继续关闭 thinking；普通无工具且非 JSON 的请求保持供应商默认，未知模型及其它提供方规则不变。不新增推理字段或存储、配置或端点，不放宽参数 JSON、来源授权和调用预算，也不将 thinking 协议差异认定为已观察到的非法 JSON 的原因。
 
 当前拒绝边界：
 

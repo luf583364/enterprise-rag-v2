@@ -1,0 +1,18 @@
+{
+  "business_started": 2,
+  "business_limit": 4,
+  "requests": [
+    {
+      "case": "1",
+      "run_id": "ddd356bbae1557ec8e8a461000bb501f2ce417f715f221ba2fc0b47f175a9802",
+      "correlation_id": "21f0146a-9098-4b73-8d02-d40610b9f07d",
+      "content_accepted": false
+    },
+    {
+      "case": "maintenance",
+      "run_id": "70f2aeaeadc839786ddc08c234cf8867cd00d40ed8c8a6e4106fc9c38a1f86d5",
+      "correlation_id": "d050996e-8f87-4d2d-bc61-f6e39fa4a1ee",
+      "content_accepted": false
+    }
+  ]
+}

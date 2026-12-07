@@ -1,0 +1,576 @@
+{
+  "case_id": "WEB-02",
+  "question": "请联网查找LangSmith官方如何评估Agent轨迹的文档，概括两点并附原文链接。",
+  "layer": "real_employee_http",
+  "availability": {
+    "contract_version": "model-access.v1",
+    "availability_revision": "8544d30f9efd62a800b999bd146289180a1c3cd8ccd6b820797ef7bd01757f1b",
+    "default_answer_method": "cloud",
+    "methods": [
+      {
+        "answer_method": "intranet",
+        "available": false,
+        "reason_code": "purpose_model_unavailable",
+        "recipients": [],
+        "model_summary": [],
+        "answer_model_options": []
+      },
+      {
+        "answer_method": "cloud",
+        "available": true,
+        "reason_code": null,
+        "recipients": [
+          {
+            "destination_id": "glm-current",
+            "destination_revision": 1,
+            "display_name": "智谱 AI（当前服务）",
+            "service_host": "open.bigmodel.cn",
+            "purposes": [
+              "answer",
+              "question_decompose",
+              "query_rewrite",
+              "conversation_title",
+              "query_understanding",
+              "workspace_intent",
+              "attachment_analysis",
+              "knowledge_analysis",
+              "knowledge_base_rerank",
+              "knowledge_base_profile",
+              "ocr",
+              "embedding",
+              "analysis_planning"
+            ]
+          }
+        ],
+        "model_summary": [
+          {
+            "purpose_id": "answer",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "question_decompose",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_rewrite",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "conversation_title",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_understanding",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "workspace_intent",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "attachment_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_rerank",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_profile",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "ocr",
+            "display_name": "GLM OCR",
+            "model_id": "glm-ocr",
+            "model_kind": "ocr"
+          },
+          {
+            "purpose_id": "embedding",
+            "display_name": "Embedding-3",
+            "model_id": "embedding-3",
+            "model_kind": "embedding"
+          },
+          {
+            "purpose_id": "analysis_planning",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          }
+        ],
+        "answer_model_options": [
+          {
+            "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "is_default": true,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+            "display_name": "GLM-5.3",
+            "model_id": "glm-5.3",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+            "display_name": "GLM-5.2",
+            "model_id": "glm-5.2",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+            "display_name": "DeepSeek V4.1 Flash · 1017",
+            "model_id": "deepseek-flash",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+            "display_name": "DeepSeek V4 Pro · 0813",
+            "model_id": "deepseek-v4-pro",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+            "display_name": "kimi-k2.6",
+            "model_id": "kimi-k2.6",
+            "is_default": false,
+            "provider_key": "moonshot",
+            "provider_display_name": "Kimi · Moonshot",
+            "logo_asset_id": null
+          }
+        ]
+      },
+      {
+        "answer_method": "web_search",
+        "available": true,
+        "reason_code": null,
+        "recipients": [
+          {
+            "destination_id": "glm-current",
+            "destination_revision": 1,
+            "display_name": "智谱 AI（当前服务）",
+            "service_host": "open.bigmodel.cn",
+            "purposes": [
+              "answer",
+              "question_decompose",
+              "query_rewrite",
+              "conversation_title",
+              "query_understanding",
+              "workspace_intent",
+              "attachment_analysis",
+              "knowledge_analysis",
+              "knowledge_base_rerank",
+              "knowledge_base_profile",
+              "ocr",
+              "embedding",
+              "analysis_planning"
+            ]
+          },
+          {
+            "destination_id": "so-public-web",
+            "destination_revision": 1,
+            "display_name": "360 公开网页搜索",
+            "service_host": "www.so.com",
+            "purposes": [
+              "web_search"
+            ]
+          }
+        ],
+        "model_summary": [
+          {
+            "purpose_id": "answer",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "question_decompose",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_rewrite",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "conversation_title",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_understanding",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "workspace_intent",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "attachment_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_rerank",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_profile",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "ocr",
+            "display_name": "GLM OCR",
+            "model_id": "glm-ocr",
+            "model_kind": "ocr"
+          },
+          {
+            "purpose_id": "embedding",
+            "display_name": "Embedding-3",
+            "model_id": "embedding-3",
+            "model_kind": "embedding"
+          },
+          {
+            "purpose_id": "analysis_planning",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          }
+        ],
+        "answer_model_options": [
+          {
+            "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "is_default": true,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+            "display_name": "GLM-5.3",
+            "model_id": "glm-5.3",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+            "display_name": "GLM-5.2",
+            "model_id": "glm-5.2",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+            "display_name": "DeepSeek V4.1 Flash · 1017",
+            "model_id": "deepseek-flash",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+            "display_name": "DeepSeek V4 Pro · 0813",
+            "model_id": "deepseek-v4-pro",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+            "display_name": "kimi-k2.6",
+            "model_id": "kimi-k2.6",
+            "is_default": false,
+            "provider_key": "moonshot",
+            "provider_display_name": "Kimi · Moonshot",
+            "logo_asset_id": null
+          }
+        ]
+      }
+    ],
+    "network_binding_revision": null,
+    "attachment_preauthorization": {
+      "schema_version": "attachment-model-preauthorization.v1",
+      "policy_hash": "6af57900773f9a879126abb4db2db85169a725859473eba2ccd7dad12058cd8d",
+      "recipients": [
+        {
+          "destination_id": "glm-current",
+          "destination_revision": 1,
+          "purposes": [
+            "answer",
+            "attachment_analysis",
+            "embedding",
+            "ocr",
+            "query_rewrite",
+            "query_understanding",
+            "question_decompose"
+          ]
+        }
+      ]
+    }
+  },
+  "session_status": 201,
+  "session": {
+    "session_id": "2fb8b241f82e40d78bb94d83d3ff9025",
+    "session_type": "dialogue",
+    "title": "验收 WEB-02",
+    "message_revision": 0,
+    "created_at": "2026-10-26T16:12:50.102020+00:00",
+    "updated_at": "2026-10-26T16:12:50.102020+00:00",
+    "network_binding": {
+      "session_id": "2fb8b241f82e40d78bb94d83d3ff9025",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "web_search",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "9d87668b342b2e9658f546a35c40c3bac0680b44cda2d2bea61ce9f21192072d",
+      "revision": 1,
+      "created_at": "2026-10-26T16:12:50.102020Z"
+    }
+  },
+  "request": {
+    "message": "请联网查找LangSmith官方如何评估Agent轨迹的文档，概括两点并附原文链接。",
+    "session_id": "2fb8b241f82e40d78bb94d83d3ff9025",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-2fb96aa634134405a64a49448be0c286",
+    "expected_session_revision": 0,
+    "attachment_refs": [],
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "web_search",
+    "expected_network_binding_revision": 1
+  },
+  "status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"dcd295f9-9cee-4548-bc6b-aaf94a66ffaa\", \"session_id\": \"2fb8b241f82e40d78bb94d83d3ff9025\", \"timestamp\": \"2026-10-26T16:12:54.076861+00:00\"}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"请联网查找LangSmith官方如何评估Agent轨迹的文档，概括两点并附原文链接。\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_WEB_SEARCH\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_WEB_SEARCH\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": false, \"router_required\": true, \"execution_target\": \"web_search\"}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI A\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"gent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"迹分析、工具选择... View the evaluation results... cloud.ten\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"证据限制：\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 当前回答依据搜索结果摘要，打开引用来源可查看网页原文。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": [{\"citation_id\": \"citation-53c51bdcbdfb338c29d8318b\", \"source_type\": \"public_web\", \"file_id\": null, \"file_name\": \"从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云\", \"page\": null, \"table_id\": null, \"score\": null, \"source_span\": \"https://www.so.com/link?m=epx858SHs%2FrUWpUTfJcebvpM7F9U9FbdZV7e7EQ%2B0oR3STxCfh6ZVKGuDBhR8Y6m666tfFncJnhLjqFkcIdrIeGqcqhphOyB8s9BIJF84gEGmO6VIkIKXTfo3d8SIQd8mIiMuUJEdBqAavNyk8b9Eq2mAwxgYzjSJ0t6jMHbcCDOqNKzm%2BstQ%2BLlFtHSgsKPe8%2FnviX3B1EuQVXp18kD%2FJGQ0xCp4k6t3j2lppdpXqNg9vQot7K67aT9jiyoyzBT62iGNUUqM%2Bd1081J5AVaTAFsquLOU6Zdaw5fSF9AOSx6ObpAA6y1HD%2FiKP4QuV0N92nxf16n9%2FlJd7Lxm%2BLRUTR88J6cqipY9Rg8fO709S%2Fhwa9mfv5dDtf1cp3lEHsSITGp3j5rFb86D%2FHpr9Af%2BrUkyvRInCHnfOt%2Bm16JJ23B%2FNVYFpeY1OAk%2FRiwZ9%2B4jLvfaITPPX6GaWwMnz2tXSlmYYj%2FMvj2XpRKQJN3vJVqYmqkt\", \"preview_text\": \"从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.tencent.com反馈\"}]}\n\nevent: answer_view\ndata: {\"type\": \"answer_view\", \"view_model\": {\"view_model_id\": \"answer-view-92b6000c426e1cfa49639084\", \"delivery_plan_ref\": {\"artifact_id\": \"delivery-plan-90450bf6d1f88db03451382e\", \"revision\": 1, \"artifact_hash\": \"e9160a7c52cbce57b0d92ec1a96b6dd1bae4ab96922f51f7a785b04f700277bd\"}, \"request_id\": \"dcd295f9-9cee-4548-bc6b-aaf94a66ffaa\", \"trace_id\": \"dcd295f9-9cee-4548-bc6b-aaf94a66ffaa\", \"status\": \"ready\", \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": \"2026-10-26T16:12:56.802720Z\", \"blocks\": [{\"block_id\": \"answer-block-509b890fe9cd78f73268d44a\", \"label\": \"摘要\", \"order\": 0, \"binding\": {\"claim_ids\": [\"analysis-claim-7c91292ae6ba353eb3fa703d\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-0496a4f82eadbbbb175f2054\"]}, \"citation_ids\": [\"citation-53c51bdcbdfb338c29d8318b\"], \"visibility\": \"primary\", \"kind\": \"summary\", \"headline\": null, \"body\": \"从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.ten\"}, {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-f5fad65580cbd259a34b0827\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-f5fad65580cbd259a34b0827\", \"code\": \"PUBLIC_WEB_SNIPPET_ONLY\", \"message\": \"当前回答依据搜索结果摘要，打开引用来源可查看网页原文。\", \"severity\": \"warning\"}]}, {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-0496a4f82eadbbbb175f2054\"]}, \"citation_ids\": [\"citation-53c51bdcbdfb338c29d8318b\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}], \"citations\": [{\"schema_version\": \"citation-item.v2\", \"citation_id\": \"citation-53c51bdcbdfb338c29d8318b\", \"evidence_id\": \"evidence-0496a4f82eadbbbb175f2054\", \"source_type\": \"public_web\", \"file_id\": null, \"file_name\": \"从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云\", \"page\": null, \"table_id\": null, \"source_span\": \"https://www.so.com/link?m=epx858SHs%2FrUWpUTfJcebvpM7F9U9FbdZV7e7EQ%2B0oR3STxCfh6ZVKGuDBhR8Y6m666tfFncJnhLjqFkcIdrIeGqcqhphOyB8s9BIJF84gEGmO6VIkIKXTfo3d8SIQd8mIiMuUJEdBqAavNyk8b9Eq2mAwxgYzjSJ0t6jMHbcCDOqNKzm%2BstQ%2BLlFtHSgsKPe8%2FnviX3B1EuQVXp18kD%2FJGQ0xCp4k6t3j2lppdpXqNg9vQot7K67aT9jiyoyzBT62iGNUUqM%2Bd1081J5AVaTAFsquLOU6Zdaw5fSF9AOSx6ObpAA6y1HD%2FiKP4QuV0N92nxf16n9%2FlJd7Lxm%2BLRUTR88J6cqipY9Rg8fO709S%2Fhwa9mfv5dDtf1cp3lEHsSITGp3j5rFb86D%2FHpr9Af%2BrUkyvRInCHnfOt%2Bm16JJ23B%2FNVYFpeY1OAk%2FRiwZ9%2B4jLvfaITPPX6GaWwMnz2tXSlmYYj%2FMvj2XpRKQJN3vJVqYmqkt\", \"preview_text\": \"从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.tencent.com反馈\", \"score\": null}], \"artifacts\": [], \"capabilities\": [{\"capability_id\": \"answer_view_v1\", \"enabled\": true, \"disabled_reason\": null}], \"reason_codes\": [\"DELIVERY_PLAN_READY\"], \"created_at\": \"2026-10-26T16:12:54.761290Z\", \"schema_version\": \"answer-view-model.v1\", \"content_hash\": \"406c363cb55d1fedd5a875df2db00ef61b11845e824e48df62effca115cf7ef3\"}}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"dcd295f9-9cee-4548-bc6b-aaf94a66ffaa\", \"latency_ms\": 2811}\n\n",
+  "history": [
+    {
+      "message_id": "489b954cbaf7414aafebe1e36bbef5fc",
+      "session_id": "2fb8b241f82e40d78bb94d83d3ff9025",
+      "role": "user",
+      "content": "请联网查找LangSmith官方如何评估Agent轨迹的文档，概括两点并附原文链接。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:12:52.248806+00:00"
+    },
+    {
+      "message_id": "b914d285b783427b9818598c40cbba97",
+      "session_id": "2fb8b241f82e40d78bb94d83d3ff9025",
+      "role": "assistant",
+      "content": "从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.ten\n\n证据限制：\n- 当前回答依据搜索结果摘要，打开引用来源可查看网页原文。",
+      "citations": [
+        {
+          "citation_id": "citation-53c51bdcbdfb338c29d8318b",
+          "source_type": "public_web",
+          "file_id": null,
+          "file_name": "从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云",
+          "page": null,
+          "table_id": null,
+          "score": null,
+          "source_span": "https://www.so.com/link?m=epx858SHs%2FrUWpUTfJcebvpM7F9U9FbdZV7e7EQ%2B0oR3STxCfh6ZVKGuDBhR8Y6m666tfFncJnhLjqFkcIdrIeGqcqhphOyB8s9BIJF84gEGmO6VIkIKXTfo3d8SIQd8mIiMuUJEdBqAavNyk8b9Eq2mAwxgYzjSJ0t6jMHbcCDOqNKzm%2BstQ%2BLlFtHSgsKPe8%2FnviX3B1EuQVXp18kD%2FJGQ0xCp4k6t3j2lppdpXqNg9vQot7K67aT9jiyoyzBT62iGNUUqM%2Bd1081J5AVaTAFsquLOU6Zdaw5fSF9AOSx6ObpAA6y1HD%2FiKP4QuV0N92nxf16n9%2FlJd7Lxm%2BLRUTR88J6cqipY9Rg8fO709S%2Fhwa9mfv5dDtf1cp3lEHsSITGp3j5rFb86D%2FHpr9Af%2BrUkyvRInCHnfOt%2Bm16JJ23B%2FNVYFpeY1OAk%2FRiwZ9%2B4jLvfaITPPX6GaWwMnz2tXSlmYYj%2FMvj2XpRKQJN3vJVqYmqkt",
+          "preview_text": "从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.tencent.com反馈"
+        }
+      ],
+      "structured_result": {
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": null,
+        "office_skill_run": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-92b6000c426e1cfa49639084",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-90450bf6d1f88db03451382e",
+            "revision": 1,
+            "artifact_hash": "e9160a7c52cbce57b0d92ec1a96b6dd1bae4ab96922f51f7a785b04f700277bd"
+          },
+          "request_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "trace_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+          "status": "ready",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": "2026-10-26T16:12:56.802720Z",
+          "blocks": [
+            {
+              "block_id": "answer-block-509b890fe9cd78f73268d44a",
+              "label": "摘要",
+              "order": 0,
+              "binding": {
+                "claim_ids": [
+                  "analysis-claim-7c91292ae6ba353eb3fa703d"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-0496a4f82eadbbbb175f2054"
+                ]
+              },
+              "citation_ids": [
+                "citation-53c51bdcbdfb338c29d8318b"
+              ],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.ten"
+            },
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-f5fad65580cbd259a34b0827"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-f5fad65580cbd259a34b0827",
+                  "code": "PUBLIC_WEB_SNIPPET_ONLY",
+                  "message": "当前回答依据搜索结果摘要，打开引用来源可查看网页原文。",
+                  "severity": "warning"
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 2,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-0496a4f82eadbbbb175f2054"
+                ]
+              },
+              "citation_ids": [
+                "citation-53c51bdcbdfb338c29d8318b"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-53c51bdcbdfb338c29d8318b",
+              "evidence_id": "evidence-0496a4f82eadbbbb175f2054",
+              "source_type": "public_web",
+              "file_id": null,
+              "file_name": "从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云",
+              "page": null,
+              "table_id": null,
+              "source_span": "https://www.so.com/link?m=epx858SHs%2FrUWpUTfJcebvpM7F9U9FbdZV7e7EQ%2B0oR3STxCfh6ZVKGuDBhR8Y6m666tfFncJnhLjqFkcIdrIeGqcqhphOyB8s9BIJF84gEGmO6VIkIKXTfo3d8SIQd8mIiMuUJEdBqAavNyk8b9Eq2mAwxgYzjSJ0t6jMHbcCDOqNKzm%2BstQ%2BLlFtHSgsKPe8%2FnviX3B1EuQVXp18kD%2FJGQ0xCp4k6t3j2lppdpXqNg9vQot7K67aT9jiyoyzBT62iGNUUqM%2Bd1081J5AVaTAFsquLOU6Zdaw5fSF9AOSx6ObpAA6y1HD%2FiKP4QuV0N92nxf16n9%2FlJd7Lxm%2BLRUTR88J6cqipY9Rg8fO709S%2Fhwa9mfv5dDtf1cp3lEHsSITGp3j5rFb86D%2FHpr9Af%2BrUkyvRInCHnfOt%2Bm16JJ23B%2FNVYFpeY1OAk%2FRiwZ9%2B4jLvfaITPPX6GaWwMnz2tXSlmYYj%2FMvj2XpRKQJN3vJVqYmqkt",
+              "preview_text": "从零开始构建AI Agent评估体系:12种LangSmith评估方法详解-腾讯云开发者社区-腾讯云 本文深入探讨12种AI Agent评估技术,涵盖精确匹配、非结构化问答、结构化数据比较等核心方法,结合LangSmith工具实现全生命周期评估。重点解析轨迹分析、工具选择... View the evaluation results... cloud.tencent.com反馈",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_READY"
+          ],
+          "created_at": "2026-10-26T16:12:54.761290Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "406c363cb55d1fedd5a875df2db00ef61b11845e824e48df62effca115cf7ef3"
+        }
+      },
+      "request_id": "dcd295f9-9cee-4548-bc6b-aaf94a66ffaa",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:12:56.913816+00:00"
+    }
+  ]
+}

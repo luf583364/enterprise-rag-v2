@@ -1,0 +1,31 @@
+- id: credentials
+  disabled: false
+- id: authorization
+  disabled: false
+- id: deepseek-account
+  disabled: false
+  config:
+    desktopPlatform: win32
+- id: agent-default-model
+  config:
+    provider: deepseek-account
+    model: deepseek-flash
+    reasoningEffort: high
+- id: session-persistence-jsonl
+  config:
+    root: C:/Users/19161/.codex/visualizations/2026/11/02/01a19b30-e4a1-7142-8be3-e8bf04a7ca28/dsh-task/sessions
+- id: storage-json
+  config:
+    root: C:/Users/19161/.codex/visualizations/2026/11/02/01a19b30-e4a1-7142-8be3-e8bf04a7ca28/dsh-task/storages
+- insert:
+    - id: comparison-workspace-dependencies
+      name: '@deepseek-ai/dsh-tool-workspace-dependencies'
+      config:
+        source: E:/dsh-workplace/resources/runtime/primary-runtime
+        root: C:/Users/19161/.codex/visualizations/2026/11/02/01a19b30-e4a1-7142-8be3-e8bf04a7ca28/dsh-task/runtime
+    - id: comparison-office
+      name: '@deepseek-ai/dsh-skill-office'
+      config:
+        assetRoot: E:/dsh-workplace/resources/runtime/office-skills
+        node: E:/dsh-workplace/resources/runtime/primary-runtime/dependencies/node/bin/node.exe
+        cli: E:/dsh-workplace/resources/app.asar.unpacked/dsh/node_modules/@deepseek-ai/libreoffice-kit/lib/cli.js

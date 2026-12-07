@@ -406,7 +406,7 @@ P1 已批准上面的职责与失败语义，但不是允许把新结果强转�
 
 现有 `CurrentOrchestrationRuntime.execute_goal_handoff` 重验上述证明，使用同一 PlanExecutor 发布的 Goal 工具集合编译节点，返回内部 `GoalExecutionOutcomeV1(compilation, batch, checkpoint_ref)`。无可执行节点时 batch 为空，所有目标的不可用/缺项/受阻/Analysis-only/Delivery-only 状态保留。每请求一次总预算，不使用旧 ScopeGrantRef 转换或 AnswerService；同请求幂等回执校验编译/引用 hash，返回前重新检查真实来源版本，完成请求后 release 清理。
 
-2026-09-28 P5 补齐：Goal 模式中的预算耗尽是执行失败，不是权限拒绝；工具自身抛出的超时仅使该 Goal 为 timeout、依赖为 blocked，不取消其他独立目标。只有请求总截止时间耗尽才整体取消，权限拒绝依旧整体终止。获得请求锁、完成请求绑定、执行结果返回及 checkpoint 保存后均复核取消与当前节点授权有效期，幂等回执也不能绕过；异常撤销该请求内回执。现有字段/版本不变，旧 V1/V2 行为不变。
+2026-09-28 P5 补齐：Goal 模式中的预算耗尽是执行失败，不是权限拒绝；工具自身抛出的超时仅使该 Goal 为 timeout、依赖为 blocked，不取消其他独立目标。只有请求总截止时间耗尽才整体取消。当前 Supervisor 多 Goal 批次中，单个独立 Goal 的节点级拒权保留为 denied 回执，依赖它的节点为 blocked，其他独立 Goal 可继续并以 partial 批次进入 Evidence；仅请求级身份、Grant、来源或绑定失效仍整体 fail-closed。获得请求锁、完成请求绑定、执行结果返回及 checkpoint 保存后均复核取消与当前节点授权有效期，幂等回执也不能绕过；异常撤销该请求内回执。现有字段/版本不变，旧 V1/V2 行为不变。
 
 真实 `GoalKnowledgeSearchTool` 由原 KnowledgeSearchTool 适配，按节点精确绑定当前来源注册版本/活跃 KB Release/文档版本与行列策略；不生成新授权。文档范围先作为召回条件下发，候选越界在重排之前失败；仍执行实时访问复核与 Evidence membership。输出只是原类型化 document_excerpts，并不证明资料目录完整、全文总结或答案已核验。其它原工具未完成实例级适配前不能自动发布为可用。
 
@@ -525,6 +525,7 @@ P2 先建独立案例与失败测试；P3 理解；P4 逐目标解析/授权/澄
   `KNOWLEDGE_ANSWER_REQUIRES_CLARIFICATION`，不冒充 missing_fact/insufficient 或权限拒绝。
 - allow_limited 缺项：Goal 的事实仍 verified，附 `KNOWLEDGE_ANSWER_INCOMPLETE` limitation；
   Batch 和 Delivery 总体为 partial，正文必须标出未答全，依赖完整回答的报告不得视其为已完成前提。
+- 普通知识事实问答在原 v1 文档证据交接中，若所有 Goal 均独立、已就绪，且当前已准入事实部分交付，`answer` Goal 的指令选择 `allow_limited`。关闭事实部分交付时恢复 `strict`。事实仍逐条核验，覆盖检查只比较已核验结论和原问题。依赖任务、报告、附件及记录查询沿用各自合同。
 - 只有原因集合完全由上述缺项码及 `GOAL_ANALYSIS_FAILED` 组成的失败，才允许与独立成功
   Goal 部分交付。主体事实 v3 同样适用；任何额外安全/核验/运行失败仍保持原 fail-closed 规则。
 - `KNOWLEDGE_ANSWER_CONFLICT` 是拒绝；`KNOWLEDGE_ANSWER_COVERAGE_INVALID` 和

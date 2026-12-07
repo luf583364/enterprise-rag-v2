@@ -1,0 +1,97 @@
+{
+  "failed_actual_runs": [
+    {
+      "run": 1,
+      "calls": 17,
+      "tokens": 144914,
+      "view_status": "ready",
+      "api_history_body_equal": true,
+      "passed": false,
+      "final_answer_file": "continued-attachment-run-1.md",
+      "body_sha256": "bf16fbaa1fb6bbead29b8090bc6187f27be84c78ed2e0de338df736624d593bc"
+    },
+    {
+      "run": 2,
+      "calls": 16,
+      "tokens": 131439,
+      "view_status": "partial",
+      "api_history_body_equal": true,
+      "passed": false,
+      "final_answer_file": "continued-attachment-run-2.md",
+      "body_sha256": "d932980d1b1c42ef7e46050698131626e9023933d45b249cd967e4451c1e6751"
+    }
+  ],
+  "budget_approved": {
+    "calls": 72,
+    "tokens": 900000,
+    "minutes": 60,
+    "expired": true
+  },
+  "actual_usage": {
+    "calls": 33,
+    "tokens": 276353
+  },
+  "receipt_replay": [
+    {
+      "run": 1,
+      "index": 11,
+      "candidate": null,
+      "witnesses": [
+        "登记快照中无待处理事项记载"
+      ],
+      "receipt_sha256": "bf4220433e411a047fd8eff669541563d36716d8a12bf7c4f3722530ae9d0476",
+      "outcome": "claim.content.rows[0][5] (U14): 所选引文未明确该字段无值或没有登记记录。请保留原文明确的状态与时点，并说明哪些信息无法确认。"
+    },
+    {
+      "run": 2,
+      "index": 8,
+      "candidate": null,
+      "witnesses": [
+        "低速动作核对"
+      ],
+      "receipt_sha256": "49c37d449809d55478303d85cabacab537acca326ce6dfd24d80a96c0f25eccb",
+      "outcome": null
+    },
+    {
+      "run": 2,
+      "index": 9,
+      "candidate": null,
+      "witnesses": [
+        "低速动作核对"
+      ],
+      "receipt_sha256": "49c37d449809d55478303d85cabacab537acca326ce6dfd24d80a96c0f25eccb",
+      "outcome": null
+    },
+    {
+      "run": 2,
+      "index": 13,
+      "candidate": "C1",
+      "witnesses": [
+        "无待处理事项（按该快照）"
+      ],
+      "receipt_sha256": "c38b4104d188de9f055e7eb6915a05ee049791fb2ed1f2dfe21b925a4639de2d",
+      "outcome": "claim.content.rows[0][5] (C1.U14): 所选引文未明确该字段无值或没有登记记录。请保留原文明确的状态与时点，并说明哪些信息无法确认。"
+    }
+  ],
+  "local_tests": 201,
+  "new_candidate_attachment_alignment_sha256": "05672369ec8d224bd8e961b29cb4e7e79ea75baaffca2f94d7d6710bf7ec9a5b",
+  "score": 90,
+  "fresh_full_runs_for_new_candidate": 0,
+  "failed_run_2_history_UI": {
+    "case": "07",
+    "kind": "actual_partial_API_history_in_current_theme",
+    "historyBodyEqual": true,
+    "partialVisible": true,
+    "screenshot": "continued-attachment-partial-page.png",
+    "first_browser_check_failed_due_to_fixture_encoding": true
+  },
+  "next_verification_attempt": {
+    "score": 90,
+    "model_calls": 0,
+    "tokens": 0,
+    "run_1": "isolated start stopped before model admission",
+    "run_2": "auto-review rejected launch",
+    "reason": "explicit renewed authorization for egress is required",
+    "fresh_full_runs": 0
+  }
+}

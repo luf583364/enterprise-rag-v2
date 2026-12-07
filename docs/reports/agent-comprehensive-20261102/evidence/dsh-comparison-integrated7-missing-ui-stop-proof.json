@@ -1,0 +1,21 @@
+{
+  "run_id": "51a64d77efe8e4d8bbf700a3f5e0823c74ada84e6ccec89e8128944ad97ade1e",
+  "source_sha256": "62fd10eebe0ebea7eb4c2733aec8d4b4ca7fe17f1f988a695715de6d389289ec",
+  "first_query": "2025年 设备点检 实际完成 次数",
+  "first_match_count": 0,
+  "first_read_chars": 0,
+  "index_complete": true,
+  "second_read_ordinals": [
+    1,
+    2,
+    25
+  ],
+  "second_read_chars": 395,
+  "tool_calls": 2,
+  "main_model_calls": 3,
+  "all_provider_calls": 4,
+  "semantic_verifier_response": "{\"outcome\":\"supported\",\"evidence_ids\":[\"E1\",\"E2\",\"E3\"]}",
+  "final_delivery": "Actual answer says cannot confirm requested 2025 actual count, lists missing annual records, distinguishes other years/plans, and explicitly restricts the covered scope. No repeated search loop.",
+  "execution_status": "limited",
+  "errors": []
+}

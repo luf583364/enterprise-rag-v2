@@ -1,0 +1,93 @@
+{
+  "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+  "reviewer": "/root/coverage_v3_runtime_tests",
+  "root_checked": true,
+  "source_manifest_files": 71,
+  "ready_for_isolated_diagnostic_only": true,
+  "formal_acceptance_passed": false,
+  "real_business_passed": false,
+  "source_and_snapshot_match": true,
+  "preserved_controls": [
+    "scope",
+    "quote_identity",
+    "existing_one_revision",
+    "cancellation",
+    "idempotency",
+    "egress_permission",
+    "published_models"
+  ],
+  "unresolved": [
+    "R46 raw factual expansion supported",
+    "recommendation audience false rejection"
+  ],
+  "evidence": [
+    "seams53-demand-backend-integration.json",
+    "seams53-requirement-delivery-integration.json",
+    "seams53-lossless-quote-replay-comparison.json",
+    "seams53-ui-state-final.xml",
+    "seams53-transport-final.xml"
+  ],
+  "late_integration_evidence": [
+    "seams53-filechain-repaired.xml",
+    "seams53-parameters-neighbor.xml",
+    "seams53-optional-title-delta.xml",
+    "seams53-concurrent-ui-final.xml",
+    "seams53-stream-late-final.xml"
+  ],
+  "late_changes": [
+    {
+      "path": "apps/api/app/application/answer_view_projector_v1.py",
+      "before_sha256": "e954d4bcb9a22189ae76c28a24d985bd632b464a1ac6f99eaadf667a0a917ffa",
+      "sha256": "c1d26827d5ccdd78afc76281104fdbc9c51058de4781e9d62bb174d5a43bae6a"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+      "before_sha256": "634c03a96e654a24d81b1ca573ad0e925a19f651cdb30671e336d844f63f0c68",
+      "sha256": "aa95c981b2f34429b9b534120154bd0b452c0308ec4cbc110a0698519ef17fb5"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "a0f1ba362ed9a566a8e2cc6877fb80c9b37cb813b812edc7f152d49eb77807b3",
+      "sha256": "110ddc784a0be22cc0d7977451420a7ee63efeb35ac2e4be55f2b3949cfe43fe"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "f7ef07970d4c629ecd5216bffa68c6fe63d7bf124e57a9a597fec0044e3c009b",
+      "sha256": "a3b3eaa14eaa3b8b18b86b2164e52c482cd698fc265337050758a2eec868ed14"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_template.py",
+      "before_sha256": "49e1ca08ebe0a1542f71d1487ae27507e6a970782d30d0c9f791070049eb57e9",
+      "sha256": "448e02342bd49d69e2e8f9321d18101bade0fe5764b024ce9b7a076caf44fbd2"
+    },
+    {
+      "path": "apps/web/src/api/chat.ts",
+      "before_sha256": "6c294c425755b285a3e813a27f6f79ee7b2e44000f345466efe12c18b1cc13dc",
+      "sha256": "3836e8b4343f5f437ec6e2c341d5a7acd757466bf7030c4d3ca7cfe072f5e630"
+    },
+    {
+      "path": "apps/web/src/components/delivery/AnswerViewRenderer.vue",
+      "before_sha256": "5b9c6f53bfd0b8d12f9bd503fdfc19c6112387203bd80192786d1b1acaad63b7",
+      "sha256": "8b26557621708669edb5c4a06aaf6ef7a4f99b5a0928924d9dd3729bcf3c0b0f"
+    },
+    {
+      "path": "apps/web/src/components/delivery/DeliveryDraftRenderer.vue",
+      "before_sha256": "edeb9682e41b78f7e43b64a4b6f3fec39eab15bd60d83be77925b72801c2c031",
+      "sha256": "42db0ca4ff50706a928af71777cb9be57876df0c6445cc6458bb5208b948d9ee"
+    },
+    {
+      "path": "apps/web/src/components/delivery/DeliveryNarrativeBlock.vue",
+      "before_sha256": "fcffd118570316bfea605eb3147fd6dc9c693f3065933b96a165c7ede405c60f",
+      "sha256": "bfe0aba816f8085a118609a42b53098f6131f303c41b7dee2e33aaf1815b76a7"
+    },
+    {
+      "path": "apps/web/src/utils/deliveryStream.ts",
+      "before_sha256": "9748cbf50f01b42c84867aae28c031d58c00e11fccf1695c881ca69029e95fa6",
+      "sha256": "2766207f79fbc445882e0758365ef1e1cf3d1905d7906b8ecfa0c5b4cdcd9225"
+    }
+  ],
+  "late_reviewers": [
+    "/root/coverage_v3_runtime_tests",
+    "/root"
+  ]
+}

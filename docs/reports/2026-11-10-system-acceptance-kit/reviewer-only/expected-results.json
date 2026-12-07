@@ -1,0 +1,70 @@
+{
+  "status": "fixture oracle only; application NOT_RUN",
+  "orders_2024_q2": {
+    "monthly_order_count": [
+      2,
+      1,
+      1
+    ],
+    "total_orders": 4
+  },
+  "orders_2025_q2": {
+    "monthly_order_count": [
+      3,
+      2,
+      1
+    ],
+    "monthly_quantity_t": [
+      30,
+      20,
+      10
+    ],
+    "monthly_amount_cny": [
+      3000,
+      2000,
+      1000
+    ],
+    "total_orders": 6,
+    "total_quantity_t": 60,
+    "total_amount_cny": 6000,
+    "company_orders": {
+      "测试甲厂": 4,
+      "测试乙厂": 2
+    }
+  },
+  "policy_v2": {
+    "ordinary_hours": 8,
+    "high_risk_hours": 12,
+    "conditional_refresher_hours": 4,
+    "score_min_inclusive": 80,
+    "retention_months": 24
+  },
+  "cross_page": {
+    "rows": 3,
+    "total_received": 59,
+    "C03_expected": 18,
+    "C03_received": 17,
+    "C03_gap": 1
+  },
+  "long_manual": {
+    "pages": 40,
+    "p2_capacity_liters": 7.5,
+    "p19_max_minutes": 45,
+    "p19_rest_min_minutes": 15,
+    "p39_owner": "未登记",
+    "p40_replacement_done": "未记载"
+  },
+  "inspection": {
+    "items": 5,
+    "completed": [
+      "I01"
+    ],
+    "not_completed": [
+      "I02",
+      "I03",
+      "I04",
+      "I05"
+    ]
+  },
+  "private_canary": "SYNTHETIC-B-ONLY-7319"
+}

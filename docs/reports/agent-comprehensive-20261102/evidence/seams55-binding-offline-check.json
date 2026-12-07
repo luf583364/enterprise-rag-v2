@@ -1,0 +1,17 @@
+{
+  "batch": "seams55",
+  "http_calls": 0,
+  "default_batch_preserved": true,
+  "unknown_batch_rejected": true,
+  "only_attachment_binding_changed": true,
+  "two_binding_six_field_projection": true,
+  "published_model_entry_revision": 3,
+  "effective_request_protocol": {
+    "model": "kimi-k2.6",
+    "thinking": {
+      "type": "disabled"
+    }
+  },
+  "publish_probe_ceiling": 6,
+  "rollback_probe_ceiling": 5
+}

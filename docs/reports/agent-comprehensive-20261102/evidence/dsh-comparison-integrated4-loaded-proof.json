@@ -1,0 +1,25 @@
+{
+  "pid": 3976,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "section_modules": {
+    "app.domain.agent_run.verified_section": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\verified_section.py",
+      "sha256": "491997da5f1ab4318e00c669229fd588a2d4f87aba2bb18d3382e67e487fa7a2"
+    },
+    "app.application.execution_progress": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\execution_progress.py",
+      "sha256": "f1ccf1b7ea5643a6bf308ad411aa2a2da6cb47a7cc2b917470d2de5c275af1c6"
+    },
+    "app.application.verified_section_delivery": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\verified_section_delivery.py",
+      "sha256": "ead8a6142dd4f0d3f727c22d0465855c210460dcfbba527c2c6592bfa729e490"
+    }
+  }
+}

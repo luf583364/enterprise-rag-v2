@@ -1,0 +1,53 @@
+{
+  "download_rows_match": true,
+  "history_link_present": true,
+  "real_model_calls": 3,
+  "run_id": "3218ba27dc4c4faa9b4defb8bec34f2b3b5a5010263a5453229dc419471d9f2f",
+  "tool_calls": [
+    {
+      "name": "write_extracted_excel",
+      "arguments": {
+        "sheet_name": "待办/清单",
+        "columns": [
+          "待办事项",
+          "负责人"
+        ],
+        "rows": [
+          {
+            "source_ref": "user-input",
+            "quote": "张敏负责核对采购清单。",
+            "values": [
+              "核对采购清单",
+              "张敏"
+            ]
+          }
+        ]
+      },
+      "outcome": "sheet_name cannot contain \\ / * ? : [ ]; choose a valid name",
+      "at": 1793606648.0696297
+    },
+    {
+      "name": "write_extracted_excel",
+      "arguments": {
+        "sheet_name": "待办清单",
+        "columns": [
+          "待办事项",
+          "负责人"
+        ],
+        "rows": [
+          {
+            "source_ref": "user-input",
+            "quote": "张敏负责核对采购清单。",
+            "values": [
+              "核对采购清单",
+              "张敏"
+            ]
+          }
+        ]
+      },
+      "outcome": "completed",
+      "at": 1793606651.3797185
+    }
+  ],
+  "injected_failure": false
+}

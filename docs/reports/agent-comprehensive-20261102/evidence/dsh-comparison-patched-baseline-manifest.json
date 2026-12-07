@@ -1,0 +1,26 @@
+{
+  "sample_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "sources": [
+    {
+      "path": "apps/api/app/api/chat.py",
+      "root_sha256": "0cb94ed12745437bfb7b88a4b7f726ff1b24347428986656541c7326a3531df0",
+      "isolated_sha256": "0cb94ed12745437bfb7b88a4b7f726ff1b24347428986656541c7326a3531df0"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "root_sha256": "21853e55bdbdc92a4ef57f4244fcca1e87133e7860fb898943c84b66dcc22b24",
+      "isolated_sha256": "21853e55bdbdc92a4ef57f4244fcca1e87133e7860fb898943c84b66dcc22b24"
+    },
+    {
+      "path": "apps/api/app/application/bounded_agent_online.py",
+      "root_sha256": "a53363edbe89e926707289f97c73e932ba5529ea28629ec71353a655e017d2b0",
+      "isolated_sha256": "dda282055cd8b527ebe7828515c3d7ca5406e12c358c692757f9575ff75f6271"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "root_sha256": "87df93df80e581954df1238e3d52e8b1f0dcea1ef5f6986669bfac40cfc041c2",
+      "isolated_sha256": "87df93df80e581954df1238e3d52e8b1f0dcea1ef5f6986669bfac40cfc041c2"
+    }
+  ],
+  "limitation": "File digests identify disk source, not already loaded process modules."
+}

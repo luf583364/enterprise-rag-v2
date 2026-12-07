@@ -1,0 +1,46 @@
+{
+  "apps\\api\\app\\api\\bounded_agent.py": {
+    "tested_sha256": "0081773e48c7040609498f8e90819bac93d46d33d9331007d4802e6da2a0425e",
+    "workspace_sha256": "2f9003d8ee7d6a620be6f2722b43f8f3df52f79482ac1691ff2be2f7ef6c408b"
+  },
+  "apps\\api\\app\\application\\analysis\\knowledge_semantic_analysis.py": {
+    "tested_sha256": "e6423be6e39f55254b4154f00d27aa1c2d12c2cc43da6137ed2ce0ec1c2d5a96",
+    "workspace_sha256": "f8cc6647ee3a86ab7466711323d685a236f1daebdf8f3cc0e1cb791fc4f170fd"
+  },
+  "apps\\api\\app\\application\\conversation\\chat_service.py": {
+    "tested_sha256": "4cfc11656ac459672dd895b988fc669153293108a062c7332078e7aec32d4db1",
+    "workspace_sha256": "5b15702c9777a03fa186ebe452393874e2fb5c91f4d58c5da3389fbf0b9822e6"
+  },
+  "apps\\api\\app\\application\\knowledge_base\\knowledge_base_retrieval_preview.py": {
+    "tested_sha256": "e899e3730de361d1aa6fd602dfb5ace608152e4416e4a7dac0d31be49e50bb64",
+    "workspace_sha256": "ca17a7449731f61f652f76faafa45e1607f8092fb220b4b59903cc95005a7719"
+  },
+  "apps\\api\\app\\application\\model_access\\chat_model_sources.py": {
+    "tested_sha256": "41075d76f6b6c83273e76434b30932935bfc403ad27cb7b1f89f61758044cccb",
+    "workspace_sha256": "0ecbe4d3ad2af80d17ab157ee5947861eb1432032ffcfddde77caae63faa245c"
+  },
+  "apps\\api\\app\\application\\orchestration\\bounded_chat_agent.py": {
+    "tested_sha256": "35d428d2add1cb4641002e4adc1dec39ab6a153e123f609fae879fc242029fdf",
+    "workspace_sha256": "f81cd40ff79598ba77f6227b9682b60b138c307df81752de7edd88ff7851b469"
+  },
+  "apps\\api\\app\\domain\\agent_run\\context_retention.py": {
+    "tested_sha256": "4dc5ca186264888110c93499642a02450fd3fbe6df40c068f6c1e641fcbde608",
+    "workspace_sha256": "69c48c64b64a8fb0de5ae5750d0625302a918c37a6e6ded6797d5055896428ac"
+  },
+  "apps\\api\\app\\domain\\ingestion\\parsers\\docx_parser.py": {
+    "tested_sha256": "4f62c109e38e4efd0c776ecc62a5ddbd25ff3408c09c62c2fb15f5c777024af6",
+    "workspace_sha256": "63e805b396935d5a2f8dfa232a87e63d473edab00cae6ac6516e0e2f75240cb2"
+  },
+  "apps\\api\\app\\domain\\retrieval\\table_text_renderer.py": {
+    "tested_sha256": "8b83ed7d123595f06ba1af280f18adb23d5b2a38148016376b10338df63187bf",
+    "workspace_sha256": "488610868856c26fc01216e1dc94c32279ab0a08837b4f51bab1024fead1d1de"
+  },
+  "apps\\api\\app\\domain\\table_facts\\preprocess.py": {
+    "tested_sha256": "5678460a66e604baaf0d602773e4880e0c57a70b69840779a81f5f62e07817c1",
+    "workspace_sha256": "af81d7a53782c9c9e90d431de4dacf1304121f041d673d7695828a963fdbaa19"
+  },
+  "apps\\api\\app\\infrastructure\\vector\\base.py": {
+    "tested_sha256": "096cbc1ba0889278c7d7a28adff1aec76395ce0ff54f5f066c3c967ff23d0dbc",
+    "workspace_sha256": "9c94ba8e2619b87b854e23d4a89303559f45a0f2c473dae58ec7db0544e06074"
+  }
+}

@@ -44,6 +44,14 @@ trigger for controlled sessions without changing the API or network controls.
 
 ## Rollout and rollback
 
+The chat UI now calls `POST /api/sessions/{session_id}/generated-title` with the
+expected current title. This uses the same suggestion and original-turn authorization,
+then saves through the session rename service before returning. The conditional update
+preserves concurrent manual renames. The original suggestion endpoint stays read-only.
+For an untitled owned dialogue the list can also return a local `display_title` from its
+first saved user question, including a ready, same-session file name for a single-file
+summary. Reading history does not rename a session or make a model request.
+
 Runtime flag: `FF_V2_CONVERSATION_TITLE_GENERATION_V1`.
 
 Prerequisites are `FF_V2_CHAT_API=true`,

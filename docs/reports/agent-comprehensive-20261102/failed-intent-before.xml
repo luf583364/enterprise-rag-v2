@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="4" time="19.667" timestamp="2026-11-02T16:05:28.632852+08:00" hostname="Shuker"><testcase classname="app.tests.test_failed_turn_intent_history" name="test_next_turn_retains_failed_user_intent_without_assistant_facts[None]" time="3.773"><failure message="AssertionError: assert [] == [('user', 'Ex...uggestions.')]&#10;  &#10;  Right contains one more item: ('user', 'Export four columns and distinguish source suggestions.')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.tmp-failed-intent-before/test_next_turn_retains_failed_0')
+outcome = None
+
+    @pytest.mark.parametrize("outcome", [None, "failed", "refused"])
+    def test_next_turn_retains_failed_user_intent_without_assistant_facts(tmp_path, outcome):
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="test", session_id="session-1")
+        service.begin_turn("session-1", correlation_id="export", role="user",
+                           content="Export four columns and distinguish source suggestions.",
+                           expected_revision=0, lease_seconds=300)
+        if outcome is None:
+            service.fail_turn("session-1", correlation_id="export", error_code="tool_failed")
+        else:
+            service.complete_turn("session-1", correlation_id="export", content="Unverified result",
+                                  citations=None, request_id="export", expected_revision=1,
+                                  structured_result={CONVERSATION_OUTCOME_KEY: stored_conversation_outcome(outcome)})
+        reopened = _service(tmp_path)
+        started = reopened.begin_turn("session-1", correlation_id="revise", role="user",
+                                      content="Keep only the training topic and add completion criteria.",
+                                      expected_revision=reopened.current_revision("session-1"),
+                                      lease_seconds=300)
+&gt;       assert [(turn.role, turn.content) for turn in started.context_history] == [
+            ("user", "Export four columns and distinguish source suggestions.")]
+E       AssertionError: assert [] == [('user', 'Ex...uggestions.')]
+E         
+E         Right contains one more item: ('user', 'Export four columns and distinguish source suggestions.')
+E         Use -v to get more diff
+
+apps\api\app\tests\test_failed_turn_intent_history.py:29: AssertionError</failure></testcase><testcase classname="app.tests.test_failed_turn_intent_history" name="test_next_turn_retains_failed_user_intent_without_assistant_facts[failed]" time="3.902"><failure message="AssertionError: assert [] == [('user', 'Ex...uggestions.')]&#10;  &#10;  Right contains one more item: ('user', 'Export four columns and distinguish source suggestions.')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.tmp-failed-intent-before/test_next_turn_retains_failed_1')
+outcome = 'failed'
+
+    @pytest.mark.parametrize("outcome", [None, "failed", "refused"])
+    def test_next_turn_retains_failed_user_intent_without_assistant_facts(tmp_path, outcome):
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="test", session_id="session-1")
+        service.begin_turn("session-1", correlation_id="export", role="user",
+                           content="Export four columns and distinguish source suggestions.",
+                           expected_revision=0, lease_seconds=300)
+        if outcome is None:
+            service.fail_turn("session-1", correlation_id="export", error_code="tool_failed")
+        else:
+            service.complete_turn("session-1", correlation_id="export", content="Unverified result",
+                                  citations=None, request_id="export", expected_revision=1,
+                                  structured_result={CONVERSATION_OUTCOME_KEY: stored_conversation_outcome(outcome)})
+        reopened = _service(tmp_path)
+        started = reopened.begin_turn("session-1", correlation_id="revise", role="user",
+                                      content="Keep only the training topic and add completion criteria.",
+                                      expected_revision=reopened.current_revision("session-1"),
+                                      lease_seconds=300)
+&gt;       assert [(turn.role, turn.content) for turn in started.context_history] == [
+            ("user", "Export four columns and distinguish source suggestions.")]
+E       AssertionError: assert [] == [('user', 'Ex...uggestions.')]
+E         
+E         Right contains one more item: ('user', 'Export four columns and distinguish source suggestions.')
+E         Use -v to get more diff
+
+apps\api\app\tests\test_failed_turn_intent_history.py:29: AssertionError</failure></testcase><testcase classname="app.tests.test_failed_turn_intent_history" name="test_next_turn_retains_failed_user_intent_without_assistant_facts[refused]" time="3.716"><failure message="AssertionError: assert [] == [('user', 'Ex...uggestions.')]&#10;  &#10;  Right contains one more item: ('user', 'Export four columns and distinguish source suggestions.')&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.tmp-failed-intent-before/test_next_turn_retains_failed_2')
+outcome = 'refused'
+
+    @pytest.mark.parametrize("outcome", [None, "failed", "refused"])
+    def test_next_turn_retains_failed_user_intent_without_assistant_facts(tmp_path, outcome):
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="test", session_id="session-1")
+        service.begin_turn("session-1", correlation_id="export", role="user",
+                           content="Export four columns and distinguish source suggestions.",
+                           expected_revision=0, lease_seconds=300)
+        if outcome is None:
+            service.fail_turn("session-1", correlation_id="export", error_code="tool_failed")
+        else:
+            service.complete_turn("session-1", correlation_id="export", content="Unverified result",
+                                  citations=None, request_id="export", expected_revision=1,
+                                  structured_result={CONVERSATION_OUTCOME_KEY: stored_conversation_outcome(outcome)})
+        reopened = _service(tmp_path)
+        started = reopened.begin_turn("session-1", correlation_id="revise", role="user",
+                                      content="Keep only the training topic and add completion criteria.",
+                                      expected_revision=reopened.current_revision("session-1"),
+                                      lease_seconds=300)
+&gt;       assert [(turn.role, turn.content) for turn in started.context_history] == [
+            ("user", "Export four columns and distinguish source suggestions.")]
+E       AssertionError: assert [] == [('user', 'Ex...uggestions.')]
+E         
+E         Right contains one more item: ('user', 'Export four columns and distinguish source suggestions.')
+E         Use -v to get more diff
+
+apps\api\app\tests\test_failed_turn_intent_history.py:29: AssertionError</failure></testcase><testcase classname="app.tests.test_failed_turn_intent_history" name="test_retry_omits_its_own_failed_intent_and_keeps_bounded_history" time="3.646"><failure message="AssertionError: assert [] == ['requirement-1']&#10;  &#10;  Right contains one more item: 'requirement-1'&#10;  Use -v to get more diff">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.tmp-failed-intent-before/test_retry_omits_its_own_faile0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000183599D84D0&gt;
+
+    def test_retry_omits_its_own_failed_intent_and_keeps_bounded_history(tmp_path, monkeypatch):
+        import app.infrastructure.persistence.sqlite_session_message_store as persistence
+    
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="test", session_id="session-1")
+        for index in range(3):
+            service.begin_turn("session-1", correlation_id=str(index), role="user",
+                               content=f"requirement-{index}", expected_revision=index, lease_seconds=300)
+            service.fail_turn("session-1", correlation_id=str(index), error_code="tool_failed")
+        reads = []
+        original = persistence._context_messages
+        def counted(*args, **kwargs):
+            reads.append(kwargs)
+            return original(*args, **kwargs)
+        monkeypatch.setattr(persistence, "_context_messages", counted)
+        retry = service.begin_turn("session-1", correlation_id="2", role="user", content="requirement-2",
+                                   expected_revision=3, lease_seconds=300, history_limit=1)
+&gt;       assert [turn.content for turn in retry.context_history] == ["requirement-1"]
+E       AssertionError: assert [] == ['requirement-1']
+E         
+E         Right contains one more item: 'requirement-1'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_failed_turn_intent_history.py:51: AssertionError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="6" time="19.998" timestamp="2026-11-03T09:30:31.595485+08:00" hostname="Shuker"><testcase classname="app.tests.test_chat_model_sources" name="test_relative_history_uses_completed_answer_source_closure[self_contained]" time="2.695"><failure message="AssertionError: assert [('user', 'In...mendations.')] == [('user', 'A ...mendations.')]&#10;  &#10;  At index 0 diff: ('user', 'Initial question') != ('user', 'A self-contained new analysis')&#10;  Left contains 2 more items, first extra item: ('user', 'A self-contained new analysis')&#10;  Use -v to get more diff">apps\api\app\tests\test_chat_model_sources.py:367: in test_relative_history_uses_completed_answer_source_closure
+    assert [(m.role, m.content) for m in selected.safe_history] == [(m.role, m.content) for m in expected]
+E   AssertionError: assert [('user', 'In...mendations.')] == [('user', 'A ...mendations.')]
+E     
+E     At index 0 diff: ('user', 'Initial question') != ('user', 'A self-contained new analysis')
+E     Left contains 2 more items, first extra item: ('user', 'A self-contained new analysis')
+E     Use -v to get more diff</failure></testcase><testcase classname="app.tests.test_chat_model_sources" name="test_relative_history_uses_completed_answer_source_closure[sticky]" time="2.732" /><testcase classname="app.tests.test_chat_model_sources" name="test_relative_history_uses_completed_answer_source_closure[later_failed_user]" time="2.602"><failure message="AssertionError: assert [('user', 'In... condition.')] == [('user', 'A ... condition.')]&#10;  &#10;  At index 0 diff: ('user', 'Initial question') != ('user', 'A self-contained new analysis')&#10;  Left contains 2 more items, first extra item: ('assistant', 'New completed analysis and its recommendations.')&#10;  Use -v to get more diff">apps\api\app\tests\test_chat_model_sources.py:367: in test_relative_history_uses_completed_answer_source_closure
+    assert [(m.role, m.content) for m in selected.safe_history] == [(m.role, m.content) for m in expected]
+E   AssertionError: assert [('user', 'In... condition.')] == [('user', 'A ... condition.')]
+E     
+E     At index 0 diff: ('user', 'Initial question') != ('user', 'A self-contained new analysis')
+E     Left contains 2 more items, first extra item: ('assistant', 'New completed analysis and its recommendations.')
+E     Use -v to get more diff</failure></testcase><testcase classname="app.tests.test_chat_model_sources" name="test_relative_history_uses_completed_answer_source_closure[no_target]" time="2.599" /><testcase classname="app.tests.test_chat_model_sources" name="test_relative_history_uses_completed_answer_source_closure[non_relative]" time="2.609" /><testcase classname="app.tests.test_chat_model_sources" name="test_relative_history_uses_completed_answer_source_closure[new_file]" time="2.602"><failure message="AssertionError: assert [('user', 'In...mendations.')] == [('user', 'A ...mendations.')]&#10;  &#10;  At index 0 diff: ('user', 'Initial question') != ('user', 'A self-contained new analysis')&#10;  Left contains 2 more items, first extra item: ('user', 'A self-contained new analysis')&#10;  Use -v to get more diff">apps\api\app\tests\test_chat_model_sources.py:367: in test_relative_history_uses_completed_answer_source_closure
+    assert [(m.role, m.content) for m in selected.safe_history] == [(m.role, m.content) for m in expected]
+E   AssertionError: assert [('user', 'In...mendations.')] == [('user', 'A ...mendations.')]
+E     
+E     At index 0 diff: ('user', 'Initial question') != ('user', 'A self-contained new analysis')
+E     Left contains 2 more items, first extra item: ('user', 'A self-contained new analysis')
+E     Use -v to get more diff</failure></testcase></testsuite></testsuites>

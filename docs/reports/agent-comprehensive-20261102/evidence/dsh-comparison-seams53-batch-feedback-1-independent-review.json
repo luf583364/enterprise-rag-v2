@@ -1,0 +1,342 @@
+{
+  "case": "1",
+  "run_id": "83ef4bb9497cee46896db868c94b40ba7416a48e0f9f3657691fb5fa433920b5",
+  "approved_by_root": true,
+  "content_accepted": false,
+  "diagnostic_only": true,
+  "cannot_release": true,
+  "candidate_version": "5afc1302c5d370d70d888295fca21edfd3fedd66f11f1cc7c5ba3e5b2a5ba426",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "actual_request": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+  "runtime_status": "completed",
+  "history_delivery_status": "complete",
+  "answer_view_status": "partial",
+  "actual_final_body": "### 关于嘴笨：归因于思维逻辑而非嘴，给出复述与书写两条方法\n\n原文反对“脑子想得清楚只是嘴说不出来”的自我认识，认为嘴笨真正是行为能力和行为逻辑的缺失：搞不清重点、不知该说什么不该说什么、先关注情绪和感受、不会辩证地看待事情。原因两点：一是语言被网络流行语大量占据（如“YYDS”“那咋了”“关你屁事”），在正式场合或需要正当回怼时反而不会表达；二是从未系统性学过逻辑，不知道“概率”这个视角，容易由个别经历得出结论（如被一个人伤害就归罪某地区、某星座的男性）。改善方法给出两条：第一，培养复述能力，讲自己的经历时用第三视角（“想象一下做梦的感觉”）；第二，坚持书写，例如给自己过去五年十年写信、给对象写信，因为“你心里怎么想只有你自己知道，你表达给这个世界，别人才知道”。\n\n## 补充建议 · 读者\n\n把原文“聚焦眼前的生活”转成具体动作：在追问长期目标之前，先确认本周要完成的一件小事，并记录完成后的实际感受，用以检验“当下体验”是否被忽略。\n\n若要把这份口语化论述整理为可发布文稿，可先为四个话题各补一个真实生活案例或来源，并标明哪些是个人观点。\n\n## 限制说明\n\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+  "actual_files": [],
+  "actual_downloads": [],
+  "main_model_calls": 3,
+  "total_supplier_calls_observed": 43,
+  "supplier_error_records": 3,
+  "read_coverage": {
+    "read_chunks": 10,
+    "total_chunks": 10,
+    "source_truncated": false
+  },
+  "revised_candidate_indices": [
+    0,
+    1,
+    4,
+    11
+  ],
+  "source_rebinding_check": {
+    "locked_to_original_subset": false,
+    "input_reached_verifier": true,
+    "candidate_bindings": [
+      {
+        "candidate_index": 0,
+        "selected_before": [
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:1:731813ed754d920e",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:5:8d2230b5da5121df",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:7:d5848ed0a60c7f64",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:9:9ddef3042b8af43f",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:2:440d56dc319cd97d"
+        ],
+        "allowed_read_chunk_ids": [
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:1:731813ed754d920e",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:2:440d56dc319cd97d",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:3:13a1835d462fa163",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:4:d12c03f83be40d3b",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:5:8d2230b5da5121df",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:6:7535aeed623e5139",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:7:d5848ed0a60c7f64",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:8:1c34e088919b43d5",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:9:9ddef3042b8af43f",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:10:14960af5f54425cc"
+        ],
+        "submitted_after": [
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:1:731813ed754d920e",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:2:440d56dc319cd97d",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:4:d12c03f83be40d3b",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:5:8d2230b5da5121df",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:6:7535aeed623e5139",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:7:d5848ed0a60c7f64",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:8:1c34e088919b43d5",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:9:9ddef3042b8af43f",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:10:14960af5f54425cc"
+        ],
+        "persisted_binding_matches": true,
+        "new_already_read_chunks_were_used": true
+      },
+      {
+        "candidate_index": 1,
+        "selected_before": [
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:1:731813ed754d920e",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:5:8d2230b5da5121df",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:7:d5848ed0a60c7f64",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:9:9ddef3042b8af43f"
+        ],
+        "allowed_read_chunk_ids": [
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:1:731813ed754d920e",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:2:440d56dc319cd97d",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:3:13a1835d462fa163",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:4:d12c03f83be40d3b",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:5:8d2230b5da5121df",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:6:7535aeed623e5139",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:7:d5848ed0a60c7f64",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:8:1c34e088919b43d5",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:9:9ddef3042b8af43f",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:10:14960af5f54425cc"
+        ],
+        "submitted_after": [
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:1:731813ed754d920e",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:3:13a1835d462fa163",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:5:8d2230b5da5121df",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:6:7535aeed623e5139",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:7:d5848ed0a60c7f64",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:9:9ddef3042b8af43f",
+          "att_19c559a84beb44a68f74b636ba01334b:chunk:10:14960af5f54425cc"
+        ],
+        "persisted_binding_matches": true,
+        "new_already_read_chunks_were_used": true
+      }
+    ],
+    "actual_revised_verifier_inputs": [
+      {
+        "candidate_index": 1,
+        "wire_line": 1207,
+        "wire_line_sha256": "8bab2827e32815440e4f923e96a6b2490232d506b47ab96f67e7da32e144c716",
+        "coverage": [
+          {
+            "available_chunks": 10,
+            "evidence_kinds": [
+              "attachment_chunk_support"
+            ],
+            "file_id": "F1",
+            "reported_execution_coverage": [
+              "complete"
+            ],
+            "reported_source_truncated": false,
+            "selected_chunks": 7,
+            "unselected_available_chunks": 3
+          }
+        ],
+        "evidence_count": 7,
+        "evidence_characters": 3059,
+        "seconds": 30.81488609313965,
+        "error": null,
+        "body_matches_persisted_revision": true
+      },
+      {
+        "candidate_index": 0,
+        "wire_line": 1208,
+        "wire_line_sha256": "8e404c49c85dc43d3b6d75ee916a7bef2738d03a4c9371781944c40f0a53a551",
+        "coverage": [
+          {
+            "available_chunks": 10,
+            "evidence_kinds": [
+              "attachment_chunk_support"
+            ],
+            "file_id": "F1",
+            "reported_execution_coverage": [
+              "complete"
+            ],
+            "reported_source_truncated": false,
+            "selected_chunks": 9,
+            "unselected_available_chunks": 1
+          }
+        ],
+        "evidence_count": 9,
+        "evidence_characters": 1837,
+        "seconds": 34.929835081100464,
+        "error": null,
+        "body_matches_persisted_revision": true
+      },
+      {
+        "candidate_index": 0,
+        "wire_line": 1211,
+        "wire_line_sha256": "3d76dc5041d8f0c2e89353baa4725e7e0ef505dc8c7281456eb2cd6581e41f46",
+        "coverage": [
+          {
+            "available_chunks": 10,
+            "evidence_kinds": [
+              "attachment_chunk_support"
+            ],
+            "file_id": "F1",
+            "reported_execution_coverage": [
+              "complete"
+            ],
+            "reported_source_truncated": false,
+            "selected_chunks": 9,
+            "unselected_available_chunks": 1
+          }
+        ],
+        "evidence_count": 9,
+        "evidence_characters": 1837,
+        "seconds": 24.00789523124695,
+        "error": "ProviderRequestFailed",
+        "body_matches_persisted_revision": true
+      },
+      {
+        "candidate_index": 1,
+        "wire_line": 1212,
+        "wire_line_sha256": "69368f687c2b7c0d9727f56b9759a58a03c85b1267c6a651e05032420a3c20b4",
+        "coverage": [
+          {
+            "available_chunks": 10,
+            "evidence_kinds": [
+              "attachment_chunk_support"
+            ],
+            "file_id": "F1",
+            "reported_execution_coverage": [
+              "complete"
+            ],
+            "reported_source_truncated": false,
+            "selected_chunks": 7,
+            "unselected_available_chunks": 3
+          }
+        ],
+        "evidence_count": 7,
+        "evidence_characters": 3059,
+        "seconds": 28.29039454460144,
+        "error": "ProviderRequestFailed",
+        "body_matches_persisted_revision": true
+      }
+    ],
+    "finding": "Existing feedback exposed all ten read chunks and revise used additional original chunks. No shared allowlist or source-transmission defect found. Candidate 0 still omitted original chunk 3 despite retaining a premise drawn from that chunk."
+  },
+  "recommendation_role_check": {
+    "requests_checked": 8,
+    "embedded_factual_context_units": 0,
+    "actual_units": [
+      {
+        "wire_line": 1184,
+        "wire_line_sha256": "8c04af2c3c104177666d1cb1d4f085abc4e40d41029298fde46cf9c20d89c281",
+        "unit_roles": [
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts"
+        ],
+        "embedded_factual_context_units": []
+      },
+      {
+        "wire_line": 1186,
+        "wire_line_sha256": "462e1cf857d7066b9c75057f67619448b8ca61290f6f43fb8c0007425ed6e2c0",
+        "unit_roles": [
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts"
+        ],
+        "embedded_factual_context_units": []
+      },
+      {
+        "wire_line": 1189,
+        "wire_line_sha256": "ad8a5a0d17a2e9a50f0f3226c51c0cf655a98a50a8bf76a055bf6f1bb29b626a",
+        "unit_roles": [
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts"
+        ],
+        "embedded_factual_context_units": []
+      },
+      {
+        "wire_line": 1190,
+        "wire_line_sha256": "e0969ace9fc1bbad441ded6b625bfc189bffccc0279f81291de8bb67341122fd",
+        "unit_roles": [
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts"
+        ],
+        "embedded_factual_context_units": []
+      },
+      {
+        "wire_line": 1205,
+        "wire_line_sha256": "8bd044447cd099e8ae3bf371d1e02519d9338a98c10ce3c48a2339dbbf46723a",
+        "unit_roles": [
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts"
+        ],
+        "embedded_factual_context_units": []
+      },
+      {
+        "wire_line": 1206,
+        "wire_line_sha256": "89ab60dc63b60134fbcdcbbf3b748566f1d1a326f1e3a53cb6ddbe1d4c392f4d",
+        "unit_roles": [
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts"
+        ],
+        "embedded_factual_context_units": []
+      },
+      {
+        "wire_line": 1209,
+        "wire_line_sha256": "88f084337c116361a9b8a31f2bb022571dde8c96742858fbda552ea3fc08e6dc",
+        "unit_roles": [
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts"
+        ],
+        "embedded_factual_context_units": []
+      },
+      {
+        "wire_line": 1210,
+        "wire_line_sha256": "441618480118e5ccad971a62d45c0631cd91f6d4a4b87adcee7cfb1e097e7645",
+        "unit_roles": [
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts",
+          "proposal_with_embedded_facts"
+        ],
+        "embedded_factual_context_units": []
+      }
+    ],
+    "finding": "No evidence in this run that a later new-advice sentence was rejected by the first-sentence-only assumption. Observed recommendation 11 rejection cited audience not present in source; audience was changed to generic reader and the recommendation was delivered."
+  },
+  "delivered_subset_accuracy": "No specific false source assertion found in the delivered expression finding or the two clearly labelled supplement suggestions. This is not full-answer or general semantic-quality acceptance.",
+  "prior_counterexamples_resolved": false,
+  "completeness_passed": false,
+  "four_turn_business_passed": false,
+  "accepted_user_tasks": 0,
+  "dependent_turns_2_3_4": "not accepted for continuation; no complete first-answer basis",
+  "requested_content": {
+    "conclusion": "missing",
+    "overview": "missing",
+    "meaning_of_life": "missing",
+    "expression_training": "one source-grounded finding present",
+    "process_vs_outcome": "missing",
+    "social_interview": "missing",
+    "action_suggestions": "two supplementary suggestions present; expression-training suggestions absent"
+  },
+  "findings": [
+    "Actual final answer contains one expression finding and two supplementary suggestions, not the requested full analysis.",
+    "A legal draft was submitted without a malformed-parameter retry, and four actual rejected candidates entered revision.",
+    "The summary/overview initially chose only headings or mostly headings; the revision successfully expanded both bindings to already-read source paragraphs and those exact bindings reached the supplier.",
+    "Final content labels the two new suggestions as supplementary; no requirement that their new actions be prior source facts was imposed by this independent review."
+  ],
+  "unresolved_failures": [
+    "Required conclusion, overview and three topic findings absent.",
+    "No expression-related actionable advice delivered for the requested downstream file chain.",
+    "Coverage/technical limits remain explicit; prior semantic counterexamples not resolved by this business run."
+  ],
+  "evidence_sha256": {
+    "dsh-comparison-seams53-batch-feedback-1.json": "85fa2ce35ce00eefafe134f2d82116cfb4957dfdbc502680e8e7d987bcd6a0fc",
+    "dsh-comparison-seams53-batch-feedback-1-state.json": "7993f6c95c28675bff343d328acfa9cb3a77c3555098ac47ebc8d0f66d581df1",
+    "dsh-comparison-seams53-batch-feedback-1-history.json": "dfd774e7c8859524d9beca78fe5b7f710837a884434755814ec4bd7daf785dac",
+    "dsh-comparison-seams53-batch-feedback-1-downloads.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "dsh-comparison-seams53-batch-feedback-1-independent-wire.jsonl": "f030191587f3dc0a9be1e29b17b856b4a4b5ffcfe720c790e59cbc21a07d9962"
+  },
+  "root_review_note": "Root inspected actual history: only one finding and two suggestions, missing conclusion/overview/three topics. Not accepted. Revised source bindings reached actual verifier; no invented scope repair."
+}

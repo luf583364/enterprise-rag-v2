@@ -1,0 +1,9 @@
+{
+  "scope": "actual production download handler; isolated owned-run fixture; no shared authentication test",
+  "statuses": [
+    200,
+    200
+  ],
+  "bytes_equal": true,
+  "sha256": "00c22337c2d36ed825a488c4ab68c4607b28e0ddd9c49ed7bf8bbb4714c2df4f"
+}

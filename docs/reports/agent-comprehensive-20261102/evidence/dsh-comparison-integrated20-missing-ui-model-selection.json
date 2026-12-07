@@ -1,0 +1,18 @@
+{
+  "option": {
+    "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+    "display_name": "DeepSeek V4 Pro · 0813",
+    "model_id": "deepseek-v4-pro",
+    "is_default": false,
+    "provider_key": "deepseek",
+    "provider_display_name": "DeepSeek",
+    "logo_asset_id": null
+  },
+  "preference": {
+    "contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_availability_revision": "186122e92b89df5e03b525cb5ac6b31539e918dad20fa2145874dc4bb3fb2f3a",
+    "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4"
+  },
+  "scope": "ordinary employee session answer-model selection; other published purpose bindings unchanged"
+}

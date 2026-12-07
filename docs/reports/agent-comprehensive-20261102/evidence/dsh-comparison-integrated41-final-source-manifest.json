@@ -1,0 +1,32 @@
+{
+  "status": "final_stopped_integration_not_runtime_loaded_or_business_accepted",
+  "files": [
+    {
+      "path": "apps/api/app/api/chat.py",
+      "before_sha256": "0cb94ed12745437bfb7b88a4b7f726ff1b24347428986656541c7326a3531df0",
+      "approved_sha256": "503abf267458297a4747b7914e9fe7ec0e9110f31b5a2458d541d1ecb48ff2b2",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated41-final\\apps\\api\\app\\api\\chat.py"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "46c045aaa8d295b7c892ae6c742237fe565d62f0e84516180966775fe3d1072e",
+      "approved_sha256": "0b76204542fd8d5e7438c67e6ad25b9c58f905bb556a24ed23f0d59d29dae2d3",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated41-final\\apps\\api\\app\\application\\bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "6b3bd6a90de74677f6b96fd9a31a02c36dc6babf191ec658842cdf7cb5fb3939",
+      "approved_sha256": "efd412ae40d39e36f38f1aadadf5720db974caa279632cb1faee9cb2e5c9f3e4",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated41-final\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py"
+    },
+    {
+      "path": "apps/web/src/stores/dialogue.ts",
+      "before_sha256": "3c81efbf41a8ec03ee57dfe2aaad223ca748175b290bae91412f6cff3482d681",
+      "approved_sha256": "04fd2df68001adafc5e018d60593ca1b05a0c686e9afd67237b4ce43898a1f9b",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated41-final\\apps\\web\\src\\stores\\dialogue.ts"
+    }
+  ],
+  "summary_schema_already_readonly_verified": "31aa231d84a8078448f3c944726e57f2579af2576d4ac8514942956408ece893",
+  "rollback": "Restore only these four backups to identical snapshot paths and verify before_sha256; summary schema rollback is separately recorded. Keep grants revoked and API stopped.",
+  "business_version": "Original41 PID8672 did not contain these changes; summary-only PID23448 contained only the schema repair. No prior result is regraded."
+}

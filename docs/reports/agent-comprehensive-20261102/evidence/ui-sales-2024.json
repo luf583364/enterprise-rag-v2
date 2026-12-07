@@ -1,0 +1,26 @@
+{
+  "entry": "employee browser chat",
+  "status": 200,
+  "runId": "80fb4ce242ab941f55d8b1d6530ffd9bc89d7b9b3d394c47ee84effc41c4fdbf",
+  "input": {
+    "message": "改成2024年，其余不变。",
+    "session_id": "session-019146a1-e3d6-4bbb-bf01-5f441f81d435",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": "report-delivery-progress.v1",
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": "verified-section-stream.v1",
+    "client_correlation_id": "turn-c6c022ed-afa6-4a57-9f5f-cf68a92c4f97",
+    "expected_session_revision": 2,
+    "attachment_refs": [],
+    "attachment_analysis_refresh": false,
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "wire": "id: 1\nevent: start\ndata: {\"type\": \"start\", \"request_id\": \"4d6888b6-a1d0-4b8b-91a3-10478f99e9ff\", \"session_id\": \"session-019146a1-e3d6-4bbb-bf01-5f441f81d435\", \"timestamp\": \"2026-11-02T07:35:50.224919+00:00\"}\n\nid: 2\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4d6888b6-a1d0-4b8b-91a3-10478f99e9ff\", \"agent_run_id\": \"80fb4ce242ab941f55d8b1d6530ffd9bc89d7b9b3d394c47ee84effc41c4fdbf\", \"sequence\": 2, \"plan_revision\": 0, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": []}}\n\nid: 3\nevent: table\ndata: {\"type\": \"table\", \"columns\": [\"sales_month\", \"sales_order_count\"], \"rows\": [[\"2024-01\", 2653], [\"2024-02\", 1282], [\"2024-03\", 2138], [\"2024-04\", 2398], [\"2024-05\", 2054], [\"2024-06\", 2374], [\"2024-07\", 2826], [\"2024-08\", 2774], [\"2024-09\", 2734], [\"2024-10\", 2224], [\"2024-11\", 2099], [\"2024-12\", 2213]], \"table_name\": null, \"presentation\": null, \"source\": {\"version\": \"table-source.v1\", \"source_kind\": \"analytics\", \"source_profile\": \"validation_snapshot\", \"source_id\": \"sales_lf_2024_2025\", \"source_name\": null}}\n\nid: 4\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4d6888b6-a1d0-4b8b-91a3-10478f99e9ff\", \"agent_run_id\": \"80fb4ce242ab941f55d8b1d6530ffd9bc89d7b9b3d394c47ee84effc41c4fdbf\", \"sequence\": 4, \"plan_revision\": 0, \"phase\": \"delivery\", \"status\": \"completed\", \"nodes\": []}}\n\nid: 5\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"2024-01-01 至 2025-01-01（结束日不含）的月度结果。\\n\"}\n\nid: 6\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nid: 7\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"[下载 Excel](/api/chat/agent-runs/80fb4ce242ab941f55d8b1d6530ffd9b\"}\n\nid: 8\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"c89d7b9b3d394c47ee84effc41c4fdbf/files/query-3d1a41559b248a2cbeb\"}\n\nid: 9\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"7d26b)\"}\n\nid: 10\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"4d6888b6-a1d0-4b8b-91a3-10478f99e9ff\", \"latency_ms\": 28030}\n\n",
+  "errors": []
+}

@@ -1,0 +1,15 @@
+{
+  "backend_related": { "passed": 357, "failed": 0, "errors": 0, "excluded_existing_environment_assertions": 1 },
+  "frontend_related": { "passed": 304, "failed": 0 },
+  "frontend_affected_recheck_after_last_changes": { "passed": 64, "failed": 0 },
+  "typescript": "passed",
+  "controlled_browser_cases": 5,
+  "real_chat_component_previews": 5,
+  "real_model_called": false,
+  "shared_service_restarted": false,
+  "temporary_preview_entry_and_runtime_removed": true,
+  "design_detector": {
+    "warnings": 1,
+    "detail": "Existing AnswerViewRenderer report accent border; not applied to demand-driven narrative content. Preserved outside this visual refinement."
+  }
+}

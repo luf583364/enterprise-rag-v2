@@ -1,0 +1,19 @@
+{
+  "session_id": "01661169e35343b9a9d94a9f739e4d75",
+  "session_type": "dialogue",
+  "title": "dsh-comparison-integrated19-1",
+  "message_revision": 0,
+  "created_at": "2026-11-02T15:47:15.228196+00:00",
+  "updated_at": "2026-11-02T15:47:15.228196+00:00",
+  "network_binding": {
+    "session_id": "01661169e35343b9a9d94a9f739e4d75",
+    "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "workspace_id": "organization-default",
+    "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "answer_method": "cloud",
+    "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+    "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+    "revision": 1,
+    "created_at": "2026-11-02T15:47:15.228196Z"
+  }
+}

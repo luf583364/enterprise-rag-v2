@@ -1,0 +1,6 @@
+{
+  "diagnostic_only": true,
+  "cannot_release": true,
+  "case_prefix": "dsh-comparison-seams52-recheck-1",
+  "note": "Independent isolated business diagnosis; not release acceptance."
+}

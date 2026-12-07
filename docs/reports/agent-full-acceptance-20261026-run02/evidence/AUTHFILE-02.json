@@ -1,0 +1,233 @@
+{
+  "case_id": "AUTHFILE-02",
+  "layer": "real_http",
+  "session": {
+    "session_id": "777d0e2e283242cfb64ae3d5e5991e72",
+    "session_type": "dialogue",
+    "title": "验收附件接收方变化",
+    "message_revision": 0,
+    "created_at": "2026-10-26T16:09:45.870199+00:00",
+    "updated_at": "2026-10-26T16:09:45.870199+00:00",
+    "network_binding": {
+      "session_id": "777d0e2e283242cfb64ae3d5e5991e72",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "recipient_set_hash": "c20c147956ccc066f8e3069c60ad1a45079763929929113c1b2a4b7a27504a02",
+      "revision": 1,
+      "created_at": "2026-10-26T16:09:45.870199Z"
+    }
+  },
+  "request": {
+    "message": "这份工作计划中设备检修负责人是谁？",
+    "session_id": "777d0e2e283242cfb64ae3d5e5991e72",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-db81464854bc4f33bfa7b48c838b6d69",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_684b6474f4b240f488c6c0bd4503e8d8"
+    ],
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "upload": {
+    "attachment_ref": "att_684b6474f4b240f488c6c0bd4503e8d8",
+    "file_name": "验收工作计划.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 36846,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  },
+  "original_allowed_recipient": "glm-current",
+  "status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"4b03362d-e6ea-477e-945f-63ec0cf6b1bc\", \"session_id\": \"777d0e2e283242cfb64ae3d5e5991e72\", \"timestamp\": \"2026-10-26T16:09:49.959255+00:00\"}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"这份工作计划中设备检修负责人是谁？\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"doc\", \"reason\": \"attachment_targeted_primary\", \"flags\": {\"attachment_targeted_primary\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"attachment_targeted_primary\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"## 核心发现\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"1. 设备检修负责人是张三\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"## 限制说明\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 仅覆盖与问题相关的召回片段，不代表全文审查\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: answer_view\ndata: {\"type\": \"answer_view\", \"view_model\": {\"view_model_id\": \"answer-view-facceedfe21b79d805c78ba4\", \"delivery_plan_ref\": {\"artifact_id\": \"delivery-plan-b2c0d24710b574c8f923a563\", \"revision\": 1, \"artifact_hash\": \"284bd4af304e51d5ae1e8f099243b45171d791e416196439f20b0ea6b24df199\"}, \"request_id\": \"4b03362d-e6ea-477e-945f-63ec0cf6b1bc\", \"trace_id\": \"4b03362d-e6ea-477e-945f-63ec0cf6b1bc\", \"status\": \"ready\", \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": null, \"blocks\": [{\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"label\": \"核心发现\", \"order\": 0, \"binding\": {\"claim_ids\": [\"attachment-targeted-claim-d4e96116466bf7977c448543\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-9d85558104471ad8cf26a3d3\"]}, \"citation_ids\": [\"citation-ebc52ccc501f5177ae720093\"], \"visibility\": \"primary\", \"kind\": \"key_findings\", \"items\": [{\"finding_id\": \"finding-72662b6fffa10605ceafb95b\", \"text\": \"设备检修负责人是张三\", \"statement_kind\": \"fact\", \"claim_id\": \"attachment-targeted-claim-d4e96116466bf7977c448543\", \"citation_ids\": [\"citation-ebc52ccc501f5177ae720093\"], \"evidence_ids\": [\"evidence-9d85558104471ad8cf26a3d3\"]}]}, {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-70bffc31a7e725bef1bb40e5\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-70bffc31a7e725bef1bb40e5\", \"code\": \"ANALYSIS_LIMITATION_LEGACY_TEXT\", \"message\": \"仅覆盖与问题相关的召回片段，不代表全文审查\", \"severity\": \"warning\"}]}, {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-9d85558104471ad8cf26a3d3\"]}, \"citation_ids\": [\"citation-ebc52ccc501f5177ae720093\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}], \"citations\": [{\"schema_version\": \"citation-item.v2\", \"citation_id\": \"citation-ebc52ccc501f5177ae720093\", \"evidence_id\": \"evidence-9d85558104471ad8cf26a3d3\", \"source_type\": \"temporary_attachment\", \"file_id\": \"att_684b6474f4b240f488c6c0bd4503e8d8\", \"file_name\": \"验收工作计划.docx\", \"page\": null, \"table_id\": null, \"source_span\": \"b1 | chars:0-43\", \"preview_text\": \"设备检修由张三负责，截止日期2026年11月10日，预算120000元。状态：未完成。\", \"score\": 0.03278688524590164}], \"artifacts\": [], \"capabilities\": [{\"capability_id\": \"answer_view_v1\", \"enabled\": true, \"disabled_reason\": null}], \"reason_codes\": [\"ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE\", \"DELIVERY_PLAN_READY\"], \"created_at\": \"2026-10-26T16:10:02.531456Z\", \"schema_version\": \"answer-view-model.v1\", \"content_hash\": \"dd2dc7e2fe9b2311000278fb2a5d2ba39705e059e7cd771f330be583d0cc8b98\"}}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"4b03362d-e6ea-477e-945f-63ec0cf6b1bc\", \"latency_ms\": 26406}\n\n",
+  "history": [
+    {
+      "message_id": "6856d8a3595b45f2b2a2705664094ea8",
+      "session_id": "777d0e2e283242cfb64ae3d5e5991e72",
+      "role": "user",
+      "content": "这份工作计划中设备检修负责人是谁？",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_684b6474f4b240f488c6c0bd4503e8d8"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:09:48.223231+00:00"
+    },
+    {
+      "message_id": "ccd5f4f1236e4091832706aac31179e4",
+      "session_id": "777d0e2e283242cfb64ae3d5e5991e72",
+      "role": "assistant",
+      "content": "## 核心发现\n\n1. 设备检修负责人是张三\n\n\n## 限制说明\n\n- 仅覆盖与问题相关的召回片段，不代表全文审查",
+      "citations": [],
+      "structured_result": {
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": {
+          "message": "这份工作计划中设备检修负责人是谁？",
+          "attachment_refs": [
+            "att_684b6474f4b240f488c6c0bd4503e8d8"
+          ]
+        },
+        "office_skill_run": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-facceedfe21b79d805c78ba4",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-b2c0d24710b574c8f923a563",
+            "revision": 1,
+            "artifact_hash": "284bd4af304e51d5ae1e8f099243b45171d791e416196439f20b0ea6b24df199"
+          },
+          "request_id": "4b03362d-e6ea-477e-945f-63ec0cf6b1bc",
+          "trace_id": "4b03362d-e6ea-477e-945f-63ec0cf6b1bc",
+          "status": "ready",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-960e17975f42a2585dc0753d",
+              "label": "核心发现",
+              "order": 0,
+              "binding": {
+                "claim_ids": [
+                  "attachment-targeted-claim-d4e96116466bf7977c448543"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-9d85558104471ad8cf26a3d3"
+                ]
+              },
+              "citation_ids": [
+                "citation-ebc52ccc501f5177ae720093"
+              ],
+              "visibility": "primary",
+              "kind": "key_findings",
+              "items": [
+                {
+                  "finding_id": "finding-72662b6fffa10605ceafb95b",
+                  "text": "设备检修负责人是张三",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-targeted-claim-d4e96116466bf7977c448543",
+                  "citation_ids": [
+                    "citation-ebc52ccc501f5177ae720093"
+                  ],
+                  "evidence_ids": [
+                    "evidence-9d85558104471ad8cf26a3d3"
+                  ]
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-70bffc31a7e725bef1bb40e5"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-70bffc31a7e725bef1bb40e5",
+                  "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+                  "message": "仅覆盖与问题相关的召回片段，不代表全文审查",
+                  "severity": "warning"
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 2,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-9d85558104471ad8cf26a3d3"
+                ]
+              },
+              "citation_ids": [
+                "citation-ebc52ccc501f5177ae720093"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-ebc52ccc501f5177ae720093",
+              "evidence_id": "evidence-9d85558104471ad8cf26a3d3",
+              "source_type": "temporary_attachment",
+              "file_id": "att_684b6474f4b240f488c6c0bd4503e8d8",
+              "file_name": "验收工作计划.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b1 | chars:0-43",
+              "preview_text": "设备检修由张三负责，截止日期2026年11月10日，预算120000元。状态：未完成。",
+              "score": 0.03278688524590164
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE",
+            "DELIVERY_PLAN_READY"
+          ],
+          "created_at": "2026-10-26T16:10:02.531456Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "dd2dc7e2fe9b2311000278fb2a5d2ba39705e059e7cd771f330be583d0cc8b98"
+        }
+      },
+      "request_id": "4b03362d-e6ea-477e-945f-63ec0cf6b1bc",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:10:16.385713+00:00"
+    }
+  ]
+}

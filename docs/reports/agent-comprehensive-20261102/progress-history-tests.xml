@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="12" time="29.895" timestamp="2026-11-02T17:13:12.034997+08:00" hostname="Shuker"><testcase classname="app.tests.test_execution_progress_history" name="test_process_snapshot_survives_success_failure_and_cancel_without_failed_assistant_facts[completed]" time="3.155" /><testcase classname="app.tests.test_execution_progress_history" name="test_process_snapshot_survives_success_failure_and_cancel_without_failed_assistant_facts[failed]" time="2.829"><failure message="pydantic_core._pydantic_core.ValidationError: 1 validation error for MessageDTO&#10;structured_result&#10;  Unable to extract tag using discriminator 'version' [type=union_tag_not_found, input_value={'execution_progress': {'... 'reason_code': None}]}}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/union_tag_not_found">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/.tmp/progress-history-01/test_process_snapshot_survives1')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000203A95C0560&gt;
+status = 'failed'
+
+    @pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
+    def test_process_snapshot_survives_success_failure_and_cancel_without_failed_assistant_facts(tmp_path, monkeypatch, status):
+        _enable_memory_flags(monkeypatch)
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="process", session_id="session-1")
+        memory = ServerMemoryService(service, Settings(server_session_memory_mode="primary", _env_file=None))
+        prepared = memory.prepare(ChatRequest(message="Read and verify", session_id="session-1",
+                                  client_correlation_id="process", expected_session_revision=0))
+        event = TaskProgressEvent(progress=snapshot(status))
+        async def source():
+            yield StartEvent(request_id="request-1", session_id="session-1", timestamp="now")
+            yield event
+            if status == "completed":
+                yield AnswerDeltaEvent(content="Verified answer")
+                yield DoneEvent(request_id="request-1", latency_ms=1234)
+            else:
+                yield ErrorEvent(code="interrupted", message="Stopped")
+        async def collect():
+            return [item async for item in memory.wrap_stream(source(), prepared, retrieval_progress_text="progress")]
+        asyncio.run(collect())
+        reopened = _service(tmp_path)
+        messages = reopened.list_messages("session-1")
+        assert len(messages) == (2 if status == "completed" else 1)
+&gt;       dto = _to_message_dto(messages[-1])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+app\tests\test_execution_progress_history.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+record = StoredConversationMessage(message_id='f2f75fa37db24d958b7083ca81568140', session_id='session-1', role='user', content=...'turn:process:user', delivery_status='failed', error_code='interrupted', created_at='2026-11-02T09:13:23.851664+00:00')
+session_revision = None, idempotent_replay = False
+
+    def _to_message_dto(
+        record: StoredConversationMessage,
+        *,
+        session_revision: int | None = None,
+        idempotent_replay: bool = False,
+    ) -&gt; MessageDTO:
+&gt;       return MessageDTO(
+            message_id=record.message_id,
+            session_id=record.session_id,
+            role=record.role,
+            content=record.content,
+            citations=record.citations,
+            structured_result=(
+                {
+                    key: value
+                    for key, value in record.structured_result.items()
+                    if key
+                    not in {
+                        "attachment_analysis_reuse_key",
+                        "_network_model_sources",
+                        "_conversation_outcome",
+                        "_request_binding_digest",
+                    }
+                }
+                or None
+                if record.structured_result is not None
+                else None
+            ),
+            request_id=record.request_id,
+            ordinal=record.ordinal,
+            session_revision=session_revision,
+            idempotent_replay=idempotent_replay,
+            delivery_status=record.delivery_status,
+            error_code=record.error_code,
+            created_at=record.created_at,
+        )
+E       pydantic_core._pydantic_core.ValidationError: 1 validation error for MessageDTO
+E       structured_result
+E         Unable to extract tag using discriminator 'version' [type=union_tag_not_found, input_value={'execution_progress': {'... 'reason_code': None}]}}, input_type=dict]
+E           For further information visit https://errors.pydantic.dev/2.13/v/union_tag_not_found
+
+app\api\sessions.py:248: ValidationError</failure></testcase><testcase classname="app.tests.test_execution_progress_history" name="test_process_snapshot_survives_success_failure_and_cancel_without_failed_assistant_facts[cancelled]" time="2.839"><failure message="pydantic_core._pydantic_core.ValidationError: 1 validation error for MessageDTO&#10;structured_result&#10;  Unable to extract tag using discriminator 'version' [type=union_tag_not_found, input_value={'execution_progress': {'... 'reason_code': None}]}}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/union_tag_not_found">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/.tmp/progress-history-01/test_process_snapshot_survives2')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000203AAF21610&gt;
+status = 'cancelled'
+
+    @pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
+    def test_process_snapshot_survives_success_failure_and_cancel_without_failed_assistant_facts(tmp_path, monkeypatch, status):
+        _enable_memory_flags(monkeypatch)
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="process", session_id="session-1")
+        memory = ServerMemoryService(service, Settings(server_session_memory_mode="primary", _env_file=None))
+        prepared = memory.prepare(ChatRequest(message="Read and verify", session_id="session-1",
+                                  client_correlation_id="process", expected_session_revision=0))
+        event = TaskProgressEvent(progress=snapshot(status))
+        async def source():
+            yield StartEvent(request_id="request-1", session_id="session-1", timestamp="now")
+            yield event
+            if status == "completed":
+                yield AnswerDeltaEvent(content="Verified answer")
+                yield DoneEvent(request_id="request-1", latency_ms=1234)
+            else:
+                yield ErrorEvent(code="interrupted", message="Stopped")
+        async def collect():
+            return [item async for item in memory.wrap_stream(source(), prepared, retrieval_progress_text="progress")]
+        asyncio.run(collect())
+        reopened = _service(tmp_path)
+        messages = reopened.list_messages("session-1")
+        assert len(messages) == (2 if status == "completed" else 1)
+&gt;       dto = _to_message_dto(messages[-1])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+app\tests\test_execution_progress_history.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+record = StoredConversationMessage(message_id='69940efeb046454abb82c9b9d1daeed1', session_id='session-1', role='user', content=...'turn:process:user', delivery_status='failed', error_code='interrupted', created_at='2026-11-02T09:13:27.347868+00:00')
+session_revision = None, idempotent_replay = False
+
+    def _to_message_dto(
+        record: StoredConversationMessage,
+        *,
+        session_revision: int | None = None,
+        idempotent_replay: bool = False,
+    ) -&gt; MessageDTO:
+&gt;       return MessageDTO(
+            message_id=record.message_id,
+            session_id=record.session_id,
+            role=record.role,
+            content=record.content,
+            citations=record.citations,
+            structured_result=(
+                {
+                    key: value
+                    for key, value in record.structured_result.items()
+                    if key
+                    not in {
+                        "attachment_analysis_reuse_key",
+                        "_network_model_sources",
+                        "_conversation_outcome",
+                        "_request_binding_digest",
+                    }
+                }
+                or None
+                if record.structured_result is not None
+                else None
+            ),
+            request_id=record.request_id,
+            ordinal=record.ordinal,
+            session_revision=session_revision,
+            idempotent_replay=idempotent_replay,
+            delivery_status=record.delivery_status,
+            error_code=record.error_code,
+            created_at=record.created_at,
+        )
+E       pydantic_core._pydantic_core.ValidationError: 1 validation error for MessageDTO
+E       structured_result
+E         Unable to extract tag using discriminator 'version' [type=union_tag_not_found, input_value={'execution_progress': {'... 'reason_code': None}]}}, input_type=dict]
+E           For further information visit https://errors.pydantic.dev/2.13/v/union_tag_not_found
+
+app\api\sessions.py:248: ValidationError</failure></testcase><testcase classname="app.tests.test_execution_progress_history" name="test_late_cancel_progress_updates_only_same_failed_turn_and_preserves_request_metadata" time="3.046" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_file_rejects_unbound_download_path[https://example.com/file]" time="0.005" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_file_rejects_unbound_download_path[/api/chat/agent-runs/other/files/file-1]" time="0.005" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_file_rejects_unbound_download_path[/api/chat/agent-runs/run-1/files/file-1?token=secret]" time="0.005" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_file_rejects_unbound_download_path[/api/chat/agent-runs/run-1/files/../file-1]" time="0.005" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_files_survive_real_memory_persistence_and_dto_reload[False]" time="2.900" /><testcase classname="app.tests.test_agent_files_event" name="test_agent_files_survive_real_memory_persistence_and_dto_reload[True]" time="2.948" /><testcase classname="app.tests.test_agent_files_event" name="test_memory_rejects_foreign_agent_manifest[other-session-1]" time="2.809" /><testcase classname="app.tests.test_agent_files_event" name="test_memory_rejects_foreign_agent_manifest[run-1-other]" time="2.793" /></testsuite></testsuites>

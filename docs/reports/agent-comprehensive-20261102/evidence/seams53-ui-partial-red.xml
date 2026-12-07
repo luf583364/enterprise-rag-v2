@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="51" failures="1" errors="0" time="2.175">
+    <testsuite name="src/components/MessageBubble.test.ts" timestamp="2026-11-05T04:23:31.072Z" hostname="Shuker" tests="51" failures="1" errors="0" skipped="49" time="0.022">
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps the recorded partial result visible with progress=false after history restore" time="0.019">
+            <failure message="expected &apos;&lt;!--[--&gt;&lt;div class=&quot;message-row--assi…&apos; to contain &apos;部分交付&apos;" type="AssertionError">
+AssertionError: expected &apos;&lt;!--[--&gt;&lt;div class=&quot;message-row--assi…&apos; to contain &apos;部分交付&apos;
+
+- Expected
++ Received
+
+- 部分交付
++ &lt;!--[--&gt;&lt;div class=&quot;message-row--assistant message-row&quot; data-v-a8e5f966&gt;&lt;img class=&quot;assistant-avatar message-row__avatar&quot; data-avatar-state=&quot;default&quot; src=&quot;/dhe-launcher-icon.png&quot; alt=&quot;DHE 助手&quot; width=&quot;28&quot; height=&quot;28&quot; data-v-a8e5f966 data-v-23b3df74&gt;&lt;!----&gt;&lt;article aria-label=&quot;助手回答&quot; class=&quot;message--assistant message&quot; data-v-a8e5f966&gt;&lt;header class=&quot;message__meta&quot; data-v-a8e5f966&gt;&lt;!----&gt;&lt;span data-v-a8e5f966&gt;DHE 助手&lt;/span&gt;&lt;!----&gt;&lt;!----&gt;&lt;/header&gt;&lt;!----&gt;&lt;!----&gt;&lt;!----&gt;&lt;!--[--&gt;&lt;section class=&quot;is-document answer-view&quot; aria-label=&quot;附件分析报告&quot; data-v-d5bfac47&gt;&lt;!--[--&gt;&lt;!----&gt;&lt;!----&gt;&lt;!----&gt;&lt;div class=&quot;block-stack&quot; data-v-d5bfac47&gt;&lt;!----&gt;&lt;!--[--&gt;&lt;div class=&quot;delivery-section&quot; data-v-d5bfac47&gt;&lt;!--v-if--&gt;&lt;section class=&quot;narrative-block is-document is-conclusion summary-tone--narrative&quot; aria-labelledby=&quot;answer-block-d39aff82dc8710c93865f703-title&quot; schema-version=&quot;answer-view-model.v1&quot; interrupted=&quot;false&quot; data-v-d5bfac47 data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;!----&gt;&lt;h2 id=&quot;answer-block-d39aff82dc8710c93865f703-title&quot; data-v-382fd7c4&gt;&lt;!----&gt;结论&lt;/h2&gt;&lt;div class=&quot;is-conclusion-copy summary-copy&quot; data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;!--[--&gt;—&lt;!--]--&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;!----&gt;&lt;/div&gt;&lt;!--]--&gt;&lt;/section&gt;&lt;/div&gt;&lt;div class=&quot;delivery-section&quot; data-v-d5bfac47&gt;&lt;!--v-if--&gt;&lt;section class=&quot;narrative-block is-document summary-tone--narrative&quot; aria-labelledby=&quot;answer-block-ec8c6ec08f618dbdaf79153f-title&quot; schema-version=&quot;answer-view-model.v1&quot; interrupted=&quot;false&quot; data-v-d5bfac47 data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;!----&gt;&lt;h2 id=&quot;answer-block-ec8c6ec08f618dbdaf79153f-title&quot; data-v-382fd7c4&gt;&lt;!----&gt;文件概览&lt;/h2&gt;&lt;div class=&quot;summary-copy&quot; data-v-382fd7c4&gt;&lt;div class=&quot;safe-markdown&quot; data-v-382fd7c4 data-v-b384b34b&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;p data-v-b384b34b&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;!--[--&gt;已读原文提要：&lt;!--]--&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;/p&gt;&lt;!--]--&gt;&lt;!--[--&gt;&lt;ul data-v-b384b34b&gt;&lt;!--[--&gt;&lt;li style=&quot;--list-depth:0;&quot; data-v-b384b34b&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;!--[--&gt;人活着的意义是什么？&lt;!--]--&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;/li&gt;&lt;li style=&quot;--list-depth:0;&quot; data-v-b384b34b&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;!--[--&gt;嘴笨、反应慢怎么办？&lt;!--]--&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;/li&gt;&lt;li style=&quot;--list-depth:0;&quot; data-v-b384b34b&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;!--[--&gt;过程和结局哪个更重要？&lt;!--]--&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;/li&gt;&lt;li style=&quot;--list-depth:0;&quot; data-v-b384b34b&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;!--[--&gt;二狗专访&lt;!--]--&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;/li&gt;&lt;!--]--&gt;&lt;/ul&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;/div&gt;&lt;button type=&quot;button&quot; class=&quot;inline-evidence&quot; aria-label=&quot;查看摘要的 4 项依据&quot; data-v-382fd7c4&gt;查看 4 项依据&lt;/button&gt;&lt;/div&gt;&lt;!--]--&gt;&lt;/section&gt;&lt;/div&gt;&lt;div class=&quot;delivery-section&quot; data-v-d5bfac47&gt;&lt;!--v-if--&gt;&lt;section class=&quot;narrative-block is-document&quot; aria-labelledby=&quot;answer-block-960e17975f42a2585dc0753d-title&quot; schema-version=&quot;answer-view-model.v1&quot; interrupted=&quot;false&quot; data-v-d5bfac47 data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;header data-v-382fd7c4&gt;&lt;div data-v-382fd7c4&gt;&lt;!----&gt;&lt;h2 id=&quot;answer-block-960e17975f42a2585dc0753d-title&quot; data-v-382fd7c4&gt;核心发现&lt;/h2&gt;&lt;/div&gt;&lt;!----&gt;&lt;/header&gt;&lt;!----&gt;&lt;ol start=&quot;1&quot; class=&quot;finding-list&quot; data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;li data-v-382fd7c4&gt;&lt;span class=&quot;item-index&quot; data-v-382fd7c4&gt;1.&lt;/span&gt;&lt;div class=&quot;finding-copy&quot; data-v-382fd7c4&gt;&lt;strong data-v-382fd7c4&gt;原文摘录：&lt;/strong&gt;&lt;span class=&quot;finding-prose&quot; data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;!--[--&gt;如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉&lt;!--]--&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;/span&gt;&lt;!--[--&gt;&lt;button type=&quot;button&quot; class=&quot;inline-evidence&quot; aria-label=&quot;查看依据：视频总结.docx&quot; data-v-382fd7c4&gt;依据&lt;/button&gt;&lt;!--]--&gt;&lt;/div&gt;&lt;/li&gt;&lt;!--]--&gt;&lt;/ol&gt;&lt;!--]--&gt;&lt;/section&gt;&lt;/div&gt;&lt;div class=&quot;delivery-section&quot; data-v-d5bfac47&gt;&lt;!--v-if--&gt;&lt;section class=&quot;narrative-block is-document summary-tone--narrative&quot; aria-labelledby=&quot;answer-block-cb6ca840425313209c3e6d58-title&quot; schema-version=&quot;answer-view-model.v1&quot; interrupted=&quot;false&quot; data-v-d5bfac47 data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;!----&gt;&lt;h2 id=&quot;answer-block-cb6ca840425313209c3e6d58-title&quot; data-v-382fd7c4&gt;&lt;!----&gt;行动建议&lt;/h2&gt;&lt;div class=&quot;summary-copy&quot; data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;!--[--&gt;&lt;!--[--&gt;—&lt;!--]--&gt;&lt;!--]--&gt;&lt;!--]--&gt;&lt;!----&gt;&lt;/div&gt;&lt;!--]--&gt;&lt;/section&gt;&lt;/div&gt;&lt;div class=&quot;delivery-section&quot; data-v-d5bfac47&gt;&lt;!--v-if--&gt;&lt;section class=&quot;narrative-block is-limitation is-document&quot; aria-labelledby=&quot;answer-block-51e17972eede6bba37ef40e4-title&quot; schema-version=&quot;answer-view-model.v1&quot; interrupted=&quot;false&quot; data-v-d5bfac47 data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;h2 id=&quot;answer-block-51e17972eede6bba37ef40e4-title&quot; class=&quot;limitation-heading&quot; data-v-382fd7c4&gt;限制说明&lt;/h2&gt;&lt;p class=&quot;limitation-summary&quot; data-v-382fd7c4&gt;本次结果存在以下资料或分析限制。&lt;/p&gt;&lt;!--[--&gt;&lt;!--]--&gt;&lt;details class=&quot;limitation-details&quot; data-v-382fd7c4&gt;&lt;summary data-v-382fd7c4&gt;查看详情&lt;!----&gt;&lt;/summary&gt;&lt;ul class=&quot;limitation-list&quot; data-v-382fd7c4&gt;&lt;!--[--&gt;&lt;li class=&quot;severity-warning&quot; data-v-382fd7c4&gt;&lt;p data-v-382fd7c4&gt;本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。&lt;/p&gt;&lt;/li&gt;&lt;li class=&quot;severity-warning&quot; data-v-382fd7c4&gt;&lt;p data-v-382fd7c4&gt;部分候选表述未通过证据校验，已从最终结果中剔除。&lt;/p&gt;&lt;/li&gt;&lt;li class=&quot;severity-warning&quot; data-v-382fd7c4&gt;&lt;p data-v-382fd7c4&gt;部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。&lt;/p&gt;&lt;/li&gt;&lt;!--]--&gt;&lt;/ul&gt;&lt;/details&gt;&lt;!--]--&gt;&lt;/section&gt;&lt;/div&gt;&lt;!--]--&gt;&lt;/div&gt;&lt;!----&gt;&lt;!----&gt;&lt;!--]--&gt;&lt;/section&gt;&lt;!--teleport start--&gt;&lt;!--teleport end--&gt;&lt;!--]--&gt;&lt;!----&gt;&lt;!----&gt;&lt;!----&gt;&lt;!----&gt;&lt;!----&gt;&lt;!----&gt;&lt;!----&gt;&lt;footer class=&quot;answer-footer&quot; aria-label=&quot;回答来源与操作&quot; data-v-a8e5f966 data-v-cbeaa529&gt;&lt;div class=&quot;answer-footer__left&quot; data-v-cbeaa529&gt;&lt;span class=&quot;answer-footer__source-label&quot; data-v-cbeaa529&gt;来源&lt;/span&gt;&lt;div class=&quot;citation-badges&quot; aria-label=&quot;引用来源&quot; data-v-cbeaa529 data-v-d7840627&gt;&lt;!--[--&gt;&lt;span class=&quot;source-capsule-anchor&quot; data-v-d7840627 data-v-11263c38&gt;&lt;button class=&quot;source-capsule&quot; type=&quot;button&quot; aria-label=&quot;Word · 视频总结.docx · 5 条引用&quot; data-source-kind=&quot;word&quot; data-v-11263c38&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;14&quot; height=&quot;14&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; aria-hidden=&quot;true&quot; class=&quot;lucide lucide-file-text-icon lucide-file-text&quot; data-v-11263c38&gt;&lt;path d=&quot;M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z&quot;&gt;&lt;/path&gt;&lt;path d=&quot;M14 2v5a1 1 0 0 0 1 1h5&quot;&gt;&lt;/path&gt;&lt;path d=&quot;M10 9H8&quot;&gt;&lt;/path&gt;&lt;path d=&quot;M16 13H8&quot;&gt;&lt;/path&gt;&lt;path d=&quot;M16 17H8&quot;&gt;&lt;/path&gt;&lt;/svg&gt;&lt;span class=&quot;source-capsule__type&quot; aria-hidden=&quot;true&quot; data-v-11263c38&gt;Word&lt;/span&gt;&lt;span class=&quot;source-capsule__label&quot; data-v-11263c38&gt;视频总结.docx&lt;/span&gt;&lt;/button&gt;&lt;!--teleport start--&gt;&lt;!--teleport end--&gt;&lt;/span&gt;&lt;!--]--&gt;&lt;!----&gt;&lt;/div&gt;&lt;!----&gt;&lt;/div&gt;&lt;div class=&quot;answer-footer__right&quot; role=&quot;group&quot; aria-label=&quot;回答操作&quot; data-v-cbeaa529&gt;&lt;button type=&quot;button&quot; aria-label=&quot;复制助手回答&quot; title=&quot;复制回答&quot; class=&quot;answer-footer__action&quot; data-v-cbeaa529&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; aria-hidden=&quot;true&quot; class=&quot;lucide lucide-copy-icon lucide-copy&quot; data-v-cbeaa529&gt;&lt;rect width=&quot;14&quot; height=&quot;14&quot; x=&quot;8&quot; y=&quot;8&quot; rx=&quot;2&quot; ry=&quot;2&quot;&gt;&lt;/rect&gt;&lt;path d=&quot;M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2&quot;&gt;&lt;/path&gt;&lt;/svg&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; aria-label=&quot;赞同（仅本页，不提交后台）&quot; title=&quot;仅本页标记，再次点击撤销&quot; aria-pressed=&quot;false&quot; class=&quot;answer-footer__action&quot; data-v-cbeaa529&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; aria-hidden=&quot;true&quot; class=&quot;lucide lucide-thumbs-up-icon lucide-thumbs-up&quot; data-v-cbeaa529&gt;&lt;path d=&quot;M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z&quot;&gt;&lt;/path&gt;&lt;path d=&quot;M7 10v12&quot;&gt;&lt;/path&gt;&lt;/svg&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; aria-label=&quot;反对（仅本页，不提交后台）&quot; title=&quot;仅本页标记，再次点击撤销&quot; aria-pressed=&quot;false&quot; class=&quot;answer-footer__action&quot; data-v-cbeaa529&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; aria-hidden=&quot;true&quot; class=&quot;lucide lucide-thumbs-down-icon lucide-thumbs-down&quot; data-v-cbeaa529&gt;&lt;path d=&quot;M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z&quot;&gt;&lt;/path&gt;&lt;path d=&quot;M17 14V2&quot;&gt;&lt;/path&gt;&lt;/svg&gt;&lt;/button&gt;&lt;div class=&quot;action-menu&quot; data-v-cbeaa529 data-v-d6c2af0a&gt;&lt;button class=&quot;action-menu__trigger&quot; type=&quot;button&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;false&quot; aria-label=&quot;更多回答操作&quot; data-v-d6c2af0a&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; aria-hidden=&quot;true&quot; class=&quot;lucide lucide-ellipsis-icon lucide-ellipsis&quot; data-v-d6c2af0a&gt;&lt;circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;1&quot;&gt;&lt;/circle&gt;&lt;circle cx=&quot;19&quot; cy=&quot;12&quot; r=&quot;1&quot;&gt;&lt;/circle&gt;&lt;circle cx=&quot;5&quot; cy=&quot;12&quot; r=&quot;1&quot;&gt;&lt;/circle&gt;&lt;/svg&gt;&lt;!----&gt;&lt;/button&gt;&lt;!--teleport start--&gt;&lt;!--teleport end--&gt;&lt;/div&gt;&lt;!----&gt;&lt;/div&gt;&lt;!----&gt;&lt;!----&gt;&lt;p class=&quot;sr-only&quot; role=&quot;status&quot; aria-live=&quot;polite&quot; data-v-cbeaa529&gt;&lt;/p&gt;&lt;/footer&gt;&lt;/article&gt;&lt;/div&gt;&lt;!----&gt;&lt;!--]--&gt;
+
+ ❯ src/components/MessageBubble.test.ts:25:16
+            </failure>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps the recorded partial result visible with progress=true after history restore" time="0.003">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="distinguishes a local stop from a service failure while retaining the received answer" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress failed before done arrives" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress refused before done arrives" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress cancelled before done arrives" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="explains a restored error user turn without inventing a running task" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="explains a restored streaming user turn without inventing a running task" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders persisted failed work below the user turn without creating assistant facts" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=complete and submitting=false" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=complete and submitting=true" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=streaming and submitting=true" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows an active generic clarification without inferring missing fields (expired=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows an active generic clarification without inferring missing fields (expired=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows safe next steps for a failed plain-text record query and preserves the server answer" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="uses the typed clarification route for progress without masking a real complete outcome" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="uses the typed clarification route for progress without masking a real error outcome" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows recovery once when a business result uses AnswerView=false" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows recovery once when a business result uses AnswerView=true" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders accessible subject choices, expired=false" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders accessible subject choices, expired=true" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the thinking animation in report mode with progress=undefined" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the thinking animation in report mode with progress={ schema_version: &apos;execution-task-progress.v2&apos;, request_id: &apos;r&apos;, agent_run_id: null, sequence: 1, plan_revision: 1, phase: &apos;planning&apos;, status: &apos;running&apos;, nodes: [] }" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the planning animation" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the execution animation" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the evidence animation" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the analysis animation" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the delivery animation" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; describes execution as processing when no retrieval activity was reported" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; offers one-click reanalysis for a failed attachment request without citations" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; offers one-click reanalysis for a failed attachment request without citations" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps an explicit interruption visible when an approved view arrived before transport failed" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; shows an animated retrieval state only while the assistant is streaming" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase undefined" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity retrieving / phase undefined" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity retrieving / phase evidence" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase analysis" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase delivery" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / complete / " time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / error / " time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / streaming / 已有回答" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for user / streaming / " time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps activity visible after the first answer text without progress events" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=streaming, progress=running" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=false, message=streaming, progress=running" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=complete, progress=running" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=error, progress=running" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=streaming, progress=failed" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; shows recorded seconds for complete" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; shows recorded seconds for error" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; does not invent timing for restored history without a trace" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+</testsuites>

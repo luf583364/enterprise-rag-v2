@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="32" time="19.361" timestamp="2026-11-03T12:49:44.326162+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[supported]" time="2.262" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[wrong_slot]" time="0.443" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[declined]" time="0.430" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[malformed]" time="0.428" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_draft_review_identity_mismatch_is_not_repairable" time="0.288" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[False]" time="0.496" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[True]" time="0.416" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[supported]" time="0.578" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[source_label]" time="0.526" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[accepted_row]" time="0.532" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[width]" time="0.545" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[duplicate]" time="0.536" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[declined]" time="0.674" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[unchanged]" time="0.524" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_of_generated_table_preserves_all_original_cells[False]" time="0.547" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_of_generated_table_preserves_all_original_cells[True]" time="0.543" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[before_checkpoint]" time="0.493"><failure message="assert (3 == 3 and 0 == 1)&#10; +  where 0 = len([])">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/tmp_record_repair33_resume/test_record_repair_resumes_sam0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001FAD00877D0&gt;
+interruption = 'before_checkpoint'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('interruption',['before_checkpoint','after_feedback','after_submission'])
+    async def test_record_repair_resumes_same_checkpoint_and_restrictions(tmp_path,monkeypatch,interruption):
+        import app.application.bounded_chat_agent as module
+        from app.infrastructure.storage.bounded_agent_runs import AgentRunStore
+        from app.tests.test_bounded_chat_agent import Adapter,request
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentDraftReviewV1
+        from app.domain.query_routing.hashing import canonical_sha256
+        proposal=draft().model_dump(mode='json')
+        proposal['claims'][0]['record_set']['rows'].append(['必须每天十封信','原文明确'])
+        correction={'record_revisions':[{'candidate_index':0,'row_index':1,'values':['给过去的自己写信','原文明确']}]}
+        captured=[]
+        async def legacy(request,**kwargs):
+            candidate=kwargs['attachment_analysis_draft'];captured.append(candidate)
+            first=len(captured)==1
+            if first:
+                kwargs['attachment_draft_review_consumer'](AttachmentDraftReviewV1(request_id='test-request',
+                    draft_hash=canonical_sha256(candidate),rejected_documents=[],rejected_records=[{
+                        'candidate_index':0,'row_index':1,'reason_code':'ATTACHMENT_SEMANTIC_NOT_ENTAILED'}]))
+            result=view([list(row) for row in candidate.claims[0].record_set.rows[:1 if first else 2]])
+            result.status='partial' if first else 'ready'
+            kwargs['delivery_view_consumer'](result)
+            yield DoneEvent(request_id=kwargs['request_id_override'],latency_ms=1)
+        if interruption=='before_checkpoint':
+            original=module.create_agent;graphs=[]
+            def factory(*args,**kwargs):
+                graph=original(*args,**kwargs);graphs.append(graph)
+                if len(graphs)!=2:return graph
+                class InterruptedGraph:
+                    async def ainvoke(self,*args,**kwargs):raise RuntimeError('simulated interruption')
+                return InterruptedGraph()
+            monkeypatch.setattr(module,'create_agent',factory)
+        elif interruption=='after_feedback':
+            original=AgentRunStore.reserve_model;interrupted=[]
+            def reserve(self,run_id):
+                if self.read(run_id).get('draft_revision_attempted') and not interrupted:
+                    interrupted.append(True)
+                    raise RuntimeError('simulated interruption')
+                return original(self,run_id)
+            monkeypatch.setattr(AgentRunStore,'reserve_model',reserve)
+        else:
+            original=module.BoundedChatAgent.record_tool
+            def record(self,name,args,outcome):
+                if name=='revise_attachment_analysis':raise RuntimeError('simulated interruption')
+                return original(self,name,args,outcome)
+            monkeypatch.setattr(module.BoundedChatAgent,'record_tool',record)
+        source=NS(source_id='attachment',text='坚持书写，给过去的自己写信。',content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        turns=[('read_attachment',{'attachment_ref':'attachment'}),
+            ('submit_attachment_analysis',{'draft':proposal,'sheet_name':'清单'}),
+            ('revise_attachment_analysis',correction)]
+        state,_,events,old=await run_agent(tmp_path,turns,read=lambda:[source],delegate=legacy)
+        assert any(event.type=='error' for event in events) and state['files']==[]
+        monkeypatch.undo()
+        old.store.update(old.run_id,resume=True,status='recovering',error=None)
+        adapter=Adapter([('revise_attachment_analysis',correction)])
+        agent=module.BoundedChatAgent(store=old.store,run_id=old.run_id,guard=lambda:[],query=None,
+            read_sources=lambda:[source],bind_sources=lambda ref:None)
+        events=[event async for event in agent.stream(request(),runtime=NS(resolve=lambda *args:adapter),
+            sources=None,legacy=legacy,request_id_override='resumed-request')]
+        assert not any(event.type=='error' for event in events)
+&gt;       assert agent.state()['model_calls']==3 and len(agent.state()['files'])==1
+E       assert (3 == 3 and 0 == 1)
+E        +  where 0 = len([])
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:292: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[after_feedback]" time="0.581"><failure message="assert (3 == 3 and 0 == 1)&#10; +  where 0 = len([])">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/tmp_record_repair33_resume/test_record_repair_resumes_sam1')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001FAD0245280&gt;
+interruption = 'after_feedback'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('interruption',['before_checkpoint','after_feedback','after_submission'])
+    async def test_record_repair_resumes_same_checkpoint_and_restrictions(tmp_path,monkeypatch,interruption):
+        import app.application.bounded_chat_agent as module
+        from app.infrastructure.storage.bounded_agent_runs import AgentRunStore
+        from app.tests.test_bounded_chat_agent import Adapter,request
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentDraftReviewV1
+        from app.domain.query_routing.hashing import canonical_sha256
+        proposal=draft().model_dump(mode='json')
+        proposal['claims'][0]['record_set']['rows'].append(['必须每天十封信','原文明确'])
+        correction={'record_revisions':[{'candidate_index':0,'row_index':1,'values':['给过去的自己写信','原文明确']}]}
+        captured=[]
+        async def legacy(request,**kwargs):
+            candidate=kwargs['attachment_analysis_draft'];captured.append(candidate)
+            first=len(captured)==1
+            if first:
+                kwargs['attachment_draft_review_consumer'](AttachmentDraftReviewV1(request_id='test-request',
+                    draft_hash=canonical_sha256(candidate),rejected_documents=[],rejected_records=[{
+                        'candidate_index':0,'row_index':1,'reason_code':'ATTACHMENT_SEMANTIC_NOT_ENTAILED'}]))
+            result=view([list(row) for row in candidate.claims[0].record_set.rows[:1 if first else 2]])
+            result.status='partial' if first else 'ready'
+            kwargs['delivery_view_consumer'](result)
+            yield DoneEvent(request_id=kwargs['request_id_override'],latency_ms=1)
+        if interruption=='before_checkpoint':
+            original=module.create_agent;graphs=[]
+            def factory(*args,**kwargs):
+                graph=original(*args,**kwargs);graphs.append(graph)
+                if len(graphs)!=2:return graph
+                class InterruptedGraph:
+                    async def ainvoke(self,*args,**kwargs):raise RuntimeError('simulated interruption')
+                return InterruptedGraph()
+            monkeypatch.setattr(module,'create_agent',factory)
+        elif interruption=='after_feedback':
+            original=AgentRunStore.reserve_model;interrupted=[]
+            def reserve(self,run_id):
+                if self.read(run_id).get('draft_revision_attempted') and not interrupted:
+                    interrupted.append(True)
+                    raise RuntimeError('simulated interruption')
+                return original(self,run_id)
+            monkeypatch.setattr(AgentRunStore,'reserve_model',reserve)
+        else:
+            original=module.BoundedChatAgent.record_tool
+            def record(self,name,args,outcome):
+                if name=='revise_attachment_analysis':raise RuntimeError('simulated interruption')
+                return original(self,name,args,outcome)
+            monkeypatch.setattr(module.BoundedChatAgent,'record_tool',record)
+        source=NS(source_id='attachment',text='坚持书写，给过去的自己写信。',content_sha256='a'*64,text_sha256='b'*64,source_version='1')
+        turns=[('read_attachment',{'attachment_ref':'attachment'}),
+            ('submit_attachment_analysis',{'draft':proposal,'sheet_name':'清单'}),
+            ('revise_attachment_analysis',correction)]
+        state,_,events,old=await run_agent(tmp_path,turns,read=lambda:[source],delegate=legacy)
+        assert any(event.type=='error' for event in events) and state['files']==[]
+        monkeypatch.undo()
+        old.store.update(old.run_id,resume=True,status='recovering',error=None)
+        adapter=Adapter([('revise_attachment_analysis',correction)])
+        agent=module.BoundedChatAgent(store=old.store,run_id=old.run_id,guard=lambda:[],query=None,
+            read_sources=lambda:[source],bind_sources=lambda ref:None)
+        events=[event async for event in agent.stream(request(),runtime=NS(resolve=lambda *args:adapter),
+            sources=None,legacy=legacy,request_id_override='resumed-request')]
+        assert not any(event.type=='error' for event in events)
+&gt;       assert agent.state()['model_calls']==3 and len(agent.state()['files'])==1
+E       assert (3 == 3 and 0 == 1)
+E        +  where 0 = len([])
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:292: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[after_submission]" time="0.599" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_refuses_missing_or_changed_verified_rows[rows0]" time="0.004" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_refuses_missing_or_changed_verified_rows[rows1]" time="0.004" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_uses_verified_identity_and_preserves_cells" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_partial_export_keeps_only_verified_rows_in_submitted_order" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_retains_range_limitations_when_all_candidate_rows_pass" time="0.385" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_projects_old_cells_and_verifies_appended_values[False]" time="0.361" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_projects_old_cells_and_verifies_appended_values[True]" time="0.392" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-False]" time="0.398" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-True]" time="0.481" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-prose]" time="0.502" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-False]" time="0.379" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-True]" time="0.502" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-prose]" time="0.474" /></testsuite></testsuites>

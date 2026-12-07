@@ -1,0 +1,11 @@
+{
+  "pid": 33696,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "modules": [
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py",
+      "matches": true
+    }
+  ]
+}

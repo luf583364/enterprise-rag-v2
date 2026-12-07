@@ -1,0 +1,117 @@
+[
+  {
+    "rule": "sales_order_count",
+    "status": 200,
+    "response": {
+      "grant_id": "grant-f859b38d-7ae9-42db-97e1-1b4346bb7802",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "sales_order_count",
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "grant_reason": "负责人授权的本轮销售物流验收，限定专用员工与现有规则",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 0,
+      "created_at": "2026-10-26T15:19:08.605613Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-10-26T15:19:08.605613Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "rule": "sales_amount_total",
+    "status": 200,
+    "response": {
+      "grant_id": "grant-750c00f6-f0a7-4c60-8f8c-7c96c20c87c0",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "sales_amount_total",
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "grant_reason": "负责人授权的本轮销售物流验收，限定专用员工与现有规则",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 0,
+      "created_at": "2026-10-26T15:19:08.685135Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-10-26T15:19:08.685135Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "rule": "sales_actual_payable_total",
+    "status": 200,
+    "response": {
+      "grant_id": "grant-384cea32-b04e-453a-9cbe-1c99da596b7e",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "sales_actual_payable_total",
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "grant_reason": "负责人授权的本轮销售物流验收，限定专用员工与现有规则",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 0,
+      "created_at": "2026-10-26T15:19:08.760274Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-10-26T15:19:08.760274Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "rule": "shipment_count",
+    "status": 200,
+    "response": {
+      "grant_id": "grant-bd9ec871-6471-4038-91ad-5382b73f0ea8",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "shipment_count",
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "grant_reason": "负责人授权的本轮销售物流验收，限定专用员工与现有规则",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 0,
+      "created_at": "2026-10-26T15:19:08.837813Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-10-26T15:19:08.837813Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "rule": "delivery_quantity_total",
+    "status": 200,
+    "response": {
+      "grant_id": "grant-b33550e8-7a9c-44f3-9e01-d828bb875919",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "delivery_quantity_total",
+      "subject_type": "USER",
+      "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "grant_reason": "负责人授权的本轮销售物流验收，限定专用员工与现有规则",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 0,
+      "created_at": "2026-10-26T15:19:08.912547Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-10-26T15:19:08.912547Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  }
+]

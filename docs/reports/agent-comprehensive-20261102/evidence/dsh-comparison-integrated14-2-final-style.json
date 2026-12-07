@@ -1,0 +1,23 @@
+{
+  "text": "处理未完成\n用时 39 秒\n理解请求与选择操作\n已完成\n1.9 秒\n读取附件\n·\n视频总结.docx\n已完成\n0.1 秒\n分析已读取内容\n未完成\n29 秒",
+  "rows": [
+    {
+      "x": 379.1875,
+      "y": 742.84375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 774.84375,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 806.84375,
+      "border": "0px"
+    }
+  ],
+  "singleColumn": true,
+  "noRowBorders": true,
+  "note": "Read-only real server history, no new model request; status is the actual persisted terminal status."
+}

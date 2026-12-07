@@ -1,0 +1,42 @@
+--- a/apps/api/app/application/attachment_draft_review.py
++++ b/apps/api/app/application/attachment_draft_review.py
+@@ -13,10 +13,14 @@
+ # These failures may coexist with a semantic repair, but are never repair
+ # targets or successful decisions. The unchanged candidates are reverified in
+ # the existing final Analysis pass, under its original scope and budgets.
+-_COEXISTING_PROTOCOL_FAILURES = frozenset({
++_COEXISTING_LOCAL_FAILURES = frozenset({
+     'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID',
+     'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INCOMPLETE',
+     'ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED',
++    # A provider invocation timeout is not the orchestrator's global deadline.
++    # It grants no content-edit target; independently established semantic
++    # failures may still use the existing single revision within that deadline.
++    'ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT',
+ })
+ 
+ 
+@@ -32,7 +36,7 @@
+     rejected = snapshot.rejected_claims
+     coverage = artifact.request_coverage
+     if (coverage is not None and coverage.failure_code is not None
+-            and coverage.failure_code not in _COEXISTING_PROTOCOL_FAILURES):
++            and coverage.failure_code not in _COEXISTING_LOCAL_FAILURES):
+         return None
+     missing = ()
+     if coverage is not None and coverage.failure_code is None:
+@@ -44,11 +48,11 @@
+                         if gap.requirement_id in initial_missing
+                         or set(gap.candidate_claim_ids) & semantic_rejected)
+     # Only semantic failures invite content edits. A bounded protocol failure
+-    # in another candidate must not suppress those edits; all other failure
+-    # classes (including scope, permission and deadline) still stop recovery.
++    # or invocation timeout in another candidate must not suppress those edits;
++    # all other failure classes (scope, permission, global budget/deadline) stop.
+     if (not missing and not any(item.reason_code == 'ATTACHMENT_SEMANTIC_NOT_ENTAILED' for item in rejected)
+             or any(item.reason_code != 'ATTACHMENT_SEMANTIC_NOT_ENTAILED'
+-                   and item.reason_code not in _COEXISTING_PROTOCOL_FAILURES for item in rejected)):
++                   and item.reason_code not in _COEXISTING_LOCAL_FAILURES for item in rejected)):
+         return None
+     matched = set()
+     targets = []

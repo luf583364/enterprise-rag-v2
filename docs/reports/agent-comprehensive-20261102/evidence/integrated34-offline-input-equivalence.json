@@ -1,0 +1,33 @@
+{
+  "kind": "offline_projection_equivalence_not_model_retest",
+  "source_case": "integrated33-1",
+  "read_chunks_unchanged": true,
+  "read_body_unchanged": true,
+  "other_read_fields_unchanged": true,
+  "removed_fields": [
+    "text"
+  ],
+  "old_tool_payload_chars": 13521,
+  "new_tool_payload_chars": 10245,
+  "old_tool_payload_estimated_tokens": 6866,
+  "new_tool_payload_estimated_tokens": 4438,
+  "estimate_not_provider_usage": true,
+  "candidate_structure": {
+    "top_level_item_count": 4,
+    "child_counts_by_item": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "candidate_text_unchanged": true,
+  "candidate_sha256": "9432bfd6e5cf437686c6d3427a9eabaefbc29e420b7901eed630f4595f9b2844",
+  "source_topic_total_inferred": false,
+  "new_model_calls": 0,
+  "actual_verdict_replayed": false,
+  "actual_latency_improvement_verified": false,
+  "serialization": "same default json.dumps as actual tool; compact figures retained separately",
+  "old_compact_payload_chars": 13058,
+  "new_compact_payload_chars": 9784
+}

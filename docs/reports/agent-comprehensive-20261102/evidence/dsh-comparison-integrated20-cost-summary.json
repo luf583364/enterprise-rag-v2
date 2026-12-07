@@ -1,0 +1,153 @@
+{
+  "business_request_count": 4,
+  "r3_skipped": "No R2 file; do not borrow prior version artifact",
+  "cases": [
+    {
+      "case": "dsh-comparison-integrated20-1",
+      "run_id": "893a0c5e512afc4683acc158671bf932fbdeb272fd571390cde5b1f9455cf23b",
+      "status": "completed",
+      "request_seconds": 55.15883860000031,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 31.725754599996435,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 17,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 14,
+      "prompt_tokens": 79092,
+      "completion_tokens": 1500,
+      "reasoning_token_count": 0,
+      "total_tokens": 80592,
+      "usage_records_available": 17,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        },
+        {
+          "name": "revise_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated20-2",
+      "run_id": "2f27df840dc65120e830d8629d592a1fc90447138d29dd83962c5bbc8cd659cb",
+      "status": "failed",
+      "request_seconds": 27.16162279999844,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": null,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 3,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 0,
+      "prompt_tokens": 29807,
+      "completion_tokens": 1232,
+      "reasoning_token_count": 0,
+      "total_tokens": 31039,
+      "usage_records_available": 3,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        }
+      ],
+      "files": 0,
+      "errors": [
+        "AGENT_MODEL_CALL_LIMIT"
+      ]
+    },
+    {
+      "case": "dsh-comparison-integrated20-missing-ui",
+      "run_id": "3f224f4103fcbbcbb0193a56eedf3c371e52c266331e730b57e349e386cc7026",
+      "status": "completed",
+      "request_seconds": 25.906504999999015,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 25.42679710000084,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 4,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 1,
+      "prompt_tokens": 40454,
+      "completion_tokens": 474,
+      "reasoning_token_count": 0,
+      "total_tokens": 40928,
+      "usage_records_available": 4,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated20-holdout-ui",
+      "run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+      "status": "completed",
+      "request_seconds": 31.127654800002347,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 26.231915000003937,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 7,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 5,
+      "prompt_tokens": 24469,
+      "completion_tokens": 962,
+      "reasoning_token_count": 0,
+      "total_tokens": 25431,
+      "usage_records_available": 7,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    }
+  ],
+  "total_model_calls": 31,
+  "total_tokens": 177990,
+  "request_seconds_sum": 139.3546212000001,
+  "currency_cost": null,
+  "entry": "All integrated20 business calls were ordinary employee API; browser preparation failed before any business request. Actual-history screenshots are readonly UI."
+}

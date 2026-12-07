@@ -1,0 +1,23 @@
+{
+  "exit_code": 1,
+  "duration_s": 23.50699520111084,
+  "files": [
+    "docs/reports/acceptance-100-20261026-run01/focused_tests.py"
+  ],
+  "barrier_events": [
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    }
+  ],
+  "real_model_calls": 0,
+  "seed": 20261026
+}

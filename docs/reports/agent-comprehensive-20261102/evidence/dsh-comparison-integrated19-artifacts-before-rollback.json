@@ -1,0 +1,12 @@
+[
+  {
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\data\\bounded-chat-runs\\005e38076143ac7c6e52d29473eff70fe027d5af4a8a3a404e48d19f0ce890d1\\analysis.xlsx",
+    "mtime_ns": 1793634601488046300,
+    "sha256": "df98012f1a5b2a460ef91d14019e8966b3132a9ec060d406b947470c35c4ebde"
+  },
+  {
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\data\\bounded-chat-runs\\872e052345da392236e2cf95466a284bea0ba056741b111469903d5b9e2c8b08\\analysis.xlsx",
+    "mtime_ns": 1793634736793923700,
+    "sha256": "f1c41e6b4142a20c9a98111e91f5dc0320f24b20104d6b0a7fcea931cb1abf0b"
+  }
+]

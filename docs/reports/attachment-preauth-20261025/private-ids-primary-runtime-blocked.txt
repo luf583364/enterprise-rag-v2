@@ -1,0 +1,13 @@
+﻿Blocked test: app/tests/test_attachment_full_text_primary_runtime.py::test_primary_runtime_runs_one_closed_attachment_chain_to_delivery[0]
+Observed by pytest faulthandler after 30 seconds, before entering runtime code:
+Python 3.12.8 socket.py:295 accept
+socket.py:627 _fallback_socketpair
+asyncio/proactor_events.py:787 _make_self_pipe
+asyncio/proactor_events.py:640 __init__
+asyncio/windows_events.py:316 __init__
+asyncio/events.py:720 new_event_loop
+asyncio/runners.py:137 _lazy_init
+asyncio/runners.py:193 run
+test_attachment_full_text_primary_runtime.py:284
+Test process interrupted after stack capture. No test verdict; not counted as pass.
+Initial combined compatibility run was also interrupted after 24 completed cases, then the other four files reran separately: 47 passed (private-ids-compatibility.xml).

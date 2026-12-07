@@ -1,0 +1,44 @@
+{
+  "status": "candidate_synced_stopped_snapshot",
+  "snapshot": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "files": [
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "before_sha256": "88425b309b91e2a94938abc5c06911c851bda62173aac513a07f0e085e9dc27d",
+      "after_sha256": "9a1330b46f91d861f1c18848f2657f04db7fcfa7c4f2abc1aaf50eba1d36089f",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated43/apps/api/app/application/attachment_verification_alignment.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "ce95bf413b612540d962c063c5b9b8e5acc124e2e7de2c5486ac0827e1f19cca",
+      "after_sha256": "f03475a72eed468945af63e49fc825d5de20fdef15e9e044ab2eda383b397a1d",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated43/apps/api/app/application/attachment_semantic_entailment_verifier.py"
+    },
+    {
+      "path": "apps/api/app/application/claim_verifier_v2.py",
+      "before_sha256": "9af8e6d1272ee95c1c124ef3f9b58c7e7edb2b3c5f65c32ec86cdbcc179f4aa7",
+      "after_sha256": "b384948e359a83fdac81acd14d86e0d589c62d000b272fc1c44fab6ebcbe4693",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated43/apps/api/app/application/claim_verifier_v2.py"
+    },
+    {
+      "path": "apps/api/app/application/container.py",
+      "before_sha256": "e744e4690644058fd325e482ada810dac9698c32874c9ba2f4b0c6395bc27301",
+      "after_sha256": "026a0b24a46486c028cae53ac81269fdde4685ffed63dabde8ea324cf31b1276",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated43/apps/api/app/application/container.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_semantic_analysis_ports.py",
+      "before_sha256": "8528e4748a34420a577a68d9ebc48fe6d3b47dba7ed08746d22a125717ec4acb",
+      "after_sha256": "1bb9af6f64f65e397b0ca5dff99547e09d270381b68ca0c821e6fad9ec024c14",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated43/apps/api/app/domain/agent_run/attachment_semantic_analysis_ports.py"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "before_sha256": "317b85b77dec3b11777cddafe45af97890e7bcc6f3315f6b35b5c5a52ce65801",
+      "after_sha256": "00d2b6486e5120b3a52c881c27a2edc1382616e3adbc8ac590aa203cb049d811",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated43/apps/api/app/infrastructure/llm/model_access_generator.py"
+    }
+  ],
+  "rollback": "With isolated API stopped, copy only the six backup_path files to matching relative paths under snapshot and verify each before_sha256. Published model configuration, database, and grants are independent.",
+  "previous_primary_runtime_proof": "dsh-comparison-integrated42-loaded-proof.json"
+}

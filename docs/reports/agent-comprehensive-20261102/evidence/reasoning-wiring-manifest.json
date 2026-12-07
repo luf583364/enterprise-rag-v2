@@ -1,0 +1,99 @@
+{
+  "checked_at": "2026-11-04T10:24:34.116505+00:00",
+  "version": "b0128daceb49a8161ae64a0a05361785d7ca9cacbac9c52be0af93d0d7646ae2",
+  "scope": "current working source tested locally, not loaded in isolated or shared service",
+  "files": [
+    {
+      "path": "apps/api/app/infrastructure/llm/generator.py",
+      "sha256": "7450627552080be228bfe7ae5f68637fb3bc038c8cdb3591ab5c9cf2b1d99aeb"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "sha256": "4e12a7999507b269b63127c7f390263aecdda1131ac76b63e72057523b553ea1"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/reasoning.py",
+      "sha256": "3824ae388352a1e4d3004ff938d200fd67a4008ab701cf650103071ac3c88a7f"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/contracts.py",
+      "sha256": "1546835f15afabb604e353eeaa1d097815254948cf0bd7a1b3cdb818be519132"
+    },
+    {
+      "path": "apps/api/app/application/model_access_service.py",
+      "sha256": "60f38cc8919534f4eae98c108c61d305c78b2097b1125c0a005dc286d1869792"
+    },
+    {
+      "path": "apps/api/app/application/model_access_runtime.py",
+      "sha256": "1e1453c9df8a9645b66f4414739c1700048a91ea0443a864591ca6a069386df6"
+    },
+    {
+      "path": "apps/api/app/application/model_request_runtime.py",
+      "sha256": "ba7b0f19ffc7aa136e4fdeb687dea11efc57f02e7451c56a83b714855a6c26ec"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_probe.py",
+      "sha256": "549275363f93f1bda48967fd3d25b0d43557150f45f6b9048a79f31e85c96260"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "sha256": "077598e1de03344db2323947c9e639fa1f9960b4483391f990c9c4f16ac93e90"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/tool_turn.py",
+      "sha256": "7ed2a54442e941419505e2bd3d655cb57767d8f72e05d9736bfdd66255229203"
+    },
+    {
+      "path": "tests/agent_acceptance/dsh_comparison_verifier_binding34aux.py",
+      "sha256": "75e4c7ed490381d3cadffbf2073e567098466fea0f4a24bf89e546bda7542901"
+    },
+    {
+      "path": "apps/api/app/tests/test_reasoning_selection.py",
+      "sha256": "14efefdf49a0b49a1ff2d74ddf8740f1e730b3f65111130114cd86e48a94a800"
+    },
+    {
+      "path": "apps/api/app/tests/test_model_access_api.py",
+      "sha256": "260fc6d80c972b9b4e6db92340b835eed3a4f4b285d44e2821d386f72a4e3ded"
+    },
+    {
+      "path": "tests/agent_acceptance/test_model_draft_projection.py",
+      "sha256": "aee71e5cd901f6c7a848dc2020cc6ff012f7f3926bacc88c2e9a343d77745468"
+    }
+  ],
+  "tests": [
+    {
+      "file": "reasoning-wiring-protocol.xml",
+      "tests": "245",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "0"
+    },
+    {
+      "file": "reasoning-wiring-publication-final.xml",
+      "tests": "1",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "0"
+    },
+    {
+      "file": "reasoning-wiring-scope-final.xml",
+      "tests": "55",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "0"
+    },
+    {
+      "file": "reasoning-wiring-draft-projection.xml",
+      "tests": "6",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "0"
+    }
+  ],
+  "isolated_active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+  "isolated_activation_revision": 36,
+  "isolated_draft_revision": 64,
+  "isolated_candidate_unchanged": "a1a2ac61b3bdcff28dad5f69f026db5a5403edd7d9a98f58e58d765371b1e7ec",
+  "external_calls_this_followup": 0,
+  "published_configuration_changed": false
+}

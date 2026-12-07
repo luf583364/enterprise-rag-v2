@@ -1,0 +1,169 @@
+{
+  "fact_inference_prompt_unchanged": {
+    "fact": "4715afa3c5a7b2f5e77d41767ac64b3f205afeaa84c8efec3d9f225496d2c5f3",
+    "inference": "f67f1c8ad6a4fdd1052fd80ded5970742efc1e90c178170c4a7f95d034efdf18"
+  },
+  "actual_wire_projection": [
+    {
+      "round": 2,
+      "wire_index": 9,
+      "canonical_and_evidence_unchanged": true,
+      "targets": {
+        "coordinate_order": "zero-based [row, column]",
+        "kind": "record",
+        "preserved_cells": [],
+        "proposed_cells": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ]
+      },
+      "old_instruction_chars": 8408,
+      "new_instruction_chars": 5037
+    },
+    {
+      "round": 2,
+      "wire_index": 10,
+      "canonical_and_evidence_unchanged": true,
+      "targets": {
+        "coordinate_order": "zero-based [row, column]",
+        "kind": "record",
+        "preserved_cells": [],
+        "proposed_cells": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ]
+      },
+      "old_instruction_chars": 8408,
+      "new_instruction_chars": 5037
+    },
+    {
+      "round": 2,
+      "wire_index": 11,
+      "canonical_and_evidence_unchanged": true,
+      "targets": {
+        "coordinate_order": "zero-based [row, column]",
+        "kind": "record",
+        "preserved_cells": [],
+        "proposed_cells": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ]
+      },
+      "old_instruction_chars": 8408,
+      "new_instruction_chars": 5037
+    },
+    {
+      "round": 3,
+      "wire_index": 2,
+      "canonical_and_evidence_unchanged": true,
+      "targets": {
+        "coordinate_order": "zero-based [row, column]",
+        "kind": "record",
+        "preserved_cells": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "proposed_cells": [
+          [
+            0,
+            4
+          ]
+        ]
+      },
+      "old_instruction_chars": 8408,
+      "new_instruction_chars": 5037
+    },
+    {
+      "round": 3,
+      "wire_index": 3,
+      "canonical_and_evidence_unchanged": true,
+      "targets": {
+        "coordinate_order": "zero-based [row, column]",
+        "kind": "record",
+        "preserved_cells": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "proposed_cells": [
+          [
+            0,
+            4
+          ]
+        ]
+      },
+      "old_instruction_chars": 8408,
+      "new_instruction_chars": 5037
+    }
+  ],
+  "limitations": "Local deterministic projection only; no model call or claim of improved semantic quality."
+}

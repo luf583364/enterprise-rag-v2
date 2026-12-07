@@ -1,0 +1,321 @@
+{
+  "case_id": "table-trial-reconcile",
+  "request_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+  "reads": {
+    "queries": {
+      "status": 200,
+      "body": {
+        "query": {
+          "request_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+          "actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "actor_username": "admin",
+          "actor_display_name": "admin",
+          "actor_department": "IT",
+          "session_id": "c71d6c62be3e4694b7dff679efef91c5",
+          "record_source": "runtime",
+          "workspace_trace_id": null,
+          "ts": "2026-10-26T15:55:11.374570+00:00",
+          "route": "unknown",
+          "query_type": "unknown",
+          "kb_id": null,
+          "db_query_id": null,
+          "release_id": "rel-20260721-073257",
+          "latency_ms": 0,
+          "table_fact_hits": 0,
+          "vector_hits": 0,
+          "rerank_hits": 0,
+          "semantic_query_type": "",
+          "working_memory_total_turns": 0,
+          "working_memory_selected_turns": 0,
+          "working_memory_selection_mode": "",
+          "working_memory_tokens": 0,
+          "context_selected_assembly": "",
+          "context_query_allocated_tokens": 0,
+          "context_query_used_tokens": 0,
+          "context_memory_allocated_tokens": 0,
+          "context_memory_used_tokens": 0,
+          "context_memory_dropped_blocks": 0,
+          "context_memory_drop_reason_codes": [],
+          "context_evidence_allocated_tokens": 0,
+          "context_evidence_used_tokens": 0,
+          "context_evidence_dropped_blocks": 0,
+          "context_evidence_drop_reason_codes": [],
+          "context_output_allocated_tokens": 0,
+          "context_output_used_tokens": 0,
+          "candidate_k": 0,
+          "retrieved_count": 0,
+          "rerank_top_n": 0,
+          "rerank_input_count": 0,
+          "rerank_output_count": 0,
+          "context_default_top_n": 0,
+          "context_selected_count": 0,
+          "context_dropped_count": 0,
+          "context_tokens": 0,
+          "context_selection_mode": "",
+          "max_output_tokens": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "reasoning_tokens": 0,
+          "finish_reason": "",
+          "answer_strategy": "",
+          "map_groups": 0,
+          "map_partials": 0,
+          "refused": false,
+          "reason_codes": [
+            "OFFICE_TASK_ACCEPTED"
+          ],
+          "disposition": "proceed",
+          "terminal_stage": "delivery",
+          "authorization_outcome": "unavailable",
+          "execution_invoked": false,
+          "retrieval_invoked": false,
+          "standalone_query": "以验收左表为基准，按编号和验收右表对账，比较金额，输出纯值Excel，分别保留一致、不同、仅左、仅右记录。",
+          "answer_preview": "已创建办公技能试跑任务。",
+          "schema_version": 6
+        },
+        "audit": [],
+        "conversation": {
+          "question": "以验收左表为基准，按编号和验收右表对账，比较金额，输出纯值Excel，分别保留一致、不同、仅左、仅右记录。",
+          "answer": "已创建办公技能试跑任务。"
+        }
+      }
+    },
+    "spans": {
+      "status": 200,
+      "body": [
+        {
+          "trace_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+          "span_id": "8a457aeea73a4796",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.runtime_bound",
+          "start_ts": "2026-10-26T15:55:09.022325+00:00",
+          "end_ts": "2026-10-26T15:55:09.022325+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "runtime_versions": "{\"release_id\":\"rel-20260721-073257\",\"configuration_version\":\"configuration.sha256:a3920b69d52e776c4d7c31a5e9117d493a5c7dbc1bb3b07915605690fb2d9f35\",\"capability_registry_version\":\"capability-registry.sha256:4ce8d0c8efe04eda367e9ee0321d1aea972c2b32bdfa8bc61c02aff02b09325e\",\"data_profile_version\":\"data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc\",\"source_binding_version\":\"source-binding.sha256:4df9955651a047015ca019a5476e6ce3e2819da3d6f38d1e22706b254d185729\",\"policy_snapshot_version\":null,\"index_versions\":[]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+          "span_id": "0f48d6f2eb1346f5",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "chat.delivery_transport",
+          "start_ts": "2026-10-26T15:55:11.384580+00:00",
+          "end_ts": "2026-10-26T15:55:11.384580+00:00",
+          "duration_ms": 0,
+          "status": "ok",
+          "attributes": {
+            "operation_stage": "{\"layer\":\"delivery\",\"status\":\"limited\",\"authority\":\"legacy\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[],\"metrics\":[],\"reason_codes\":[\"OFFICE_TASK_ACCEPTED\"]}",
+            "office_run_id": "238d8732-4b18-428d-a457-8ae261c2344d"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+          "span_id": "375cb794d1fe4760",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.execution",
+          "start_ts": "2026-10-26T15:55:12.236443+00:00",
+          "end_ts": "2026-10-26T15:55:12.249962+00:00",
+          "duration_ms": 16,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "executing"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+          "span_id": "8d27496cce58431d",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "operation.execution",
+          "start_ts": "2026-10-26T15:55:12.257963+00:00",
+          "end_ts": "2026-10-26T15:56:22.851748+00:00",
+          "duration_ms": 70593,
+          "status": "ok",
+          "attributes": {
+            "run_lifecycle": "refused",
+            "operation_stage": "{\"layer\":\"execution\",\"status\":\"rejected\",\"authority\":\"primary\",\"source_kinds\":[\"runtime_span\"],\"duration_ms\":null,\"artifact_refs\":[{\"artifact_type\":\"execution_plan\",\"artifact_id\":\"office-plan-238d8732-4b18-428d-a457-8ae261c2344d\",\"artifact_hash\":\"049e3056532c015e1723cf4dd97e7ce53c959063b09431896c853c5bd305f86b\",\"revision\":1}],\"metrics\":[],\"reason_codes\":[\"EXECUTION_RESULT_REJECTED\",\"OFFICE_ROUTE_READY\",\"OFFICE_EXECUTION_STARTED\",\"TOOL_EXECUTION_FAILED\"]}"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        },
+        {
+          "trace_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+          "span_id": "443ac66e2d1d47c5",
+          "parent_span_id": null,
+          "linked_parent_span_ids": [],
+          "name": "execution.tool",
+          "start_ts": "2026-10-26T15:55:12.552139+00:00",
+          "end_ts": "2026-10-26T15:56:22.841748+00:00",
+          "duration_ms": 70281,
+          "status": "ok",
+          "attributes": {
+            "node_id": "office-generate",
+            "tool_name": "office_skill_execute",
+            "outcome": "failed",
+            "tool_call_id": "7f7cd41d-33e8-42cf-9d56-df064adda8d2",
+            "reason_code": "TOOL_EXECUTION_FAILED"
+          },
+          "release_id": "rel-20260721-073257",
+          "schema_version": 1
+        }
+      ]
+    },
+    "evidence": {
+      "status": 404,
+      "body": {
+        "detail": "unknown request_id: d932c9bc-d3a9-472a-ac8f-5741d5b8315e"
+      }
+    },
+    "operation": {
+      "status": 200,
+      "body": {
+        "schema_version": "operation-snapshot.v1",
+        "request_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+        "trace_id": "d932c9bc-d3a9-472a-ac8f-5741d5b8315e",
+        "generated_at": "2026-10-26T16:23:11.448308Z",
+        "overall_status": "partial",
+        "runtime": {
+          "release_id": "rel-20260721-073257",
+          "configuration_version": "configuration.sha256:a3920b69d52e776c4d7c31a5e9117d493a5c7dbc1bb3b07915605690fb2d9f35",
+          "capability_registry_version": "capability-registry.sha256:4ce8d0c8efe04eda367e9ee0321d1aea972c2b32bdfa8bc61c02aff02b09325e",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "source_binding_version": "source-binding.sha256:4df9955651a047015ca019a5476e6ce3e2819da3d6f38d1e22706b254d185729",
+          "policy_snapshot_version": null,
+          "index_versions": []
+        },
+        "stages": [
+          {
+            "layer": "query_routing",
+            "status": "succeeded",
+            "authority": "legacy",
+            "source_kinds": [
+              "query_log"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "LEGACY_QUERY_LOG_ANCHOR"
+            ]
+          },
+          {
+            "layer": "execution",
+            "status": "rejected",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": 70609,
+            "artifact_refs": [
+              {
+                "artifact_type": "execution_plan",
+                "artifact_id": "office-plan-238d8732-4b18-428d-a457-8ae261c2344d",
+                "artifact_hash": "049e3056532c015e1723cf4dd97e7ce53c959063b09431896c853c5bd305f86b",
+                "revision": 1
+              }
+            ],
+            "metrics": [],
+            "reason_codes": [
+              "EXECUTION_RESULT_REJECTED",
+              "OFFICE_ROUTE_READY",
+              "OFFICE_EXECUTION_STARTED",
+              "TOOL_EXECUTION_FAILED"
+            ]
+          },
+          {
+            "layer": "evidence",
+            "status": "not_applicable",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "STOPPED_AFTER_EXECUTION"
+            ]
+          },
+          {
+            "layer": "analysis",
+            "status": "not_applicable",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "STOPPED_AFTER_EXECUTION"
+            ]
+          },
+          {
+            "layer": "delivery",
+            "status": "not_applicable",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "STOPPED_AFTER_EXECUTION"
+            ]
+          }
+        ],
+        "availability": [
+          {
+            "source_kind": "query_log",
+            "status": "available",
+            "reason_codes": [
+              "QUERY_LOG_AVAILABLE"
+            ]
+          },
+          {
+            "source_kind": "audit",
+            "status": "not_recorded",
+            "reason_codes": [
+              "AUDIT_NOT_RECORDED"
+            ]
+          },
+          {
+            "source_kind": "runtime_span",
+            "status": "available",
+            "reason_codes": [
+              "RUNTIME_SPAN_AVAILABLE"
+            ]
+          },
+          {
+            "source_kind": "evidence_store",
+            "status": "not_recorded",
+            "reason_codes": [
+              "EVIDENCE_STORE_NOT_RECORDED"
+            ]
+          }
+        ],
+        "audit_summary": {
+          "record_count": 0,
+          "allowed_count": 0,
+          "denied_count": 0,
+          "failed_count": 0,
+          "reason_codes": [
+            "AUDIT_NOT_RECORDED"
+          ]
+        }
+      }
+    }
+  }
+}

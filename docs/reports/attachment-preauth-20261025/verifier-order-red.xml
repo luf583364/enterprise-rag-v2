@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="5" time="4.487" timestamp="2026-10-26T11:07:22.262289+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_preserves_trusted_source_order_without_changing_ids[None]" time="2.614"><failure message="AssertionError: assert ['Review the ...e: reviewers'] == ['Requirement...he proposal.']&#10;  &#10;  At index 0 diff: 'Review the proposal.' != 'Requirements'&#10;  Use -v to get more diff">fallback = None
+
+    @pytest.mark.parametrize("fallback", [None, "unknown", "mixed", "duplicate", "retrieved"])
+    def test_verifier_preserves_trusted_source_order_without_changing_ids(fallback) -&gt; None:
+        analysis_input, claim = _claim()
+        original = analysis_input.evidence.items[0]
+        texts = {1: "Requirements", 2: "Role: reviewers", 3: "Review the proposal."}
+        items = tuple(original.model_copy(update={
+            "evidence_id": f"hash-order-{index}",
+            "candidate": original.candidate.model_copy(update={"content":
+                original.candidate.content.model_copy(update={
+                    "chunker_version": CHUNKER_VERSION,
+                    "chunk_id": f"{original.candidate.content.attachment_ref}:chunk:{ordinal}:{ordinal:016x}",
+                    "text": texts[ordinal],
+                }),
+            }),
+        }) for index, ordinal in enumerate((3, 1, 2)))
+        if fallback:
+            item = items[1]
+            content = item.candidate.content
+            if fallback == "unknown":
+                content = content.model_copy(update={"chunk_id": "unknown-order"})
+            elif fallback == "mixed":
+                content = content.model_copy(update={"chunk_manifest_hash": "f" * 64})
+            elif fallback == "duplicate":
+                content = content.model_copy(update={"chunk_id": items[0].candidate.content.chunk_id})
+            else:
+                content = AttachmentRetrievedChunkSupportContentV1.model_construct(
+                    **content.model_dump(exclude={"content_kind"}),
+                )
+            items = (items[0], item.model_copy(update={"candidate":
+                item.candidate.model_copy(update={"content": content})}), items[2])
+        claim = claim.model_copy(update={"evidence_ids": tuple(item.evidence_id for item in items)})
+        before = tuple(item.model_dump(mode="json") for item in items)
+        completion = QueueCompletion('{"outcome":"supported","evidence_ids":["E2"]}')
+        result = AttachmentSemanticEntailmentVerifier(completion).verify(
+            claim, analysis_input.evidence.model_copy(update={"items": items}),
+        )
+        payload = json.loads(completion.requests[0].prompt.split("VERIFICATION_DATA_START\n")[1]
+            .split("\nVERIFICATION_DATA_END")[0])
+&gt;       assert [item["text"] for item in payload["evidence"]] == (
+            [texts[i] for i in (3, 1, 2)] if fallback else [texts[i] for i in (1, 2, 3)]
+        )
+E       AssertionError: assert ['Review the ...e: reviewers'] == ['Requirement...he proposal.']
+E         
+E         At index 0 diff: 'Review the proposal.' != 'Requirements'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:81: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_preserves_trusted_source_order_without_changing_ids[unknown]" time="0.008" /><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_preserves_trusted_source_order_without_changing_ids[mixed]" time="0.008" /><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_preserves_trusted_source_order_without_changing_ids[duplicate]" time="0.008" /><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_preserves_trusted_source_order_without_changing_ids[retrieved]" time="0.013"><failure message="AttributeError: 'AttachmentRetrievedChunkSupportContentV1' object has no attribute 'retrieval_scope_attachment_refs'">fallback = 'retrieved'
+
+    @pytest.mark.parametrize("fallback", [None, "unknown", "mixed", "duplicate", "retrieved"])
+    def test_verifier_preserves_trusted_source_order_without_changing_ids(fallback) -&gt; None:
+        analysis_input, claim = _claim()
+        original = analysis_input.evidence.items[0]
+        texts = {1: "Requirements", 2: "Role: reviewers", 3: "Review the proposal."}
+        items = tuple(original.model_copy(update={
+            "evidence_id": f"hash-order-{index}",
+            "candidate": original.candidate.model_copy(update={"content":
+                original.candidate.content.model_copy(update={
+                    "chunker_version": CHUNKER_VERSION,
+                    "chunk_id": f"{original.candidate.content.attachment_ref}:chunk:{ordinal}:{ordinal:016x}",
+                    "text": texts[ordinal],
+                }),
+            }),
+        }) for index, ordinal in enumerate((3, 1, 2)))
+        if fallback:
+            item = items[1]
+            content = item.candidate.content
+            if fallback == "unknown":
+                content = content.model_copy(update={"chunk_id": "unknown-order"})
+            elif fallback == "mixed":
+                content = content.model_copy(update={"chunk_manifest_hash": "f" * 64})
+            elif fallback == "duplicate":
+                content = content.model_copy(update={"chunk_id": items[0].candidate.content.chunk_id})
+            else:
+                content = AttachmentRetrievedChunkSupportContentV1.model_construct(
+                    **content.model_dump(exclude={"content_kind"}),
+                )
+            items = (items[0], item.model_copy(update={"candidate":
+                item.candidate.model_copy(update={"content": content})}), items[2])
+        claim = claim.model_copy(update={"evidence_ids": tuple(item.evidence_id for item in items)})
+        before = tuple(item.model_dump(mode="json") for item in items)
+        completion = QueueCompletion('{"outcome":"supported","evidence_ids":["E2"]}')
+&gt;       result = AttachmentSemanticEntailmentVerifier(completion).verify(
+            claim, analysis_input.evidence.model_copy(update={"items": items}),
+        )
+
+apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:76: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\application\attachment_semantic_entailment_verifier.py:104: in verify
+    if not _scope_matches_selected_evidence(claim, selected):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\attachment_semantic_entailment_verifier.py:328: in _scope_matches_selected_evidence
+    if any(
+apps\api\app\application\attachment_semantic_entailment_verifier.py:330: in &lt;genexpr&gt;
+    and candidate.subject_refs != candidate.content.retrieval_scope_attachment_refs
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = AttachmentRetrievedChunkSupportContentV1(content_kind='attachment_retrieved_chunk_support', chunk_id='att_aaaaaaaaaaaa...tected_locator_match=False, retrieval_policy_version='attachment-targeted-retrieval-policy.v1', source_truncated=False)
+item = 'retrieval_scope_attachment_refs'
+
+    def __getattr__(self, item: str) -&gt; Any:
+        private_attributes = object.__getattribute__(self, '__private_attributes__')
+        if item in private_attributes:
+            attribute = private_attributes[item]
+            if hasattr(attribute, '__get__'):
+                return attribute.__get__(self, type(self))  # type: ignore
+    
+            try:
+                # Note: self.__pydantic_private__ cannot be None if self.__private_attributes__ has items
+                return self.__pydantic_private__[item]  # type: ignore
+            except KeyError as exc:
+                raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}') from exc
+        else:
+            # `__pydantic_extra__` can fail to be set if the model is not yet fully initialized.
+            # See `BaseModel.__repr_args__` for more details
+            try:
+                pydantic_extra = object.__getattribute__(self, '__pydantic_extra__')
+            except AttributeError:
+                pydantic_extra = None
+    
+            if pydantic_extra and item in pydantic_extra:
+                return pydantic_extra[item]
+            else:
+                if hasattr(self.__class__, item):
+                    return super().__getattribute__(item)  # Raises AttributeError if appropriate
+                else:
+                    # this is the current error
+&gt;                   raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')
+E                   AttributeError: 'AttachmentRetrievedChunkSupportContentV1' object has no attribute 'retrieval_scope_attachment_refs'
+
+apps\api\.venv\Lib\site-packages\pydantic\main.py:1042: AttributeError</failure></testcase></testsuite></testsuites>

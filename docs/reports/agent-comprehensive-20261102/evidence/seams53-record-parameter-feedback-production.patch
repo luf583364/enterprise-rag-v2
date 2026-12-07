@@ -1,0 +1,12 @@
+--- stopped/apps/api/app/domain/agent_run/attachment_analysis_draft.py
++++ workspace/apps/api/app/domain/agent_run/attachment_analysis_draft.py
+@@ -217,7 +217,8 @@
+                 raise ValueError("document slots own their statement kind")
+         else:
+             if self.statement_kind is None or self.source_type_column is None:
+-                raise ValueError("records require statement kind and source type column")
++                missing = [name for name in ('statement_kind', 'source_type_column') if getattr(self, name) is None]
++                raise ValueError('record_set requires non-null ' + ', '.join(missing))
+             if self.source_type_column >= len(self.record_set.columns):
+                 raise ValueError("source type column is outside the record")
+             supplementary = self.record_set.supplementary_columns

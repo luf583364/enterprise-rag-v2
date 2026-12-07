@@ -1,0 +1,67 @@
+{
+  "status": "prepared_no_model_calls",
+  "prior_pid": 14068,
+  "target_files": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f",
+      "approved_source_sha256": "4b7335536ec71d6d5f8ffee48e62327a8418def02fd5f44ce72ac22610a9a536",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated33\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "new_snapshot_sha256": "4b7335536ec71d6d5f8ffee48e62327a8418def02fd5f44ce72ac22610a9a536"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "before_sha256": "dd7766328614a006db6e3194e24150ab76a2aac8ac7dc86950e42fcae86572cc",
+      "approved_source_sha256": "08d715bb36133f083bc0949a84f79c071da71c354dd95465711ba3c9d9be710b",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated33\\apps\\api\\app\\application\\attachment_draft_review.py",
+      "new_snapshot_sha256": "08d715bb36133f083bc0949a84f79c071da71c354dd95465711ba3c9d9be710b"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "d3fe52e17fcdfed6d962d3ad1991a1a1fc26925fd05519161f4556354f5725f4",
+      "approved_source_sha256": "6b3bd6a90de74677f6b96fd9a31a02c36dc6babf191ec658842cdf7cb5fb3939",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated33\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py",
+      "new_snapshot_sha256": "6b3bd6a90de74677f6b96fd9a31a02c36dc6babf191ec658842cdf7cb5fb3939"
+    }
+  ],
+  "model_configuration_expected": {
+    "active_release_id": "0831b378ab604b9f95932ded95cf0bb8",
+    "activation_revision": 33
+  },
+  "source_grants": "expired; no business requests authorized",
+  "new_business_requests": 0,
+  "probes": 0,
+  "publications": 0,
+  "permission_changes": 0,
+  "env_sha256": "d14de0cbaa272f483d0a964417471728c411bdde45cc44abdc20cd685c1170a6",
+  "prior_review_proof": "Startup32 module inventory did not explicitly import review; old snapshot hash equals14/16 saved manifest.",
+  "prior_import_probe": [
+    "app.application.bounded_chat_agent",
+    "app.infrastructure.llm.bounded_agent_model",
+    "app.domain.agent_run.attachment_document_template",
+    "app.application.delivery_planner_v1",
+    "app.application.answer_view_projector_v1",
+    "app.application.attachment_semantic_entailment_verifier",
+    "app.domain.agent_run.generated_table_edit",
+    "app.domain.agent_run.analysis_candidates",
+    "app.application.claim_verifier_v2",
+    "app.application.analysis_output_adapter_v1",
+    "app.infrastructure.llm.generator"
+  ],
+  "new_import_probe": [
+    "app.application.bounded_chat_agent",
+    "app.infrastructure.llm.bounded_agent_model",
+    "app.domain.agent_run.attachment_document_template",
+    "app.application.delivery_planner_v1",
+    "app.application.answer_view_projector_v1",
+    "app.application.attachment_semantic_entailment_verifier",
+    "app.domain.agent_run.generated_table_edit",
+    "app.domain.agent_run.analysis_candidates",
+    "app.application.claim_verifier_v2",
+    "app.application.analysis_output_adapter_v1",
+    "app.infrastructure.llm.generator",
+    "app.application.attachment_draft_review",
+    "app.domain.agent_run.attachment_analysis_draft"
+  ],
+  "rollback": "Copy only3 recorded backups to corresponding ws paths, verify before_sha256, restart only owned5128. No model config mutation."
+}

@@ -1,0 +1,189 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "先讨论怎么整理会议纪要，给我一个简短方案，先别读取文件，也别生成文件。",
+    "session_id": "4175330d8f3b4e93bdf934b835176729",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "17218091-b7bf-4e94-914a-23b7ede15692",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 13.768598999999085,
+  "first_result_seconds": 13.417420900001161,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "8b293edc-1497-4849-a3f6-a4266b8080bb",
+      "session_id": "4175330d8f3b4e93bdf934b835176729",
+      "timestamp": "2026-11-02T06:36:15.897966+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "8b293edc-1497-4849-a3f6-a4266b8080bb",
+        "agent_run_id": "77e1c34b20ed31987d0786198af5380f75a41cc37fd4b33cb58bfc195ddc4261",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "# 会议纪要整理方案\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 一、基本结构\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 板块 | 内容要点 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "|------|----------|\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| **会议信息** | 会议名称、时间、地点、主持人、参会人员、记录人 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| **议题清单** | 逐条列出讨论议题，按议程顺序排列 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| **讨论要点** | 每个议题下的关键发言摘要（观点、分歧、共识） |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| **决议事项** | 明确通过的结论或决定 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| **待办任务** | 任务内容、负责人、截止日期 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 二、整理原则\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. **忠实原文**：不添加原文中不存在的信息，尤其是负责人和日期，缺失则标注为\"待补充\"，不臆测。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. **语言精简**：将口语化表述转为简洁书面语，但保留关键数据和判断原意。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. **结构清晰**：用编号和层级区分议题、子要点，便于快速定位。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "4. **结论优先**：每个议题先写结论/决议，再附支撑性讨论要点。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 三、整理步骤\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. **通读全文** → 理解会议主题和整体脉络\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. **划块归类** → 将原文内容归入\"会议信息 / 议题 / 讨论要点 / 决议 / 待办\"\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. **提炼精简** → 逐块提取关键信息，去除冗余寒暄和重复内容\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "4. **格式输出** → 按统一模板生成结构化文档\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 四、待办任务表格式建议\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 序号 | 任务描述 | 负责人 | 截止日期 | 备注 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "|------|----------|--------|----------|------|\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "---\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "**下一步**：如果你有会议纪要附件，告诉我后我会先读取原文，再按上述方案整理为 Excel 或其他格式。你看这个方案需要调整吗"
+    },
+    {
+      "type": "answer_delta",
+      "content": "？"
+    },
+    {
+      "type": "done",
+      "request_id": "8b293edc-1497-4849-a3f6-a4266b8080bb",
+      "latency_ms": 9360
+    }
+  ]
+}

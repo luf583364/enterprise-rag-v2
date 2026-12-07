@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="4.442" timestamp="2026-10-26T12:25:10.119059+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_same_source_reupload_has_identical_prompt_and_instance_bound_support" time="2.613"><failure message="assert 'You independ...TION_DATA_END' == 'You independ...TION_DATA_END'&#10;  &#10;  Skipping 3989 identical leading characters in diff, use -v to show&#10;  Skipping 71 identical trailing characters in diff, use -v to show&#10;  - nce_id&quot;:&quot;E3&quot;,&quot;file_id&quot;:&quot;F1&quot;,&quot;locator&quot;:{},&quot;text&quot;:&quot;Document title&quot;},{&quot;evidence_id&quot;:&quot;E1&quot;,&quot;file_id&quot;:&quot;F1&quot;,&quot;locator&quot;:{},&quot;text&quot;:&quot;Header: duties&quot;},{&quot;evidence_id&quot;:&quot;E2&quot;,&quot;file_id&quot;:&quot;F1&quot;,&quot;locator&quot;:{},&quot;text&quot;:&quot;Review the proposal.&quot;}],&quot;files&quot;:[{&quot;attachment_ref&quot;:&quot;att_upload_b&quot;,&quot;file_i&#10;  + nce_id&quot;:&quot;E2&quot;,&quot;file_id&quot;:&quot;F1&quot;,&quot;locator&quot;:{},&quot;text&quot;:&quot;Document title&quot;},{&quot;evidence_id&quot;:&quot;E3&quot;,&quot;file_id&quot;:&quot;F1&quot;,&quot;locator&quot;:{},&quot;text&quot;:&quot;Header: duties&quot;},{&quot;evidence_id&quot;:&quot;E1&quot;,&quot;file_id&quot;:&quot;F1&quot;...&#10;  &#10;  ...Full output truncated (1 line hidden), use '-vv' to show">def test_verifier_same_source_reupload_has_identical_prompt_and_instance_bound_support() -&gt; None:
+        prompts, results, expected_ids = [], [], []
+        for ref, identity_order in (("att_upload_a", (3, 1, 2)), ("att_upload_b", (2, 3, 1))):
+            analysis_input, claim = _claim()
+            original = analysis_input.evidence.items[0]
+            texts = {1: "Document title", 2: "Header: duties", 3: "Review the proposal."}
+            items = tuple(original.model_copy(update={
+                "evidence_id": f"{ref}-hash-{index}",
+                "candidate": original.candidate.model_copy(update={
+                    "subject_refs": (ref,),
+                    "content": original.candidate.content.model_copy(update={
+                        "attachment_ref": ref, "chunker_version": CHUNKER_VERSION,
+                        "chunk_id": f"{ref}:chunk:{ordinal}:{ordinal:016x}",
+                        "text": texts[ordinal],
+                    }),
+                }),
+            }) for index, ordinal in enumerate(identity_order))
+            claim = claim.model_copy(update={
+                "evidence_ids": tuple(item.evidence_id for item in items),
+                "scope": claim.scope.model_copy(update={"subject_refs": (ref,)}),
+            })
+            before = tuple(item.model_dump(mode="json") for item in items)
+            completion = QueueCompletion('{"outcome":"supported","evidence_ids":["E1"]}')
+            result = AttachmentSemanticEntailmentVerifier(completion).verify(
+                claim, analysis_input.evidence.model_copy(update={"items": items}),
+            )
+            assert result.outcome == "supported"
+            assert tuple(item.model_dump(mode="json") for item in items) == before
+            prompts.append(completion.requests[0].prompt)
+            results.append(result.evidence_ids)
+            expected_ids.append((items[identity_order.index(1)].evidence_id,))
+&gt;       assert prompts[0] == prompts[1]
+E       assert 'You independ...TION_DATA_END' == 'You independ...TION_DATA_END'
+E         
+E         Skipping 3989 identical leading characters in diff, use -v to show
+E         Skipping 71 identical trailing characters in diff, use -v to show
+E         - nce_id":"E3","file_id":"F1","locator":{},"text":"Document title"},{"evidence_id":"E1","file_id":"F1","locator":{},"text":"Header: duties"},{"evidence_id":"E2","file_id":"F1","locator":{},"text":"Review the proposal."}],"files":[{"attachment_ref":"att_upload_b","file_i
+E         + nce_id":"E2","file_id":"F1","locator":{},"text":"Document title"},{"evidence_id":"E3","file_id":"F1","locator":{},"text":"Header: duties"},{"evidence_id":"E1","file_id":"F1"...
+E         
+E         ...Full output truncated (1 line hidden), use '-vv' to show
+
+apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:74: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_same_name_files_remain_distinct_without_raw_attachment_ids" time="0.008"><failure message="AssertionError: assert [{'attachment...chment.docx'}] == [{'file_id': ...chment.docx'}]&#10;  &#10;  At index 0 diff: {'attachment_ref': 'att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'file_id': 'F1', 'file_name': 'approved-attachment.docx'} != {'file_id': 'F1', 'file_name': 'approved-attachment.docx'}&#10;  Use -v to get more diff">def test_verifier_same_name_files_remain_distinct_without_raw_attachment_ids() -&gt; None:
+        analysis_input, claim = _claim()
+        first = analysis_input.evidence.items[0]
+        second = first.model_copy(update={
+            "evidence_id": "other-evidence", "candidate": first.candidate.model_copy(update={
+                "subject_refs": ("att_other",), "content": first.candidate.content.model_copy(update={
+                    "attachment_ref": "att_other", "text": "Different file, same display name.",
+                }),
+            }),
+        })
+        claim = claim.model_copy(update={"evidence_ids": (first.evidence_id, second.evidence_id),
+            "scope": claim.scope.model_copy(update={"subject_refs": tuple(sorted((
+                first.candidate.content.attachment_ref, "att_other",
+            )))})})
+        completion = QueueCompletion('{"outcome":"supported","evidence_ids":["E2"]}')
+        result = AttachmentSemanticEntailmentVerifier(completion).verify(
+            claim, analysis_input.evidence.model_copy(update={"items": (first, second)}),
+        )
+        payload = json.loads(completion.requests[0].prompt.split("VERIFICATION_DATA_START\n")[1]
+            .split("\nVERIFICATION_DATA_END")[0])
+&gt;       assert payload["files"] == [
+            {"file_id": "F1", "file_name": first.candidate.content.file_name},
+            {"file_id": "F2", "file_name": first.candidate.content.file_name},
+        ]
+E       AssertionError: assert [{'attachment...chment.docx'}] == [{'file_id': ...chment.docx'}]
+E         
+E         At index 0 diff: {'attachment_ref': 'att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'file_id': 'F1', 'file_name': 'approved-attachment.docx'} != {'file_id': 'F1', 'file_name': 'approved-attachment.docx'}
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:99: AssertionError</failure></testcase></testsuite></testsuites>

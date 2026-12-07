@@ -1,0 +1,114 @@
+{
+  "normal_release_rollback_succeeded": false,
+  "normal_rollback_failure": "MODEL_TEST_REQUIRED: Flash structured synthetic JSON invalid",
+  "retry_performed_after_rollback_failure": false,
+  "downloads": [
+    {
+      "case": "19-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "19-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "21-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "21-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "23-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "24-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "26-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "26-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "28-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "32-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "35-2",
+      "status": 200,
+      "hash_matches": true
+    }
+  ],
+  "histories": [
+    {
+      "session_id": "c15fff501e994238a581644587ac0cd3",
+      "status": 200
+    },
+    {
+      "session_id": "f5e7bedf323142649697ae3b6760e138",
+      "status": 200
+    }
+  ],
+  "business_requests": 5,
+  "business_limit": 6,
+  "state": {
+    "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "activation_revision": 36,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T06:08:28.124174Z"
+  },
+  "draft_revision": 62,
+  "draft_semantically_restored": true,
+  "temporary_capability_absent": true,
+  "old19_mtime_unchanged": true,
+  "grants": [
+    {
+      "grant_id": "cdd8f737cddc458f96c987865cbd078d",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T06:35:36.308403+00:00"
+    },
+    {
+      "grant_id": "614d94b00df44e3b88250b9767a864f7",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T06:35:36.692567+00:00"
+    },
+    {
+      "grant_id": "02275017127149c7a54ce1dd782829d3",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T06:35:37.075322+00:00"
+    },
+    {
+      "grant_id": "5de73d3923e247e785de0c84c070bbcb",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T06:35:37.453119+00:00"
+    }
+  ],
+  "pending_runs": [],
+  "owned_api_stopped": true,
+  "stopped_pid": 40892,
+  "shared_services_unchanged": true
+}

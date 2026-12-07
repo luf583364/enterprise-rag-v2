@@ -1,0 +1,68 @@
+[
+  {
+    "test_id": "cf17e0714f0b4793a2232bddd787ff77",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:18:01.459745+00:00",
+    "expires_at": "2026-11-03T04:33:01.459745+00:00",
+    "connection_fingerprint": "2e86df531e344f21ac724c2769bcbfc0",
+    "model_id": "deepseek-v4-pro",
+    "purpose_id": "attachment_analysis",
+    "latency_ms": 843,
+    "error_code": null
+  },
+  {
+    "test_id": "0cb91e38a24e48199c95b99de26c19a8",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:29:17.693647+00:00",
+    "expires_at": "2026-11-03T04:44:17.693647+00:00",
+    "connection_fingerprint": "f0983bc5a10f477ca25921dc2b7a4184",
+    "model_id": "glm-5.1",
+    "purpose_id": "query_understanding",
+    "latency_ms": 1000,
+    "error_code": null
+  },
+  {
+    "test_id": "5d4667ebd2b34ba4b3db85067cf530b9",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:29:18.712669+00:00",
+    "expires_at": "2026-11-03T04:44:18.712669+00:00",
+    "connection_fingerprint": "69d859ba6668474fbaf08a63cebf4191",
+    "model_id": null,
+    "purpose_id": null,
+    "latency_ms": 906,
+    "error_code": null
+  },
+  {
+    "test_id": "54febd10dc844c399306ce0f16580670",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:29:19.649898+00:00",
+    "expires_at": "2026-11-03T04:44:19.649898+00:00",
+    "connection_fingerprint": "7ba5d7a3473a4a7ab04b02f97ee6aea8",
+    "model_id": "embedding-3",
+    "purpose_id": "embedding",
+    "latency_ms": 328,
+    "error_code": null
+  },
+  {
+    "test_id": "fab8e79e55ed4ecf8268d1f2df737a88",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:29:19.994813+00:00",
+    "expires_at": "2026-11-03T04:44:19.994813+00:00",
+    "connection_fingerprint": "9523dc2a52f34bc2b04917ef3e6928dd",
+    "model_id": "deepseek-flash",
+    "purpose_id": "answer",
+    "latency_ms": 875,
+    "error_code": null
+  },
+  {
+    "test_id": "fcdc916ed21a4eb3852eca2bcf9a55bb",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:29:20.891501+00:00",
+    "expires_at": "2026-11-03T04:44:20.891501+00:00",
+    "connection_fingerprint": "e2442eccebb143a5aefc89eae02297b0",
+    "model_id": "deepseek-flash",
+    "purpose_id": "query_understanding",
+    "latency_ms": 718,
+    "error_code": null
+  }
+]

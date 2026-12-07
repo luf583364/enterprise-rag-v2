@@ -1,0 +1,280 @@
+{
+  "run_id": "acceptance-100-20261026-run01",
+  "captured_at": "2026-10-26T19:22:45.470952+08:00",
+  "root": "E:\\TraeWorkStation\\enterprise-rag-v2",
+  "branch": "codex/enterprise-office-skills-v1",
+  "head": "c9bc4377146f417715803001cfd493688850e9cf",
+  "working_tree_dirty": true,
+  "attachment": {
+    "path": "C:\\Users\\19161\\.codex\\attachments\\337c1b27-df8b-45cb-bee4-160ccd4ff4e5\\已粘贴的文本.txt",
+    "sha256": "ce424a621a5f241daa7175be1a232c41262a6cefe9ddb2ffc0c1e28b2a9f0d3c",
+    "cases": 100
+  },
+  "seed": 20261026,
+  "configuration": {
+    "env_sha256": "a2510d0ff599aadb55cc0ff15a196c4afc2871752d65e9340a8c4831645dbd93",
+    "flags": {
+      "FF_V2_CHAT_API": "true",
+      "FF_V2_CONVERSATION_TITLE_GENERATION_V1": "true",
+      "FF_V2_CHAT_ATTACHMENTS_V1": "true",
+      "FF_V2_CHAT_ATTACHMENT_ASYNC_JOBS": "true",
+      "FF_V2_CHAT_ATTACHMENT_CATALOG": "true",
+      "FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1": "true",
+      "FF_V2_ATTACHMENT_DOCUMENT_TEMPLATE_V1": "true",
+      "FF_V2_ATTACHMENT_ANALYSIS_REUSE_V1": "true",
+      "FF_V2_CHAT_ATTACHMENT_TARGETED_RETRIEVAL_V1": "true",
+      "FF_V2_UI": "true",
+      "FF_V2_KB_RUNTIME_CONSOLE": "true",
+      "FF_V2_SKILL_CATALOG_V1": "true",
+      "FF_V2_CHAT_SKILL_SHORTCUTS_V1": "true",
+      "FF_V2_SKILL_FIXED_E0_COMPILATION_V1": "true",
+      "FF_V2_SKILL_RESOLVER_SHADOW_V1": "false",
+      "FF_V2_SKILL_FIXED_E0_PRIMARY_V1": "true",
+      "FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1": "true",
+      "FF_V2_SKILL_KNOWLEDGE_SELECTED_SCOPE_V1": "true",
+      "FF_V2_SKILL_MULTI_KB_RETRIEVAL_V1": "true",
+      "FF_V2_TASK_PROGRESS_VIEW_V1": "true",
+      "FF_V2_TABLE_FACTS": "true",
+      "FF_V2_MCP_READONLY_V1": "true",
+      "FF_V2_MCP_DOCUMENT_OPERATIONS_V1": "true",
+      "FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE": "true",
+      "FF_V2_KNOWLEDGE_BASE_PROFILE_AUTODRAFT": "true",
+      "FF_V2_KNOWLEDGE_BASE_SNAPSHOT_PINNING": "true",
+      "FF_V2_KNOWLEDGE_BASE_READ_VIEW": "true",
+      "FF_V2_PLATFORM_MANAGER_ALL_PUBLISHED_KB_READ": "true",
+      "FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1": "true",
+      "FF_V2_IDENTIFIER_HYBRID_RETRIEVAL": "true",
+      "FF_V2_MARKDOWN_STRUCTURAL_INGESTION": "true",
+      "FF_V2_ENHANCED_XLSX_NORMALIZATION": "true",
+      "FF_V2_OBSERVABILITY": "true",
+      "FF_V2_OPERATION_RECORDING_REQUIRED_V1": "true",
+      "FF_V2_TRACE_LINEAGE": "true",
+      "FF_V2_RESTRICTED_REPLAY": "true",
+      "FF_V2_ANALYSIS_DIRECTIVE_V1": "true",
+      "FF_V2_DELIVERY_VIEW_MODEL_V1": "true",
+      "FF_V2_GOVERNED_REPORT_NARRATIVES_V1": "true",
+      "FF_V2_DELIVERY_VIEW_SSE_V1": "true",
+      "FF_V2_DOCUMENT_RAG_PRIMARY_V1": "true",
+      "FF_V2_QUERY_ENVELOPE_V1": "true",
+      "FF_V2_GOAL_ROUTING_V1": "true",
+      "FF_V2_QUERY_UNDERSTANDING_BRAIN_V1": "true",
+      "FF_V2_ENTITY_REGISTRY_V1": "true",
+      "FF_V2_ENTITY_REGISTRY_SALES_CUSTOMER_BINDING_V1": "true",
+      "FF_V2_UNIFIED_CHAT_INGRESS_V1": "true",
+      "FF_V2_AUTHORIZED_SCOPE_GRANT": "true",
+      "FF_V2_RESOURCE_AUTHORIZATION_V2": "true",
+      "FF_V2_PENDING_ROUTE_STATE": "true",
+      "FF_V2_ROUTE_PLAN_V1": "true",
+      "FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1": "true",
+      "FF_V2_MULTI_GOAL_EXECUTION_V1": "true",
+      "FF_V2_GOAL_EXECUTION_FEEDBACK_V1": "true",
+      "FF_V2_GOAL_EXECUTION_ADAPTIVE_RECOVERY_V1": "true",
+      "FF_V2_GOAL_RESULT_BINDING_V1": "true",
+      "FF_V2_MULTI_GOAL_ORDER_LOOKUP_V1": "true",
+      "FF_V2_MULTI_GOAL_REPORT_DELIVERY_V1": "true",
+      "FF_V2_MULTI_GOAL_REPORT_ARTIFACT_V1": "true",
+      "FF_V2_KB_BUSINESS_DATE_REVIEW_V1": "true",
+      "FF_V2_KB_DOCUMENT_TOPICS_V1": "true",
+      "FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1": "true",
+      "FF_V2_KB_DOCUMENT_FULL_TEXT_GOAL_V1": "true",
+      "FF_V2_GOAL_EXECUTION_RESOLUTION_V1": "true",
+      "FF_V2_DYNAMIC_KB_SCOPE_CATALOG": "true",
+      "FF_V2_AUTHORIZED_RESOURCE_ROUTING": "true",
+      "FF_V2_GLOBAL_KB_RERANK_V1": "true",
+      "FF_V2_AUTOMATIC_RECORD_SOURCE_BINDING_V1": "true",
+      "FF_V2_RECORD_RANGE_LOOKUP_V1": "true",
+      "FF_V2_GOVERNED_ORDER_RANGE_LOOKUP_V1": "true",
+      "FF_V2_SEMANTIC_TASK_CONTEXT_V1": "true",
+      "FF_V2_PENDING_TASK_RECOVERY_V1": "true",
+      "FF_V2_CONTEXT": "true",
+      "FF_V2_DB": "true",
+      "FF_V2_SALES_LOGISTICS_ANALYTICS_V1": "true",
+      "FF_V2_CONTROLLED_DATA_API_V1": "true",
+      "FF_V2_CONTROLLED_LOGISTICS_DATA_V1": "true",
+      "FF_V2_SALES_BI_SUMMARY_V1": "true",
+      "FF_V2_ANALYTICS_EXPLANATION_V1": "true",
+      "FF_V2_ANALYTICS_SUMMARY_EGRESS_V1": "false",
+      "FF_V2_DATA_QUERY_RULE_ACCESS_V1": "true",
+      "FF_V2_ROLE_ARCHIVE_V1": "true",
+      "FF_V2_GOVERNED_STANDARD_REPORTS_V1": "true",
+      "FF_V2_SALES_REPORT_INTERACTION_V1": "true",
+      "FF_V2_GOVERNED_LOGISTICS_REPORTS_V1": "false",
+      "FF_V2_GOVERNED_REPORT_SCHEDULES_V1": "true",
+      "FF_V2_TABLE_PRESENTATION_V1": "true",
+      "FF_V2_DRIVER_WAYBILL_LOOKUP_V1": "true",
+      "FF_V2_COMPACT_DATE_RANGE_V1": "true",
+      "FF_V2_RELATIVE_TIME_V1": "true",
+      "FF_V2_CURRENT_TIME_DIRECT_ANSWER_V1": "true",
+      "FF_V2_SHARED_CONTEXT_TOOL": "true",
+      "FF_V2_CONVERSATION_MEMORY_ACTIONS": "true",
+      "FF_V2_SERVER_SESSION_MEMORY": "true",
+      "FF_V2_CONTEXT_BUDGET_ASSEMBLY": "true",
+      "FF_V2_AGENT_RUN_PLANNER": "true",
+      "FF_V2_EXECUTOR": "true",
+      "FF_V2_EVIDENCE_BUNDLE": "true",
+      "FF_V2_EVIDENCE_JUDGE": "true",
+      "FF_V2_VERIFIED_SNAPSHOT": "true",
+      "FF_V2_AGENT_RUN_DELIVERY": "true",
+      "FF_V2_REPORT_PDF": "true",
+      "FF_V2_PDF_LAYOUT_NOISE_FILTER": "true",
+      "FF_V2_GLM_OCR_INGESTION": "true",
+      "FF_V2_EXECUTION_LANGGRAPH_V1": "true",
+      "FF_V2_EXECUTION_PROGRESS_SSE_V1": "true",
+      "FF_V2_ENTERPRISE_RESOURCE_AUTHORIZATION_V1": "true",
+      "FF_V2_KNOWLEDGE_SEMANTIC_ANALYSIS_V1": "true",
+      "FF_V2_GOVERNED_RECORD_LOOKUP_V1": "true",
+      "FF_V2_GOVERNED_KNOWLEDGE_RECORD_COMPOSITE_V1": "true",
+      "FF_V2_MODEL_ACCESS_V1": "true",
+      "FF_V2_MODEL_ENVIRONMENT_SYNC_V1": "false",
+      "FF_V2_NETWORK_MODES_V1": "true",
+      "FF_V2_CONVERSATION_MODEL_SELECTION": "true",
+      "FF_V2_WEB_SEARCH_V1": "true",
+      "FF_V2_SKILL_PACKAGE_INGRESS_V1": "false",
+      "FF_V2_AIHOT_READ_V1": "false",
+      "FF_V2_KNOWLEDGE_UNDATED_CONTENT_V1": "true",
+      "FF_V2_KNOWLEDGE_CONTENT_TOPIC_MATCH_V1": "true",
+      "FF_V2_SUBJECT_CLARIFICATION_V1": "true",
+      "FF_V2_GOAL_FACT_PARTIAL_DELIVERY_V1": "true",
+      "FF_V2_GOAL_ANALYSIS_QUALITY_V1": "true",
+      "FF_V2_GOAL_DOCUMENT_SYNTHESIS_V1": "true",
+      "FF_V2_KB_DOCUMENT_BINARY_FULL_TEXT_V1": "true",
+      "FF_V2_FOREIGN_TRADE_DASHBOARD_V1": "true",
+      "FF_V2_DELIVERY_INCREMENTAL_SSE_V1": "true",
+      "FF_V2_ANALYSIS_DELIVERY_COMPOSITION_V1": "true",
+      "FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1": "false",
+      "FF_V2_BUSINESS_PLANNING_INPUTS_V1": "false",
+      "FF_V2_MESSAGE_FEEDBACK_V1": "true",
+      "FF_V2_OPERATION_SNAPSHOT_EXPORT_V1": "true",
+      "FF_V2_MANAGED_SKILLS_V1": "true",
+      "FF_V2_MANAGED_INSTRUCTION_SKILLS_V1": "true",
+      "FF_V2_OFFICE_SKILL_EXECUTION_V1": "true",
+      "FF_V2_OFFICE_TABLE_PROCESSING_V1": "true",
+      "FF_V2_OFFICE_TRIAL_ACCEPTANCE_V1": "true",
+      "FF_V2_OFFICE_NATURAL_LANGUAGE_PLAN_V1": "true",
+      "FF_V2_OFFICE_WORKBOOK_COPY_V1": "true",
+      "FF_V2_OFFICE_STRUCTURED_MEETING_V1": "true",
+      "FF_V2_ATTACHMENT_MODEL_PREAUTH_V1": "true"
+    }
+  },
+  "source_inventory": "evidence/tracked-source-hashes.json",
+  "process": [
+    {
+      "ProcessId": 58372,
+      "ParentProcessId": 22856,
+      "CreationDate": "/Date(1792996116408)/",
+      "ExecutablePath": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "CommandLine": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoExit -NoProfile -ExecutionPolicy Bypass -Command $env:VITE_DEV_NO_OPEN = '1'; & 'E:\\node\\npm.cmd' run dev "
+    },
+    {
+      "ProcessId": 58684,
+      "ParentProcessId": 20744,
+      "CreationDate": "/Date(1792996116908)/",
+      "ExecutablePath": "C:\\Windows\\system32\\cmd.exe",
+      "CommandLine": "C:\\Windows\\system32\\cmd.exe /d /s /c vite"
+    },
+    {
+      "ProcessId": 31780,
+      "ParentProcessId": 58684,
+      "CreationDate": "/Date(1792996116954)/",
+      "ExecutablePath": "E:\\node\\node.exe",
+      "CommandLine": "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+    },
+    {
+      "ProcessId": 2752,
+      "ParentProcessId": 23540,
+      "CreationDate": "/Date(1793010032992)/",
+      "ExecutablePath": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "CommandLine": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoExit -ExecutionPolicy Bypass -Command $host.UI.RawUI.WindowTitle = 'enterprise-rag-v2 API'; & 'E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe' -m app.main --no-reload "
+    },
+    {
+      "ProcessId": 20412,
+      "ParentProcessId": 18764,
+      "CreationDate": "/Date(1793010834698)/",
+      "ExecutablePath": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "CommandLine": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoExit -NoProfile -ExecutionPolicy Bypass -Command & 'E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe' -m app.main --no-reload "
+    },
+    {
+      "ProcessId": 3308,
+      "ParentProcessId": 20412,
+      "CreationDate": "/Date(1793010834959)/",
+      "ExecutablePath": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+      "CommandLine": "\"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\" -m app.main --no-reload"
+    },
+    {
+      "ProcessId": 48952,
+      "ParentProcessId": 3308,
+      "CreationDate": "/Date(1793010834967)/",
+      "ExecutablePath": "E:\\python3.12.8\\python.exe",
+      "CommandLine": "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+    }
+  ],
+  "runtime": {
+    "health": {
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "version": "0.0.0"
+      },
+      "duration_ms": 215.20000004768372
+    },
+    "readiness": {
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "version": "0.0.0",
+        "checks": {
+          "config": true,
+          "runtime": true
+        }
+      },
+      "duration_ms": 62.40000003576279
+    },
+    "model_state": {
+      "active_release_id": "72d2582b168441fda9ad0193aa96741a",
+      "activation_revision": 8,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-10-26T10:01:44.292906Z"
+    },
+    "loaded_source_hash": null,
+    "loaded_configuration_hash": null,
+    "attestation": "No read-only endpoint proves all loaded modules/config match disk; no restart authorized. Historical request snapshots are not current-process attestation."
+  },
+  "database_revision": {
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\data\\app.db",
+    "read_only": true,
+    "revision": [
+      "20261022_0059"
+    ],
+    "same_process_binding": "configured default path; independent DB read, not server attestation"
+  },
+  "authorization": {
+    "real_model_calls": 0,
+    "new_business_queries": 0,
+    "previous_sales_once": "consumed",
+    "allowed": [
+      "read-only inspection with existing account",
+      "isolated synthetic fixtures/tests",
+      "write this output directory"
+    ],
+    "prohibited": [
+      "business code/config changes",
+      "shared restart/migration",
+      "publish",
+      "production role changes",
+      "real notification",
+      "unapproved model/data egress"
+    ]
+  },
+  "listeners": [
+    {
+      "LocalPort": 5173,
+      "OwningProcess": 31780,
+      "LocalAddress": "127.0.0.1"
+    },
+    {
+      "LocalPort": 5100,
+      "OwningProcess": 48952,
+      "LocalAddress": "127.0.0.1"
+    }
+  ]
+}

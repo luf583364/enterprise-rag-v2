@@ -1,0 +1,124 @@
+{
+  "revision": 20,
+  "status": "local_repair_retained_real_acceptance_not_run",
+  "candidate_manifest_sha256": "e3fa19400ddf56d16da977c786989cb9aa6f2c0254102e7e8e8bb174b71c04a1",
+  "changed_runtime_hashes": {
+    "apps/api/app/application/analysis/attachment_verification_alignment.py": "f23eda47e55dfb324f7cd4a7651bf2f88ed96a9540e19b8f239bffabba1b8cca",
+    "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py": "0c2b99286c32758abaf939c85baec5a9089b20ee293d90e29ef46ce636029478",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "98c16f1b405f727448a7e0add7f53357d0bc920f2c2b3364078c834c6fd02665",
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "e67432475d89e0d8ebd7dcb27ac2c9c922e04016e69aab67d08f609afee13964"
+  },
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "local_test_runs": {
+    "baseline-alignment.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "5",
+        "skipped": "0",
+        "tests": "8",
+        "time": "4.116",
+        "timestamp": "2026-11-12T14:18:56.560203+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "focused-local.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "5",
+        "skipped": "0",
+        "tests": "132",
+        "time": "53.848",
+        "timestamp": "2026-11-12T14:17:28.170268+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "focused.xml": [
+      {
+        "name": "pytest",
+        "errors": "2",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "2",
+        "time": "8.293",
+        "timestamp": "2026-11-12T14:15:42.180223+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "organization-final.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "4",
+        "time": "7.942",
+        "timestamp": "2026-11-12T14:23:22.310838+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "regression.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "2",
+        "skipped": "0",
+        "tests": "310",
+        "time": "100.892",
+        "timestamp": "2026-11-12T14:19:26.049039+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "repair-regression.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "89",
+        "time": "18.720",
+        "timestamp": "2026-11-12T14:21:37.712025+08:00",
+        "hostname": "Shuker"
+      }
+    ]
+  },
+  "preexisting_failures_confirmed_on_revision19": 5,
+  "first_regression_310_failures": 2,
+  "reason": "An attempted restriction on document edit targets broke legacy missing-comparison receipts without quotes. Restored the existing document target projection; focused recheck passes.",
+  "budget_plan": {
+    "complete_flow_actual": 441330,
+    "one_full_extra_revision_tokens": 132596,
+    "outstanding_call_reservation": 199049,
+    "calculated_token_floor": 772975,
+    "calculated_call_floor": 55,
+    "reserved_per_run": {
+      "calls": 56,
+      "tokens": 850000,
+      "seconds": 1200
+    },
+    "requested_total": {
+      "calls": 112,
+      "tokens": 1800000,
+      "seconds": 3600
+    },
+    "first_run_cap": {
+      "calls": 56,
+      "tokens": 950000
+    },
+    "second_run_cap": "remaining settled total, never less than reserved full-run floor",
+    "live_calls_made": 0
+  },
+  "external_requests": 0,
+  "user_decision": "暂不调用，保留本地修复",
+  "current_matches_candidate": {
+    "apps/api/app/application/analysis/attachment_verification_alignment.py": true,
+    "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py": true,
+    "apps/api/app/domain/agent_run/attachment_document_template.py": true,
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": false
+  },
+  "concurrent_changes": "Candidate includes separate knowledge-path edits in bounded_chat_agent.py. They are preserved, excluded from this task patch, and not claimed as this task result.",
+  "attachment_repair_functions_unchanged_by_concurrent_edits": true
+}

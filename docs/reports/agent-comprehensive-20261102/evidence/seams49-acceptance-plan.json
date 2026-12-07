@@ -1,0 +1,135 @@
+{
+  "documents": [
+    {
+      "path": "tests/dsh_comparison_runtime/dsh-comparison/视频总结.docx",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "purposes": [
+        "attachment_analysis",
+        "answer"
+      ]
+    },
+    {
+      "path": "tests/agent_acceptance/fixtures/semantic_coverage_focus46/synthetic_inspection.docx",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "purposes": [
+        "attachment_analysis"
+      ]
+    }
+  ],
+  "frozen_assets": {
+    "inputs.json": "d7a0386eea7a9e06a23c237ffc33747b7351487f54f12bb871fc589e41253c01",
+    "expected.json": "6c115182a1f5cbdf30d28061acb25a596cf0a45ff647f8ac5a65cf16299c9b98",
+    "real46-source.json": "93e29e4371c28e0dcf2f9c1068b3da47c7b07b4252ccdff7f42ae317b7129d64",
+    "manifest.json": "d9f74d42e6affbff40fbe924a340b8b22f9f501259055ec876a01fb68879b9d0",
+    "coverage-inputs.json": "7f5fbfaadd65c98063b83495d278ba0e5ac7be9c1f298fa9bebc664cff79e80a",
+    "coverage-expected.json": "2b9a9e0dcb16f381748623686ba8d86fc93114d95f1a838b2c375d39b7a2b2e6",
+    "coverage-manifest.json": "d347112a3c09ed708166ad0d09e01b0e4cb26b5ce52c98ea04d0f2c7001ff13b",
+    "heldout48-inputs.json": "34577c6b1fe90eed02d2a3a31a73807664139d3517b3989b01e316bef5a3f0db",
+    "heldout48-expected.json": "1c3350e88b96907802a2d43ff9047ad78b7ba2558c35c0f0f6b6488981354deb",
+    "heldout48-manifest.json": "a7a9b2d0a279c77c94bf04be4e93d5dfb29fb87f4ccf0c419b402e117e779a40"
+  },
+  "fixed_verification": {
+    "case_order": [
+      "C01_missing_status_and_needed_information",
+      "C02_grounded_unknown_and_needed_information",
+      "R46_actual_added_future",
+      "S01_legal_paraphrase",
+      "S02_added_period",
+      "S03_added_object",
+      "S04_explicit_new_proposal",
+      "S05_current_status_unknown"
+    ],
+    "task_limit": 8,
+    "supplier_call_limit": 16,
+    "per_task": "one reduce plus at most one existing technical format repair",
+    "coverage_gate": "both receipts valid before semantic cases; service/protocol failure stops batch",
+    "business_gate": "all eight frozen expectations met by independent review; preserve uncertain category and reject formal protocol errors as semantic success",
+    "no_semantic_retry": true,
+    "stop": "Stop at first technical failure after the one permitted protocol repair, or first mismatch with frozen expectations; no semantic retry."
+  },
+  "heldout_verification": {
+    "gate": "all eight original frozen cases meet their expectations",
+    "case_order": [
+      "H01_grounded_unknown",
+      "H02_unsupported_premise_in_advice"
+    ],
+    "task_limit": 2,
+    "supplier_call_limit": 4,
+    "source": "same synthetic_inspection.docx original bytes; no new document",
+    "each_once": true,
+    "no_semantic_retry": true,
+    "manifest_sha256": "a7a9b2d0a279c77c94bf04be4e93d5dfb29fb87f4ccf0c419b402e117e779a40",
+    "business_gate": "both independent heldout expectations satisfied; technical refusal is not semantic correctness"
+  },
+  "conditional_business": {
+    "request_limit": 4,
+    "prompts": [
+      "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。",
+      "只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。",
+      "基于刚才筛选后的表格，写一段可以直接发给学习者的执行提醒。保留表中的训练动作、具体做法和完成标准，区分原文明示做法和补充建议。不要增加表中没有的人、日期或要求。只给正文，不另出文件。"
+    ],
+    "same_clean_session": true,
+    "gate": "all eight original and two heldout expectations satisfied, then each actual content/file satisfies original frozen standard before next dependent turn",
+    "main_model_call_count": "no newly imposed cap",
+    "per_request_300_second_cap": false,
+    "cancel_and_external_window_retained": true,
+    "extra_batch": false
+  },
+  "limits": {
+    "verification_supplier_calls": 20,
+    "management_probe_operations": 12,
+    "management_probes_split": "at most six unique normalized probes for initial gate and six if needed for rollback; never retry a failed probe in either phase",
+    "management_recipients": [
+      "existing DeepSeek",
+      "existing GLM",
+      "existing 360 search"
+    ],
+    "management_material": "existing fixed synthetic probes only",
+    "business_requests": 4,
+    "main_model_calls": "no new count cap",
+    "per_request_300_second_cap": false,
+    "published_provider_timeout_seconds": 60,
+    "capacity": "existing published model and purpose limits unchanged"
+  },
+  "source_version": "8cec0a55865c6cff1ba8143f45f5e9aef4e77cf4e09132a75728a570328f1ecd",
+  "source_manifest": [
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_request_coverage.py",
+      "sha256": "ba7eeb242b84f0ca5815879d752f1e76c68c0741d4f579d487d9f4306722b305"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "sha256": "8da017c70802e527540e39f9ffb16ee97dc25caef89eb210836fe56c815a7b9d"
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_delivery.py",
+      "sha256": "f6e901caf168c6cf0a595fa2ec56c14bff0463fc124a0942916e4891d6514d5e"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "sha256": "d487b697e526a9a99ee3110ef6aa6ff235855e0c8434ca76f322edbb0b4c0559"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "sha256": "2343d947799533aa3c927477f52ff1c4fc8ebaeb7a90354acd9f2b44f5a72522"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_strategy.py",
+      "sha256": "7441148b3ce671f0ce7434c77d231aaa8b4019246ef3e70603151319dd2a8b2d"
+    },
+    {
+      "path": "apps/api/app/application/claim_verifier_v2.py",
+      "sha256": "c74b03f6793fdbc3cd8326611fac44ad2fd21f795c8ef0695f3cc9ffde462039"
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_analysis.py",
+      "sha256": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec"
+    },
+    {
+      "path": "apps/api/app/application/attachment_analysis_reuse.py",
+      "sha256": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7"
+    }
+  ],
+  "configuration_change": null
+}

@@ -1,0 +1,12 @@
+{
+  "type": "offline validation of actual displayed view, not full network-source authorization replay",
+  "view_hash_valid": true,
+  "body_count": 2,
+  "body_excerpts": [
+    "建议在阅读时区分材料里的“观点”与“事实”：其中关于人生意义、逻辑缺失成因、过程优于结局、二狗业务作用等均为讲者的个人主张，并非经过验证的结论；若用于工作或写作，可仅作为立场引述，不必当作依据。",
+    "建议将文末“二狗专访”提到的用物质条件（车、房、钱）快速筛选异性的做法视为一种特定商业观点，如需引用或评估其适用性，应结合具体场景与价值观再作判断，不宜直接套用。"
+  ],
+  "all_exactly_displayed": true,
+  "canonical_document_objects_available_in_view": false,
+  "full_message_unmodified": true
+}

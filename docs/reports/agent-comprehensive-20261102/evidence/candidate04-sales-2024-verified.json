@@ -1,0 +1,21 @@
+{
+  "independent_month_values": 12,
+  "download_cells_match": true,
+  "run_id": "e46fd615d203de6a0a97e685e1ce08a2381650dc056cb778662564c2e855f020",
+  "bytes": 6464,
+  "candidate_model_calls": 2,
+  "tool_calls": [
+    {
+      "name": "fixed_monthly_query",
+      "arguments": {
+        "rule_id": "sales_order_count",
+        "period_start": "2024-01-01",
+        "period_end_exclusive": "2025-01-01",
+        "excel": true
+      },
+      "outcome": "completed",
+      "at": 1793601126.1140254
+    }
+  ],
+  "wire_seconds": 30.043484100002388
+}

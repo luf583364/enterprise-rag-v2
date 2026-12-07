@@ -1,0 +1,167 @@
+{
+  "run_id": "d4b13526412b480979f814ce9f67dda1d525e3c55016a3f76a8b51b638996609",
+  "request_ids": [
+    "2fda3a5e-9bc7-49f5-853d-dd21dcbc8e47"
+  ],
+  "main_model_calls": 3,
+  "all_provider_calls": 17,
+  "revision_attempted": true,
+  "draft_review": {
+    "schema_version": "attachment-draft-review.v1",
+    "request_id": "2fda3a5e-9bc7-49f5-853d-dd21dcbc8e47",
+    "draft_hash": "be1a7405c334282982da9d7b5f03420c4efcf496df37554697e59deeef28c066",
+    "rejected_documents": [
+      {
+        "candidate_index": 1,
+        "slot": "overview",
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED"
+      }
+    ]
+  },
+  "actual_revision_tool_arguments": {
+    "revisions": [
+      {
+        "candidate_index": 1,
+        "document": {
+          "schema_version": "attachment-document.v2",
+          "slot": "overview",
+          "title": "文件概览",
+          "body": "文件由四个小标题串起：“人活着的意义是什么？”“嘴笨、反应慢怎么办？”“过程和结局哪个更重要？”以及“二狗专访”。前三个设问后各接一段口语化的连续讲述，第四部分围绕年轻人如何认识异性、线下社交与二狗在其中扮演的角色展开。",
+          "items": [
+            {
+              "text": "结构：三个设问式小标题 + “二狗专访”",
+              "children": []
+            },
+            {
+              "text": "形式：设问后接口语化连续讲述",
+              "children": []
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "overview_verification_attempts": [
+    {
+      "provider_call_index": 7,
+      "candidate": {
+        "audience": "",
+        "body": "文件按四个小标题组织，均为问答式内容：先以“人活着的意义是什么？”“嘴笨、反应慢怎么办？”“过程和结局哪个更重要？”三个设问展开，最后是“二狗专访”一段关于年轻人线下社交与撮合方式的访谈整理。除小标题外无表格、数据或章节目录，文本为口语化讲述的连续记录。前三段是对同一类人生话题的分别回答，第四段转向具体的社交场景观察。",
+        "items": [
+          {
+            "children": [],
+            "text": "结构：三个设问式话题 + 一段访谈"
+          },
+          {
+            "children": [],
+            "text": "形式：口语化连续叙述，无数据与图表"
+          }
+        ],
+        "note": "",
+        "schema_version": "attachment-document.v2",
+        "slot": "overview",
+        "title": "文件概览"
+      },
+      "evidence": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E3",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": "{\"outcome\":\"unsupported\",\"evidence_ids\":[]}"
+    },
+    {
+      "provider_call_index": 15,
+      "candidate": {
+        "audience": "",
+        "body": "文件由四个小标题串起：“人活着的意义是什么？”“嘴笨、反应慢怎么办？”“过程和结局哪个更重要？”以及“二狗专访”。前三个设问后各接一段口语化的连续讲述，第四部分围绕年轻人如何认识异性、线下社交与二狗在其中扮演的角色展开。",
+        "items": [
+          {
+            "children": [],
+            "text": "结构：三个设问式小标题 + “二狗专访”"
+          },
+          {
+            "children": [],
+            "text": "形式：设问后接口语化连续讲述"
+          }
+        ],
+        "note": "",
+        "schema_version": "attachment-document.v2",
+        "slot": "overview",
+        "title": "文件概览"
+      },
+      "evidence": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E3",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": "{\"outcome\":\"unsupported\",\"evidence_ids\":[]}"
+    }
+  ],
+  "final_answer_view_count": 1,
+  "first_answer_delta_seconds": 50.41762020000169,
+  "verified_sections": [
+    {
+      "at_seconds": 30.99332300000242,
+      "sequence": 1,
+      "section_id": "verified-section-d7fb212f524c346d248fc8b0"
+    },
+    {
+      "at_seconds": 30.993512699998973,
+      "sequence": 2,
+      "section_id": "verified-section-804c05b81e97173c2e7f4ae3"
+    },
+    {
+      "at_seconds": 31.976787300001888,
+      "sequence": 3,
+      "section_id": "verified-section-98170f823d93c75c7a4d435d"
+    },
+    {
+      "at_seconds": 31.977111899999727,
+      "sequence": 4,
+      "section_id": "verified-section-c0e014772f1b6cdb7f6f0f3f"
+    }
+  ],
+  "outcome": "Revision loop executed within three main calls, but overview remains rejected. Both candidate verification attempts only had four heading excerpts; revised body still made content assertions beyond those excerpts."
+}

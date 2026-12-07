@@ -1,0 +1,35 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "ed83a60388910961368f14dd213f0fd6491ad2db831708c753cf81ce69b82d28",
+      "session_id": "ae1cdfbb37b0455189b1787ee0b0ff16",
+      "request_id": "c77bf4f8-2095-43ad-954b-f2ad7b8b91cf",
+      "status": "failed",
+      "created_at": 1793625277.4066367,
+      "updated_at": 1793625341.6427362,
+      "deadline": 1793625577.4066367,
+      "attempt": 1,
+      "model_calls": 3,
+      "sequence": 37,
+      "file_count": 0,
+      "error": "MODEL_PROVIDER_REJECTED"
+    },
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "05ea30d339533d3dad1aa221a51edbe530edc1f08bd23dedbad3516fa89bc1f8",
+      "session_id": "ae1cdfbb37b0455189b1787ee0b0ff16",
+      "request_id": "2b9c669c-0eb0-436b-bb14-2e6c1278166c",
+      "status": "failed",
+      "created_at": 1793625428.0130854,
+      "updated_at": 1793625466.884923,
+      "deadline": 1793625728.0130854,
+      "attempt": 1,
+      "model_calls": 2,
+      "sequence": 12,
+      "file_count": 0,
+      "error": "MODEL_PROVIDER_REJECTED"
+    }
+  ]
+}

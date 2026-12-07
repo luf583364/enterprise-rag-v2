@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="7.193" timestamp="2026-10-26T12:47:58.429584+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_citation_groups" name="test_proposer_reupload_preserves_full_prompt_bytes_and_current_reference_binding" time="4.879"><failure message="AssertionError: assert b'You are an ...ENCE_DATA_END' == b'You are an ...ENCE_DATA_END'&#10;  &#10;  At index 5140 diff: b'a' != b'b'&#10;  Use -v to get more diff">def test_proposer_reupload_preserves_full_prompt_bytes_and_current_reference_binding():
+        prompts, supports = [], []
+        for ref in ("att_upload_a", "att_upload_b"):
+            source = _reuploaded_source(ref)
+            before = source.model_dump(mode="json")
+    
+            class Completion:
+                def complete(self, request):
+                    assert request.operation == "proposal_map"
+                    prompts.append(request.prompt)
+                    return json.dumps({"claims": [{"role": "finding", "text": "Synthetic complete rows.",
+                        "evidence_ids": [prompt_data(request.prompt)["evidence"][0]["evidence_id"]]}]})
+    
+            result = AttachmentSemanticAnalysisStrategy(Completion()).propose(source)
+            assert result.outcome == "ready"
+            fact = next(item for item in result.claims if item.verification_mode == "semantic_entailment")
+            assert set(fact.evidence_ids) == {item.evidence_id for item in source.evidence.items}
+            assert source.model_dump(mode="json") == before
+            supports.append(set(fact.evidence_ids))
+&gt;       assert prompts[0].encode("utf-8") == prompts[1].encode("utf-8")
+E       AssertionError: assert b'You are an ...ENCE_DATA_END' == b'You are an ...ENCE_DATA_END'
+E         
+E         At index 5140 diff: b'a' != b'b'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_citation_groups.py:76: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_citation_groups" name="test_proposer_same_name_files_keep_distinct_private_file_ids" time="0.043"><failure message="AssertionError: assert [{'attachment...chment.docx'}] == [{'file_id': ...chment.docx'}]&#10;  &#10;  At index 0 diff: {'attachment_ref': 'att_upload_a', 'file_id': 'F1', 'file_name': 'approved-attachment.docx'} != {'file_id': 'F1', 'file_name': 'approved-attachment.docx'}&#10;  Use -v to get more diff">def test_proposer_same_name_files_keep_distinct_private_file_ids():
+        first, second = _reuploaded_source("att_upload_a"), _reuploaded_source("att_upload_b")
+        source = first.model_copy(update={
+            "directive": first.directive.model_copy(update={"subject_refs": ("att_upload_a", "att_upload_b")}),
+            "evidence": first.evidence.model_copy(update={"items": (*second.evidence.items, *first.evidence.items)}),
+        })
+        captured = []
+    
+        class Completion:
+            def complete(self, request):
+                data = prompt_data(request.prompt)
+                captured.append(data)
+                return json.dumps({"claims": [{"role": "finding", "text": "Synthetic first file.",
+                    "evidence_ids": [data["evidence"][0]["evidence_id"]]}]})
+    
+        result = AttachmentSemanticAnalysisStrategy(Completion()).propose(source)
+        assert result.outcome == "ready"
+&gt;       assert captured[0]["files"] == [
+            {"file_id": "F1", "file_name": first.evidence.items[0].candidate.content.file_name},
+            {"file_id": "F2", "file_name": second.evidence.items[0].candidate.content.file_name},
+        ]
+E       AssertionError: assert [{'attachment...chment.docx'}] == [{'file_id': ...chment.docx'}]
+E         
+E         At index 0 diff: {'attachment_ref': 'att_upload_a', 'file_id': 'F1', 'file_name': 'approved-attachment.docx'} != {'file_id': 'F1', 'file_name': 'approved-attachment.docx'}
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_citation_groups.py:98: AssertionError</failure></testcase></testsuite></testsuites>

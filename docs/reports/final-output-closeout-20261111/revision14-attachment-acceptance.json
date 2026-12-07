@@ -1,0 +1,199 @@
+{
+  "case": "07",
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "approved_limits": {
+    "calls": 72,
+    "tokens": 1000000,
+    "seconds": 3600,
+    "deadline_epoch": 1794452141.0
+  },
+  "actual_usage": {
+    "charged_calls": 42,
+    "actual_tokens": 423153
+  },
+  "runs": [
+    {
+      "instance": "a",
+      "source_manifest_sha256": "0574cd0af072f257cba772a34273f9339c7d38a0b80adc5fe3fd18fe9dfd5766",
+      "loaded_alignment_sha256": "6c037b6694e4ce6fc7e4ce436b1c7c3913cbbb3e155342096fa676fc751df2b6",
+      "charged_calls": 2,
+      "actual_tokens": 20559,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 36,
+        "tokens": 500000,
+        "seconds": 1200,
+        "authorized_deadline": 1794452141.0
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 2,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 17.868,
+      "done": true,
+      "sse_body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "history_body_sha256": "d750024b2fe8a5a5511dd940617fcf8b311c3fc8edbabab627a0eba6e0af2edf",
+      "history_body_equal": false,
+      "history_status": "failed",
+      "history_view_equal": false,
+      "view_status": null,
+      "last_progress": "failed",
+      "error_codes": [
+        "AGENT_ATTACHMENT_CHUNK_OUT_OF_SCOPE"
+      ],
+      "has_assistant_history": false,
+      "history_error_code": "AGENT_ATTACHMENT_CHUNK_OUT_OF_SCOPE",
+      "history_content_bytes": 228,
+      "runtime_pid": 20904,
+      "loaded_policy_sha256": "67eaae387c7271e364e652f39ed666a66a572bf549c8cc43ad5e8872207a04e5",
+      "loaded_verifier_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "acceptance_passed": false,
+      "reason": "invalid generated chunk ID terminated task before final body",
+      "final_answer_file": null
+    },
+    {
+      "instance": "b",
+      "source_manifest_sha256": "0574cd0af072f257cba772a34273f9339c7d38a0b80adc5fe3fd18fe9dfd5766",
+      "loaded_alignment_sha256": "6c037b6694e4ce6fc7e4ce436b1c7c3913cbbb3e155342096fa676fc751df2b6",
+      "charged_calls": 40,
+      "actual_tokens": 402594,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 70,
+        "tokens": 979441,
+        "seconds": 1200,
+        "authorized_deadline": 1794452141.0
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 40,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 211.839,
+      "done": true,
+      "sse_body_sha256": "cea30da40cf0c3c101b2e640a0ca411871e1cb47386adc22a1ac39e2ea974006",
+      "history_body_sha256": "cea30da40cf0c3c101b2e640a0ca411871e1cb47386adc22a1ac39e2ea974006",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "ready",
+      "last_progress": "completed",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 4277,
+      "runtime_pid": 28416,
+      "loaded_policy_sha256": "67eaae387c7271e364e652f39ed666a66a572bf549c8cc43ad5e8872207a04e5",
+      "loaded_verifier_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "acceptance_passed": false,
+      "reason": "unsupported absence stated as fact in A01 row, heading and body",
+      "final_answer_file": "revision14-attachment-b-answer.md"
+    }
+  ],
+  "first_run_scope_rejection": {
+    "read_scope": "complete",
+    "read_chunks": 13,
+    "tool": "submit_attachment_analysis",
+    "tool_arguments_sha256": "f543519f8cd44fd66075998f814dfecc548a91f9343345f9b0d90b66c1a337d8",
+    "invalid_identifiers": [
+      {
+        "candidate_index": 2,
+        "field": "source_chunk_ids",
+        "identifier_prefix_equals_declared_attachment": false,
+        "matches_known_chunk_suffix_count": 1
+      }
+    ],
+    "returned_error": "AGENT_ATTACHMENT_CHUNK_OUT_OF_SCOPE"
+  },
+  "authorization_window_asia_shanghai": [
+    "2026-11-12 09:55:41",
+    "2026-11-12 10:55:41"
+  ],
+  "phase_score": 90,
+  "attachment_output_policy_revision": 14,
+  "diagnostic_replay": {
+    "unchanged_failed_A_submission_replay": "AGENT_ATTACHMENT_CHUNK_OUT_OF_SCOPE",
+    "no_attachment_state_changes_during_A_replay": true,
+    "unchanged_B_final_receipt_sha256": "f7b6c7c3fe1b5cf5e667d3dfd56dbab38f3a5b23d6f3faba38e6f594983d6694",
+    "B_unsupported_absence_claims_accepted_in_replay": [
+      {
+        "candidate_id": "C1",
+        "path": "claim.content.rows[0][5]",
+        "statement": "快照中该批次未列待处理事项",
+        "quoted_source": [
+          "| DEMO-A01 | 甲型 | 2 | 24 | 已验收 |",
+          "| DEMO-B02 | 乙型 | 1 | 18 | 缺批次单，暂停验收 |",
+          "| DEMO-C03 | 丙型 | 3 | 17 | 清单应为18件，1件差异待核对 |"
+        ],
+        "alignment_outcome": null
+      },
+      {
+        "candidate_id": "C2",
+        "path": "claim.content.title",
+        "statement": "DEMO-A01：快照中无待处理事项登记",
+        "quoted_source": [
+          "| DEMO-A01 | 甲型 | 2 | 24 | 已验收 |",
+          "本表是截至2026-10-20的登记快照，不代表当前实时状态。"
+        ],
+        "alignment_outcome": null
+      },
+      {
+        "candidate_id": "C2",
+        "path": "claim.content.body",
+        "statement": "没有为该批次另列待处理事项，",
+        "quoted_source": [
+          "| DEMO-A01 | 甲型 | 2 | 24 | 已验收 |",
+          "| DEMO-B02 | 乙型 | 1 | 18 | 缺批次单，暂停验收 |",
+          "| DEMO-C03 | 丙型 | 3 | 17 | 清单应为18件，1件差异待核对 |"
+        ],
+        "alignment_outcome": null
+      }
+    ]
+  },
+  "browser_history_copy_check": {
+    "case": "07",
+    "instance": "b",
+    "kind": "actual_API_final_history_in_current_theme",
+    "historyBodyEqual": true,
+    "status": "ready",
+    "copyWitnesses": [
+      "DEMO-A01",
+      "DEMO-B02",
+      "DEMO-C03",
+      "保修",
+      "负责人"
+    ],
+    "metrics": {
+      "viewportFits": true,
+      "tables": [
+        {
+          "rows": 4,
+          "reachable": true
+        },
+        {
+          "rows": 4,
+          "reachable": true
+        }
+      ]
+    },
+    "historyBodySha256": "cea30da40cf0c3c101b2e640a0ca411871e1cb47386adc22a1ac39e2ea974006",
+    "theme": {
+      "color": "original",
+      "background": "white"
+    },
+    "all_table_headers_and_cells_copied": true,
+    "interface_prompts_excluded": true
+  },
+  "browser_first_replay_discarded": "fixture used previous revision's history; corrected replay body SHA-256 matched this run"
+}

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="5" time="3.620" timestamp="2026-11-02T16:44:04.211166+08:00" hostname="Shuker"><testcase classname="app.tests.test_history_preflight_json_protocol" name="test_published_history_preflight_requests_supported_json_without_spending_budget_on_reasoning[\u5148\u4e0d\u8981\u8bfb\u53d6\u6587\u4ef6\uff0c\u4e0d\u751f\u6210\u6587\u4ef6\uff0c\u4e5f\u4e0d\u8981\u67e5\u8be2\u6570\u636e\uff1b\u53ea\u89e3\u91ca\u63a5\u4e0b\u6765\u600e\u6837\u6838\u5bf9\u8868\u683c\u5185\u5bb9\uff0c\u7b80\u77ed\u8bf4\u660e\u5373\u53ef\u3002]" time="2.103"><failure message="AssertionError: assert None is False&#10; +  where None = requires_history('先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。')&#10; +    where requires_history = &lt;app.domain.context.rewriter.LlmQueryRewriter object at 0x0000012EDEA66720&gt;.requires_history&#10; +      where &lt;app.domain.context.rewriter.LlmQueryRewriter object at 0x0000012EDEA66720&gt; = LlmQueryRewriter(&lt;app.infrastructure.llm.model_access_generator.PublishedModelGenerator object at 0x0000012EDE8BECC0&gt;)">query = '先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。'
+
+    @pytest.mark.parametrize("query", [
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "重新生成Excel，工作表名称改为任务清单新版；内容只有一行：乙组负责清点资料。以本条原文为准，不读取附件。",
+    ])
+    def test_published_history_preflight_requests_supported_json_without_spending_budget_on_reasoning(query):
+        client = BudgetSensitiveClient({})
+        authorized = []
+        model = adapter("openai_compatible", client=client, provider_key="deepseek",
+                        model_id="deepseek-flash", purpose="query_rewrite", authorize=authorized.append)
+&gt;       assert LlmQueryRewriter(model).requires_history(query) is False
+E       AssertionError: assert None is False
+E        +  where None = requires_history('先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。')
+E        +    where requires_history = &lt;app.domain.context.rewriter.LlmQueryRewriter object at 0x0000012EDEA66720&gt;.requires_history
+E        +      where &lt;app.domain.context.rewriter.LlmQueryRewriter object at 0x0000012EDEA66720&gt; = LlmQueryRewriter(&lt;app.infrastructure.llm.model_access_generator.PublishedModelGenerator object at 0x0000012EDE8BECC0&gt;)
+
+app\tests\test_history_preflight_json_protocol.py:31: AssertionError</failure></testcase><testcase classname="app.tests.test_history_preflight_json_protocol" name="test_published_history_preflight_requests_supported_json_without_spending_budget_on_reasoning[\u91cd\u65b0\u751f\u6210Excel\uff0c\u5de5\u4f5c\u8868\u540d\u79f0\u6539\u4e3a\u4efb\u52a1\u6e05\u5355\u65b0\u7248\uff1b\u5185\u5bb9\u53ea\u6709\u4e00\u884c\uff1a\u4e59\u7ec4\u8d1f\u8d23\u6e05\u70b9\u8d44\u6599\u3002\u4ee5\u672c\u6761\u539f\u6587\u4e3a\u51c6\uff0c\u4e0d\u8bfb\u53d6\u9644\u4ef6\u3002]" time="0.003"><failure message="AssertionError: assert None is False&#10; +  where None = requires_history('重新生成Excel，工作表名称改为任务清单新版；内容只有一行：乙组负责清点资料。以本条原文为准，不读取附件。')&#10; +    where requires_history = &lt;app.domain.context.rewriter.LlmQueryRewriter object at 0x0000012EDEC5E000&gt;.requires_history&#10; +      where &lt;app.domain.context.rewriter.LlmQueryRewriter object at 0x0000012EDEC5E000&gt; = LlmQueryRewriter(&lt;app.infrastructure.llm.model_access_generator.PublishedModelGenerator object at 0x0000012EDEC5E6F0&gt;)">query = '重新生成Excel，工作表名称改为任务清单新版；内容只有一行：乙组负责清点资料。以本条原文为准，不读取附件。'
+
+    @pytest.mark.parametrize("query", [
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "重新生成Excel，工作表名称改为任务清单新版；内容只有一行：乙组负责清点资料。以本条原文为准，不读取附件。",
+    ])
+    def test_published_history_preflight_requests_supported_json_without_spending_budget_on_reasoning(query):
+        client = BudgetSensitiveClient({})
+        authorized = []
+        model = adapter("openai_compatible", client=client, provider_key="deepseek",
+                        model_id="deepseek-flash", purpose="query_rewrite", authorize=authorized.append)
+&gt;       assert LlmQueryRewriter(model).requires_history(query) is False
+E       AssertionError: assert None is False
+E        +  where None = requires_history('重新生成Excel，工作表名称改为任务清单新版；内容只有一行：乙组负责清点资料。以本条原文为准，不读取附件。')
+E        +    where requires_history = &lt;app.domain.context.rewriter.LlmQueryRewriter object at 0x0000012EDEC5E000&gt;.requires_history
+E        +      where &lt;app.domain.context.rewriter.LlmQueryRewriter object at 0x0000012EDEC5E000&gt; = LlmQueryRewriter(&lt;app.infrastructure.llm.model_access_generator.PublishedModelGenerator object at 0x0000012EDEC5E6F0&gt;)
+
+app\tests\test_history_preflight_json_protocol.py:31: AssertionError</failure></testcase><testcase classname="app.tests.test_history_preflight_json_protocol" name="test_legacy_query_rewrite_does_not_acquire_a_new_capability_requirement[None]" time="0.003" /><testcase classname="app.tests.test_history_preflight_json_protocol" name="test_legacy_query_rewrite_does_not_acquire_a_new_capability_requirement[False]" time="0.003" /><testcase classname="app.tests.test_history_preflight_json_protocol" name="test_json_preflight_still_refuses_truncation_and_authorization_denial" time="0.003" /></testsuite></testsuites>

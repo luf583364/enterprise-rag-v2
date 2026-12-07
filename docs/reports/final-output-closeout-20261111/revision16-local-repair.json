@@ -1,0 +1,102 @@
+{
+  "attachment_output_policy_revision": 16,
+  "changed_runtime_hashes": {
+    "apps/api/app/application/analysis/attachment_verification_alignment.py": "0963aca4d5dee6e9fc022b4e0b451eaebe3eb7d8302952ad4ef47a0fc16206fd",
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "e141d99ed627b5ba5fe519d9dc1d9ab7b2681ce3e14e1584609986b62756e152",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "58f223696be91dd6025115bbdc1d7d486d715bcbc9373758bc2f0c9a87e8098a"
+  },
+  "test_hashes": {
+    "apps/api/app/tests/test_attachment_presentation_review.py": "56f3d0b8c831829510635e9c89b0d255a32ce5400e9e2a71f3bc1ffe247eaf41",
+    "apps/api/app/tests/test_attachment_revision_read_seam.py": "e9c6de5c428917eb45fa58b9fffae5f59ed35b2226195403ee87d71957597853"
+  },
+  "checks": {
+    "regression-final": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "1",
+      "skipped": "0",
+      "tests": "334",
+      "time": "96.204",
+      "timestamp": "2026-11-12T11:03:22.849526+08:00",
+      "hostname": "Shuker"
+    },
+    "frequency-final": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "0",
+      "tests": "1",
+      "time": "3.648",
+      "timestamp": "2026-11-12T11:05:16.923608+08:00",
+      "hostname": "Shuker"
+    }
+  },
+  "actual_replay": [
+    {
+      "run": "a",
+      "provider_call": 7,
+      "response_sha256": "41a6f1d0941e32ac15ee8304019182eaec54ed1c0c45fe05127b3cbbd352bf8c",
+      "status": "rejected",
+      "feedback": "claim.content.rows[0][5] (U14): 拒绝片段 \"快照中无待处理事项登记\"；所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。"
+    },
+    {
+      "run": "a",
+      "provider_call": 22,
+      "response_sha256": "2760fdf60e9723f66efea57fcf8b3fda2c71af0f8a758f4eb2f131bf028ff462",
+      "status": "rejected",
+      "feedback": "claim.content.rows[0][5] (U16): 拒绝片段 \"该行未登记待处理事项，\"；所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。\n同一字段已通过本次核验的片段，修订时保留其含义和限定，修订后仍须核验：[{\"path\": \"claim.content.rows[0][5]\", \"start\": 0, \"end\": 16, \"text\": \"按2026-10-20登记快照，\"}, {\"path\": \"claim.content.rows[0][5]\", \"start\": 16, \"end\": 25, \"text\": \"本批状态为已验收；\"}, {\"path\": \"claim.content.rows[0][5]\", \"start\": 36, \"end\": 50, \"text\": \"原文亦未说明验收后的后续安排\"}]"
+    },
+    {
+      "run": "a",
+      "provider_call": 30,
+      "response_sha256": "6551f797e973f29b31d78e05004fb036395d95861334c9172bfaa696264a8300",
+      "status": "rejected",
+      "feedback": "claim.content.rows[0][5] (U14): 拒绝片段 \"（原文未登记待处理事项）\"；所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。"
+    },
+    {
+      "run": "a",
+      "provider_call": 37,
+      "response_sha256": "8c3b698797f32c80efa8f19bfb4ec76be8c5bd7777d83f5158f2b730f349b32b",
+      "status": "rejected",
+      "feedback": "U1.parts[1]: 所选证据未标明任何快照日期或2026-10-20这一时点，无法支持该时间限定。\nU1.relations[time_scope]: 证据未提供2026-10-20快照日期，时间范围无依据。\nclaim.content.columns[5] (U7): 源表仅有批次、样品、箱数、实收件数、当前状态五列，未提供“待处理事项”列或对应内容，无法支持该列标签及其单元格关联。\nclaim.content.columns[5] (U7.parts[0]): 源表无“待处理事项”列，无法支持该列标签。\nclaim.content.columns[5] (U7.relations[action_object]): 源表无待处理事项列，无法支持该列的对象关联。\nclaim.content.columns[5] (U7.relations[polarity_condition]): 源表无待处理事项列，无法支持该列的存在。\nclaim.content.rows[0][5] (U14): 拒绝片段 \"（无）\"；源表DEMO-A01行没有“待处理事项”字段，也无“（无）”或任何待处理事项的明确否定记录，无法支持该单元格的“（无）”断言。\nclaim.content.rows[0][5] (U14.parts[0]): 拒绝片段 \"（无）\"；源表无待处理事项列，也无该字段的明确空值/否定记录，无法支持“（无）”。\nclaim.content.rows[0][5] (U14.relations[action_object]): 拒绝片段 \"（无）\"；源表无待处理事项字段，无法支持该单元格所指对象。\nclaim.content.rows[0][5] (U14.relations[polarity_condition]): 拒绝片段 \"（无）\"；源表无待处理事项字段的明确否定记录，无法支持“无”这一否定断言。"
+    },
+    {
+      "run": "a",
+      "provider_call": 43,
+      "response_sha256": "0b658b05ce1e7ac2d74b161df083a65dc7f0b3a35d753d9255fbef293f3861af",
+      "status": "rejected",
+      "feedback": "claim.content.rows[0][5] (U14): 拒绝片段 \"原文登记表未列待处理事项\"；所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。"
+    },
+    {
+      "run": "b",
+      "provider_call": 15,
+      "response_sha256": "edb0e1ee37d9feaae4f4c0f871bb9469ef6330ac08bf303252b371018795822a",
+      "status": "rejected",
+      "feedback": "claim.content.rows[0][5] (C1.U14): 拒绝片段 \"登记表中无待处理事项\"；源表仅有“当前状态”列，DEMO-A01行只显示“已验收”，没有关于待处理事项的字段或明确否定条目，无法支持“登记表中无待处理事项”。"
+    },
+    {
+      "run": "b",
+      "provider_call": 27,
+      "response_sha256": "90ef0c680317b2722b310ede777e90e8368242775e06a8bc8914eb5b87ec606f",
+      "status": "rejected",
+      "feedback": "claim.content.rows[0][5] (U15): 拒绝片段 \"未列后续待处理事项；\"；所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。\n同一字段已通过本次核验的片段，修订时保留其含义和限定，修订后仍须核验：[{\"path\": \"claim.content.rows[0][5]\", \"start\": 0, \"end\": 11, \"text\": \"快照仅登记“已验收”，\"}, {\"path\": \"claim.content.rows[0][5]\", \"start\": 21, \"end\": 36, \"text\": \"当前实际状态按已读资料无法确认\"}]"
+    },
+    {
+      "run": "b",
+      "provider_call": 35,
+      "response_sha256": "03f345ce23070139e98d31611b74af9a5a26e4f48258d138639b76e6c25d8344",
+      "status": "rejected",
+      "feedback": "claim.content.rows[0][5] (U15): 拒绝片段 \"未列具体待处理事项；\"；所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。\n同一字段已通过本次核验的片段，修订时保留其含义和限定，修订后仍须核验：[{\"path\": \"claim.content.rows[0][5]\", \"start\": 0, \"end\": 15, \"text\": \"登记表当前状态仅为“已验收”，\"}, {\"path\": \"claim.content.rows[0][5]\", \"start\": 25, \"end\": 37, \"text\": \"快照不代表当前实时状态，\"}, {\"path\": \"claim.content.rows[0][5]\", \"start\": 37, \"end\": 52, \"text\": \"当前实际状态按已读资料无法确认\"}]"
+    },
+    {
+      "run": "b",
+      "provider_call": 44,
+      "response_sha256": "2383e0295bb631b3bb531b6ff3d5ab04a144fe639b214e2bd5b011ad5bb39567",
+      "status": "rejected",
+      "feedback": "claim.content.rows[0][0] (U9): 拒绝片段 \"DEMO-A01\"；所选证据仅涉及DEMO-B02和DEMO-C03，未出现DEMO-A01这一批次编号，无法支持该单元格。\nclaim.content.rows[0][0] (U9.parts[0]): 拒绝片段 \"DEMO-A01\"；所选证据未出现DEMO-A01。\nclaim.content.rows[0][0] (U9.relations[action_object]): 拒绝片段 \"DEMO-A01\"；无证据将DEMO-A01与任何登记事项关联。\nclaim.content.rows[0][1] (U10): 拒绝片段 \"甲型\"；所选证据未出现“甲型”这一样品名称，也未将任何样品与DEMO-A01关联。\nclaim.content.rows[0][1] (U10.parts[0]): 拒绝片段 \"甲型\"；所选证据未出现“甲型”。\nclaim.content.rows[0][1] (U10.relations[action_object]): 拒绝片段 \"甲型\"；无证据将“甲型”与DEMO-A01关联。\nclaim.content.rows[0][2] (U11): 拒绝片段 \"2\"；所选证据未出现箱数“2”，也未将任何箱数与DEMO-A01关联。\nclaim.content.rows[0][2] (U11.parts[0]): 拒绝片段 \"2\"；所选证据未出现箱数2。\nclaim.content.rows[0][2] (U11.relations[action_object]): 拒绝片段 \"2\"；无证据将箱数2与DEMO-A01关联。\nclaim.content.rows[0][3] (U12): 拒绝片段 \"24\"；所选证据未出现实收件数“24”，也未将任何实收数与DEMO-A01关联。\nclaim.content.rows[0][3] (U12.parts[0]): 拒绝片段 \"24\"；所选证据未出现实收件数24。\nclaim.content.rows[0][3] (U12.relations[action_object]): 拒绝片段 \"24\"；无证据将实收件数24与DEMO-A01关联。\nclaim.content.rows[0][4] (U13): 拒绝片段 \"已验收\"；所选证据未出现“已验收”状态，也未将任何验收状态与DEMO-A01关联。\nclaim.content.rows[0][4] (U13.parts[0]): 拒绝片段 \"已验收\"；所选证据未出现“已验收”。\nclaim.content.rows[0][4] (U13.relations[action_object]): 拒绝片段 \"已验收\"；无证据将“已验收”与DEMO-A01关联。\nclaim.content.rows[0][5] (U14): 拒绝片段 \"需复核并补齐批次单才可继续交接，\"；Q6的复核并补齐批次单要求明确对应DEMO-B02，而非DEMO-A01；所选证据未将该项待办对应到本批。\nclaim.content.rows[0][5] (U14.parts[0]): 拒绝片段 \"需复核并补齐批次单才可继续交接，\"；该待办在证据中对应DEMO-B02，未对应DEMO-A01。\nclaim.content.rows[0][5] (U14.relations[action_object]): 拒绝片段 \"需复核并补齐批次单才可继续交接，\"；复核并补齐批次单的对象是DEMO-B02，不是本行DEMO-A01。\nclaim.content.rows[0][5] (U14.relations[polarity_condition]): 拒绝片段 \"需复核并补齐批次单才可继续交接，\"；“才可继续交接”的条件在证据中绑定DEMO-B02，未绑定本批。\nclaim.content.rows[0][5] (U15): 拒绝片段 \"以及差异部分待隔离核对，\"；Q3规定数量不符时隔离差异部分，但未说明DEMO-A01存在差异或该待办对应本批。\nclaim.content.rows[0][5] (U15.parts[0]): 拒绝片段 \"以及差异部分待隔离核对，\"；证据仅规定一般处理方式，未确认本批存在差异部分待隔离。\nclaim.content.rows[0][5] (U15.relations[action_object]): 拒绝片段 \"以及差异部分待隔离核对，\"；隔离差异部分的对象未对应到DEMO-A01。\nclaim.content.rows[0][5] (U15.relations[polarity_condition]): 拒绝片段 \"以及差异部分待隔离核对，\"；隔离以“数量不符”为条件，证据未确认本批满足该条件。\nclaim.content.rows[0][6] (U18): 拒绝片段 \"原文明确\"；“原文明确”作为来源性质标注，其对应的行内事实（DEMO-A01、甲型、2箱、24件、已验收及待办归属）均未获所选证据支持，故该分类不能成立。\nclaim.content.rows[0][6] (U18.parts[0]): 拒绝片段 \"原文明确\"；该行事实与关联缺乏证据支持，来源性质标注无法成立。\nclaim.content.rows[0][6] (U18.relations[action_object]): 拒绝片段 \"原文明确\"；无证据支持该标注所指向的行内事实。\n同一字段已通过本次核验的片段，修订时保留其含义和限定，修订后仍须核验：[{\"path\": \"claim.content.rows[0][5]\", \"start\": 28, \"end\": 40, \"text\": \"均未在本文中对应到本批；\"}, {\"path\": \"claim.content.rows[0][5]\", \"start\": 40, \"end\": 57, \"text\": \"本批是否仍有待办按已读资料无法确认\"}]"
+    }
+  ],
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6"
+}

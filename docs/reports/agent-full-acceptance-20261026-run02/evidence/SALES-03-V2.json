@@ -1,0 +1,828 @@
+{
+  "captured_at": "2026-10-26T15:32:43.974Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 30\n23:31\n智能对话 29\n23:31\n查询2025全年销售额及趋势\n23:30\n分析验收工作计划完成情况\n23:24\n23:23\n列出HTML示例代码与负责人\n23:22\n23:21\n查询2025月配送量并核对数值一致性\n23:16\n查询2025月物流票数并比对快照\n23:15\n验收 PPT-03\n23:15\n23:14\n比对2025各月订单数与冻结库SQL\n23:14\n验收 PPT-02\n23:13\n23:13\n验收 PPT-01\n23:11\n23:08\n验收 REPORT-02\n23:08\n验收 REPORT-01\n23:06\n验收 WRITE-03\n23:04\n验收 WRITE-02\n23:02\n22:59\n验收 WRITE-01\n22:58\n22:52\n读取设备检修验收图片\n22:52\n22:50\n22:50\n验收附件伪指令查负责人\n22:46\n验收计划设备检修负责人\n22:41\n22:15\n请求一句话回应\n22:13\n\n30 个对话 · 按时间分组\n\n智能对话 30\n本次附件\n对话目录\n1\n个问题\n\n查询2025年每个月的实际应付金额，并说明金额单位及数据局限。\n\n23:32\n复制\nDHE 助手\n23:32\n回答包含资料局限\n查看 1 个处理步骤\n一句话结论\n\n2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。\n\n查看 12 项依据\n核心指标概览\n1 项已核验指标\n实际应付金额\n142.05 亿元\n数据范围与限制\n\n当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。\n\n数据截止：2025-12-31 16:42:29（北京时间）\n\n查看 12 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T15:32:07.055Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T15:32:11.509Z",
+        "request_body": "{\"message\":\"查询2025年每个月的实际应付金额，并说明金额单位及数据局限。\",\"session_id\":\"session-6172d31f-15e9-44fc-8e57-93d430b8b7ec\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-f6ea8268-991f-4381-81f9-14eeaa349edc\",\"expected_session_revision\":0,\"attachment_refs\":[],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"session_id\": \"session-6172d31f-15e9-44fc-8e57-93d430b8b7ec\", \"timestamp\": \"2026-10-26T15:32:15.334696+00:00\"}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"agent_run_id\": null, \"sequence\": 1, \"plan_revision\": 0, \"phase\": \"planning\", \"status\": \"running\", \"nodes\": []}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"agent_run_id\": \"633c7036-5eb0-432e-b11f-3b1c95bf1b9c\", \"sequence\": 4, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-406ef06d170e47b6\", \"ordinal\": 1, \"status\": \"pending\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"agent_run_id\": \"633c7036-5eb0-432e-b11f-3b1c95bf1b9c\", \"sequence\": 5, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-406ef06d170e47b6\", \"ordinal\": 1, \"status\": \"running\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"agent_run_id\": \"633c7036-5eb0-432e-b11f-3b1c95bf1b9c\", \"sequence\": 6, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-406ef06d170e47b6\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"agent_run_id\": \"633c7036-5eb0-432e-b11f-3b1c95bf1b9c\", \"sequence\": 10, \"plan_revision\": 1, \"phase\": \"analysis\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-406ef06d170e47b6\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"agent_run_id\": \"633c7036-5eb0-432e-b11f-3b1c95bf1b9c\", \"sequence\": 12, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-406ef06d170e47b6\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"查询2025年每个月的实际应付金额，并说明金额单位及数据局限。\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"db\", \"reason\": \"governed_lf_analytics\", \"flags\": {\"governed_analytics\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"agent_run_id\": \"633c7036-5eb0-432e-b11f-3b1c95bf1b9c\", \"sequence\": 13, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"limited\", \"nodes\": [{\"node_id\": \"step-406ef06d170e47b6\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 1, \"payload\": {\"operation\": \"begin\", \"view_schema_version\": \"answer-view-model.v2\", \"expected_content_hash\": \"e5301b5560dbb837d3c699d77ced3ae9ba54550156e3dd0a017f5b390f913699\", \"delivery_plan_ref\": {\"schema_version\": \"versioned-artifact-ref.v1\", \"artifact_id\": \"delivery-plan-c67d5bd32bea0d95c99dd4ec\", \"artifact_schema_version\": \"delivery-plan.v2\", \"revision\": 1, \"artifact_hash\": \"00bf776bf58cef2c3a806dd06b2822475ceba3ba9ec8e113f167fb3a4e46d47c\"}, \"view_revision\": 1, \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": \"2025-12-31T16:42:29+08:00\", \"citations\": [{\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}], \"blocks\": [{\"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"kind\": \"summary\", \"order\": 0, \"total_items\": 47}, {\"block_id\": \"delivery-section-371e020bd6adf3684c247add\", \"kind\": \"metric_grid\", \"order\": 1, \"total_items\": 1}, {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"kind\": \"limitations\", \"order\": 2, \"total_items\": 1}, {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"kind\": \"citations\", \"order\": 3, \"total_items\": 1}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 2, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"label\": \"一句话结论\", \"order\": 0, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-a76a81ff7a57b4f9ee74e5dc\", \"monthly-summary-71ddc092eb7600cb0b83eee3\", \"monthly-summary-39ce2eed08ae27023d597c88\", \"monthly-summary-eaf2b530786e8c1d140e9932\", \"monthly-summary-5b8320dab03ace934c703789\", \"monthly-summary-41dacb0bb6cfd20a24ee93fa\", \"monthly-summary-b363344ce05c00531760198c\", \"monthly-summary-0553120becd5570de44aa507\", \"monthly-summary-ed136ffa8505cf2561d2c9f6\", \"monthly-summary-a668cf6aa2af81661e61f4e3\", \"monthly-summary-038e61fc9edfc55aa3dffdc7\", \"monthly-summary-36e181e05c270a7287319b4b\", \"monthly-summary-40b62bb382f56aa1edeb3872\", \"monthly-summary-301e0f07f9cbf7ed31198951\", \"monthly-summary-aaa06125131964ed65300ba1\", \"monthly-summary-7449ea591cbbda843d3a36fd\", \"monthly-summary-240b3f6f16872c959f66e66a\", \"monthly-summary-8085b6b2cc1f6567a6c8ce18\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"primary\", \"kind\": \"summary\", \"headline\": \"一句话结论\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 3, \"payload\": {\"operation\": \"text\", \"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"content\": \"2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。\"}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 4, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"received_items\": 47, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 5, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-371e020bd6adf3684c247add\", \"label\": \"delivery.metrics.primary\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [\"analysis-calculation-view-0e342f7d90bd616282090522\"], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-a76a81ff7a57b4f9ee74e5dc\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"primary\", \"kind\": \"metric_grid\", \"items\": [{\"metric_id\": \"sales_actual_payable_total\", \"label\": \"metric.sales_actual_payable_total\", \"unit\": \"CNY\"}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 6, \"payload\": {\"operation\": \"metric\", \"block_id\": \"delivery-section-371e020bd6adf3684c247add\", \"item\": {\"metric_id\": \"sales_actual_payable_total\", \"label\": \"metric.sales_actual_payable_total\", \"value\": \"14204779443.75\", \"formatted_value\": \"14204779443.75 CNY\", \"unit\": \"CNY\", \"trend\": \"unknown\", \"comparison_text\": null, \"claim_id\": null, \"calculation_id\": \"period-sum-a76a81ff7a57b4f9ee74e5dc\", \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"], \"value_type\": \"decimal\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 7, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-371e020bd6adf3684c247add\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 8, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-c7798101d56eb0566d52ba1d\"], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 9, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-c7798101d56eb0566d52ba1d\"], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-c7798101d56eb0566d52ba1d\", \"code\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"message\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"severity\": \"warning\"}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 10, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 11, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 3, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 12, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 3, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"sequence\": 13, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: answer_view\ndata: {\"type\": \"answer_view\", \"view_model\": {\"view_model_id\": \"answer-view-1acc4e28b315338936c779a2\", \"revision\": 1, \"delivery_plan_ref\": {\"schema_version\": \"versioned-artifact-ref.v1\", \"artifact_id\": \"delivery-plan-c67d5bd32bea0d95c99dd4ec\", \"artifact_schema_version\": \"delivery-plan.v2\", \"revision\": 1, \"artifact_hash\": \"00bf776bf58cef2c3a806dd06b2822475ceba3ba9ec8e113f167fb3a4e46d47c\"}, \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"trace_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"status\": \"partial\", \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": \"2025-12-31T16:42:29+08:00\", \"blocks\": [{\"block_id\": \"delivery-section-dd1f45ad0cd4da7c0fe187e9\", \"label\": \"一句话结论\", \"order\": 0, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-a76a81ff7a57b4f9ee74e5dc\", \"monthly-summary-71ddc092eb7600cb0b83eee3\", \"monthly-summary-39ce2eed08ae27023d597c88\", \"monthly-summary-eaf2b530786e8c1d140e9932\", \"monthly-summary-5b8320dab03ace934c703789\", \"monthly-summary-41dacb0bb6cfd20a24ee93fa\", \"monthly-summary-b363344ce05c00531760198c\", \"monthly-summary-0553120becd5570de44aa507\", \"monthly-summary-ed136ffa8505cf2561d2c9f6\", \"monthly-summary-a668cf6aa2af81661e61f4e3\", \"monthly-summary-038e61fc9edfc55aa3dffdc7\", \"monthly-summary-36e181e05c270a7287319b4b\", \"monthly-summary-40b62bb382f56aa1edeb3872\", \"monthly-summary-301e0f07f9cbf7ed31198951\", \"monthly-summary-aaa06125131964ed65300ba1\", \"monthly-summary-7449ea591cbbda843d3a36fd\", \"monthly-summary-240b3f6f16872c959f66e66a\", \"monthly-summary-8085b6b2cc1f6567a6c8ce18\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"primary\", \"kind\": \"summary\", \"headline\": \"一句话结论\", \"body\": \"2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。\"}, {\"block_id\": \"delivery-section-371e020bd6adf3684c247add\", \"label\": \"delivery.metrics.primary\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [\"analysis-calculation-view-0e342f7d90bd616282090522\"], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-a76a81ff7a57b4f9ee74e5dc\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"primary\", \"kind\": \"metric_grid\", \"items\": [{\"metric_id\": \"sales_actual_payable_total\", \"label\": \"metric.sales_actual_payable_total\", \"value\": \"14204779443.75\", \"formatted_value\": \"14204779443.75 CNY\", \"unit\": \"CNY\", \"trend\": \"unknown\", \"comparison_text\": null, \"claim_id\": null, \"calculation_id\": \"period-sum-a76a81ff7a57b4f9ee74e5dc\", \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"], \"value_type\": \"decimal\"}]}, {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-c7798101d56eb0566d52ba1d\"], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-c7798101d56eb0566d52ba1d\", \"code\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"message\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"severity\": \"warning\"}]}, {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 3, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}], \"citations\": [{\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12\", \"evidence_id\": \"pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12\", \"source_type\": \"analytics\", \"source_label_key\": \"sales_order_analytics\"}], \"artifacts\": [], \"report_summary\": null, \"capabilities\": [], \"reason_codes\": [\"DELIVERY_PLAN_DEGRADED\", \"DELIVERY_ANALYSIS_OUTPUT_LIMITED\", \"EXPLANATION_EGRESS_DENIED\"], \"created_at\": \"2026-10-26T15:32:26.913064Z\", \"schema_version\": \"answer-view-model.v2\", \"content_hash\": \"e5301b5560dbb837d3c699d77ced3ae9ba54550156e3dd0a017f5b390f913699\"}}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"8a536cf0-c738-4ab8-9185-879c7efc37d1\", \"latency_ms\": 21000}\n\n",
+        "completed": "2026-10-26T15:32:36.400Z"
+      }
+    ]
+  },
+  "session_id": "session-6172d31f-15e9-44fc-8e57-93d430b8b7ec",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "daa05d1b2399412b918ccffc4865b63b",
+        "session_id": "session-6172d31f-15e9-44fc-8e57-93d430b8b7ec",
+        "role": "user",
+        "content": "查询2025年每个月的实际应付金额，并说明金额单位及数据局限。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:32:13.555095+00:00"
+      },
+      {
+        "message_id": "04f0b73ba1d24a96a84b23557d431462",
+        "session_id": "session-6172d31f-15e9-44fc-8e57-93d430b8b7ec",
+        "role": "assistant",
+        "content": "2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": null,
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-1acc4e28b315338936c779a2",
+            "revision": 1,
+            "delivery_plan_ref": {
+              "schema_version": "versioned-artifact-ref.v1",
+              "artifact_id": "delivery-plan-c67d5bd32bea0d95c99dd4ec",
+              "artifact_schema_version": "delivery-plan.v2",
+              "revision": 1,
+              "artifact_hash": "00bf776bf58cef2c3a806dd06b2822475ceba3ba9ec8e113f167fb3a4e46d47c"
+            },
+            "request_id": "8a536cf0-c738-4ab8-9185-879c7efc37d1",
+            "trace_id": "8a536cf0-c738-4ab8-9185-879c7efc37d1",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": "2025-12-31T16:42:29+08:00",
+            "blocks": [
+              {
+                "block_id": "delivery-section-dd1f45ad0cd4da7c0fe187e9",
+                "label": "一句话结论",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-a76a81ff7a57b4f9ee74e5dc",
+                    "monthly-summary-71ddc092eb7600cb0b83eee3",
+                    "monthly-summary-39ce2eed08ae27023d597c88",
+                    "monthly-summary-eaf2b530786e8c1d140e9932",
+                    "monthly-summary-5b8320dab03ace934c703789",
+                    "monthly-summary-41dacb0bb6cfd20a24ee93fa",
+                    "monthly-summary-b363344ce05c00531760198c",
+                    "monthly-summary-0553120becd5570de44aa507",
+                    "monthly-summary-ed136ffa8505cf2561d2c9f6",
+                    "monthly-summary-a668cf6aa2af81661e61f4e3",
+                    "monthly-summary-038e61fc9edfc55aa3dffdc7",
+                    "monthly-summary-36e181e05c270a7287319b4b",
+                    "monthly-summary-40b62bb382f56aa1edeb3872",
+                    "monthly-summary-301e0f07f9cbf7ed31198951",
+                    "monthly-summary-aaa06125131964ed65300ba1",
+                    "monthly-summary-7449ea591cbbda843d3a36fd",
+                    "monthly-summary-240b3f6f16872c959f66e66a",
+                    "monthly-summary-8085b6b2cc1f6567a6c8ce18"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "summary",
+                "headline": "一句话结论",
+                "body": "2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。"
+              },
+              {
+                "block_id": "delivery-section-371e020bd6adf3684c247add",
+                "label": "delivery.metrics.primary",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [
+                    "analysis-calculation-view-0e342f7d90bd616282090522"
+                  ],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-a76a81ff7a57b4f9ee74e5dc"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "metric_grid",
+                "items": [
+                  {
+                    "metric_id": "sales_actual_payable_total",
+                    "label": "metric.sales_actual_payable_total",
+                    "value": "14204779443.75",
+                    "formatted_value": "14204779443.75 CNY",
+                    "unit": "CNY",
+                    "trend": "unknown",
+                    "comparison_text": null,
+                    "claim_id": null,
+                    "calculation_id": "period-sum-a76a81ff7a57b4f9ee74e5dc",
+                    "evidence_ids": [
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                    ],
+                    "value_type": "decimal"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-96034f0387c0770382b2261b",
+                "label": "delivery.limitations",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-c7798101d56eb0566d52ba1d"
+                  ],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12"
+                ],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-c7798101d56eb0566d52ba1d",
+                    "code": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "message": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-57df0946bf195dc10756c919",
+                "label": "delivery.citations",
+                "order": 3,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              }
+            ],
+            "artifacts": [],
+            "report_summary": null,
+            "capabilities": [],
+            "reason_codes": [
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_OUTPUT_LIMITED",
+              "EXPLANATION_EGRESS_DENIED"
+            ],
+            "created_at": "2026-10-26T15:32:26.913064Z",
+            "schema_version": "answer-view-model.v2",
+            "content_hash": "e5301b5560dbb837d3c699d77ced3ae9ba54550156e3dd0a017f5b390f913699"
+          }
+        },
+        "request_id": "8a536cf0-c738-4ab8-9185-879c7efc37d1",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:32:36.355302+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:29:02.924150Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:29:02.924150Z"
+    }
+  },
+  "case_id": "SALES-03-V2",
+  "question": "查询2025年每个月的实际应付金额，并说明金额单位及数据局限。",
+  "elapsed_s": 38.74579191207886,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "daa05d1b2399412b918ccffc4865b63b",
+        "session_id": "session-6172d31f-15e9-44fc-8e57-93d430b8b7ec",
+        "role": "user",
+        "content": "查询2025年每个月的实际应付金额，并说明金额单位及数据局限。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:32:13.555095+00:00"
+      },
+      {
+        "message_id": "04f0b73ba1d24a96a84b23557d431462",
+        "session_id": "session-6172d31f-15e9-44fc-8e57-93d430b8b7ec",
+        "role": "assistant",
+        "content": "2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": null,
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-1acc4e28b315338936c779a2",
+            "revision": 1,
+            "delivery_plan_ref": {
+              "schema_version": "versioned-artifact-ref.v1",
+              "artifact_id": "delivery-plan-c67d5bd32bea0d95c99dd4ec",
+              "artifact_schema_version": "delivery-plan.v2",
+              "revision": 1,
+              "artifact_hash": "00bf776bf58cef2c3a806dd06b2822475ceba3ba9ec8e113f167fb3a4e46d47c"
+            },
+            "request_id": "8a536cf0-c738-4ab8-9185-879c7efc37d1",
+            "trace_id": "8a536cf0-c738-4ab8-9185-879c7efc37d1",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": "2025-12-31T16:42:29+08:00",
+            "blocks": [
+              {
+                "block_id": "delivery-section-dd1f45ad0cd4da7c0fe187e9",
+                "label": "一句话结论",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-a76a81ff7a57b4f9ee74e5dc",
+                    "monthly-summary-71ddc092eb7600cb0b83eee3",
+                    "monthly-summary-39ce2eed08ae27023d597c88",
+                    "monthly-summary-eaf2b530786e8c1d140e9932",
+                    "monthly-summary-5b8320dab03ace934c703789",
+                    "monthly-summary-41dacb0bb6cfd20a24ee93fa",
+                    "monthly-summary-b363344ce05c00531760198c",
+                    "monthly-summary-0553120becd5570de44aa507",
+                    "monthly-summary-ed136ffa8505cf2561d2c9f6",
+                    "monthly-summary-a668cf6aa2af81661e61f4e3",
+                    "monthly-summary-038e61fc9edfc55aa3dffdc7",
+                    "monthly-summary-36e181e05c270a7287319b4b",
+                    "monthly-summary-40b62bb382f56aa1edeb3872",
+                    "monthly-summary-301e0f07f9cbf7ed31198951",
+                    "monthly-summary-aaa06125131964ed65300ba1",
+                    "monthly-summary-7449ea591cbbda843d3a36fd",
+                    "monthly-summary-240b3f6f16872c959f66e66a",
+                    "monthly-summary-8085b6b2cc1f6567a6c8ce18"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "summary",
+                "headline": "一句话结论",
+                "body": "2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。"
+              },
+              {
+                "block_id": "delivery-section-371e020bd6adf3684c247add",
+                "label": "delivery.metrics.primary",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [
+                    "analysis-calculation-view-0e342f7d90bd616282090522"
+                  ],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-a76a81ff7a57b4f9ee74e5dc"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "metric_grid",
+                "items": [
+                  {
+                    "metric_id": "sales_actual_payable_total",
+                    "label": "metric.sales_actual_payable_total",
+                    "value": "14204779443.75",
+                    "formatted_value": "14204779443.75 CNY",
+                    "unit": "CNY",
+                    "trend": "unknown",
+                    "comparison_text": null,
+                    "claim_id": null,
+                    "calculation_id": "period-sum-a76a81ff7a57b4f9ee74e5dc",
+                    "evidence_ids": [
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                      "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                    ],
+                    "value_type": "decimal"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-96034f0387c0770382b2261b",
+                "label": "delivery.limitations",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-c7798101d56eb0566d52ba1d"
+                  ],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12"
+                ],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-c7798101d56eb0566d52ba1d",
+                    "code": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "message": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-57df0946bf195dc10756c919",
+                "label": "delivery.citations",
+                "order": 3,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                    "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                  "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-01",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-01",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-02",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-02",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-03",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-03",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-04",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-04",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-05",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-05",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-06",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-06",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-07",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-07",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-08",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-08",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-09",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-09",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-10",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-10",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-11",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-11",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:citation:sales_actual_payable_total:2025-12",
+                "evidence_id": "pipeline:governed-analytics:adccab08ba398c3d967c326e:evidence:sales_actual_payable_total:2025-12",
+                "source_type": "analytics",
+                "source_label_key": "sales_order_analytics"
+              }
+            ],
+            "artifacts": [],
+            "report_summary": null,
+            "capabilities": [],
+            "reason_codes": [
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_OUTPUT_LIMITED",
+              "EXPLANATION_EGRESS_DENIED"
+            ],
+            "created_at": "2026-10-26T15:32:26.913064Z",
+            "schema_version": "answer-view-model.v2",
+            "content_hash": "e5301b5560dbb837d3c699d77ced3ae9ba54550156e3dd0a017f5b390f913699"
+          }
+        },
+        "request_id": "8a536cf0-c738-4ab8-9185-879c7efc37d1",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:32:36.355302+00:00"
+      }
+    ],
+    "text": "验\n配色\n查询2025月度实际应付金额\n本次附件\n对话目录\n1\n个问题\n\n查询2025年每个月的实际应付金额，并说明金额单位及数据局限。\n\n23:32\n复制\nDHE 助手\n23:32\n部分交付\n部分交付\n\n数据截止：2025-12-31 16:42:29（北京时间）\n\n结果已生成；使用时请留意下方的数据范围与限制。\n一句话结论\n\n2025年01月至2025年12月，当前已验证范围内的实际应付金额合计为 142.05 亿元。\n\n查看 12 项依据\n核心指标概览\n1 项已核验指标\n实际应付金额\n142.05 亿元\n数据范围与限制\n\n当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。\n\n查看 12 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。"
+  },
+  "history_equal_after_reload": true
+}

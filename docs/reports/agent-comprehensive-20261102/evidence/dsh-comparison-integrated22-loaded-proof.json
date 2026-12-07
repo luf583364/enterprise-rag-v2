@@ -1,0 +1,23 @@
+{
+  "pid": 23356,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "checks": [
+    {
+      "module": "app.application.bounded_chat_agent",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "f3425f9d4afcfaf19d73a1dd36e9e8d95e568dec4a86af84fd8d8787d96a4493"
+    },
+    {
+      "module": "app.application.attachment_semantic_entailment_verifier",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "bf76847aa7c2d30520de66f161b823ac9b58f0f0c61612e1a824eac5f473fa0a"
+    }
+  ]
+}

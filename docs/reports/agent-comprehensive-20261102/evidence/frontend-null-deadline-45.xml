@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="64" failures="0" errors="0" time="2.334">
+    <testsuite name="src/stores/dialogue.business.test.ts" timestamp="2026-11-04T03:14:22.808Z" hostname="Shuker" tests="64" failures="0" errors="0" skipped="0" time="1.523">
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; forwards an instruction pin only on the selected turn" time="0.007">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes the original task and only observes its existing stream: &apos;interrupted&apos; / 1 calls / unlimited=false" time="0.064">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes the original task and only observes its existing stream: &apos;interrupted&apos; / 18 calls / unlimited=false" time="0.063">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes the original task and only observes its existing stream: &apos;failed&apos; / 18 calls / unlimited=false" time="0.062">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes the original task and only observes its existing stream: &apos;interrupted&apos; / 18 calls / unlimited=true" time="0.063">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes the original task and only observes its existing stream: &apos;failed&apos; / 18 calls / unlimited=true" time="0.062">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not resume an expired agent task even with recorded model calls" time="0.055">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not resume an cancelled agent task even with recorded model calls" time="0.064">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not resume an cancelled-unlimited agent task even with recorded model calls" time="0.064">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; sends cancellation to the server task instead of only aborting observation" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; binds skill events to the submitting session and does not carry the selection to the next turn" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores only session-bound persisted skill runs (mismatch=false)" time="0.052">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores only session-bound persisted skill runs (mismatch=true)" time="0.059">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; passes explicit attachment refresh and retains all original references" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps request-bound task progress on the active assistant" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; seals a published error failure before transport cleanup finishes" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; seals a published answer_view failure before transport cleanup finishes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes only an unexpired clarification (expired=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; resumes only an unexpired clarification (expired=true)" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; retains the pending goal after a pre-routing failure, then clears it on a route event" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; retries a semantic reply failure with the same pending credential" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; binds subject buttons to their message/session and consumes the choice once" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps structured results isolated when sessions switch" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; lets B submit while A runs and A completion cannot unlock B" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; cancel and late A completion cannot affect B or a replacement A request" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; isolates failures and cancels all owned runs on identity change" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps drafts per session and removes only the deleted session draft" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; queues editable text per session and sends it only after its own response completes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; automatically drains waiting text in order, while a failed response preserves later text" time="0.184">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; cancel pauses the original session buffer without dispatching it" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; pauses queued questions for clarification and lets a direct supplement use the pending credential" time="0.015">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; cancels a pending task through its server credential without deleting the draft or queued text" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps received text on stop and ignores subsequent callbacks" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; keeps a background response on its source session and marks it unread" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; always releases the input lock after a failed result" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not feed a failed round back into the next routing history" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; renders immediate pending feedback and applies streamed knowledge deltas" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; projects only actual routing and SSE events into the assistant trace" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not create a workspace preflight trace before the chat SSE timeline" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; turns a completed zero-hit response into a readable refusal" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; leaves routing preference to the backend orchestrator" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; uses the server-owned memory turn contract for an authenticated dialogue" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; bounds persisted session history to the workspace routing contract" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; never carries knowledge scope state into an ordinary dialogue turn" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; renders and persists an evidence-driven answer view without table wording" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores pending metadata after refresh and sends the next reply with the recovered credential" time="0.056">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; recovers an accepted report after refresh without resubmitting the business query" time="0.063">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not expose restored report data after revoked" time="0.058">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not expose restored report data after identity" time="0.051">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; sends explicit Stop to the original report task" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; discards recovery credentials after a identity change" time="0.061">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; discards recovery credentials after a session change" time="0.054">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; discards recovery credentials after a deletion change" time="0.058">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a persisted ready answer view after session hydration" time="0.059">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a persisted partial answer view after session hydration" time="0.052">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a persisted refused answer view after session hydration" time="0.055">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a persisted failed answer view after session hydration" time="0.057">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; restores a failed server-memory turn as failed and excludes it from history" time="0.052">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not probe or create an unknown local-only session" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; explains a no-candidate result without asking the user to choose a knowledge base" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; retries a primary-memory turn once after synchronizing a newer revision" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; reconciles reused analysis with persisted history without a duplicate optimistic pair" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; removes the optimistic pair when primary ingress rejects it" time="0">
+        </testcase>
+        <testcase classname="src/stores/dialogue.business.test.ts" name="dialogue business result isolation &gt; does not append a user message when the primary-memory capability cannot be verified" time="0.001">
+        </testcase>
+    </testsuite>
+</testsuites>

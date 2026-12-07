@@ -1,0 +1,182 @@
+{
+  "status": "partial_acceptance_not_release_ready",
+  "budget": {
+    "started_at": "2026-11-05T05:32:00Z",
+    "deadline": "2026-11-05T06:17:00Z",
+    "calls": 35,
+    "charged_tokens": 174578,
+    "reserved_tokens": 0,
+    "tasks": 13,
+    "preflight_attempts": 1,
+    "attempts": 14,
+    "validation_output_cap": 4096,
+    "stop_reason": "AUTHORIZED_TOTAL_BUDGET_EXHAUSTED"
+  },
+  "cases": [
+    {
+      "case_id": "real-01-fact",
+      "material": "采购说明.docx",
+      "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+      "run_id": null,
+      "upload_only_model_calls": null,
+      "run_status": null,
+      "error": "HTTP_503: {\"detail\":{\"code\":\"network_policy_unavailable\"}}",
+      "model_calls": 0
+    },
+    {
+      "case_id": "real-02-fact",
+      "material": "采购说明.docx",
+      "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+      "run_id": "a3f85b354df815e1d1839e567a275aa4147d0c4dc7d54b3e4d735c8bafbce98c",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "model_calls": 2
+    },
+    {
+      "case_id": "real-03-fact_variant",
+      "material": "采购说明.docx",
+      "query": "只告诉我材料里规定的期限。",
+      "run_id": "aab6af23153bc401e0cbe254cc9b4e57f7240ffde40a969e5326eb6899c16d35",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "model_calls": 2
+    },
+    {
+      "case_id": "real-04-summary",
+      "material": "采购说明.docx",
+      "query": "总结这份材料，只要三句话。",
+      "run_id": "0e0e83635a2fdcbecae2022f09710056c5af36d6ffa5dec538ba8120b644818c",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "model_calls": 2
+    },
+    {
+      "case_id": "real-05-summary_variant",
+      "material": "采购说明.docx",
+      "query": "请概括材料内容，不用提出建议。",
+      "run_id": "a87ea7b27e0e1407e684a6dfe6e75cb88b5d0be1b25f06da71f0181d1a06d16e",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "model_calls": 2
+    },
+    {
+      "case_id": "real-06-diagnosis",
+      "material": "采购说明.docx",
+      "query": "诊断资料缺失的风险，给出依据和建议。",
+      "run_id": "d1a0fc2846bf902b104832439f4aca881a25314ed2ca63d45ce596e03779f249",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "model_calls": 2
+    },
+    {
+      "case_id": "real-07-diagnosis_variant",
+      "material": "采购说明.docx",
+      "query": "有哪些问题，基于什么，接下来可以怎么做？",
+      "run_id": "45801b63bcab6510e0826233f0f9831da5a12c593ebe78c2dec16e2a450e6e7a",
+      "upload_only_model_calls": 0,
+      "run_status": "completed",
+      "error": null,
+      "model_calls": 2,
+      "output": "### 原文摘录\n\n验收期限为到货后五天。资料缺失时暂停验收。\n\n## 限制说明\n\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。",
+      "delivery_status": "partial",
+      "stream_final_history_equal": true,
+      "file_actions": 0,
+      "citation_count": 1,
+      "verified_sections_match_final": true
+    },
+    {
+      "case_id": "real-08-table",
+      "material": "采购说明.docx",
+      "query": "请用表格列出要求，不要生成文件。",
+      "run_id": "3b0a89cf47d1247bef12ad8c132e20fb5394a02eab7e061e1ee02ed41d6adf5b",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "model_calls": 2
+    },
+    {
+      "case_id": "real-09-report",
+      "material": "采购说明.docx",
+      "query": "详细报告：保留范围、要求、处理建议三个章节和全部条件。",
+      "run_id": "2c661526cfa6ec562197735cc393c1ae8efffdc46719ed154c70af23fefbfc14",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "model_calls": 2
+    },
+    {
+      "case_id": "real-10-fact",
+      "material": "采购说明.docx",
+      "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+      "run_id": "15b651d61f492163130c1590ca72ab29206adb254cb4957bdb4bc8ccac69a8f7",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AGENT_DELIVERY_NOT_COMPLETED",
+      "model_calls": 5
+    },
+    {
+      "case_id": "real-11-resume",
+      "material": "采购说明.docx",
+      "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+      "run_id": "15b651d61f492163130c1590ca72ab29206adb254cb4957bdb4bc8ccac69a8f7",
+      "upload_only_model_calls": null,
+      "run_status": "failed",
+      "error": "AGENT_NETWORK_CONTEXT_CHANGED",
+      "model_calls": 0
+    },
+    {
+      "case_id": "real-12-summary",
+      "material": "采购说明.docx",
+      "query": "总结这份材料，只要三句话。",
+      "run_id": "68c29e5f47e10d25fe030b4b548765dba028756860234351006722777fda8d04",
+      "upload_only_model_calls": 0,
+      "run_status": "completed",
+      "error": null,
+      "model_calls": 9,
+      "output": "这份材料说明验收期限为到货后五天。同时规定，资料缺失时暂停验收。",
+      "delivery_status": "ready",
+      "stream_final_history_equal": true,
+      "file_actions": 0,
+      "citation_count": 1,
+      "delivery_chunks_match_final": true
+    },
+    {
+      "case_id": "real-13-fact",
+      "material": "排班说明.txt",
+      "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+      "run_id": "64bc157b64bc9c10fb2c37f105077ef0e70dc8f646eb46d0accebb6d8cb4548a",
+      "upload_only_model_calls": 0,
+      "run_status": "completed",
+      "error": null,
+      "model_calls": 4,
+      "output": "交接期限为换班前十分钟；记录缺失时暂停交接。",
+      "delivery_status": "ready",
+      "stream_final_history_equal": true,
+      "file_actions": 0,
+      "citation_count": 1,
+      "verified_sections_match_final": true
+    },
+    {
+      "case_id": "real-14-summary",
+      "material": "采购说明.docx",
+      "query": "总结这份材料，只要三句话。",
+      "run_id": "69db598c2263297769643a6b7cc5333d7407a2d73c065943af19dc0a98c90858",
+      "upload_only_model_calls": 0,
+      "run_status": "failed",
+      "error": "AUTHORIZED_TOTAL_BUDGET_EXHAUSTED",
+      "model_calls": 1
+    }
+  ],
+  "local_retest": "three affected backend suites passed; see local-retest.txt",
+  "limitations": [
+    "Initial eight tasks hit an overly large validation output reservation; not product acceptance.",
+    "Exact three-sentence request returned two; prompt refinement is local-tested, real retest budget-blocked.",
+    "Real table/report/diagnosis/file/explicit-skill acceptance remains incomplete.",
+    "Real final/history/stream payload equality is checked; browser/copy evidence remains controlled preview."
+  ]
+}

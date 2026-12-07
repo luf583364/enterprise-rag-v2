@@ -1,0 +1,60 @@
+{
+  "state": {
+    "active_release_id": "0c1925cde94b4b90a9f449368a554b33",
+    "activation_revision": 27,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T03:38:47.070510Z"
+  },
+  "temporary_capability_absent": true,
+  "draft_restored": true,
+  "release_restored": true,
+  "downloads": [
+    {
+      "case": "dsh-comparison-integrated19-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated19-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated21-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated21-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated23-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated24-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated26-2",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated26-3",
+      "status": 200,
+      "hash_matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated28-2",
+      "status": 200,
+      "hash_matches": true
+    }
+  ],
+  "history_status": 200,
+  "old19_mtime_unchanged": true
+}

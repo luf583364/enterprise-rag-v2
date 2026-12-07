@@ -1,0 +1,22 @@
+{
+  "health_status": 200,
+  "pid": 36592,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "modules": {
+    "app.domain.agent_run.attachment_document_proposal": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_document_proposal.py",
+      "sha256": "1644ceb33680e61b006fdc18f517ed4d32df1b9cc6df6531b436cb48c690dccd"
+    },
+    "app.domain.agent_run.attachment_analysis_draft": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py",
+      "sha256": "e3c74bc52934b7c0b1faaa294217475a93fe6ab7c9c81f54393323d962ab494f"
+    }
+  }
+}

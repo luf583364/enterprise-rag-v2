@@ -1,0 +1,57 @@
+{
+  "prepared_at": "2026-11-05T12:46:39.591485+00:00",
+  "deadline": "2026-11-05T12:55:16+00:00",
+  "release_id": "e3578b4a24df420c88859b92e95814ca",
+  "activation_revision": 9,
+  "approved_models": {
+    "answer": {
+      "model_id": "deepseek-flash",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "context_tokens": 1048576,
+      "published_output_tokens": 393216,
+      "binding_output_tokens": null
+    },
+    "attachment_analysis": {
+      "model_id": "deepseek-flash",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "context_tokens": 1048576,
+      "published_output_tokens": 393216,
+      "binding_output_tokens": null
+    }
+  },
+  "source_database_opened_readonly": true,
+  "copied_data": [
+    "active model workspace state",
+    "active immutable model release",
+    "encrypted credential rows required by unchanged publication availability"
+  ],
+  "corporate_documents_or_business_rows_copied": false,
+  "source_sha256": {
+    "apps/api/app/application/attachment_full_text_analysis.py": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+    "apps/api/app/application/attachment_semantic_analysis_strategy.py": "ce7a9b546ab2433f1b3699dbb6d29ee09ee9186c8b135a9be1feec9e6257ad37",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "74e843ecfefe4a2126cf3743e1b1b93ba10e2c1a2f0c0597e59b0de263cde569",
+    "apps/api/app/application/answer_view_projector_v1.py": "c1d26827d5ccdd78afc76281104fdbc9c51058de4781e9d62bb174d5a43bae6a",
+    "apps/api/app/infrastructure/llm/model_access_generator.py": "4e12a7999507b269b63127c7f390263aecdda1131ac76b63e72057523b553ea1"
+  },
+  "provider_calls": 0,
+  "mode": "segmented_real_analysis_controlled_evidence",
+  "limitations": [
+    "Synthetic in-process identity and Evidence fixtures; no real KB publication.",
+    "Does not validate live HTTP Chat, uploaded-file grant or business-query ingress.",
+    "No embeddings, reranking, web search or analytics summary egress."
+  ],
+  "materials": [
+    {
+      "id": "purchase",
+      "file_name": "采购说明.txt",
+      "sha256": "30bdecd71c9ba6504b9b057fd6384c77ba2d271c032b0c55accae5c70e5fa099"
+    },
+    {
+      "id": "shift",
+      "file_name": "排班说明.txt",
+      "sha256": "7a1e53a9d3c545872afe4cd0215a2c6c0507aa1b35f37279adb2ec036e5ee7c7"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "sources": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "70307392bcd09dd14de5e54599c77d9861eb22834870ee0e283dfa60911b2569",
+      "source_sha256": "959b3954e3b5a170897fe52c9a94f6df11207d05c6a57a27db8622d1e0f866b3",
+      "isolated_sha256": "959b3954e3b5a170897fe52c9a94f6df11207d05c6a57a27db8622d1e0f866b3"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "e3c74bc52934b7c0b1faaa294217475a93fe6ab7c9c81f54393323d962ab494f",
+      "source_sha256": "982b6f566056221a0dcf85f143ef228232d05e007bda17553439c2aeb135c42b",
+      "isolated_sha256": "982b6f566056221a0dcf85f143ef228232d05e007bda17553439c2aeb135c42b"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "before_sha256": null,
+      "source_sha256": "9b585c2a2f8ab5e810eb9b833d9d7e0d34a04e80b0e6795ca1bc8aa46f1e2758",
+      "isolated_sha256": "9b585c2a2f8ab5e810eb9b833d9d7e0d34a04e80b0e6795ca1bc8aa46f1e2758"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_strategy.py",
+      "before_sha256": "da6c43f1babe6f4d521791de0352f1df4f933e0bcf48cafc67645ba09281f89e",
+      "source_sha256": "7441148b3ce671f0ce7434c77d231aaa8b4019246ef3e70603151319dd2a8b2d",
+      "isolated_sha256": "7441148b3ce671f0ce7434c77d231aaa8b4019246ef3e70603151319dd2a8b2d"
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_primary_runtime.py",
+      "before_sha256": "1474fb4ea90356a4587c9447ca4df6257dda705f3035234965989913ce0a0feb",
+      "source_sha256": "6dc4013f34fd958adfdd7558096adb9ec6c9fd989d0d8d6d01a482ee446d15c7",
+      "isolated_sha256": "6dc4013f34fd958adfdd7558096adb9ec6c9fd989d0d8d6d01a482ee446d15c7"
+    },
+    {
+      "path": "apps/api/app/application/chat_service.py",
+      "before_sha256": "c58dbffd1976d613bff1bd2bf6767281f4d36be0b254097c97d6b791bfde6576",
+      "source_sha256": "0f5f7adbd69a867791439c30bf4e6441c2f3778232fd0ea10bbf4c7d0e4e75c5",
+      "isolated_sha256": "0f5f7adbd69a867791439c30bf4e6441c2f3778232fd0ea10bbf4c7d0e4e75c5"
+    },
+    {
+      "path": "apps/api/app/infrastructure/storage/bounded_agent_runs.py",
+      "before_sha256": "4441df0ab900a9ad9dd68fa8225f38abe0027a1f793ec3edef289ae6714e5da1",
+      "source_sha256": "be12bbd9489e8c74e9e8e90252687a87fae415a66418a5fcbcb308eb63ab045d",
+      "isolated_sha256": "be12bbd9489e8c74e9e8e90252687a87fae415a66418a5fcbcb308eb63ab045d"
+    }
+  ],
+  "authorization": "Coordinator review confirmed; only own runtime snapshot."
+}

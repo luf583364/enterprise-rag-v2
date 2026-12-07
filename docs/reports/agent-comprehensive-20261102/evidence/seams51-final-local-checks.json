@@ -1,0 +1,43 @@
+{
+  "candidate_version": "fac015cd8f05f12cf72eecdce4c74ec7fe86d3aaa1fe3e391d72e1ea80b3ef03",
+  "production_paths": [
+    "apps/api/app/application/attachment_draft_review.py",
+    "apps/api/app/application/attachment_full_text_delivery.py",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "apps/api/app/application/claim_verifier_v2.py",
+    "apps/api/app/domain/agent_run/attachment_request_coverage.py"
+  ],
+  "tests": [
+    {
+      "path": "seams51-domain-v3-final.xml",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "seams51-consumers.xml",
+      "tests": 63,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "seams51-analysis-delivery.xml",
+      "tests": 52,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "seams51-repair-feedback.xml",
+      "tests": 37,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "seams51-final-rollback.xml",
+      "tests": 114,
+      "failures": 0,
+      "errors": 0
+    }
+  ],
+  "note": "Do not sum overlapping reruns as user tasks or real model accuracy. Runtime149 and driver checks have separate observation receipts."
+}

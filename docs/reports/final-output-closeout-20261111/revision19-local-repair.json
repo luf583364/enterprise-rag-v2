@@ -1,0 +1,79 @@
+{
+  "revision": 19,
+  "candidate_manifest_sha256": "182f0e3196646ebcc7e4d4deb5d920060e0f751bb4553934bc787877a30da577",
+  "changed_runtime_hashes": {
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py": "c0a665319858c6471c099531ef9b5fe8aedc1e81de5945d95795772946a219b1",
+    "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py": "ea4dc78bb73a90a19cb6d4cc36991e160b62c020bf942969a66188a97cc60b6a",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "311dee7e076c9bf7af1ee49ff3e04411351045739e735ef2df97a97c68da12a8",
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "35d428d2add1cb4641002e4adc1dec39ab6a153e123f609fae879fc242029fdf"
+  },
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "local_test_runs": {
+    "focused.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "149",
+        "time": "18.320",
+        "timestamp": "2026-11-12T13:41:08.643790+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "regression.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "0",
+        "tests": "460",
+        "time": "121.881",
+        "timestamp": "2026-11-12T13:42:30.840191+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "repair-regression.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "186",
+        "time": "80.615",
+        "timestamp": "2026-11-12T13:45:32.563302+08:00",
+        "hostname": "Shuker"
+      }
+    ]
+  },
+  "original_failure_replay": {
+    "model_calls": 0,
+    "scope": "Actual failure enters compact repair request; no repaired candidate or final answer fabricated",
+    "cases": [
+      {
+        "original_arguments_sha256": "b7054006a3fae2a3b6974d569af09e6ee71e1f95ebea3d3d794ca877772d8214",
+        "ordered_literals": 190,
+        "same_tool_only": true,
+        "original_arguments_unchanged": true,
+        "repair_context_messages": 2
+      },
+      {
+        "original_arguments_sha256": "8efeaff590d689b15e5950f9510db6f492fb5755079d1f32628a7555bf85b37c",
+        "ordered_literals": 211,
+        "same_tool_only": true,
+        "original_arguments_unchanged": true,
+        "repair_context_messages": 2
+      },
+      {
+        "original_arguments_sha256": "8efeaff590d689b15e5950f9510db6f492fb5755079d1f32628a7555bf85b37c",
+        "ordered_literals": 211,
+        "same_tool_only": true,
+        "original_arguments_unchanged": true,
+        "repair_context_messages": 2
+      }
+    ]
+  },
+  "failed_run_retained": "First adjacent run loses retained partial answer on syntax-repair decline; fixed and retested; no actual model calls yet"
+}

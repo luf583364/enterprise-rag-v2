@@ -1,0 +1,25 @@
+{
+  "authorized": false,
+  "approval_record": "",
+  "prefix": "dsh-comparison-integrated42",
+  "approved_at_utc": null,
+  "hard_stop_utc": null,
+  "expires_at_utc": null,
+  "owned_api_pid": null,
+  "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+  "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+  "destination_id": "deepseek-official",
+  "business_limit": 4,
+  "per_request_seconds": 300,
+  "sources": {
+    "original": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\dsh-comparison\\视频总结.docx",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    },
+    "maintenance": {
+      "path": "C:/Users/19161/Desktop/合同/东华能源网络安全设备及超融合维保升级方案202604.docx",
+      "sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "prompt": "请分析这份维保升级方案，先给出结论，再概览范围、服务与升级内容、关键条件、缺失或待确认事项和可执行建议，区分原文内容与你的补充建议。"
+    }
+  }
+}

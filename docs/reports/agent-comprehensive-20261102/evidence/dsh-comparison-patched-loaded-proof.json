@@ -1,0 +1,61 @@
+{
+  "pid": 43572,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "modules": [
+    {
+      "path": "apps/api/app/domain/context/resolver.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\context\\resolver.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/application/attachment_followup.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_followup.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/application/chat_model_sources.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\chat_model_sources.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/api/chat.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\api\\chat.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/persistence/sqlite_session_message_store.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\persistence\\sqlite_session_message_store.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_document_proposal.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/application/chat_service.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\chat_service.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/schemas/events.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\schemas\\events.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/schemas/sessions.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\schemas\\sessions.py",
+      "matches": true
+    },
+    {
+      "path": "apps/api/app/application/server_memory_service.py",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\server_memory_service.py",
+      "matches": true
+    }
+  ]
+}

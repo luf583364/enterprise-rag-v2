@@ -1,0 +1,148 @@
+[
+  {
+    "case": "dsh-comparison-final-controls-variant",
+    "run_id": "0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe",
+    "state_agent_model_calls": 3,
+    "model_wire_calls": 3,
+    "tool_calls": 2,
+    "calls": [
+      {
+        "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+        "started": 1793609530.07062,
+        "seconds": 1.4054369926452637,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "tool_calls"
+        ]
+      },
+      {
+        "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+        "started": 1793609531.7178235,
+        "seconds": 4.80535626411438,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "tool_calls"
+        ]
+      },
+      {
+        "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+        "started": 1793609536.8246,
+        "seconds": 2.187983751296997,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "stop"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "dsh-comparison-final-controls-no-execute",
+    "run_id": "62af85d5495648062604a0e6c27a5b13d9fcc279977cc19ccbf66890ddd095d9",
+    "state_agent_model_calls": 1,
+    "model_wire_calls": 2,
+    "tool_calls": 0,
+    "calls": [
+      {
+        "request_id": "c5e9ef42-c675-4ee2-ae2e-210c6c8625b6",
+        "started": 1793609544.9098759,
+        "seconds": 1.2339870929718018,
+        "max_tokens": 128,
+        "available_tools": 0,
+        "finish_reasons": [
+          "stop"
+        ]
+      },
+      {
+        "request_id": "c5e9ef42-c675-4ee2-ae2e-210c6c8625b6",
+        "started": 1793609546.391526,
+        "seconds": 3.204580068588257,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "stop"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "dsh-comparison-final-controls-new-version",
+    "run_id": "1654e8e991973d996fce8f26a4a07affc82f51a08a15a051624f8ef13c0e3b82",
+    "state_agent_model_calls": 2,
+    "model_wire_calls": 3,
+    "tool_calls": 1,
+    "calls": [
+      {
+        "request_id": "e3edc2a3-bd58-4a8c-8fa1-787589f9b90c",
+        "started": 1793609568.1530411,
+        "seconds": 0.9828319549560547,
+        "max_tokens": 128,
+        "available_tools": 0,
+        "finish_reasons": [
+          "stop"
+        ]
+      },
+      {
+        "request_id": "e3edc2a3-bd58-4a8c-8fa1-787589f9b90c",
+        "started": 1793609569.3768542,
+        "seconds": 2.025627851486206,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "tool_calls"
+        ]
+      },
+      {
+        "request_id": "e3edc2a3-bd58-4a8c-8fa1-787589f9b90c",
+        "started": 1793609571.697448,
+        "seconds": 1.2123003005981445,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "stop"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "dsh-comparison-controls-correction",
+    "run_id": "99a0f3c68afcd6d1a3a3c78c334bee7aa58d2ee6a7eb3cc52a7bc9b5b6f8c3af",
+    "state_agent_model_calls": 3,
+    "model_wire_calls": 3,
+    "tool_calls": 2,
+    "calls": [
+      {
+        "request_id": "2dc4dc7a-3337-43f6-8dd7-dfaf9dfc01f4",
+        "started": 1793608744.6751032,
+        "seconds": 3.356297254562378,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "tool_calls"
+        ]
+      },
+      {
+        "request_id": "2dc4dc7a-3337-43f6-8dd7-dfaf9dfc01f4",
+        "started": 1793608748.2854912,
+        "seconds": 2.2727086544036865,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "tool_calls"
+        ]
+      },
+      {
+        "request_id": "2dc4dc7a-3337-43f6-8dd7-dfaf9dfc01f4",
+        "started": 1793608750.8639557,
+        "seconds": 2.009936571121216,
+        "max_tokens": 32768,
+        "available_tools": 7,
+        "finish_reasons": [
+          "stop"
+        ]
+      }
+    ]
+  }
+]

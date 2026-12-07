@@ -1,0 +1,43 @@
+{
+  "candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+  "matched_loaded_paths": [
+    "apps/api/app/api/chat_model_runtime.py",
+    "apps/api/app/application/analysis_output_adapter_v1.py",
+    "apps/api/app/application/attachment_analysis_reuse.py",
+    "apps/api/app/application/attachment_draft_review.py",
+    "apps/api/app/application/attachment_full_text_analysis.py",
+    "apps/api/app/application/attachment_full_text_delivery.py",
+    "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "apps/api/app/application/attachment_semantic_failures.py",
+    "apps/api/app/application/attachment_verification_alignment.py",
+    "apps/api/app/application/claim_verifier_v2.py",
+    "apps/api/app/application/delivery_planner_v1.py",
+    "apps/api/app/application/model_access_runtime.py",
+    "apps/api/app/application/model_access_service.py",
+    "apps/api/app/application/model_request_runtime.py",
+    "apps/api/app/application/network_policy_service.py",
+    "apps/api/app/domain/agent_run/analysis_strategy_ports.py",
+    "apps/api/app/domain/agent_run/analysis_verification.py",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+    "apps/api/app/domain/agent_run/attachment_full_text_analysis.py",
+    "apps/api/app/domain/agent_run/attachment_request_coverage.py",
+    "apps/api/app/domain/context/chat_request_binding.py",
+    "apps/api/app/domain/model_access/contracts.py",
+    "apps/api/app/domain/model_access/reasoning.py",
+    "apps/api/app/domain/model_access/tool_turn.py",
+    "apps/api/app/domain/network_policy/contracts.py",
+    "apps/api/app/infrastructure/llm/generator.py",
+    "apps/api/app/infrastructure/llm/model_access_generator.py",
+    "apps/api/app/infrastructure/llm/model_access_probe.py",
+    "apps/api/app/schemas/chat.py"
+  ],
+  "not_loaded_paths": [
+    "apps/api/app/application/bounded_chat_agent.py",
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+    "apps/api/app/tests/test_model_access_api.py",
+    "apps/api/app/tests/test_reasoning_selection.py",
+    "tests/agent_acceptance/dsh_comparison_verifier_binding34aux.py",
+    "tests/agent_acceptance/test_model_draft_projection.py"
+  ]
+}

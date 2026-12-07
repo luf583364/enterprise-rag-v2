@@ -1,0 +1,12 @@
+{
+  "endpoint": "GET /api/chat/agent-runs",
+  "status": 500,
+  "actual_model_calls": 18,
+  "response_schema_field": "BoundedAgentRunViewV1.model_calls",
+  "constraint": "le=3",
+  "exception": "fastapi.exceptions.ResponseValidationError",
+  "schema_path": "apps/api/app/schemas/bounded_agent.py",
+  "history_status": 200,
+  "request_repeated": false,
+  "runtime_state_saved_directly": true
+}

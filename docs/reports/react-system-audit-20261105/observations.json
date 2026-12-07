@@ -1,0 +1,240 @@
+{
+  "date": "2026-11-05",
+  "real_model_calls": 0,
+  "business_database_calls": 0,
+  "method": "scripted synthetic provider through real create_agent graph; no live HTTP acceptance",
+  "source_sha256": {
+    "apps/api/app/api/chat.py": "2944a9d30be813860897ad096a09f60a7387ba4daa76a5156a2742bc9112b90e",
+    "apps/api/app/api/bounded_agent.py": "3edbd8ee5c84024d00a16ada3c07d53942f50cdbdedaf4fea5b4d0948eadb5cf",
+    "apps/api/app/application/bounded_chat_agent.py": "90ad95136b6ea8ad4400e7dc71880cf49de71a4c5b9583f5f82d3009d1148c9e",
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py": "077598e1de03344db2323947c9e639fa1f9960b4483391f990c9c4f16ac93e90",
+    "apps/api/app/domain/model_access/tool_turn.py": "7ed2a54442e941419505e2bd3d655cb57767d8f72e05d9736bfdd66255229203",
+    "apps/api/app/infrastructure/storage/bounded_agent_runs.py": "adb6cdc348689c0c69b016b3735e971397e7e22b6ea8c62341527dbc1bd18e01",
+    "apps/api/app/application/bounded_agent_progress.py": "87458524c6370e189582b0eb8d3bcc23a975c032ccd54e8c9cb2b2aad2593afb",
+    "apps/api/app/domain/agent_run/task_progress_v2.py": "be5208ceb32dbb6c243c2a2fc7a8340ba48fad7466db334d4216a8e8a7e1ee33"
+  },
+  "observations": {
+    "enterprise_fact_without_tool": {
+      "model_calls": 1,
+      "accepted_model_inputs": 1,
+      "tool_calls": 0,
+      "stored_operations": 0,
+      "stored_files": 0,
+      "error": null,
+      "event_types": [
+        "start",
+        "task_progress",
+        "answer_delta",
+        "done"
+      ],
+      "answer": "订单 RD202501010001 已于 2025 年 1 月 6 日发货。",
+      "tables": []
+    },
+    "query_forces_table_and_discards_final_text": {
+      "model_calls": 2,
+      "accepted_model_inputs": 2,
+      "tool_calls": 1,
+      "stored_operations": 1,
+      "stored_files": 0,
+      "error": null,
+      "event_types": [
+        "start",
+        "table",
+        "task_progress",
+        "answer_delta",
+        "done"
+      ],
+      "answer": "2025-01-01 至 2025-03-01（结束日不含）的月度结果。",
+      "tables": [
+        [
+          [
+            "2025-01",
+            10
+          ],
+          [
+            "2025-02",
+            20
+          ]
+        ]
+      ],
+      "model_observation_fields": [
+        "status",
+        "rule_id",
+        "period_start",
+        "period_end_exclusive",
+        "excel",
+        "next_action"
+      ]
+    },
+    "query_then_knowledge_loses_result_surface": {
+      "model_calls": 2,
+      "accepted_model_inputs": 2,
+      "tool_calls": 2,
+      "stored_operations": 1,
+      "stored_files": 1,
+      "error": null,
+      "event_types": [
+        "start",
+        "task_progress",
+        "answer_delta",
+        "done"
+      ],
+      "answer": "既有知识流程返回的合成回答。",
+      "tables": [],
+      "delegation": [
+        {
+          "message": "查询2025年前两个月订单数并导出Excel，再结合企业知识库中的规则解释。",
+          "kwargs": [
+            "request_id_override"
+          ]
+        }
+      ]
+    },
+    "unchanged_loop_reaches_progress_limit": {
+      "model_calls": 65,
+      "accepted_model_inputs": 64,
+      "tool_calls": 64,
+      "stored_operations": 0,
+      "stored_files": 0,
+      "error": "ValidationError",
+      "event_types": [
+        "start",
+        "task_progress",
+        "error",
+        "done"
+      ],
+      "answer": "",
+      "tables": [],
+      "last_accepted_message_count": 128,
+      "retained_progress_operations": 128,
+      "error_locations": [
+        {
+          "function": "stream",
+          "line": 821
+        },
+        {
+          "function": "run_graph",
+          "line": 812
+        },
+        {
+          "function": "ainvoke",
+          "line": 3158
+        },
+        {
+          "function": "astream",
+          "line": 2971
+        },
+        {
+          "function": "atick",
+          "line": 304
+        },
+        {
+          "function": "arun_with_retry",
+          "line": 137
+        },
+        {
+          "function": "ainvoke",
+          "line": 705
+        },
+        {
+          "function": "ainvoke",
+          "line": 473
+        },
+        {
+          "function": "amodel_node",
+          "line": 1095
+        },
+        {
+          "function": "_execute_model_async",
+          "line": 1068
+        },
+        {
+          "function": "ainvoke",
+          "line": 5505
+        },
+        {
+          "function": "ainvoke",
+          "line": 402
+        },
+        {
+          "function": "agenerate_prompt",
+          "line": 1099
+        },
+        {
+          "function": "agenerate",
+          "line": 1057
+        },
+        {
+          "function": "_agenerate_with_cache",
+          "line": 1310
+        },
+        {
+          "function": "_agenerate",
+          "line": 1377
+        },
+        {
+          "function": "run_in_executor",
+          "line": 603
+        },
+        {
+          "function": "run",
+          "line": 59
+        },
+        {
+          "function": "wrapper",
+          "line": 594
+        },
+        {
+          "function": "_generate",
+          "line": 31
+        },
+        {
+          "function": "before_call",
+          "line": 564
+        },
+        {
+          "function": "publish_progress",
+          "line": 39
+        },
+        {
+          "function": "change",
+          "line": 54
+        },
+        {
+          "function": "update",
+          "line": 30
+        },
+        {
+          "function": "__init__",
+          "line": 263
+        }
+      ]
+    },
+    "old_inaccessible_run_blocks_current_run_listing": {
+      "http_status": 403,
+      "checked_runs": [
+        "old-inaccessible"
+      ],
+      "current_run_visited": false,
+      "control_without_old_run": [
+        {
+          "run_id": "current-accessible"
+        }
+      ],
+      "method": "real list_runs function with synthetic per-run authorization refusal; no live HTTP"
+    },
+    "context_wire_bound": {
+      "message_count": 257,
+      "errors": [
+        {
+          "loc": [
+            "messages"
+          ],
+          "type": "too_long",
+          "limit": 256
+        }
+      ],
+      "method": "actual transport DTO validation; graph hits progress bound before this in repeated-tool probe"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "expected": {
+    "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+    "activation_revision": 38,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-04T11:06:01.053504+00:00"
+  },
+  "actual": {
+    "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+    "activation_revision": 38,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-04T11:06:01.053504Z"
+  },
+  "typed_equal": true,
+  "external_calls": 0
+}

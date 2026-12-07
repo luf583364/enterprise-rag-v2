@@ -1,0 +1,46 @@
+{
+  "health_status": 200,
+  "pid": 31488,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "modules": {
+    "app.application.bounded_chat_agent": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "a2d87ca8943dc37a917bce7d6993cdc8837cbd071ac370d3b6b06f623a34e06b"
+    },
+    "app.application.attachment_semantic_entailment_verifier": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "3b78311391c12eeb073d8d9597e2417a6d3954ac9d1e0e9a0d5ed9064a6ceedf"
+    },
+    "app.domain.agent_run.generated_table_edit": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\generated_table_edit.py",
+      "sha256": "0f67b64c4515b21231ccb6eea1d8409665329c7f19c51928f51c349e560f676d"
+    },
+    "app.domain.agent_run.analysis_candidates": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\analysis_candidates.py",
+      "sha256": "36d6ebdb730784e9e7a74f9f31620c46ddca77decf9bf0fbc78a48dd1fde47dc"
+    },
+    "app.application.claim_verifier_v2": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\claim_verifier_v2.py",
+      "sha256": "9af8e6d1272ee95c1c124ef3f9b58c7e7edb2b3c5f65c32ec86cdbcc179f4aa7"
+    },
+    "app.application.analysis_output_adapter_v1": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\analysis_output_adapter_v1.py",
+      "sha256": "2b82ee9e691b5d712206519b02279f7144cfe0510523d107c231edbed4cd671c"
+    },
+    "app.application.delivery_planner_v1": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\delivery_planner_v1.py",
+      "sha256": "04a5a0f6bfe8a774bbe8fe2693a5472f7243a9857818445cb869928c7415e8ff"
+    },
+    "app.infrastructure.llm.generator": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\generator.py",
+      "sha256": "f409191b6a78bf3783b30bc1be42844f0bb5347c5ed68a95d285d86b523d895b"
+    }
+  }
+}

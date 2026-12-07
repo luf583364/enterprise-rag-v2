@@ -1,0 +1,84 @@
+{
+  "type": "function",
+  "function": {
+    "name": "read_attachment",
+    "description": "Read owned source text with stable chunk IDs, locations, coverage and version. Omit query/chunk_ids for an initial bounded read; short sources fit one call. Longer sources return an index. Follow up with chunk_ids OR a literal substring query, plus a gap explaining missing content, impact, target and stop_when. Query matches the entire literal string, not separate keywords; empty results do not prove a business fact.",
+    "parameters": {
+      "properties": {
+        "attachment_ref": {
+          "type": "string"
+        },
+        "chunk_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "type": "array"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "One exact substring from the original text, not a list of keywords. Omit query and chunk_ids to read the bounded source directly; short documents fit one read."
+        },
+        "gap": {
+          "anyOf": [
+            {
+              "properties": {
+                "missing": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "title": "Missing",
+                  "type": "string"
+                },
+                "impact": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "title": "Impact",
+                  "type": "string"
+                },
+                "target": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "title": "Target",
+                  "type": "string"
+                },
+                "stop_when": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "title": "Stop When",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "missing",
+                "impact",
+                "target",
+                "stop_when"
+              ],
+              "title": "AttachmentReadGap",
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "attachment_ref"
+      ],
+      "type": "object"
+    }
+  }
+}

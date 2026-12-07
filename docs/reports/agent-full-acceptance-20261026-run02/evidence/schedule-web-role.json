@@ -1,0 +1,90 @@
+[
+  {
+    "url": "/api/admin/roles",
+    "request": {
+      "key": "acceptance26-schedule-web",
+      "name": "验收计划与公开检索",
+      "capability_keys": [
+        "report.schedule.manage",
+        "network.web_search.use"
+      ],
+      "reason": "本轮全能力验收，仅专用测试员工，资源边界保持原授权"
+    },
+    "status": 201,
+    "response": {
+      "id": "a4b7c8e8-5843-4343-8b6b-9e290d40d5d2",
+      "key": "acceptance26-schedule-web",
+      "name": "验收计划与公开检索",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false,
+      "description": "",
+      "version": 2,
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "created_at": "2026-10-26T16:05:29.882603",
+      "updated_at": "2026-10-26T16:05:29.906148",
+      "capability_count": 2,
+      "member_count": 0,
+      "archived_at": null,
+      "actions": {
+        "edit": {
+          "allowed": true,
+          "reason": null
+        },
+        "set_capabilities": {
+          "allowed": true,
+          "reason": null
+        },
+        "activate": {
+          "allowed": false,
+          "reason": "当前状态不支持此操作，或归档功能未开启。"
+        },
+        "deactivate": {
+          "allowed": true,
+          "reason": null
+        },
+        "archive": {
+          "allowed": false,
+          "reason": "请先停用角色，再归档。"
+        },
+        "restore": {
+          "allowed": false,
+          "reason": "当前状态不支持此操作，或归档功能未开启。"
+        },
+        "delete": {
+          "allowed": false,
+          "reason": "当前状态不支持此操作，或归档功能未开启。"
+        }
+      }
+    }
+  },
+  {
+    "url": "/api/admin/users/a73ab999-4702-4b82-898e-18afae460a65/roles",
+    "request": {
+      "role_id": "a4b7c8e8-5843-4343-8b6b-9e290d40d5d2",
+      "expected_role_version": 2,
+      "valid_until": "2026-10-28T00:00:00+08:00",
+      "reason": "负责人已授权的定时报告与公开检索验收"
+    },
+    "status": 201,
+    "response": {
+      "assignment_id": "0eb22022-b16d-4754-8b63-cc81f7896b6f",
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "role": {
+        "id": "a4b7c8e8-5843-4343-8b6b-9e290d40d5d2",
+        "key": "acceptance26-schedule-web",
+        "name": "验收计划与公开检索",
+        "type": "CUSTOM",
+        "status": "ACTIVE",
+        "protected": false
+      },
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "reason": "负责人已授权的定时报告与公开检索验收",
+      "created_at": "2026-10-26T16:05:29.998715Z",
+      "updated_at": "2026-10-26T16:05:29.998715Z",
+      "effective": true
+    }
+  }
+]

@@ -1,0 +1,184 @@
+{
+  "captured_at": "2026-10-26T16:08:59.464Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n生成销售分析\n本次附件\n对话目录\n2\n个问题\n\n请生成销售分析。\n\n00:07\n复制\nDHE 助手\n00:07\n回答已完成\n\n请确认要分析的指标，例如销售额或销售订单数；我会保留已经给出的时间和其他条件。\n\n2025年全年，给Excel。\n\n00:08\n复制\nDHE 助手\n00:08\n处理失败\n回答未完成\n用时 39 秒\n\n当前请求未通过路由校验，请调整问题后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T16:08:10.409Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T16:08:14.628Z",
+        "request_body": "{\"message\":\"2025年全年，给Excel。\",\"session_id\":\"session-ab1b35eb-df59-45f5-ae79-b96cabb0162b\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-6b56718c-a71e-49e8-8c35-be11155a85dd\",\"expected_session_revision\":2,\"attachment_refs\":[],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"7d06bc81-0156-45c5-ae49-4ae4b67ab866\", \"session_id\": \"session-ab1b35eb-df59-45f5-ae79-b96cabb0162b\", \"timestamp\": \"2026-10-26T16:08:18.422004+00:00\"}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"ROUTE_PLAN_REJECT\", \"flags\": {\"route_plan_disposition\": \"reject\", \"retrieval_skipped\": true, \"execution_skipped\": true, \"reason_codes\": [\"ROUTE_PLAN_REJECT\", \"SEMANTIC_TASK_CANDIDATE_INVALID\"]}, \"clarification\": null, \"terminal_stage\": \"routing\"}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"route_plan_guard\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"当前请求未通过路由校验，请调整问题后重试。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"7d06bc81-0156-45c5-ae49-4ae4b67ab866\", \"latency_ms\": 39203}\n\n",
+        "completed": "2026-10-26T16:08:57.669Z"
+      }
+    ]
+  },
+  "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "47f25856da9149df977e01ecec61a3fe",
+        "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+        "role": "user",
+        "content": "请生成销售分析。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:07:44.791610+00:00"
+      },
+      {
+        "message_id": "f4b7ff04c3b746588385cba136b831b7",
+        "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+        "role": "assistant",
+        "content": "请确认要分析的指标，例如销售额或销售订单数；我会保留已经给出的时间和其他条件。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "017f3524-bf5d-4a39-b68e-ce476ad0f7da",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:07:57.088397+00:00"
+      },
+      {
+        "message_id": "aab504c49827442d96e9f6b08acd688e",
+        "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+        "role": "user",
+        "content": "2025年全年，给Excel。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 3,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:08:16.655835+00:00"
+      },
+      {
+        "message_id": "059407072d544ca0ac9cc1840b971e98",
+        "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+        "role": "assistant",
+        "content": "当前请求未通过路由校验，请调整问题后重试。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "7d06bc81-0156-45c5-ae49-4ae4b67ab866",
+        "ordinal": 4,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T16:08:57.636317+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T16:05:30.293042Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T16:05:30.293042Z"
+    }
+  },
+  "case_id": "ROUTE-03-T2",
+  "question": "2025年全年，给Excel。",
+  "elapsed_s": 50.578460693359375,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "47f25856da9149df977e01ecec61a3fe",
+        "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+        "role": "user",
+        "content": "请生成销售分析。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:07:44.791610+00:00"
+      },
+      {
+        "message_id": "f4b7ff04c3b746588385cba136b831b7",
+        "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+        "role": "assistant",
+        "content": "请确认要分析的指标，例如销售额或销售订单数；我会保留已经给出的时间和其他条件。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "017f3524-bf5d-4a39-b68e-ce476ad0f7da",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:07:57.088397+00:00"
+      },
+      {
+        "message_id": "aab504c49827442d96e9f6b08acd688e",
+        "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+        "role": "user",
+        "content": "2025年全年，给Excel。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 3,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:08:16.655835+00:00"
+      },
+      {
+        "message_id": "059407072d544ca0ac9cc1840b971e98",
+        "session_id": "session-ab1b35eb-df59-45f5-ae79-b96cabb0162b",
+        "role": "assistant",
+        "content": "当前请求未通过路由校验，请调整问题后重试。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "7d06bc81-0156-45c5-ae49-4ae4b67ab866",
+        "ordinal": 4,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T16:08:57.636317+00:00"
+      }
+    ],
+    "text": "验\n配色\n生成销售分析\n本次附件\n对话目录\n2\n个问题\n\n请生成销售分析。\n\n00:07\n复制\nDHE 助手\n00:07\n回答已完成\n\n请确认要分析的指标，例如销售额或销售订单数；我会保留已经给出的时间和其他条件。\n\n2025年全年，给Excel。\n\n00:08\n复制\nDHE 助手\n00:08\n处理失败\n回答未完成\n\n当前请求未通过路由校验，请调整问题后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。"
+  },
+  "history_equal_after_reload": true
+}

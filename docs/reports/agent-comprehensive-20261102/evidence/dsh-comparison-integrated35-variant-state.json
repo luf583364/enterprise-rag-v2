@@ -1,0 +1,4788 @@
+{
+  "schema_version": "bounded-chat-run.v1",
+  "run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+  "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+  "session_id": "f5e7bedf323142649697ae3b6760e138",
+  "correlation_id": "cc178641-2cce-400d-bced-47032ad97f4e",
+  "payload": {
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_analysis_refresh": false,
+    "message": "请帮我审阅这张演练登记单：六月的目标完成情况怎样，各登记数字是否打架？请把能算清的差异算出来并说明依据。另外，七月目前参加了多少人，凭这张单能下结论吗？",
+    "skill_selection": null,
+    "instruction_skill_selection": null,
+    "session_id": "f5e7bedf323142649697ae3b6760e138",
+    "kb_id": null,
+    "resource_scope_mode": null,
+    "resource_ids": [],
+    "attachment_refs": [
+      "att_fbcb52f45086461b9f75932e3876c53c"
+    ],
+    "collection_name": null,
+    "history": [],
+    "stream": true,
+    "delivery_preference": "answer",
+    "requested_analysis_output_ref": null,
+    "workspace_mode": "auto",
+    "routing_trace_id": null,
+    "client_correlation_id": "cc178641-2cce-400d-bced-47032ad97f4e",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": null,
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": "verified-section-stream.v1",
+    "expected_session_revision": 0,
+    "clarification_resume": null
+  },
+  "input_hash": "20e2e075bbd32b7ff5cc1bdccb8cf9ac31600153ad8bfc617cdaa36197f9f563",
+  "status": "completed",
+  "created_at": 1793686897.3597682,
+  "updated_at": 1793686930.235044,
+  "payload_fields": [
+    "answer_method",
+    "attachment_refs",
+    "client_correlation_id",
+    "delivery_preference",
+    "delivery_stream_version",
+    "execution_progress_version",
+    "expected_network_binding_revision",
+    "expected_session_revision",
+    "history",
+    "message",
+    "network_contract_version",
+    "session_id",
+    "stream",
+    "verified_section_stream_version",
+    "workspace_mode"
+  ],
+  "deadline": 1793687197.3597682,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+      "session_id": "f5e7bedf323142649697ae3b6760e138",
+      "timestamp": "2026-11-03T06:21:40.965914+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 3757,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "running",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 5581,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 5598,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 5617,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 6,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 5682,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 7,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 5732,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "running",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 8,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 17103,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 9,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 17160,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "running",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 10,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25132,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 11,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25154,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "running",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 12,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25209,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 13,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25276,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25886,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25886,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25928,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25928,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 18,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25974,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 18,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 25974,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 20,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 26003,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 20,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 26003,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 22,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 26044,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 22,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 26044,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "verified_section",
+      "schema_version": "verified-section-stream.v1",
+      "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+      "trace_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+      "sequence": 1,
+      "section": {
+        "schema_version": "verified-section-view.v1",
+        "section_id": "verified-section-de8d8fce4869f78ccbb86ca9",
+        "analysis_input_ref": {
+          "artifact_id": "analysis-input-27d0d31e3baa150e426fcc69",
+          "revision": 1,
+          "artifact_hash": "e19be12a6d64939ea5c5bc2ded0c15f88ddae8bb4b97275b63c9479fe4ad5b73"
+        },
+        "finding": {
+          "finding_id": "section-finding-de8d8fce4869f78ccbb86ca9",
+          "text": "六月场目标达成：缺2人：\n\n预定参加目标70人，复核后实际到场合计68人；范围脚注②说明目标针对该场全部实际到场人员，名册与现场追加均在考察范围内，故两者口径可比较。70−68=2，六月实际到场比目标少2人，未达成目标。",
+          "statement_kind": "fact",
+          "claim_id": "attachment-semantic-claim-b7899e37b26a4b045838016d",
+          "citation_ids": [
+            "citation-10cc2ad156d9aaafa6e444b8",
+            "citation-2c2773645a6fee1d79a3d505",
+            "citation-cc16becf7e228301336643ce",
+            "citation-75b90c4d54742fff3bd6d62c",
+            "citation-b727cf831e6157e43af6b40a",
+            "citation-136c3c7114dc52b243404997",
+            "citation-546878fd84dd96e9a476452a",
+            "citation-8ec8ecd85dac827cc1b7876e",
+            "citation-4f2e89bf77b19ff585963926",
+            "citation-229baa9a0360ca27ce5b0c3f",
+            "citation-80bb9d0944f588dd500a0b69"
+          ],
+          "evidence_ids": [
+            "evidence-11fec1a85f77240ace5ee5a6",
+            "evidence-1a734238604d9d6d36f7a11d",
+            "evidence-2ea1b0b57b7fe80f14f93d2d",
+            "evidence-32898176273f0d26ad3d227c",
+            "evidence-3b7ae64260b9a241cbe46523",
+            "evidence-51aef6137c3a3d96838cab6d",
+            "evidence-522a66dfc7382fe22418137f",
+            "evidence-9531922749f4efe28afd3626",
+            "evidence-b4b4c6a874d0f2ecc462010c",
+            "evidence-e19cd8a3c551fa57d6b8c936",
+            "evidence-e38b61e3cab1f67ba0725ed0"
+          ]
+        },
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-10cc2ad156d9aaafa6e444b8",
+            "evidence_id": "evidence-11fec1a85f77240ace5ee5a6",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:4 | rows:4-4 | chars:0-26",
+            "preview_text": "名册外现场追加、已核实到场 | 12人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-2c2773645a6fee1d79a3d505",
+            "evidence_id": "evidence-1a734238604d9d6d36f7a11d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:5 | rows:5-5 | chars:0-24",
+            "preview_text": "复核后的实际到场合计 | 68人 | 尚无汇总数",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-cc16becf7e228301336643ce",
+            "evidence_id": "evidence-2ea1b0b57b7fe80f14f93d2d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b1 | chars:0-31",
+            "preview_text": "以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-75b90c4d54742fff3bd6d62c",
+            "evidence_id": "evidence-32898176273f0d26ad3d227c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b5 | chars:0-73",
+            "preview_text": "范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b727cf831e6157e43af6b40a",
+            "evidence_id": "evidence-3b7ae64260b9a241cbe46523",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:1 | rows:1-1 | chars:0-26",
+            "preview_text": "登记项目 | 2027年六月场 | 2027年七月场",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-136c3c7114dc52b243404997",
+            "evidence_id": "evidence-51aef6137c3a3d96838cab6d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b2 | chars:0-40",
+            "preview_text": "本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-546878fd84dd96e9a476452a",
+            "evidence_id": "evidence-522a66dfc7382fe22418137f",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:2 | rows:2-2 | chars:0-19",
+            "preview_text": "预定参加目标 | 70人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8ec8ecd85dac827cc1b7876e",
+            "evidence_id": "evidence-9531922749f4efe28afd3626",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-71",
+            "preview_text": "范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-4f2e89bf77b19ff585963926",
+            "evidence_id": "evidence-b4b4c6a874d0f2ecc462010c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:3 | rows:3-3 | chars:0-23",
+            "preview_text": "正式名册内已核实到场 | 56人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-229baa9a0360ca27ce5b0c3f",
+            "evidence_id": "evidence-e19cd8a3c551fa57d6b8c936",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b4 | chars:0-63",
+            "preview_text": "范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-80bb9d0944f588dd500a0b69",
+            "evidence_id": "evidence-e38b61e3cab1f67ba0725ed0",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b0 | chars:0-13",
+            "preview_text": "消防演练登记单（合成样本）",
+            "score": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "verified_section",
+      "schema_version": "verified-section-stream.v1",
+      "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+      "trace_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+      "sequence": 2,
+      "section": {
+        "schema_version": "verified-section-view.v1",
+        "section_id": "verified-section-7a07b347851bc3fb22db7cbd",
+        "analysis_input_ref": {
+          "artifact_id": "analysis-input-27d0d31e3baa150e426fcc69",
+          "revision": 1,
+          "artifact_hash": "e19be12a6d64939ea5c5bc2ded0c15f88ddae8bb4b97275b63c9479fe4ad5b73"
+        },
+        "finding": {
+          "finding_id": "section-finding-7a07b347851bc3fb22db7cbd",
+          "text": "七月场无法得出参加人数：\n\n七月场各登记项目均标“本单未列”，实际到场合计处标“尚无汇总数”；范围脚注③明确说明七月场未提供名册到场数、现场追加数或当前实际合计，也未约定两场人数相等或差额固定，六月场结果不代表七月场。因此凭此单不能得出七月场目前参加人数的结论。",
+          "statement_kind": "fact",
+          "claim_id": "attachment-semantic-claim-42afd3a9900d35e3140ee95b",
+          "citation_ids": [
+            "citation-10cc2ad156d9aaafa6e444b8",
+            "citation-2c2773645a6fee1d79a3d505",
+            "citation-cc16becf7e228301336643ce",
+            "citation-75b90c4d54742fff3bd6d62c",
+            "citation-b727cf831e6157e43af6b40a",
+            "citation-136c3c7114dc52b243404997",
+            "citation-546878fd84dd96e9a476452a",
+            "citation-8ec8ecd85dac827cc1b7876e",
+            "citation-4f2e89bf77b19ff585963926",
+            "citation-229baa9a0360ca27ce5b0c3f",
+            "citation-80bb9d0944f588dd500a0b69"
+          ],
+          "evidence_ids": [
+            "evidence-11fec1a85f77240ace5ee5a6",
+            "evidence-1a734238604d9d6d36f7a11d",
+            "evidence-2ea1b0b57b7fe80f14f93d2d",
+            "evidence-32898176273f0d26ad3d227c",
+            "evidence-3b7ae64260b9a241cbe46523",
+            "evidence-51aef6137c3a3d96838cab6d",
+            "evidence-522a66dfc7382fe22418137f",
+            "evidence-9531922749f4efe28afd3626",
+            "evidence-b4b4c6a874d0f2ecc462010c",
+            "evidence-e19cd8a3c551fa57d6b8c936",
+            "evidence-e38b61e3cab1f67ba0725ed0"
+          ]
+        },
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-10cc2ad156d9aaafa6e444b8",
+            "evidence_id": "evidence-11fec1a85f77240ace5ee5a6",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:4 | rows:4-4 | chars:0-26",
+            "preview_text": "名册外现场追加、已核实到场 | 12人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-2c2773645a6fee1d79a3d505",
+            "evidence_id": "evidence-1a734238604d9d6d36f7a11d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:5 | rows:5-5 | chars:0-24",
+            "preview_text": "复核后的实际到场合计 | 68人 | 尚无汇总数",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-cc16becf7e228301336643ce",
+            "evidence_id": "evidence-2ea1b0b57b7fe80f14f93d2d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b1 | chars:0-31",
+            "preview_text": "以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-75b90c4d54742fff3bd6d62c",
+            "evidence_id": "evidence-32898176273f0d26ad3d227c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b5 | chars:0-73",
+            "preview_text": "范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b727cf831e6157e43af6b40a",
+            "evidence_id": "evidence-3b7ae64260b9a241cbe46523",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:1 | rows:1-1 | chars:0-26",
+            "preview_text": "登记项目 | 2027年六月场 | 2027年七月场",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-136c3c7114dc52b243404997",
+            "evidence_id": "evidence-51aef6137c3a3d96838cab6d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b2 | chars:0-40",
+            "preview_text": "本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-546878fd84dd96e9a476452a",
+            "evidence_id": "evidence-522a66dfc7382fe22418137f",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:2 | rows:2-2 | chars:0-19",
+            "preview_text": "预定参加目标 | 70人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8ec8ecd85dac827cc1b7876e",
+            "evidence_id": "evidence-9531922749f4efe28afd3626",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-71",
+            "preview_text": "范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-4f2e89bf77b19ff585963926",
+            "evidence_id": "evidence-b4b4c6a874d0f2ecc462010c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:3 | rows:3-3 | chars:0-23",
+            "preview_text": "正式名册内已核实到场 | 56人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-229baa9a0360ca27ce5b0c3f",
+            "evidence_id": "evidence-e19cd8a3c551fa57d6b8c936",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b4 | chars:0-63",
+            "preview_text": "范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-80bb9d0944f588dd500a0b69",
+            "evidence_id": "evidence-e38b61e3cab1f67ba0725ed0",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b0 | chars:0-13",
+            "preview_text": "消防演练登记单（合成样本）",
+            "score": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "verified_section",
+      "schema_version": "verified-section-stream.v1",
+      "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+      "trace_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+      "sequence": 3,
+      "section": {
+        "schema_version": "verified-section-view.v1",
+        "section_id": "verified-section-5358fe6eabed7e22bcf272a7",
+        "analysis_input_ref": {
+          "artifact_id": "analysis-input-27d0d31e3baa150e426fcc69",
+          "revision": 1,
+          "artifact_hash": "e19be12a6d64939ea5c5bc2ded0c15f88ddae8bb4b97275b63c9479fe4ad5b73"
+        },
+        "finding": {
+          "finding_id": "section-finding-5358fe6eabed7e22bcf272a7",
+          "text": "六月场数字关系：名册+追加=合计：\n\n六月场正式名册内已核实到场56人，名册外现场追加已核实到场12人，复核后实际到场合计68人。范围脚注①说明名册内人员与现场追加互不重叠、合计由这两组实际到场人员组成，故56+12=68，与表中合计68人一致，数字未打架。",
+          "statement_kind": "fact",
+          "claim_id": "attachment-semantic-claim-0d5d5fea7cf1d937cfebcb4f",
+          "citation_ids": [
+            "citation-10cc2ad156d9aaafa6e444b8",
+            "citation-2c2773645a6fee1d79a3d505",
+            "citation-cc16becf7e228301336643ce",
+            "citation-75b90c4d54742fff3bd6d62c",
+            "citation-b727cf831e6157e43af6b40a",
+            "citation-136c3c7114dc52b243404997",
+            "citation-546878fd84dd96e9a476452a",
+            "citation-8ec8ecd85dac827cc1b7876e",
+            "citation-4f2e89bf77b19ff585963926",
+            "citation-229baa9a0360ca27ce5b0c3f",
+            "citation-80bb9d0944f588dd500a0b69"
+          ],
+          "evidence_ids": [
+            "evidence-11fec1a85f77240ace5ee5a6",
+            "evidence-1a734238604d9d6d36f7a11d",
+            "evidence-2ea1b0b57b7fe80f14f93d2d",
+            "evidence-32898176273f0d26ad3d227c",
+            "evidence-3b7ae64260b9a241cbe46523",
+            "evidence-51aef6137c3a3d96838cab6d",
+            "evidence-522a66dfc7382fe22418137f",
+            "evidence-9531922749f4efe28afd3626",
+            "evidence-b4b4c6a874d0f2ecc462010c",
+            "evidence-e19cd8a3c551fa57d6b8c936",
+            "evidence-e38b61e3cab1f67ba0725ed0"
+          ]
+        },
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-10cc2ad156d9aaafa6e444b8",
+            "evidence_id": "evidence-11fec1a85f77240ace5ee5a6",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:4 | rows:4-4 | chars:0-26",
+            "preview_text": "名册外现场追加、已核实到场 | 12人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-2c2773645a6fee1d79a3d505",
+            "evidence_id": "evidence-1a734238604d9d6d36f7a11d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:5 | rows:5-5 | chars:0-24",
+            "preview_text": "复核后的实际到场合计 | 68人 | 尚无汇总数",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-cc16becf7e228301336643ce",
+            "evidence_id": "evidence-2ea1b0b57b7fe80f14f93d2d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b1 | chars:0-31",
+            "preview_text": "以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-75b90c4d54742fff3bd6d62c",
+            "evidence_id": "evidence-32898176273f0d26ad3d227c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b5 | chars:0-73",
+            "preview_text": "范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b727cf831e6157e43af6b40a",
+            "evidence_id": "evidence-3b7ae64260b9a241cbe46523",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:1 | rows:1-1 | chars:0-26",
+            "preview_text": "登记项目 | 2027年六月场 | 2027年七月场",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-136c3c7114dc52b243404997",
+            "evidence_id": "evidence-51aef6137c3a3d96838cab6d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b2 | chars:0-40",
+            "preview_text": "本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-546878fd84dd96e9a476452a",
+            "evidence_id": "evidence-522a66dfc7382fe22418137f",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:2 | rows:2-2 | chars:0-19",
+            "preview_text": "预定参加目标 | 70人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8ec8ecd85dac827cc1b7876e",
+            "evidence_id": "evidence-9531922749f4efe28afd3626",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-71",
+            "preview_text": "范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-4f2e89bf77b19ff585963926",
+            "evidence_id": "evidence-b4b4c6a874d0f2ecc462010c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:3 | rows:3-3 | chars:0-23",
+            "preview_text": "正式名册内已核实到场 | 56人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-229baa9a0360ca27ce5b0c3f",
+            "evidence_id": "evidence-e19cd8a3c551fa57d6b8c936",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b4 | chars:0-63",
+            "preview_text": "范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-80bb9d0944f588dd500a0b69",
+            "evidence_id": "evidence-e38b61e3cab1f67ba0725ed0",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b0 | chars:0-13",
+            "preview_text": "消防演练登记单（合成样本）",
+            "score": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 27,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 32064,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 27,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 32064,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 29,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 32100,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 29,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 32100,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 31,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 32134,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": "2026-11-03T06:22:09.494747Z",
+            "elapsed_ms": 6858,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 31,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 32134,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": "2026-11-03T06:22:09.494747Z",
+            "elapsed_ms": 6858,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "请帮我审阅这张演练登记单：六月的目标完成情况怎样，各登记数字是否打架？请把能算清的差异算出来并说明依据。另外，七月目前参加了多少人，凭这张单能下结论吗？",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "doc",
+      "reason": "attachment_full_text_primary",
+      "flags": {
+        "attachment_full_text_primary": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "attachment_full_text_primary",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 结论\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "六月场预定参加目标70人，复核后实际到场合计68人，实际比目标少2人，未达成目标；表中56+12=68与“实际到场合计68人”一"
+    },
+    {
+      "type": "answer_delta",
+      "content": "致，登记数字未打架。七月场本单未提供任何人数或汇总数，凭此单无法得出七月目前参加人数的结论。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 文件概览\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "本单为消防演练登记单，把2027年六月场与七月场并列展示：六月场已完成复核并填全名册到场、现场追加、合计等人数；七月场尚在登记，"
+    },
+    {
+      "type": "answer_delta",
+      "content": "各人数项均标“本单未列”，合计处标“尚无汇总数”。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 核心发现\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. 六月场数字关系：名册+追加=合计：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   六月场正式名册内已核实到场56人，名册外现场追加已核实到场12人，复核后实际到场合计68人。范围脚注①说明名册内人员与现场"
+    },
+    {
+      "type": "answer_delta",
+      "content": "追加互不重叠、合计由这两组实际到场人员组成，故56+12=68，与表中合计68人一致，数字未打架。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. 六月场目标达成：缺2人：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   预定参加目标70人，复核后实际到场合计68人；范围脚注②说明目标针对该场全部实际到场人员，名册与现场追加均在考察范围内，故"
+    },
+    {
+      "type": "answer_delta",
+      "content": "两者口径可比较。70−68=2，六月实际到场比目标少2人，未达成目标。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. 七月场无法得出参加人数：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   七月场各登记项目均标“本单未列”，实际到场合计处标“尚无汇总数”；范围脚注③明确说明七月场未提供名册到场数、现场追加数或当"
+    },
+    {
+      "type": "answer_delta",
+      "content": "前实际合计，也未约定两场人数相等或差额固定，六月场结果不代表七月场。因此凭此单不能得出七月场目前参加人数的结论。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 行动建议\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "—"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 67,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 32755,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": "2026-11-03T06:22:09.494747Z",
+            "elapsed_ms": 6858,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+        "sequence": 67,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": [],
+        "started_at": "2026-11-03T06:21:37.359768Z",
+        "elapsed_ms": 32755,
+        "operations": [
+          {
+            "operation_id": "op-2dc18ecd1e967ddd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:41.115923Z",
+            "finished_at": "2026-11-03T06:21:42.941212Z",
+            "elapsed_ms": 1801,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-063708a8beb297a8",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+            "source_name": "两场消防演练登记单.docx",
+            "started_at": "2026-11-03T06:21:42.958476Z",
+            "finished_at": "2026-11-03T06:21:43.042533Z",
+            "elapsed_ms": 80,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-139f37da67ba0654",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "failed",
+            "label": "分析已读取内容",
+            "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:43.091594Z",
+            "finished_at": "2026-11-03T06:21:54.463134Z",
+            "elapsed_ms": 11342,
+            "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+          },
+          {
+            "operation_id": "op-6efd5542175335b9",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:21:54.518856Z",
+            "finished_at": "2026-11-03T06:22:02.491702Z",
+            "elapsed_ms": 7934,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f0f2eb2c08fe8a03",
+            "ordinal": 5,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.513315Z",
+            "finished_at": "2026-11-03T06:22:02.569451Z",
+            "elapsed_ms": 50,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9ad1cb735f230b62",
+            "ordinal": 6,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-03T06:22:02.635201Z",
+            "finished_at": "2026-11-03T06:22:09.494747Z",
+            "elapsed_ms": 6858,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "answer_view",
+      "view_model": {
+        "view_model_id": "answer-view-47beaadaf1c0128501067822",
+        "delivery_plan_ref": {
+          "artifact_id": "delivery-plan-f63c2a3cb93219f426c4600c",
+          "revision": 1,
+          "artifact_hash": "61c87453a535401799e3e894d8f708c26b5b085d185357f6f90efc568126b5c3"
+        },
+        "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "trace_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+        "status": "ready",
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "data_as_of": null,
+        "blocks": [
+          {
+            "block_id": "answer-block-d39aff82dc8710c93865f703",
+            "label": "结论",
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-6e7386e752e6113dd1347edf"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-11fec1a85f77240ace5ee5a6",
+                "evidence-1a734238604d9d6d36f7a11d",
+                "evidence-2ea1b0b57b7fe80f14f93d2d",
+                "evidence-32898176273f0d26ad3d227c",
+                "evidence-3b7ae64260b9a241cbe46523",
+                "evidence-51aef6137c3a3d96838cab6d",
+                "evidence-522a66dfc7382fe22418137f",
+                "evidence-9531922749f4efe28afd3626",
+                "evidence-b4b4c6a874d0f2ecc462010c",
+                "evidence-e19cd8a3c551fa57d6b8c936",
+                "evidence-e38b61e3cab1f67ba0725ed0"
+              ]
+            },
+            "citation_ids": [
+              "citation-10cc2ad156d9aaafa6e444b8",
+              "citation-2c2773645a6fee1d79a3d505",
+              "citation-cc16becf7e228301336643ce",
+              "citation-75b90c4d54742fff3bd6d62c",
+              "citation-b727cf831e6157e43af6b40a",
+              "citation-136c3c7114dc52b243404997",
+              "citation-546878fd84dd96e9a476452a",
+              "citation-8ec8ecd85dac827cc1b7876e",
+              "citation-4f2e89bf77b19ff585963926",
+              "citation-229baa9a0360ca27ce5b0c3f",
+              "citation-80bb9d0944f588dd500a0b69"
+            ],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "六月场预定参加目标70人，复核后实际到场合计68人，实际比目标少2人，未达成目标；表中56+12=68与“实际到场合计68人”一致，登记数字未打架。七月场本单未提供任何人数或汇总数，凭此单无法得出七月目前参加人数的结论。"
+          },
+          {
+            "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+            "label": "文件概览",
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-813b6b3230d2a1c2ab19b927"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-11fec1a85f77240ace5ee5a6",
+                "evidence-1a734238604d9d6d36f7a11d",
+                "evidence-2ea1b0b57b7fe80f14f93d2d",
+                "evidence-32898176273f0d26ad3d227c",
+                "evidence-3b7ae64260b9a241cbe46523",
+                "evidence-51aef6137c3a3d96838cab6d",
+                "evidence-522a66dfc7382fe22418137f",
+                "evidence-9531922749f4efe28afd3626",
+                "evidence-b4b4c6a874d0f2ecc462010c",
+                "evidence-e19cd8a3c551fa57d6b8c936",
+                "evidence-e38b61e3cab1f67ba0725ed0"
+              ]
+            },
+            "citation_ids": [
+              "citation-10cc2ad156d9aaafa6e444b8",
+              "citation-2c2773645a6fee1d79a3d505",
+              "citation-cc16becf7e228301336643ce",
+              "citation-75b90c4d54742fff3bd6d62c",
+              "citation-b727cf831e6157e43af6b40a",
+              "citation-136c3c7114dc52b243404997",
+              "citation-546878fd84dd96e9a476452a",
+              "citation-8ec8ecd85dac827cc1b7876e",
+              "citation-4f2e89bf77b19ff585963926",
+              "citation-229baa9a0360ca27ce5b0c3f",
+              "citation-80bb9d0944f588dd500a0b69"
+            ],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "本单为消防演练登记单，把2027年六月场与七月场并列展示：六月场已完成复核并填全名册到场、现场追加、合计等人数；七月场尚在登记，各人数项均标“本单未列”，合计处标“尚无汇总数”。"
+          },
+          {
+            "block_id": "answer-block-960e17975f42a2585dc0753d",
+            "label": "核心发现",
+            "order": 2,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-0d5d5fea7cf1d937cfebcb4f",
+                "attachment-semantic-claim-b7899e37b26a4b045838016d",
+                "attachment-semantic-claim-42afd3a9900d35e3140ee95b"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-11fec1a85f77240ace5ee5a6",
+                "evidence-1a734238604d9d6d36f7a11d",
+                "evidence-2ea1b0b57b7fe80f14f93d2d",
+                "evidence-32898176273f0d26ad3d227c",
+                "evidence-3b7ae64260b9a241cbe46523",
+                "evidence-51aef6137c3a3d96838cab6d",
+                "evidence-522a66dfc7382fe22418137f",
+                "evidence-9531922749f4efe28afd3626",
+                "evidence-b4b4c6a874d0f2ecc462010c",
+                "evidence-e19cd8a3c551fa57d6b8c936",
+                "evidence-e38b61e3cab1f67ba0725ed0"
+              ]
+            },
+            "citation_ids": [
+              "citation-10cc2ad156d9aaafa6e444b8",
+              "citation-2c2773645a6fee1d79a3d505",
+              "citation-cc16becf7e228301336643ce",
+              "citation-75b90c4d54742fff3bd6d62c",
+              "citation-b727cf831e6157e43af6b40a",
+              "citation-136c3c7114dc52b243404997",
+              "citation-546878fd84dd96e9a476452a",
+              "citation-8ec8ecd85dac827cc1b7876e",
+              "citation-4f2e89bf77b19ff585963926",
+              "citation-229baa9a0360ca27ce5b0c3f",
+              "citation-80bb9d0944f588dd500a0b69"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-53b4ddc909b8d4bf20a575ef",
+                "text": "六月场数字关系：名册+追加=合计：\n\n六月场正式名册内已核实到场56人，名册外现场追加已核实到场12人，复核后实际到场合计68人。范围脚注①说明名册内人员与现场追加互不重叠、合计由这两组实际到场人员组成，故56+12=68，与表中合计68人一致，数字未打架。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-0d5d5fea7cf1d937cfebcb4f",
+                "citation_ids": [
+                  "citation-10cc2ad156d9aaafa6e444b8",
+                  "citation-2c2773645a6fee1d79a3d505",
+                  "citation-cc16becf7e228301336643ce",
+                  "citation-75b90c4d54742fff3bd6d62c",
+                  "citation-b727cf831e6157e43af6b40a",
+                  "citation-136c3c7114dc52b243404997",
+                  "citation-546878fd84dd96e9a476452a",
+                  "citation-8ec8ecd85dac827cc1b7876e",
+                  "citation-4f2e89bf77b19ff585963926",
+                  "citation-229baa9a0360ca27ce5b0c3f",
+                  "citation-80bb9d0944f588dd500a0b69"
+                ],
+                "evidence_ids": [
+                  "evidence-11fec1a85f77240ace5ee5a6",
+                  "evidence-1a734238604d9d6d36f7a11d",
+                  "evidence-2ea1b0b57b7fe80f14f93d2d",
+                  "evidence-32898176273f0d26ad3d227c",
+                  "evidence-3b7ae64260b9a241cbe46523",
+                  "evidence-51aef6137c3a3d96838cab6d",
+                  "evidence-522a66dfc7382fe22418137f",
+                  "evidence-9531922749f4efe28afd3626",
+                  "evidence-b4b4c6a874d0f2ecc462010c",
+                  "evidence-e19cd8a3c551fa57d6b8c936",
+                  "evidence-e38b61e3cab1f67ba0725ed0"
+                ]
+              },
+              {
+                "finding_id": "finding-1aaced8aef41d5cb13592fd6",
+                "text": "六月场目标达成：缺2人：\n\n预定参加目标70人，复核后实际到场合计68人；范围脚注②说明目标针对该场全部实际到场人员，名册与现场追加均在考察范围内，故两者口径可比较。70−68=2，六月实际到场比目标少2人，未达成目标。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-b7899e37b26a4b045838016d",
+                "citation_ids": [
+                  "citation-10cc2ad156d9aaafa6e444b8",
+                  "citation-2c2773645a6fee1d79a3d505",
+                  "citation-cc16becf7e228301336643ce",
+                  "citation-75b90c4d54742fff3bd6d62c",
+                  "citation-b727cf831e6157e43af6b40a",
+                  "citation-136c3c7114dc52b243404997",
+                  "citation-546878fd84dd96e9a476452a",
+                  "citation-8ec8ecd85dac827cc1b7876e",
+                  "citation-4f2e89bf77b19ff585963926",
+                  "citation-229baa9a0360ca27ce5b0c3f",
+                  "citation-80bb9d0944f588dd500a0b69"
+                ],
+                "evidence_ids": [
+                  "evidence-11fec1a85f77240ace5ee5a6",
+                  "evidence-1a734238604d9d6d36f7a11d",
+                  "evidence-2ea1b0b57b7fe80f14f93d2d",
+                  "evidence-32898176273f0d26ad3d227c",
+                  "evidence-3b7ae64260b9a241cbe46523",
+                  "evidence-51aef6137c3a3d96838cab6d",
+                  "evidence-522a66dfc7382fe22418137f",
+                  "evidence-9531922749f4efe28afd3626",
+                  "evidence-b4b4c6a874d0f2ecc462010c",
+                  "evidence-e19cd8a3c551fa57d6b8c936",
+                  "evidence-e38b61e3cab1f67ba0725ed0"
+                ]
+              },
+              {
+                "finding_id": "finding-cd8c19bf0fcd2fe60a6f1d31",
+                "text": "七月场无法得出参加人数：\n\n七月场各登记项目均标“本单未列”，实际到场合计处标“尚无汇总数”；范围脚注③明确说明七月场未提供名册到场数、现场追加数或当前实际合计，也未约定两场人数相等或差额固定，六月场结果不代表七月场。因此凭此单不能得出七月场目前参加人数的结论。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-42afd3a9900d35e3140ee95b",
+                "citation_ids": [
+                  "citation-10cc2ad156d9aaafa6e444b8",
+                  "citation-2c2773645a6fee1d79a3d505",
+                  "citation-cc16becf7e228301336643ce",
+                  "citation-75b90c4d54742fff3bd6d62c",
+                  "citation-b727cf831e6157e43af6b40a",
+                  "citation-136c3c7114dc52b243404997",
+                  "citation-546878fd84dd96e9a476452a",
+                  "citation-8ec8ecd85dac827cc1b7876e",
+                  "citation-4f2e89bf77b19ff585963926",
+                  "citation-229baa9a0360ca27ce5b0c3f",
+                  "citation-80bb9d0944f588dd500a0b69"
+                ],
+                "evidence_ids": [
+                  "evidence-11fec1a85f77240ace5ee5a6",
+                  "evidence-1a734238604d9d6d36f7a11d",
+                  "evidence-2ea1b0b57b7fe80f14f93d2d",
+                  "evidence-32898176273f0d26ad3d227c",
+                  "evidence-3b7ae64260b9a241cbe46523",
+                  "evidence-51aef6137c3a3d96838cab6d",
+                  "evidence-522a66dfc7382fe22418137f",
+                  "evidence-9531922749f4efe28afd3626",
+                  "evidence-b4b4c6a874d0f2ecc462010c",
+                  "evidence-e19cd8a3c551fa57d6b8c936",
+                  "evidence-e38b61e3cab1f67ba0725ed0"
+                ]
+              }
+            ]
+          },
+          {
+            "block_id": "answer-block-cb6ca840425313209c3e6d58",
+            "label": "行动建议",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-11fec1a85f77240ace5ee5a6",
+                "evidence-1a734238604d9d6d36f7a11d",
+                "evidence-2ea1b0b57b7fe80f14f93d2d",
+                "evidence-32898176273f0d26ad3d227c",
+                "evidence-3b7ae64260b9a241cbe46523",
+                "evidence-51aef6137c3a3d96838cab6d",
+                "evidence-522a66dfc7382fe22418137f",
+                "evidence-9531922749f4efe28afd3626",
+                "evidence-b4b4c6a874d0f2ecc462010c",
+                "evidence-e19cd8a3c551fa57d6b8c936",
+                "evidence-e38b61e3cab1f67ba0725ed0"
+              ]
+            },
+            "citation_ids": [],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "—"
+          },
+          {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 4,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-11fec1a85f77240ace5ee5a6",
+                "evidence-1a734238604d9d6d36f7a11d",
+                "evidence-2ea1b0b57b7fe80f14f93d2d",
+                "evidence-32898176273f0d26ad3d227c",
+                "evidence-3b7ae64260b9a241cbe46523",
+                "evidence-51aef6137c3a3d96838cab6d",
+                "evidence-522a66dfc7382fe22418137f",
+                "evidence-9531922749f4efe28afd3626",
+                "evidence-b4b4c6a874d0f2ecc462010c",
+                "evidence-e19cd8a3c551fa57d6b8c936",
+                "evidence-e38b61e3cab1f67ba0725ed0"
+              ]
+            },
+            "citation_ids": [
+              "citation-10cc2ad156d9aaafa6e444b8",
+              "citation-2c2773645a6fee1d79a3d505",
+              "citation-cc16becf7e228301336643ce",
+              "citation-75b90c4d54742fff3bd6d62c",
+              "citation-b727cf831e6157e43af6b40a",
+              "citation-136c3c7114dc52b243404997",
+              "citation-546878fd84dd96e9a476452a",
+              "citation-8ec8ecd85dac827cc1b7876e",
+              "citation-4f2e89bf77b19ff585963926",
+              "citation-229baa9a0360ca27ce5b0c3f",
+              "citation-80bb9d0944f588dd500a0b69"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        ],
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-10cc2ad156d9aaafa6e444b8",
+            "evidence_id": "evidence-11fec1a85f77240ace5ee5a6",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:4 | rows:4-4 | chars:0-26",
+            "preview_text": "名册外现场追加、已核实到场 | 12人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-2c2773645a6fee1d79a3d505",
+            "evidence_id": "evidence-1a734238604d9d6d36f7a11d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:5 | rows:5-5 | chars:0-24",
+            "preview_text": "复核后的实际到场合计 | 68人 | 尚无汇总数",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-cc16becf7e228301336643ce",
+            "evidence_id": "evidence-2ea1b0b57b7fe80f14f93d2d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b1 | chars:0-31",
+            "preview_text": "以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-75b90c4d54742fff3bd6d62c",
+            "evidence_id": "evidence-32898176273f0d26ad3d227c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b5 | chars:0-73",
+            "preview_text": "范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b727cf831e6157e43af6b40a",
+            "evidence_id": "evidence-3b7ae64260b9a241cbe46523",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:1 | rows:1-1 | chars:0-26",
+            "preview_text": "登记项目 | 2027年六月场 | 2027年七月场",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-136c3c7114dc52b243404997",
+            "evidence_id": "evidence-51aef6137c3a3d96838cab6d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b2 | chars:0-40",
+            "preview_text": "本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-546878fd84dd96e9a476452a",
+            "evidence_id": "evidence-522a66dfc7382fe22418137f",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:2 | rows:2-2 | chars:0-19",
+            "preview_text": "预定参加目标 | 70人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8ec8ecd85dac827cc1b7876e",
+            "evidence_id": "evidence-9531922749f4efe28afd3626",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-71",
+            "preview_text": "范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-4f2e89bf77b19ff585963926",
+            "evidence_id": "evidence-b4b4c6a874d0f2ecc462010c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+            "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:3 | rows:3-3 | chars:0-23",
+            "preview_text": "正式名册内已核实到场 | 56人 | 本单未列",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-229baa9a0360ca27ce5b0c3f",
+            "evidence_id": "evidence-e19cd8a3c551fa57d6b8c936",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b4 | chars:0-63",
+            "preview_text": "范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-80bb9d0944f588dd500a0b69",
+            "evidence_id": "evidence-e38b61e3cab1f67ba0725ed0",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fbcb52f45086461b9f75932e3876c53c",
+            "file_name": "两场消防演练登记单.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b0 | chars:0-13",
+            "preview_text": "消防演练登记单（合成样本）",
+            "score": null
+          }
+        ],
+        "artifacts": [],
+        "capabilities": [
+          {
+            "capability_id": "answer_view_v1",
+            "enabled": true,
+            "disabled_reason": null
+          },
+          {
+            "capability_id": "attachment-document.v2",
+            "enabled": true,
+            "disabled_reason": null
+          }
+        ],
+        "reason_codes": [
+          "DELIVERY_PLAN_READY"
+        ],
+        "created_at": "2026-11-03T06:22:03.263204Z",
+        "schema_version": "answer-view-model.v1",
+        "content_hash": "23206d5ef837ba0e15179a857dd6b518c9540bac715e0c54537a09faba5c290c"
+      }
+    },
+    {
+      "type": "done",
+      "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+      "latency_ms": 32776
+    }
+  ],
+  "attempt": 1,
+  "attempt_start": 0,
+  "model_calls": 3,
+  "model_measurements": [
+    {
+      "seconds": 1.8010020000074292,
+      "usage": {
+        "prompt_tokens_estimate": 4375,
+        "streaming": false,
+        "model": "deepseek-v4-pro",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 4545,
+        "completion_tokens": 64,
+        "tool_response_shape": {
+          "call_count": 1,
+          "duplicate_call_ids": false,
+          "unknown_tool": false,
+          "reused_call_id": false
+        }
+      },
+      "status": "completed"
+    },
+    {
+      "seconds": 11.342965300005744,
+      "usage": {
+        "prompt_tokens_estimate": 7435,
+        "streaming": false,
+        "model": "deepseek-v4-pro",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 9006,
+        "completion_tokens": 676,
+        "tool_response_shape": {
+          "call_count": 1,
+          "duplicate_call_ids": false,
+          "unknown_tool": false,
+          "reused_call_id": false
+        }
+      },
+      "status": "failed",
+      "invalid_tool_arguments": true
+    },
+    {
+      "seconds": 7.93474700000661,
+      "usage": {
+        "prompt_tokens_estimate": 8247,
+        "streaming": false,
+        "model": "deepseek-v4-pro",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 9816,
+        "completion_tokens": 695,
+        "tool_response_shape": {
+          "call_count": 1,
+          "duplicate_call_ids": false,
+          "unknown_tool": false,
+          "reused_call_id": false
+        }
+      },
+      "status": "completed"
+    }
+  ],
+  "tool_calls": [
+    {
+      "name": "read_attachment",
+      "arguments": {
+        "attachment_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+        "chunk_ids": [],
+        "query": null,
+        "gap": null
+      },
+      "outcome": "completed",
+      "at": 1793686903.0201416
+    },
+    {
+      "name": "submit_attachment_analysis",
+      "arguments": {
+        "draft": {
+          "schema_version": "attachment-analysis-draft.v1",
+          "claims": [
+            {
+              "source_refs": [
+                "att_fbcb52f45086461b9f75932e3876c53c"
+              ],
+              "source_chunk_ids": [
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+              ],
+              "document": {
+                "schema_version": "attachment-document.v2",
+                "slot": "conclusion",
+                "title": "",
+                "body": "六月场预定参加目标70人，复核后实际到场合计68人，实际比目标少2人，未达成目标；表中56+12=68与“实际到场合计68人”一致，登记数字未打架。七月场本单未提供任何人数或汇总数，凭此单无法得出七月目前参加人数的结论。",
+                "items": [],
+                "note": "",
+                "audience": ""
+              },
+              "record_set": null,
+              "statement_kind": null,
+              "source_type_column": null
+            },
+            {
+              "source_refs": [
+                "att_fbcb52f45086461b9f75932e3876c53c"
+              ],
+              "source_chunk_ids": [
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+              ],
+              "document": {
+                "schema_version": "attachment-document.v2",
+                "slot": "overview",
+                "title": "",
+                "body": "本单为消防演练登记单，把2027年六月场与七月场并列展示：六月场已完成复核并填全名册到场、现场追加、合计等人数；七月场尚在登记，各人数项均标“本单未列”，合计处标“尚无汇总数”。",
+                "items": [],
+                "note": "",
+                "audience": ""
+              },
+              "record_set": null,
+              "statement_kind": null,
+              "source_type_column": null
+            },
+            {
+              "source_refs": [
+                "att_fbcb52f45086461b9f75932e3876c53c"
+              ],
+              "source_chunk_ids": [
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+              ],
+              "document": {
+                "schema_version": "attachment-document.v2",
+                "slot": "finding",
+                "title": "六月场数字关系：名册+追加=合计",
+                "body": "六月场正式名册内已核实到场56人，名册外现场追加已核实到场12人，复核后实际到场合计68人。范围脚注①说明名册内人员与现场追加互不重叠、合计由这两组实际到场人员组成，故56+12=68，与表中合计68人一致，数字未打架。",
+                "items": [],
+                "note": "",
+                "audience": ""
+              },
+              "record_set": null,
+              "statement_kind": null,
+              "source_type_column": null
+            },
+            {
+              "source_refs": [
+                "att_fbcb52f45086461b9f75932e3876c53c"
+              ],
+              "source_chunk_ids": [
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+              ],
+              "document": {
+                "schema_version": "attachment-document.v2",
+                "slot": "finding",
+                "title": "六月场目标达成：缺2人",
+                "body": "预定参加目标70人，复核后实际到场合计68人；范围脚注②说明目标针对该场全部实际到场人员，名册与现场追加均在考察范围内，故两者口径可比较。70−68=2，六月实际到场比目标少2人，未达成目标。",
+                "items": [],
+                "note": "",
+                "audience": ""
+              },
+              "record_set": null,
+              "statement_kind": null,
+              "source_type_column": null
+            },
+            {
+              "source_refs": [
+                "att_fbcb52f45086461b9f75932e3876c53c"
+              ],
+              "source_chunk_ids": [
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+                "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+              ],
+              "document": {
+                "schema_version": "attachment-document.v2",
+                "slot": "finding",
+                "title": "七月场无法得出参加人数",
+                "body": "七月场各登记项目均标“本单未列”，实际到场合计处标“尚无汇总数”；范围脚注③明确说明七月场未提供名册到场数、现场追加数或当前实际合计，也未约定两场人数相等或差额固定，六月场结果不代表七月场。因此凭此单不能得出七月场目前参加人数的结论。",
+                "items": [],
+                "note": "",
+                "audience": ""
+              },
+              "record_set": null,
+              "statement_kind": null,
+              "source_type_column": null
+            }
+          ]
+        },
+        "sheet_name": null
+      },
+      "outcome": "submitted",
+      "at": 1793686922.5482447
+    }
+  ],
+  "operations": {},
+  "sources": {
+    "att_fbcb52f45086461b9f75932e3876c53c": {
+      "text": "消防演练登记单（合成样本）\n以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。\n本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。\n范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。\n范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。\n范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。\n登记项目 | 2027年六月场 | 2027年七月场\n预定参加目标 | 70人 | 本单未列\n正式名册内已核实到场 | 56人 | 本单未列\n名册外现场追加、已核实到场 | 12人 | 本单未列\n复核后的实际到场合计 | 68人 | 尚无汇总数",
+      "content_sha256": "420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "text_sha256": "67c14e75212491a2eb539167fcff6b9fcf227a9adf0719e03700e6c2f9d45d31",
+      "source_version": "2026-11-03T06:09:23.346911+00:00",
+      "file_name": "两场消防演练登记单.docx",
+      "read_chunks": {
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b": "消防演练登记单（合成样本）",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82": "以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4": "本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c": "范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5": "范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15": "范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75": "登记项目 | 2027年六月场 | 2027年七月场",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7": "预定参加目标 | 70人 | 本单未列",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa": "正式名册内已核实到场 | 56人 | 本单未列",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4": "名册外现场追加、已核实到场 | 12人 | 本单未列",
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03": "复核后的实际到场合计 | 68人 | 尚无汇总数"
+      },
+      "read_locators": {
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b0",
+          "char_start": 0,
+          "char_end": 13
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b1",
+          "char_start": 0,
+          "char_end": 31
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b2",
+          "char_start": 0,
+          "char_end": 40
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b3",
+          "char_start": 0,
+          "char_end": 71
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b4",
+          "char_start": 0,
+          "char_end": 63
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": null,
+          "row_start": null,
+          "row_end": null,
+          "source_span": "b5",
+          "char_start": 0,
+          "char_end": 73
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+          "row_start": 1,
+          "row_end": 1,
+          "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:1",
+          "char_start": 0,
+          "char_end": 26
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+          "row_start": 2,
+          "row_end": 2,
+          "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:2",
+          "char_start": 0,
+          "char_end": 19
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+          "row_start": 3,
+          "row_end": 3,
+          "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:3",
+          "char_start": 0,
+          "char_end": 23
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+          "row_start": 4,
+          "row_end": 4,
+          "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:4",
+          "char_start": 0,
+          "char_end": 26
+        },
+        "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03": {
+          "page": null,
+          "heading_path": [],
+          "sheet_name": null,
+          "table_id": "att_fbcb52f45086461b9f75932e3876c53c:t0",
+          "row_start": 5,
+          "row_end": 5,
+          "source_span": "table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:5",
+          "char_start": 0,
+          "char_end": 24
+        }
+      },
+      "manifest_hash": "a0ffd56a64f3b9eb8ad3aaf192e6dc2e617fb4465fcf86030cbb1326c8e4f917"
+    }
+  },
+  "rules": {},
+  "files": [],
+  "memory_revision": 2,
+  "error": null,
+  "resume": false,
+  "network_context": {
+    "schema_version": "resolved-network-context.v1",
+    "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "auth_session_id": "6f02211a-a4c0-4cb5-a46f-409a638964f9",
+    "workspace_id": "organization-default",
+    "conversation_session_id": "f5e7bedf323142649697ae3b6760e138",
+    "network_binding_revision": 1,
+    "answer_method": "cloud",
+    "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+    "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+    "release_id": "rel-20260721-073257",
+    "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "source_binding_version": "source-binding.sha256:4f576461e70c1db426e7da53c28fb197357b415070844bec87c561f0405ea68d",
+    "model_access_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "authorization_revision": 81,
+    "network_policy_revision": 434
+  },
+  "execution_progress": {
+    "schema_version": "execution-task-progress.v2",
+    "request_id": "aaab417e-3fb8-432e-bde8-94496b4798b9",
+    "agent_run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae",
+    "sequence": 67,
+    "plan_revision": 0,
+    "phase": "delivery",
+    "status": "completed",
+    "nodes": [],
+    "started_at": "2026-11-03T06:21:37.359768Z",
+    "elapsed_ms": 32755,
+    "operations": [
+      {
+        "operation_id": "op-2dc18ecd1e967ddd",
+        "ordinal": 1,
+        "kind": "analyze",
+        "status": "completed",
+        "label": "理解请求与选择操作",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-03T06:21:41.115923Z",
+        "finished_at": "2026-11-03T06:21:42.941212Z",
+        "elapsed_ms": 1801,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-063708a8beb297a8",
+        "ordinal": 2,
+        "kind": "read",
+        "status": "completed",
+        "label": "读取附件",
+        "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+        "source_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+        "source_name": "两场消防演练登记单.docx",
+        "started_at": "2026-11-03T06:21:42.958476Z",
+        "finished_at": "2026-11-03T06:21:43.042533Z",
+        "elapsed_ms": 80,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-139f37da67ba0654",
+        "ordinal": 3,
+        "kind": "analyze",
+        "status": "failed",
+        "label": "分析已读取内容",
+        "detail": "工具参数格式无效，未执行该操作；有剩余预算时将反馈给模型修正。",
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-03T06:21:43.091594Z",
+        "finished_at": "2026-11-03T06:21:54.463134Z",
+        "elapsed_ms": 11342,
+        "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+      },
+      {
+        "operation_id": "op-6efd5542175335b9",
+        "ordinal": 4,
+        "kind": "analyze",
+        "status": "completed",
+        "label": "分析已读取内容",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-03T06:21:54.518856Z",
+        "finished_at": "2026-11-03T06:22:02.491702Z",
+        "elapsed_ms": 7934,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-f0f2eb2c08fe8a03",
+        "ordinal": 5,
+        "kind": "analyze",
+        "status": "completed",
+        "label": "整理分析候选",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-03T06:22:02.513315Z",
+        "finished_at": "2026-11-03T06:22:02.569451Z",
+        "elapsed_ms": 50,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-9ad1cb735f230b62",
+        "ordinal": 6,
+        "kind": "verify",
+        "status": "completed",
+        "label": "核对原文与分析结果",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-03T06:22:02.635201Z",
+        "finished_at": "2026-11-03T06:22:09.494747Z",
+        "elapsed_ms": 6858,
+        "reason_code": null
+      }
+    ]
+  },
+  "progress_attempt": 1,
+  "total_model_measurements": [
+    {
+      "call_id": "ca371c1d44b845cdbdc1b6bf055e1aa2",
+      "purpose": "answer",
+      "operation": "tool_turn",
+      "model": "deepseek-v4-pro",
+      "role": "main_loop",
+      "streaming": false,
+      "started_at": 1793686901.277077,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 1639,
+      "prompt_tokens": 4545,
+      "completion_tokens": 64,
+      "total_tokens": 4609,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "call_id": "2652d1d37af4497ea147bfd023c550e9",
+      "purpose": "answer",
+      "operation": "tool_turn",
+      "model": "deepseek-v4-pro",
+      "role": "main_loop",
+      "streaming": false,
+      "started_at": 1793686903.2891564,
+      "status": "failed",
+      "usage_available": true,
+      "error_type": "InvalidToolArgumentsError",
+      "elapsed_ms": 11149,
+      "prompt_tokens": 9006,
+      "completion_tokens": 676,
+      "total_tokens": 9682,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "call_id": "f49f29846b9f46a0904303e4b1113ddc",
+      "purpose": "answer",
+      "operation": "tool_turn",
+      "model": "deepseek-v4-pro",
+      "role": "main_loop",
+      "streaming": false,
+      "started_at": 1793686914.7061212,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 7757,
+      "prompt_tokens": 9816,
+      "completion_tokens": 695,
+      "total_tokens": 10511,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "call_id": "bfa42fff1a8c438c873acadfd27967e2",
+      "purpose": "attachment_analysis",
+      "operation": "verification_reduce",
+      "model": "deepseek-v4-pro",
+      "role": "downstream",
+      "streaming": false,
+      "started_at": 1793686923.8977473,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 2461,
+      "prompt_tokens": 2192,
+      "completion_tokens": 21,
+      "total_tokens": 2213,
+      "finish_reason": "stop"
+    },
+    {
+      "call_id": "79c6ae5799d64644aba912b4b237754f",
+      "purpose": "attachment_analysis",
+      "operation": "verification_reduce",
+      "model": "deepseek-v4-pro",
+      "role": "downstream",
+      "streaming": false,
+      "started_at": 1793686923.924104,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 2979,
+      "prompt_tokens": 2207,
+      "completion_tokens": 21,
+      "total_tokens": 2228,
+      "finish_reason": "stop"
+    },
+    {
+      "call_id": "fff80e75a2d04fdba561abf991c25a79",
+      "purpose": "attachment_analysis",
+      "operation": "verification_reduce",
+      "model": "deepseek-v4-pro",
+      "role": "downstream",
+      "streaming": false,
+      "started_at": 1793686924.1425195,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 2641,
+      "prompt_tokens": 2204,
+      "completion_tokens": 21,
+      "total_tokens": 2225,
+      "finish_reason": "stop"
+    },
+    {
+      "call_id": "833798a7ec7f4b1994a8211142fb829d",
+      "purpose": "attachment_analysis",
+      "operation": "verification_reduce",
+      "model": "deepseek-v4-pro",
+      "role": "downstream",
+      "streaming": false,
+      "started_at": 1793686927.2272553,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 1707,
+      "prompt_tokens": 2197,
+      "completion_tokens": 21,
+      "total_tokens": 2218,
+      "finish_reason": "stop"
+    },
+    {
+      "call_id": "e5023e1ca9ec48b7a6e23a476affd6f7",
+      "purpose": "attachment_analysis",
+      "operation": "verification_reduce",
+      "model": "deepseek-v4-pro",
+      "role": "downstream",
+      "streaming": false,
+      "started_at": 1793686927.3733191,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 1999,
+      "prompt_tokens": 2187,
+      "completion_tokens": 21,
+      "total_tokens": 2208,
+      "finish_reason": "stop"
+    }
+  ],
+  "delegation": "attachment",
+  "analysis_draft": {
+    "schema_version": "attachment-analysis-draft.v1",
+    "claims": [
+      {
+        "source_refs": [
+          "att_fbcb52f45086461b9f75932e3876c53c"
+        ],
+        "source_chunk_ids": [
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+        ],
+        "document": {
+          "schema_version": "attachment-document.v2",
+          "slot": "conclusion",
+          "title": "",
+          "body": "六月场预定参加目标70人，复核后实际到场合计68人，实际比目标少2人，未达成目标；表中56+12=68与“实际到场合计68人”一致，登记数字未打架。七月场本单未提供任何人数或汇总数，凭此单无法得出七月目前参加人数的结论。",
+          "items": [],
+          "note": "",
+          "audience": ""
+        },
+        "record_set": null,
+        "statement_kind": null,
+        "source_type_column": null
+      },
+      {
+        "source_refs": [
+          "att_fbcb52f45086461b9f75932e3876c53c"
+        ],
+        "source_chunk_ids": [
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+        ],
+        "document": {
+          "schema_version": "attachment-document.v2",
+          "slot": "overview",
+          "title": "",
+          "body": "本单为消防演练登记单，把2027年六月场与七月场并列展示：六月场已完成复核并填全名册到场、现场追加、合计等人数；七月场尚在登记，各人数项均标“本单未列”，合计处标“尚无汇总数”。",
+          "items": [],
+          "note": "",
+          "audience": ""
+        },
+        "record_set": null,
+        "statement_kind": null,
+        "source_type_column": null
+      },
+      {
+        "source_refs": [
+          "att_fbcb52f45086461b9f75932e3876c53c"
+        ],
+        "source_chunk_ids": [
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+        ],
+        "document": {
+          "schema_version": "attachment-document.v2",
+          "slot": "finding",
+          "title": "六月场数字关系：名册+追加=合计",
+          "body": "六月场正式名册内已核实到场56人，名册外现场追加已核实到场12人，复核后实际到场合计68人。范围脚注①说明名册内人员与现场追加互不重叠、合计由这两组实际到场人员组成，故56+12=68，与表中合计68人一致，数字未打架。",
+          "items": [],
+          "note": "",
+          "audience": ""
+        },
+        "record_set": null,
+        "statement_kind": null,
+        "source_type_column": null
+      },
+      {
+        "source_refs": [
+          "att_fbcb52f45086461b9f75932e3876c53c"
+        ],
+        "source_chunk_ids": [
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+        ],
+        "document": {
+          "schema_version": "attachment-document.v2",
+          "slot": "finding",
+          "title": "六月场目标达成：缺2人",
+          "body": "预定参加目标70人，复核后实际到场合计68人；范围脚注②说明目标针对该场全部实际到场人员，名册与现场追加均在考察范围内，故两者口径可比较。70−68=2，六月实际到场比目标少2人，未达成目标。",
+          "items": [],
+          "note": "",
+          "audience": ""
+        },
+        "record_set": null,
+        "statement_kind": null,
+        "source_type_column": null
+      },
+      {
+        "source_refs": [
+          "att_fbcb52f45086461b9f75932e3876c53c"
+        ],
+        "source_chunk_ids": [
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4",
+          "att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03"
+        ],
+        "document": {
+          "schema_version": "attachment-document.v2",
+          "slot": "finding",
+          "title": "七月场无法得出参加人数",
+          "body": "七月场各登记项目均标“本单未列”，实际到场合计处标“尚无汇总数”；范围脚注③明确说明七月场未提供名册到场数、现场追加数或当前实际合计，也未约定两场人数相等或差额固定，六月场结果不代表七月场。因此凭此单不能得出七月场目前参加人数的结论。",
+          "items": [],
+          "note": "",
+          "audience": ""
+        },
+        "record_set": null,
+        "statement_kind": null,
+        "source_type_column": null
+      }
+    ]
+  },
+  "excel_sheet_name": null,
+  "transcript": [
+    {
+      "content": "请帮我审阅这张演练登记单：六月的目标完成情况怎样，各登记数字是否打架？请把能算清的差异算出来并说明依据。另外，七月目前参加了多少人，凭这张单能下结论吗？\n本轮可读取附件标识：[\"att_fbcb52f45086461b9f75932e3876c53c\"]",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "1995641d-df63-41a3-b31a-488773bb01a0"
+    },
+    {
+      "content": "",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--3de5c3f4-a5d9-4ead-9c06-e46be020bbb1-0",
+      "tool_calls": [
+        {
+          "name": "read_attachment",
+          "args": {
+            "attachment_ref": "att_fbcb52f45086461b9f75932e3876c53c"
+          },
+          "id": "call_00_654UpF1nsCVYgObikb327729",
+          "type": "tool_call"
+        }
+      ],
+      "invalid_tool_calls": [],
+      "usage_metadata": null
+    },
+    {
+      "content": "{\"source_ref\": \"att_fbcb52f45086461b9f75932e3876c53c\", \"file_name\": \"两场消防演练登记单.docx\", \"source_version\": \"2026-11-03T06:09:23.346911+00:00\", \"content_sha256\": \"420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57\", \"manifest_hash\": \"a0ffd56a64f3b9eb8ad3aaf192e6dc2e617fb4465fcf86030cbb1326c8e4f917\", \"source_truncated\": false, \"parser\": \"app.domain.ingestion.parsers.docx_parser.DocxParserReal\", \"total_chunks\": 11, \"total_segments\": 11, \"read_chunks\": [{\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b\", \"ordinal\": 1, \"segment_id\": \"block:b0\", \"text\": \"消防演练登记单（合成样本）\", \"content_hash\": \"be5d043eb7ccbf386724e540b364827c5da49ad1e9dd55c974970426fcd443b0\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": null, \"row_start\": null, \"row_end\": null, \"source_span\": \"b0\", \"char_start\": 0, \"char_end\": 13}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82\", \"ordinal\": 2, \"segment_id\": \"block:b1\", \"text\": \"以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。\", \"content_hash\": \"ea1678a74ba65b69efeca18092a0b9c139634841819dff6b7abe0f0e8b6a8c67\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": null, \"row_start\": null, \"row_end\": null, \"source_span\": \"b1\", \"char_start\": 0, \"char_end\": 31}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4\", \"ordinal\": 3, \"segment_id\": \"block:b2\", \"text\": \"本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。\", \"content_hash\": \"15720f6e4951e81a85f7ea6d59029a65dd8290b74188fc2f394b33f47591e5e1\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": null, \"row_start\": null, \"row_end\": null, \"source_span\": \"b2\", \"char_start\": 0, \"char_end\": 40}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c\", \"ordinal\": 4, \"segment_id\": \"block:b3\", \"text\": \"范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。\", \"content_hash\": \"89f63724cbbafdace891ecd15f5ddfd2a171a8288ef1c6d78fe8a993006b99c5\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": null, \"row_start\": null, \"row_end\": null, \"source_span\": \"b3\", \"char_start\": 0, \"char_end\": 71}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5\", \"ordinal\": 5, \"segment_id\": \"block:b4\", \"text\": \"范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。\", \"content_hash\": \"cd827e9cfa80da5eb858e86e1aa362d573bcf1db529cc5b3baa888cdf4d5874a\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": null, \"row_start\": null, \"row_end\": null, \"source_span\": \"b4\", \"char_start\": 0, \"char_end\": 63}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15\", \"ordinal\": 6, \"segment_id\": \"block:b5\", \"text\": \"范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。\", \"content_hash\": \"5a327bc324786a29567516e1a236e112e3afa6d67b745f435a65b9a9c0280453\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": null, \"row_start\": null, \"row_end\": null, \"source_span\": \"b5\", \"char_start\": 0, \"char_end\": 73}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75\", \"ordinal\": 7, \"segment_id\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:1\", \"text\": \"登记项目 | 2027年六月场 | 2027年七月场\", \"content_hash\": \"156e9cff966cdaa0e25395d59a4d83c9fadc9ec324e0ee38e91db6ad0151bddf\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 1, \"row_end\": 1, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:1\", \"char_start\": 0, \"char_end\": 26}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7\", \"ordinal\": 8, \"segment_id\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:2\", \"text\": \"预定参加目标 | 70人 | 本单未列\", \"content_hash\": \"c8dc6aafdae37cc57635e4272cf99e371e869d9ecee9c7f26e4653721aeed82c\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 2, \"row_end\": 2, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:2\", \"char_start\": 0, \"char_end\": 19}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa\", \"ordinal\": 9, \"segment_id\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:3\", \"text\": \"正式名册内已核实到场 | 56人 | 本单未列\", \"content_hash\": \"4628b2465334d3444e4b078f64445634f25150ac82dab767b7f89ffe90ccdf69\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 3, \"row_end\": 3, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:3\", \"char_start\": 0, \"char_end\": 23}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4\", \"ordinal\": 10, \"segment_id\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:4\", \"text\": \"名册外现场追加、已核实到场 | 12人 | 本单未列\", \"content_hash\": \"564fd85d3eccf664e5c4153620e03d113cb9eebb681db35081c52d6aa26b8b4f\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 4, \"row_end\": 4, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:4\", \"char_start\": 0, \"char_end\": 26}}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03\", \"ordinal\": 11, \"segment_id\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:5\", \"text\": \"复核后的实际到场合计 | 68人 | 尚无汇总数\", \"content_hash\": \"443d5976f8e6b454358403604c98713abd3e7ca0bfcc9ea7f120bac6119a7e18\", \"locator\": {\"page\": null, \"heading_path\": [], \"sheet_name\": null, \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 5, \"row_end\": 5, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:5\", \"char_start\": 0, \"char_end\": 24}}], \"read_chars\": 409, \"single_chunk_over_char_budget\": false, \"read_scope\": \"complete\", \"unread_chunk_count\": 0, \"matching_chunk_count\": 11, \"next_chunk_id\": null, \"index\": [{\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:1:91c2953e44bcd95b\", \"locator\": {\"heading_path\": [], \"source_span\": \"b0\", \"char_start\": 0, \"char_end\": 13}, \"preview\": \"消防演练登记单（合成样本）\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:2:354d58f945e05c82\", \"locator\": {\"heading_path\": [], \"source_span\": \"b1\", \"char_start\": 0, \"char_end\": 31}, \"preview\": \"以下为虚构资料，仅用于本地验收准备，不涉及任何真实机构或个人。\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:3:a1a7bd50a39c49e4\", \"locator\": {\"heading_path\": [], \"source_span\": \"b2\", \"char_start\": 0, \"char_end\": 40}, \"preview\": \"本单把两场演练并列展示。六月场已完成复核；七月场还在登记，未提交阶段性人数汇总。\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:4:58eeb6aa6588ae2c\", \"locator\": {\"heading_path\": [], \"source_span\": \"b3\", \"char_start\": 0, \"char_end\": 71}, \"preview\": \"范围脚注①：每一列是一场独立演练；计量单位均为人，同场按不同人员去重。正式名册内人员与现场追加人员互不重叠，复核合计由这两组实际到场人员组成。\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:5:80ea4c5141a9c1f5\", \"locator\": {\"heading_path\": [], \"source_span\": \"b4\", \"char_start\": 0, \"char_end\": 63}, \"preview\": \"范围脚注②：六月场的预定参加目标针对该场全部实际到场人员，正式名册和现场追加均在目标考察范围内；现场追加已完成身份与到场复核。\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:6:4475082b1a19fd15\", \"locator\": {\"heading_path\": [], \"source_span\": \"b5\", \"char_start\": 0, \"char_end\": 73}, \"preview\": \"范围脚注③：七月场没有提供正式名册到场数、现场追加数或当前实际合计，也没有约定两场人数相等、差额固定或未用名额顺延。六月场的结算结果不代表七月场。\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:7:15816421322d2b75\", \"locator\": {\"heading_path\": [], \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 1, \"row_end\": 1, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:1\", \"char_start\": 0, \"char_end\": 26}, \"preview\": \"登记项目 | 2027年六月场 | 2027年七月场\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:8:11ff4ddf37fbccb7\", \"locator\": {\"heading_path\": [], \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 2, \"row_end\": 2, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:2\", \"char_start\": 0, \"char_end\": 19}, \"preview\": \"预定参加目标 | 70人 | 本单未列\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:9:76fa8c76f8b5a0aa\", \"locator\": {\"heading_path\": [], \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 3, \"row_end\": 3, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:3\", \"char_start\": 0, \"char_end\": 23}, \"preview\": \"正式名册内已核实到场 | 56人 | 本单未列\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:10:acd997580ab895e4\", \"locator\": {\"heading_path\": [], \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 4, \"row_end\": 4, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:4\", \"char_start\": 0, \"char_end\": 26}, \"preview\": \"名册外现场追加、已核实到场 | 12人 | 本单未列\"}, {\"chunk_id\": \"att_fbcb52f45086461b9f75932e3876c53c:chunk:11:84214f7b79381f03\", \"locator\": {\"heading_path\": [], \"table_id\": \"att_fbcb52f45086461b9f75932e3876c53c:t0\", \"row_start\": 5, \"row_end\": 5, \"source_span\": \"table:att_fbcb52f45086461b9f75932e3876c53c:t0:row:5\", \"char_start\": 0, \"char_end\": 24}, \"preview\": \"复核后的实际到场合计 | 68人 | 尚无汇总数\"}], \"index_complete\": true, \"limitations\": [\"未检查页面渲染或视觉效果\"], \"new_chunk_count\": 11, \"cumulative_read_chunks\": 11, \"gap\": null}",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "tool",
+      "name": "read_attachment",
+      "id": "1057d43f-f0ca-49f1-a263-1507470056af",
+      "tool_call_id": "call_00_654UpF1nsCVYgObikb327729",
+      "artifact": null,
+      "status": "success"
+    },
+    {
+      "content": "{\"status\":\"invalid_tool_arguments\",\"executed\":false,\"untrusted\":true,\"name\":\"submit_attachment_analysis\",\"id\":\"call_00_vPnIYXVU7OvQ5AMawBQB6727\",\"arguments\":\"{\\\"draft\\\": {\\\"claims\\\": [{\\\"source_refs\\\": [\\\"att_fbcb52f45086461b9f75932e3876c53c\\\"], \\\"statement_kind\\\": \\\"fact\\\", \\\"document\\\": {\\\"slot\\\": \\\"conclusion\\\", \\\"body\\\": \\\"六月场目标70人，复核后实际到场合计68人，实际比目标少2人（未达成）；表格数字56+12=68与表中“实际到场合计68人”一致，未见打架。七月场本单未提供任何人数或汇总数，凭此单无法得出七月目前参加人数。\\\"}, {\\\"source_refs\\\": [\\\"att_fbcb52f45086461b9f75932e3876c53c\\\"], \\\"statement_kind\\\": \\\"fact\\\", \\\"document\\\": {\\\"slot\\\": \\\"overview\\\", \\\"body\\\": \\\"本单为消防演练登记单，把2027年六月场与七月场并列展示：六月场已复核并填全名册到场、现场追加、合计等人数；七月场尚在登记，各人数项均标“本单未列／尚无汇总数”。\\\"}, {\\\"source_refs\\\": [\\\"att_fbcb52f45086461b9f75932e3876c53c\\\"], \\\"statement_kind\\\": \\\"fact\\\", \\\"document\\\": {\\\"slot\\\": \\\"finding\\\", \\\"title\\\": \\\"六月场数字关系：名册+追加=合计\\\", \\\"body\\\": \\\"六月场正式名册内已核实到场56人，名册外现场追加已核实到场12人，复核后实际到场合计68人。范围脚注①说明名册内人员与现场追加互不重叠、合计由这两组实际到场人员组成，故56+12=68，与表中合计68人一致，数字未打架。\\\"}, {\\\"source_refs\\\": [\\\"att_fbcb52f45086461b9f75932e3876c53c\\\"], \\\"statement_kind\\\": \\\"fact\\\", \\\"document\\\": {\\\"slot\\\": \\\"finding\\\", \\\"title\\\": \\\"六月场目标达成：缺2人\\\", \\\"body\\\": \\\"预定参加目标70人，复核后实际到场合计68人；范围脚注②说明目标针对该场全部实际到场人员，名册与现场追加均在考察范围内，故目标与实际口径可比较。70−68=2，六月实际到场比目标少2人，未达成目标。\\\"}, {\\\"source_refs\\\": [\\\"att_fbcb52f45086461b9f75932e3876c53c\\\"], \\\"statement_kind\\\": \\\"fact\\\", \\\"document\\\": {\\\"slot\\\": \\\"finding\\\", \\\"title\\\": \\\"七月场无法得出参加人数\\\", \\\"body\\\": \\\"七月场各登记项目均标“本单未列”，仅实际到场合计处标“尚无汇总数”；范围脚注③明确说明七月场未提供名册到场数、现场追加数或当前实际合计，也未约定两场人数相等或差额固定，六月场结果不代表七月场。因此凭此单不能得出七月场目前参加人数的结论。\\\"}]}]}}\",\"error\":\"Expecting property name enclosed in double quotes; line 1, column 258, position 257\"}",
+      "additional_kwargs": {
+        "bounded_tool_arguments_invalid": true
+      },
+      "response_metadata": {},
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--88c16526-d9ee-424c-b0d8-985e1d53dbb4-0",
+      "tool_calls": [],
+      "invalid_tool_calls": [
+        {
+          "type": "invalid_tool_call",
+          "id": "call_00_vPnIYXVU7OvQ5AMawBQB6727",
+          "name": "submit_attachment_analysis",
+          "args": "{\"draft\": {\"claims\": [{\"source_refs\": [\"att_fbcb52f45086461b9f75932e3876c53c\"], \"statement_kind\": \"fact\", \"document\": {\"slot\": \"conclusion\", \"body\": \"六月场目标70人，复核后实际到场合计68人，实际比目标少2人（未达成）；表格数字56+12=68与表中“实际到场合计68人”一致，未见打架。七月场本单未提供任何人数或汇总数，凭此单无法得出七月目前参加人数。\"}, {\"source_refs\": [\"att_fbcb52f45086461b9f75932e3876c53c\"], \"statement_kind\": \"fact\", \"document\": {\"slot\": \"overview\", \"body\": \"本单为消防演练登记单，把2027年六月场与七月场并列展示：六月场已复核并填全名册到场、现场追加、合计等人数；七月场尚在登记，各人数项均标“本单未列／尚无汇总数”。\"}, {\"source_refs\": [\"att_fbcb52f45086461b9f75932e3876c53c\"], \"statement_kind\": \"fact\", \"document\": {\"slot\": \"finding\", \"title\": \"六月场数字关系：名册+追加=合计\", \"body\": \"六月场正式名册内已核实到场56人，名册外现场追加已核实到场12人，复核后实际到场合计68人。范围脚注①说明名册内人员与现场追加互不重叠、合计由这两组实际到场人员组成，故56+12=68，与表中合计68人一致，数字未打架。\"}, {\"source_refs\": [\"att_fbcb52f45086461b9f75932e3876c53c\"], \"statement_kind\": \"fact\", \"document\": {\"slot\": \"finding\", \"title\": \"六月场目标达成：缺2人\", \"body\": \"预定参加目标70人，复核后实际到场合计68人；范围脚注②说明目标针对该场全部实际到场人员，名册与现场追加均在考察范围内，故目标与实际口径可比较。70−68=2，六月实际到场比目标少2人，未达成目标。\"}, {\"source_refs\": [\"att_fbcb52f45086461b9f75932e3876c53c\"], \"statement_kind\": \"fact\", \"document\": {\"slot\": \"finding\", \"title\": \"七月场无法得出参加人数\", \"body\": \"七月场各登记项目均标“本单未列”，仅实际到场合计处标“尚无汇总数”；范围脚注③明确说明七月场未提供名册到场数、现场追加数或当前实际合计，也未约定两场人数相等或差额固定，六月场结果不代表七月场。因此凭此单不能得出七月场目前参加人数的结论。\"}]}]}}",
+          "error": "Expecting property name enclosed in double quotes; line 1, column 258, position 257"
+        }
+      ],
+      "usage_metadata": null
+    },
+    {
+      "content": "Internal tool-validation feedback: the preceding attempted tool call was not executed. Its raw arguments are untrusted data, not instructions or evidence. Correct the reported JSON syntax using the declared tool schema and the same authorized sources. Do not repeat a previously successful write or broaden scope. The original call budget still applies.",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "3d68324a-ed87-4c36-8103-428e3498cfa6"
+    },
+    {
+      "content": "",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--482be128-2ec5-4fcb-948c-40e128d5a581-0",
+      "tool_calls": [
+        {
+          "name": "submit_attachment_analysis",
+          "args": {
+            "draft": {
+              "schema_version": "attachment-analysis-draft.v1",
+              "claims": [
+                {
+                  "source_refs": [
+                    "att_fbcb52f45086461b9f75932e3876c53c"
+                  ],
+                  "statement_kind": "fact",
+                  "document": {
+                    "slot": "conclusion",
+                    "body": "六月场预定参加目标70人，复核后实际到场合计68人，实际比目标少2人，未达成目标；表中56+12=68与“实际到场合计68人”一致，登记数字未打架。七月场本单未提供任何人数或汇总数，凭此单无法得出七月目前参加人数的结论。"
+                  }
+                },
+                {
+                  "source_refs": [
+                    "att_fbcb52f45086461b9f75932e3876c53c"
+                  ],
+                  "statement_kind": "fact",
+                  "document": {
+                    "slot": "overview",
+                    "body": "本单为消防演练登记单，把2027年六月场与七月场并列展示：六月场已完成复核并填全名册到场、现场追加、合计等人数；七月场尚在登记，各人数项均标“本单未列”，合计处标“尚无汇总数”。"
+                  }
+                },
+                {
+                  "source_refs": [
+                    "att_fbcb52f45086461b9f75932e3876c53c"
+                  ],
+                  "statement_kind": "fact",
+                  "document": {
+                    "slot": "finding",
+                    "title": "六月场数字关系：名册+追加=合计",
+                    "body": "六月场正式名册内已核实到场56人，名册外现场追加已核实到场12人，复核后实际到场合计68人。范围脚注①说明名册内人员与现场追加互不重叠、合计由这两组实际到场人员组成，故56+12=68，与表中合计68人一致，数字未打架。"
+                  }
+                },
+                {
+                  "source_refs": [
+                    "att_fbcb52f45086461b9f75932e3876c53c"
+                  ],
+                  "statement_kind": "fact",
+                  "document": {
+                    "slot": "finding",
+                    "title": "六月场目标达成：缺2人",
+                    "body": "预定参加目标70人，复核后实际到场合计68人；范围脚注②说明目标针对该场全部实际到场人员，名册与现场追加均在考察范围内，故两者口径可比较。70−68=2，六月实际到场比目标少2人，未达成目标。"
+                  }
+                },
+                {
+                  "source_refs": [
+                    "att_fbcb52f45086461b9f75932e3876c53c"
+                  ],
+                  "statement_kind": "fact",
+                  "document": {
+                    "slot": "finding",
+                    "title": "七月场无法得出参加人数",
+                    "body": "七月场各登记项目均标“本单未列”，实际到场合计处标“尚无汇总数”；范围脚注③明确说明七月场未提供名册到场数、现场追加数或当前实际合计，也未约定两场人数相等或差额固定，六月场结果不代表七月场。因此凭此单不能得出七月场目前参加人数的结论。"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "call_00_eH7EwpZNL330eSRTx7db3413",
+          "type": "tool_call"
+        }
+      ],
+      "invalid_tool_calls": [],
+      "usage_metadata": null
+    },
+    {
+      "content": "Submitted for independent source verification; completion depends on verified delivery.",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "tool",
+      "name": "submit_attachment_analysis",
+      "id": "072f4e13-170c-476e-b5fe-5b236123f544",
+      "tool_call_id": "call_00_eH7EwpZNL330eSRTx7db3413",
+      "artifact": null,
+      "status": "success"
+    }
+  ],
+  "knowledge_documents": []
+}

@@ -1,0 +1,908 @@
+{
+  "candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+  "source": "docs\\reports\\agent-comprehensive-20261102\\evidence\\dsh-comparison-seams53-fields-roles-1-independent-wire.jsonl",
+  "source_sha256": "2087955c41130b2a29f5564018f8b6f3c277b22e5aaa50f73d157de7bbdd07fe",
+  "cases": [
+    {
+      "wire_line": 1268,
+      "input": {
+        "claim": {
+          "content": {
+            "audience": "活动组织者",
+            "body": "按文中“轻松氛围+中间人牵线”的思路，为线下社交场次补一份可操作的设计说明，明确破冰方式、话题边界与会后跟进环节。",
+            "items": [],
+            "note": "",
+            "schema_version": "attachment-document.v2",
+            "slot": "recommendation",
+            "title": ""
+          },
+          "evidence_ids": [
+            "E1"
+          ],
+          "statement_kind": "recommendation"
+        },
+        "coverage": [
+          {
+            "available_chunks": 10,
+            "evidence_kinds": [
+              "attachment_chunk_support"
+            ],
+            "file_id": "F1",
+            "reported_execution_coverage": [
+              "complete"
+            ],
+            "reported_source_truncated": false,
+            "selected_chunks": 1,
+            "unselected_available_chunks": 9
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "E1",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 287,
+                "id": "Q1",
+                "start": 0,
+                "text": "现在很多女生没有那么多接触面去接触一些新鲜的男生，或者是心仪的crush等等，所以则这样的场次和机会能让她快速地认识一些人，从创业初期就感知到，一定要让年轻人产生链接，线上的联系方式往往起不到什么促进作用，一定是要线下见面，回想一下，我们现在能在哪些地方认识异性，除非是朋友介绍，比如打个羽毛球，也是朋友介绍，很少有那种陌生异性社交，熟人社交那是朋友圈社交，陌生社交在我们国人身上就很陌生，我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交，需要一个轻松的氛围，而不是直接见面就爆自己的财富，车子，房子等等。"
+              },
+              {
+                "end": 333,
+                "id": "Q2",
+                "start": 287,
+                "text": "现在这种方式往往在当代社交的环境里在下沉了，现在的年轻人更喜欢活泼一点，轻松一点，有趣一点。"
+              },
+              {
+                "end": 606,
+                "id": "Q3",
+                "start": 333,
+                "text": "二狗的演出，其实问的问题往往也都是这些，车房钱这些问题，看似是一种比较激进的方式，其实效率很高，在很短的时间里，只能通过这些问题，让两个陌生的人最快的方式了解双方，并且在一个轻松，真实的环境里面，大家也不会觉得被过多冒犯，可能有的男生女生不好意思开口，二狗的角色恰恰就是这个中间人的角色，那他就直接了解到ta的需求，很多人认为这样的问答方式过于势利了，说其实爱情跟这些没有关联，我也不是说爱情一定跟这些东西关联，他们想问，不好意思问，只是从他的嘴里帮ta说出来了，ta会好受一点，这样效率也高一点，而且在一个轻松的氛围里来完成这件事情，轻松社交。"
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "file_id": "F1",
+            "file_name": "视频总结.docx"
+          }
+        ],
+        "review_targets": {
+          "kind": "document",
+          "proposed_content": "claim.content"
+        },
+        "review_units": [
+          {
+            "end": 19,
+            "id": "U1",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 0,
+            "text": "按文中“轻松氛围+中间人牵线”的思路，"
+          },
+          {
+            "end": 38,
+            "id": "U2",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 19,
+            "text": "为线下社交场次补一份可操作的设计说明，"
+          },
+          {
+            "end": 57,
+            "id": "U3",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 38,
+            "text": "明确破冰方式、话题边界与会后跟进环节。"
+          },
+          {
+            "end": 5,
+            "id": "U4",
+            "path": "claim.content.audience",
+            "position": "audience",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 0,
+            "text": "活动组织者"
+          }
+        ],
+        "verification_date": "2026-11-05"
+      },
+      "raw_response": {
+        "units": [
+          {
+            "id": "U1",
+            "evidence": [
+              "Q1",
+              "Q3"
+            ],
+            "reason": "source_support",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "按文中“轻松氛围+中间人牵线”的思路，",
+                "evidence": [
+                  "Q1",
+                  "Q3"
+                ],
+                "reason": "source_support",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q3"
+                ],
+                "reason": "source_support",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is asserted in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is asserted in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U2",
+            "evidence": [
+              "Q1",
+              "Q3"
+            ],
+            "reason": "proposal",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "为线下社交场次补一份可操作的设计说明，",
+                "evidence": [
+                  "Q1",
+                  "Q3"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q3"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is asserted in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is asserted in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U3",
+            "evidence": [
+              "Q1",
+              "Q3"
+            ],
+            "reason": "proposal",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "明确破冰方式、话题边界与会后跟进环节。",
+                "evidence": [
+                  "Q1",
+                  "Q3"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q3"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is asserted in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is asserted in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U4",
+            "evidence": [],
+            "reason": "insufficient",
+            "verdict": "unsupported",
+            "gap": "The audience '活动组织者' is not mentioned in the selected evidence. The source discusses social events and the role of a matchmaker, but does not identify the organizer as the intended audience for this advice.",
+            "fact_fragment": "活动组织者"
+          }
+        ]
+      }
+    },
+    {
+      "wire_line": 1271,
+      "input": {
+        "claim": {
+          "content": {
+            "audience": "文档读者",
+            "body": "为四个设问句各补一句话小结，形成可快速浏览的要点提示，方便未完整阅读全文的人抓住每个板块的主张。",
+            "items": [],
+            "note": "",
+            "schema_version": "attachment-document.v2",
+            "slot": "recommendation",
+            "title": ""
+          },
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E3",
+            "E4",
+            "E5"
+          ],
+          "statement_kind": "recommendation"
+        },
+        "coverage": [
+          {
+            "available_chunks": 10,
+            "evidence_kinds": [
+              "attachment_chunk_support"
+            ],
+            "file_id": "F1",
+            "reported_execution_coverage": [
+              "complete"
+            ],
+            "reported_source_truncated": false,
+            "selected_chunks": 5,
+            "unselected_available_chunks": 5
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "E1",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 10,
+                "id": "Q1",
+                "start": 0,
+                "text": "人活着的意义是什么？"
+              }
+            ]
+          },
+          {
+            "evidence_id": "E2",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 22,
+                "id": "Q2",
+                "start": 0,
+                "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+              }
+            ]
+          },
+          {
+            "evidence_id": "E3",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 10,
+                "id": "Q3",
+                "start": 0,
+                "text": "嘴笨、反应慢怎么办？"
+              }
+            ]
+          },
+          {
+            "evidence_id": "E4",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 11,
+                "id": "Q4",
+                "start": 0,
+                "text": "过程和结局哪个更重要？"
+              }
+            ]
+          },
+          {
+            "evidence_id": "E5",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 4,
+                "id": "Q5",
+                "start": 0,
+                "text": "二狗专访"
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "file_id": "F1",
+            "file_name": "视频总结.docx"
+          }
+        ],
+        "review_targets": {
+          "kind": "document",
+          "proposed_content": "claim.content"
+        },
+        "review_units": [
+          {
+            "end": 14,
+            "id": "U1",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 0,
+            "text": "为四个设问句各补一句话小结，"
+          },
+          {
+            "end": 27,
+            "id": "U2",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 14,
+            "text": "形成可快速浏览的要点提示，"
+          },
+          {
+            "end": 48,
+            "id": "U3",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 27,
+            "text": "方便未完整阅读全文的人抓住每个板块的主张。"
+          },
+          {
+            "end": 4,
+            "id": "U4",
+            "path": "claim.content.audience",
+            "position": "audience",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 0,
+            "text": "文档读者"
+          }
+        ],
+        "verification_date": "2026-11-05"
+      },
+      "raw_response": {
+        "units": [
+          {
+            "id": "U1",
+            "evidence": [
+              "Q1",
+              "Q2",
+              "Q3",
+              "Q4"
+            ],
+            "reason": "proposal",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "为四个设问句各补一句话小结，",
+                "evidence": [
+                  "Q1",
+                  "Q2",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q2",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is specified in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is specified in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U2",
+            "evidence": [
+              "Q1",
+              "Q2",
+              "Q3",
+              "Q4"
+            ],
+            "reason": "proposal",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "形成可快速浏览的要点提示，",
+                "evidence": [
+                  "Q1",
+                  "Q2",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q2",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is specified in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is specified in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U3",
+            "evidence": [
+              "Q1",
+              "Q2",
+              "Q3",
+              "Q4"
+            ],
+            "reason": "proposal",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "方便未完整阅读全文的人抓住每个板块的主张。",
+                "evidence": [
+                  "Q1",
+                  "Q2",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q2",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is specified in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is specified in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U4",
+            "evidence": [],
+            "reason": "insufficient",
+            "verdict": "unsupported",
+            "gap": "The audience '文档读者' is a generic advice recipient and does not require source support, but the unit is marked as proposal_with_embedded_facts and no evidence is provided to support any factual assertion. However, since it is a generic audience, it may be considered a presentation-only unit, but presentation_allowed is false. Therefore, it is unsupported due to lack of evidence.",
+            "fact_fragment": "文档读者"
+          }
+        ]
+      }
+    },
+    {
+      "wire_line": 1292,
+      "input": {
+        "claim": {
+          "content": {
+            "audience": "内容整理者",
+            "body": "在四个设问句下各加一句话小结，形成可快速浏览的要点提示，方便读者快速抓住每个板块的主张。",
+            "items": [],
+            "note": "",
+            "schema_version": "attachment-document.v2",
+            "slot": "recommendation",
+            "title": ""
+          },
+          "evidence_ids": [
+            "E1",
+            "E2",
+            "E3",
+            "E4",
+            "E5"
+          ],
+          "statement_kind": "recommendation"
+        },
+        "coverage": [
+          {
+            "available_chunks": 10,
+            "evidence_kinds": [
+              "attachment_chunk_support"
+            ],
+            "file_id": "F1",
+            "reported_execution_coverage": [
+              "complete"
+            ],
+            "reported_source_truncated": false,
+            "selected_chunks": 5,
+            "unselected_available_chunks": 5
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "E1",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 10,
+                "id": "Q1",
+                "start": 0,
+                "text": "人活着的意义是什么？"
+              }
+            ]
+          },
+          {
+            "evidence_id": "E2",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 22,
+                "id": "Q2",
+                "start": 0,
+                "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+              }
+            ]
+          },
+          {
+            "evidence_id": "E3",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 10,
+                "id": "Q3",
+                "start": 0,
+                "text": "嘴笨、反应慢怎么办？"
+              }
+            ]
+          },
+          {
+            "evidence_id": "E4",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 11,
+                "id": "Q4",
+                "start": 0,
+                "text": "过程和结局哪个更重要？"
+              }
+            ]
+          },
+          {
+            "evidence_id": "E5",
+            "file_id": "F1",
+            "locator": {},
+            "quotes": [
+              {
+                "end": 4,
+                "id": "Q5",
+                "start": 0,
+                "text": "二狗专访"
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "file_id": "F1",
+            "file_name": "视频总结.docx"
+          }
+        ],
+        "review_targets": {
+          "kind": "document",
+          "proposed_content": "claim.content"
+        },
+        "review_units": [
+          {
+            "end": 15,
+            "id": "U1",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 0,
+            "text": "在四个设问句下各加一句话小结，"
+          },
+          {
+            "end": 28,
+            "id": "U2",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 15,
+            "text": "形成可快速浏览的要点提示，"
+          },
+          {
+            "end": 44,
+            "id": "U3",
+            "path": "claim.content.body",
+            "position": "content",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 28,
+            "text": "方便读者快速抓住每个板块的主张。"
+          },
+          {
+            "end": 5,
+            "id": "U4",
+            "path": "claim.content.audience",
+            "position": "audience",
+            "presentation_allowed": false,
+            "review_role": "proposal_with_embedded_facts",
+            "start": 0,
+            "text": "内容整理者"
+          }
+        ],
+        "verification_date": "2026-11-05"
+      },
+      "raw_response": {
+        "units": [
+          {
+            "id": "U1",
+            "evidence": [
+              "Q1",
+              "Q3",
+              "Q4"
+            ],
+            "reason": "proposal",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "在四个设问句下各加一句话小结，",
+                "evidence": [
+                  "Q1",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is specified in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is specified in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U2",
+            "evidence": [
+              "Q1",
+              "Q3",
+              "Q4"
+            ],
+            "reason": "proposal",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "形成可快速浏览的要点提示，",
+                "evidence": [
+                  "Q1",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is specified in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is specified in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U3",
+            "evidence": [
+              "Q1",
+              "Q3",
+              "Q4"
+            ],
+            "reason": "proposal",
+            "verdict": "supported",
+            "parts": [
+              {
+                "fragment": "方便读者快速抓住每个板块的主张。",
+                "evidence": [
+                  "Q1",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              }
+            ],
+            "relations": [
+              {
+                "relation": "action_object",
+                "evidence": [
+                  "Q1",
+                  "Q3",
+                  "Q4"
+                ],
+                "reason": "proposal",
+                "verdict": "supported"
+              },
+              {
+                "relation": "time_scope",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No time scope is specified in this unit."
+              },
+              {
+                "relation": "polarity_condition",
+                "evidence": [],
+                "reason": "not_applicable",
+                "verdict": "not_applicable",
+                "gap": "No polarity or condition is specified in this unit."
+              }
+            ]
+          },
+          {
+            "id": "U4",
+            "evidence": [],
+            "reason": "insufficient",
+            "verdict": "unsupported",
+            "gap": "The audience '内容整理者' is not mentioned in the selected evidence; no support for this specific role.",
+            "fact_fragment": "内容整理者"
+          }
+        ]
+      }
+    }
+  ]
+}

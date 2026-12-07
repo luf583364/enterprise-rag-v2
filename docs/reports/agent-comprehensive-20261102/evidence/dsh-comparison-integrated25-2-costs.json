@@ -1,0 +1,40 @@
+{
+  "case": "dsh-comparison-integrated25-2",
+  "run_id": "30e31ef3db538a49d84ed5e00ebcca73f2629cdf44f4b0ae822eb40fa5a853e6",
+  "status": "failed",
+  "request_seconds": 16.21502380000311,
+  "timing_note": "Client request wall time.",
+  "first_answer_event_seconds": null,
+  "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+  "agent_model_calls": 3,
+  "all_captured_model_calls": 3,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 3,
+  "non_tool_model_calls": 0,
+  "prompt_tokens": 35471,
+  "completion_tokens": 631,
+  "reasoning_token_count": 0,
+  "total_tokens": 36102,
+  "usage_records_available": 3,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "write_extracted_excel",
+      "outcome": "AGENT_QUOTE_RANGE_UNAVAILABLE"
+    },
+    {
+      "name": "write_extracted_excel",
+      "outcome": "values must be exact excerpts of the row quote, or null for unknown"
+    }
+  ],
+  "files": 0,
+  "errors": [
+    "AGENT_MODEL_CALL_LIMIT"
+  ]
+}

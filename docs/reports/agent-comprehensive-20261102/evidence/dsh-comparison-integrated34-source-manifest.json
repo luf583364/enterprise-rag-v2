@@ -1,0 +1,59 @@
+{
+  "status": "prepared_loaded_only",
+  "prior_pid": 13796,
+  "files": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "4b7335536ec71d6d5f8ffee48e62327a8418def02fd5f44ce72ac22610a9a536",
+      "approved_sha256": "e21c618dfcda985bebe1ecac69a8f8e06c5f0d653468d379dbd71e425eb95f10",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated34\\apps\\api\\app\\application\\bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "3196efb2e3812dbe80e5ae7409e5675cbc3eaa59b018edeeb8986fe6f5dedf14",
+      "approved_sha256": "b13ae486b027562f4c54fadf9580a3bd92c9fd06e153fc6b99ba735ef925fed1",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated34\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py"
+    }
+  ],
+  "unchanged": {
+    "apps/api/app/application/attachment_draft_review.py": "08d715bb36133f083bc0949a84f79c071da71c354dd95465711ba3c9d9be710b",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "6b3bd6a90de74677f6b96fd9a31a02c36dc6babf191ec658842cdf7cb5fb3939"
+  },
+  "before": {
+    "model_workspaces": [
+      {
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "draft_revision": 58,
+        "draft_sha256": "c74dbf4475ce8df5f7a8dd5c28fe299a3a8afb8c6d17cefbc88b4c5781a3187f",
+        "activation_revision": 35,
+        "state": {
+          "active_release_id": "6b5f2255a75b473eb4c12879793a80de",
+          "activation_revision": 35,
+          "disabled_connection_ids": [],
+          "last_activation_at": "2026-11-03T05:30:14.320511+00:00"
+        }
+      }
+    ],
+    "temporary_role_absent": true,
+    "grants": [
+      {
+        "grant_id": "072d9b7b788444c5ae82e57b43711eab",
+        "purpose": "answer",
+        "status": "REVOKED",
+        "revision": 2,
+        "expires_at": "2026-11-03T05:46:00Z"
+      },
+      {
+        "grant_id": "e250c3656746448fa9101ed0a83f9ded",
+        "purpose": "attachment_analysis",
+        "status": "REVOKED",
+        "revision": 2,
+        "expires_at": "2026-11-03T05:46:00Z"
+      }
+    ],
+    "env_sha256": "d14de0cbaa272f483d0a964417471728c411bdde45cc44abdc20cd685c1170a6",
+    "model_wire_sha256": "0ba92cf1832930f925963895cf50fd289e7d2feda8d0b51edc71bfb4fb2f1401"
+  },
+  "other_imported_snapshot_modules_unchanged": 708
+}

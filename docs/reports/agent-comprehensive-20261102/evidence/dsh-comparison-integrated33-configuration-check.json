@@ -1,0 +1,479 @@
+{
+  "state": {
+    "active_release_id": "0831b378ab604b9f95932ded95cf0bb8",
+    "activation_revision": 33,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T04:29:21.640659Z"
+  },
+  "draft_revision": 56,
+  "diff": {
+    "connections": {
+      "before": [
+        {
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "input": {
+            "display_name": "\u93c5\u9e3f\u6c28 AI",
+            "provider_key": "glm",
+            "adapter_id": "glm",
+            "service_kind": "model",
+            "base_url": "https://open.bigmodel.cn/api/paas/v4",
+            "destination_id": "glm-current",
+            "destination_revision": 1,
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          "credential": {
+            "action": "retain"
+          },
+          "models": [
+            {
+              "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+              "model_id": "glm-5.1",
+              "display_name": "glm-5.1",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 204800,
+                "max_output_tokens": 131072,
+                "streaming": true,
+                "vision": false,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "official",
+                "source_ref": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.1"
+              }
+            },
+            {
+              "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+              "model_id": "glm-ocr",
+              "display_name": "GLM OCR",
+              "model_kind": "ocr",
+              "capabilities": {
+                "context_tokens": null,
+                "max_output_tokens": null,
+                "streaming": null,
+                "vision": null,
+                "structured_output": null,
+                "tool_calls": null,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "GLM layout_parsing"
+              }
+            },
+            {
+              "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+              "model_id": "embedding-3",
+              "display_name": "Embedding-3",
+              "model_kind": "embedding",
+              "capabilities": {
+                "context_tokens": 8192,
+                "max_output_tokens": null,
+                "streaming": null,
+                "vision": null,
+                "structured_output": null,
+                "tool_calls": null,
+                "embedding_dimensions": 2048,
+                "embedding_space_id": "zhipu-embedding-3-2048-v1"
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://docs.bigmodel.cn/cn/guide/models/embedding/embedding-3"
+              }
+            },
+            {
+              "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+              "model_id": "glm-5.3",
+              "display_name": "GLM-5.3",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 1000000,
+                "max_output_tokens": 128000,
+                "streaming": true,
+                "vision": true,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"
+              }
+            },
+            {
+              "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+              "model_id": "glm-5.2",
+              "display_name": "GLM-5.2",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 1000000,
+                "max_output_tokens": 128000,
+                "streaming": null,
+                "vision": null,
+                "structured_output": null,
+                "tool_calls": null,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"
+              }
+            }
+          ]
+        },
+        {
+          "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+          "input": {
+            "display_name": "360 ??????",
+            "provider_key": "so",
+            "adapter_id": "so_browser",
+            "service_kind": "search",
+            "base_url": "https://www.so.com",
+            "destination_id": "so-public-web",
+            "destination_revision": 1,
+            "logo_asset_id": null
+          },
+          "credential": {
+            "action": "retain"
+          },
+          "models": []
+        },
+        {
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "input": {
+            "display_name": "DeepSeek",
+            "provider_key": "deepseek",
+            "adapter_id": "openai_compatible",
+            "service_kind": "model",
+            "base_url": "https://api.deepseek.com",
+            "destination_id": "deepseek-official",
+            "destination_revision": 1,
+            "logo_asset_id": null
+          },
+          "credential": {
+            "action": "retain"
+          },
+          "models": [
+            {
+              "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+              "model_id": "deepseek-flash",
+              "display_name": "DeepSeek V4.1 Flash \u8def 1017",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 1048576,
+                "max_output_tokens": 393216,
+                "streaming": true,
+                "vision": true,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+              }
+            },
+            {
+              "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+              "model_id": "deepseek-v4-pro",
+              "display_name": "DeepSeek V4 Pro \u8def 0813",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 1048576,
+                "max_output_tokens": 393216,
+                "streaming": true,
+                "vision": false,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://api.deepseek.com/models; https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+              }
+            }
+          ]
+        },
+        {
+          "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+          "input": {
+            "display_name": "Kimi \u8def Moonshot",
+            "provider_key": "moonshot",
+            "adapter_id": "openai_compatible",
+            "service_kind": "model",
+            "base_url": "https://api.moonshot.cn/v1",
+            "destination_id": "moonshot-cn-official",
+            "destination_revision": 1,
+            "logo_asset_id": null
+          },
+          "credential": {
+            "action": "retain"
+          },
+          "models": [
+            {
+              "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+              "model_id": "kimi-k2.6",
+              "display_name": "kimi-k2.6",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 204800,
+                "max_output_tokens": 131072,
+                "streaming": true,
+                "vision": true,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": null
+              }
+            }
+          ]
+        }
+      ],
+      "actual": [
+        {
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "input": {
+            "display_name": "\u667a\u8c31 AI",
+            "provider_key": "glm",
+            "adapter_id": "glm",
+            "service_kind": "model",
+            "base_url": "https://open.bigmodel.cn/api/paas/v4",
+            "destination_id": "glm-current",
+            "destination_revision": 1,
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          "credential": {
+            "action": "retain"
+          },
+          "models": [
+            {
+              "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+              "model_id": "glm-5.1",
+              "display_name": "glm-5.1",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 204800,
+                "max_output_tokens": 131072,
+                "streaming": true,
+                "vision": false,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "official",
+                "source_ref": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.1"
+              }
+            },
+            {
+              "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+              "model_id": "glm-ocr",
+              "display_name": "GLM OCR",
+              "model_kind": "ocr",
+              "capabilities": {
+                "context_tokens": null,
+                "max_output_tokens": null,
+                "streaming": null,
+                "vision": null,
+                "structured_output": null,
+                "tool_calls": null,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "GLM layout_parsing"
+              }
+            },
+            {
+              "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+              "model_id": "embedding-3",
+              "display_name": "Embedding-3",
+              "model_kind": "embedding",
+              "capabilities": {
+                "context_tokens": 8192,
+                "max_output_tokens": null,
+                "streaming": null,
+                "vision": null,
+                "structured_output": null,
+                "tool_calls": null,
+                "embedding_dimensions": 2048,
+                "embedding_space_id": "zhipu-embedding-3-2048-v1"
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://docs.bigmodel.cn/cn/guide/models/embedding/embedding-3"
+              }
+            },
+            {
+              "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+              "model_id": "glm-5.3",
+              "display_name": "GLM-5.3",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 1000000,
+                "max_output_tokens": 128000,
+                "streaming": true,
+                "vision": true,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"
+              }
+            },
+            {
+              "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+              "model_id": "glm-5.2",
+              "display_name": "GLM-5.2",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 1000000,
+                "max_output_tokens": 128000,
+                "streaming": null,
+                "vision": null,
+                "structured_output": null,
+                "tool_calls": null,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"
+              }
+            }
+          ]
+        },
+        {
+          "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+          "input": {
+            "display_name": "360 ??????",
+            "provider_key": "so",
+            "adapter_id": "so_browser",
+            "service_kind": "search",
+            "base_url": "https://www.so.com",
+            "destination_id": "so-public-web",
+            "destination_revision": 1,
+            "logo_asset_id": null
+          },
+          "credential": {
+            "action": "retain"
+          },
+          "models": []
+        },
+        {
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "input": {
+            "display_name": "DeepSeek",
+            "provider_key": "deepseek",
+            "adapter_id": "openai_compatible",
+            "service_kind": "model",
+            "base_url": "https://api.deepseek.com",
+            "destination_id": "deepseek-official",
+            "destination_revision": 1,
+            "logo_asset_id": null
+          },
+          "credential": {
+            "action": "retain"
+          },
+          "models": [
+            {
+              "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+              "model_id": "deepseek-flash",
+              "display_name": "DeepSeek V4.1 Flash \u00b7 1017",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 1048576,
+                "max_output_tokens": 393216,
+                "streaming": true,
+                "vision": true,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+              }
+            },
+            {
+              "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+              "model_id": "deepseek-v4-pro",
+              "display_name": "DeepSeek V4 Pro \u00b7 0813",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 1048576,
+                "max_output_tokens": 393216,
+                "streaming": true,
+                "vision": false,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": "https://api.deepseek.com/models; https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+              }
+            }
+          ]
+        },
+        {
+          "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+          "input": {
+            "display_name": "Kimi \u00b7 Moonshot",
+            "provider_key": "moonshot",
+            "adapter_id": "openai_compatible",
+            "service_kind": "model",
+            "base_url": "https://api.moonshot.cn/v1",
+            "destination_id": "moonshot-cn-official",
+            "destination_revision": 1,
+            "logo_asset_id": null
+          },
+          "credential": {
+            "action": "retain"
+          },
+          "models": [
+            {
+              "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+              "model_id": "kimi-k2.6",
+              "display_name": "kimi-k2.6",
+              "model_kind": "chat",
+              "capabilities": {
+                "context_tokens": 204800,
+                "max_output_tokens": 131072,
+                "streaming": true,
+                "vision": true,
+                "structured_output": true,
+                "tool_calls": true,
+                "embedding_dimensions": null,
+                "embedding_space_id": null
+              },
+              "metadata_provenance": {
+                "source": "admin_confirmed",
+                "source_ref": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

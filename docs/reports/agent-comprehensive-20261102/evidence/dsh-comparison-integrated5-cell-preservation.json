@@ -1,0 +1,63 @@
+{
+  "source_file_sha256": "0857c51eb8475e13e5740fbca9cc754f5374f56c952aee75b09a5227f4966d86",
+  "result_sha256": "d871bb8c7c686b804a00c2df1520e499eebbf78b0783a2516a71ae26678735f3",
+  "original_four_columns_preserved": true,
+  "new_column_appended": true,
+  "retained_row_count": 3,
+  "original_values_all_preserved": false,
+  "row_comparison": [
+    {
+      "action": "训练复述能力",
+      "matching_original_rows": [
+        6
+      ],
+      "changed_original_cells": [
+        {
+          "column": "主题",
+          "before": "嘴笨与表达",
+          "after": "表达能力提升"
+        },
+        {
+          "column": "具体做法",
+          "before": "原文：“一定要有复述的能力”，“永远用第三视角来讲述自己的经历，想象一下做梦的感觉”",
+          "after": "原文：“一定要有复述的能力”；小技巧为“永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角”"
+        }
+      ],
+      "completion_standard": "原文未给出完成标准"
+    },
+    {
+      "action": "坚持书写",
+      "matching_original_rows": [
+        7
+      ],
+      "changed_original_cells": [
+        {
+          "column": "主题",
+          "before": "嘴笨与表达",
+          "after": "表达能力提升"
+        }
+      ],
+      "completion_standard": "原文未给出完成标准"
+    },
+    {
+      "action": "为复述与书写设定固定练习节奏",
+      "matching_original_rows": [
+        14
+      ],
+      "changed_original_cells": [
+        {
+          "column": "主题",
+          "before": "表达训练",
+          "after": "表达能力提升"
+        },
+        {
+          "column": "具体做法",
+          "before": "建议把原文两条方法落成固定节奏，例如每周一次用第三视角复述一段经历、每月写一封给自己或他人的信；此为建议的频率，原文未给出频率和完成标准",
+          "after": "建议把原文两条方法落成固定节奏，例如每周一次用第三视角复述一段经历、每月写一封给自己或他人的信；此频率为建议，原文未给出频率和完成标准"
+        }
+      ],
+      "completion_standard": "建议标准：连续4周每周至少完成1次第三视角复述，且复述能让听者说出要点；连续3个月每月至少完成1封信（原文未给出频率与完成标准）"
+    }
+  ],
+  "assessment": "FAIL: original column values changed despite retained order; see changed_original_cells. New criteria are absent for first two retained rows."
+}

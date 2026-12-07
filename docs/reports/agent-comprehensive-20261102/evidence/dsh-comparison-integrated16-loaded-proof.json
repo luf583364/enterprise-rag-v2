@@ -1,0 +1,63 @@
+{
+  "health_status": 200,
+  "pid": 26120,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "modules": {
+    "app.domain.model_access.tool_turn": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\model_access\\tool_turn.py",
+      "sha256": "118039659e83bd73745189ba1c924d35796609cc361df74eaea7550f4669d473"
+    },
+    "app.infrastructure.llm.model_access_generator": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py",
+      "sha256": "756e540bf1473377c98317e54411dc20d41167ee3598410d35cfc5af9c6b6d9c"
+    },
+    "app.infrastructure.llm.bounded_agent_model": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\bounded_agent_model.py",
+      "sha256": "c626842c56b6a00a0c2d920cf5aeba547b6404c5b9617e8a82e4a65188018f8c"
+    },
+    "app.application.bounded_chat_agent": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "c2fe3b9176d2dff06c36a44a36bdc1b4c6f1f0ca8c6201f02eddd08185ae53c9"
+    },
+    "app.infrastructure.llm.generator": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\generator.py",
+      "sha256": "f409191b6a78bf3783b30bc1be42844f0bb5347c5ed68a95d285d86b523d895b"
+    },
+    "app.application.attachment_semantic_entailment_verifier": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "b8ed143f38f80d1ffbf0ad004c3b5c6eb1658388fbb5f8625b5a42a888c02bcf"
+    },
+    "app.application.claim_verifier_v2": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\claim_verifier_v2.py",
+      "sha256": "4abc410e63df235770b4ffcbe699f2d8e5049ee416049710ee2cdfb6aee631d0"
+    },
+    "app.application.attachment_draft_review": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_draft_review.py",
+      "sha256": "dd7766328614a006db6e3194e24150ab76a2aac8ac7dc86950e42fcae86572cc"
+    },
+    "app.domain.agent_run.analysis_verification": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\analysis_verification.py",
+      "sha256": "041bac6a500b98a0593f5c847df143a22552bc29d2ccb50f40c566b3efb35bc0"
+    },
+    "app.domain.agent_run.claims": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\claims.py",
+      "sha256": "4e049c8d313ae5b626abae8c63af96bb2995e24120952e16d289014cdd0d90e7"
+    },
+    "app.domain.agent_run.attachment_analysis_draft": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py",
+      "sha256": "68bb66f0dff0267c26feeca34baf8ece25ff0270b5e00952728701d8040f8774"
+    }
+  },
+  "ui": {
+    "path": "apps/web/src/components/delivery/AnswerViewRenderer.vue",
+    "snapshot_sha256": "7e06826c718aeda60a21bd14af372ce9eaed6d3c9f1be7e5866ddcd1db1c472a",
+    "root_sha256": "7e06826c718aeda60a21bd14af372ce9eaed6d3c9f1be7e5866ddcd1db1c472a"
+  }
+}

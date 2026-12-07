@@ -1,0 +1,110 @@
+{
+  "approval_record": "call_42da380b2e4e4b7c926e1517c6b1fed5: total 5 business requests, original deadline unchanged",
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_7970429aa9df493393fe4d5a1bd14074",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "call_42da380b2e4e4b7c926e1517c6b1fed5: total 5 business requests, original deadline unchanged",
+      "expires_at": "2026-11-05T04:04:56Z",
+      "grant_id": "71660bd70a56459fb2addd12feecf8f0",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T03:35:39.097616Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_7970429aa9df493393fe4d5a1bd14074",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_42da380b2e4e4b7c926e1517c6b1fed5: total 5 business requests, original deadline unchanged",
+      "expires_at": "2026-11-05T04:04:56Z",
+      "grant_id": "55d927c7c03f4ee79aadd6626f23f3a6",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T03:35:39.571546Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "documents": {
+    "original": {
+      "session": {
+        "session_id": "bb3b507193064bbb9e373b1a8e4dadda",
+        "session_type": "dialogue",
+        "title": "dsh-comparison-seams52-recheck",
+        "message_revision": 0,
+        "created_at": "2026-11-05T03:35:36.437356+00:00",
+        "updated_at": "2026-11-05T03:35:36.437356+00:00",
+        "network_binding": {
+          "session_id": "bb3b507193064bbb9e373b1a8e4dadda",
+          "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+          "workspace_id": "organization-default",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "answer_method": "cloud",
+          "answer_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+          "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+          "revision": 1,
+          "created_at": "2026-11-05T03:35:36.437356Z"
+        }
+      },
+      "attachment_ref": "att_7970429aa9df493393fe4d5a1bd14074",
+      "source": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\dsh-comparison\\视频总结.docx",
+        "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+      }
+    }
+  },
+  "diagnostic_only": true,
+  "cannot_release": true,
+  "assignment": {
+    "assignment_id": "b1222585-71a0-4569-861e-76c36a9f174f",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-05T04:04:56Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "call_42da380b2e4e4b7c926e1517c6b1fed5: total 5 business requests, original deadline unchanged",
+    "created_at": "2026-11-05T03:35:37.733495Z",
+    "updated_at": "2026-11-05T03:35:37.733495Z",
+    "effective": true
+  },
+  "manager_absent": true,
+  "role_revocation": {
+    "assignment_id": "b1222585-71a0-4569-861e-76c36a9f174f",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-05T04:04:56Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "call_42da380b2e4e4b7c926e1517c6b1fed5: total 5 business requests, original deadline unchanged",
+    "created_at": "2026-11-05T03:35:37.733495",
+    "updated_at": "2026-11-05T03:35:37.733495",
+    "effective": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "business_started": 1,
+  "business_limit": 4,
+  "requests": [
+    {
+      "case": "1",
+      "run_id": "0b72f953b8c86ba6e9b40dd85f69e6a91cdd7ec3d2dd5b30fc13db854f6804ca",
+      "correlation_id": "47915da8-5943-48e8-b479-38d673740850",
+      "content_accepted": false,
+      "diagnostic_only": true,
+      "cannot_release": true
+    }
+  ],
+  "diagnostic_only": true,
+  "cannot_release": true
+}

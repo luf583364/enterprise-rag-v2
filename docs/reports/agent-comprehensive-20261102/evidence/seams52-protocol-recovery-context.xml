@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="5" time="3.675" timestamp="2026-11-05T10:35:18.472351+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_invented_unknown_resolution_repairs_protocol_without_filling_missing_answer" time="2.152" /><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_title_missing_q_repair_gets_previous_receipt_and_exact_unit[False]" time="0.015"><failure message="AssertionError: assert 'unsupported' == 'supported'&#10;  &#10;  - supported&#10;  + unsupported&#10;  ? ++">batch = False
+
+    @pytest.mark.parametrize('batch', [False, True])
+    def test_title_missing_q_repair_gets_previous_receipt_and_exact_unit(batch):
+        source, claim = _claim(text=AttachmentDocumentContentV2(
+            slot='finding', title='Inspection result', body='The pump was checked in May.').claim_text,
+            evidence_text='A May report records that the pump was inspected.')
+        before = claim.model_dump(), source.evidence.model_dump()
+    
+        class TitleRepair:
+            def __init__(self):
+                self.calls = []
+                self.first = None
+    
+            def complete(self, request):
+                self.calls.append(request)
+                data = task_data(request)
+                if batch:
+                    assert len(data['candidates']) == 2
+                response = json.loads(minimum_response(data['review_units'], 'fact'))
+                title = next(u for u in data['review_units'] if u['path'].endswith('.title'))
+                if len(self.calls) == 1:
+                    next(u for u in response['units'] if u['id']==title['id'])['evidence'] = []
+                    self.first = copy.deepcopy(response)
+                else:
+                    assert request.operation == 'verification_repair'
+                    feedback = request.prompt.split('PREVIOUS_RESPONSE_JSON', 1)[0]
+                    assert title['id'].split('.')[-1] in feedback
+                    assert 'evidence' in feedback
+                    assert prior_data(request) == AlignmentPayload.model_validate(self.first).model_dump(mode='json', exclude_none=True)
+                    assert data == task_data(self.calls[0])
+                return json.dumps(response)
+    
+        completion = TitleRepair()
+        verifier_type = BatchAttachmentSemanticEntailmentVerifier if batch else AttachmentSemanticEntailmentVerifier
+        verifier = verifier_type(completion, repair_protocol=True, max_output_tokens=8192, max_input_tokens=20000)
+        if batch:
+            claims = (claim, claim.model_copy(update={'claim_id':'second-independent-candidate'}))
+            results = verifier.verify_many(claims, source.evidence)
+            assert len(results) == 2 and all(result.outcome == 'supported' for result in results)
+        else:
+&gt;           assert verifier.verify(claim, source.evidence).outcome == 'supported'
+E           AssertionError: assert 'unsupported' == 'supported'
+E             
+E             - supported
+E             + unsupported
+E             ? ++
+
+apps\api\app\tests\test_attachment_protocol_recovery_context.py:108: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_title_missing_q_repair_gets_previous_receipt_and_exact_unit[True]" time="0.019"><failure message="AssertionError: assert (2 == 2 and False)&#10; +  where 2 = len((SemanticVerificationDecisionV1(schema_version='semantic-verification-decision.v1', outcome='unsupported', evidence_id...ifier_id='attachment-semantic-entailment', verifier_version='attachment-alignment.v5-batch', unsupported_summary=None)))&#10; +  and   False = all(&lt;generator object test_title_missing_q_repair_gets_previous_receipt_and_exact_unit.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001C582960EE0&gt;)">batch = True
+
+    @pytest.mark.parametrize('batch', [False, True])
+    def test_title_missing_q_repair_gets_previous_receipt_and_exact_unit(batch):
+        source, claim = _claim(text=AttachmentDocumentContentV2(
+            slot='finding', title='Inspection result', body='The pump was checked in May.').claim_text,
+            evidence_text='A May report records that the pump was inspected.')
+        before = claim.model_dump(), source.evidence.model_dump()
+    
+        class TitleRepair:
+            def __init__(self):
+                self.calls = []
+                self.first = None
+    
+            def complete(self, request):
+                self.calls.append(request)
+                data = task_data(request)
+                if batch:
+                    assert len(data['candidates']) == 2
+                response = json.loads(minimum_response(data['review_units'], 'fact'))
+                title = next(u for u in data['review_units'] if u['path'].endswith('.title'))
+                if len(self.calls) == 1:
+                    next(u for u in response['units'] if u['id']==title['id'])['evidence'] = []
+                    self.first = copy.deepcopy(response)
+                else:
+                    assert request.operation == 'verification_repair'
+                    feedback = request.prompt.split('PREVIOUS_RESPONSE_JSON', 1)[0]
+                    assert title['id'].split('.')[-1] in feedback
+                    assert 'evidence' in feedback
+                    assert prior_data(request) == AlignmentPayload.model_validate(self.first).model_dump(mode='json', exclude_none=True)
+                    assert data == task_data(self.calls[0])
+                return json.dumps(response)
+    
+        completion = TitleRepair()
+        verifier_type = BatchAttachmentSemanticEntailmentVerifier if batch else AttachmentSemanticEntailmentVerifier
+        verifier = verifier_type(completion, repair_protocol=True, max_output_tokens=8192, max_input_tokens=20000)
+        if batch:
+            claims = (claim, claim.model_copy(update={'claim_id':'second-independent-candidate'}))
+            results = verifier.verify_many(claims, source.evidence)
+&gt;           assert len(results) == 2 and all(result.outcome == 'supported' for result in results)
+E           AssertionError: assert (2 == 2 and False)
+E            +  where 2 = len((SemanticVerificationDecisionV1(schema_version='semantic-verification-decision.v1', outcome='unsupported', evidence_id...ifier_id='attachment-semantic-entailment', verifier_version='attachment-alignment.v5-batch', unsupported_summary=None)))
+E            +  and   False = all(&lt;generator object test_title_missing_q_repair_gets_previous_receipt_and_exact_unit.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001C582960EE0&gt;)
+
+apps\api\app\tests\test_attachment_protocol_recovery_context.py:106: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_semantic_rejection_or_provider_timeout_does_not_rewrite_or_protocol_retry[False]" time="0.010" /><testcase classname="app.tests.test_attachment_protocol_recovery_context" name="test_semantic_rejection_or_provider_timeout_does_not_rewrite_or_protocol_retry[True]" time="0.010" /></testsuite></testsuites>

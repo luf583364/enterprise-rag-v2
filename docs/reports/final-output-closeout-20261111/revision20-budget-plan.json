@@ -1,0 +1,100 @@
+{
+  "a": {
+    "calls": 38,
+    "tokens": 433464,
+    "max_reservation": 190592,
+    "cycles": [
+      {
+        "calls": 1,
+        "tokens": 7787
+      },
+      {
+        "calls": 15,
+        "tokens": 132596
+      },
+      {
+        "calls": 1,
+        "tokens": 30330
+      },
+      {
+        "calls": 1,
+        "tokens": 6209
+      },
+      {
+        "calls": 12,
+        "tokens": 131646
+      },
+      {
+        "calls": 7,
+        "tokens": 83983
+      },
+      {
+        "calls": 1,
+        "tokens": 40913
+      }
+    ],
+    "stops": [
+      {
+        "reason": "TOKEN_LIMIT",
+        "reserve": 190592,
+        "at": 1794462690.5619583,
+        "waited_seconds": 0.00300619999961782
+      }
+    ]
+  },
+  "b": {
+    "calls": 40,
+    "tokens": 441330,
+    "max_reservation": 199049,
+    "cycles": [
+      {
+        "calls": 1,
+        "tokens": 7788
+      },
+      {
+        "calls": 14,
+        "tokens": 129893
+      },
+      {
+        "calls": 1,
+        "tokens": 25575
+      },
+      {
+        "calls": 13,
+        "tokens": 131955
+      },
+      {
+        "calls": 6,
+        "tokens": 74544
+      },
+      {
+        "calls": 5,
+        "tokens": 71575
+      }
+    ],
+    "stops": []
+  },
+  "planned": {
+    "complete_flow_actual": 441330,
+    "one_full_extra_revision_tokens": 132596,
+    "outstanding_call_reservation": 199049,
+    "calculated_token_floor": 772975,
+    "calculated_call_floor": 55,
+    "reserved_per_run": {
+      "calls": 56,
+      "tokens": 850000,
+      "seconds": 1200
+    },
+    "requested_total": {
+      "calls": 112,
+      "tokens": 1800000,
+      "seconds": 3600
+    },
+    "first_run_cap": {
+      "calls": 56,
+      "tokens": 950000
+    },
+    "second_run_cap": "remaining settled total, never less than reserved full-run floor",
+    "live_calls_made": 0
+  }
+}

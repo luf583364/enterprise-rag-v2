@@ -1,0 +1,91 @@
+{
+  "checked_at": "2026-11-04T01:43:27.629909+00:00",
+  "status": "stopped_offline_import_only_v3_candidate",
+  "offline_imports": [
+    {
+      "module": "app.api.chat",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\api\\chat.py",
+      "sha256": "503abf267458297a4747b7914e9fe7ec0e9110f31b5a2458d541d1ecb48ff2b2"
+    },
+    {
+      "module": "app.application.attachment_semantic_entailment_verifier",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "ce95bf413b612540d962c063c5b9b8e5acc124e2e7de2c5486ac0827e1f19cca"
+    },
+    {
+      "module": "app.application.attachment_verification_alignment",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_verification_alignment.py",
+      "sha256": "88425b309b91e2a94938abc5c06911c851bda62173aac513a07f0e085e9dc27d"
+    },
+    {
+      "module": "app.application.bounded_chat_agent",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "0b76204542fd8d5e7438c67e6ad25b9c58f905bb556a24ed23f0d59d29dae2d3"
+    },
+    {
+      "module": "app.application.chat_model_sources",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\chat_model_sources.py",
+      "sha256": "0b4a24af9fd5f52e20aa8edaa5ad8049035aa1abf5e6cccc076651adbad21340"
+    },
+    {
+      "module": "app.domain.agent_run.attachment_analysis_draft",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py",
+      "sha256": "efd412ae40d39e36f38f1aadadf5720db974caa279632cb1faee9cb2e5c9f3e4"
+    },
+    {
+      "module": "app.domain.context.resolver",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\context\\resolver.py",
+      "sha256": "83de40ed764029ad1844ee3eba11c69f2e4f51f13512aaf52cad072889185942"
+    },
+    {
+      "module": "app.domain.model_access.tool_turn",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\model_access\\tool_turn.py",
+      "sha256": "1983d4b9ce48254842c0db2d5728285d1dab8c668bc84621d912fcc50bd02ea6"
+    },
+    {
+      "module": "app.infrastructure.llm.bounded_agent_model",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\bounded_agent_model.py",
+      "sha256": "7b03267fe37c5f21ef8b11d6fc9087f8f2bc508d88c897589dd13bcdbcef4c96"
+    },
+    {
+      "module": "app.infrastructure.llm.model_access_generator",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py",
+      "sha256": "317b85b77dec3b11777cddafe45af97890e7bcc6f3315f6b35b5c5a52ce65801"
+    },
+    {
+      "module": "app.infrastructure.storage.bounded_agent_runs",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\storage\\bounded_agent_runs.py",
+      "sha256": "cc3caf7705b4d0fded53731857345f59b8d37e3dabdbd58f2bd26182cdc15c16"
+    },
+    {
+      "module": "app.schemas.bounded_agent",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\schemas\\bounded_agent.py",
+      "sha256": "31aa231d84a8078448f3c944726e57f2579af2576d4ac8514942956408ece893"
+    }
+  ],
+  "controls": {
+    "draft_revision": 62,
+    "draft_sha256": "a45063234ee12339a411239ab78cc752b89aa64e77e898659143e876c13d50d3",
+    "state": {
+      "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+      "activation_revision": 36,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-03T06:08:28.124174+00:00"
+    },
+    "grants_revoked": 18,
+    "manager_absent": true,
+    "wire_sha256": "3cefa6647e49c91a0b45a755971a4a11a2bfd86ba2c839a53f155ed82664c2a6",
+    "env_sha256": "d14de0cbaa272f483d0a964417471728c411bdde45cc44abdc20cd685c1170a6"
+  },
+  "controls_unchanged": true,
+  "prior_loaded_files_checked": 710,
+  "new_helper_files": 1,
+  "service_started": false,
+  "network_calls": 0,
+  "model_calls": 0,
+  "business_requests": 0,
+  "probes": 0,
+  "publications": 0,
+  "grants_or_roles_changed": false,
+  "tests_note": "Parent reported59 targeted plus10 parsing checks; broader caller fixture adaptation is pending. This preparation did not repeat tests or establish overall validation."
+}

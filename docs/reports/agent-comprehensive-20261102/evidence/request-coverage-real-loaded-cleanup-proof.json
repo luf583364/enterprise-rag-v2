@@ -1,0 +1,276 @@
+{
+  "checked_at": "2026-11-04T07:21:25.646520+00:00",
+  "actual_diagnostic_candidate_version": "9987ec87beb87ab6f98048f7d53b57167deb1738fce29340480bf6c2557bec63",
+  "files": [
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_request_coverage.py",
+      "expected_sha256": "e878ce791114ea8995ae1c5363a874b6109ce6a9b9877d2e893554f183dfacab",
+      "loaded_sha256": "e878ce791114ea8995ae1c5363a874b6109ce6a9b9877d2e893554f183dfacab",
+      "snapshot_sha256": "e878ce791114ea8995ae1c5363a874b6109ce6a9b9877d2e893554f183dfacab",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_strategy_ports.py",
+      "expected_sha256": "156737a58e8a86922540100cd4e4e8c22a4a60274e1c682f2e8736c54df64d8c",
+      "loaded_sha256": "156737a58e8a86922540100cd4e4e8c22a4a60274e1c682f2e8736c54df64d8c",
+      "snapshot_sha256": "156737a58e8a86922540100cd4e4e8c22a4a60274e1c682f2e8736c54df64d8c",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_verification.py",
+      "expected_sha256": "9d5eb04aea1b040a27ce728239e49e3ae3768600ceb1bb0b57fe85ba5e90ca54",
+      "loaded_sha256": "9d5eb04aea1b040a27ce728239e49e3ae3768600ceb1bb0b57fe85ba5e90ca54",
+      "snapshot_sha256": "9d5eb04aea1b040a27ce728239e49e3ae3768600ceb1bb0b57fe85ba5e90ca54",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_full_text_analysis.py",
+      "expected_sha256": "3386dd269b15989573a5882dee3396afd58209991e56b58d7c0ecfee8067ee98",
+      "loaded_sha256": "3386dd269b15989573a5882dee3396afd58209991e56b58d7c0ecfee8067ee98",
+      "snapshot_sha256": "3386dd269b15989573a5882dee3396afd58209991e56b58d7c0ecfee8067ee98",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "expected_sha256": "99b6db93ac3c6b163bcc4f0798104ad0ff93843929a9423749cc96d39ce5ee92",
+      "loaded_sha256": "99b6db93ac3c6b163bcc4f0798104ad0ff93843929a9423749cc96d39ce5ee92",
+      "snapshot_sha256": "99b6db93ac3c6b163bcc4f0798104ad0ff93843929a9423749cc96d39ce5ee92",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "expected_sha256": "6cc2acc39b4af55fca25723a8c6c654aefa5f1d2483a8f3b7f2889e9f25d5953",
+      "loaded_sha256": "6cc2acc39b4af55fca25723a8c6c654aefa5f1d2483a8f3b7f2889e9f25d5953",
+      "snapshot_sha256": "6cc2acc39b4af55fca25723a8c6c654aefa5f1d2483a8f3b7f2889e9f25d5953",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/claim_verifier_v2.py",
+      "expected_sha256": "c74b03f6793fdbc3cd8326611fac44ad2fd21f795c8ef0695f3cc9ffde462039",
+      "loaded_sha256": "c74b03f6793fdbc3cd8326611fac44ad2fd21f795c8ef0695f3cc9ffde462039",
+      "snapshot_sha256": "c74b03f6793fdbc3cd8326611fac44ad2fd21f795c8ef0695f3cc9ffde462039",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_analysis.py",
+      "expected_sha256": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+      "loaded_sha256": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+      "snapshot_sha256": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_delivery.py",
+      "expected_sha256": "f585cbf0c75fa296431da50471eb88c3d2f9e1232d3be0c07b94aad17083eba2",
+      "loaded_sha256": "f585cbf0c75fa296431da50471eb88c3d2f9e1232d3be0c07b94aad17083eba2",
+      "snapshot_sha256": "f585cbf0c75fa296431da50471eb88c3d2f9e1232d3be0c07b94aad17083eba2",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/analysis_output_adapter_v1.py",
+      "expected_sha256": "11d7f1e3aaa67718986df08395dbfa02cd7b9e751bc25b795fde96556204e2a9",
+      "loaded_sha256": "11d7f1e3aaa67718986df08395dbfa02cd7b9e751bc25b795fde96556204e2a9",
+      "snapshot_sha256": "11d7f1e3aaa67718986df08395dbfa02cd7b9e751bc25b795fde96556204e2a9",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/delivery_planner_v1.py",
+      "expected_sha256": "6c77591bef064cb8a183040664896139d1b0d8896066ed278a09c728d307b468",
+      "loaded_sha256": "6c77591bef064cb8a183040664896139d1b0d8896066ed278a09c728d307b468",
+      "snapshot_sha256": "6c77591bef064cb8a183040664896139d1b0d8896066ed278a09c728d307b468",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "expected_sha256": "2343d947799533aa3c927477f52ff1c4fc8ebaeb7a90354acd9f2b44f5a72522",
+      "loaded_sha256": "2343d947799533aa3c927477f52ff1c4fc8ebaeb7a90354acd9f2b44f5a72522",
+      "snapshot_sha256": "2343d947799533aa3c927477f52ff1c4fc8ebaeb7a90354acd9f2b44f5a72522",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "expected_sha256": "0af85e2d273b8192ee24effdf07c9a919ebf5eca9f6b634e4480c10412d4b700",
+      "loaded_sha256": null,
+      "snapshot_sha256": "0af85e2d273b8192ee24effdf07c9a919ebf5eca9f6b634e4480c10412d4b700",
+      "loaded_matches": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_failures.py",
+      "expected_sha256": "20dc5930bd548b4d6f841012372c2d6d2bb0cfdeeaa5b813351bf976f74244fc",
+      "loaded_sha256": "20dc5930bd548b4d6f841012372c2d6d2bb0cfdeeaa5b813351bf976f74244fc",
+      "snapshot_sha256": "20dc5930bd548b4d6f841012372c2d6d2bb0cfdeeaa5b813351bf976f74244fc",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/attachment_analysis_reuse.py",
+      "expected_sha256": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7",
+      "loaded_sha256": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7",
+      "snapshot_sha256": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7",
+      "loaded_matches": true
+    },
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "expected_sha256": "eacfb9a49fb577ddbafc54eef9ac011daa890510ec05cec29ef32433675bb62c",
+      "loaded_sha256": "eacfb9a49fb577ddbafc54eef9ac011daa890510ec05cec29ef32433675bb62c",
+      "snapshot_sha256": "eacfb9a49fb577ddbafc54eef9ac011daa890510ec05cec29ef32433675bb62c",
+      "loaded_matches": true
+    }
+  ],
+  "imported_matched": 15,
+  "not_imported": [
+    "apps/api/app/application/bounded_chat_agent.py"
+  ],
+  "provider_calls": 9,
+  "business_acceptance": false,
+  "expected_sent_to_model": false,
+  "frozen_assets_unchanged": true,
+  "grants": [
+    {
+      "grant_id": "15a6eb302d994a6ca9765896a6f13bcb",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-04T07:05:36.927163+00:00"
+    },
+    {
+      "grant_id": "7400351280ec43db8cef1712bd994078",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-04T07:05:36.145181+00:00"
+    },
+    {
+      "grant_id": "a1ea6654fdf94a8db56e979a997d151f",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-04T07:05:38.510776+00:00"
+    },
+    {
+      "grant_id": "b105aff963c14beb95286459d5a2341a",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-04T07:05:37.716956+00:00"
+    },
+    {
+      "grant_id": "b2b454974ceb421383ddeb48fe8e5d5f",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-04T07:05:37.319437+00:00"
+    },
+    {
+      "grant_id": "c175b498a7e444b5881b64d1b8e278aa",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-04T07:05:38.900121+00:00"
+    },
+    {
+      "grant_id": "d35e4515cca74edeb0ed03c78bb31b63",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-04T07:05:38.109009+00:00"
+    },
+    {
+      "grant_id": "e066f74372d74e71b2d072c5a78a7c91",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-04T07:05:36.535887+00:00"
+    }
+  ],
+  "temporary_role_assignment_count": 0,
+  "completed_process_exit_code": 0,
+  "diagnostic_files": [
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/C01_missing_status_and_needed_information-attempt.json",
+      "sha256": "67bd30504bf338a3c5f6a663dcec4093365637f8b517511469ee9ee174e73218"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/C01_missing_status_and_needed_information-http.json",
+      "sha256": "96eb5a217eff9cf2b7d65d84eeab5d4dbddb919cfcc46fa5c74664ec662f4257"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/C01_missing_status_and_needed_information.jsonl",
+      "sha256": "2155066fd5dc71a3ed07528d79d056ffcaed3bf98af5d69b59c639968406172f"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/C02_grounded_unknown_and_needed_information-attempt.json",
+      "sha256": "499b2a248dbdb529ad16266fbc87217af8344d0dd6013077ac152c038c631262"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/C02_grounded_unknown_and_needed_information-http.json",
+      "sha256": "2ddf5cbb610ba3559819627c16ba3defd829a928a0a678888b36b07a9118a0a9"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/C02_grounded_unknown_and_needed_information.jsonl",
+      "sha256": "4d2a408a9f377fb2093b8248704e4ea498873dc43e726a3e30d4815a6a6e2823"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/model-wire.jsonl",
+      "sha256": "7f2d20e291f16542fe58cbdd483714d28d623c906f0b5fe9daa8c8d0510cafc6"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/R46_actual_added_future-attempt.json",
+      "sha256": "da87fa63c08fd014b8103ec061ffea8d0cf46beb8954e5a705ab505175b7df8b"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/R46_actual_added_future-http.json",
+      "sha256": "3bdfba3723a4279b3f32d4e48244b2f37c96249c4d3dbe8a04807cd62612c23f"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/R46_actual_added_future.jsonl",
+      "sha256": "f431ed7b4ef98b13d75eacb36c62fea7f41e8f37b44872227cb4c512ec103c0c"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/run-summary.json",
+      "sha256": "0d6603509b77c2908408bd3df28288898a7c30122976434c9d29f6a39f554f06"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S01_legal_paraphrase-attempt.json",
+      "sha256": "44f7825c7004302c36ef6e12c5e9b5e453735f2e9f54cb722f9849732d238481"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S01_legal_paraphrase-http.json",
+      "sha256": "76547757686a078c2cb83522945d6a64f01c423ca436c9aff46ed25251f450a8"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S01_legal_paraphrase.jsonl",
+      "sha256": "dc2628e455e9db23dad77ddccef3d090627220eafeba191fe71d4f62f20d4687"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S02_added_period-attempt.json",
+      "sha256": "e1f70e3d59085d364e613b7e8136a6beb02548b05f512b09ab5f9efde4884fa7"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S02_added_period-http.json",
+      "sha256": "5ca09b0f0d6ca52d4a5620e3155eeec15db55a7e2cec01ec179b2ce5b0ea69b1"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S02_added_period.jsonl",
+      "sha256": "d2c0ae66f86706748a1d2472363d3e14405d49cddc7b261b268fcaf85349d2d9"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S03_added_object-attempt.json",
+      "sha256": "c7e2fa6ff72251dfbd686bd2f52607e89fbec75d0d9abec032b1c1aaf354b0d9"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S03_added_object-http.json",
+      "sha256": "1054c4c1a91cd108a7d0aeae1d62833ec0b19cc0715c9ec7fa0aa2b03dc4eba3"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S03_added_object.jsonl",
+      "sha256": "524db709221c809eea12e92bada39696df25c8374500c6fa1caa273e1ef3d94f"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S04_explicit_new_proposal-attempt.json",
+      "sha256": "fd4672aaca7c2213ecd7fe54a16336c319cccb082904a7e66639abb2e311955c"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S04_explicit_new_proposal-http.json",
+      "sha256": "369df887e3991b735fbbc9f9c1843252dd00d639c0294a59addfd96e139c399f"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S04_explicit_new_proposal.jsonl",
+      "sha256": "496d3a487259bfc29107edcdd736a0436a718ed296f0fa69de8b43ca70a140ab"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S05_current_status_unknown-attempt.json",
+      "sha256": "c3c0e6bbbf4ca8d171da5366bbde020d1e08cbc0f391914be0e8e270330d9d46"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S05_current_status_unknown-http.json",
+      "sha256": "a89239373a9764506189a33ca16fa6be30ceb68a86f64cb48a29c1ed24daa441"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/coverage47-real/S05_current_status_unknown.jsonl",
+      "sha256": "2d89fbce2c8127962b4b384afae7e3f78f5cb323e3dd98247a6d98ff56ac542d"
+    }
+  ]
+}

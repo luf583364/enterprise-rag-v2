@@ -1,0 +1,42 @@
+{
+  "captured_at": "2026-10-26T15:06:24.239Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n验收模糊图片.png\nPNG · 15.0 KB\n原件已保存，附件处理失败，请重试\n重新处理\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n1 个附件上传失败\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。\n\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n提问已就位，补充具体内容后发送。",
+  "observer": {
+    "started": "2026-10-26T14:59:36.087Z",
+    "requests": []
+  },
+  "session_id": null,
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:01:53.833498Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:01:53.833498Z"
+    }
+  },
+  "case_id": "OCR-03",
+  "question": "请读取这张图片中的编号、负责人和金额；看不清的地方请明确说明，不能猜测。",
+  "elapsed_s": 409.47916197776794,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review"
+}

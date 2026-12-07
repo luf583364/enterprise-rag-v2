@@ -1,0 +1,24 @@
+{
+  "candidate_version": "fac015cd8f05f12cf72eecdce4c74ec7fe86d3aaa1fe3e391d72e1ea80b3ef03",
+  "files": {
+    "apps/api/app/domain/agent_run/attachment_request_coverage.py": "9b2083ec4b2442340a3ffcea8f38178b445dc294ce3b2332b0dcefea16e4f64a",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "e97fca1d5ce52a8275ad2616bf25c174f46720330c684f47a09416cee427a5f3",
+    "apps/api/app/application/attachment_full_text_delivery.py": "11b2bbd4b2272b0fcf71ff00c543f2ed30afa2556ff2090f12227ab6c4fde9bd",
+    "apps/api/app/application/bounded_chat_agent.py": "d487b697e526a9a99ee3110ef6aa6ff235855e0c8434ca76f322edbb0b4c0559",
+    "apps/api/app/application/attachment_draft_review.py": "45a440aa99b961f1c1d1628dfe0acdfa73fa269875e574e2548c48fea61fa4f0",
+    "apps/api/app/application/attachment_draft_strategy.py": "7441148b3ce671f0ce7434c77d231aaa8b4019246ef3e70603151319dd2a8b2d",
+    "apps/api/app/application/claim_verifier_v2.py": "70490118f71c0185da427e97b0102dfac295620ab079e1cb8b02bd9a8cd433b5",
+    "apps/api/app/application/attachment_full_text_analysis.py": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+    "apps/api/app/application/attachment_analysis_reuse.py": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7",
+    "apps/api/app/application/attachment_verification_alignment.py": "a33ccc50d8686f39d5bce978a91a0b8d57e7214c71df8ed90b745733e32fc2e1"
+  },
+  "actual_last_loaded_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+  "currently_running": false,
+  "final_candidate_loaded": false,
+  "experimental_context_reverted_exactly": true,
+  "preserved_changes": [
+    "v3 completion/information_state",
+    "per-requirement quote repair feedback"
+  ],
+  "real_business_passed": false
+}

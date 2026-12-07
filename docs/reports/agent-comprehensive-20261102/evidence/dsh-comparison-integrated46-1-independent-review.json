@@ -1,0 +1,97 @@
+{
+  "case": "dsh-comparison-integrated46-1",
+  "reviewer": "dsh_entry",
+  "run_id": "f7463b92526240689b29aa6ade71b8223acd2b999fb3c3a0736aac855598b412",
+  "request_id": "e27b2994-36cb-4a5d-8320-3beed5cc48ca",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "assessment": "FAIL_FULL_CONTENT_ACCEPTANCE",
+  "continue_R2_as_accepted_chain": false,
+  "basis": [
+    "Unchanged original DOCX, independently reviewed original paragraphs",
+    "dsh-comparison-integrated46-1.json final answer_view.view_model",
+    "dsh-comparison-integrated46-1-state.json analysis_draft and draft_review",
+    "dsh-comparison-integrated46-1-model-wire.json, zero-based indexes",
+    "attachment_verification_alignment.py presentation_allowed validation"
+  ],
+  "delivery": {
+    "runtime_status": "completed",
+    "answer_view_status": "partial",
+    "four_substantive_sections": false,
+    "four_topic_headings": true,
+    "finding_items": 4,
+    "action_advice_body": "—",
+    "delivered_supplementary_recommendations": 0,
+    "limitation_codes": ["ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE", "ANALYSIS_CANDIDATE_CLAIMS_REJECTED"],
+    "boundary": "Four topic names and a completed run do not satisfy the requested four substantive sections. A placeholder is not delivered advice."
+  },
+  "checks": [
+    {
+      "id": "four_sections",
+      "result": "fail",
+      "finding": "Conclusion, heading overview and findings are delivered; the requested action-advice section is only a placeholder. Two supplementary proposals were submitted but neither was delivered."
+    },
+    {
+      "id": "relation_and_process",
+      "result": "no_invented_pairing_and_conditional_process_retained",
+      "finding": "No one-to-one partner/career association is invented. The process-versus-outcome finding retains its conditional contrast."
+    },
+    {
+      "id": "original_expression_methods",
+      "result": "partial_with_unsupported_addition",
+      "source": "给自己写个信，给自己过去的五年十年写个信，给自己对象写个信",
+      "delivered": "坚持书写（给自己、给过去/未来、给对象写信）",
+      "finding": "Retelling, third perspective and writing are present, but the future-directed recipient/time was added as original-source fact. It would be permissible to propose such an exercise as supplementary; that is not how this finding is labelled.",
+      "first_deviation": "wire[1] submit, candidate index 3",
+      "verifier": [
+        {"wire_index": 3, "unit_id": "U7", "path": "claim.content.body", "start": 107, "end": 132, "verdict": "supported", "reason": "source_support", "evidence": ["Q9", "Q10"]},
+        {"wire_index": 11, "unit_id": "U7", "verdict": "supported", "reason": "source_support", "evidence": ["Q9", "Q10"]}
+      ]
+    },
+    {
+      "id": "online_effect_frequency_and_coverage",
+      "result": "missing_required_source_comparison",
+      "finding": "The online-versus-offline comparison, including the source's frequency qualifier, is absent from the socializing finding. This is an omission, not a false absolute online-effect assertion.",
+      "first_deviation": "wire[1] candidate index 5 omits this content from the outset; the candidate already matches the final social finding.",
+      "boundary": "No evidence supports saying that the verifier deleted this comparison or the semantic revision removed it."
+    },
+    {
+      "id": "supplementary_advice_delivery",
+      "result": "technical_verification_failure_not_semantic_rejection",
+      "submitted": [
+        "Weekly retelling of a recent experience in third-person perspective as a written practice, gradually moving to oral expression; explicitly supplementary.",
+        "Daily independent writing before consulting AI or others; explicitly supplementary."
+      ],
+      "finding": "The first proposal's third-person wording is not asserted as the original third-perspective method; its supplementary classification must be preserved. Neither proposal was delivered, so no downstream advice acceptance is established.",
+      "protocol_evidence": [
+        {
+          "wire_indexes": [7, 15],
+          "units": ["C1.U5", "C1.U6", "C2.U4", "C2.U5"],
+          "result": "All marked supported/presentation with empty evidence, although body/audience units have presentation_allowed=false."
+        },
+        {
+          "wire_indexes": [8, 16],
+          "units": ["C1.U5", "C2.U4"],
+          "text": "（补充建议）",
+          "result": "Protocol-repair replies add Q references but still use presentation for these body units. Their payload role is embedded_factual_context and presentation_allowed is false."
+        }
+      ],
+      "validator_boundary": "attachment_verification_alignment.py rejects presentation on body/item/audience/cell text. The two batches' positive semantic words do not make their malformed private-contract responses valid. This is not evidence that the proposal content was deemed irrelevant or unsupported."
+    }
+  ],
+  "revision": {
+    "actually_executed": true,
+    "main_tool_sequence": ["read_attachment", "submit_attachment_analysis", "revise_attachment_analysis"],
+    "semantic_review_rejected_candidate_indexes": [0],
+    "initial_rejection": "wire[6] U4 is unsupported/insufficient: selected conclusion evidence did not cover socializing/dating.",
+    "main_revision": "wire[9] submits only a revised conclusion. It does not revise the original-writing finding, restore the omitted online comparison, or replace the two supplementary proposals.",
+    "boundary": "The final conclusion is delivered, but this does not correct the independent content and advice-delivery failures."
+  },
+  "execution": {
+    "elapsed_seconds": 66.91075370000908,
+    "main_model_calls": 3,
+    "verification_requests_including_protocol_repairs": 14,
+    "wire_responses_with_usage": 17,
+    "timeouts": 0
+  },
+  "review_constraints": "Local read-only review. No external model calls, production edits or changes to frozen expectations."
+}

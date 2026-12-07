@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="2" time="3.814" timestamp="2026-10-26T10:40:28.313028+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_citation_groups" name="test_one_map_preserves_complete_context_beyond_original_chunk_token_target" time="2.376"><failure message="AssertionError: assert {'G1': ('evid...oup-37', ...)} == {'G1': ('evid...roup-5', ...)}&#10;  &#10;  Differing items:&#10;  {'G1': ('evidence-group-0', 'evidence-group-1', 'evidence-group-2', 'evidence-group-3', 'evidence-group-4', 'evidence-group-5', ...)} != {'G1': ('evidence-group-0', 'evidence-group-1', 'evidence-group-2', 'evidence-group-3', 'evidence-group-4', 'evidence-group-5', ...)}&#10;  Left contains 1 more item:&#10;  {'G33': ('evidence-group-32',&#10;           'evidence-group-33',&#10;           'evidence-group-34',...&#10;  &#10;  ...Full output truncated (27 lines hidden), use '-vv' to show">apps\api\app\tests\test_attachment_citation_groups.py:124: in test_one_map_preserves_complete_context_beyond_original_chunk_token_target
+    assert groups == {"G1": tuple(item.evidence_id for item in items)}
+E   AssertionError: assert {'G1': ('evid...oup-37', ...)} == {'G1': ('evid...roup-5', ...)}
+E     
+E     Differing items:
+E     {'G1': ('evidence-group-0', 'evidence-group-1', 'evidence-group-2', 'evidence-group-3', 'evidence-group-4', 'evidence-group-5', ...)} != {'G1': ('evidence-group-0', 'evidence-group-1', 'evidence-group-2', 'evidence-group-3', 'evidence-group-4', 'evidence-group-5', ...)}
+E     Left contains 1 more item:
+E     {'G33': ('evidence-group-32',
+E              'evidence-group-33',
+E              'evidence-group-34',...
+E     
+E     ...Full output truncated (27 lines hidden), use '-vv' to show</failure></testcase><testcase classname="app.tests.test_attachment_citation_groups" name="test_context_groups_still_stop_at_256_original_members" time="0.012" /></testsuite></testsuites>

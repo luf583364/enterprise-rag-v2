@@ -1,0 +1,47 @@
+{
+  "status": "offline_prepared_not_authorized_not_executed",
+  "code_version": "b0128daceb49a8161ae64a0a05361785d7ca9cacbac9c52be0af93d0d7646ae2",
+  "baseline_state": {
+    "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "activation_revision": 36,
+    "draft_revision": 64
+  },
+  "candidate_change": {
+    "connection_id": "80ff548323e547bcab67fd52cff60da0",
+    "new_model_entry_write": {
+      "reasoning_effort": "low",
+      "model_entry_id": null,
+      "model_id": "deepseek-flash",
+      "display_name": "DeepSeek Flash - attachment reasoning low",
+      "model_kind": "chat",
+      "capabilities": {
+        "context_tokens": 1048576,
+        "max_output_tokens": 393216,
+        "streaming": true,
+        "vision": true,
+        "structured_output": true,
+        "tool_calls": true,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      },
+      "metadata_provenance": {
+        "source": "admin_confirmed",
+        "source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+      }
+    },
+    "bind_only_purpose": "attachment_analysis",
+    "binding_id_resolution": "normal draft save returns new model_entry_id; never invent or reuse answer entry ID",
+    "preserve_existing_answer_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+    "preserve_other_purpose_bindings": true,
+    "preserve_unpublished_draft": true
+  },
+  "probe_semantics": "Existing baseline capability check, not a reasoning-level test. No repeated probe under closed window; no relaxed boolean check. New execution requires an explicit authorized scope and normal publication gate.",
+  "real_verification_scope": {
+    "materials_and_frozen_cases": "reuse coverage48-validation-plan.json; no new file bytes or expected changes",
+    "recipient": "DeepSeek existing approved destination only",
+    "proposed_level": "low, candidate only; actual high and all supported levels checked locally",
+    "calls": "2 coverage + 6 fixed cases once; if all pass then 2 heldout; max 20 verification supplier calls including one technical repair per task. No semantic retries. No business requests authorized by this preparation.",
+    "stop": "any basic release gate failure stops; invalid coverage protocol stops dependent tests; semantic mismatch is preserved without retry; do not infer general accuracy"
+  },
+  "load_preparation": "working source includes reasoning-selection integration. Stopped ws remains the old frozen version; require explicit source-manifest sync and local startup checks before any new real execution; never silently copy only the helper."
+}

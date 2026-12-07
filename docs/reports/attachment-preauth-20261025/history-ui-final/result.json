@@ -1,0 +1,10 @@
+{
+  "started_at": "2026-10-26T03:49:35.610Z",
+  "model_requests": 1,
+  "cases": [],
+  "errors": [],
+  "gate": "failed",
+  "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByLabel('输入对话问题', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"to.be.visible\" with timeout 5000ms\n  - waiting for getByLabel('输入对话问题', { exact: true })\n",
+  "logout_status": 200,
+  "finished_at": "2026-10-26T03:49:42.099Z"
+}

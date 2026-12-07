@@ -1,0 +1,12 @@
+{
+  "external_calls": 0,
+  "production_changes": 0,
+  "plan_hashes_updated": false,
+  "result": "9 passed in 0.47s",
+  "command": "apps/api/.venv/Scripts/python.exe -m pytest tests/agent_acceptance/test_seams55_driver.py -q --junitxml=docs/reports/agent-comprehensive-20261102/evidence/seams55-deferred-driver-tests.xml",
+  "scripts_sha256": {
+    "semantic_focus46_execute.py": "416122827de2cbe5f2ddfa7600a87217153ee087fc185c0494101f97be832733",
+    "test_seams55_driver.py": "435a904fd40a3adf6f0b40de69de8ffc48d157da84f3965ed9edb9ec3f0093ef"
+  },
+  "scope": "Seams55 repair manifests may represent unexecuted cases as deferred. Repair evidence and source-change requirements remain; initial markers cannot use repair pool; deferred results cannot be reused."
+}

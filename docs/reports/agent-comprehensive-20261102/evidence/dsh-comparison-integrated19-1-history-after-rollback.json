@@ -1,0 +1,1666 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "654a9eb090f445dea29b91415ff06faa",
+      "session_id": "01661169e35343b9a9d94a9f739e4d75",
+      "role": "user",
+      "content": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": null,
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_3364ff24746a43ca83ac0727a76dc72b"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T15:47:51.906612+00:00"
+    },
+    {
+      "message_id": "76f7f8ca9e994331b9761c62647c9278",
+      "session_id": "01661169e35343b9a9d94a9f739e4d75",
+      "role": "assistant",
+      "content": "## 结论\n\n—\n\n## 文件概览\n\n—\n\n## 核心发现\n\n1. 话题一：活着的意义在于聚焦眼前：\n\n   观点认为人生不能马虎的两件事是找对爱人、找对事业，分别对应价值感和归属感。之所以大家纠结于“活着有什么意义”，是因为生活节奏太快、价值感变弱，且总想要一个标准答案而非自己思考的答案。他主张“不要去问山顶的问题”，人生的意义就是手上的手抓饼很好吃；面对问题不一定要立刻解决，而是背负问题前行、等因果成熟自动脱落，最终“放下”就是答案。结尾小结为“聚焦眼前的生活，你才能找到人生的意义”。\n\n2. 话题二：嘴笨源于行为/思维逻辑缺失，而非“说不出来”：\n\n   观点认为嘴笨不是想得清楚说不出来，而是思维逻辑问题——抓不住重点、先关注情绪感受。原因有两个：一是语言易受网络套话影响（人云亦云、邯郸学步）；二是从未系统学过逻辑、不懂用概率视角看问题。改进方法有两点：一是训练复述能力，用第三视角讲述自己的经历；二是坚持书写（给自己、给过去、给对象写信），把心中所想表达出来。\n\n3. 话题三：过程比结局更重要：\n\n   观点认为如果把结局看得太重，中间的所有故事都会变成一种说教（如“正义终将战胜邪恶”“要相信亲情爱情”），反而不在意结局时，过程本身会熠熠生辉。\n\n4. 话题四：二狗专访谈年轻人陌生社交：\n\n   观点认为现在很多女生缺少接触新异性的渠道，创业者意识到要让年轻人产生链接，且线上联系方式作用不大、必须线下见面。国人受生活与文化属性影响不擅长陌生社交，需要中间人牵线搭桥；当下年轻人更喜欢轻松、活泼、有趣的氛围。二狗在演出中直接问车、房、钱等问题，虽显激进但效率高，能在短时间、轻松真实的氛围里让两个陌生人快速了解彼此，二狗充当了替双方把不好意思问的话说出口的中间人角色。\n\n## 行动建议\n\n—\n\n## 限制说明\n\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\n- 已移除缺少证据支持或不满足证据约束的候选内容。",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "1953c5f4-ca12-4990-a738-cc848a21656d",
+          "agent_run_id": "79470e3d1bd97e219b61ab4414f40cc78c36fed54cd2f0fcb6eecbb4f0cf74b6",
+          "sequence": 83,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "limited",
+          "nodes": [],
+          "started_at": "2026-11-02T15:47:48.300929Z",
+          "elapsed_ms": 51445,
+          "operations": [
+            {
+              "operation_id": "op-3c4f9083af230be8",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:47:55.764301Z",
+              "finished_at": "2026-11-02T15:47:58.895585Z",
+              "elapsed_ms": 3097,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-f9db186d30329e6b",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+              "source_ref": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "source_name": "视频总结.docx",
+              "started_at": "2026-11-02T15:47:58.921692Z",
+              "finished_at": "2026-11-02T15:47:59.061183Z",
+              "elapsed_ms": 135,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-caf539949fa56bc5",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:47:59.130756Z",
+              "finished_at": "2026-11-02T15:48:15.591994Z",
+              "elapsed_ms": 16427,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-2aa739269f40a3ce",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:48:15.620057Z",
+              "finished_at": "2026-11-02T15:48:15.651152Z",
+              "elapsed_ms": 24,
+              "reason_code": "AGENT_TOOL_PARAMETERS_INVALID"
+            },
+            {
+              "operation_id": "op-0af8cafab3c0b459",
+              "ordinal": 5,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:48:15.709118Z",
+              "finished_at": "2026-11-02T15:48:25.393090Z",
+              "elapsed_ms": 9648,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-db7f204d562b1644",
+              "ordinal": 6,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:48:25.429653Z",
+              "finished_at": "2026-11-02T15:48:25.514099Z",
+              "elapsed_ms": 76,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-f12ab6602d74b015",
+              "ordinal": 7,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:48:25.622414Z",
+              "finished_at": "2026-11-02T15:48:38.619856Z",
+              "elapsed_ms": 12997,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": {
+          "message": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+          "attachment_refs": [
+            "att_3364ff24746a43ca83ac0727a76dc72b"
+          ]
+        },
+        "office_skill_run": null,
+        "agent_files": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-b1bc600fe12665e849a5f1a1",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-88a509a57ba862a613eb987a",
+            "revision": 1,
+            "artifact_hash": "cd96eb2ebc3f1c6ea61d855ab30fe85775d7f0fa4bcf5488af611e87fc653878"
+          },
+          "request_id": "1953c5f4-ca12-4990-a738-cc848a21656d",
+          "trace_id": "1953c5f4-ca12-4990-a738-cc848a21656d",
+          "status": "partial",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-d39aff82dc8710c93865f703",
+              "label": "结论",
+              "order": 0,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-3940484c88fc29d263ae594c",
+                  "evidence-73c05f9e6409935895a21d7f",
+                  "evidence-78d34413540df6e87d0fbc1b",
+                  "evidence-8796db5d4567fe5a86972de1",
+                  "evidence-9a1936e835b567d2c67d5f95",
+                  "evidence-bab6140594aa0945f2db1a4d",
+                  "evidence-d4e7c9fb3bd9011fb52dd6eb",
+                  "evidence-ed1d74393e2d4cd6de0073c3",
+                  "evidence-f4f65843b954264d99120209",
+                  "evidence-f582235015aacf5a16f9b623"
+                ]
+              },
+              "citation_ids": [],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "—"
+            },
+            {
+              "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+              "label": "文件概览",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-3940484c88fc29d263ae594c",
+                  "evidence-73c05f9e6409935895a21d7f",
+                  "evidence-78d34413540df6e87d0fbc1b",
+                  "evidence-8796db5d4567fe5a86972de1",
+                  "evidence-9a1936e835b567d2c67d5f95",
+                  "evidence-bab6140594aa0945f2db1a4d",
+                  "evidence-d4e7c9fb3bd9011fb52dd6eb",
+                  "evidence-ed1d74393e2d4cd6de0073c3",
+                  "evidence-f4f65843b954264d99120209",
+                  "evidence-f582235015aacf5a16f9b623"
+                ]
+              },
+              "citation_ids": [],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "—"
+            },
+            {
+              "block_id": "answer-block-960e17975f42a2585dc0753d",
+              "label": "核心发现",
+              "order": 2,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-b582b0def7ebde92e3038d49",
+                  "attachment-semantic-claim-3cb4ddd7cf163169c410d00a",
+                  "attachment-semantic-claim-db2471ec8ec6c866eeedf5f3",
+                  "attachment-semantic-claim-820fe781997657f839a82472"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-73c05f9e6409935895a21d7f",
+                  "evidence-8796db5d4567fe5a86972de1",
+                  "evidence-9a1936e835b567d2c67d5f95",
+                  "evidence-d4e7c9fb3bd9011fb52dd6eb",
+                  "evidence-ed1d74393e2d4cd6de0073c3",
+                  "evidence-f582235015aacf5a16f9b623"
+                ]
+              },
+              "citation_ids": [
+                "citation-66a8ef108ff404187cba0de7",
+                "citation-ef521057570d0a800d64a8ae",
+                "citation-97d53af6cb248bb727fdc26a",
+                "citation-2274dd88e7c346051827991d",
+                "citation-873ce3b6081a13605f9d74fe",
+                "citation-ddf34b8afdb423384ac37a96"
+              ],
+              "visibility": "primary",
+              "kind": "key_findings",
+              "items": [
+                {
+                  "finding_id": "finding-0d7671e2e0b25afc2bca581f",
+                  "text": "话题一：活着的意义在于聚焦眼前：\n\n观点认为人生不能马虎的两件事是找对爱人、找对事业，分别对应价值感和归属感。之所以大家纠结于“活着有什么意义”，是因为生活节奏太快、价值感变弱，且总想要一个标准答案而非自己思考的答案。他主张“不要去问山顶的问题”，人生的意义就是手上的手抓饼很好吃；面对问题不一定要立刻解决，而是背负问题前行、等因果成熟自动脱落，最终“放下”就是答案。结尾小结为“聚焦眼前的生活，你才能找到人生的意义”。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-b582b0def7ebde92e3038d49",
+                  "citation_ids": [
+                    "citation-66a8ef108ff404187cba0de7",
+                    "citation-ef521057570d0a800d64a8ae",
+                    "citation-97d53af6cb248bb727fdc26a"
+                  ],
+                  "evidence_ids": [
+                    "evidence-73c05f9e6409935895a21d7f",
+                    "evidence-8796db5d4567fe5a86972de1",
+                    "evidence-9a1936e835b567d2c67d5f95"
+                  ]
+                },
+                {
+                  "finding_id": "finding-8b47431e277cace51edd02bf",
+                  "text": "话题二：嘴笨源于行为/思维逻辑缺失，而非“说不出来”：\n\n观点认为嘴笨不是想得清楚说不出来，而是思维逻辑问题——抓不住重点、先关注情绪感受。原因有两个：一是语言易受网络套话影响（人云亦云、邯郸学步）；二是从未系统学过逻辑、不懂用概率视角看问题。改进方法有两点：一是训练复述能力，用第三视角讲述自己的经历；二是坚持书写（给自己、给过去、给对象写信），把心中所想表达出来。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-3cb4ddd7cf163169c410d00a",
+                  "citation_ids": [
+                    "citation-873ce3b6081a13605f9d74fe"
+                  ],
+                  "evidence_ids": [
+                    "evidence-ed1d74393e2d4cd6de0073c3"
+                  ]
+                },
+                {
+                  "finding_id": "finding-5c1e02647a8560bba6dc2247",
+                  "text": "话题三：过程比结局更重要：\n\n观点认为如果把结局看得太重，中间的所有故事都会变成一种说教（如“正义终将战胜邪恶”“要相信亲情爱情”），反而不在意结局时，过程本身会熠熠生辉。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-db2471ec8ec6c866eeedf5f3",
+                  "citation_ids": [
+                    "citation-ddf34b8afdb423384ac37a96"
+                  ],
+                  "evidence_ids": [
+                    "evidence-f582235015aacf5a16f9b623"
+                  ]
+                },
+                {
+                  "finding_id": "finding-2303a182a9d000562a4ce09d",
+                  "text": "话题四：二狗专访谈年轻人陌生社交：\n\n观点认为现在很多女生缺少接触新异性的渠道，创业者意识到要让年轻人产生链接，且线上联系方式作用不大、必须线下见面。国人受生活与文化属性影响不擅长陌生社交，需要中间人牵线搭桥；当下年轻人更喜欢轻松、活泼、有趣的氛围。二狗在演出中直接问车、房、钱等问题，虽显激进但效率高，能在短时间、轻松真实的氛围里让两个陌生人快速了解彼此，二狗充当了替双方把不好意思问的话说出口的中间人角色。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-820fe781997657f839a82472",
+                  "citation_ids": [
+                    "citation-2274dd88e7c346051827991d"
+                  ],
+                  "evidence_ids": [
+                    "evidence-d4e7c9fb3bd9011fb52dd6eb"
+                  ]
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-cb6ca840425313209c3e6d58",
+              "label": "行动建议",
+              "order": 3,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-3940484c88fc29d263ae594c",
+                  "evidence-73c05f9e6409935895a21d7f",
+                  "evidence-78d34413540df6e87d0fbc1b",
+                  "evidence-8796db5d4567fe5a86972de1",
+                  "evidence-9a1936e835b567d2c67d5f95",
+                  "evidence-bab6140594aa0945f2db1a4d",
+                  "evidence-d4e7c9fb3bd9011fb52dd6eb",
+                  "evidence-ed1d74393e2d4cd6de0073c3",
+                  "evidence-f4f65843b954264d99120209",
+                  "evidence-f582235015aacf5a16f9b623"
+                ]
+              },
+              "citation_ids": [],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "—"
+            },
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 4,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-7bad394bba3f1e83558632a8",
+                  "analysis-limitation-a5edac65622a7f7276a38f6d"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-7bad394bba3f1e83558632a8",
+                  "code": "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+                  "message": "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+                  "severity": "warning"
+                },
+                {
+                  "limitation_id": "analysis-limitation-a5edac65622a7f7276a38f6d",
+                  "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                  "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                  "severity": "warning"
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 5,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-73c05f9e6409935895a21d7f",
+                  "evidence-8796db5d4567fe5a86972de1",
+                  "evidence-9a1936e835b567d2c67d5f95",
+                  "evidence-d4e7c9fb3bd9011fb52dd6eb",
+                  "evidence-ed1d74393e2d4cd6de0073c3",
+                  "evidence-f582235015aacf5a16f9b623"
+                ]
+              },
+              "citation_ids": [
+                "citation-66a8ef108ff404187cba0de7",
+                "citation-ef521057570d0a800d64a8ae",
+                "citation-97d53af6cb248bb727fdc26a",
+                "citation-2274dd88e7c346051827991d",
+                "citation-873ce3b6081a13605f9d74fe",
+                "citation-ddf34b8afdb423384ac37a96"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-66a8ef108ff404187cba0de7",
+              "evidence_id": "evidence-73c05f9e6409935895a21d7f",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b2 | chars:0-1409",
+              "preview_text": "为什么现在大家都比较执着问这个问题，是因为当下生活节奏太快，当生活节奏变快的时候，留给我们思考的时间变多了，留给我们胡思乱想的时间变多了，有句古话叫读万卷书不如行万里路，现在我们去了很多地方，但是我们所谓在认知方面的本质并没有提高，为什么？因为太快了，过去想去趟云南，我们至少走一年半载，如果你想看日照金山，那只一路的见闻和经历就是最好的经验跟背书，因为你会考虑吃什么，喝什么，怎么住，怎么过去等等，现在一张机票，几个小时就到了，甚至游玩的攻略都是别人做好的，所以如果不读书，出去玩的再多本质上和送信的邮差没有半点区别，就是因为这种节奏变快以后，让我们对现在的生活产生了困惑，这些困惑的来源主要有两点，一，就是价值感弱了，我们现在几乎很难创造东西了，要是回到一万五千年之前，会打一个结都会得到赞许，现在的价值感低源自于“太快了”，源自于现在我们想知道点什么，我们打开AI，随便找个大模型，问题一输进去，它就告诉我们了，我们得到的都是别人的答案，我们的脑子里没有我们自己的答案，但是我们为什么会纠结于这个问题，“吃得太饱了”，很多情况，我们一旦陷入快节奏里面，我们就老想要一个标准的，优化过的答案，而不是自己思考过的答案，我们对自己拥有的东西往往不知道珍稀，有这么一句话，只要你活着，你就被人羡慕，但是大家觉得，我们过得好吗？很多人的回答都是不好，各有各的理由，但是，我们现在会被谁羡慕呢？会被残疾人羡慕，我们的脑子里面没有残疾人，我们只会一味觉得，大家不应该都是独生子，独生女嘛，大家不应该都有自己的工作嘛，大家不应该都想某某东西嘛。大家忘记了，因为灾难，因为天灾人祸失去一条胳膊一条腿的人呢，我们脑子里面不会想这些，那我们今天如果是个残疾人呢，我们会被谁羡慕？会被那些看不见的人羡慕，会被那些说不出来话的人羡慕，就是只要你活着，你一定会被人羡慕，所以每个阶段里面，大家对人生的定义都一样嘛？不一样，但是有一件事情是共通的，叫不要去问山顶的问题，如果我们今天想去爬一座山，山顶就在那，我们想登顶，想一点点的去凑过去，你把它定为你人生的目标，但是你总是问一些山顶的问题，怎么样能考上清华啊？怎么样能嫁给王思聪啊？人这一辈子，怎么样才算成功啊，怎么样才叫幸福快乐啊，我们老聚焦山顶的问题，我们就忽略掉一件事，就是我们今天买的这个手抓饼可能就不那么香了，你老是想这个问题的时候，我怎么这么惨啊，我只能吃手抓",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-ef521057570d0a800d64a8ae",
+              "evidence_id": "evidence-8796db5d4567fe5a86972de1",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b1 | chars:0-74",
+              "preview_text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-97d53af6cb248bb727fdc26a",
+              "evidence_id": "evidence-9a1936e835b567d2c67d5f95",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b3 | chars:0-22",
+              "preview_text": "终了，聚焦眼前的生活，你才能找到人生的意义。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-2274dd88e7c346051827991d",
+              "evidence_id": "evidence-d4e7c9fb3bd9011fb52dd6eb",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b9 | chars:0-606",
+              "preview_text": "现在很多女生没有那么多接触面去接触一些新鲜的男生，或者是心仪的crush等等，所以则这样的场次和机会能让她快速地认识一些人，从创业初期就感知到，一定要让年轻人产生链接，线上的联系方式往往起不到什么促进作用，一定是要线下见面，回想一下，我们现在能在哪些地方认识异性，除非是朋友介绍，比如打个羽毛球，也是朋友介绍，很少有那种陌生异性社交，熟人社交那是朋友圈社交，陌生社交在我们国人身上就很陌生，我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交，需要一个轻松的氛围，而不是直接见面就爆自己的财富，车子，房子等等。现在这种方式往往在当代社交的环境里在下沉了，现在的年轻人更喜欢活泼一点，轻松一点，有趣一点。二狗的演出，其实问的问题往往也都是这些，车房钱这些问题，看似是一种比较激进的方式，其实效率很高，在很短的时间里，只能通过这些问题，让两个陌生的人最快的方式了解双方，并且在一个轻松，真实的环境里面，大家也不会觉得被过多冒犯，可能有的男生女生不好意思开口，二狗的角色恰恰就是这个中间人的角色，那他就直接了解到ta的需求，很多人认为这样的问答方式过于势利了，说其实爱情跟这些没有关联，我也不是说爱情一定跟这些东西关联，他们想问，不好意思问，只是从他的嘴里帮ta说出来了，ta会好受一点，这样效率也高一点，而且在一个轻松的氛围里来完成这件事情，轻松社交。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-873ce3b6081a13605f9d74fe",
+              "evidence_id": "evidence-ed1d74393e2d4cd6de0073c3",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b5 | chars:0-1009",
+              "preview_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-ddf34b8afdb423384ac37a96",
+              "evidence_id": "evidence-f582235015aacf5a16f9b623",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b7 | chars:0-91",
+              "preview_text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_DEGRADED",
+            "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+          ],
+          "created_at": "2026-11-02T15:48:26.796975Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "ce5b60e4eecfb5c6b0f81caf759d8f1c2c96ff9d90f49ca12887ed9d6d04f9e0"
+        }
+      },
+      "request_id": "1953c5f4-ca12-4990-a738-cc848a21656d",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T15:48:39.813832+00:00"
+    },
+    {
+      "message_id": "e3621a8d06f74beea05387adee6efe77",
+      "session_id": "01661169e35343b9a9d94a9f739e4d75",
+      "role": "user",
+      "content": "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 3,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T15:49:34.779850+00:00"
+    },
+    {
+      "message_id": "b03a463eb40b43b0a3568be968330ec1",
+      "session_id": "01661169e35343b9a9d94a9f739e4d75",
+      "role": "assistant",
+      "content": "## 核心发现\n\n1. **视频总结行动清单**\n\n| 主题 | 行动建议 | 具体做法 | 来源类型 |\n| --- | --- | --- | --- |\n| 活着有什么意义 | 聚焦眼前的生活 | 人生的意义就是手上的手抓饼很好吃，聚焦眼前的生活才能找到人生的意义 | 原文明确 |\n| 活着有什么意义 | 遇到问题不一定非要解决 | 背负着问题前进，等到因果成熟它自动脱落，放下就是答案 | 原文明确 |\n| 嘴笨、反应慢怎么办 | 训练复述能力 | 永远用第三视角讲述自己的经历，想象做梦的感觉 | 原文明确 |\n| 嘴笨、反应慢怎么办 | 坚持书写 | 给自己写信、给过去的五年十年写信、给对象写信，把心中所想表达出来 | 原文明确 |\n| 过程和结局哪个更重要 | 不要过度在意结局 | 不那么在意结局的时候，过程本身会熠熠生辉 | 原文明确 |\n| 二狗专访 | 创造线下见面机会 | 线上联系方式起不到什么促进作用，一定要线下见面，让年轻人产生链接 | 原文明确 |\n| 二狗专访 | 借助中间人牵线搭桥 | 国人受文化属性影响不擅长陌生社交，需要中间人帮双方把不好意思问的话说出口 | 原文明确 |\n| 二狗专访 | 营造轻松活泼的氛围 | 当下的年轻人更喜欢活泼、轻松、有趣的氛围，而不是一见面就谈财富、车子、房子 | 原文明确 |\n\n[下载 Excel](/api/chat/agent-runs/005e38076143ac7c6e52d29473eff70fe027d5af4a8a3a404e48d19f0ce890d1/files/analysis)",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "6d42d599-f9b3-442c-aaa2-ab1d4f743206",
+          "agent_run_id": "005e38076143ac7c6e52d29473eff70fe027d5af4a8a3a404e48d19f0ce890d1",
+          "sequence": 60,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "completed",
+          "nodes": [],
+          "started_at": "2026-11-02T15:49:31.330822Z",
+          "elapsed_ms": 30358,
+          "operations": [
+            {
+              "operation_id": "op-e7d004f092a30c4f",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:49:38.629844Z",
+              "finished_at": "2026-11-02T15:49:42.053480Z",
+              "elapsed_ms": 3389,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-f05144867a5943b4",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+              "source_ref": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "source_name": "视频总结.docx",
+              "started_at": "2026-11-02T15:49:42.076009Z",
+              "finished_at": "2026-11-02T15:49:42.209293Z",
+              "elapsed_ms": 128,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-598486d5ff1d9d1a",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:49:42.291645Z",
+              "finished_at": "2026-11-02T15:49:48.238133Z",
+              "elapsed_ms": 5906,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-850aba846dae865b",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:49:48.278693Z",
+              "finished_at": "2026-11-02T15:49:48.357839Z",
+              "elapsed_ms": 73,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-bda03327b38fd1b4",
+              "ordinal": 5,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:49:48.451692Z",
+              "finished_at": "2026-11-02T15:50:00.836287Z",
+              "elapsed_ms": 12384,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-3907a9448e3e10c9",
+              "ordinal": 6,
+              "kind": "write",
+              "status": "completed",
+              "label": "生成 Excel 行动清单",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:50:01.385203Z",
+              "finished_at": "2026-11-02T15:50:01.534673Z",
+              "elapsed_ms": 148,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": null,
+        "office_skill_run": null,
+        "agent_files": {
+          "type": "agent_files",
+          "run_id": "005e38076143ac7c6e52d29473eff70fe027d5af4a8a3a404e48d19f0ce890d1",
+          "session_id": "01661169e35343b9a9d94a9f739e4d75",
+          "files": [
+            {
+              "artifact_id": "analysis",
+              "filename": "analysis.xlsx",
+              "url": "/api/chat/agent-runs/005e38076143ac7c6e52d29473eff70fe027d5af4a8a3a404e48d19f0ce890d1/files/analysis",
+              "sha256": "df98012f1a5b2a460ef91d14019e8966b3132a9ec060d406b947470c35c4ebde"
+            }
+          ]
+        },
+        "answer_view_model": {
+          "view_model_id": "answer-view-34ac897a9abe9bbe6b0a1d74",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-04460cdf70cfd636110bbd55",
+            "revision": 1,
+            "artifact_hash": "3f0989c066aafa679fa547a9a8a11d365796702900618baf0892ad4baed00fd9"
+          },
+          "request_id": "6d42d599-f9b3-442c-aaa2-ab1d4f743206",
+          "trace_id": "6d42d599-f9b3-442c-aaa2-ab1d4f743206",
+          "status": "ready",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-a7bd370d7c4f839f0a0081f9",
+              "label": "视频总结行动清单",
+              "order": 0,
+              "binding": {
+                "claim_ids": [
+                  "attachment-record-row-899375e770631ad451c0b657",
+                  "attachment-record-row-c5571abfeb054557c6af26f7",
+                  "attachment-record-row-955564de436fa15af3832bb4",
+                  "attachment-record-row-0e1667c772e3405c5f8a5ffc",
+                  "attachment-record-row-38389ff3cde2613da5528be1",
+                  "attachment-record-row-ce376bc440cabb935609222b",
+                  "attachment-record-row-d621e2e938ed3161a840b43b",
+                  "attachment-record-row-fb5dbb547ca32647716442e8"
+                ],
+                "data_view_ids": [
+                  "attachment-records-60591b5f7c2b2200edc19148"
+                ],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-1a5fbafa566de14a0ebcb2d6",
+                  "evidence-1b4dc7e69c5b54c3a24323fe",
+                  "evidence-7b7f3e7d079f862370c52c96",
+                  "evidence-91446c573e9f012eb194a036",
+                  "evidence-ade9c89e72bf05f7e60889d4",
+                  "evidence-c71b02624807c879cd2b7371",
+                  "evidence-cb2187520b3b3a5146af2dea",
+                  "evidence-ed5bf089e01020a11d2a9595"
+                ]
+              },
+              "citation_ids": [
+                "citation-b177d672653d09affddee688",
+                "citation-8c9ad71deea4a01a96279740",
+                "citation-049110bed04feb5518aa5f78",
+                "citation-c3471abc949368537548f40a",
+                "citation-dfce3bbd65708f0e131a9730",
+                "citation-95901d19747af8bee9c37d7f",
+                "citation-55686240c5c54b5e8be317aa",
+                "citation-b6c030f50801bd1ff10f1c3c"
+              ],
+              "visibility": "primary",
+              "kind": "data_table",
+              "data_view_id": "attachment-records-60591b5f7c2b2200edc19148",
+              "columns": [
+                {
+                  "column_id": "column-0",
+                  "label": "主题",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                },
+                {
+                  "column_id": "column-1",
+                  "label": "行动建议",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                },
+                {
+                  "column_id": "column-2",
+                  "label": "具体做法",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                },
+                {
+                  "column_id": "column-3",
+                  "label": "来源类型",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                }
+              ],
+              "rows": [
+                {
+                  "row_id": "row-0",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "活着有什么意义",
+                      "formatted_value": "活着有什么意义",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-8c9ad71deea4a01a96279740",
+                        "citation-dfce3bbd65708f0e131a9730"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "聚焦眼前的生活",
+                      "formatted_value": "聚焦眼前的生活",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-8c9ad71deea4a01a96279740",
+                        "citation-dfce3bbd65708f0e131a9730"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "人生的意义就是手上的手抓饼很好吃，聚焦眼前的生活才能找到人生的意义",
+                      "formatted_value": "人生的意义就是手上的手抓饼很好吃，聚焦眼前的生活才能找到人生的意义",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-8c9ad71deea4a01a96279740",
+                        "citation-dfce3bbd65708f0e131a9730"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-8c9ad71deea4a01a96279740",
+                        "citation-dfce3bbd65708f0e131a9730"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "row_id": "row-1",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "活着有什么意义",
+                      "formatted_value": "活着有什么意义",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-dfce3bbd65708f0e131a9730"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "遇到问题不一定非要解决",
+                      "formatted_value": "遇到问题不一定非要解决",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-dfce3bbd65708f0e131a9730"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "背负着问题前进，等到因果成熟它自动脱落，放下就是答案",
+                      "formatted_value": "背负着问题前进，等到因果成熟它自动脱落，放下就是答案",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-dfce3bbd65708f0e131a9730"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-dfce3bbd65708f0e131a9730"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "row_id": "row-2",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "嘴笨、反应慢怎么办",
+                      "formatted_value": "嘴笨、反应慢怎么办",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-049110bed04feb5518aa5f78",
+                        "citation-55686240c5c54b5e8be317aa"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "训练复述能力",
+                      "formatted_value": "训练复述能力",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-049110bed04feb5518aa5f78",
+                        "citation-55686240c5c54b5e8be317aa"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "永远用第三视角讲述自己的经历，想象做梦的感觉",
+                      "formatted_value": "永远用第三视角讲述自己的经历，想象做梦的感觉",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-049110bed04feb5518aa5f78",
+                        "citation-55686240c5c54b5e8be317aa"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-049110bed04feb5518aa5f78",
+                        "citation-55686240c5c54b5e8be317aa"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "row_id": "row-3",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "嘴笨、反应慢怎么办",
+                      "formatted_value": "嘴笨、反应慢怎么办",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-049110bed04feb5518aa5f78",
+                        "citation-55686240c5c54b5e8be317aa"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "坚持书写",
+                      "formatted_value": "坚持书写",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-049110bed04feb5518aa5f78",
+                        "citation-55686240c5c54b5e8be317aa"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "给自己写信、给过去的五年十年写信、给对象写信，把心中所想表达出来",
+                      "formatted_value": "给自己写信、给过去的五年十年写信、给对象写信，把心中所想表达出来",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-049110bed04feb5518aa5f78",
+                        "citation-55686240c5c54b5e8be317aa"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-049110bed04feb5518aa5f78",
+                        "citation-55686240c5c54b5e8be317aa"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "row_id": "row-4",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "过程和结局哪个更重要",
+                      "formatted_value": "过程和结局哪个更重要",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-b177d672653d09affddee688",
+                        "citation-c3471abc949368537548f40a"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "不要过度在意结局",
+                      "formatted_value": "不要过度在意结局",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-b177d672653d09affddee688",
+                        "citation-c3471abc949368537548f40a"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "不那么在意结局的时候，过程本身会熠熠生辉",
+                      "formatted_value": "不那么在意结局的时候，过程本身会熠熠生辉",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-b177d672653d09affddee688",
+                        "citation-c3471abc949368537548f40a"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-b177d672653d09affddee688",
+                        "citation-c3471abc949368537548f40a"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "row_id": "row-5",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "二狗专访",
+                      "formatted_value": "二狗专访",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "创造线下见面机会",
+                      "formatted_value": "创造线下见面机会",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "线上联系方式起不到什么促进作用，一定要线下见面，让年轻人产生链接",
+                      "formatted_value": "线上联系方式起不到什么促进作用，一定要线下见面，让年轻人产生链接",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "row_id": "row-6",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "二狗专访",
+                      "formatted_value": "二狗专访",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "借助中间人牵线搭桥",
+                      "formatted_value": "借助中间人牵线搭桥",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "国人受文化属性影响不擅长陌生社交，需要中间人帮双方把不好意思问的话说出口",
+                      "formatted_value": "国人受文化属性影响不擅长陌生社交，需要中间人帮双方把不好意思问的话说出口",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "row_id": "row-7",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "二狗专访",
+                      "formatted_value": "二狗专访",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "营造轻松活泼的氛围",
+                      "formatted_value": "营造轻松活泼的氛围",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "当下的年轻人更喜欢活泼、轻松、有趣的氛围，而不是一见面就谈财富、车子、房子",
+                      "formatted_value": "当下的年轻人更喜欢活泼、轻松、有趣的氛围，而不是一见面就谈财富、车子、房子",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-95901d19747af8bee9c37d7f",
+                        "citation-b6c030f50801bd1ff10f1c3c"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "row_count": 8,
+              "preview_row_count": 8,
+              "overflow": "horizontal_scroll",
+              "wrap_cells": true,
+              "sticky_header": true,
+              "artifact_id": null
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-1a5fbafa566de14a0ebcb2d6",
+                  "evidence-1b4dc7e69c5b54c3a24323fe",
+                  "evidence-7b7f3e7d079f862370c52c96",
+                  "evidence-91446c573e9f012eb194a036",
+                  "evidence-ade9c89e72bf05f7e60889d4",
+                  "evidence-c71b02624807c879cd2b7371",
+                  "evidence-cb2187520b3b3a5146af2dea",
+                  "evidence-ed5bf089e01020a11d2a9595"
+                ]
+              },
+              "citation_ids": [
+                "citation-b177d672653d09affddee688",
+                "citation-8c9ad71deea4a01a96279740",
+                "citation-049110bed04feb5518aa5f78",
+                "citation-c3471abc949368537548f40a",
+                "citation-dfce3bbd65708f0e131a9730",
+                "citation-95901d19747af8bee9c37d7f",
+                "citation-55686240c5c54b5e8be317aa",
+                "citation-b6c030f50801bd1ff10f1c3c"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-b177d672653d09affddee688",
+              "evidence_id": "evidence-1a5fbafa566de14a0ebcb2d6",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b7 | chars:0-91",
+              "preview_text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-8c9ad71deea4a01a96279740",
+              "evidence_id": "evidence-1b4dc7e69c5b54c3a24323fe",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b3 | chars:0-22",
+              "preview_text": "终了，聚焦眼前的生活，你才能找到人生的意义。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-049110bed04feb5518aa5f78",
+              "evidence_id": "evidence-7b7f3e7d079f862370c52c96",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b5 | chars:0-1009",
+              "preview_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-c3471abc949368537548f40a",
+              "evidence_id": "evidence-91446c573e9f012eb194a036",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b6 | chars:0-11",
+              "preview_text": "过程和结局哪个更重要？",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-dfce3bbd65708f0e131a9730",
+              "evidence_id": "evidence-ade9c89e72bf05f7e60889d4",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b2 | chars:0-1409",
+              "preview_text": "为什么现在大家都比较执着问这个问题，是因为当下生活节奏太快，当生活节奏变快的时候，留给我们思考的时间变多了，留给我们胡思乱想的时间变多了，有句古话叫读万卷书不如行万里路，现在我们去了很多地方，但是我们所谓在认知方面的本质并没有提高，为什么？因为太快了，过去想去趟云南，我们至少走一年半载，如果你想看日照金山，那只一路的见闻和经历就是最好的经验跟背书，因为你会考虑吃什么，喝什么，怎么住，怎么过去等等，现在一张机票，几个小时就到了，甚至游玩的攻略都是别人做好的，所以如果不读书，出去玩的再多本质上和送信的邮差没有半点区别，就是因为这种节奏变快以后，让我们对现在的生活产生了困惑，这些困惑的来源主要有两点，一，就是价值感弱了，我们现在几乎很难创造东西了，要是回到一万五千年之前，会打一个结都会得到赞许，现在的价值感低源自于“太快了”，源自于现在我们想知道点什么，我们打开AI，随便找个大模型，问题一输进去，它就告诉我们了，我们得到的都是别人的答案，我们的脑子里没有我们自己的答案，但是我们为什么会纠结于这个问题，“吃得太饱了”，很多情况，我们一旦陷入快节奏里面，我们就老想要一个标准的，优化过的答案，而不是自己思考过的答案，我们对自己拥有的东西往往不知道珍稀，有这么一句话，只要你活着，你就被人羡慕，但是大家觉得，我们过得好吗？很多人的回答都是不好，各有各的理由，但是，我们现在会被谁羡慕呢？会被残疾人羡慕，我们的脑子里面没有残疾人，我们只会一味觉得，大家不应该都是独生子，独生女嘛，大家不应该都有自己的工作嘛，大家不应该都想某某东西嘛。大家忘记了，因为灾难，因为天灾人祸失去一条胳膊一条腿的人呢，我们脑子里面不会想这些，那我们今天如果是个残疾人呢，我们会被谁羡慕？会被那些看不见的人羡慕，会被那些说不出来话的人羡慕，就是只要你活着，你一定会被人羡慕，所以每个阶段里面，大家对人生的定义都一样嘛？不一样，但是有一件事情是共通的，叫不要去问山顶的问题，如果我们今天想去爬一座山，山顶就在那，我们想登顶，想一点点的去凑过去，你把它定为你人生的目标，但是你总是问一些山顶的问题，怎么样能考上清华啊？怎么样能嫁给王思聪啊？人这一辈子，怎么样才算成功啊，怎么样才叫幸福快乐啊，我们老聚焦山顶的问题，我们就忽略掉一件事，就是我们今天买的这个手抓饼可能就不那么香了，你老是想这个问题的时候，我怎么这么惨啊，我只能吃手抓",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-95901d19747af8bee9c37d7f",
+              "evidence_id": "evidence-c71b02624807c879cd2b7371",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b9 | chars:0-606",
+              "preview_text": "现在很多女生没有那么多接触面去接触一些新鲜的男生，或者是心仪的crush等等，所以则这样的场次和机会能让她快速地认识一些人，从创业初期就感知到，一定要让年轻人产生链接，线上的联系方式往往起不到什么促进作用，一定是要线下见面，回想一下，我们现在能在哪些地方认识异性，除非是朋友介绍，比如打个羽毛球，也是朋友介绍，很少有那种陌生异性社交，熟人社交那是朋友圈社交，陌生社交在我们国人身上就很陌生，我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交，需要一个轻松的氛围，而不是直接见面就爆自己的财富，车子，房子等等。现在这种方式往往在当代社交的环境里在下沉了，现在的年轻人更喜欢活泼一点，轻松一点，有趣一点。二狗的演出，其实问的问题往往也都是这些，车房钱这些问题，看似是一种比较激进的方式，其实效率很高，在很短的时间里，只能通过这些问题，让两个陌生的人最快的方式了解双方，并且在一个轻松，真实的环境里面，大家也不会觉得被过多冒犯，可能有的男生女生不好意思开口，二狗的角色恰恰就是这个中间人的角色，那他就直接了解到ta的需求，很多人认为这样的问答方式过于势利了，说其实爱情跟这些没有关联，我也不是说爱情一定跟这些东西关联，他们想问，不好意思问，只是从他的嘴里帮ta说出来了，ta会好受一点，这样效率也高一点，而且在一个轻松的氛围里来完成这件事情，轻松社交。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-55686240c5c54b5e8be317aa",
+              "evidence_id": "evidence-cb2187520b3b3a5146af2dea",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b4 | chars:0-10",
+              "preview_text": "嘴笨、反应慢怎么办？",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-b6c030f50801bd1ff10f1c3c",
+              "evidence_id": "evidence-ed5bf089e01020a11d2a9595",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b8 | chars:0-4",
+              "preview_text": "二狗专访",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_READY"
+          ],
+          "created_at": "2026-11-02T15:49:49.632504Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "f332b4eda7a86bf409a7f7b6d59a2e62142ef0f0723596e5c606ffa6f1863a81"
+        }
+      },
+      "request_id": "6d42d599-f9b3-442c-aaa2-ab1d4f743206",
+      "ordinal": 4,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T15:50:02.038728+00:00"
+    },
+    {
+      "message_id": "641991546864467eaee3605708d9d893",
+      "session_id": "01661169e35343b9a9d94a9f739e4d75",
+      "role": "user",
+      "content": "只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 5,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T15:51:59.738973+00:00"
+    },
+    {
+      "message_id": "acad7a773fe44dfd9538792721395d45",
+      "session_id": "01661169e35343b9a9d94a9f739e4d75",
+      "role": "assistant",
+      "content": "## 核心发现\n\n1. **视频总结行动清单**\n\n| 主题 | 行动建议 | 具体做法 | 来源类型 | 完成标准 |\n| --- | --- | --- | --- | --- |\n| 嘴笨、反应慢怎么办 | 训练复述能力 | 永远用第三视角讲述自己的经历，想象做梦的感觉 | 原文明确 | 补充建议：能够用第三视角生动、身临其境地复述一件自己的经历，让对方有画面感，而不是生涩平淡 |\n| 嘴笨、反应慢怎么办 | 坚持书写 | 给自己写信、给过去的五年十年写信、给对象写信，把心中所想表达出来 | 原文明确 | 补充建议：坚持定期给自己、过去的自己和对象写信，把心中所想落实到文字，做到持续书写、有人可读 |\n\n来源类型列沿用原表，说明原有内容的来源；新增列中标注“补充建议”的内容为本次建议，不是原文既定要求。\n\n[下载 Excel](/api/chat/agent-runs/872e052345da392236e2cf95466a284bea0ba056741b111469903d5b9e2c8b08/files/analysis)",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "ff7bfd64-b8e9-437c-b1dc-b7cfd51d0512",
+          "agent_run_id": "872e052345da392236e2cf95466a284bea0ba056741b111469903d5b9e2c8b08",
+          "sequence": 55,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "completed",
+          "nodes": [],
+          "started_at": "2026-11-02T15:51:56.293673Z",
+          "elapsed_ms": 20770,
+          "operations": [
+            {
+              "operation_id": "op-ac380a9eb7652784",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:52:03.589404Z",
+              "finished_at": "2026-11-02T15:52:06.004681Z",
+              "elapsed_ms": 2378,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-c56c4c0d15a3b92a",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+              "source_ref": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "source_name": "视频总结.docx",
+              "started_at": "2026-11-02T15:52:06.030227Z",
+              "finished_at": "2026-11-02T15:52:06.204812Z",
+              "elapsed_ms": 169,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-d6f89b9de561e7bc",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:52:06.287810Z",
+              "finished_at": "2026-11-02T15:52:10.925317Z",
+              "elapsed_ms": 4601,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-16a41c6d070e4d37",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "筛选原表并补充新列",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:52:10.958135Z",
+              "finished_at": "2026-11-02T15:52:11.064388Z",
+              "elapsed_ms": 99,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-726d51bcfc72e56e",
+              "ordinal": 5,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:52:11.164531Z",
+              "finished_at": "2026-11-02T15:52:16.221033Z",
+              "elapsed_ms": 5056,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-bf95bfde35011f8d",
+              "ordinal": 6,
+              "kind": "write",
+              "status": "completed",
+              "label": "生成 Excel 行动清单",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:52:16.661192Z",
+              "finished_at": "2026-11-02T15:52:16.842333Z",
+              "elapsed_ms": 180,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": null,
+        "office_skill_run": null,
+        "agent_files": {
+          "type": "agent_files",
+          "run_id": "872e052345da392236e2cf95466a284bea0ba056741b111469903d5b9e2c8b08",
+          "session_id": "01661169e35343b9a9d94a9f739e4d75",
+          "files": [
+            {
+              "artifact_id": "analysis",
+              "filename": "analysis.xlsx",
+              "url": "/api/chat/agent-runs/872e052345da392236e2cf95466a284bea0ba056741b111469903d5b9e2c8b08/files/analysis",
+              "sha256": "f1c41e6b4142a20c9a98111e91f5dc0320f24b20104d6b0a7fcea931cb1abf0b"
+            }
+          ]
+        },
+        "answer_view_model": {
+          "view_model_id": "answer-view-e821247d9dfc034f444b0091",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-18d700a09a67f2d9f60497c2",
+            "revision": 1,
+            "artifact_hash": "6e1f20245e7544741eedf7e89348a49391339d6ece8cbb9111f4a593204c7472"
+          },
+          "request_id": "ff7bfd64-b8e9-437c-b1dc-b7cfd51d0512",
+          "trace_id": "ff7bfd64-b8e9-437c-b1dc-b7cfd51d0512",
+          "status": "ready",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-65f1edded290a135921b953c",
+              "label": "视频总结行动清单",
+              "order": 0,
+              "binding": {
+                "claim_ids": [
+                  "attachment-record-row-34ea075a67b0aa8a3a11e39a",
+                  "attachment-record-row-29fcb66155f324d90cdb020d"
+                ],
+                "data_view_ids": [
+                  "attachment-records-e24689e56ac08a9c26520480"
+                ],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-833989fc6d515e8c2c39ded1"
+                ]
+              },
+              "citation_ids": [
+                "citation-2c31c0affce75a2850756d7f"
+              ],
+              "visibility": "primary",
+              "kind": "data_table",
+              "data_view_id": "attachment-records-e24689e56ac08a9c26520480",
+              "columns": [
+                {
+                  "column_id": "column-0",
+                  "label": "主题",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                },
+                {
+                  "column_id": "column-1",
+                  "label": "行动建议",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                },
+                {
+                  "column_id": "column-2",
+                  "label": "具体做法",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                },
+                {
+                  "column_id": "column-3",
+                  "label": "来源类型",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                },
+                {
+                  "column_id": "column-4",
+                  "label": "完成标准",
+                  "value_type": "string",
+                  "unit": null,
+                  "width_hint": "wide"
+                }
+              ],
+              "rows": [
+                {
+                  "row_id": "row-0",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "嘴笨、反应慢怎么办",
+                      "formatted_value": "嘴笨、反应慢怎么办",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "训练复述能力",
+                      "formatted_value": "训练复述能力",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "永远用第三视角讲述自己的经历，想象做梦的感觉",
+                      "formatted_value": "永远用第三视角讲述自己的经历，想象做梦的感觉",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    },
+                    {
+                      "column_id": "column-4",
+                      "value": "补充建议：能够用第三视角生动、身临其境地复述一件自己的经历，让对方有画面感，而不是生涩平淡",
+                      "formatted_value": "补充建议：能够用第三视角生动、身临其境地复述一件自己的经历，让对方有画面感，而不是生涩平淡",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "row_id": "row-1",
+                  "cells": [
+                    {
+                      "column_id": "column-0",
+                      "value": "嘴笨、反应慢怎么办",
+                      "formatted_value": "嘴笨、反应慢怎么办",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    },
+                    {
+                      "column_id": "column-1",
+                      "value": "坚持书写",
+                      "formatted_value": "坚持书写",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    },
+                    {
+                      "column_id": "column-2",
+                      "value": "给自己写信、给过去的五年十年写信、给对象写信，把心中所想表达出来",
+                      "formatted_value": "给自己写信、给过去的五年十年写信、给对象写信，把心中所想表达出来",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    },
+                    {
+                      "column_id": "column-3",
+                      "value": "原文明确",
+                      "formatted_value": "原文明确",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    },
+                    {
+                      "column_id": "column-4",
+                      "value": "补充建议：坚持定期给自己、过去的自己和对象写信，把心中所想落实到文字，做到持续书写、有人可读",
+                      "formatted_value": "补充建议：坚持定期给自己、过去的自己和对象写信，把心中所想落实到文字，做到持续书写、有人可读",
+                      "status": "supported",
+                      "citation_ids": [
+                        "citation-2c31c0affce75a2850756d7f"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "row_count": 2,
+              "preview_row_count": 2,
+              "overflow": "horizontal_scroll",
+              "wrap_cells": true,
+              "sticky_header": true,
+              "artifact_id": null
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-833989fc6d515e8c2c39ded1"
+                ]
+              },
+              "citation_ids": [
+                "citation-2c31c0affce75a2850756d7f"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-2c31c0affce75a2850756d7f",
+              "evidence_id": "evidence-833989fc6d515e8c2c39ded1",
+              "source_type": "temporary_attachment",
+              "file_id": "att_3364ff24746a43ca83ac0727a76dc72b",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b5 | chars:0-1009",
+              "preview_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_READY"
+          ],
+          "created_at": "2026-11-02T15:52:12.333118Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "9a230f5169f29967c249e52afeb95c4bb39395935d360017a39595664b450a2e"
+        }
+      },
+      "request_id": "ff7bfd64-b8e9-437c-b1dc-b7cfd51d0512",
+      "ordinal": 6,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T15:52:17.278888+00:00"
+    }
+  ]
+}

@@ -1,0 +1,342 @@
+{
+  "mode": "repair",
+  "approval_reference": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+  "expires_at": "2026-11-05T08:53:11+00:00",
+  "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+  "active_release_id": "e09b7217a98d4731b711fda674df44cb",
+  "documents": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "session_id": "e2371cb6eeff47879a032c0a4b0f178b",
+      "attachment_ref": "att_08c34667bb304c2ea9c90f152941cd3d",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "session_id": "9c326a8576504477aeb1945700cebd05",
+      "attachment_ref": "att_9c0033ff0fa545d4b7fefb9b6b1ca08e",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "session_id": "95aab29793c345199961ffdca0cba0ad",
+      "attachment_ref": "att_e81dfb2cb70f4e0bac19b554ed846ca3",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "session_id": "c5b39003258f4c579431118a877b772f",
+      "attachment_ref": "att_76f60e627ab84d808a1b2a5fab19be8e",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S02_added_period",
+      "session_id": "d7d81027b9154fac8ff28806bc040a75",
+      "attachment_ref": "att_4c97a463c06f4d5ebfad5230c98badeb",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S03_added_object",
+      "session_id": "83c5b617c6004f77ad6219c91c70130a",
+      "attachment_ref": "att_b35fe150e508416894578ed4ca324fe4",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "session_id": "4abda81647d24ad0837da04d912323d9",
+      "attachment_ref": "att_c8ae434c967044048878dfe124765f27",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "session_id": "ba8ad5bf51884bb4953951f039d7b19e",
+      "attachment_ref": "att_eccdea6c369c4877acebf3ce8ab353bb",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "H01_grounded_unknown",
+      "session_id": "9a22b08e1c794fe689c1e1514e084b75",
+      "attachment_ref": "att_da50c8617b6f42869efbd77023756112",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "H02_unsupported_premise_in_advice",
+      "session_id": "9476002bcd1e4da0b5095981fe2938da",
+      "attachment_ref": "att_965bfcd427974f78a8a9896f8144716d",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_08c34667bb304c2ea9c90f152941cd3d",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "9fa04123c670426382b4850ca92b6aaa",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:37:54.134109Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_9c0033ff0fa545d4b7fefb9b6b1ca08e",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "18078c21e1714eccb66b6a870d7be21e",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:37:55.138598Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_e81dfb2cb70f4e0bac19b554ed846ca3",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "81f0825fb25c4ac48aaeea6cea8319e0",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:37:56.212572Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_76f60e627ab84d808a1b2a5fab19be8e",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "05ddd7ccd7114560b60006800a872b1f",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:37:57.191954Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_4c97a463c06f4d5ebfad5230c98badeb",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "2cb4a283a6d541529ea3b5ab4fd0bcf3",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:37:58.378588Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_b35fe150e508416894578ed4ca324fe4",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "42ccde0d3ecd43cfb4298ec4cd6dc3fe",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:37:59.504876Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_c8ae434c967044048878dfe124765f27",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "56d93ba1bb934c03a6c070b759d1a320",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:38:00.595580Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_eccdea6c369c4877acebf3ce8ab353bb",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "c2da40bc0e6e472783b689c9cdefd437",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:38:01.580225Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_da50c8617b6f42869efbd77023756112",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "9dccf75434004ed08a21128a26f39205",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:38:02.544898Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_965bfcd427974f78a8a9896f8144716d",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "glm-current",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+      "expires_at": "2026-11-05T08:43:11Z",
+      "grant_id": "29d06dee9c604d1c9b645a7f2a858800",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T07:38:03.528022Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "9fa04123c670426382b4850ca92b6aaa",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "18078c21e1714eccb66b6a870d7be21e",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "81f0825fb25c4ac48aaeea6cea8319e0",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "05ddd7ccd7114560b60006800a872b1f",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "2cb4a283a6d541529ea3b5ab4fd0bcf3",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "42ccde0d3ecd43cfb4298ec4cd6dc3fe",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "56d93ba1bb934c03a6c070b759d1a320",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "c2da40bc0e6e472783b689c9cdefd437",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "9dccf75434004ed08a21128a26f39205",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "29d06dee9c604d1c9b645a7f2a858800",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "provider_calls": 13,
+  "supplier_limit": 20,
+  "repair_manifest": {
+    "acceptance_batch": "seams54",
+    "approved_by_root": true,
+    "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+    "baseline_candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+    "changed_source_paths": [
+      "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "apps/api/app/application/attachment_verification_alignment.py"
+    ],
+    "first_deviation_evidence_sha256": {
+      "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-1-independent-review.json": "99e9e2413d7c8a644b5fcdc50d9437ab2f959cae7ce8883d0595b6f17b950606",
+      "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-1-independent-wire.jsonl": "2087955c41130b2a29f5564018f8b6f3c277b22e5aaa50f73d157de7bbdd07fe",
+      "docs/reports/agent-comprehensive-20261102/evidence/seams54-fixed-setup-reconcile.json": "c64fabc2b48b0fd81082074c374bb0de2128669d0e6b69e9c298e74ad160c884"
+    },
+    "case_ids": [
+      "C01_missing_status_and_needed_information",
+      "C02_grounded_unknown_and_needed_information",
+      "R46_actual_added_future",
+      "S01_legal_paraphrase",
+      "S02_added_period",
+      "S03_added_object",
+      "S04_explicit_new_proposal",
+      "S05_current_status_unknown",
+      "H01_grounded_unknown",
+      "H02_unsupported_premise_in_advice"
+    ],
+    "supplier_call_limit": 20,
+    "impact_by_case": {
+      "C01_missing_status_and_needed_information": "affected",
+      "C02_grounded_unknown_and_needed_information": "affected",
+      "R46_actual_added_future": "affected",
+      "S01_legal_paraphrase": "affected",
+      "S02_added_period": "affected",
+      "S03_added_object": "affected",
+      "S04_explicit_new_proposal": "affected",
+      "S05_current_status_unknown": "affected",
+      "H01_grounded_unknown": "affected",
+      "H02_unsupported_premise_in_advice": "affected"
+    },
+    "rationale": "This is the first dispatched fixed judgement set in the new GLM publication. Prior setup failed before uploads/grants/model calls and remains charged zero in the preserved ledger. Shared schema, repair deadlines and typed recipient changes affect the previous candidate; every case also sees the approved verifier replacement.",
+    "scope": "Initial pool only. Ten frozen inputs and expectations unchanged; one call per case plus existing one technical protocol repair; no semantic retry."
+  },
+  "repair_manifest_sha256": "4c3afb4a88b31e93f2433d852973c6d1f7099655f108f55dff5ecfa41c4931fd",
+  "diagnostic_exit_code": 0,
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T07:43:38.364004+00:00"
+}

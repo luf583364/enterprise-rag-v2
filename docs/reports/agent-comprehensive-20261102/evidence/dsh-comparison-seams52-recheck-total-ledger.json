@@ -1,0 +1,12 @@
+{
+  "original_started": 1,
+  "recheck_started": 1,
+  "business_started_total": 2,
+  "business_limit_total": 5,
+  "original_ledger": "dsh-comparison-seams52-batch-ledger.json",
+  "original_ledger_sha256": "9197847d686127500e590a793a1f5ae6a3a3650058585be1a17cbde30dbb4253",
+  "recheck_ledger": "dsh-comparison-seams52-recheck-batch-ledger.json",
+  "approval_reference": "call_42da380b2e4e4b7c926e1517c6b1fed5: total 5 business requests, original deadline unchanged",
+  "diagnostic_only": true,
+  "cannot_release": true
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="4" time="22.411" timestamp="2026-10-26T20:00:09.016744+08:00" hostname="Shuker"><testcase classname="docs.reports.acceptance-100-20261026-run01.focused_tests" name="test_edge17_two_concurrent_retries_and_distinct_new_key" time="0.610" /><testcase classname="docs.reports.acceptance-100-20261026-run01.focused_tests" name="test_diagnose_existing_ocr_failure[allowed]" time="5.708"><failure message="AssertionError: ATTACHMENT_PARSE_FAILED&#10;assert 'failed' == 'ready'&#10;  &#10;  - ready&#10;  + failed">docs\reports\acceptance-100-20261026-run01\focused_tests.py:44: in test_diagnose_existing_ocr_failure
+    ocr.test_actual_original_job_ocr_rechecks_permission_before_transport(configured,image_file,monkeypatch,change)
+apps\api\app\tests\test_attachment_model_runtime.py:198: in test_actual_original_job_ocr_rechecks_permission_before_transport
+    assert result.status == "ready", result.error_code
+E   AssertionError: ATTACHMENT_PARSE_FAILED
+E   assert 'failed' == 'ready'
+E     
+E     - ready
+E     + failed</failure></testcase><testcase classname="docs.reports.acceptance-100-20261026-run01.focused_tests" name="test_diagnose_existing_ocr_failure[cancel_at_send]" time="5.581"><failure message="AssertionError: assert 'ATTACHMENT_PARSE_FAILED' == 'ATTACHMENT_JOB_CANCELLED'&#10;  &#10;  - ATTACHMENT_JOB_CANCELLED&#10;  + ATTACHMENT_PARSE_FAILED">docs\reports\acceptance-100-20261026-run01\focused_tests.py:44: in test_diagnose_existing_ocr_failure
+    ocr.test_actual_original_job_ocr_rechecks_permission_before_transport(configured,image_file,monkeypatch,change)
+apps\api\app\tests\test_attachment_model_runtime.py:202: in test_actual_original_job_ocr_rechecks_permission_before_transport
+    assert (
+E   AssertionError: assert 'ATTACHMENT_PARSE_FAILED' == 'ATTACHMENT_JOB_CANCELLED'
+E     
+E     - ATTACHMENT_JOB_CANCELLED
+E     + ATTACHMENT_PARSE_FAILED</failure></testcase><testcase classname="docs.reports.acceptance-100-20261026-run01.focused_tests" name="test_diagnose_existing_ocr_failure[logout_at_send]" time="5.464"><failure message="AssertionError: assert 'ATTACHMENT_PARSE_FAILED' == 'ATTACHMENT_A...ISSION_DENIED'&#10;  &#10;  - ATTACHMENT_ACCOUNT_PERMISSION_DENIED&#10;  + ATTACHMENT_PARSE_FAILED">docs\reports\acceptance-100-20261026-run01\focused_tests.py:44: in test_diagnose_existing_ocr_failure
+    ocr.test_actual_original_job_ocr_rechecks_permission_before_transport(configured,image_file,monkeypatch,change)
+apps\api\app\tests\test_attachment_model_runtime.py:202: in test_actual_original_job_ocr_rechecks_permission_before_transport
+    assert (
+E   AssertionError: assert 'ATTACHMENT_PARSE_FAILED' == 'ATTACHMENT_A...ISSION_DENIED'
+E     
+E     - ATTACHMENT_ACCOUNT_PERMISSION_DENIED
+E     + ATTACHMENT_PARSE_FAILED</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,135 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "读取这份交接记录，把任务、负责人、截止日期三列逐字摘录为Excel。缺失字段标为待确认，不做分析，不补充建议，不改写原文日期。给我下载文件。",
+    "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "455813e1-a4f7-4e32-9145-6c68d15d784a",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [
+      "att_cf327fff6d6e4983aa8ecc28459f6bb5"
+    ],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 13.61639660000219,
+  "first_result_seconds": 13.616253000000142,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "timestamp": "2026-11-02T08:52:09.795581+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+        "agent_run_id": "0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+        "agent_run_id": "0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+        "agent_run_id": "0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "agent_files",
+      "run_id": "0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "files": [
+        {
+          "artifact_id": "extracted",
+          "filename": "extracted.xlsx",
+          "url": "/api/chat/agent-runs/0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe/files/extracted",
+          "sha256": "eb177724574f74cb3da63fe8f8597d126b048a0ea89c03c041e6d6ac7ad5e9b3"
+        }
+      ]
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+        "agent_run_id": "0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe",
+        "sequence": 6,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 任务 | 负责人 | 截止日期 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| --- | --- | --- |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 复核序号 | 甲组 | 2026年11月4日 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 清点资料 | 乙组 | 2026年11月6日 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 更新手册 | 待确认 | 待确认 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "[下载 Excel](/api/chat/agent-runs/0d84135e8fb71d079a27d5187960670c"
+    },
+    {
+      "type": "answer_delta",
+      "content": "943abeccd989e4c4b0f4c0bd22301ffe/files/extracted)"
+    },
+    {
+      "type": "done",
+      "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+      "latency_ms": 9300
+    }
+  ]
+}

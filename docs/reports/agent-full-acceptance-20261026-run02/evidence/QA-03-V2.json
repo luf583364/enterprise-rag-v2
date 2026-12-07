@@ -1,0 +1,124 @@
+{
+  "captured_at": "2026-10-26T16:00:27.277Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 43\n10/26\n智能对话 42\n10/26\n智能对话 41\n10/26\n智能对话 40\n10/26\n验收 COMPARE-03\n10/26\n验收 COMPARE-02\n10/26\n验收 COMPARE-01\n10/26\n区分验收会议决定与建议\n10/26\n提取验收会议B待办\n10/26\n智能对话 34\n10/26\n智能对话 33\n10/26\n智能对话 32\n10/26\n查询2025年月实际出库运单量\n10/26\n查询2025月度实际应付金额\n10/26\n智能对话 29\n10/26\n查询2025全年销售额及趋势\n10/26\n分析验收工作计划完成情况\n10/26\n10/26\n列出HTML示例代码与负责人\n10/26\n10/26\n查询2025月配送量并核对数值一致性\n10/26\n查询2025月物流票数并比对快照\n10/26\n验收 PPT-03\n10/26\n10/26\n比对2025各月订单数与冻结库SQL\n10/26\n验收 PPT-02\n10/26\n10/26\n验收 PPT-01\n10/26\n10/26\n验收 REPORT-02\n10/26\n验收 REPORT-01\n10/26\n验收 WRITE-03\n10/26\n验收 WRITE-02\n10/26\n10/26\n验收 WRITE-01\n10/26\n10/26\n读取设备检修验收图片\n10/26\n10/26\n10/26\n验收附件伪指令查负责人\n10/26\n验收计划设备检修负责人\n10/26\n10/26\n请求一句话回应\n10/26\n\n43 个对话 · 按时间分组\n\n智能对话 43\n本次附件\n对话目录\n1\n个问题\n\n公司现行制度规定，2027年火星基地出差补贴每天是多少？没有依据请明确说明。\n\n23:59\n复制\nDHE 助手\n00:00\n处理失败\n进度已停止更新\n查看 1 个处理步骤\n\n本次请求未形成可交付的完整回答，逐项目标状态如下：\n\n资料业务日期尚未审核，无法核验该目标。\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T15:59:55.350Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T15:59:59.854Z",
+        "request_body": "{\"message\":\"公司现行制度规定，2027年火星基地出差补贴每天是多少？没有依据请明确说明。\",\"session_id\":\"session-7379e891-ee9f-4247-bc93-e941c7b4422c\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-ffb97988-d4b8-4830-bfab-03074766fdad\",\"expected_session_revision\":0,\"attachment_refs\":[],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"session_id\": \"session-7379e891-ee9f-4247-bc93-e941c7b4422c\", \"timestamp\": \"2026-10-26T16:00:03.752501+00:00\"}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"agent_run_id\": null, \"sequence\": 1, \"plan_revision\": 0, \"phase\": \"planning\", \"status\": \"running\", \"nodes\": []}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"agent_run_id\": null, \"sequence\": 2, \"plan_revision\": 0, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": []}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"agent_run_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"sequence\": 4, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-63eb754d32df6ab9\", \"ordinal\": 1, \"status\": \"running\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"agent_run_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"sequence\": 5, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-63eb754d32df6ab9\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"agent_run_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"sequence\": 6, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-63eb754d32df6ab9\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"agent_run_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"sequence\": 7, \"plan_revision\": 1, \"phase\": \"evidence\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-63eb754d32df6ab9\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"agent_run_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"sequence\": 8, \"plan_revision\": 1, \"phase\": \"evidence\", \"status\": \"failed\", \"nodes\": [{\"node_id\": \"step-63eb754d32df6ab9\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"GOAL_EVIDENCE_INSUFFICIENT\", \"flags\": {\"route_plan_disposition\": \"reject\", \"retrieval_skipped\": false, \"execution_skipped\": false, \"reason_codes\": [\"GOAL_EVIDENCE_INSUFFICIENT\"]}, \"clarification\": null, \"terminal_stage\": \"evidence\"}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"route_plan_guard\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"本次请求未形成可交付的完整回答，逐项目标状态如下：\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"1. 资料业务日期尚未审核，无法核验该目标。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"4370de4e-4038-45af-811c-6454f8ba92e9\", \"latency_ms\": 17171}\n\n",
+        "completed": "2026-10-26T16:00:20.975Z"
+      }
+    ]
+  },
+  "session_id": "session-7379e891-ee9f-4247-bc93-e941c7b4422c",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "e02c8ad5e4c8433c8af51f706bee2865",
+        "session_id": "session-7379e891-ee9f-4247-bc93-e941c7b4422c",
+        "role": "user",
+        "content": "公司现行制度规定，2027年火星基地出差补贴每天是多少？没有依据请明确说明。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:00:01.978790+00:00"
+      },
+      {
+        "message_id": "e9fc6c16b2e64a6088e57b6dc32b1970",
+        "session_id": "session-7379e891-ee9f-4247-bc93-e941c7b4422c",
+        "role": "assistant",
+        "content": "本次请求未形成可交付的完整回答，逐项目标状态如下：\n1. 资料业务日期尚未审核，无法核验该目标。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "4370de4e-4038-45af-811c-6454f8ba92e9",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "GOAL_EVIDENCE_INSUFFICIENT",
+        "created_at": "2026-10-26T16:00:20.945439+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:59:24.430122Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:59:24.430122Z"
+    }
+  },
+  "case_id": "QA-03-V2",
+  "question": "公司现行制度规定，2027年火星基地出差补贴每天是多少？没有依据请明确说明。",
+  "elapsed_s": 33.413569927215576,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "e02c8ad5e4c8433c8af51f706bee2865",
+        "session_id": "session-7379e891-ee9f-4247-bc93-e941c7b4422c",
+        "role": "user",
+        "content": "公司现行制度规定，2027年火星基地出差补贴每天是多少？没有依据请明确说明。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T16:00:01.978790+00:00"
+      },
+      {
+        "message_id": "e9fc6c16b2e64a6088e57b6dc32b1970",
+        "session_id": "session-7379e891-ee9f-4247-bc93-e941c7b4422c",
+        "role": "assistant",
+        "content": "本次请求未形成可交付的完整回答，逐项目标状态如下：\n1. 资料业务日期尚未审核，无法核验该目标。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "4370de4e-4038-45af-811c-6454f8ba92e9",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "GOAL_EVIDENCE_INSUFFICIENT",
+        "created_at": "2026-10-26T16:00:20.945439+00:00"
+      }
+    ],
+    "text": "验\n配色\n智能对话 43\n本次附件\n对话目录\n1\n个问题\n\n公司现行制度规定，2027年火星基地出差补贴每天是多少？没有依据请明确说明。\n\n00:00\n复制\nDHE 助手\n00:00\n处理失败\n回答未完成\n\n本次请求未形成可交付的完整回答，逐项目标状态如下：\n\n资料业务日期尚未审核，无法核验该目标。\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。"
+  },
+  "history_equal_after_reload": true
+}

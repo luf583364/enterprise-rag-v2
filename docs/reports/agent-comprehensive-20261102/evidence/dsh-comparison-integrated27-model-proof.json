@@ -1,0 +1,10 @@
+{
+  "case": "dsh-comparison-integrated27-1",
+  "release": "5dfffee96f624319957c02dbfed3ca63",
+  "models": {
+    "deepseek-v4-pro": 9
+  },
+  "thinking": {
+    "{'type': 'disabled'}": 9
+  }
+}

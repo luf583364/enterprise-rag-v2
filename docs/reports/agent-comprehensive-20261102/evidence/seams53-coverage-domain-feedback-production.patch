@@ -1,0 +1,43 @@
+--- loaded-c20/apps/api/app/application/attachment_semantic_entailment_verifier.py
++++ root-candidate/apps/api/app/application/attachment_semantic_entailment_verifier.py
+@@ -246,6 +246,7 @@
+                 if len(ids)!=len(set(ids)) or set(ids)!=set(expected):
+                     raise AlignmentProtocolError('coverage must assess every request unit exactly once')
+                 items=[]
++                protocol_errors=[]
+                 for unit in payload.units:
+                     if not set(unit.claims)<=aliases.keys():
+                         raise EvidencePromptScopeError('coverage references an unknown candidate')
+@@ -295,10 +296,28 @@
+                         explanation = '；'.join(c.reason for c in comparisons if c.outcome == 'unknown')
+                     if information_state == 'bounded_unknown' and (uncertainty is None or resolution is None):
+                         raise AlignmentProtocolError('uncertainty requires actual answer boundary and resolution quotes')
+-                    items.append(AttachmentRequirementCoverageV1(
+-                        requirement_id=unit.id,requirement=expected[unit.id],completion=completion,information_state=information_state,
+-                        claim_ids=tuple(aliases[key].claim_id for key in unit.claims),explanation=explanation,
+-                        comparisons=comparisons, uncertainty=uncertainty, resolution=resolution))
++                    try:
++                        item = AttachmentRequirementCoverageV1(
++                            requirement_id=unit.id,requirement=expected[unit.id],completion=completion,information_state=information_state,
++                            claim_ids=tuple(aliases[key].claim_id for key in unit.claims),explanation=explanation,
++                            comparisons=comparisons, uncertainty=uncertainty, resolution=resolution)
++                    except ValidationError as exc:
++                        # The existing DTO remains the judge. Report every failed unit
++                        # in the original repair using only public IDs, never its inputs
++                        # (which contain private claim IDs and candidate/source text).
++                        quoted = list(dict.fromkeys([
++                            *(q.claim_id for c in unit.comparisons for q in c.answer_quotes),
++                            *(q.claim_id for q in (unit.uncertainty, unit.resolution) if q is not None)]))
++                        for error in exc.errors(include_input=False, include_context=False, include_url=False):
++                            location = '.'.join(str(part) for part in error['loc'])
++                            protocol_errors.append(
++                                f'units[{unit.id}]' + (f'.{location}' if location else '')
++                                + f": {error['msg']}; declared candidates: {', '.join(unit.claims) or '(none)'}; "
++                                + f"quoted candidates: {', '.join(quoted) or '(none)'}")
++                        continue
++                    items.append(item)
++                if protocol_errors:
++                    raise AlignmentProtocolError('\n'.join(protocol_errors))
+                 if all(item.is_context for item in items):
+                     raise AlignmentProtocolError('an analysis request cannot consist only of context')
+                 return AttachmentRequestCoverageV1(**identity,items=tuple(items))

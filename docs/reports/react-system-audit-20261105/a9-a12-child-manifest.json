@@ -1,0 +1,183 @@
+{
+  "observed_at": "2026-11-05T13:18:55.307202+00:00",
+  "child_source_frozen_at": "2026-11-05T13:17:45Z",
+  "scope": "A9/A11 and A12 governed selection follow-up; excludes earlier A1-A5 edits",
+  "files": [
+    {
+      "path": "apps/api/app/application/report_request_resolver.py",
+      "kind": "production",
+      "sha256": "173552d34b5f5aa335d2e8f644bcebc7523a4d9435ecb0dc582ad062217f347c"
+    },
+    {
+      "path": "apps/api/app/application/goal_routing_service.py",
+      "kind": "production",
+      "sha256": "104bacaddb1062e5280c2d3669c21aad293eae11f2878cca64098cb1cdbf3ad6"
+    },
+    {
+      "path": "apps/api/app/application/chat_service.py",
+      "kind": "production",
+      "sha256": "e9e315b1bfa48ea0652dd6f95c54a2251766affee514b650ac6961abd8145e2f"
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base_operations_service.py",
+      "kind": "production",
+      "sha256": "188a690e0100fe907c0f6da1f8256dab4eec25d138e90c66fec8e1ab9a737e9e"
+    },
+    {
+      "path": "apps/api/app/domain/evidence/goal_selection_coverage.py",
+      "kind": "production",
+      "sha256": "4948df1dcb931a6046e4ee7471ebd943c779561c1d4b77bc4048d4088b53eb27"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_selection_analysis.py",
+      "kind": "production",
+      "sha256": "1932e590021c8d4d8c19eaa4299527426eafc64b5bad6503be021801c6e5d445"
+    },
+    {
+      "path": "apps/api/app/application/goal_selection_delivery.py",
+      "kind": "production",
+      "sha256": "2641144fd079002d72f45e3b042ba8ce4684470f9406a3de9dde607d0f529444"
+    },
+    {
+      "path": "apps/api/app/domain/evidence/goal_documents.py",
+      "kind": "production",
+      "sha256": "864b019911b3a3c8fbab9ce3244f3ae4215361defc33db26f5de5a3bb1bca31a"
+    },
+    {
+      "path": "apps/api/app/domain/evidence/goal_admission_context.py",
+      "kind": "production",
+      "sha256": "a8a4072d17308b12e1d4f6cf92239d7fce699b71cf6b66be1f1c2c60f8f595c7"
+    },
+    {
+      "path": "apps/api/app/domain/evidence/goal_evidence_status.py",
+      "kind": "production",
+      "sha256": "dd761ab8457de674db90a75baba69a0c73e6c8c6ebabebfcb8f4ff7375cc3565"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_analysis_request.py",
+      "kind": "production",
+      "sha256": "e42f8aa19b00df82cba6f3b3a818affd931313989518af844a35077be2df8ca7"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_analysis_result.py",
+      "kind": "production",
+      "sha256": "38c72b1a965f9254e8a02eb378b0ed5dfe0ae8f506a0b892908ef7bdff55b4ce"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_delivery.py",
+      "kind": "production",
+      "sha256": "fa0a6aea0849bc00ad1b52b308d932cfdb0981cc5d5eb730f7d587f592200bb6"
+    },
+    {
+      "path": "apps/api/app/application/goal_document_admission_context.py",
+      "kind": "production",
+      "sha256": "89a194b334c9246bbb3fe800cad6be208e41d4453337e443b66d4821518fe3ac"
+    },
+    {
+      "path": "apps/api/app/application/evidence_assembler.py",
+      "kind": "production",
+      "sha256": "c8b6478e940b96274e0828a97a6f90ba66c53345987834dbd91e1ac0faf888a7"
+    },
+    {
+      "path": "apps/api/app/application/goal_evidence_status.py",
+      "kind": "production",
+      "sha256": "852930945da24c7b566e481804415f4ea7f561a3c2395303478968b4df64c9a2"
+    },
+    {
+      "path": "apps/api/app/application/goal_analysis_handoff.py",
+      "kind": "production",
+      "sha256": "4a17a13e7ff61dd3e4ca92be3a77b7c151e6a8d42f2e9b9f1d49e676dd58c47b"
+    },
+    {
+      "path": "apps/api/app/application/goal_document_analysis.py",
+      "kind": "production",
+      "sha256": "21afb7562ab41c56ec595a6fc8305d941ccdbbe9d95d89ea86efe585bc66cb92"
+    },
+    {
+      "path": "apps/api/app/application/goal_delivery_projection.py",
+      "kind": "production",
+      "sha256": "cf62a99a94e58bc4797cc1fc60c33709b0580f1e3971691af2af05b704d289d5"
+    },
+    {
+      "path": "apps/web/src/types/knowledgeBasePublishing.ts",
+      "kind": "production",
+      "sha256": "77bf4b4c2df17c62dbe49b06f751b7639f90ad590f2a4451a62ebc9ac1f10475"
+    },
+    {
+      "path": "apps/web/src/utils/knowledgeViewState.ts",
+      "kind": "production",
+      "sha256": "c546e34373968f25a1272371467555f9cc49d1afd52a3779b7b8b9d4fdd67c3e"
+    },
+    {
+      "path": "apps/web/src/views/KnowledgeView.vue",
+      "kind": "production",
+      "sha256": "97f0ae3f9806b48c51bf122663a359192be06b4645378b7ee95a9f41e6bc04b4"
+    },
+    {
+      "path": "apps/api/app/tests/test_report_version_admission.py",
+      "kind": "test",
+      "sha256": "2a4254420961f4bbb819c6d64aa53a21741e2336a262fb57f2319ddd99a18307"
+    },
+    {
+      "path": "apps/api/app/tests/test_knowledge_catalog_duplicates.py",
+      "kind": "test",
+      "sha256": "5f7ab91676ae09588d967151e0c86b0a2ce4ff0a812779582d7220c0a2dfcc6e"
+    },
+    {
+      "path": "apps/api/app/tests/test_goal_selection_analysis.py",
+      "kind": "test",
+      "sha256": "4237b92f0ffc210c8ab186606dd4a31b6eee3b6e59cf4838e67d3fd0c648153f"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_knowledge_loop.py",
+      "kind": "test",
+      "sha256": "49a4b04a9f0cbd57ea160442fe01ee06508b65da851719e127377eaf35abe2b6"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_chat_agent.py",
+      "kind": "test",
+      "sha256": "5af5f2d963bdcb99e636a4a13b354568c1f3951ee879fb4d32b690ad0dcc1941"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_query_delivery.py",
+      "kind": "test",
+      "sha256": "9fe1bab3db121334dfb1f30a2a7221d971a0874b44631d9efe806bc51b65efea"
+    },
+    {
+      "path": "apps/web/src/utils/knowledgeViewState.test.ts",
+      "kind": "test",
+      "sha256": "88c5ada735f201d33e3aaa6f957cf5d30289699b3a879d5b7d136302d84bcd78"
+    },
+    {
+      "path": "apps/web/src/views/KnowledgeView.test.ts",
+      "kind": "test",
+      "sha256": "88c2994ad51f5f01c3aa18cdf8737b9eff503cec1a71a7f6d578ebd1ed267f4f"
+    },
+    {
+      "path": "docs/api/report_request_plan_v1.md",
+      "kind": "documentation",
+      "sha256": "691f728c4377f6ef0707a3fb9e620d3c6b5121a878d6a06bf117a93ed709db87"
+    },
+    {
+      "path": "docs/api/knowledge_base_release_snapshot_v1.md",
+      "kind": "documentation",
+      "sha256": "b43e91123ffa50cdcb0cdda626e74460df2e3f71ed2c3208b19d3a24496e3d1b"
+    },
+    {
+      "path": "docs/reports/react-system-audit-20261105/a9-a11-followup.md",
+      "kind": "documentation",
+      "sha256": "774b3a8f5c4411a345c3405e6803b1a7db84089565d75b1138743e57f7e52ba3"
+    },
+    {
+      "path": "docs/reports/react-system-audit-20261105/a11-control-metadata.json",
+      "kind": "documentation",
+      "sha256": "c8c3bfeae8f8d90943f452d500074f4d6f229af68e84b8bd3a6e1089e5bec488"
+    }
+  ],
+  "notes": [
+    "Hashes cover current full files, including preserved root-agent changes in shared files.",
+    "A9/A11 success was recorded in tool output and followup; no original XML/log was saved.",
+    "a6-selection-analysis-child-final.xml: 55 cases, one stale protocol expectation; corrected affected case passed separately in a6-selection-citation-child-final.xml.",
+    "No real model, business-row read, knowledge activation, shared restart or deployment."
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "authorized": true,
+  "status": "closed_after_repair_known_semantic_and_protocol_failures",
+  "approval_reference": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+  "approved_at": "2026-11-05T08:14:50+00:00",
+  "last_new_task_at": "2026-11-05T09:34:50+00:00",
+  "expires_at": "2026-11-05T09:44:50+00:00",
+  "verification_calls_limit": 20,
+  "repair_verification_calls_limit": 20,
+  "business_requests_limit": 8,
+  "business_diagnostic_only": true,
+  "probe_limit": 12,
+  "probe_operations": 6,
+  "approved_verifier_model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+  "approved_destinations": {
+    "original": {
+      "answer": "deepseek-official",
+      "attachment_analysis": "moonshot-cn-official"
+    },
+    "synthetic": {
+      "attachment_analysis": "moonshot-cn-official"
+    }
+  },
+  "closed_at": "2026-11-05T08:59:55.997286+00:00",
+  "initial_verification_calls": 8,
+  "repair_verification_calls": 2,
+  "business_requests": 0,
+  "all_grants_revoked": true,
+  "temporary_manager_absent": true,
+  "model_rolled_back": true,
+  "instances_stopped": true,
+  "task_complete": false
+}

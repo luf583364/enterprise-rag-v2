@@ -1,0 +1,52 @@
+{
+  "evidence_prefix": "dsh-comparison-patched-3",
+  "session_id": "a6f1310f953c492bb0f53453d6e4ecc6",
+  "run_id": "58c5f7406a57829e66fe93d88fb1ac043c77b5610bfcd056123b071c1e484cae",
+  "model_initial_roles": [
+    "system",
+    "user",
+    "assistant",
+    "user",
+    "user"
+  ],
+  "failed_previous_user": [
+    {
+      "message_id": "e1f5221094dc4e28ae33818235755ad0",
+      "role": "user",
+      "delivery_status": "failed",
+      "error_code": "AGENT_TABLE_VERIFICATION_INCOMPLETE",
+      "content": "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。"
+    }
+  ],
+  "retained_failed_user_exact": true,
+  "assistant_matches_only_round1": true,
+  "current_user_with_inherited_attachment": "只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。\n本次附件标识：[\"att_13c04fba375646f6a349a7403e37bb4e\"]\n当前获准查询指标：[]",
+  "completed_tool_calls": [
+    {
+      "name": "read_attachment",
+      "arguments": {
+        "attachment_ref": "att_13c04fba375646f6a349a7403e37bb4e"
+      },
+      "outcome": "completed",
+      "at": 1793608512.1555648
+    }
+  ],
+  "proposed_columns": [
+    "主题",
+    "行动建议",
+    "具体做法",
+    "来源类型",
+    "完成标准"
+  ],
+  "invalid_statement_kind": null,
+  "terminal_tool_status": "error",
+  "terminal_tool_name": "submit_attachment_analysis",
+  "downstream_query": "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。；只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。",
+  "downstream_retains_failed_user": true,
+  "has_analysis_draft": false,
+  "has_excel_sheet_name": false,
+  "delegation": "attachment",
+  "status": "completed",
+  "files": [],
+  "error": null
+}

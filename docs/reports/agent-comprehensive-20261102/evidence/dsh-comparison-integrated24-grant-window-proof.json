@@ -1,0 +1,26 @@
+{
+  "checked_at": "2026-11-03T01:06:47.973478+00:00",
+  "database_access": "SQLite mode=ro; only two already-known exact grant IDs",
+  "grants": [
+    {
+      "grant_id": "d50a24e50430440eaf7c6f10c74e568e",
+      "status": "ACTIVE",
+      "revision": 1,
+      "purpose": "answer",
+      "expires_at": "2026-11-03T01:46:59.299806Z",
+      "source_id": "original:att_9336fe5fda934037b92138d03fe8c1e2",
+      "payload_matches_saved": true
+    },
+    {
+      "grant_id": "2d2f9661cd67409aa6ce949de802c61f",
+      "status": "ACTIVE",
+      "revision": 1,
+      "purpose": "attachment_analysis",
+      "expires_at": "2026-11-03T01:46:59.299806Z",
+      "source_id": "original:att_9336fe5fda934037b92138d03fe8c1e2",
+      "payload_matches_saved": true
+    }
+  ],
+  "business_request_hard_stop": "2026-11-03T01:46:59.299806Z",
+  "no_permission_mutation": true
+}

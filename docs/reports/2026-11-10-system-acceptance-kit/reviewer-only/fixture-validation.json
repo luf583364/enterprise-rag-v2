@@ -1,0 +1,15 @@
+{
+  "fixture_validation": "PASS",
+  "application_tests": "NOT_RUN",
+  "case_count": 60,
+  "input_count": 16,
+  "checks": [
+    "xlsx monthly counts and independent totals",
+    "formula vs literal cell types",
+    "docx source paragraphs",
+    "PDF page anchors",
+    "scan has images and no text layer",
+    "unique case IDs and file references",
+    "input SHA-256 manifest"
+  ]
+}

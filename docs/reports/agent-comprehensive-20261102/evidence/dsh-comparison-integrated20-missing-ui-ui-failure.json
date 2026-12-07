@@ -1,0 +1,7 @@
+{
+  "error": "TimeoutError: page.waitForURL: Timeout 30000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation until \"load\"\n============================================================",
+  "errors": [],
+  "url": "http://127.0.0.1:5198/login",
+  "body": "DHE\n企业知识中枢\n配色\n\nENTERPRISE INTELLIGENCE WORKSPACE\n\n让经营数据与企业知识，\n在同一个工作台协同。\n\n面向制造业的知识检索、经营分析与可信问答。每次访问均关联到真实账号，便于后续权限治理和审计追溯。\n\n经营分析\n确定性查数与可视化\n知识检索\n产品资料与证据引用\n受控访问\n人员、角色与会话管理\n\nACCOUNT ACCESS\n\n登录工作台\n\n请输入管理员分配的账号和密码。\n\n账号\n密码\n\n请求失败（HTTP 500）\n\n进入工作台\n没有账号？请联系系统管理员创建人员档案。",
+  "textareas": []
+}

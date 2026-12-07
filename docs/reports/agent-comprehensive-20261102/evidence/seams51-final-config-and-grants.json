@@ -1,0 +1,88 @@
+{
+  "state_unchanged": true,
+  "draft_unchanged": true,
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "activation_revision": 38,
+  "grants": [
+    {
+      "grant_id": "56ceb515f3af484bbf085017b1d40635",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "667409aa1286410980fe5926824913a9",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "76acab3a95fa4ecba0e49e0df33744cb",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "f026ed44240f4d60a3ed2e4739874aa0",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "a74d84fd396f4a3e8f5a32aacd9db33e",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "51025693e9a04eca81da43f94af07863",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "154c266e78c24d39b58a32a8b10ec264",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "2fc94f791bb74e3f8607676b57416236",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "323ff2f575dc418a985831fc5e61fe75",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "d157f94e54114fc4ab8662d9176c9ef1",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "dd34ba7b65684d17b45d6e33dbcfe71d",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "9b042f64b9404008ba625946f5609bf3",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "3c3ae4d43b654a7aa825fc0bc0e5b129",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "b45d24ddd37242a5bfb052f328475323",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "8b6fe9dc2f744d10a1502b5bba2631b7",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "eaf24058242345789ec9904434e84b5e",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "5dbd83047f1048248b11593f205b61db",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "50948fe2d36547c88b135ceaad054d9d",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "1a87ad5145064cfc807303da87e7c694",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "65aa72acdcf94c5eaa60538a4af5b9f7",
+      "status": "REVOKED"
+    }
+  ]
+}

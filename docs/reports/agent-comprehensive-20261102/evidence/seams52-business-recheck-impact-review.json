@@ -1,0 +1,29 @@
+{
+  "approved_by_root": true,
+  "verification_path_unchanged": true,
+  "baseline_candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+  "candidate_version": "9bda418bcfee1bc418946391542f0853e86df77c2a4a75452667cb5f424a9ae5",
+  "changed_source_paths": [
+    "apps/api/app/application/bounded_chat_agent.py",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py"
+  ],
+  "unaffected_case_ids": [
+    "C01_missing_status_and_needed_information",
+    "C02_grounded_unknown_and_needed_information",
+    "R46_actual_added_future",
+    "S01_legal_paraphrase",
+    "S02_added_period",
+    "S03_added_object",
+    "S04_explicit_new_proposal",
+    "S05_current_status_unknown",
+    "H01_grounded_unknown",
+    "H02_unsupported_premise_in_advice"
+  ],
+  "reason": "Existing candidate limits and acceptance values unchanged; expose the same slot limits and structured validation feedback. Fixed cases bypass model candidate generation and all frozen candidates remain valid. No semantic/coverage verifier, evidence or Delivery change. Existing failures remain failures.",
+  "evidence_sha256": {
+    "seams52-acceptance-plan.json": "c02a6768abdae0429f86f8985c2649280158e7cf49e1722b0b9c5b4b1efa989b",
+    "seams52-results-independent-review.json": "4b3f0934ff454c404ee24b8e39a311cf4b5376b4f13deb3a37722fcc692760b4"
+  },
+  "diagnostic_only": true,
+  "cannot_release": true
+}

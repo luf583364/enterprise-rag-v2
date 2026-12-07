@@ -1,0 +1,67 @@
+{
+  "review_type": "Independent read-only source and existing controlled-case inspection; not a release gate or model-quality approval.",
+  "approved_by_root": false,
+  "production_edits_by_reviewer": 0,
+  "new_model_calls_by_reviewer": 0,
+  "source_sha256": {
+    "apps/api/app/application/attachment_verification_alignment.py": "9b960dfa6de9740ebbb38ce8c23ff942a5fbade8792c8909b1c747726c1a8233",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "dd98e0f129cc43ac4ccfc4f6ad4401fb71d3896089e8d7a592d6ff1ff6f87da2",
+    "apps/api/app/domain/agent_run/attachment_request_coverage.py": "9b2083ec4b2442340a3ffcea8f38178b445dc294ce3b2332b0dcefea16e4f64a",
+    "apps/api/app/application/attachment_analysis_reuse.py": "5ea485f9e1ba4d5fdfa40be037582afdd44217e81a3d1d082316f1981f97936d",
+    "apps/api/app/tests/test_attachment_coverage_field_references.py": "32ba851fef3416d6c857d16ad46f24bba945456f342abd3e245d887871245f38",
+    "apps/api/app/tests/test_attachment_clause_review_roles.py": "ce2a6ec619ee6197640ff6c3338639775f5f4c3dc3555262e8915b4a1587b89b"
+  },
+  "comparison_field_reference_review": {
+    "result": "No new source or unknown-anchor bypass found in inspected code.",
+    "basis": [
+      "Only private comparisons.answer_quotes permits text or a listed field reference; strict DTO rejects mixed forms.",
+      "Each field resolves inside its declared candidate to an existing complete substantive field; presentation title is excluded. Result converts to the original public text-quote DTO.",
+      "Uncertainty and resolution retain the original text-only DTO and exact candidate substring check. C01 invented resolution cannot pass by changing it to a field reference.",
+      "Missing comparisons still reduce completion; declared candidates without actual quoted content still fail the original receipt DTO. No server insertion of missing answers.",
+      "Legacy text quotes remain accepted; public DTO/history storage do not receive field_id."
+    ],
+    "limit": "Choosing a real field does not establish semantic relevance. A model may still classify an unrelated existing field as matched; this code change reduces transcription failures rather than proving semantic coverage."
+  },
+  "recommendation_role_review": {
+    "result": "Sentence-position inference removed without removing positive proof or negative reduction requirements.",
+    "basis": [
+      "Recommendation sentence order no longer forces later units into factual-only role. Unit IDs, text, offsets and source selection remain unchanged.",
+      "Every supported unit still requires complete ordered parts and fixed relations; all quote IDs remain scoped. Local unsupported/uncertain parts still reduce aggregate result.",
+      "Negative embedded-fact receipts still require their exact fact_fragment; new proposal classification remains prohibited for fact candidates.",
+      "Alignment protocol is v5.1; single/batch verifier versions and reuse key read the same constant, avoiding silent reuse of v5 validation.",
+      "Known saved model failures are retained; new controlled positive examples are explicitly not claims about future model behavior."
+    ],
+    "limit": "The server cannot prove model-proposed fact atomization or distinguish every factual premise wrongly labeled proposal. Removing the positional proxy is justified but real semantic accuracy remains unverified."
+  },
+  "test_status": "Reviewed owner XML receipts: field-reference focused final 12 passed (10 new and 2 old recorded-context replays); original 86 run had 84 pass and two signature failures resolved in final; alignment role suite 37 passed. No duplicate reviewer execution. These are controlled local protocol checks, not new model-quality results.",
+  "scope_note": "An independent numeric count prompt addition visible in verifier diff was not introduced by either reviewed boundary change and is outside this review.",
+  "test_evidence": {
+    "seams53-coverage-fields-first.xml": {
+      "sha256": "4a5113d63073fa0605e3b1e68dbeb2f994128f2b3028c9a4f373642890879f68",
+      "counts": {
+        "tests": "86",
+        "failures": "2",
+        "errors": "0",
+        "skipped": "0"
+      }
+    },
+    "seams53-coverage-fields-final.xml": {
+      "sha256": "13318719738656ff006aab21c729b2a8e5183a23bc43c7ef0423c5fbe8216ccd",
+      "counts": {
+        "tests": "12",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      }
+    },
+    "seams53-recommendation-role-tests.xml": {
+      "sha256": "5d1b0146851cc3e7e99db754d897de62fb6daafeedfc72a864191221cc2f1412",
+      "counts": {
+        "tests": "37",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      }
+    }
+  }
+}

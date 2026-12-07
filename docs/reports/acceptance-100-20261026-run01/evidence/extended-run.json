@@ -1,0 +1,34 @@
+{
+  "exit_code": 0,
+  "duration_s": 137.54631924629211,
+  "files": [
+    "apps/api/app/tests/test_business_planning_inputs.py",
+    "apps/api/app/tests/test_business_planning_model_runtime.py",
+    "apps/api/app/tests/test_business_planning_policy.py",
+    "apps/api/app/tests/test_business_planning_trace_export.py",
+    "apps/api/app/tests/test_controlled_data_query_service.py",
+    "apps/api/app/tests/test_dynamic_analysis_execution_loop.py",
+    "apps/api/app/tests/test_dynamic_analysis_model_loop.py",
+    "apps/api/app/tests/test_dynamic_analysis_planner_wait.py",
+    "apps/api/app/tests/test_dynamic_analysis_step_planner.py",
+    "apps/api/app/tests/test_execution_loop_budget.py",
+    "apps/api/app/tests/test_execution_loop_runtime_handoff_v3.py",
+    "apps/api/app/tests/test_governed_monthly_sales_execution.py",
+    "apps/api/app/tests/test_governed_monthly_sales_tool.py",
+    "apps/api/app/tests/test_governed_query_candidate_v1.py",
+    "apps/api/app/tests/test_pending_task_recovery.py",
+    "apps/api/app/tests/test_sales_bi_monthly_summary.py"
+  ],
+  "barrier_events": [
+    {
+      "event": "os.mkdir",
+      "path": "C:\\Users\\19161\\.matplotlib"
+    },
+    {
+      "event": "os.mkdir",
+      "path": "C:\\Users\\19161\\.matplotlib"
+    }
+  ],
+  "real_model_calls": 0,
+  "seed": 20261026
+}

@@ -1,0 +1,36 @@
+{
+  "new_release": "1605f2ff47564b5bad5238ccd4fa210d",
+  "activation_revision": 10,
+  "diff": [
+    {
+      "purpose": "attachment_analysis",
+      "before": {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      "after": {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 3,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      }
+    }
+  ],
+  "connection_projection_unchanged": true,
+  "model_projection_unchanged": true,
+  "required_unique_probes": 6,
+  "rollback_release": "9c4375e8790e4adfaef8981bed3a52b9",
+  "business_requests_in_probe_count": 0
+}

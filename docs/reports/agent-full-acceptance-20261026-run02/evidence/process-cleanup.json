@@ -1,0 +1,22 @@
+﻿{
+    "stopped_process_ids":  [
+                                24452,
+                                40684
+                            ],
+    "identity_verified":  true,
+    "acceptance_listeners_remaining":  [
+
+                                       ],
+    "shared_listeners":  [
+                             {
+                                 "LocalPort":  5173,
+                                 "OwningProcess":  31780
+                             },
+                             {
+                                 "LocalPort":  5100,
+                                 "OwningProcess":  50288
+                             }
+                         ],
+    "shared_ready":  200,
+    "summary_egress_variant_unloaded":  true
+}

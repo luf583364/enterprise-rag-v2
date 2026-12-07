@@ -1,0 +1,27 @@
+{
+  "status": 200,
+  "response": {
+    "schema_version": "knowledge-base-document-catalog.v1",
+    "kb_id": "acceptance26-synthetic",
+    "content_version_id": "a35ef0e4462f4ace81394615c3db625e",
+    "active_release_id": null,
+    "document_count": 1,
+    "chunk_count": null,
+    "documents": [
+      {
+        "schema_version": "knowledge-base-document-catalog-item.v1",
+        "document_id": "f01528a9acf3455995e69e9154ea0411",
+        "revision_id": "dde071abfd6e4e5ebcc1adcb7cacd915",
+        "revision_number": 1,
+        "display_name": "验收制度V1.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "byte_size": 36809,
+        "content_hash": "73cc8507f47575b2d4384f578716c5eac814139cd43e45c18b864c8f618ddf33",
+        "enabled": true,
+        "status": "pending_activation",
+        "chunk_count": null,
+        "created_at": "2026-10-26T14:44:43.766671Z"
+      }
+    ]
+  }
+}

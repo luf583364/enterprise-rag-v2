@@ -1,0 +1,21 @@
+{
+  "request": {
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "message": "请生成2025年11月销售月报，提供可下载的Excel。",
+    "session_id": "287058e13a314255a4b6fef0c601b422",
+    "workspace_mode": "auto",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "612c5956-ebf0-4a60-8259-b6cb6dfcfabc",
+    "expected_session_revision": 0,
+    "attachment_refs": [],
+    "delivery_preference": "answer",
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "status": 200,
+  "seconds": 4.17,
+  "response": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"e5ea1b23-5cc2-4dd0-8ce9-3acf6e7e21e5\", \"session_id\": \"287058e13a314255a4b6fef0c601b422\", \"timestamp\": \"2026-10-27T03:06:31.988207+00:00\"}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"ROUTE_PLAN_REJECT\", \"flags\": {\"route_plan_disposition\": \"reject\", \"retrieval_skipped\": true, \"execution_skipped\": true, \"reason_codes\": [\"ROUTE_PLAN_REJECT\", \"DATA_QUERY_RULE_FORBIDDEN\"]}, \"clarification\": null, \"terminal_stage\": \"authorization\"}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"route_plan_guard\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"e5ea1b23-5cc2-4dd0-8ce9-3acf6e7e21e5\", \"latency_ms\": 343}\n\n"
+}

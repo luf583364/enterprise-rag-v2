@@ -1,0 +1,61 @@
+{
+  "kind": "read_only_office_recovery_impact_review",
+  "observed_at": "2026-11-05T05:46:54.124904+00:00",
+  "pid": 2476,
+  "outbound_calls": 0,
+  "instance_actions": 0,
+  "source_code_edits": 0,
+  "isolated_flags": {
+    "FF_V2_MANAGED_SKILLS_V1": "true",
+    "FF_V2_OFFICE_SKILL_EXECUTION_V1": "true",
+    "FF_V2_BOUNDED_CHAT_AGENT_V1": "true"
+  },
+  "skill_versions": [
+    {
+      "skill_id": "office.table-processing",
+      "status": "draft"
+    },
+    {
+      "skill_id": "office.source-report",
+      "status": "draft"
+    }
+  ],
+  "skill_run_statuses": [
+    {
+      "status": "succeeded",
+      "error_code": null
+    }
+  ],
+  "loaded_evidence": {
+    "app.main": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\main.py",
+      "sha256": "431bb8ae1f8950913c4893f2603356104e5f4bab1a2834207b0c97ccc8aad1ef"
+    },
+    "app.application.bounded_chat_agent": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "110ddc784a0be22cc0d7977451420a7ee63efeb35ac2e4be55f2b3949cfe43fe"
+    },
+    "app.infrastructure.office_table_files": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\office_table_files.py",
+      "sha256": "f84595ebac5651e5b26d1373054d3ea9aef8ef0cf8b5dc17ff9b4cd8148e0949"
+    }
+  },
+  "startup_error": {
+    "path": "tests\\dsh_comparison_runtime\\seams53-api-external.stdout.log",
+    "timestamp": "2026-11-05T05:37:22.918306+00:00",
+    "type": "OfficeSkillError",
+    "specific_code_logged": false
+  },
+  "conclusion": "The recovery error disables explicit Office skill execution, not normal bounded-agent verified Excel generation or download. Shared OfficeSkillChat.materialize does not check enabled or invoke Docker.",
+  "paths": {
+    "disable": "apps/api/app/main.py:99",
+    "materialize": "apps/api/app/application/office_skill_chat.py:133",
+    "export": "apps/api/app/application/bounded_chat_agent.py:169",
+    "download": "apps/api/app/api/bounded_agent.py:226"
+  },
+  "limits": [
+    "No new Office or file generation operation was run by this review.",
+    "The exact sandbox failure code was not logged; do not claim a specific Docker cause.",
+    "This does not establish future business content or artifact acceptance."
+  ]
+}

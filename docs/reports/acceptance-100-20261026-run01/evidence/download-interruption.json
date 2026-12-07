@@ -1,0 +1,27 @@
+{
+  "case_id": "EDGE-24",
+  "layer": "isolated real HTTP and browser download client",
+  "requests": [
+    {
+      "method": "GET",
+      "url": "/api/chat/managed-skills/runs/synthetic-run/artifacts/synthetic-artifact?sessionId=synthetic-session"
+    },
+    {
+      "method": "GET",
+      "url": "/api/chat/managed-skills/runs/synthetic-run/artifacts/synthetic-artifact?sessionId=synthetic-session"
+    }
+  ],
+  "real_model_calls": 0,
+  "original_sha256": "3d31b9a76b1a508a39ac16cc88a9439d436031fd96cc463da5fe0c20a67f49b7",
+  "bytes": 6085,
+  "first": {
+    "completed": false,
+    "message": "TypeError: Failed to fetch"
+  },
+  "downloads_after_first": 0,
+  "second": {
+    "completed": true
+  },
+  "recovered_sha256": "3d31b9a76b1a508a39ac16cc88a9439d436031fd96cc463da5fe0c20a67f49b7",
+  "pass": true
+}

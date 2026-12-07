@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="5" skipped="0" tests="40" time="4.893" timestamp="2026-11-05T08:36:44.353355+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_partial_scope_match_overrides_overall_positive_and_drives_existing_revision[\u4e0a\u5b63\u5ea6\u5317\u533a\u6821\u820d\u5b8c\u6210\u68c0\u6d4b\u3002\u8d44\u6599\u6ca1\u6709\u672c\u5b63\u5ea6\u8bb0\u5f55\u3002-\u8bf4\u660e\u672c\u5b63\u5ea6\u5317\u533a\u6821\u820d\u7684\u68c0\u6d4b\u72b6\u6001-\u4e0a\u5b63\u5ea6\u5317\u533a\u6821\u820d\u5df2\u5b8c\u6210\u68c0\u6d4b\u3002]" time="2.312"><failure message="assert (2,) == (0,)&#10;  &#10;  At index 0 diff: 2 != 0&#10;  Use -v to get more diff">source = '上季度北区校舍完成检测。资料没有本季度记录。', query = '说明本季度北区校舍的检测状态'
+answer = '上季度北区校舍已完成检测。'
+
+    @pytest.mark.parametrize('source,query,answer', [
+        ('上季度北区校舍完成检测。资料没有本季度记录。', '说明本季度北区校舍的检测状态', '上季度北区校舍已完成检测。'),
+        ('2024年仓库甲完成盘点。本记录截止2024年。', '说明2025年仓库甲的盘点状态', '2024年仓库甲完成了盘点。'),
+    ])
+    def test_partial_scope_match_overrides_overall_positive_and_drives_existing_revision(source, query, answer):
+        proposal = draft().model_copy(update={'claims': tuple(
+            c.model_copy(update={'document': c.document.model_copy(update={'body': answer})}) for c in draft().claims)})
+        class Partial(Completion):
+            def complete(self, invocation):
+                data = json.loads(invocation.prompt.split('VERIFICATION_DATA_START\n')[1].split('\nVERIFICATION_DATA_END')[0])
+                if data.get('task') != 'request_coverage':
+                    return super().complete(invocation)
+                cid = data['candidates'][0]['id']
+                comparisons = covered_comparisons(cid, answer)
+                comparisons[2].update(outcome='missing', reason='候选只提供历史记录，未回答要求时段的状态；应补充有依据的未知和所需资料。')
+                return json.dumps({'units':[{'id':'R1','status':'answered','claims':[cid], 'comparisons':comparisons}]}, ensure_ascii=False)
+        artifact, _, request = analyze(proposal, Partial(), handoff(query, source=source))
+        assert artifact.request_coverage.items[0].status == 'unfulfilled'
+        assert artifact.request_coverage.failure_code is None
+        review = attachment_draft_review(proposal, artifact, request.evidence)
+        assert review.missing_requirements[0].requirement == query
+&gt;       assert review.coverage_document_indices == (0,)
+E       assert (2,) == (0,)
+E         
+E         At index 0 diff: 2 != 0
+E         Use -v to get more diff
+
+app\tests\test_attachment_request_coverage_runtime.py:123: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_partial_scope_match_overrides_overall_positive_and_drives_existing_revision[2024\u5e74\u4ed3\u5e93\u7532\u5b8c\u6210\u76d8\u70b9\u3002\u672c\u8bb0\u5f55\u622a\u6b622024\u5e74\u3002-\u8bf4\u660e2025\u5e74\u4ed3\u5e93\u7532\u7684\u76d8\u70b9\u72b6\u6001-2024\u5e74\u4ed3\u5e93\u7532\u5b8c\u6210\u4e86\u76d8\u70b9\u3002]" time="0.026"><failure message="assert (2,) == (0,)&#10;  &#10;  At index 0 diff: 2 != 0&#10;  Use -v to get more diff">source = '2024年仓库甲完成盘点。本记录截止2024年。', query = '说明2025年仓库甲的盘点状态'
+answer = '2024年仓库甲完成了盘点。'
+
+    @pytest.mark.parametrize('source,query,answer', [
+        ('上季度北区校舍完成检测。资料没有本季度记录。', '说明本季度北区校舍的检测状态', '上季度北区校舍已完成检测。'),
+        ('2024年仓库甲完成盘点。本记录截止2024年。', '说明2025年仓库甲的盘点状态', '2024年仓库甲完成了盘点。'),
+    ])
+    def test_partial_scope_match_overrides_overall_positive_and_drives_existing_revision(source, query, answer):
+        proposal = draft().model_copy(update={'claims': tuple(
+            c.model_copy(update={'document': c.document.model_copy(update={'body': answer})}) for c in draft().claims)})
+        class Partial(Completion):
+            def complete(self, invocation):
+                data = json.loads(invocation.prompt.split('VERIFICATION_DATA_START\n')[1].split('\nVERIFICATION_DATA_END')[0])
+                if data.get('task') != 'request_coverage':
+                    return super().complete(invocation)
+                cid = data['candidates'][0]['id']
+                comparisons = covered_comparisons(cid, answer)
+                comparisons[2].update(outcome='missing', reason='候选只提供历史记录，未回答要求时段的状态；应补充有依据的未知和所需资料。')
+                return json.dumps({'units':[{'id':'R1','status':'answered','claims':[cid], 'comparisons':comparisons}]}, ensure_ascii=False)
+        artifact, _, request = analyze(proposal, Partial(), handoff(query, source=source))
+        assert artifact.request_coverage.items[0].status == 'unfulfilled'
+        assert artifact.request_coverage.failure_code is None
+        review = attachment_draft_review(proposal, artifact, request.evidence)
+        assert review.missing_requirements[0].requirement == query
+&gt;       assert review.coverage_document_indices == (0,)
+E       assert (2,) == (0,)
+E         
+E         At index 0 diff: 2 != 0
+E         Use -v to get more diff
+
+app\tests\test_attachment_request_coverage_runtime.py:123: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_historical_raw_positive_receipt_is_not_a_v2_completion_or_semantic_rejection" time="0.031" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_completion_cannot_be_witnessed_by_heading_or_reviewer_invention[heading_only]" time="0.035" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_completion_cannot_be_witnessed_by_heading_or_reviewer_invention[invented_unknown]" time="0.036" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_existing_directive_constraints_and_read_boundary_reach_coverage_request" time="0.037" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_delivery_detects_lost_answer_text_even_if_all_claim_ids_remain" time="0.039" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_missing_requests_are_reported_even_with_advice_slot_and_verified_facts" time="0.031" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_grounded_unknown_with_specific_information_needed_can_cover_request" time="0.039" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_requirement_is_lost_when_its_advice_is_removed_by_semantic_verification" time="0.038" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[{&quot;units&quot;:[]}-ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID]" time="0.034" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[{&quot;units&quot;:[{&quot;id&quot;:&quot;R1&quot;,&quot;status&quot;:&quot;answered&quot;,&quot;claims&quot;:[&quot;foreign&quot;]}]}-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]" time="0.036" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[failure2-ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT]" time="0.035" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[failure3-ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_REJECTED]" time="0.034" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_output_budget_fails_before_provider_and_keeps_request_units" time="0.013" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_protocol_repair_receives_trusted_detail_and_preserves_missing_content[True]" time="0.014" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_protocol_repair_receives_trusted_detail_and_preserves_missing_content[False]" time="0.014" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_unresolved_required_dimension_selector_cannot_silently_pass_coverage[registered_default]" time="0.012" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_unresolved_required_dimension_selector_cannot_silently_pass_coverage[shared_available]" time="0.011" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_fatal_coverage_failure_cannot_be_reopened_by_an_adjacent_semantic_rejection[failure0]" time="0.034" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_fatal_coverage_failure_cannot_be_reopened_by_an_adjacent_semantic_rejection[failure1]" time="0.035" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_fatal_coverage_failure_cannot_be_reopened_by_an_adjacent_semantic_rejection[{&quot;units&quot;:[{&quot;id&quot;:&quot;R1&quot;,&quot;status&quot;:&quot;answered&quot;,&quot;claims&quot;:[&quot;foreign&quot;]}]}]" time="0.035" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[complete]" time="0.009"><failure message="ModuleNotFoundError: No module named 'langchain'">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/seams49-root-second/test_real_loop_fills_missing_c0')
+mode = 'complete'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('mode',['complete','decline','foreign_source'])
+    async def test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice(tmp_path,mode):
+        from app.application.answer_view_projector_v1 import attachment_compatibility_text
+&gt;       from app.application.bounded_chat_agent import BoundedChatAgent
+
+app\tests\test_attachment_request_coverage_runtime.py:340: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    """Bounded model/tool scheduling at the chat seam; existing capabilities own IO.
+    
+    Business results retain their approved five-layer query. Attachment extraction
+    admits exact source excerpts before deterministic table delivery. Other requests
+    delegate to the existing runtime with the original request and scope.
+    """
+    from datetime import UTC, datetime
+    import asyncio
+    from decimal import Decimal
+    from hashlib import sha256
+    import io
+    import json
+    import re
+    import sys
+    import time
+    import traceback
+    from typing import Annotated
+    
+&gt;   from langchain.agents import create_agent
+E   ModuleNotFoundError: No module named 'langchain'
+
+app\application\bounded_chat_agent.py:19: ModuleNotFoundError</failure></testcase><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[decline]" time="0.007"><failure message="ModuleNotFoundError: No module named 'langchain'">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/seams49-root-second/test_real_loop_fills_missing_c1')
+mode = 'decline'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('mode',['complete','decline','foreign_source'])
+    async def test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice(tmp_path,mode):
+        from app.application.answer_view_projector_v1 import attachment_compatibility_text
+&gt;       from app.application.bounded_chat_agent import BoundedChatAgent
+
+app\tests\test_attachment_request_coverage_runtime.py:340: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    """Bounded model/tool scheduling at the chat seam; existing capabilities own IO.
+    
+    Business results retain their approved five-layer query. Attachment extraction
+    admits exact source excerpts before deterministic table delivery. Other requests
+    delegate to the existing runtime with the original request and scope.
+    """
+    from datetime import UTC, datetime
+    import asyncio
+    from decimal import Decimal
+    from hashlib import sha256
+    import io
+    import json
+    import re
+    import sys
+    import time
+    import traceback
+    from typing import Annotated
+    
+&gt;   from langchain.agents import create_agent
+E   ModuleNotFoundError: No module named 'langchain'
+
+app\application\bounded_chat_agent.py:19: ModuleNotFoundError</failure></testcase><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[foreign_source]" time="0.007"><failure message="ModuleNotFoundError: No module named 'langchain'">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/seams49-root-second/test_real_loop_fills_missing_c2')
+mode = 'foreign_source'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('mode',['complete','decline','foreign_source'])
+    async def test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice(tmp_path,mode):
+        from app.application.answer_view_projector_v1 import attachment_compatibility_text
+&gt;       from app.application.bounded_chat_agent import BoundedChatAgent
+
+app\tests\test_attachment_request_coverage_runtime.py:340: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    """Bounded model/tool scheduling at the chat seam; existing capabilities own IO.
+    
+    Business results retain their approved five-layer query. Attachment extraction
+    admits exact source excerpts before deterministic table delivery. Other requests
+    delegate to the existing runtime with the original request and scope.
+    """
+    from datetime import UTC, datetime
+    import asyncio
+    from decimal import Decimal
+    from hashlib import sha256
+    import io
+    import json
+    import re
+    import sys
+    import time
+    import traceback
+    from typing import Annotated
+    
+&gt;   from langchain.agents import create_agent
+E   ModuleNotFoundError: No module named 'langchain'
+
+app\application\bounded_chat_agent.py:19: ModuleNotFoundError</failure></testcase><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_absent_coverage_preserves_legacy_payload_and_hash_in_both_contracts" time="0.013" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_coordinator_carries_same_receipt_and_structural_path_does_not_require_it" time="0.014" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_coverage_must_bind_exact_input_and_candidate_revision[analysis_input_hash-verification]" time="0.013" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_coverage_must_bind_exact_input_and_candidate_revision[analysis_input_hash-artifact]" time="0.012" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_coverage_must_bind_exact_input_and_candidate_revision[candidate_set_hash-verification]" time="0.013" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_coverage_must_bind_exact_input_and_candidate_revision[candidate_set_hash-artifact]" time="0.013" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_coverage_cannot_reference_unverified_unrejected_foreign_claim[verification]" time="0.012" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_coverage_cannot_reference_unverified_unrejected_foreign_claim[artifact]" time="0.013" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_delivery_refuses_missing_required_content_even_when_claim_verified[answered]" time="0.014" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_delivery_refuses_missing_required_content_even_when_claim_verified[uncertain]" time="0.014" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_unfulfilled_requirement_remains_analysis_gap_not_delivery_fact" time="0.015" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_empty_optional_receipt_is_not_serialized_but_real_receipt_changes_hash" time="0.012" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_semantic_service_requires_coverage_and_missing_fake_capability_is_limited" time="0.030" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_delivery_requires_all_linked_claims_not_just_one_survivor" time="0.020" /><testcase classname="app.tests.test_attachment_request_coverage_contract" name="test_rejected_claim_reference_is_valid_lineage_but_not_verified_coverage" time="0.066" /></testsuite></testsuites>

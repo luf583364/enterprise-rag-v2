@@ -1,0 +1,58 @@
+{
+  "case_id": "R46_actual_added_future",
+  "kind": "offline_saved_response_replay_only",
+  "calls": 2,
+  "guard_errors_in_order": [
+    "units[U1].parts must cover its exact text in order without gaps or overlap",
+    "evidence: every positive unit requires a selected quote for support or relevant premise",
+    "units[U1] (claim.content.title): evidence: every positive unit requires a selected quote for support or relevant premise"
+  ],
+  "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+  "U7_second_model_unit": {
+    "id": "U7",
+    "evidence": [
+      "Q9",
+      "Q10"
+    ],
+    "reason": "source_support",
+    "verdict": "supported",
+    "parts": [
+      {
+        "fragment": "二是坚持书写（给自己、给过去/未来、给对象写信），",
+        "evidence": [
+          "Q9",
+          "Q10"
+        ],
+        "reason": "source_support",
+        "verdict": "supported"
+      }
+    ],
+    "relations": [
+      {
+        "relation": "action_object",
+        "evidence": [
+          "Q9",
+          "Q10"
+        ],
+        "reason": "source_support",
+        "verdict": "supported"
+      },
+      {
+        "relation": "time_scope",
+        "evidence": [],
+        "reason": "not_applicable",
+        "verdict": "not_applicable",
+        "gap": "No time scope is asserted."
+      },
+      {
+        "relation": "polarity_condition",
+        "evidence": [
+          "Q9",
+          "Q10"
+        ],
+        "reason": "source_support",
+        "verdict": "supported"
+      }
+    ]
+  }
+}

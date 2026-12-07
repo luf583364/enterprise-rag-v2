@@ -1,0 +1,93 @@
+{
+  "entry": "employee API",
+  "status": "failed; no file; R3 dependency absent",
+  "seconds": 25.20926309999777,
+  "main_calls": 3,
+  "verifier_calls": 0,
+  "tokens": 29504,
+  "observed_provider_models": [
+    "deepseek-v4-pro"
+  ],
+  "actual_transformation_system": "Transformation context: the prior completed assistant output named by the current user is the input being transformed. Without a more specific reference, use the immediately preceding completed assistant answer. A source-labelled action list includes relevant source-supported methods described in findings as well as supplementary recommendations; section titles must not silently narrow its scope. Preserve all the target output's relevant actions, including explicitly supplementary suggestions, except exclusions the user now requests. Reading the original attachment checks provenance; it must not replace this answer with a newly derived list of original-source methods. Keep original facts and supplementary proposals distinct and independently verified. When editing an existing generated table, the registered tool supplies the authoritative old cells.",
+  "history_shape": [
+    [
+      "system",
+      2733
+    ],
+    [
+      "user",
+      63
+    ],
+    [
+      "assistant",
+      895
+    ],
+    [
+      "user",
+      76
+    ],
+    [
+      "assistant",
+      417
+    ],
+    [
+      "system",
+      861
+    ],
+    [
+      "user",
+      106
+    ],
+    [
+      "user",
+      157
+    ]
+  ],
+  "r1_delivered_content_exactly_present": true,
+  "r2_delivered_content_exactly_present": true,
+  "history_sources": "35R1 user/answer +35R2 user/answer +36 failed user + current user; earlier tasks absent",
+  "transport_scope": "3 recorded HTTP model calls, all main tool turns; no query_rewrite or attachment_analysis call",
+  "local_replays": [
+    {
+      "wire_index": 1,
+      "tool": "revise_generated_table",
+      "rows": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "columns": [
+        "主题",
+        "行动建议",
+        "具体做法",
+        "来源类型"
+      ],
+      "kind_count": 5,
+      "deterministic_local_replay": "1 validation error for GeneratedTableEditV1\n  Value error, new column kinds must match appended columns: expected 4 kinds; received 5. Exactly one kind per appended column, in new_columns order, not per selected row. Use source_bound only when every new cell in that column is supported by the source. If any cell proposes a new action or completion criterion, explicitly choose supplementary for that column; source wording may be used as a proposed target. All embedded facts and original cells still require verification. Do not take the first row's kind.  [type=value_error, input_value={'base_ref': 'generated-f...tary', 'supplementary']}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.11/v/value_error"
+    },
+    {
+      "wire_index": 2,
+      "tool": "revise_generated_table",
+      "rows": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "columns": [
+        "主题",
+        "行动建议",
+        "具体做法",
+        "来源类型"
+      ],
+      "kind_count": 4,
+      "deterministic_local_replay": "AGENT_GENERATED_TABLE_COLUMNS_CONFLICT"
+    }
+  ],
+  "candidate_coverage": "5 proposed rows: four original methods and only first of 35R1 two supplementary recommendations. Context/value applicability recommendation absent. No candidate was admitted to NLI.",
+  "first_divergence": "wire1 selected append/filter existing 2-row generated table for creating a new four-column five-row list; duplicate old columns and out-of-range rows, before semantic verification",
+  "claim_limit": "Context fix verified in actual wire; task/tool choice and complete action-list delivery still fail. Private source closure not re-derived from public artifact."
+}

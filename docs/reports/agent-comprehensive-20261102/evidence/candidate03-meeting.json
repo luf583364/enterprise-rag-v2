@@ -1,0 +1,95 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "读取这份材料，把明确提到的事项、负责人和截止日期整理成Excel；没有写明的标为待确认。",
+    "session_id": "a1b75e596b304d12805c7fb42b719fea",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "693fc85f-100c-4fde-baaa-5d72fadd45ad",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [
+      "att_62b961de43fe4abca7eae7770b470b13"
+    ],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 27.747076199997537,
+  "first_result_seconds": null,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "bf0c156b-9884-4535-b255-c2f9bb22956f",
+      "session_id": "a1b75e596b304d12805c7fb42b719fea",
+      "timestamp": "2026-11-02T06:22:02.878118+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "bf0c156b-9884-4535-b255-c2f9bb22956f",
+        "agent_run_id": "1d199828f9f84b8faf67c50052dc254ce0d8e142cf2fbc7abce3add5d1ab414f",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "bf0c156b-9884-4535-b255-c2f9bb22956f",
+        "agent_run_id": "1d199828f9f84b8faf67c50052dc254ce0d8e142cf2fbc7abce3add5d1ab414f",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "bf0c156b-9884-4535-b255-c2f9bb22956f",
+        "agent_run_id": "1d199828f9f84b8faf67c50052dc254ce0d8e142cf2fbc7abce3add5d1ab414f",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "bf0c156b-9884-4535-b255-c2f9bb22956f",
+        "agent_run_id": "1d199828f9f84b8faf67c50052dc254ce0d8e142cf2fbc7abce3add5d1ab414f",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "error",
+      "code": "AGENT_MODEL_CALL_LIMIT",
+      "message": "本次任务未完成，已保留执行状态。"
+    },
+    {
+      "type": "done",
+      "request_id": "bf0c156b-9884-4535-b255-c2f9bb22956f",
+      "latency_ms": 23250
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="4.468" timestamp="2026-10-26T00:18:45.202929+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_partial_document_without_summary_keeps_citation_selection_closed" time="2.791"><failure message="AssertionError: ('ATTACHMENT_DELIVERY_PROJECTION_FAILED',)&#10;assert None is not None&#10; +  where None = AttachmentFullTextDeliveryRunResult(outcome='refused', answer_view=None, plan_result=None, citation_catalog=None, failure_code='ATTACHMENT_DELIVERY_PROJECTION_FAILED', reason_codes=('ATTACHMENT_DELIVERY_PROJECTION_FAILED',)).answer_view">def test_partial_document_without_summary_keeps_citation_selection_closed():
+        from app.tests.test_attachment_document_template import Verifier
+        from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
+    
+        request = _two_chunk_request()
+        first, second = (item.evidence_id for item in request.evidence.items)
+        claims = [{
+            "role": "finding", "text": f"Synthetic fact {index}",
+            "document": AttachmentDocumentContentV2(
+                slot="finding", title=f"Topic {index}", body=f"Synthetic fact {index}",
+            ).model_dump(mode="json"),
+            "evidence_ids": [first],
+        } for index in range(1)]
+        claims.extend({
+            "role": "overview", "text": "Rejected summary",
+            "document": AttachmentDocumentContentV2(slot=slot, body="Rejected summary").model_dump(mode="json"),
+            "evidence_ids": [first, second],
+        } for slot in ("conclusion", "overview"))
+        analysis = AttachmentFullTextAnalysisCoordinator(
+            strategy=AttachmentSemanticAnalysisStrategy(
+                _QueueCompletion(json.dumps({"claims": claims})), document_template_enabled=True,
+            ),
+            verifier=ClaimVerifierV2(semantic_verifier=Verifier(reject_step="Rejected summary")),
+        ).analyze(request, produced_at=NOW + timedelta(seconds=3))
+        assert analysis.artifact is not None, analysis.reason_codes
+        result = AttachmentFullTextDeliveryCoordinator().deliver(
+            request.evidence, analysis.artifact, locale="zh-CN", timezone="Asia/Shanghai",
+            observed_at=NOW + timedelta(seconds=4),
+        )
+&gt;       assert result.answer_view is not None, result.reason_codes
+E       AssertionError: ('ATTACHMENT_DELIVERY_PROJECTION_FAILED',)
+E       assert None is not None
+E        +  where None = AttachmentFullTextDeliveryRunResult(outcome='refused', answer_view=None, plan_result=None, citation_catalog=None, failure_code='ATTACHMENT_DELIVERY_PROJECTION_FAILED', reason_codes=('ATTACHMENT_DELIVERY_PROJECTION_FAILED',)).answer_view
+
+apps\api\app\tests\test_attachment_full_text_delivery.py:123: AssertionError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,63 @@
+{
+  "production_file": "apps\\api\\app\\application\\attachment_verification_alignment.py",
+  "source_sha256": "26ecf85e287b42efe2db172e90036e18095d868ef2a9dc111320b3ffe6f73bee",
+  "private_version": "attachment-alignment.v5.4",
+  "only_compatibility": "Ordered complete parts may omit exactly one trailing Chinese comma only at a server-contiguous same-field clause boundary. No text, offsets, raw replies or source mutated.",
+  "shared_callers": [
+    "AttachmentSemanticEntailmentVerifier.verify",
+    "BatchAttachmentSemanticEntailmentVerifier._verify_job",
+    "attachment_analysis_reuse via shared ALIGNMENT_PROTOCOL_VERSION"
+  ],
+  "validation": {
+    "red_final": "seams55-boundary-red3.xml",
+    "red_pass": 17,
+    "red_fail": 3,
+    "final": "seams55-boundary-final.xml",
+    "passed": 38,
+    "failed": 0,
+    "skipped": 0
+  },
+  "replays": [
+    {
+      "offline_replay": true,
+      "new_supplier_calls": 0,
+      "source": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\seams55-initial-qualification\\S04_explicit_new_proposal.jsonl",
+      "response_sha256": "7f880038c9812b7cb7c0b09905d908383bc6e1c376a0edbb702da5967ac92e00",
+      "candidate_units_and_evidence_unchanged": true,
+      "result": {
+        "schema_version": "semantic-verification-decision.v1",
+        "outcome": "unsupported",
+        "evidence_ids": [],
+        "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+        "verifier_id": "attachment-semantic-entailment",
+        "verifier_version": "attachment-alignment.v5.4"
+      },
+      "program_completion_calls": 2
+    },
+    {
+      "offline_replay": true,
+      "new_supplier_calls": 0,
+      "source": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\seams55-initial-qualification\\S04_explicit_new_proposal.jsonl",
+      "response_sha256": "20b430969ead77d667b9fe6eda14152db89ee657b867cc40c325c340d8765581",
+      "candidate_units_and_evidence_unchanged": true,
+      "result": {
+        "schema_version": "semantic-verification-decision.v1",
+        "outcome": "supported",
+        "evidence_ids": [
+          "evidence-1f0b2edb0e2c2cd83ef61e69"
+        ],
+        "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+        "verifier_id": "attachment-semantic-entailment",
+        "verifier_version": "attachment-alignment.v5.4"
+      },
+      "program_completion_calls": 1
+    }
+  ],
+  "limitations": [
+    "Offline replay proves program consumption, not future model correctness.",
+    "Initial S04 receipt remains invalid due to presentation without evidence.",
+    "Current C01/R46 model failures unchanged.",
+    "No new supplier calls, configuration changes, or permission changes performed by this patch."
+  ],
+  "rollback": "Restore prior alignment bytes/version together; root controls isolated runtime reload."
+}

@@ -1,0 +1,31 @@
+﻿url=http://127.0.0.1:5178/login?redirect=/admin/model-config
+title=enterprise-rag-v2
+
+DHE
+企业知识中枢
+[1]<button type=button aria-expanded=false aria-label=选择配色，当前：原始配色 invalid=false expanded=false />
+	配色
+ENTERPRISE INTELLIGENCE WORKSPACE
+让经营数据与企业知识，
+在同一个工作台
+协同。
+面向制造业的知识检索、经营分析与可信问答。每次访问均关联到真实账号，便于后续权限治理和审计追溯。
+经营分析
+确定性查数与可视化
+知识检索
+产品资料与证据引用
+受控访问
+人员、角色与会话管理
+ACCOUNT ACCESS
+登录工作台
+请输入管理员分配的账号和密码。
+[2]<label />
+	账号
+	[3]<input placeholder=请输入账号 invalid=false required=false />
+[4]<label />
+	密码
+	[5]<input type=password placeholder=请输入密码 invalid=false required=false />
+	[6]<button type=button aria-label=显示密码 invalid=false />
+暂时无法连接登录服务，请检查后端是否已启动后重试。
+进入工作台
+没有账号？请联系系统管理员创建人员档案。

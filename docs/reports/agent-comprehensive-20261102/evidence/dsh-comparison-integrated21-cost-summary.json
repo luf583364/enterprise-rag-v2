@@ -1,0 +1,79 @@
+{
+  "cases": [
+    {
+      "case": "dsh-comparison-integrated21-2",
+      "run_id": "27048f820d9b59d0859e9e009c7e21b2702d62534922f8b58df4004efdbcc566",
+      "status": "completed",
+      "request_seconds": 29.17850349999935,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 28.020286599996325,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 9,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 7,
+      "prompt_tokens": 41266,
+      "completion_tokens": 624,
+      "reasoning_token_count": 0,
+      "total_tokens": 41890,
+      "usage_records_available": 9,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 1,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated21-3",
+      "run_id": "0cb1ece17cda45519cafae6c731a542fa634aad4cd31dcdd1851a052f3c11276",
+      "status": "completed",
+      "request_seconds": 22.389,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 21.367,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 4,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 2,
+      "prompt_tokens": 25240,
+      "completion_tokens": 317,
+      "reasoning_token_count": 0,
+      "total_tokens": 25557,
+      "usage_records_available": 4,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "revise_generated_table",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 1,
+      "errors": []
+    }
+  ],
+  "business_request_count": 2,
+  "reused_first_turn": "integrated20-1; no integrated21 R1 request",
+  "total_model_calls": 13,
+  "total_tokens": 67447,
+  "request_seconds_sum": 51.56750349999935,
+  "currency_cost": null,
+  "publication_probes_separate": 1
+}

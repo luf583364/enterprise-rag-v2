@@ -1,0 +1,8 @@
+[
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+    "before_sha256": "5bb9ccb579315c0ddfbce62dd810fd6b2a8282ecd3f1998b2b463c68c43d19f8",
+    "source_sha256": "b7908b51749c59b2a5d9a787d71d4cad5cd3afdf101b180ac856f194f985d479",
+    "isolated_sha256": "b7908b51749c59b2a5d9a787d71d4cad5cd3afdf101b180ac856f194f985d479"
+  }
+]

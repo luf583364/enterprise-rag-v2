@@ -1,0 +1,340 @@
+{
+  "case_id": "integrated45-maintenance-independent-review",
+  "review_kind": "read_only_saved_evidence_no_model_calls",
+  "overall": "not_passed",
+  "run_id": "2e5b54ee9e5f0e166bfdc036b4a0f4678beb57379b66b890f341a9bb9ab5eb4e",
+  "entry": "POST /api/chat",
+  "ui_boundary": "API submission and persisted history inspected; no rendered-browser acceptance claimed.",
+  "expected_integrity": {
+    "path": "tests/agent_acceptance/fixtures/maintenance_plan_20261104/expected.json",
+    "sha256": "084f51f8f4c38183f20569c77a150040412cb92c9c9286b64afb6f73243c2afa",
+    "matches_frozen_hash": true,
+    "modified": false
+  },
+  "source_integrity": {
+    "sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+    "matches_frozen_original": true
+  },
+  "usage": {
+    "request_seconds": 73.86002819999703,
+    "agent_model_calls": 4,
+    "all_captured_model_calls": 10,
+    "prompt_tokens": 116078,
+    "completion_tokens": 7690,
+    "total_tokens": 123768,
+    "usage_records_available": 10,
+    "currency_cost": null
+  },
+  "model_facts": {
+    "models": [
+      "deepseek-v4-pro"
+    ],
+    "thinking_values": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ]
+  },
+  "read_coverage": {
+    "method": "read_attachment initial page, then start_at_chunk_id from returned next_chunk_id; no semantic gap/query search.",
+    "tool_chunk_counts": [
+      32,
+      21
+    ],
+    "unique_model_visible_chunks": 53,
+    "manifest_chunks": 53,
+    "all_saved_chunks_exactly_visible_before_submit": true,
+    "metadata": [
+      {
+        "parser": "app.domain.ingestion.parsers.docx_parser.DocxParserReal",
+        "source_truncated": false,
+        "read_scope": "partial",
+        "new_chunk_count": 32,
+        "cumulative_read_chunks": 32,
+        "cumulative_read_scope": "partial",
+        "limitations": [
+          "未检查页面渲染或视觉效果"
+        ]
+      },
+      {
+        "parser": "app.domain.ingestion.parsers.docx_parser.DocxParserReal",
+        "source_truncated": false,
+        "read_scope": "partial",
+        "new_chunk_count": 21,
+        "cumulative_read_chunks": 53,
+        "cumulative_read_scope": "complete",
+        "limitations": [
+          "未检查页面渲染或视觉效果"
+        ]
+      }
+    ],
+    "visual_boundary": "53/53 is parsed text/row coverage only. Same frozen DOCX has 11 embedded images; no image payload or screenshot review is present in captured requests.",
+    "image_payload_present": false
+  },
+  "current_time_context": {
+    "received_at": "2026-11-04T04:31:47.264523+00:00",
+    "timezone": "Asia/Shanghai"
+  },
+  "delivery": {
+    "state_status": "completed",
+    "view_status": "partial",
+    "files": 0,
+    "exact_blocks": [
+      {
+        "block_id": "answer-block-d39aff82dc8710c93865f703",
+        "order": 0,
+        "kind": "summary",
+        "label": "结论",
+        "claim_ids": [
+          "attachment-semantic-claim-46e903c57bfd124210ff797a"
+        ],
+        "item_count": 0,
+        "body_sha256": "b79e808356988e67caca4fc619bf8707ee904ac029b5e9d174d04e70f69b3d5e"
+      },
+      {
+        "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+        "order": 1,
+        "kind": "summary",
+        "label": "文件概览",
+        "claim_ids": [
+          "attachment-semantic-claim-4e14625e0a73eddb3d755559"
+        ],
+        "item_count": 0,
+        "body_sha256": "f122ad9052441d2d2ef6d1065a7115878aa28f281a3e308e96fd53d4c56ca4a1"
+      },
+      {
+        "block_id": "answer-block-960e17975f42a2585dc0753d",
+        "order": 2,
+        "kind": "key_findings",
+        "label": "核心发现",
+        "claim_ids": [
+          "attachment-semantic-claim-6f133aeda238e3d8d7bcb8d6",
+          "attachment-semantic-claim-61aa39050b8740216b0fada7"
+        ],
+        "item_count": 2,
+        "body_sha256": null
+      },
+      {
+        "block_id": "answer-block-07938e41b5d1175fb188278d",
+        "order": 3,
+        "kind": "key_findings",
+        "label": "补充建议 · IT主管",
+        "claim_ids": [
+          "attachment-semantic-claim-dc2641c509a5f902f2314633",
+          "attachment-semantic-claim-7256b28b2fb583428ba6a47e",
+          "attachment-semantic-claim-989a82cdd0d147cebe73ef4c"
+        ],
+        "item_count": 3,
+        "body_sha256": null
+      },
+      {
+        "block_id": "answer-block-51e17972eede6bba37ef40e4",
+        "order": 4,
+        "kind": "limitations",
+        "label": "限制说明",
+        "claim_ids": [],
+        "item_count": 2,
+        "body_sha256": null
+      },
+      {
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "order": 5,
+        "kind": "citations",
+        "label": "引用来源",
+        "claim_ids": [],
+        "item_count": 0,
+        "body_sha256": null
+      }
+    ],
+    "delivered_candidate_indices": [
+      0,
+      1,
+      2,
+      3,
+      5,
+      6,
+      7
+    ],
+    "removed_candidate_indices": [
+      4
+    ],
+    "complete_sse_text_exactly_in_persisted_history": true,
+    "text_sha256": "e2bb2410f6e5bcc9ddfe3c9546667b15e24402ea67615a85600b2879f389aefb",
+    "exact_content_source": "dsh-comparison-integrated45-maintenance-state.json:events.answer_delta/answer_view",
+    "limitations": [
+      "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+      "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE"
+    ]
+  },
+  "first_mismatches": {
+    "execution": {
+      "wire_index": 2,
+      "failure": "Malformed submit JSON; invalid_tool_arguments=true in main measurement 3.",
+      "result": "No execution; main wire3 regenerated valid submit. Tool-syntax recovery, not semantic revision."
+    },
+    "content": {
+      "first_raw_candidate_wire_index": 2,
+      "first_admitted_candidate_wire_index": 3,
+      "candidate_index": 0,
+      "finding": "Historical expiry/risk material is broadened into current already-or-nearly expired software/feature-library/warranty and an annual frame including MSS, without confirming current renewals or the MMS service term.",
+      "verification": "wire9 C1 units directly supported; not an unsupported-to-supported decoder conversion."
+    },
+    "secondary_precision": "Overview promotes subsection (five) into a three-part synopsis. This may be reading organization rather than formal numbering; not the main failure. Both text tables are actually after the upgrade-list heading; no table-location error is asserted."
+  },
+  "mixed_recovery": {
+    "triggered": false,
+    "draft_review_saved": false,
+    "draft_revision_attempted_saved": false,
+    "main_calls": 4,
+    "successful_tools": [
+      "read_attachment",
+      "read_attachment",
+      "submit_attachment_analysis"
+    ],
+    "only_removed_candidate": 4,
+    "selected_chunk_numbers": [
+      40,
+      41
+    ],
+    "scope_issue": "Candidate claims absence across proposal text while selecting only two rows. All53 were read but not selected for this claim.",
+    "verifier_protocol_failures": [
+      {
+        "wire_index": 4,
+        "detail": "U4 gap is 226 characters, exceeding the frozen run limit200. Local original-response replay before subsequent root edits reported gap string_too_long."
+      },
+      {
+        "wire_index": 7,
+        "detail": "After one verifier repair, positive U1 presentation has empty evidence; original validate_alignment rejects every positive unit without a selected Q."
+      }
+    ],
+    "explanation": "No admitted NOT_ENTAILED target exists. Mixed recovery requires at least one valid semantic rejection; protocol-only failure does not invite candidate rewriting. No main revise_attachment_analysis call.",
+    "version_boundary": "Root alignment was being edited during this read-only review; subsequent relaxed diagnostic-length code is not treated as 45 runtime behavior."
+  },
+  "verification_mapping": [
+    {
+      "wire": 4,
+      "candidates": [
+        4
+      ],
+      "result": "invalid gap length"
+    },
+    {
+      "wire": 5,
+      "candidates": [
+        3
+      ],
+      "result": "supported"
+    },
+    {
+      "wire": 6,
+      "candidates": [
+        2
+      ],
+      "result": "supported"
+    },
+    {
+      "wire": 7,
+      "candidates": [
+        4
+      ],
+      "result": "invalid positive unit without Q after repair"
+    },
+    {
+      "wire": 8,
+      "candidates": [
+        1
+      ],
+      "result": "supported despite only selected headings/table headers, omitting described risk prose and subsection5"
+    },
+    {
+      "wire": 9,
+      "candidates": [
+        0,
+        5,
+        6,
+        7
+      ],
+      "result": "batch supported"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "scope_and_counts",
+      "status": "met",
+      "finding": "Delivered findings cover the listed equipment/service categories, 11 list items and 4 hyperconverged machines. No 14-hardware or double-table total is invented; 13-hardware total is optional and not supplied."
+    },
+    {
+      "id": "status_not_completed_work",
+      "status": "partial",
+      "finding": "April 2026 plan identity and proposed upgrades are retained; no completed procurement or implementation is invented. Conclusion broadens historical impending serial expiry to present already-or-nearly expired software/feature-library/warranty status without later renewal evidence."
+    },
+    {
+      "id": "date_scope",
+      "status": "not_met",
+      "finding": "AD 2026/9/25, perception/probe 2026/8/10 and other security-library 2026/5/26 dates are correct. Request is November 4, but actual renewal status is not marked unknown. Advice prioritizes the earliest historical batch and avoiding an authorization interruption without first checking current status."
+    },
+    {
+      "id": "maintenance_upgrade_partition",
+      "status": "met",
+      "finding": "Delivered service finding correctly separates five feature-library+software items from four software-only items, each one year; hyperconverged warranty/software is one year per node, not new equipment procurement."
+    },
+    {
+      "id": "hyperconverged_qualifier",
+      "status": "met",
+      "finding": "4 machines and original parenthetical (2存储2计算2网络2云管) are preserved; no extra eight machines or invented node allocation. Optional module-metering clarification is not supplied."
+    },
+    {
+      "id": "managed_service_limits",
+      "status": "partial",
+      "finding": "Delivered finding preserves 10 assets, policy tuning, vulnerability management and 7*24H continuous operation/threat handling, with no invented response-time SLA. Conclusion places MSS inside an annual-renewal frame and silently substitutes MSS for list MMS; missing term and naming correspondence are not clarified."
+    },
+    {
+      "id": "missing_terms_and_responsibility",
+      "status": "not_met",
+      "finding": "Dedicated missing-items candidate is wholly removed after invalid verifier responses. Remaining advice requests serials/start dates and itemized prices, but omits service end/term, specific SLA, target version, implementation/rollback/acceptance and responsibility clarification. Generic limitations omit known unreviewed screenshots. No price or contractual responsibility is fabricated."
+    },
+    {
+      "id": "actionable_supplementary_advice",
+      "status": "partial",
+      "finding": "Three relevant proposals are visibly labelled supplementary advice to an IT supervisor: serials/start dates, batch renewal and itemized quotations. A service serial identifier should be confirmed rather than assumed, and current renewal status should be established before scheduling against historical dates. Useful partial advice does not meet full frozen coverage."
+    }
+  ],
+  "expected_isolation": {
+    "full_expected_in_requests": false,
+    "case_id_in_requests": false,
+    "expected_path_in_requests": false,
+    "boundary": "Exact marker/full-file checks, not proof of zero ordinary semantic phrase overlap."
+  },
+  "limits": [
+    "No new model, external call, source/expected/production mutation.",
+    "Supported and Q references are not truth guarantees; delivered content is assessed independently.",
+    "No browser-rendering or hidden image-content acceptance claimed."
+  ]
+}

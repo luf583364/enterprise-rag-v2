@@ -1,0 +1,230 @@
+{
+  "task": "purchase-summary",
+  "query": "总结这份材料，只要三句话，不用提出建议。",
+  "analysis_status": "verified",
+  "reason_codes": [
+    "ANALYSIS_OUTPUT_VERIFIED_LIMITED"
+  ],
+  "text": "这份材料说明验收期限为到货后五天，并规定资料缺失时暂停验收。\n\n## 限制说明\n\n- 未完成请求“只要三句话，”：要求恰好三句话，候选仅一句，句数不足。\n- 本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+  "view": {
+    "view_model_id": "answer-view-cb9271111d3dde4bb5015ae0",
+    "delivery_plan_ref": {
+      "artifact_id": "delivery-plan-119ab0f066e59ca77e1fb3a1",
+      "revision": 1,
+      "artifact_hash": "d4bc323e1a99de34ba888473dbc0b080c4ecadbf64b60005f244a7cd2ba30d5c"
+    },
+    "request_id": "req-1",
+    "trace_id": "req-1",
+    "status": "partial",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai",
+    "data_as_of": null,
+    "blocks": [
+      {
+        "block_id": "answer-block-b2d563d219f2900258689cd6",
+        "label": null,
+        "order": 0,
+        "binding": {
+          "claim_ids": [
+            "attachment-semantic-claim-26ae031bac9392ff3b8d47be"
+          ],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-d0503d038765b3b5f5a46fcb"
+          ]
+        },
+        "citation_ids": [
+          "citation-f6c8b608064315282c6c1515"
+        ],
+        "visibility": "primary",
+        "kind": "summary",
+        "headline": null,
+        "body": "这份材料说明验收期限为到货后五天，并规定资料缺失时暂停验收。"
+      },
+      {
+        "block_id": "answer-block-51e17972eede6bba37ef40e4",
+        "label": "限制说明",
+        "order": 1,
+        "binding": {
+          "claim_ids": [],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [
+            "analysis-limitation-6faf5c4bff38e33844ec471d",
+            "analysis-limitation-c7c1ea6638f6f48ba0201bc7"
+          ],
+          "evidence_ids": []
+        },
+        "citation_ids": [],
+        "visibility": "secondary",
+        "kind": "limitations",
+        "items": [
+          {
+            "limitation_id": "analysis-limitation-6faf5c4bff38e33844ec471d",
+            "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+            "message": "未完成请求“只要三句话，”：要求恰好三句话，候选仅一句，句数不足。",
+            "severity": "warning"
+          },
+          {
+            "limitation_id": "analysis-limitation-c7c1ea6638f6f48ba0201bc7",
+            "code": "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE",
+            "message": "本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+            "severity": "warning"
+          }
+        ]
+      },
+      {
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "label": "引用来源",
+        "order": 2,
+        "binding": {
+          "claim_ids": [],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-d0503d038765b3b5f5a46fcb"
+          ]
+        },
+        "citation_ids": [
+          "citation-f6c8b608064315282c6c1515"
+        ],
+        "visibility": "details",
+        "kind": "citations",
+        "display": "capsules"
+      }
+    ],
+    "citations": [
+      {
+        "schema_version": "citation-item.v2",
+        "citation_id": "citation-f6c8b608064315282c6c1515",
+        "evidence_id": "evidence-d0503d038765b3b5f5a46fcb",
+        "source_type": "temporary_attachment",
+        "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "file_name": "采购说明.txt",
+        "page": 7,
+        "table_id": null,
+        "source_span": "paragraph:12 | chars:0-21",
+        "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+        "score": null
+      }
+    ],
+    "artifacts": [],
+    "capabilities": [
+      {
+        "capability_id": "answer_view_v1",
+        "enabled": true,
+        "disabled_reason": null
+      },
+      {
+        "capability_id": "attachment-demand-output.v1",
+        "enabled": true,
+        "disabled_reason": null
+      },
+      {
+        "capability_id": "attachment-document.v2",
+        "enabled": true,
+        "disabled_reason": null
+      }
+    ],
+    "reason_codes": [
+      "DELIVERY_PLAN_DEGRADED",
+      "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+    ],
+    "created_at": "2026-07-22T09:00:03Z",
+    "schema_version": "answer-view-model.v1",
+    "content_hash": "b28768c84c2c66cc9f74d63cd04105d4f65900bf3293193bddeb52e2ce961208"
+  },
+  "analysis_output": {
+    "analysis_output_id": "analysis-output-c03dd1c3a57897738f2dd395",
+    "request_ref": {
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "agent_run_id": "run-1",
+      "actor_id": "user-1",
+      "workspace": "hybrid",
+      "query_envelope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "context_packet_id": "packet-1",
+      "context_packet_revision": 1
+    },
+    "plan_ref": {
+      "route_plan_id": "route-1",
+      "route_plan_revision": 1,
+      "route_plan_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "execution_plan_id": "exec-1",
+      "execution_plan_revision": 1,
+      "execution_plan_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "scope_grant_ref": {
+      "grant_id": "grant-1",
+      "grant_version": "authorized-scope-grant.v1",
+      "grant_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "scope_outcome": "full",
+      "issued_at": "2026-07-22T09:00:00Z",
+      "expires_at": "2026-07-22T09:05:00Z",
+      "authorization_revision": 0,
+      "authorization_revalidate_at": null
+    },
+    "runtime_ref": {
+      "release_id": "rel-1",
+      "runtime_data_profile_id": "smoke",
+      "runtime_data_profile_version": "smoke-v1",
+      "capability_registry_version": "cap-v1",
+      "source_binding_version": "binding-v1",
+      "policy_snapshot_version": "policy-v1",
+      "contract_version": "tool-result.v1"
+    },
+    "verified_snapshot_ref": {
+      "artifact_id": "verified-analysis-924f2bd9c3eb4a26c8508774",
+      "revision": 1,
+      "artifact_hash": "0254d90b625615f29eda034c2b3583e2856e44fe27e4b7c84d8d1c18802c51ac"
+    },
+    "verified_snapshot_hash": "0254d90b625615f29eda034c2b3583e2856e44fe27e4b7c84d8d1c18802c51ac",
+    "outcome": "deliverable_with_limitations",
+    "verified_data_views": [],
+    "limitations": [
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-c7c1ea6638f6f48ba0201bc7",
+        "code": "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE",
+        "message": "本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      },
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-6faf5c4bff38e33844ec471d",
+        "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+        "message": "未完成请求“只要三句话，”：要求恰好三句话，候选仅一句，句数不足。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      },
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-740c14d1cc12566f0bd316b3",
+        "code": "ANALYSIS_DATA_AS_OF_UNKNOWN",
+        "message": "无法确定本次分析所依据数据的截至时间。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      }
+    ],
+    "reason_codes": [
+      "ANALYSIS_OUTPUT_VERIFIED_LIMITED"
+    ],
+    "data_as_of": null,
+    "produced_at": "2026-07-22T09:00:03Z",
+    "schema_version": "analysis-output-envelope.v1",
+    "content_hash": "d4f5f2af7a5b141c4d5cd3499b95ef5969294856613c82fd3e1f8aa81879e1b8"
+  }
+}

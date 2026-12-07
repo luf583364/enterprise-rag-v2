@@ -1,0 +1,9 @@
+{
+  "request_id": "d67ce44f-f4f5-4fbe-9a8e-de8012510b2a",
+  "rows": 12,
+  "independent_months_equal": 12,
+  "unit": "count",
+  "anonymous_http": 401,
+  "observed_model_spans": [],
+  "limit": "Existing backend API; not a standalone extracted service or DSH acceptance."
+}

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="4" time="3.806" timestamp="2026-10-26T09:33:56.828966+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_citation_groups" name="test_group_is_the_only_presented_reference_for_contiguous_source_context" time="2.246"><failure message="AssertionError: assert ['E1', 'E2', 'E3'] == ['G1']&#10;  &#10;  At index 0 diff: 'E1' != 'G1'&#10;  Left contains 2 more items, first extra item: 'E2'&#10;  Use -v to get more diff">def test_group_is_the_only_presented_reference_for_contiguous_source_context():
+        items = source_input(3).evidence.items
+        data = prompt_data(_map_prompt("Summarize", items))
+&gt;       assert [unit["evidence_id"] for unit in data["evidence"]] == ["G1"]
+E       AssertionError: assert ['E1', 'E2', 'E3'] == ['G1']
+E         
+E         At index 0 diff: 'E1' != 'G1'
+E         Left contains 2 more items, first extra item: 'E2'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_citation_groups.py:39: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_citation_groups" name="test_hidden_atomic_reference_cannot_bypass_presented_group[E1]" time="0.012"><failure message="AssertionError: assert 'ready' == 'unsupported'&#10;  &#10;  - unsupported&#10;  + ready">hidden = 'E1'
+
+    @pytest.mark.parametrize("hidden", ["E1", "evidence-group-0"])
+    def test_hidden_atomic_reference_cannot_bypass_presented_group(hidden):
+        source = source_input(3)
+    
+        class Completion:
+            def complete(self, request):
+                return json.dumps({"claims": [{"role": "finding", "text": "Complete.",
+                    "evidence_ids": [hidden]}]})
+    
+        result = AttachmentSemanticAnalysisStrategy(Completion()).propose(source)
+&gt;       assert result.outcome == "unsupported"
+E       AssertionError: assert 'ready' == 'unsupported'
+E         
+E         - unsupported
+E         + ready
+
+apps\api\app\tests\test_attachment_citation_groups.py:56: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_citation_groups" name="test_hidden_atomic_reference_cannot_bypass_presented_group[evidence-group-0]" time="0.012"><failure message="AssertionError: assert 'ready' == 'unsupported'&#10;  &#10;  - unsupported&#10;  + ready">hidden = 'evidence-group-0'
+
+    @pytest.mark.parametrize("hidden", ["E1", "evidence-group-0"])
+    def test_hidden_atomic_reference_cannot_bypass_presented_group(hidden):
+        source = source_input(3)
+    
+        class Completion:
+            def complete(self, request):
+                return json.dumps({"claims": [{"role": "finding", "text": "Complete.",
+                    "evidence_ids": [hidden]}]})
+    
+        result = AttachmentSemanticAnalysisStrategy(Completion()).propose(source)
+&gt;       assert result.outcome == "unsupported"
+E       AssertionError: assert 'ready' == 'unsupported'
+E         
+E         - unsupported
+E         + ready
+
+apps\api\app\tests\test_attachment_citation_groups.py:56: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_overview_premises" name="test_complete_source_action_remains_independently_verified_after_finding_narrows" time="0.041"><failure message="assert False&#10; +  where False = all(&lt;generator object test_complete_source_action_remains_independently_verified_after_finding_narrows.&lt;locals&gt;.&lt;genexpr&gt; at 0x000002253F0AFED0&gt;)">def test_complete_source_action_remains_independently_verified_after_finding_narrows():
+        strategy, verifier, _, intro_id, _ = _run(action=True, broad_finding=True, narrow_facts=True)
+        claims = {claim.claim_id: claim for claim in strategy.candidates.claims}
+        action = next(claim for claim in claims.values() if claim.statement_kind == "recommendation")
+&gt;       assert all(claims[ref].verification_mode == "exact_excerpt" for ref in action.premise_claim_ids)
+E       assert False
+E        +  where False = all(&lt;generator object test_complete_source_action_remains_independently_verified_after_finding_narrows.&lt;locals&gt;.&lt;genexpr&gt; at 0x000002253F0AFED0&gt;)
+
+apps\api\app\tests\test_attachment_overview_premises.py:156: AssertionError</failure></testcase></testsuite></testsuites>

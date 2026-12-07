@@ -1,0 +1,31 @@
+[
+  {
+    "call_index": 1,
+    "type": "JSONDecodeError",
+    "message": "Expecting ',' delimiter",
+    "pos": 274,
+    "line": 1,
+    "col": 275
+  },
+  {
+    "call_index": 2,
+    "type": "ValidationError",
+    "errors": [
+      {
+        "loc": [
+          "claims",
+          0
+        ],
+        "msg": "Value error, records require statement kind and source type column",
+        "type": "value_error"
+      },
+      {
+        "loc": [
+          "claims"
+        ],
+        "msg": "Tuple should have at least 1 item after validation, not 0",
+        "type": "too_short"
+      }
+    ]
+  }
+]

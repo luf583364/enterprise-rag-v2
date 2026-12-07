@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_1b3a530431764333bd3e3ab26273d9af",
+    "file_name": "missing-header.csv",
+    "content_type": "text/csv",
+    "size_bytes": 51,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

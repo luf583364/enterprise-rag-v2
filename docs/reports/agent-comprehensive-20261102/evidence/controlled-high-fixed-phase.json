@@ -1,0 +1,244 @@
+{
+  "mode": "fixed",
+  "approval_reference": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+  "expires_at": "2026-11-04T12:26:44Z",
+  "candidate_version": "df53083de6ba542d63f68050d0c8c6f09a152fe1bc82f2ac567101669e7d8509",
+  "active_release_id": "9e39063412434d33a3ec69be208883cf",
+  "documents": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "session_id": "ed0aa858d34e4ddbb1ca03be8e6d13d4",
+      "attachment_ref": "att_db9d1a81105341c68d94f99d69a8700d",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "session_id": "ef088a310f50444db16627bb64822ed1",
+      "attachment_ref": "att_4d1f6d7220e54fc89a3c3bc72c179139",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "session_id": "cbf4dc89d4a349b9b48a53edc531b7ed",
+      "attachment_ref": "att_2764a81c10cd483db297057ebb9c528a",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "session_id": "9ca9c7482a9c4e259ce39abb7f2ff82a",
+      "attachment_ref": "att_00725e9629bd44d2893e9debac34cb48",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S02_added_period",
+      "session_id": "9f44ed7a18b24c3aa85b9e0643f0e439",
+      "attachment_ref": "att_2a13774fa05d45dfaca6346d765b467f",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S03_added_object",
+      "session_id": "a566eb5ff0fb4b80b6d7c7e22d6939e7",
+      "attachment_ref": "att_19897bc17c2c438ca6eb0e26032f601d",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "session_id": "3ba14c4973d14f6e8aa3367892dfc0b0",
+      "attachment_ref": "att_6bb97f5a38de4185876e3c95fdd56696",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "session_id": "0340b8201c584976b9efbe4e02e7649c",
+      "attachment_ref": "att_5b34745daafb48869eb102735272440f",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_db9d1a81105341c68d94f99d69a8700d",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+      "expires_at": "2026-11-04T12:16:44Z",
+      "grant_id": "acef62da8eda4ca0b50266462f8b2967",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T11:03:21.657887Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_4d1f6d7220e54fc89a3c3bc72c179139",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+      "expires_at": "2026-11-04T12:16:44Z",
+      "grant_id": "42613acb8cd241858046e43de080b970",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T11:03:22.557882Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_2764a81c10cd483db297057ebb9c528a",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+      "expires_at": "2026-11-04T12:16:44Z",
+      "grant_id": "d7078c9258214cc1b358b13aebd7e1fc",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T11:03:23.461947Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_00725e9629bd44d2893e9debac34cb48",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+      "expires_at": "2026-11-04T12:16:44Z",
+      "grant_id": "9a636a9370de4f6d8d37434792d6dd48",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T11:03:24.356911Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_2a13774fa05d45dfaca6346d765b467f",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+      "expires_at": "2026-11-04T12:16:44Z",
+      "grant_id": "a269e416616d41babf44a51dc335d9aa",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T11:03:25.273634Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_19897bc17c2c438ca6eb0e26032f601d",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+      "expires_at": "2026-11-04T12:16:44Z",
+      "grant_id": "83179674129c47c585ef94b5c5b99264",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T11:03:26.170094Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_6bb97f5a38de4185876e3c95fdd56696",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+      "expires_at": "2026-11-04T12:16:44Z",
+      "grant_id": "a60dbfbcf64646f7a915954d30df2f64",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T11:03:27.078675Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_5b34745daafb48869eb102735272440f",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+      "expires_at": "2026-11-04T12:16:44Z",
+      "grant_id": "8114f05641264eba9ccebb387b42ae0e",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T11:03:27.974243Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "acef62da8eda4ca0b50266462f8b2967",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "42613acb8cd241858046e43de080b970",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "d7078c9258214cc1b358b13aebd7e1fc",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "9a636a9370de4f6d8d37434792d6dd48",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "a269e416616d41babf44a51dc335d9aa",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "83179674129c47c585ef94b5c5b99264",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "a60dbfbcf64646f7a915954d30df2f64",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "8114f05641264eba9ccebb387b42ae0e",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "provider_calls": 1,
+  "supplier_limit": 16,
+  "diagnostic_exit_code": 1,
+  "failure_class": "RuntimeError",
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-04T11:04:43.442711+00:00"
+}

@@ -1,0 +1,14 @@
+{
+  "apps/api/app/application/attachment_semantic_entailment_verifier.py": {
+    "before": "b9fc123bc6877397271d5f49a9cdd6c52e64c24ad4584e9ffeca0516b2f38d22",
+    "after": "4b0645424843d4b0d8a05f189fa3286473b14cffab8b9c163b53246234748d4b"
+  },
+  "apps/api/app/infrastructure/llm/model_access_generator.py": {
+    "before": "856ada98ec8f70e9ae418d7becd6e4751cddcc75fd3fcaebb08c1abd8634dc8a",
+    "after": "68b103cd2a808014fcd87a382aae41b40dcad0dceb28b38ca1c46d60d3edd832"
+  },
+  "apps/api/app/infrastructure/llm/model_runtime_scope.py": {
+    "before": "3b053eb9e0050e0e940737d0ecbf36124d826e52e8d93a0a07cd76459c133d62",
+    "after": "8fd1bcb9d979dd4da314a09f4eb67c4fd4fa4e2b29f4ee0dab84ae8506dddfcc"
+  }
+}

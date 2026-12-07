@@ -1,0 +1,36 @@
+{
+  "scope": "Read-only review of four newly discovered backend demand-output deltas; production untouched by reviewer",
+  "authority": "docs/decisions/2026-11-05-demand-driven-attachment-delivery.md",
+  "source_hashes": {
+    "apps/api/app/application/answer_view_projector_v1.py": "c1d26827d5ccdd78afc76281104fdbc9c51058de4781e9d62bb174d5a43bae6a",
+    "apps/api/app/application/attachment_semantic_analysis_strategy.py": "aa95c981b2f34429b9b534120154bd0b452c0308ec4cbc110a0698519ef17fb5",
+    "apps/api/app/application/bounded_chat_agent.py": "110ddc784a0be22cc0d7977451420a7ee63efeb35ac2e4be55f2b3949cfe43fe",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "448e02342bd49d69e2e8f9321d18101bade0fe5764b024ce9b7a076caf44fbd2"
+  },
+  "test_command": "python -m pytest apps/api/app/tests/test_attachment_demand_output.py apps/api/app/tests/test_attachment_document_template.py apps/api/app/tests/test_attachment_draft_strategy.py apps/api/app/tests/test_attachment_semantic_analysis_strategy.py -q",
+  "junit": "docs/reports/agent-comprehensive-20261102/evidence/seams53-optional-title-delta.xml",
+  "result": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "127",
+    "time": "5.141",
+    "timestamp": "2026-11-05T12:41:47.522792+08:00",
+    "hostname": "Shuker"
+  },
+  "conclusion": "Appropriate to integrate these exact deltas into the current demand-output candidate together with the reviewed frontend protocol/renderer changes; no need for additional production changes in this scope. New freeze required: previous 01bb version review does not cover this delta.",
+  "reasons": [
+    "Optional finding title is consistent between the approved DTO and natural/Agent candidate producers; nonempty substantive content, source refs, limits and recommendation shape remain enforced.",
+    "Projector renders the existing verified title as Markdown heading; it does not invent a title or change verified body/citations.",
+    "Overview prompt is conditional on requested output; explicit user requirements remain subject to the existing coverage and revision contracts."
+  ],
+  "external_calls": 0,
+  "model_calls": 0,
+  "runtime_synced_by_reviewer": false,
+  "production_edited_by_reviewer": false,
+  "limitations": [
+    "No demonstrated improvement of real model semantic accuracy.",
+    "No natural four-round business task or release approval established."
+  ]
+}

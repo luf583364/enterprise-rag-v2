@@ -1,0 +1,37 @@
+﻿{
+    "cleaned_at":  "2026-10-26T21:18:44.1928077+08:00",
+    "authorization":  "User requested deletion of code generated for this acceptance run",
+    "removed_code_and_config":  [
+                                    "build_report.py",
+                                    "check_integrity.py",
+                                    "conftest.py",
+                                    "download-interruption.mjs",
+                                    "exact-fixtures.py",
+                                    "finalize_assessments.py",
+                                    "focused_tests.py",
+                                    "history-hash.py",
+                                    "initialize.py",
+                                    "offline-inspection.py",
+                                    "readonly-details.mjs",
+                                    "run-isolated.py",
+                                    "runtime-read.mjs",
+                                    "test-selection-extended.json",
+                                    "test-selection-focused.json",
+                                    "test-selection-recheck.json",
+                                    "test-selection.json",
+                                    "validate_report.py",
+                                    "vitest.config.mjs",
+                                    "write_reports.py"
+                                ],
+    "removed_temporary_directories":  [
+                                          "f",
+                                          "r",
+                                          "scratch"
+                                      ],
+    "temporary_files_removed":  1153,
+    "temporary_bytes_removed":  914449024,
+    "retained_evidence_files_verified":  117,
+    "retained_report_files_verified":  6,
+    "remaining_code_files":  null,
+    "scope":  "Only this acceptance output directory. Product code and pre-existing tests untouched. Original evidence manifest and validation describe pre-cleanup state."
+}

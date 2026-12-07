@@ -1,0 +1,11 @@
+{
+  "test_id": "d5c85058ddf24a2fa0da8f4b1ea1086d",
+  "status": "passed",
+  "checked_at": "2026-11-02T08:04:13.428522Z",
+  "expires_at": "2026-11-02T08:19:13.428522Z",
+  "connection_fingerprint": "21c6501d35c047108ebb32c149906cf3",
+  "model_id": "embedding-3",
+  "purpose_id": "embedding",
+  "latency_ms": 359,
+  "error_code": null
+}

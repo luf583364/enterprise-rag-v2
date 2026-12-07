@@ -1,0 +1,17 @@
+{
+  "sources": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "cbe589a65d149da7967ad719233005ef392ebd22adec2bdc9900fc2045c003a0",
+      "source_sha256": "8e7612eef4ab238e491fd175ef6f23f30065e3e037675c941d41bc4dd448d0ac",
+      "isolated_sha256": "8e7612eef4ab238e491fd175ef6f23f30065e3e037675c941d41bc4dd448d0ac"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_read.py",
+      "before_sha256": "d587dfb478727b7e702000874b52b5ff54c130537fcc49b3e7b9ba91d8539e14",
+      "source_sha256": "bea65288c3b030cc70129acecb3fda99813ba6e73584f0ae2647676540c3d692",
+      "isolated_sha256": "bea65288c3b030cc70129acecb3fda99813ba6e73584f0ae2647676540c3d692"
+    }
+  ],
+  "base": "integrated12 snapshot; only authorized reader schema/hint changes"
+}

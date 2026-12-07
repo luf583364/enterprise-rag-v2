@@ -1,0 +1,237 @@
+{
+  "case_id": "REPORT-02",
+  "layer": "real_employee_http",
+  "question": "根据验收材料A和B生成Word报告，分别标明来源，不编造收入、成本或增长率。",
+  "events": [
+    {
+      "type": "start",
+      "request_id": "ce932006-b15b-424f-acd6-338cb936437b",
+      "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+      "timestamp": "2026-10-26T15:08:09.117415+00:00"
+    },
+    {
+      "type": "office_skill_run",
+      "contract_version": "office-skill-run.v1",
+      "request_id": "ce932006-b15b-424f-acd6-338cb936437b",
+      "run_id": "cf0ad293-4925-4f0c-a48a-873c82d17478",
+      "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+      "status": "queued",
+      "skill_pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。"
+    },
+    {
+      "type": "done",
+      "request_id": "ce932006-b15b-424f-acd6-338cb936437b",
+      "latency_ms": 1625
+    }
+  ],
+  "session": {
+    "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+    "session_type": "dialogue",
+    "title": "验收 REPORT-02",
+    "message_revision": 0,
+    "created_at": "2026-10-26T15:08:04.760271+00:00",
+    "updated_at": "2026-10-26T15:08:04.760271+00:00",
+    "network_binding": {
+      "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T15:08:04.760271Z"
+    }
+  },
+  "uploads": [
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_f87366103cdd47acb805b39b6889b365",
+        "file_name": "验收材料A.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36742,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    },
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_c111b17320814edcb838e37c6f4431d4",
+        "file_name": "验收材料B.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36741,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    }
+  ],
+  "request": {
+    "message": "根据验收材料A和B生成Word报告，分别标明来源，不编造收入、成本或增长率。",
+    "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-5fe44628e91f4b21b64c6b7276e4e3f1",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_f87366103cdd47acb805b39b6889b365",
+      "att_c111b17320814edcb838e37c6f4431d4"
+    ],
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "skill_selection": {
+      "pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "output_format": "docx",
+      "title": "验收 REPORT-02"
+    }
+  },
+  "chat_status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"ce932006-b15b-424f-acd6-338cb936437b\", \"session_id\": \"8c0eda347c644caaba7f3a5b50c25bce\", \"timestamp\": \"2026-10-26T15:08:09.117415+00:00\"}\n\nevent: office_skill_run\ndata: {\"type\": \"office_skill_run\", \"contract_version\": \"office-skill-run.v1\", \"request_id\": \"ce932006-b15b-424f-acd6-338cb936437b\", \"run_id\": \"cf0ad293-4925-4f0c-a48a-873c82d17478\", \"session_id\": \"8c0eda347c644caaba7f3a5b50c25bce\", \"status\": \"queued\", \"skill_pin\": {\"skill_id\": \"office.source-report\", \"revision\": 1, \"skill_version\": \"1.0.0\", \"content_hash\": \"085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f\"}, \"artifacts\": [], \"workbook_summary\": null, \"error_code\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"已创建办公任务，可在任务卡查看进度和验证后的文件。\"}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"ce932006-b15b-424f-acd6-338cb936437b\", \"latency_ms\": 1625}\n\n",
+  "run_status": 200,
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "cf0ad293-4925-4f0c-a48a-873c82d17478",
+    "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+    "workspace_id": "organization-default",
+    "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+    "skill_pin": {
+      "skill_id": "office.source-report",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+    },
+    "idempotency_key": "a26-5fe44628e91f4b21b64c6b7276e4e3f1",
+    "payload_hash": "caf4202c1c45209890d4a62f5d6dc3242b9f05c024d44d004bc1692778c69b1c",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "ce932006-b15b-424f-acd6-338cb936437b",
+    "input_ref": "d5c8a40e0061f4d9c74fb73220a1b3428fcceef2bd6321480663302d7ed6ad0b",
+    "artifacts": [
+      {
+        "artifact_id": "office-4acaae292e3de74a707029d3b6ca50bfda0e66b96cf4baeca2282af1c80ee459",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36929,
+        "sha256": "4acaae292e3de74a707029d3b6ca50bfda0e66b96cf4baeca2282af1c80ee459",
+        "verified_content_hash": "a78942de61243bbcb8ed50b6e763aef849b6f6bb5a60ca7162b76913ea3bcfc9"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:08:10.597179Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T15:08:10.616288Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-26T15:11:08.333678Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-26T15:11:09.634253Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-26T15:08:10.597179Z",
+    "updated_at": "2026-10-26T15:11:09.634253Z"
+  },
+  "history": [
+    {
+      "message_id": "111d5d4b2eb54f5aa23285cc833bed99",
+      "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+      "role": "user",
+      "content": "根据验收材料A和B生成Word报告，分别标明来源，不编造收入、成本或增长率。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_f87366103cdd47acb805b39b6889b365",
+                "att_c111b17320814edcb838e37c6f4431d4"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:08:07.368789+00:00"
+    },
+    {
+      "message_id": "e9e61fbe0ba64beebdaad20eff0599bc",
+      "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+      "role": "assistant",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": {
+          "type": "office_skill_run",
+          "contract_version": "office-skill-run.v1",
+          "request_id": "ce932006-b15b-424f-acd6-338cb936437b",
+          "run_id": "cf0ad293-4925-4f0c-a48a-873c82d17478",
+          "session_id": "8c0eda347c644caaba7f3a5b50c25bce",
+          "status": "queued",
+          "skill_pin": {
+            "skill_id": "office.source-report",
+            "revision": 1,
+            "skill_version": "1.0.0",
+            "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+          },
+          "artifacts": [],
+          "workbook_summary": null,
+          "error_code": null
+        }
+      },
+      "request_id": "ce932006-b15b-424f-acd6-338cb936437b",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:08:10.762019+00:00"
+    }
+  ]
+}

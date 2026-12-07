@@ -1,0 +1,68 @@
+{
+  "sources": [
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_read.py",
+      "before_sha256": "bcc8f5066c1e2417b9fdd12f60b8a81ebf41f7cac1eb3b6a463a02f3214c4a85",
+      "source_sha256": "d587dfb478727b7e702000874b52b5ff54c130537fcc49b3e7b9ba91d8539e14",
+      "isolated_sha256": "d587dfb478727b7e702000874b52b5ff54c130537fcc49b3e7b9ba91d8539e14"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "5b9609a703f15a7ebc0504f1c3f31f56f2fdc16fd2762bfba19b0961e4628a6f",
+      "source_sha256": "2234685b5c521de99538c7a14595f3e2dc2ec16d2d287c06bd26649bb49e58ac",
+      "isolated_sha256": "2234685b5c521de99538c7a14595f3e2dc2ec16d2d287c06bd26649bb49e58ac"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "ef77fb0960153ea70f72c690ea98d0450009c441ebfe9a6ff2dd99b0351a8b0b",
+      "source_sha256": "8859f834d111428d0c59eeedc9cc9c9b053579c176eb78e19ab9ce0eecbc5b22",
+      "isolated_sha256": "8859f834d111428d0c59eeedc9cc9c9b053579c176eb78e19ab9ce0eecbc5b22"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_strategy.py",
+      "before_sha256": "0b3312e674da5300ca41cf49392c248794ecae0c1e4ada48b46239c16b29a1d2",
+      "source_sha256": "da6c43f1babe6f4d521791de0352f1df4f933e0bcf48cafc67645ba09281f89e",
+      "isolated_sha256": "da6c43f1babe6f4d521791de0352f1df4f933e0bcf48cafc67645ba09281f89e"
+    },
+    {
+      "path": "apps/api/app/application/analysis_output_adapter_v1.py",
+      "before_sha256": "e0ee1298cc401ec1f5dccadb1051812bc14c927cf6a82fe48f7985ca76f2cdb4",
+      "source_sha256": "58451e5a780566223c6d4ab7fcab8a64aea9be185ca8167a2438611b13a8e43e",
+      "isolated_sha256": "58451e5a780566223c6d4ab7fcab8a64aea9be185ca8167a2438611b13a8e43e"
+    },
+    {
+      "path": "apps/api/app/application/delivery_planner_v1.py",
+      "before_sha256": "4c763fd07ee70c2ce4be13d69396feb10358e1d982e8c0c9d0eccda07432d77d",
+      "source_sha256": "597ffc1d6cbc3d40428d30f8d17d19de437b93e38ce41973bc04471670a9073f",
+      "isolated_sha256": "597ffc1d6cbc3d40428d30f8d17d19de437b93e38ce41973bc04471670a9073f"
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_delivery.py",
+      "before_sha256": "63a0a46ab8506a7d68f158422c4f57aa43b899fd8363e5f1be6e55fe4eeea80d",
+      "source_sha256": "bc9bc7e301fb4487fdd5846d5ae5d5fb8e75994bde04661c8cce66b4eae32bc2",
+      "isolated_sha256": "bc9bc7e301fb4487fdd5846d5ae5d5fb8e75994bde04661c8cce66b4eae32bc2"
+    },
+    {
+      "path": "apps/web/src/components/ExecutionTaskProgress.vue",
+      "before_sha256": "7fe036747d3fbe3253594a1844f21ee6997259b5ef992c4af37338730cda5d7d",
+      "source_sha256": "8d34b72d361501d36c9c12cab7b519d2cfc82c319083be210570c8d8e495ecd7",
+      "isolated_sha256": "8d34b72d361501d36c9c12cab7b519d2cfc82c319083be210570c8d8e495ecd7"
+    },
+    {
+      "path": "apps/web/src/components/MessageBubble.vue",
+      "before_sha256": "0e2ba290f7bd0bdc3c0e019d5e3bfe8b31ea1e1c2bfa7c28ce6e6cc154659598",
+      "source_sha256": "542017910bbe742715ec6f723095b737790e3d8b7fb385087e6848ce9bcc238a",
+      "isolated_sha256": "542017910bbe742715ec6f723095b737790e3d8b7fb385087e6848ce9bcc238a"
+    }
+  ],
+  "isolated_rollout": {
+    "env": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\.env",
+    "switch": "FF_V2_VERIFIED_SECTION_SSE_V1",
+    "before": "absent/default false",
+    "after": "true",
+    "local_mirror": true,
+    "example_defaults": false,
+    "rollback": "Set isolated switch/local mirror false and restart owned API only.",
+    "shared_environment_changed": false
+  }
+}

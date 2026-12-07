@@ -1,0 +1,9 @@
+{
+  "status": 415,
+  "body": {
+    "detail": {
+      "code": "ATTACHMENT_TYPE_UNSUPPORTED",
+      "message": "attachment file type is unsupported"
+    }
+  }
+}

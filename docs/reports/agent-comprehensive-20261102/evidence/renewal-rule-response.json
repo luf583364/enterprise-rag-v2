@@ -1,0 +1,21 @@
+{
+  "status": 422,
+  "body": {
+    "detail": [
+      {
+        "type": "missing",
+        "loc": [
+          "body",
+          "expected_revision"
+        ],
+        "msg": "Field required",
+        "input": {
+          "subject_type": "USER",
+          "subject_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+          "valid_until": "2026-11-02T23:59:00+08:00",
+          "grant_reason": "Approved isolated acceptance renewal"
+        }
+      }
+    ]
+  }
+}

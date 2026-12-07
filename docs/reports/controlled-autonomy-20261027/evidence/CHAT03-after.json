@@ -1,0 +1,21 @@
+{
+  "request": {
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "message": "谢谢。接下来我上传一份文件，你能根据文件内容回答并说明不确定的地方吗？",
+    "session_id": "c102da74318c4f9a98b48a1ace55dadb",
+    "workspace_mode": "auto",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "3f1bf775-815d-4885-9967-5de1b5aa1e8e",
+    "expected_session_revision": 0,
+    "attachment_refs": [],
+    "delivery_preference": "answer",
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "status": 200,
+  "seconds": 23.59,
+  "response": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"f42b6b53-8da2-4ad7-be06-0c9a09d9dcbf\", \"session_id\": \"c102da74318c4f9a98b48a1ace55dadb\", \"timestamp\": \"2026-10-27T03:02:33.842160+00:00\"}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"谢谢。接下来我上传一份文件，你能根据文件内容回答并说明不确定的地方吗？\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"可以的\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"。您\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"上传文件\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"后，我会\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"根据文件内容\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"来回答问题\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"，并明确\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"指出其中\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"信息\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"不足、\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"存在\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"歧义或\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"我\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"无法确\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"信的部分\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"。请\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"上传文件吧\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"f42b6b53-8da2-4ad7-be06-0c9a09d9dcbf\", \"latency_ms\": 19420}\n\n"
+}

@@ -1,0 +1,23 @@
+{
+  "source_version": "19a8fce07fed2047a0caafdddb58661da82a2e5e5d629f99bbbb0eee6c33d86d",
+  "prior_candidate_version": "9bda418bcfee1bc418946391542f0853e86df77c2a4a75452667cb5f424a9ae5",
+  "changed_production_paths": [
+    "apps/api/app/application/attachment_draft_review.py"
+  ],
+  "path": "apps/api/app/application/attachment_draft_review.py",
+  "before_sha256": "45a440aa99b961f1c1d1628dfe0acdfa73fa269875e574e2548c48fea61fa4f0",
+  "sha256": "2fe5c4314572fb822051ac32301e66c806de12dd9056b07d723de289c5c1b2dd",
+  "snapshot_sha256": "2fe5c4314572fb822051ac32301e66c806de12dd9056b07d723de289c5c1b2dd",
+  "backup": "tests\\dsh_comparison_runtime\\code-rollback\\seams52-mixedtimeout\\apps\\api\\app\\application\\attachment_draft_review.py",
+  "api_stopped": true,
+  "real_loaded": false,
+  "excluded_concurrent_workspace_paths": [
+    "apps/api/app/application/attachment_analysis_reuse.py",
+    "apps/api/app/application/attachment_full_text_delivery.py",
+    "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+    "apps/api/app/application/bounded_chat_agent.py",
+    "apps/api/app/application/delivery_planner_v1.py",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py"
+  ],
+  "rollback": "Restore this backup to the identical snapshot path with API stopped; retain all other patches, model config and revoked grants."
+}

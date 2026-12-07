@@ -1,0 +1,1127 @@
+{
+  "started_at": "2026-10-25T14:34:37.236Z",
+  "mocked_responses": 0,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability"
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability"
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability"
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/messages"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee"
+    }
+  ],
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "availability": [
+    {
+      "session": null,
+      "body": {
+        "contract_version": "model-access.v1",
+        "availability_revision": "90d2d950dee7687e39befc4a4cde5634da96a8aec7bbeb2c0330c21c10afd500",
+        "default_answer_method": "cloud",
+        "methods": [
+          {
+            "answer_method": "intranet",
+            "available": false,
+            "reason_code": "purpose_model_unavailable",
+            "recipients": [],
+            "model_summary": [],
+            "answer_model_options": []
+          },
+          {
+            "answer_method": "cloud",
+            "available": true,
+            "reason_code": null,
+            "recipients": [
+              {
+                "destination_id": "glm-current",
+                "destination_revision": 1,
+                "display_name": "智谱 AI（当前服务）",
+                "service_host": "open.bigmodel.cn",
+                "purposes": [
+                  "answer",
+                  "question_decompose",
+                  "query_rewrite",
+                  "conversation_title",
+                  "query_understanding",
+                  "workspace_intent",
+                  "attachment_analysis",
+                  "knowledge_analysis",
+                  "knowledge_base_rerank",
+                  "knowledge_base_profile",
+                  "ocr",
+                  "embedding",
+                  "analysis_planning"
+                ]
+              }
+            ],
+            "model_summary": [
+              {
+                "purpose_id": "answer",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "question_decompose",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_rewrite",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "conversation_title",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_understanding",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "workspace_intent",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "attachment_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_rerank",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_profile",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "ocr",
+                "display_name": "GLM OCR",
+                "model_id": "glm-ocr",
+                "model_kind": "ocr"
+              },
+              {
+                "purpose_id": "embedding",
+                "display_name": "Embedding-3",
+                "model_id": "embedding-3",
+                "model_kind": "embedding"
+              },
+              {
+                "purpose_id": "analysis_planning",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              }
+            ],
+            "answer_model_options": [
+              {
+                "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "is_default": true,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+                "display_name": "DeepSeek V4.1 Flash · 1017",
+                "model_id": "deepseek-flash",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+                "display_name": "DeepSeek V4 Pro · 0813",
+                "model_id": "deepseek-v4-pro",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              }
+            ]
+          },
+          {
+            "answer_method": "web_search",
+            "available": true,
+            "reason_code": null,
+            "recipients": [
+              {
+                "destination_id": "glm-current",
+                "destination_revision": 1,
+                "display_name": "智谱 AI（当前服务）",
+                "service_host": "open.bigmodel.cn",
+                "purposes": [
+                  "answer",
+                  "question_decompose",
+                  "query_rewrite",
+                  "conversation_title",
+                  "query_understanding",
+                  "workspace_intent",
+                  "attachment_analysis",
+                  "knowledge_analysis",
+                  "knowledge_base_rerank",
+                  "knowledge_base_profile",
+                  "ocr",
+                  "embedding",
+                  "analysis_planning"
+                ]
+              },
+              {
+                "destination_id": "so-public-web",
+                "destination_revision": 1,
+                "display_name": "360 公开网页搜索",
+                "service_host": "www.so.com",
+                "purposes": [
+                  "web_search"
+                ]
+              }
+            ],
+            "model_summary": [
+              {
+                "purpose_id": "answer",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "question_decompose",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_rewrite",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "conversation_title",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_understanding",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "workspace_intent",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "attachment_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_rerank",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_profile",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "ocr",
+                "display_name": "GLM OCR",
+                "model_id": "glm-ocr",
+                "model_kind": "ocr"
+              },
+              {
+                "purpose_id": "embedding",
+                "display_name": "Embedding-3",
+                "model_id": "embedding-3",
+                "model_kind": "embedding"
+              },
+              {
+                "purpose_id": "analysis_planning",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              }
+            ],
+            "answer_model_options": [
+              {
+                "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "is_default": true,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+                "display_name": "DeepSeek V4.1 Flash · 1017",
+                "model_id": "deepseek-flash",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+                "display_name": "DeepSeek V4 Pro · 0813",
+                "model_id": "deepseek-v4-pro",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              }
+            ]
+          }
+        ],
+        "network_binding_revision": null,
+        "attachment_preauthorization": {
+          "schema_version": "attachment-model-preauthorization.v1",
+          "policy_hash": "6af57900773f9a879126abb4db2db85169a725859473eba2ccd7dad12058cd8d",
+          "recipients": [
+            {
+              "destination_id": "glm-current",
+              "destination_revision": 1,
+              "purposes": [
+                "answer",
+                "attachment_analysis",
+                "embedding",
+                "ocr",
+                "query_rewrite",
+                "query_understanding",
+                "question_decompose"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "session": "session-43cbea45-4cb8-4a88-8378-afd5209ae79d",
+      "body": {
+        "contract_version": "model-access.v1",
+        "availability_revision": "90d2d950dee7687e39befc4a4cde5634da96a8aec7bbeb2c0330c21c10afd500",
+        "default_answer_method": "cloud",
+        "methods": [
+          {
+            "answer_method": "intranet",
+            "available": false,
+            "reason_code": "purpose_model_unavailable",
+            "recipients": [],
+            "model_summary": [],
+            "answer_model_options": []
+          },
+          {
+            "answer_method": "cloud",
+            "available": true,
+            "reason_code": null,
+            "recipients": [
+              {
+                "destination_id": "glm-current",
+                "destination_revision": 1,
+                "display_name": "智谱 AI（当前服务）",
+                "service_host": "open.bigmodel.cn",
+                "purposes": [
+                  "answer",
+                  "question_decompose",
+                  "query_rewrite",
+                  "conversation_title",
+                  "query_understanding",
+                  "workspace_intent",
+                  "attachment_analysis",
+                  "knowledge_analysis",
+                  "knowledge_base_rerank",
+                  "knowledge_base_profile",
+                  "ocr",
+                  "embedding",
+                  "analysis_planning"
+                ]
+              }
+            ],
+            "model_summary": [
+              {
+                "purpose_id": "answer",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "question_decompose",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_rewrite",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "conversation_title",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_understanding",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "workspace_intent",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "attachment_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_rerank",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_profile",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "ocr",
+                "display_name": "GLM OCR",
+                "model_id": "glm-ocr",
+                "model_kind": "ocr"
+              },
+              {
+                "purpose_id": "embedding",
+                "display_name": "Embedding-3",
+                "model_id": "embedding-3",
+                "model_kind": "embedding"
+              },
+              {
+                "purpose_id": "analysis_planning",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              }
+            ],
+            "answer_model_options": [
+              {
+                "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "is_default": true,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+                "display_name": "DeepSeek V4.1 Flash · 1017",
+                "model_id": "deepseek-flash",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+                "display_name": "DeepSeek V4 Pro · 0813",
+                "model_id": "deepseek-v4-pro",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              }
+            ]
+          },
+          {
+            "answer_method": "web_search",
+            "available": true,
+            "reason_code": null,
+            "recipients": [
+              {
+                "destination_id": "glm-current",
+                "destination_revision": 1,
+                "display_name": "智谱 AI（当前服务）",
+                "service_host": "open.bigmodel.cn",
+                "purposes": [
+                  "answer",
+                  "question_decompose",
+                  "query_rewrite",
+                  "conversation_title",
+                  "query_understanding",
+                  "workspace_intent",
+                  "attachment_analysis",
+                  "knowledge_analysis",
+                  "knowledge_base_rerank",
+                  "knowledge_base_profile",
+                  "ocr",
+                  "embedding",
+                  "analysis_planning"
+                ]
+              },
+              {
+                "destination_id": "so-public-web",
+                "destination_revision": 1,
+                "display_name": "360 公开网页搜索",
+                "service_host": "www.so.com",
+                "purposes": [
+                  "web_search"
+                ]
+              }
+            ],
+            "model_summary": [
+              {
+                "purpose_id": "answer",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "question_decompose",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_rewrite",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "conversation_title",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_understanding",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "workspace_intent",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "attachment_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_rerank",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_profile",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "ocr",
+                "display_name": "GLM OCR",
+                "model_id": "glm-ocr",
+                "model_kind": "ocr"
+              },
+              {
+                "purpose_id": "embedding",
+                "display_name": "Embedding-3",
+                "model_id": "embedding-3",
+                "model_kind": "embedding"
+              },
+              {
+                "purpose_id": "analysis_planning",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              }
+            ],
+            "answer_model_options": [
+              {
+                "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "is_default": true,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+                "display_name": "DeepSeek V4.1 Flash · 1017",
+                "model_id": "deepseek-flash",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+                "display_name": "DeepSeek V4 Pro · 0813",
+                "model_id": "deepseek-v4-pro",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              }
+            ]
+          }
+        ],
+        "network_binding_revision": 3,
+        "attachment_preauthorization": {
+          "schema_version": "attachment-model-preauthorization.v1",
+          "policy_hash": "6af57900773f9a879126abb4db2db85169a725859473eba2ccd7dad12058cd8d",
+          "recipients": [
+            {
+              "destination_id": "glm-current",
+              "destination_revision": 1,
+              "purposes": [
+                "answer",
+                "attachment_analysis",
+                "embedding",
+                "ocr",
+                "query_rewrite",
+                "query_understanding",
+                "question_decompose"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "session": "dialogue-default",
+      "body": {
+        "contract_version": "model-access.v1",
+        "availability_revision": "90d2d950dee7687e39befc4a4cde5634da96a8aec7bbeb2c0330c21c10afd500",
+        "default_answer_method": "cloud",
+        "methods": [
+          {
+            "answer_method": "intranet",
+            "available": false,
+            "reason_code": "purpose_model_unavailable",
+            "recipients": [],
+            "model_summary": [],
+            "answer_model_options": []
+          },
+          {
+            "answer_method": "cloud",
+            "available": true,
+            "reason_code": null,
+            "recipients": [
+              {
+                "destination_id": "glm-current",
+                "destination_revision": 1,
+                "display_name": "智谱 AI（当前服务）",
+                "service_host": "open.bigmodel.cn",
+                "purposes": [
+                  "answer",
+                  "question_decompose",
+                  "query_rewrite",
+                  "conversation_title",
+                  "query_understanding",
+                  "workspace_intent",
+                  "attachment_analysis",
+                  "knowledge_analysis",
+                  "knowledge_base_rerank",
+                  "knowledge_base_profile",
+                  "ocr",
+                  "embedding",
+                  "analysis_planning"
+                ]
+              }
+            ],
+            "model_summary": [
+              {
+                "purpose_id": "answer",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "question_decompose",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_rewrite",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "conversation_title",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_understanding",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "workspace_intent",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "attachment_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_rerank",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_profile",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "ocr",
+                "display_name": "GLM OCR",
+                "model_id": "glm-ocr",
+                "model_kind": "ocr"
+              },
+              {
+                "purpose_id": "embedding",
+                "display_name": "Embedding-3",
+                "model_id": "embedding-3",
+                "model_kind": "embedding"
+              },
+              {
+                "purpose_id": "analysis_planning",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              }
+            ],
+            "answer_model_options": [
+              {
+                "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "is_default": true,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+                "display_name": "DeepSeek V4.1 Flash · 1017",
+                "model_id": "deepseek-flash",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+                "display_name": "DeepSeek V4 Pro · 0813",
+                "model_id": "deepseek-v4-pro",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              }
+            ]
+          },
+          {
+            "answer_method": "web_search",
+            "available": true,
+            "reason_code": null,
+            "recipients": [
+              {
+                "destination_id": "glm-current",
+                "destination_revision": 1,
+                "display_name": "智谱 AI（当前服务）",
+                "service_host": "open.bigmodel.cn",
+                "purposes": [
+                  "answer",
+                  "question_decompose",
+                  "query_rewrite",
+                  "conversation_title",
+                  "query_understanding",
+                  "workspace_intent",
+                  "attachment_analysis",
+                  "knowledge_analysis",
+                  "knowledge_base_rerank",
+                  "knowledge_base_profile",
+                  "ocr",
+                  "embedding",
+                  "analysis_planning"
+                ]
+              },
+              {
+                "destination_id": "so-public-web",
+                "destination_revision": 1,
+                "display_name": "360 公开网页搜索",
+                "service_host": "www.so.com",
+                "purposes": [
+                  "web_search"
+                ]
+              }
+            ],
+            "model_summary": [
+              {
+                "purpose_id": "answer",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "question_decompose",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_rewrite",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "conversation_title",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "query_understanding",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "workspace_intent",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "attachment_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_analysis",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_rerank",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "knowledge_base_profile",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              },
+              {
+                "purpose_id": "ocr",
+                "display_name": "GLM OCR",
+                "model_id": "glm-ocr",
+                "model_kind": "ocr"
+              },
+              {
+                "purpose_id": "embedding",
+                "display_name": "Embedding-3",
+                "model_id": "embedding-3",
+                "model_kind": "embedding"
+              },
+              {
+                "purpose_id": "analysis_planning",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "model_kind": "chat"
+              }
+            ],
+            "answer_model_options": [
+              {
+                "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+                "display_name": "glm-5.1",
+                "model_id": "glm-5.1",
+                "is_default": true,
+                "provider_key": "glm",
+                "provider_display_name": "智谱 AI",
+                "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+              },
+              {
+                "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+                "display_name": "DeepSeek V4.1 Flash · 1017",
+                "model_id": "deepseek-flash",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              },
+              {
+                "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+                "display_name": "DeepSeek V4 Pro · 0813",
+                "model_id": "deepseek-v4-pro",
+                "is_default": false,
+                "provider_key": "deepseek",
+                "provider_display_name": "DeepSeek",
+                "logo_asset_id": null
+              }
+            ]
+          }
+        ],
+        "network_binding_revision": 1,
+        "attachment_preauthorization": {
+          "schema_version": "attachment-model-preauthorization.v1",
+          "policy_hash": "6af57900773f9a879126abb4db2db85169a725859473eba2ccd7dad12058cd8d",
+          "recipients": [
+            {
+              "destination_id": "glm-current",
+              "destination_revision": 1,
+              "purposes": [
+                "answer",
+                "attachment_analysis",
+                "embedding",
+                "ocr",
+                "query_rewrite",
+                "query_understanding",
+                "question_decompose"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chat": [],
+  "login_status": 200,
+  "gate": "failed",
+  "failure": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('textbox', { name: '输入对话问题' })\nExpected: visible\nTimeout: 30000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"to.be.visible\" with timeout 30000ms\n  - waiting for getByRole('textbox', { name: '输入对话问题' })\n",
+  "page_text": "A\n配色\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。\n\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n选择一个起点，补充你的问题；也可以直接输入。"
+}

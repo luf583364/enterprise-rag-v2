@@ -1,0 +1,394 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { createSSRApp, h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { createPinia } from "pinia";
+import MessageBubble from "./MessageBubble.vue";
+import type { AnswerViewModel } from "@shared/answer-view-model";
+import { CLIENT_STREAM_STOPPED } from "@/utils/messageRecovery";
+
+it("distinguishes a local stop from a service failure while retaining the received answer", async () => {
+  const html = await renderToString(h(MessageBubble, { message: {
+    id: "stopped", role: "assistant", status: "error", content: "已经收到的资料", citations: [],
+    business: { kind: "text", capability: "general_chat", status: "failed", text: "已经收到的资料",
+      decision: null, analytics: null, lookup: null, raw_response: null,
+      source: { source_profile: "unknown", freshness: "", data_as_of: null, limitations: [], production_binding_enabled: false },
+      diagnostics: { request_id: "stopped", endpoint: "/api/chat", http_status: null, latency_ms: 0, error_code: CLIENT_STREAM_STOPPED } },
+  } }));
+  expect(html).toContain("已经收到的资料");
+  expect(html).toContain("已停止");
+  expect(html).not.toContain('class="message__failure-help"');
+  expect(html).not.toContain("处理失败");
+});
+
+it.each(["failed", "refused", "cancelled"] as const)("stops the running presentation on terminal progress %s before done arrives", async status => {
+  const html = await renderToString(h(MessageBubble, { active: true, message: {
+    id: "terminal-progress", requestId: "terminal-progress", role: "assistant", status: "streaming", content: "", citations: [],
+    executionProgress: { schema_version: "execution-task-progress.v2", request_id: "terminal-progress",
+      agent_run_id: null, sequence: 2, plan_revision: 0, phase: "execution", status, nodes: [] },
+  } }));
+  expect(html).not.toContain("正在生成");
+  expect(html).not.toContain('class="thinking-orb"');
+  expect(html).toContain("详细说明尚未返回");
+  expect(html).toContain("查看处理详情");
+});
+
+it.each([
+  ["error", "这条提问未完成", "请检查连接后重新发送。"],
+  ["streaming", "这条提问的状态尚待确认", "请刷新会话查看结果，避免重复发送。"],
+] as const)("explains a restored %s user turn without inventing a running task", async (status, title, hint) => {
+  const html = await renderToString(createSSRApp({ render: () => h(MessageBubble, {
+    sessionId: "restored-session",
+    submitting: false,
+    message: { id: "restored-user", role: "user", status, content: "原始提问内容", citations: [],
+      attachmentRefs: ["original-attachment"] },
+    attachments: [{ attachment_ref: "original-attachment", file_name: "原始附件.txt", content_type: "text/plain",
+      size_bytes: 12, source_type: "document", content_truncated: false, created_at: "2026-10-20T00:00:00Z" }],
+  }) }).use(createPinia()));
+
+  const help = html.match(/<div class="message__failure-help"[^>]*>[\s\S]*?<\/div>/)?.[0];
+  expect(help).toContain('role="status"');
+  expect(help).toContain(title);
+  expect(help).toContain(hint);
+  expect(html).toContain("原始提问内容");
+  expect(html).toContain("原始附件.txt");
+  expect(html.includes('aria-label="复制用户问题"')).toBe(status === "error");
+  expect(html).not.toContain("查看处理详情");
+  expect(html).not.toContain("正在生成");
+  expect(html).not.toContain('class="assistant-thinking"');
+});
+
+it("renders persisted failed work below the user turn without creating assistant facts", async () => {
+  const html = await renderToString(h(MessageBubble, { message: {
+    id: "failed-user", role: "user", status: "error", content: "Keep the four requested columns", citations: [],
+    executionProgress: { schema_version: "execution-task-progress.v2", request_id: "r", agent_run_id: "run",
+      sequence: 2, plan_revision: 0, phase: "execution", status: "cancelled", nodes: [], elapsed_ms: 2400 },
+  } }));
+  expect(html).toContain('aria-label="未完成的处理记录"');
+  expect(html).toContain("DHE 助手");
+  expect(html).toContain("已取消");
+  expect(html).toContain("用时 2.4 秒");
+  expect(html).toContain("Keep the four requested columns");
+  expect(html).not.toContain("已用时");
+});
+
+it.each([
+  ["complete", false], ["complete", true], ["streaming", true],
+] as const)("keeps user recovery hints hidden for status=%s and submitting=%s", async (status, submitting) => {
+  const html = await renderToString(h(MessageBubble, { submitting, message: {
+    id: "user", role: "user", status, content: "已发送的原始问题", citations: [],
+  } }));
+  expect(html).not.toContain('class="message__failure-help"');
+  expect(html).toContain("已发送的原始问题");
+});
+
+it.each([false, true])("shows an active generic clarification without inferring missing fields (expired=%s)", async expired => {
+  const html = await renderToString(h(MessageBubble, {
+    message: { id: "time", role: "assistant", status: "complete", citations: [], content: "请补充年份" },
+    clarification: { expiresAt: expired ? "2000-01-01T00:00:00Z" : "2099-01-01T00:00:00Z" },
+    canFocusComposer: true,
+  }));
+  expect(html).toContain('aria-label="补充查询条件"');
+  expect(html).toContain(expired ? "本次补充已过期" : "还需要一点信息");
+  expect(html.includes('>补充条件</button>')).toBe(!expired);
+  expect(html).not.toContain('type="date"');
+});
+
+it("shows safe next steps for a failed plain-text record query and preserves the server answer", async () => {
+  const html = await renderToString(h(MessageBubble, {
+    canFocusComposer: true,
+    message: { id: "record", role: "assistant", status: "error", content: "原始安全失败说明", citations: [],
+      traceSnapshot: { requestId: "record", workspaceTraceId: "", sessionId: "s", startedAt: null,
+        context: null, retrieval: null, warnings: [], error: "", latencyMs: null,
+        route: { type: "route", route: "doc", reason: "RECORD_ORDER_DATE_FIELD_MISSING", flags: {} } } },
+  }));
+  expect(html).toContain("原始安全失败说明");
+  expect(html).toContain("资料缺少订单/销售日期");
+  expect(html).toContain("交期和文件名日期不能代替");
+  expect(html).not.toContain('>返回输入框</button>');
+});
+
+it.each(["complete", "error"] as const)("uses the typed clarification route for progress without masking a real %s outcome", async status => {
+  const html = await renderToString(h(MessageBubble, {
+    message: { id: "clarify", role: "assistant", status, content: "请补充查询对象", citations: [],
+      executionProgress: { schema_version: "execution-task-progress.v2", request_id: "clarify", agent_run_id: null,
+        sequence: 1, plan_revision: 1, phase: "planning", status: "failed", nodes: [] },
+      traceSnapshot: { requestId: "clarify", workspaceTraceId: "", sessionId: "s", startedAt: null,
+        context: null, retrieval: null, warnings: [], error: status === "error" ? "service unavailable" : "", latencyMs: null,
+        route: { type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {} } } },
+  }));
+  const progress = html.match(/<section class="execution-progress".*?<\/section>/s)?.[0];
+  expect(progress).toContain(status === "error" ? "处理未完成" : "等待补充条件");
+  expect(progress).not.toContain("本次处理未完成");
+  expect(html).not.toContain("处理失败");
+  expect(html).not.toContain("回答已核验");
+});
+
+it.each([false, true])("shows recovery once when a business result uses AnswerView=%s", async usesAnswerView => {
+  const html = await renderToString(h(MessageBubble, {
+    message: {
+      id: "failed-record", role: "assistant", status: "error", content: "资料无法完成查询", citations: [],
+      business: {
+        kind: "lookup", capability: "business_lookup", status: "failed", text: "资料无法完成查询",
+        decision: null, analytics: null, lookup: null, raw_response: null,
+        source: { source_profile: "unknown", freshness: "", data_as_of: null,
+          limitations: [], production_binding_enabled: false },
+        diagnostics: { request_id: "failed-record", endpoint: "/api/chat", http_status: 200,
+          latency_ms: 100, error_code: "RECORD_ORDER_DATE_FIELD_MISSING" },
+      },
+      ...(usesAnswerView ? { answerView: {
+        schema_version: "answer-view-model.v1", view_model_id: "view", request_id: "failed-record",
+        status: "refused", blocks: [], citations: [], artifacts: [], capabilities: [],
+        reason_codes: ["RECORD_ORDER_DATE_FIELD_MISSING"],
+      } as unknown as AnswerViewModel } : {}),
+    },
+  }));
+  expect(html.match(/交期和文件名日期不能代替/g)).toHaveLength(1);
+  expect(html.includes('class="message__failure-help"')).toBe(usesAnswerView);
+});
+
+it.each([false, true])("renders accessible subject choices, expired=%s", async expired => {
+  const html = await renderToString(h(MessageBubble, {
+    message: { id: "clarify", role: "assistant", status: "complete", citations: [], content: "请选择公司" },
+    subjectChoice: { schema_version: "subject-choice.v1", pendingId: "pending", question: "请选择公司",
+      expiresAt: expired ? "2000-01-01T00:00:00Z" : "2099-01-01T00:00:00Z", all_option_id: "all",
+      options: [{ option_id: "one", label: "样本科技有限公司" }, { option_id: "two", label: "样本材料有限公司" }] },
+    submitting: true,
+  }));
+  expect(html).toContain('aria-label="确认查询主体"');
+  if (expired) {
+    expect(html).toContain("过期");
+    expect(html).not.toMatch(/>\s*都看一下\s*<\/button>/);
+  } else {
+    expect(html).toContain("样本科技有限公司");
+    expect(html).toMatch(/>\s*都看一下\s*<\/button>/);
+    expect(html).toContain('type="button" disabled');
+  }
+});
+
+describe("MessageBubble retrieval activity", () => {
+  it.each([undefined, { schema_version: 'execution-task-progress.v2' as const, request_id: 'r', agent_run_id: null, sequence: 1, plan_revision: 1, phase: 'planning' as const, status: 'running' as const, nodes: [] }])("keeps the thinking animation in report mode with progress=%s", async executionProgress => {
+    const html = await renderToString(h(MessageBubble, { active: true, reportMode: true, message: {
+      id: 'r', role: 'assistant', status: 'streaming', content: '', citations: [], executionProgress,
+    } }));
+    if (executionProgress) {
+      expect(html).toContain("正在确认任务");
+      expect(html).not.toContain('data-orb-state="working"');
+    } else expect(html).toContain('data-orb-state="working"');
+    expect(html).not.toContain('class="spinner"');
+  });
+  it.each([
+    ["planning", "正在确认任务"], ["execution", "正在处理资料"],
+    ["evidence", "正在核对资料与来源"], ["analysis", "正在分析资料"], ["delivery", "正在整理回答"],
+  ] as const)("keeps the waiting label in sync with the %s animation", async (phase, label) => {
+    const html = await renderToString(h(MessageBubble, { active: true, message: {
+      id: "phase", role: "assistant", status: "streaming", content: "", citations: [],
+      activity: "retrieving",
+      executionProgress: { schema_version: "execution-task-progress.v2", request_id: "phase",
+        agent_run_id: null, sequence: 1, plan_revision: 1, phase, status: "running", nodes: [] },
+    } }));
+    const waiting = html.match(/<section class="execution-progress".*?<\/section>/s)?.[0];
+    expect(waiting).toContain(`>${label}</span>`);
+    if (phase !== "planning") expect(waiting).not.toContain('>正在思考</span>');
+  });
+
+  it("describes execution as processing when no retrieval activity was reported", async () => {
+    const html = await renderToString(h(MessageBubble, { active: true, message: {
+      id: "execution", role: "assistant", status: "streaming", content: "", citations: [],
+      executionProgress: { schema_version: "execution-task-progress.v2", request_id: "execution",
+        agent_run_id: null, sequence: 1, plan_revision: 1, phase: "execution", status: "running", nodes: [] },
+    } }));
+    const waiting = html.match(/<section class="execution-progress".*?<\/section>/s)?.[0];
+    expect(waiting).toContain('>正在处理资料</span>');
+    expect(waiting).not.toContain('>正在检索资料</span>');
+  });
+
+  it("offers one-click reanalysis for a failed attachment request without citations", async () => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "failed-attachment", role: "assistant", status: "error", citations: [],
+      content: "附件分析未完成", attachmentAnalysisRequest: {
+        message: "分析附件", attachment_refs: ["att-synthetic"],
+      },
+    } }));
+
+    expect(html).toContain('aria-label="更多回答操作"');
+    expect(html.match(/class="answer-footer"/g)).toHaveLength(1);
+  });
+
+  it("offers one-click reanalysis for a failed attachment request without citations", async () => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "failed-attachment", role: "assistant", status: "error", citations: [],
+      content: "附件分析未完成", attachmentAnalysisRequest: {
+        message: "分析附件", attachment_refs: ["att-synthetic"],
+      },
+    } }));
+
+    expect(html).not.toContain('class="message__actions"');
+  });
+
+  it("keeps an explicit interruption visible when an approved view arrived before transport failed", async () => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "interrupted", role: "assistant", status: "error", citations: [],
+      content: "hidden partial text", answerView: {
+        schema_version: "answer-view-model.v1", view_model_id: "view", request_id: "request",
+        status: "ready", blocks: [], citations: [], artifacts: [], capabilities: [], reason_codes: [],
+      } as unknown as AnswerViewModel,
+    } }));
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("连接已中断");
+    expect(html).toContain("已接收的结果已保留");
+    expect(html.indexOf("连接已中断")).toBeGreaterThan(html.indexOf('class="answer-view"'));
+  });
+  it("shows an animated retrieval state only while the assistant is streaming", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./MessageBubble.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain('message.activity === "retrieving"');
+    expect(source).toContain("!hasRenderableContent.value");
+    expect(source).toContain('<AssistantAvatar v-if="message.role === \'assistant\' && !reportMode"');
+    expect(source).toContain('<UserAvatar v-else');
+    expect(source).toContain("openProcessing: [message: ChatMessage]");
+    expect(source).toContain("@click=\"emit('openProcessing', message)\"");
+    expect(source).toContain('<ThinkingOrb :state="thinkingOrbState" :size="20"');
+    expect(source).not.toContain("thinking-spin");
+    expect(source).not.toContain("wave-dots");
+    expect(source).toContain("const usesBusinessRenderer = computed");
+    expect(source).toContain('props.message.business?.kind === "analytics"');
+    expect(source).toContain('props.message.business?.kind === "lookup"');
+    expect(source).toContain(
+      "usesBusinessRenderer && message.business && message.status !== 'streaming'",
+    );
+    expect(source).toContain("const rendersAnswerView = computed");
+    expect(source).toContain("Delivery owns every approved AnswerView");
+    expect(source).not.toContain("usesAttachmentMarkdownReport");
+    expect(source).toContain('v-if="message.table && !usesBusinessRenderer && !rendersAnswerView && !message.deliveryDraft"');
+    expect(source).toContain('v-else-if="rendersAnswerView && message.answerView && !message.deliveryDraft"');
+    expect(source).toContain(':view-model="message.answerView"');
+    expect(source).toContain("previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }]");
+    expect(source).toContain("@preview-source=\"emit('previewCitationSource', { citation: $event, message })\"");
+    expect(source).toContain("SafeMarkdownContent");
+    expect(source).toContain(':content="visibleContent"');
+    expect(source).toContain("copyPlainText(props.message.content)");
+    expect(source).toContain('import { formatMessageTimestamp } from "@/utils/dateTime"');
+    expect(source).toContain("const messageTimestamp = computed");
+    expect(source).toContain("formatMessageTimestamp(props.message.createdAt)");
+    expect(source).toContain('v-else-if="canCopy || messageTimestamp"');
+    expect(source).toContain('class="message__timestamp"');
+    expect(source).toContain("复制用户问题");
+    expect(source).toContain("复制助手回答");
+    expect(source).toContain('copyState === "copied"');
+    expect(source).toContain(".message:hover .message__actions");
+    expect(source).toContain(".message:focus-within .message__actions");
+    expect(source).toContain(".message__timestamp {");
+    expect(source).toContain(":class=\"{ 'is-visible': copyState !== 'idle' }\"");
+    expect(source).not.toContain("v-html");
+    expect(source).toContain(
+      ':progressive="!reportMode && (message.table.presentation?.progressive_reveal ?? false)"',
+    );
+    expect(source).toContain(
+      ':row-batch-size="message.table.presentation?.row_batch_size ?? 4"',
+    );
+  });
+});
+
+describe("MessageBubble brand avatar lifecycle", () => {
+  it.each([
+    [undefined, undefined, "thinking"],
+    ["retrieving", undefined, "retrieving"],
+    ["retrieving", "evidence", "thinking"],
+    [undefined, "analysis", "thinking"],
+    [undefined, "delivery", "thinking"],
+  ] as const)("uses the current activity %s / phase %s", async (activity, phase, expected) => {
+    const html = await renderToString(h(MessageBubble, { active: true, message: {
+      id: "thinking", role: "assistant", status: "streaming", content: "", citations: [], activity,
+      ...(phase ? { executionProgress: {
+        schema_version: "execution-task-progress.v2", request_id: "request", agent_run_id: "run", sequence: 1, phase,
+        status: "running", nodes: [], plan_revision: 1,
+      } satisfies import("@shared/events").ExecutionTaskProgressV2 } : {}),
+    } }));
+    expect(html).toContain(`data-avatar-state="${expected}"`);
+    expect(html).toContain('src="/dhe-launcher-icon.png"');
+    if (phase) {
+      expect(html).toContain('class="execution-progress"');
+      expect(html).not.toContain('class="assistant-thinking"');
+      expect(html).not.toContain('class="thinking-orb"');
+      return;
+    }
+    expect(html).toContain('class="assistant-thinking"');
+    expect(html).toContain('<button');
+    expect(html).toContain('aria-label="查看本次处理过程"');
+    expect(html).toContain('aria-label="助手正在处理请求"');
+    expect(html).toContain('class="thinking-orb"');
+    expect(html).toContain('class="message__duration"');
+    expect(html).toContain('0 秒');
+    expect(html).not.toContain('<article');
+    expect(html).not.toContain('class="execution-progress"');
+    expect(html).not.toContain("思考中");
+  });
+
+  it.each([
+    ["assistant", "complete", ""],
+    ["assistant", "error", ""],
+    ["assistant", "streaming", "已有回答"],
+    ["user", "streaming", ""],
+  ] as const)("keeps historical avatars static for %s / %s / %s", async (role, status, content) => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "finished", role, status, content, citations: [],
+    } }));
+    if (role === "assistant") expect(html).toContain('data-avatar-state="default"');
+    else expect(html).toContain("user-avatar");
+    expect(html).not.toContain('data-avatar-state="thinking"');
+    expect(html).not.toContain('data-avatar-state="done"');
+  });
+});
+
+describe("message processing time", () => {
+  it("keeps activity visible after the first answer text without progress events", async () => {
+    const html = await renderToString(h(MessageBubble, { active: true, message: {
+      id: "legacy-stream", role: "assistant", status: "streaming", content: "已开始输出", citations: [],
+    } }));
+    expect(html).toContain('class="message__processing"');
+    expect(html.match(/class="thinking-orb"/g)).toHaveLength(1);
+    expect(html).not.toContain('class="assistant-thinking"');
+  });
+
+  it.each([
+    [true, "streaming", "running", true],
+    [false, "streaming", "running", false],
+    [true, "complete", "running", false],
+    [true, "error", "running", false],
+    [true, "streaming", "failed", false],
+  ] as const)("keeps process display truthful for active=%s, message=%s, progress=%s", async (active, status, progressStatus, running) => {
+    const html = await renderToString(h(MessageBubble, { active, message: {
+      id: "progress", role: "assistant", status, content: "已经开始输出的回答", citations: [],
+      executionProgress: { schema_version: "execution-task-progress.v2", request_id: "progress", agent_run_id: "run",
+        sequence: 1, plan_revision: 1, phase: "analysis", status: progressStatus, nodes: [] },
+    } }));
+    expect(html).not.toContain('class="thinking-orb"');
+    if (running) expect(html).toContain("正在分析资料");
+    else if (progressStatus === "running") expect(html).toContain("进度已停止更新");
+    expect(html).not.toContain("返回输入框");
+  });
+
+  it.each(["complete", "error"] as const)("shows recorded seconds for %s", async status => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "timed", role: "assistant", status, content: "已处理", citations: [],
+      traceSnapshot: { requestId: "timed", workspaceTraceId: "", sessionId: "s", startedAt: 1,
+        context: null, route: null, retrieval: null, warnings: [], error: "", latencyMs: 17719 },
+    } }));
+    expect(html).toContain("用时 18 秒");
+    expect(html).toContain("服务端记录的本次处理时间");
+    expect(html).not.toContain('class="thinking-orb"');
+  });
+
+  it("does not invent timing for restored history without a trace", async () => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "history", role: "assistant", status: "complete", content: "历史回答", citations: [], createdAt: "2000-01-01T00:00:00Z",
+    } }));
+    expect(html).not.toContain('class="message__duration"');
+    expect(html).not.toContain('class="thinking-orb"');
+  });
+});

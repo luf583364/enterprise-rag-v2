@@ -1,0 +1,17 @@
+{
+  "status": 200,
+  "response": {
+    "schema_version": "knowledge-base-publish-readiness.v1",
+    "kb_id": "policy-v2",
+    "status": "up_to_date",
+    "expected_active_release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+    "expected_row_version": 8,
+    "candidate_content_version_id": "81dc176c374e44ca8c229d3f73a0bd19",
+    "candidate_content_manifest_hash": "f3af9c3c03f4e045303ae192e1ea3eb04df62b00de894c01106a77d6b2d35b24",
+    "candidate_document_count": 13,
+    "active_document_count": 13,
+    "profile_required": false,
+    "business_date_review_enabled": true,
+    "document_topic_review_enabled": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "authorized": true,
+  "approval_reference": "call_42da380b2e4e4b7c926e1517c6b1fed5: total 5 business requests, original deadline unchanged",
+  "original_approval_reference": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+  "last_new_task_at": "2026-11-05T04:04:56+00:00",
+  "expires_at": "2026-11-05T04:14:56+00:00",
+  "total_business_limit": 5,
+  "recheck_business_limit": 4,
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "same_published_bindings": true,
+  "diagnostic_only": true,
+  "original_ledger_sha256": "9197847d686127500e590a793a1f5ae6a3a3650058585be1a17cbde30dbb4253",
+  "candidate_version": "9bda418bcfee1bc418946391542f0853e86df77c2a4a75452667cb5f424a9ae5",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "approved_at": "2026-11-05T03:33:43+00:00"
+}

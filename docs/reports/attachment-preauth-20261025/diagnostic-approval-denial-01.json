@@ -1,0 +1,13 @@
+{
+  "date": "2026-10-26",
+  "attempt": 1,
+  "action": "Execute capture_attachment_once.py for the existing XLSX through current ASGI authorization",
+  "review_outcome": "rejected_before_process_creation",
+  "reason": "Real XLSX contents and derived prompts would be sent to the configured cloud model and full inputs/outputs persisted locally while extracting a running process environment. Auto-review did not accept general workflow approval as specific payload/destination/credential reuse authorization.",
+  "runner_executed": false,
+  "login_attempts": 0,
+  "model_calls": 0,
+  "sensitive_payloads_sent": 0,
+  "followup": "Removed process environment reading; performed read-only source/hash and existing policy evidence checks before the separately recorded second review.",
+  "credentials_recorded": false
+}

@@ -1,0 +1,403 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。",
+    "session_id": "a6f1310f953c492bb0f53453d6e4ecc6",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "e4f806a8-90f7-4b6c-814f-5171cd663455",
+    "expected_session_revision": 2,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 16.43977139999697,
+  "first_result_seconds": 15.843999699998676,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+      "session_id": "a6f1310f953c492bb0f53453d6e4ecc6",
+      "timestamp": "2026-11-02T08:34:53.333613+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": "c882f0dd10f2ed0d7343e15b602f0200decc746ca916e24b6b8dcd361896f8e5",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": null,
+        "sequence": 1,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": "c8795ec0-d7ee-4dae-849b-bc77a69cebcc",
+        "sequence": 3,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-86d6b70ef0a7adea",
+            "ordinal": 1,
+            "status": "running"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": "c8795ec0-d7ee-4dae-849b-bc77a69cebcc",
+        "sequence": 4,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-86d6b70ef0a7adea",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": "c8795ec0-d7ee-4dae-849b-bc77a69cebcc",
+        "sequence": 5,
+        "plan_revision": 1,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-86d6b70ef0a7adea",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": "c8795ec0-d7ee-4dae-849b-bc77a69cebcc",
+        "sequence": 6,
+        "plan_revision": 1,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-86d6b70ef0a7adea",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": "c8795ec0-d7ee-4dae-849b-bc77a69cebcc",
+        "sequence": 7,
+        "plan_revision": 1,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-86d6b70ef0a7adea",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。；把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "doc",
+      "reason": "attachment_full_text_primary",
+      "flags": {
+        "attachment_full_text_primary": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "attachment_full_text_primary",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "warning",
+      "code": "attachment_analysis_partial",
+      "message": "附件分析仅完成部分内容，请查看结果中的限制说明。"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 已验证原文片段\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. 为什么现在大家都比较执着问这个问题，是因为当下生活节奏太快，当生活节奏变快的时候，留给我们思考的时间变多了，留给我们胡思乱"
+    },
+    {
+      "type": "answer_delta",
+      "content": "想的时间变多了，有句古话叫读万卷书不如行万里路，现在我们去了很多地方，但是我们所谓在认知方面的本质并没有提高，为什么？因为太快了"
+    },
+    {
+      "type": "answer_delta",
+      "content": "，过去想去趟云南，我们至少走一年半载，如果你想看日照金山，那只一路的见闻和经历就是最好的经验跟背书，因为你会考虑吃什么，喝什么，"
+    },
+    {
+      "type": "answer_delta",
+      "content": "怎么住，怎么过去等等，现在一张机票，几个小时就到了，甚至游玩的攻略都是别人做好的，所以如果不读书，出去玩的再多本质上和送信的邮差"
+    },
+    {
+      "type": "answer_delta",
+      "content": "没有半\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. 过程和结局哪个更重要？\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. 终了，聚焦眼前的生活，你才能找到人生的意义。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "4. 人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背"
+    },
+    {
+      "type": "answer_delta",
+      "content": "后代表的是价值感，归属感。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "5. 二狗专访\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "6. 嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来"
+    },
+    {
+      "type": "answer_delta",
+      "content": "，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先"
+    },
+    {
+      "type": "answer_delta",
+      "content": "关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化"
+    },
+    {
+      "type": "answer_delta",
+      "content": "太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YY"
+    },
+    {
+      "type": "answer_delta",
+      "content": "DS.\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "7. 现在很多女生没有那么多接触面去接触一些新鲜的男生，或者是心仪的crush等等，所以则这样的场次和机会能让她快速地认识一些人"
+    },
+    {
+      "type": "answer_delta",
+      "content": "，从创业初期就感知到，一定要让年轻人产生链接，线上的联系方式往往起不到什么促进作用，一定是要线下见面，回想一下，我们现在能在哪些"
+    },
+    {
+      "type": "answer_delta",
+      "content": "地方认识异性，除非是朋友介绍，比如打个羽毛球，也是朋友介绍，很少有那种陌生异性社交，熟人社交那是朋友圈社交，陌生社交在我们国人身"
+    },
+    {
+      "type": "answer_delta",
+      "content": "上就很陌生，我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交"
+    },
+    {
+      "type": "answer_delta",
+      "content": "，需要\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "8. 如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说"
+    },
+    {
+      "type": "answer_delta",
+      "content": "教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 限制说明\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 已移除缺少证据支持或不满足证据约束的候选内容。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 无法确定本次分析所依据数据的截至时间。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": "c8795ec0-d7ee-4dae-849b-bc77a69cebcc",
+        "sequence": 8,
+        "plan_revision": 1,
+        "phase": "delivery",
+        "status": "limited",
+        "nodes": [
+          {
+            "node_id": "step-86d6b70ef0a7adea",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+        "agent_run_id": "c882f0dd10f2ed0d7343e15b602f0200decc746ca916e24b6b8dcd361896f8e5",
+        "sequence": 59,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "error",
+      "code": "AGENT_TABLE_VERIFICATION_INCOMPLETE",
+      "message": "本次任务未完成，已保留执行状态。"
+    },
+    {
+      "type": "done",
+      "request_id": "880f6915-1e30-4ce7-bffb-276f73b96907",
+      "latency_ms": 12250
+    }
+  ]
+}

@@ -1,0 +1,302 @@
+{
+  "case": "07",
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "approved_limits": {
+    "calls": 88,
+    "tokens": 1200000,
+    "seconds": 3600,
+    "deadline_epoch": 1794462274.121822
+  },
+  "actual_usage": {
+    "charged_calls": 36,
+    "actual_tokens": 378117
+  },
+  "runs": [
+    {
+      "instance": "a",
+      "source_manifest_sha256": "3caa985c1b4ff0ffec83198d09d47c00cd5f5bfa4ce15d04d4ab4cd264e39b6f",
+      "loaded_alignment_sha256": "214536479c5b77b78bd6971e869a162d577245876297bd09183b47e817dcea29",
+      "charged_calls": 4,
+      "actual_tokens": 57466,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 44,
+        "tokens": 600000,
+        "seconds": 1200,
+        "authorized_deadline": 1794462274.121822
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 4,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 52.019,
+      "done": true,
+      "sse_body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "history_body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "history_body_equal": true,
+      "history_status": null,
+      "history_view_equal": false,
+      "view_status": null,
+      "last_progress": "failed",
+      "error_codes": [
+        "AGENT_NO_PROGRESS"
+      ],
+      "has_assistant_history": false,
+      "history_error_code": null,
+      "history_content_bytes": 0,
+      "runtime_pid": 18612,
+      "loaded_policy_sha256": "815a04473ce60afeb7e0abcae8d54b3db5a3d9c9ffa8ae725593925b23902947",
+      "loaded_verifier_sha256": "897b11093750fcd16349b2101b1fb18975d8ab8d0c06e1d502877d859fbbd65c",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "acceptance": "No final answer: three consecutive invalid JSON proposals; AGENT_NO_PROGRESS."
+    },
+    {
+      "instance": "b",
+      "source_manifest_sha256": "3caa985c1b4ff0ffec83198d09d47c00cd5f5bfa4ce15d04d4ab4cd264e39b6f",
+      "loaded_alignment_sha256": "214536479c5b77b78bd6971e869a162d577245876297bd09183b47e817dcea29",
+      "charged_calls": 32,
+      "actual_tokens": 320651,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 84,
+        "tokens": 1142534,
+        "seconds": 1200,
+        "authorized_deadline": 1794462274.121822
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 32,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 164.526,
+      "done": true,
+      "sse_body_sha256": "7f32c6bf76fcb38f5f044dedf859d6734acee3eac75a04b274cf230f5e4a4a8d",
+      "history_body_sha256": "7f32c6bf76fcb38f5f044dedf859d6734acee3eac75a04b274cf230f5e4a4a8d",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "ready",
+      "last_progress": "completed",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 3506,
+      "runtime_pid": 18796,
+      "loaded_policy_sha256": "815a04473ce60afeb7e0abcae8d54b3db5a3d9c9ffa8ae725593925b23902947",
+      "loaded_verifier_sha256": "897b11093750fcd16349b2101b1fb18975d8ab8d0c06e1d502877d859fbbd65c",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "acceptance": "Completed with A01 explicitly unknown; common window confirmation/rebooking condition appears only in the A-type row, so shared applicability is not preserved."
+    }
+  ],
+  "attachment_output_policy_revision": 18,
+  "ui_replay": {
+    "checks": [
+      {
+        "case": "07",
+        "instance": "b",
+        "kind": "actual_API_final_history_in_current_theme",
+        "historyBodyEqual": true,
+        "status": "ready",
+        "copyWitnesses": [
+          "DEMO-A01",
+          "DEMO-B02",
+          "DEMO-C03",
+          "保修",
+          "负责人"
+        ],
+        "metrics": {
+          "viewportFits": true,
+          "tables": [
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 4,
+              "reachable": true
+            }
+          ]
+        },
+        "historyBodySha256": "7f32c6bf76fcb38f5f044dedf859d6734acee3eac75a04b274cf230f5e4a4a8d"
+      }
+    ],
+    "downloadHits": 0,
+    "loaded": [
+      "/src/components/MessageBubble.vue",
+      "/src/components/delivery/AnswerViewRenderer.vue",
+      "/src/utils/safeMarkdown.ts"
+    ],
+    "errors": [],
+    "external": [],
+    "requests": [
+      [
+        "GET",
+        "/api/sessions"
+      ],
+      [
+        "GET",
+        "/api/report-notifications"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/notifications/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/messages"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ],
+      [
+        "GET",
+        "/api/sessions"
+      ],
+      [
+        "GET",
+        "/api/report-notifications"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/notifications/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments/capability"
+      ],
+      [
+        "GET",
+        "/api/model-access/v1/availability"
+      ],
+      [
+        "GET",
+        "/api/chat/attachments"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/messages"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/messages/a17414e35db345198a4035b96eb6e135/feedback"
+      ],
+      [
+        "GET",
+        "/api/sessions/example-session-1/pending-task"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/chat/agent-runs"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ],
+      [
+        "GET",
+        "/api/reports/tasks"
+      ]
+    ],
+    "theme": {
+      "color": "original",
+      "background": "white"
+    }
+  },
+  "verdict": "not_passed",
+  "invalid_argument_failures": [
+    {
+      "model_call": 2,
+      "tool": "submit_attachment_analysis",
+      "raw_sha256": "b7054006a3fae2a3b6974d569af09e6ee71e1f95ebea3d3d794ca877772d8214",
+      "length": 4360,
+      "error": "Expecting property name enclosed in double quotes",
+      "position": 2250,
+      "original_excerpt": "件，1件差异待核对，差异部分已隔离，不能据此判定缺少的1件已补发。\", \"children\": [\"表状态为“清单应为18件，1件差异待核对”；正文说明已隔离差异部分，也未记录补发结论。\"]}]}, {\"source_refs\": [\"att_0c77c57c85f54a539e33413cec1617a2\"], \"source_chunk_ids\": [\"att_0c77c57c85f54a539e33413cec1617a2:chunk:9:b572a"
+    },
+    {
+      "model_call": 3,
+      "tool": "submit_attachment_analysis",
+      "raw_sha256": "8efeaff590d689b15e5950f9510db6f492fb5755079d1f32628a7555bf85b37c",
+      "length": 5314,
+      "error": "Expecting property name enclosed in double quotes",
+      "position": 1570,
+      "original_excerpt": "\"children\": []}, {\"text\": \"三类样品都不得将试用条件写成产品保证指标；连续试用上限不能解释成使用寿命，试用温度也不能替代运输温度。\", \"children\": []}]}, {\"source_refs\": [\"att_0c77c57c85f54a539e33413cec1617a2\"], \"source_chunk_ids\": [\"att_0c77c57c85f54a539e33413cec1617a2:chunk:6:9f1dd"
+    },
+    {
+      "model_call": 4,
+      "tool": "submit_attachment_analysis",
+      "raw_sha256": "8efeaff590d689b15e5950f9510db6f492fb5755079d1f32628a7555bf85b37c",
+      "length": 5314,
+      "error": "Expecting property name enclosed in double quotes",
+      "position": 1570,
+      "original_excerpt": "\"children\": []}, {\"text\": \"三类样品都不得将试用条件写成产品保证指标；连续试用上限不能解释成使用寿命，试用温度也不能替代运输温度。\", \"children\": []}]}, {\"source_refs\": [\"att_0c77c57c85f54a539e33413cec1617a2\"], \"source_chunk_ids\": [\"att_0c77c57c85f54a539e33413cec1617a2:chunk:6:9f1dd"
+    }
+  ],
+  "two_runs_complete_no_further_generation": true
+}

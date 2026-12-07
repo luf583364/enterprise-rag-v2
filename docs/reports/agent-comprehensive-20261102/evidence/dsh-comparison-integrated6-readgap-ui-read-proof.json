@@ -1,0 +1,33 @@
+{
+  "source_sha256": "62fd10eebe0ebea7eb4c2733aec8d4b4ca7fe17f1f988a695715de6d389289ec",
+  "same_original_source": true,
+  "first_read_chars": 3621,
+  "first_read_ordinals": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "first_tool_including_index_has_key_fact": false,
+  "second_read_chars": 998,
+  "second_read_ordinals": [
+    24,
+    25
+  ],
+  "second_tool_has_exact_key_fact": true,
+  "third_model_payload_has_key_fact": true,
+  "gap": {
+    "missing": "文末年度台账核对记录中的2023、2024年计划与实际数值及单位、统计对象",
+    "impact": "没有这些数字无法比较两年度目标与实际，也无法判断是否矛盾",
+    "target": "核对年度台账核对记录块的完整正文",
+    "stop_when": "读到chunk:25完整内容并确认是否给出分年度计划/实际值"
+  },
+  "manifest_stable": true,
+  "initial_main_model_payload_has_key_fact": false,
+  "verified_final_reply": true,
+  "coverage_is_partial": true,
+  "comparison_limit": "Initial read cap changed from previous 8000 to current 4000; this is not evidence of better hidden reasoning. Whole-document completeness is not claimed."
+}

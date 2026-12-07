@@ -1,0 +1,39 @@
+{
+  "external_calls": 0,
+  "production_changes": 0,
+  "commands": [
+    {
+      "command": "apps/api/.venv/Scripts/python.exe -m pytest tests/agent_acceptance/test_seams55_driver.py tests/agent_acceptance/test_seams54_driver.py -q --junitxml=docs/reports/agent-comprehensive-20261102/evidence/seams55-driver-tests.xml",
+      "exit_code": 0,
+      "result": "14 passed in 0.53s"
+    },
+    {
+      "command": "node --check tests/agent_acceptance/seams53_observe_ui.mjs",
+      "exit_code": 0
+    },
+    {
+      "command": "ast.parse all frozen Python drivers",
+      "exit_code": 0
+    }
+  ],
+  "scripts_sha256": {
+    "seams53.py": "0228c5b4d842bfe217c3ed257a40043ee9cedcf58f662a0c50f3cff2431205ac",
+    "seams50_business.py": "bd8acdb56180656422888d48398780a1c081ee2967e0bcf2a90e82cb133457a0",
+    "seams51_business.py": "c9ca228a942e541b3bfbfac6f3ac4251a645ecbdc771166ae8d4b717180a8924",
+    "seams52_business.py": "1230e724da400e33cd9a41608ab71d6c759c2672795a5cb1db63ab67fecd6131",
+    "coverage48_authorized.py": "262a883df610f09901d211ed4df84f6174ed094a6f8eb80955333442d6e00204",
+    "semantic_focus46_execute.py": "2fbcd0b7c461fcc911d0d92d8a509940329191a1ae543fb70742eb5eb75b2a82",
+    "semantic_focus46_runner.py": "97154ba874508a56efefedb842fbca23da76890128157d7d581006ac2df12476",
+    "semantic_focus46_preflight.py": "9565438651844f4935ac0abcbe6fa10156a95570ff7f1cd9518d78bfca32e982",
+    "controlled_high_case_check.py": "ac6436b598944a54643dc89a8b29465993a7dbd2a6069b88ebd1e71d52d46fe1",
+    "dsh_comparison_acceptance.py": "4d9f609112ecedbabf4d621ac9cdc803603286f43b30919a65a859c6dd6cb94e",
+    "dsh_comparison_baseline.py": "da80e79e1438007b50449c9bc697c83cae869e01c6f98674e36d734a924c8bec",
+    "dsh_comparison_query.py": "91112e9a176bcce23a59aec1634735eff0310a89541f0e18ac32f7e1294f9df4",
+    "dsh_comparison_transport.py": "0cf3581bd055246aec5251410e030520e53841232ca2869e92da498b25ed9545",
+    "client.py": "8429f8e18633f9b915d2ea2602bdd3b7eb64cb84056024f6442c333ce6ccdc67",
+    "test_seams54_driver.py": "bed842cf5f15f4593ff823b4673194f2900c38419a22be6658fa88a6f8fc82f3",
+    "test_seams55_driver.py": "c3e37e8fe94c34dec2a391d6d225ad5e440170f0bf5b8d5901cafde5ae2a5057",
+    "seams53_observe_ui.mjs": "f87559bdd2d166d32b9c43ff44b70f4a3725793bc2bb6dc89cf96fc2edecfb1c"
+  },
+  "limitations": "Offline guards only; does not prove model or business quality. Both initial manifests remain unapproved until root review."
+}

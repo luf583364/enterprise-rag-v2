@@ -1,0 +1,77 @@
+{
+  "mode": "heldout",
+  "approval_reference": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+  "expires_at": "2026-11-05T04:14:56+00:00",
+  "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "documents": [
+    {
+      "case_id": "H01_grounded_unknown",
+      "session_id": "d0cc5044260744bc89cf6d94e2e1bd8b",
+      "attachment_ref": "att_db1c67b892df4ccf93c10b6af1e6a055",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "H02_unsupported_premise_in_advice",
+      "session_id": "e69fc614d06a4b8fb5368a36a08a98af",
+      "attachment_ref": "att_f9d6162c338f4dd58ec24a84278cad83",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_db1c67b892df4ccf93c10b6af1e6a055",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+      "expires_at": "2026-11-05T04:04:56Z",
+      "grant_id": "3e20f5ec69184705aa3ff2f845b22606",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:51:17.379093Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_f9d6162c338f4dd58ec24a84278cad83",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+      "expires_at": "2026-11-05T04:04:56Z",
+      "grant_id": "3dd2d8c1db764d5b93a8231af78b37b9",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:51:18.253432Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "3e20f5ec69184705aa3ff2f845b22606",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "3dd2d8c1db764d5b93a8231af78b37b9",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "provider_calls": 4,
+  "supplier_limit": 4,
+  "repair_manifest": null,
+  "repair_manifest_sha256": null,
+  "diagnostic_exit_code": 0,
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T02:52:23.834490+00:00"
+}

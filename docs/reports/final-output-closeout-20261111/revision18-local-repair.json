@@ -1,0 +1,93 @@
+{
+  "revision": 18,
+  "candidate_manifest_sha256": "84beedf7dc9dbeda77f9ea7af30b1e61b07ceb5da817d1cbc9418798be0fa5fc",
+  "changed_runtime_hashes": {
+    "apps/api/app/application/analysis/attachment_draft_review.py": "27ed7f7bc8ebf2b54e0c5ff27a895e46c85b5f7877b0f69b05bf0807f1357b96",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "b2d6951a095fcca291cb364efec83a76a5e9dab60af4bc322c8180aa54578903",
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "c8c8642e932011585722323c0404deaef256527873d23daf16a2b6f4093bd6e3",
+    "apps/api/app/domain/agent_run/context_retention.py": "4dc5ca186264888110c93499642a02450fd3fbe6df40c068f6c1e641fcbde608",
+    "apps/api/app/application/analysis/attachment_verification_alignment.py": "214536479c5b77b78bd6971e869a162d577245876297bd09183b47e817dcea29",
+    "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py": "897b11093750fcd16349b2101b1fb18975d8ab8d0c06e1d502877d859fbbd65c",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "815a04473ce60afeb7e0abcae8d54b3db5a3d9c9ffa8ae725593925b23902947",
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py": "45fd6dc062d925eb21497b319a8418942a377457d68d6b0022d083c8add6b50f"
+  },
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "model_calls_before_acceptance": 0,
+  "local_test_runs": {
+    "regression.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "626",
+        "time": "325.260",
+        "timestamp": "2026-11-12T11:58:38.504319+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "frozen-regression.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "7",
+        "skipped": "2",
+        "tests": "407",
+        "time": "295.594",
+        "timestamp": "2026-11-12T12:08:46.353504+08:00",
+        "hostname": "Shuker"
+      }
+    ],
+    "frozen-retest.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "9",
+        "time": "5.312",
+        "timestamp": "2026-11-12T12:43:38.568553+08:00",
+        "hostname": "Shuker"
+      }
+    ]
+  },
+  "snapshot_fixture_failures": "7 failed and 2 skipped due missing test assets; unchanged assets copied, all 9 passed",
+  "concurrent_changes_preserved": [
+    "bounded_agent_model observation budget; bounded_chat_agent read budget",
+    "semantic verifier result iterator and receipt reuse changes included in frozen snapshot"
+  ],
+  "original_failure_replay": {
+    "A": {
+      "original_draft_hash": "514cc3823e26cb64a96cd98772129425d95173f519c4e9565dfcb9d2993d7a1b",
+      "coverage_record_coordinates": [
+        [
+          4,
+          0
+        ]
+      ],
+      "old_refusal": "unexpected_rows [[4,0]]",
+      "other_rows_not_editable": true
+    },
+    "B": {
+      "original_response_sha256": "3d8d4bea8943d79aaf992125c155f57ae38b45b36f8b06cdef60c7d96d91d265",
+      "target": {
+        "candidate_id": "C1",
+        "end": 10,
+        "id": "C1.U14",
+        "path": "claim.content.rows[0][5]",
+        "position": "record_cell",
+        "presentation_allowed": false,
+        "review_role": "source_fact",
+        "start": 0,
+        "text": "登记表未见待处理事项"
+      },
+      "old_verdict": "accepted",
+      "new_verdict": "rejected",
+      "feedback": "claim.content.rows[0][5] (C1.U14): 拒绝片段 \"登记表未见待处理事项\"；所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。"
+    },
+    "model_calls": 0,
+    "original_responses_changed": false
+  }
+}

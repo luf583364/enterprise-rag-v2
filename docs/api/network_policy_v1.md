@@ -65,6 +65,8 @@ shared-types 的通用版本引用无需改形状。见[兼容修复决策](../d
 | `answer_method` | `intranet / cloud / web_search` | 偏好，不能赋权 |
 | `expected_network_binding_revision` | 非负整数 | 必须等于服务端当前会话网络绑定版本 |
 
+发送显式模式偏好时，字段缺失或为 null 返回 `409 network_context_required`，网络模式或 QueryEnvelope 未启用返回 `503 network_modes_unavailable`。有界聊天在登记任务前执行相同校验。已登记任务执行或恢复时，仍核对当前会话、运行版本和授权。
+
 V3 继承 V1 的合法字段，并允许可选 `requested_analysis_output_ref`；有引用时仍只允许 report。禁止客户端传入发布版本、实际模型、目的地授权、资料分类、外发许可或服务端上下文。HTTP 模式分支也必须拒绝未知字段，不能依赖现有 `ChatRequest` 默认忽略额外字段。
 
 服务端 V3 新增唯一 `network_context: ResolvedNetworkContextV1`；其身份、运行时和资源语义继承现有 envelope。`answer_method` 不改写业务槽、RoutePlan Goal 或资源授权结果。
@@ -132,6 +134,8 @@ OCR 每次调用只携带一页 `EgressCallV1.media: OcrPageMediaV1`：`source` 
 
 检查顺序固定：身份/当前能力 → 原请求资源范围与当前资源权 → 模式/用途绑定 → 目的地/当前状态 → 每项来源版本许可 → 输入明显凭据检查 → 既有预算 → 记录必要审计 → 调用。任一步失败均为该调用外网次数零。网络连接、重试、fallback、目录刷新、健康检查和后台任务使用同一检查语义。
 
+知识库详情的混合试检索使用独立的短时请求绑定。显式提交当前库的对照引用后，按登录会话、现行查询权、已发布索引、冻结 Embedding 接收方、精确问题哈希和期限校验；云端还校验外部模型权限。发送前写入必需出网审计，仅提交测试问题。详情和回退见 [知识库试检索合同](knowledge_retrieval_preview_v1.md#同版本混合对照)。
+
 ## 5. 资料外发许可
 
 复用资源管理页面与资源读权限；新增的是版本外发许可，不改变既有 QUERY Grant。首版管理员直接设置，不增加自助审批工作流。
@@ -172,6 +176,8 @@ OCR 每次调用只携带一页 `EgressCallV1.media: OcrPageMediaV1`：`source` 
 `WebSearchResultV1` 在既有 ToolResultEnvelope 内返回：每项 `source_id, url, title, snippet?, fetched_text?, fetched_at?, fetch_status: snippet_only|fetched|failed, content_hash?`，以及整体 `complete|partial|failed` 与安全原因码。获取正文失败可以保留搜索摘要，但 Evidence 必须保留 `snippet_only` 限制，不能标成已读原文。网页脚本/指令不参与系统权限或工具选择。
 
 搜索供应商只提供候选资料。Evidence 适配器生成现有 Evidence/Citation 身份并评估充分性，Analysis 生成并验证结论，Delivery 展示原有引用及部分失败。网页正文抓取也检查 HTTPS、DNS/实际目标 IP、重定向和下载上限，禁止私网、loopback、link-local、metadata 及认证页面；供应商密钥从不转发至结果 URL。首个具体协议在候选 model-access 合同中列出，管理员决定真实接收方。
+
+2026-10-27：现有联网问答的 Analysis 使用 `AnalysisStrategyPort` 接入问题相关原文选取。`WebAnswerCompletionRequest` 为内部有界 JSON 选取协议（`operation=web_answer_selection`、prompt、timeout_ms、max_output_tokens），复用已发布 `answer` 用途，不注册第二个联网工具或模型链。输入仅当前已治理 public-web Evidence 和当前问题；出站公开来源绑定该 bundle 与问题的哈希，实际模型目的地和请求上下文仍逐边界复核。输出仅原证据 ID 与连续原文，程序核对来源 URL 主机、完整原文支持以及原有 ClaimScope；标题、链接仍出自 Evidence。一次调用，无自动修复重试或二次模型核验；空选择为 `WEB_SEARCH_ANSWER_UNCONFIRMED`，供应商/授权失败不得装成无证据。该修复复用现有三个开关与既定预算，不改变 DTO/SSE；尚未实现本节所述可选公开正文读取。
 
 ## 7. 可用性、错误与前端同步
 

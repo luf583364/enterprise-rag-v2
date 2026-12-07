@@ -1,0 +1,52 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "b0849dc720784b958375a15aee9a5b63",
+      "session_id": "d5d34940deb54313955571b765cfc086",
+      "role": "user",
+      "content": "请生成一个Excel，工作表名称使用“待办/清单”。内容只有一行：甲组负责复核序号。只使用本条原文，任务、负责人两列，不要读取附件。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:39:02.439092+00:00"
+    },
+    {
+      "message_id": "546d9fe62e2a4d0f9f7df83c76b538be",
+      "session_id": "d5d34940deb54313955571b765cfc086",
+      "role": "assistant",
+      "content": "| 任务 | 负责人 |\n| --- | --- |\n| 复核序号 | 甲组 |\n\n[下载 Excel](/api/chat/agent-runs/99a0f3c68afcd6d1a3a3c78c334bee7aa58d2ee6a7eb3cc52a7bc9b5b6f8c3af/files/extracted)",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": null,
+        "agent_files": {
+          "type": "agent_files",
+          "run_id": "99a0f3c68afcd6d1a3a3c78c334bee7aa58d2ee6a7eb3cc52a7bc9b5b6f8c3af",
+          "session_id": "d5d34940deb54313955571b765cfc086",
+          "files": [
+            {
+              "artifact_id": "extracted",
+              "filename": "extracted.xlsx",
+              "url": "/api/chat/agent-runs/99a0f3c68afcd6d1a3a3c78c334bee7aa58d2ee6a7eb3cc52a7bc9b5b6f8c3af/files/extracted",
+              "sha256": "ccf0ba99c01e7c1ad13d63cf5a76fcd3a1db22513cca722163bec5089966e5a9"
+            }
+          ]
+        }
+      },
+      "request_id": "2dc4dc7a-3337-43f6-8dd7-dfaf9dfc01f4",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:39:13.025914+00:00"
+    }
+  ]
+}

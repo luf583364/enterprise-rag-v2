@@ -1,0 +1,21 @@
+{
+  "status": 201,
+  "body": {
+    "schema_version": "chat-attachment-original.v1",
+    "attachment_ref": "att_13ee9fe997044aaa8ccc92da1f15f024",
+    "session_id": "86bc9f50300f4487b2d0eaece5c5c815",
+    "file_name": "视频总结.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 15909,
+    "source_type": "document",
+    "status": "uploaded",
+    "content_truncated": false,
+    "created_at": "2026-11-02T15:04:00.673985Z",
+    "source_version": {
+      "kind": "attachment",
+      "source_id": "original:att_13ee9fe997044aaa8ccc92da1f15f024",
+      "version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    }
+  }
+}

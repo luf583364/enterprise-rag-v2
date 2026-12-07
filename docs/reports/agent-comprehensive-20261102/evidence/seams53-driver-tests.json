@@ -1,0 +1,76 @@
+{
+  "scope": "Offline driver validation only",
+  "outbound_calls": 0,
+  "authorized_window": false,
+  "candidate_version": "01bb69bc97cbb5d01830f045e0714b222296b8f57bc7ff80aee1b89878d573c2",
+  "checks": [
+    {
+      "command": "apps/api/.venv/Scripts/python.exe -m pytest tests/agent_acceptance/test_seams53.py tests/agent_acceptance/test_seams50_business.py tests/agent_acceptance/test_seams51_driver.py tests/agent_acceptance/test_seams52_driver.py tests/agent_acceptance/test_seams52_business_recheck.py -q",
+      "exit_code": 0,
+      "result": "26 passed in 1.30s"
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/seams53.py check",
+      "exit_code": 0,
+      "result": "Prepared only; no HTTP"
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe -m py_compile tests/agent_acceptance/seams53.py tests/agent_acceptance/coverage48_authorized.py tests/agent_acceptance/dsh_comparison_acceptance.py tests/agent_acceptance/dsh_comparison_query.py tests/agent_acceptance/semantic_focus46_execute.py",
+      "exit_code": 0
+    }
+  ],
+  "script_sha256": {
+    "controlled_high_case_check.py": "ac6436b598944a54643dc89a8b29465993a7dbd2a6069b88ebd1e71d52d46fe1",
+    "coverage48_authorized.py": "b6cb141a98c9a7d0239412ecd71d2a5640d7ad4f349405911b2caed7c0941d9c",
+    "dsh_comparison_acceptance.py": "fe27b02e2ab2b9cd65525d586e5a21b206fff8063622d226a998621d35a1cec6",
+    "dsh_comparison_baseline.py": "da80e79e1438007b50449c9bc697c83cae869e01c6f98674e36d734a924c8bec",
+    "dsh_comparison_query.py": "91112e9a176bcce23a59aec1634735eff0310a89541f0e18ac32f7e1294f9df4",
+    "dsh_comparison_serve.py": "6de50ff640e7d232780f417e9036e9a3c60c460c55dc2116055c6141daa96edc",
+    "dsh_comparison_transport.py": "0cf3581bd055246aec5251410e030520e53841232ca2869e92da498b25ed9545",
+    "seams50_business.py": "7be0b81461d99210d7339adc3dfa5b062bfd764dd0abbe9a665d75ea47771c63",
+    "seams51_authorized.py": "11111da2ee19871b310a57a633f5277f025167e6837b8aaab05580d1c4c86409",
+    "seams51_business.py": "c9ca228a942e541b3bfbfac6f3ac4251a645ecbdc771166ae8d4b717180a8924",
+    "seams52_authorized.py": "28fa519343b30fa05f1556147fd1b4951217cb5153710e7fd891ff21af94cad2",
+    "seams52_business.py": "1230e724da400e33cd9a41608ab71d6c759c2672795a5cb1db63ab67fecd6131",
+    "seams53.py": "f5ac0c2bb228bc8e56788910078e6ac8d31fca46ee4049baa88af9ea4cb0a8c4",
+    "semantic_focus46_execute.py": "6024d6c72b540910d3654b0d10965d7bb90a42a9f8287df7cc4c1dffb7a0e843",
+    "test_alignment52_case_check.py": "0870aae6ceb4064c56d93715bb2d287ecb485fda839e5a14846c15c9fdca8281",
+    "test_seams52_driver.py": "51bc5ba86973a666c741343a4fdeb3c5bec7263aea2503609ac239578ecdf428",
+    "test_seams53.py": "7fad24ffe676e4476ce54600cbceb045f8272d0e4af5a929f14ed1a020885e54"
+  },
+  "prior_attempt_note": "First local new-test run used sandbox Temp and failed before test bodies. Workspace-local TemporaryDirectory corrected this; no elevation or external action.",
+  "limitations": [
+    "No new real model judgement or business acceptance is claimed.",
+    "Independent content review still checks spreadsheet values/styles/row coverage and prose grounded in actual file.",
+    "Root must review and freeze selected-case/source-impact manifests, fill current unchanged publication evidence and fresh approval before execution."
+  ],
+  "supplemental_checks": [
+    {
+      "observed_at": "2026-11-05T04:47:24.586512+00:00",
+      "change": "Read-only seams51/seams52 phase=repair compatibility, bound to historical receipt/plan/exact manifest bytes. New seams53 bare repair IDs remain forbidden.",
+      "command": "apps/api/.venv/Scripts/python.exe -m pytest tests/agent_acceptance/test_seams53.py -q",
+      "exit_code": 0,
+      "result": "12 passed in 0.64s",
+      "outbound_calls": 0,
+      "changed_script_sha256": {
+        "seams53.py": "0229bbc65b58f88f5203f84e129751c051faf06a6673811e8023346a6b99898d",
+        "test_seams53.py": "5969c9a26eb804d055dac06fb0d8615314fc7c2a0b7fd2f6a2a8b4588a88c76a"
+      },
+      "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be"
+    },
+    {
+      "observed_at": "2026-11-05T05:37:34.543390+00:00",
+      "change": "Absolute manifest path before chdir; audited zero-call pre-client failure retains original reservation and permits unique-ID setup recovery only.",
+      "command": "apps/api/.venv/Scripts/python.exe -m pytest tests/agent_acceptance/test_seams53.py -q",
+      "exit_code": 0,
+      "result": "14 passed in 0.77s",
+      "outbound_calls": 0,
+      "changed_script_sha256": {
+        "seams53.py": "f5ac0c2bb228bc8e56788910078e6ac8d31fca46ee4049baa88af9ea4cb0a8c4",
+        "test_seams53.py": "7fad24ffe676e4476ce54600cbceb045f8272d0e4af5a929f14ed1a020885e54",
+        "coverage48_authorized.py": "b6cb141a98c9a7d0239412ecd71d2a5640d7ad4f349405911b2caed7c0941d9c"
+      },
+      "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be"
+    }
+  ]
+}

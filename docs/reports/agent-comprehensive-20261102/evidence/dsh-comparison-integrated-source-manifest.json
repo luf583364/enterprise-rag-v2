@@ -1,0 +1,242 @@
+[
+  {
+    "path": "apps/api/app/domain/context/resolver.py",
+    "before_sha256": "f8b0b6499cf8e5e191bc276bf30d6326239f239f8635074314c74e527a4aad22",
+    "source_sha256": "f8b0b6499cf8e5e191bc276bf30d6326239f239f8635074314c74e527a4aad22",
+    "isolated_sha256": "f8b0b6499cf8e5e191bc276bf30d6326239f239f8635074314c74e527a4aad22"
+  },
+  {
+    "path": "apps/api/app/application/attachment_followup.py",
+    "before_sha256": "b8928d112aa8b01ca3793484fde71c882ba99fba81d4351f047c2c388c83cb4e",
+    "source_sha256": "b8928d112aa8b01ca3793484fde71c882ba99fba81d4351f047c2c388c83cb4e",
+    "isolated_sha256": "b8928d112aa8b01ca3793484fde71c882ba99fba81d4351f047c2c388c83cb4e"
+  },
+  {
+    "path": "apps/api/app/application/chat_model_sources.py",
+    "before_sha256": "ac70dfe527aeee14c98d024009f0fc7982aa2a61e24262ee53b386a6dfc8ad6c",
+    "source_sha256": "ac70dfe527aeee14c98d024009f0fc7982aa2a61e24262ee53b386a6dfc8ad6c",
+    "isolated_sha256": "ac70dfe527aeee14c98d024009f0fc7982aa2a61e24262ee53b386a6dfc8ad6c"
+  },
+  {
+    "path": "apps/api/app/application/bounded_agent_delivery.py",
+    "before_sha256": "2d1d180710c8803708bdf25bdcdcaa0180032f14fb057815bef4f1bb1c8bc805",
+    "source_sha256": "3bdd0c4c1834895e582ac7f528066d52811ed52e06c719f22270ab9dfe68d6fd",
+    "isolated_sha256": "3bdd0c4c1834895e582ac7f528066d52811ed52e06c719f22270ab9dfe68d6fd"
+  },
+  {
+    "path": "apps/api/app/application/bounded_chat_agent.py",
+    "before_sha256": "0122ef8e56e706fb7e6aba649a596a8cf1f560f6d698a0460e5716c6ca051f90",
+    "source_sha256": "f3c85e2dc1b71efa62a2a299ced5c47f31fb07bc9ddadcafd4ee51b0a49b2776",
+    "isolated_sha256": "f3c85e2dc1b71efa62a2a299ced5c47f31fb07bc9ddadcafd4ee51b0a49b2776"
+  },
+  {
+    "path": "apps/api/app/api/chat.py",
+    "before_sha256": "0cb94ed12745437bfb7b88a4b7f726ff1b24347428986656541c7326a3531df0",
+    "source_sha256": "0cb94ed12745437bfb7b88a4b7f726ff1b24347428986656541c7326a3531df0",
+    "isolated_sha256": "0cb94ed12745437bfb7b88a4b7f726ff1b24347428986656541c7326a3531df0"
+  },
+  {
+    "path": "apps/api/app/infrastructure/persistence/sqlite_session_message_store.py",
+    "before_sha256": "6e4e329a2e9d49684a6107019dd2489ba3640dc7882546f4845eee4ba3b874ff",
+    "source_sha256": "35f0bcd113e36ac4bbf0fad70540a8dbcfeef0b5b02408a7489d54b1d4a8ac55",
+    "isolated_sha256": "35f0bcd113e36ac4bbf0fad70540a8dbcfeef0b5b02408a7489d54b1d4a8ac55"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+    "before_sha256": "060d48bf3785aa47a0f6be1226d212562258bdc08a9b0f2fd3d877bea8e3e562",
+    "source_sha256": "060d48bf3785aa47a0f6be1226d212562258bdc08a9b0f2fd3d877bea8e3e562",
+    "isolated_sha256": "060d48bf3785aa47a0f6be1226d212562258bdc08a9b0f2fd3d877bea8e3e562"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+    "before_sha256": "60aef350d73c33de0ec278f20f32e8d8ec40a41dcdcb1dafa8856db0f7b1c9c7",
+    "source_sha256": "003499352c4d22a8493a9112be9a6dcb1831d02abbf7175761e98902d580cc36",
+    "isolated_sha256": "003499352c4d22a8493a9112be9a6dcb1831d02abbf7175761e98902d580cc36"
+  },
+  {
+    "path": "apps/api/app/application/attachment_draft_strategy.py",
+    "before_sha256": "e2783eff0f3b281f44fcf0fb1c556e711b22fae9a30ac1ed136c56796e6395a7",
+    "source_sha256": "0b3312e674da5300ca41cf49392c248794ecae0c1e4ada48b46239c16b29a1d2",
+    "isolated_sha256": "0b3312e674da5300ca41cf49392c248794ecae0c1e4ada48b46239c16b29a1d2"
+  },
+  {
+    "path": "apps/api/app/application/attachment_full_text_analysis.py",
+    "before_sha256": "b5b92f77dc78a53f2ea075d62f58cf9a287bbb921bbf8a9ce16f5be034aabc42",
+    "source_sha256": "b5b92f77dc78a53f2ea075d62f58cf9a287bbb921bbf8a9ce16f5be034aabc42",
+    "isolated_sha256": "b5b92f77dc78a53f2ea075d62f58cf9a287bbb921bbf8a9ce16f5be034aabc42"
+  },
+  {
+    "path": "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+    "before_sha256": "49bc9b7b7ae9d3bf3179aa03091c5138f3428e463fb9a57541ee25c88b7818b7",
+    "source_sha256": "49bc9b7b7ae9d3bf3179aa03091c5138f3428e463fb9a57541ee25c88b7818b7",
+    "isolated_sha256": "49bc9b7b7ae9d3bf3179aa03091c5138f3428e463fb9a57541ee25c88b7818b7"
+  },
+  {
+    "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "before_sha256": "db1665350c57e7feed4efa38f37cd7a386fdc8d1ba98a4c26f3bd83ca80e39bd",
+    "source_sha256": "db1665350c57e7feed4efa38f37cd7a386fdc8d1ba98a4c26f3bd83ca80e39bd",
+    "isolated_sha256": "db1665350c57e7feed4efa38f37cd7a386fdc8d1ba98a4c26f3bd83ca80e39bd"
+  },
+  {
+    "path": "apps/api/app/application/chat_service.py",
+    "before_sha256": "b10230e72d08389d7d6aca0022c42a6860f2b4c10d196a8293dc3ce608dee01b",
+    "source_sha256": "b10230e72d08389d7d6aca0022c42a6860f2b4c10d196a8293dc3ce608dee01b",
+    "isolated_sha256": "b10230e72d08389d7d6aca0022c42a6860f2b4c10d196a8293dc3ce608dee01b"
+  },
+  {
+    "path": "apps/api/app/application/attachment_full_text_primary_runtime.py",
+    "before_sha256": "1474fb4ea90356a4587c9447ca4df6257dda705f3035234965989913ce0a0feb",
+    "source_sha256": "1474fb4ea90356a4587c9447ca4df6257dda705f3035234965989913ce0a0feb",
+    "isolated_sha256": "1474fb4ea90356a4587c9447ca4df6257dda705f3035234965989913ce0a0feb"
+  },
+  {
+    "path": "apps/api/app/schemas/events.py",
+    "before_sha256": "95e4e4ffb7ebd1a1e05ad4cbe96a3eb12380e586c88858d8096bf2953cc360f3",
+    "source_sha256": "95e4e4ffb7ebd1a1e05ad4cbe96a3eb12380e586c88858d8096bf2953cc360f3",
+    "isolated_sha256": "95e4e4ffb7ebd1a1e05ad4cbe96a3eb12380e586c88858d8096bf2953cc360f3"
+  },
+  {
+    "path": "apps/api/app/schemas/sessions.py",
+    "before_sha256": "24eecd0b50ff7c69ee03c9447c880f668831f2ca7473ced39115f9789f2f02a0",
+    "source_sha256": "249ba5660631aa7890a3957f15e2f2358160b7d68e6e272dbdf76ffb6bbcaaaf",
+    "isolated_sha256": "249ba5660631aa7890a3957f15e2f2358160b7d68e6e272dbdf76ffb6bbcaaaf"
+  },
+  {
+    "path": "apps/api/app/application/server_memory_service.py",
+    "before_sha256": "53ae38a56104e4144d8bbb07af3f13e6ce1f2177186828730ded8cd41935a7e6",
+    "source_sha256": "b75be5d5a3502faab5dda94f6b978f84cf3e297eb7bf9d72cee062210d113675",
+    "isolated_sha256": "b75be5d5a3502faab5dda94f6b978f84cf3e297eb7bf9d72cee062210d113675"
+  },
+  {
+    "path": "packages/shared-types/src/chat.ts",
+    "before_sha256": "6c736232bd22136a67b8c660237bfd33285502d7266a70dd1844d9d0093e0b3f",
+    "source_sha256": "6c736232bd22136a67b8c660237bfd33285502d7266a70dd1844d9d0093e0b3f",
+    "isolated_sha256": "6c736232bd22136a67b8c660237bfd33285502d7266a70dd1844d9d0093e0b3f"
+  },
+  {
+    "path": "packages/shared-types/src/events.ts",
+    "before_sha256": "0ab06cc46bda7a55a078b27f2ab88dd213c814e43a5d3b39a5dc9c6615906a4e",
+    "source_sha256": "ba32f6b3ec1a6db996502e637f5732a51c1b444153187e7a3d4f5d71c80eb70f",
+    "isolated_sha256": "ba32f6b3ec1a6db996502e637f5732a51c1b444153187e7a3d4f5d71c80eb70f"
+  },
+  {
+    "path": "apps/web/src/types/events.ts",
+    "before_sha256": "1851db40986e1e629218ae0879070abce028939273c49c76841adaf010fe911c",
+    "source_sha256": "dea5d63755e48d22b2d1cfb3f797889065fc8ed2d457e8b294818187b3572823",
+    "isolated_sha256": "dea5d63755e48d22b2d1cfb3f797889065fc8ed2d457e8b294818187b3572823"
+  },
+  {
+    "path": "apps/web/src/types/sessions.ts",
+    "before_sha256": "79517dc46d36115f234a04bf12cb4647655b2430bdf4343456ff573d8ee06614",
+    "source_sha256": "9f57bb2134b2e1172dfb94bba5c91ac7cc8f02a2c2ef1cfba760e67b82a38e62",
+    "isolated_sha256": "9f57bb2134b2e1172dfb94bba5c91ac7cc8f02a2c2ef1cfba760e67b82a38e62"
+  },
+  {
+    "path": "apps/web/src/utils/sseParser.ts",
+    "before_sha256": "b684b67a11eabb506d007ca04bfec64f5f3f49409d367eeacdc5490b5b4fef5d",
+    "source_sha256": "5f64a406a1ad200b63ea74e9d771a668ebe9d3dbd715177412162dc245afd594",
+    "isolated_sha256": "5f64a406a1ad200b63ea74e9d771a668ebe9d3dbd715177412162dc245afd594"
+  },
+  {
+    "path": "apps/web/src/utils/messageStructuredResult.ts",
+    "before_sha256": "a0a3fdbcc30851d5cb8e96dc4ff2c8537ea1e95b1efdbeaa826f952495d2ac75",
+    "source_sha256": "b4348f7cf126e2f3cf1bcf4c3aae76f434f0f9c45c587b064cc370a0bbef43a6",
+    "isolated_sha256": "b4348f7cf126e2f3cf1bcf4c3aae76f434f0f9c45c587b064cc370a0bbef43a6"
+  },
+  {
+    "path": "apps/web/src/api/chat.ts",
+    "before_sha256": "9766db94b195efe80425b5e9accb612f0db30a26e2b9513ee2b3cfaf21ff820b",
+    "source_sha256": "9766db94b195efe80425b5e9accb612f0db30a26e2b9513ee2b3cfaf21ff820b",
+    "isolated_sha256": "9766db94b195efe80425b5e9accb612f0db30a26e2b9513ee2b3cfaf21ff820b"
+  },
+  {
+    "path": "apps/web/src/stores/chat.ts",
+    "before_sha256": "08312ed71066f0cbe4da7d43e8cf067a8cb2e091151276eea1b894e0cee27d5a",
+    "source_sha256": "93cb230acf3d435522ea7b6fea9bd74baccdb1bc97ca7c25cc6a97fe73e36cbf",
+    "isolated_sha256": "93cb230acf3d435522ea7b6fea9bd74baccdb1bc97ca7c25cc6a97fe73e36cbf"
+  },
+  {
+    "path": "apps/web/src/stores/dialogue.ts",
+    "before_sha256": "33e1db5c098338dababec76e1d5b53f4c0f1d6638017308fccd8405a326fb60e",
+    "source_sha256": "3c81efbf41a8ec03ee57dfe2aaad223ca748175b290bae91412f6cff3482d681",
+    "isolated_sha256": "3c81efbf41a8ec03ee57dfe2aaad223ca748175b290bae91412f6cff3482d681"
+  },
+  {
+    "path": "apps/web/src/components/MessageBubble.vue",
+    "before_sha256": "02115b689a43c2c13363d3707dfe6c8c5c6c9a81ade33bf6fcc54bc45df5300b",
+    "source_sha256": "0e2ba290f7bd0bdc3c0e019d5e3bfe8b31ea1e1c2bfa7c28ce6e6cc154659598",
+    "isolated_sha256": "0e2ba290f7bd0bdc3c0e019d5e3bfe8b31ea1e1c2bfa7c28ce6e6cc154659598"
+  },
+  {
+    "path": "apps/api/app/api/bounded_agent.py",
+    "before_sha256": "c188f749446424be3721c0529e9db499ffa6a14156c208d8f600592512f276c4",
+    "source_sha256": "bd8d4ff130d5645d91a068f3ac524a66183457ed0b0b1822620b3c89832e6ddf",
+    "isolated_sha256": "bd8d4ff130d5645d91a068f3ac524a66183457ed0b0b1822620b3c89832e6ddf"
+  },
+  {
+    "path": "apps/api/app/application/bounded_agent_progress.py",
+    "before_sha256": null,
+    "source_sha256": "3a3f9ab546f41f781ac1015ccebc314daa577c566466ebc740452e0f8323b796",
+    "isolated_sha256": "3a3f9ab546f41f781ac1015ccebc314daa577c566466ebc740452e0f8323b796"
+  },
+  {
+    "path": "apps/api/app/application/bounded_agent_online.py",
+    "before_sha256": "dda282055cd8b527ebe7828515c3d7ca5406e12c358c692757f9575ff75f6271",
+    "source_sha256": "0b26af2e11144553d13684d3e74bd45c23222af560ee66a10526cfb0f472e218",
+    "isolated_sha256": "0b26af2e11144553d13684d3e74bd45c23222af560ee66a10526cfb0f472e218"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_read.py",
+    "before_sha256": null,
+    "source_sha256": "bcc8f5066c1e2417b9fdd12f60b8a81ebf41f7cac1eb3b6a463a02f3214c4a85",
+    "isolated_sha256": "bcc8f5066c1e2417b9fdd12f60b8a81ebf41f7cac1eb3b6a463a02f3214c4a85"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/task_progress_v2.py",
+    "before_sha256": "594c32ad50664fb6a5d9c2bbd43d478d3a4acdd010373691940969e405e0e3cd",
+    "source_sha256": "39f8c38e8fc73691163270cf3004d8ec2e72564a7fbb631cd5326f388335b1bd",
+    "isolated_sha256": "39f8c38e8fc73691163270cf3004d8ec2e72564a7fbb631cd5326f388335b1bd"
+  },
+  {
+    "path": "apps/api/app/application/delivery_planner_v1.py",
+    "before_sha256": "0ec7a2fab0d3a4bb5f1dd0dc52095a0f49f8659caf6013871ded11687cf22628",
+    "source_sha256": "7c776e4732a90e5e7597e71b266277048f24b8e0c91682a01ad477c778069f8f",
+    "isolated_sha256": "7c776e4732a90e5e7597e71b266277048f24b8e0c91682a01ad477c778069f8f"
+  },
+  {
+    "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+    "before_sha256": "656274c1e7984e16893adad4485564078571ff5213d76aa0e95de77894318103",
+    "source_sha256": "462cce98508590eb3fe0e332e21b2473ebea84a59d7000eda7542a6814eb5e4a",
+    "isolated_sha256": "462cce98508590eb3fe0e332e21b2473ebea84a59d7000eda7542a6814eb5e4a"
+  },
+  {
+    "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+    "before_sha256": "87df93df80e581954df1238e3d52e8b1f0dcea1ef5f6986669bfac40cfc041c2",
+    "source_sha256": "03c77443843adc15f53cf6852bfb9801c435cba78058036cc9b0c95d7c68a5c4",
+    "isolated_sha256": "03c77443843adc15f53cf6852bfb9801c435cba78058036cc9b0c95d7c68a5c4"
+  },
+  {
+    "path": "apps/api/app/domain/observability/model_calls.py",
+    "before_sha256": null,
+    "source_sha256": "7052102b363ed221591abddca2be52bd38e7b97ceaf93a6a6bb77dcb88346f51",
+    "isolated_sha256": "7052102b363ed221591abddca2be52bd38e7b97ceaf93a6a6bb77dcb88346f51"
+  },
+  {
+    "path": "apps/api/app/domain/context/session_store.py",
+    "before_sha256": "50a06ca39a7cea3d52aa3b9687d96afba5b7fa8117efbb25f2ca88788868fd49",
+    "source_sha256": "f90322be2b662645f1c43e5ce20a6b50626a11bd41542564a8d3befd66ab054d",
+    "isolated_sha256": "f90322be2b662645f1c43e5ce20a6b50626a11bd41542564a8d3befd66ab054d"
+  },
+  {
+    "path": "apps/api/app/application/session_message_service.py",
+    "before_sha256": "0add98387797121ee81c0a099de7a2e3a888e81b759b41c43ddb70a02d19474f",
+    "source_sha256": "6a069dd96c2ede5dee2575ec6d9ef212ebd26c1ab19b46d8be850b85b7009fa2",
+    "isolated_sha256": "6a069dd96c2ede5dee2575ec6d9ef212ebd26c1ab19b46d8be850b85b7009fa2"
+  },
+  {
+    "path": "apps/web/src/components/ExecutionTaskProgress.vue",
+    "before_sha256": "510afc0e1444f718273f4c8649855d77843871f6fcd4eedbaa781bd30cf90700",
+    "source_sha256": "7fe036747d3fbe3253594a1844f21ee6997259b5ef992c4af37338730cda5d7d",
+    "isolated_sha256": "7fe036747d3fbe3253594a1844f21ee6997259b5ef992c4af37338730cda5d7d"
+  }
+]

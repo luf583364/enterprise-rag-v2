@@ -1,0 +1,7 @@
+{
+  "path": "apps/api/app/application/bounded_chat_agent.py",
+  "before_sha256": "0b0e2ad5a39e2e7ecc199a71605b70ef9e36a8daaf0e9cb609f33102c96bc509",
+  "source_sha256": "cbe589a65d149da7967ad719233005ef392ebd22adec2bdc9900fc2045c003a0",
+  "isolated_sha256": "cbe589a65d149da7967ad719233005ef392ebd22adec2bdc9900fc2045c003a0",
+  "base": "integrated11 snapshot; no other file changed"
+}

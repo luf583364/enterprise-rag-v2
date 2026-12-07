@@ -1,0 +1,218 @@
+{
+  "state": {
+    "active_release_id": "72d2582b168441fda9ad0193aa96741a",
+    "activation_revision": 8,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-10-26T10:01:44.292906Z"
+  },
+  "draft": {
+    "revision": 31,
+    "base_release_id": "72d2582b168441fda9ad0193aa96741a",
+    "purpose_bindings": [
+      {
+        "purpose_id": "answer",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "question_decompose",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "query_rewrite",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "conversation_title",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "query_understanding",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "workspace_intent",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_base_rerank",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_base_profile",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "embedding",
+        "network_mode": "connected",
+        "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "analysis_planning",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "display_name": "智谱 AI",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "provider_key": "glm",
+        "adapter_id": "glm"
+      },
+      {
+        "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "display_name": "360 ??????",
+        "base_url": "https://www.so.com",
+        "provider_key": "so",
+        "adapter_id": "so_browser"
+      },
+      {
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "display_name": "DeepSeek",
+        "base_url": "https://api.deepseek.com",
+        "provider_key": "deepseek",
+        "adapter_id": "openai_compatible"
+      },
+      {
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "display_name": "Kimi · Moonshot",
+        "base_url": "https://api.moonshot.cn/v1",
+        "provider_key": "moonshot",
+        "adapter_id": "openai_compatible"
+      }
+    ],
+    "models": [
+      {
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "model_id": "glm-5.1",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 2
+      },
+      {
+        "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+        "model_id": "glm-ocr",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 1
+      },
+      {
+        "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+        "model_id": "embedding-3",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 2
+      },
+      {
+        "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+        "model_id": "glm-5.3",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 2
+      },
+      {
+        "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+        "model_id": "glm-5.2",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 1
+      },
+      {
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "model_id": "deepseek-flash",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "revision": 2
+      },
+      {
+        "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "model_id": "deepseek-v4-pro",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "revision": 3
+      },
+      {
+        "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+        "model_id": "kimi-k2.6",
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "revision": 3
+      }
+    ]
+  }
+}

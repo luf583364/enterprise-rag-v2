@@ -1,0 +1,109 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "考勤管理制度规定的上午、下午工作时间分别是什么？请查询制度并给出可定位的引用。",
+    "session_id": "7cde819aedb444d1b8df633d46bdef38",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "cd454500-824f-402b-a842-3ecbbabbafb6",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 17.044023200000083,
+  "first_result_seconds": 16.618080700001883,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "1927db72-8f72-4a3b-b9f8-bb051a23d4d9",
+      "session_id": "7cde819aedb444d1b8df633d46bdef38",
+      "timestamp": "2026-11-02T06:50:04.613608+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "1927db72-8f72-4a3b-b9f8-bb051a23d4d9",
+        "agent_run_id": "715c106f8f195c2d5c6256a1fdff26c85bf3d5e813740a9a75972ce8a52ab05a",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "该问题属于**企业制度/规章内容的查阅与引用**，不涉及已批准的只读业务指标（销售订单数、销售额等），因此无法通过 `fixed"
+    },
+    {
+      "type": "answer_delta",
+      "content": "_monthly_query` 获取。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "同时，本次请求未提供任何附件（附件标识为空），也没有可供读取的制度文件，因此无法定位并引用具体条文。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "---\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "**建议您通过以下方式获取答案：**\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. **上传考勤管理制度文件**作为附件，我可以阅读原文并给出可定位的精确引用（条款号+原文摘录）。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. **在企业OA/制度库中检索**《考勤管理制度》或《员工手册》相关章节，通常在\"工作时间\"或\"考勤时间\"条款中会明确规定上"
+    },
+    {
+      "type": "answer_delta",
+      "content": "午、下午的具体起止时间。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. **咨询人力资源部门**，获取最新版制度的正式文本。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "请您提供制度文件后，我可以立即为您提取并标注可定位引用。"
+    },
+    {
+      "type": "done",
+      "request_id": "1927db72-8f72-4a3b-b9f8-bb051a23d4d9",
+      "latency_ms": 12639
+    }
+  ]
+}

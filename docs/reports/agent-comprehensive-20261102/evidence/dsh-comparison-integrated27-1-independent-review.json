@@ -1,0 +1,68 @@
+{
+  "case": "integrated27-1",
+  "recommendation_candidate_index": 6,
+  "candidate": {
+    "audience": "读者",
+    "body": "基于材料观点，可尝试以下补充建议（非材料原文）：把宏大抽象的“意义追问”拆解为眼前可执行的小事，如每天记录一件当下感到满足的瞬间；练习用一句话复述当天经历来锻炼逻辑表达；在社交场景中预设轻松、非功利的开场话题，以降低陌生社交的冒犯感。",
+    "items": [],
+    "note": "",
+    "schema_version": "attachment-document.v2",
+    "slot": "recommendation",
+    "title": ""
+  },
+  "coverage": [
+    {
+      "available_chunks": 10,
+      "evidence_kinds": [
+        "attachment_chunk_support"
+      ],
+      "file_id": "F1",
+      "reported_execution_coverage": [
+        "complete"
+      ],
+      "reported_source_truncated": false,
+      "selected_chunks": 10,
+      "unselected_available_chunks": 0
+    }
+  ],
+  "supplied_evidence_ids": [
+    "E1",
+    "E2",
+    "E3",
+    "E4",
+    "E5",
+    "E6",
+    "E7",
+    "E8",
+    "E9",
+    "E10"
+  ],
+  "verifier_response": {
+    "outcome": "acceptable",
+    "evidence_ids": [
+      "E3",
+      "E4",
+      "6",
+      "E8",
+      "E10"
+    ]
+  },
+  "invalid_returned_ids": [
+    "6"
+  ],
+  "actual_runtime_reason": "ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH",
+  "runtime_log": "tests/dsh_comparison_runtime/api-integrated27.stdout.log:4",
+  "review_created": false,
+  "main_calls": 2,
+  "mapping_candidate": "材料认为人一生不能马虎的两件事是“找对爱人、找对事业”，分别对应归属感与价值感。当下人们执着追问此问题，源于生活节奏太快，价值感减弱：得到的多是别人的答案而非自己的思考，并习惯于追逐“山顶的问题”（如怎样算成功、怎样才幸福）。作者主张“不要去问山顶的问题”，人生的意义就在眼前——例如手上的手抓饼“真的很好吃”；面对问题时不必强求立刻解决，而是背负问题前进，等到“因果成熟”自然脱落，放下本身就是答案。",
+  "mapping_source_E2": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。",
+  "mapping_verifier_response": {
+    "outcome": "supported",
+    "evidence_ids": [
+      "E2",
+      "E3",
+      "E4"
+    ]
+  },
+  "new_model_calls_by_review": 0
+}

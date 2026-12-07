@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="3" time="23.176" timestamp="2026-11-05T18:41:50.057156+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_query_adapter" name="test_production_query_adapter_keeps_full_view_and_rule_pin[False]" time="8.709"><failure message="pydantic_core._pydantic_core.ValidationError: 1 validation error for SalesDataQueryV1&#10;  Value error, LF queries require complete months within 2024–2025 [type=value_error, input_value={'rule_id': 'sales_order_... 'granularity': 'month'}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/value_error">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.react-five-fixes-check/adapter/test_production_query_adapter_0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001E9DB5326F0&gt;
+empty = False
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('empty',[False,True])
+    async def test_production_query_adapter_keeps_full_view_and_rule_pin(tmp_path,monkeypatch,empty):
+        import app.api.bounded_agent as api
+        import app.api.data_platform as data
+        view=governed_view()
+        if empty:
+            blocks=[{**block,'rows':[],'row_count':0,'preview_row_count':0}
+                    if block['kind']=='data_table' else block for block in view.model_dump()['blocks']
+                    if block['kind'] in {'data_table','limitations'}]
+            view=changed_view(view,blocks=blocks)
+        rule=SimpleNamespace(rule_id='sales_order_count',rule_version='1',definition_hash='a'*64,
+                             source_id='sales_order_analytics',display_name='订单数',can_execute=True)
+        actor=SimpleNamespace(has_capability=lambda capability:True)
+        identities=SimpleNamespace(authorization=SimpleNamespace(resolve=lambda principal:actor))
+        rules=SimpleNamespace(list_rules=lambda **kwargs:[rule],require_query=lambda **kwargs:rule)
+        monkeypatch.setattr(api,'get_identity_service',lambda settings:identities)
+        monkeypatch.setattr(api,'guard',lambda *args:None)
+        monkeypatch.setattr(api,'get_app_config',lambda:SimpleNamespace(analytics={'source_profile':'synthetic'}))
+        async def query(*args):return SimpleNamespace(request_id='query-result',answer_view=view)
+        monkeypatch.setattr(data,'_query',query)
+        store,run=setup(tmp_path)
+        agent=api.build_agent((store,run),request(),object(),SimpleNamespace(data_query_rule_service=rules),
+                              object(),SimpleNamespace(bind_agent_attachment=lambda ref:None))
+&gt;       result=await agent.query('sales_order_count','2022-06-01','2022-08-01')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_bounded_query_adapter.py:38: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+rule_id = 'sales_order_count', start = '2022-06-01', end = '2022-08-01'
+
+    async def query(rule_id,start,end):
+        current()
+        actor=identities.authorization.resolve(principal)
+        rule=container.data_query_rule_service.require_query(actor=actor,rule_id=rule_id)
+        request_type=LogisticsDataQueryRequestV1 if rule.source_id.startswith('logistics_') else SalesDataQueryRequestV1
+&gt;       payload=request_type(rule_id=rule_id,rule_version=rule.rule_version,definition_hash=rule.definition_hash,
+                             period_start=start,period_end_exclusive=end,granularity='month')
+E       pydantic_core._pydantic_core.ValidationError: 1 validation error for SalesDataQueryV1
+E         Value error, LF queries require complete months within 2024–2025 [type=value_error, input_value={'rule_id': 'sales_order_... 'granularity': 'month'}, input_type=dict]
+E           For further information visit https://errors.pydantic.dev/2.13/v/value_error
+
+apps\api\app\api\bounded_agent.py:53: ValidationError</failure></testcase><testcase classname="app.tests.test_bounded_query_adapter" name="test_production_query_adapter_keeps_full_view_and_rule_pin[True]" time="6.859"><failure message="pydantic_core._pydantic_core.ValidationError: 1 validation error for SalesDataQueryV1&#10;  Value error, LF queries require complete months within 2024–2025 [type=value_error, input_value={'rule_id': 'sales_order_... 'granularity': 'month'}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/value_error">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.react-five-fixes-check/adapter/test_production_query_adapter_1')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001E9E00070B0&gt;
+empty = True
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('empty',[False,True])
+    async def test_production_query_adapter_keeps_full_view_and_rule_pin(tmp_path,monkeypatch,empty):
+        import app.api.bounded_agent as api
+        import app.api.data_platform as data
+        view=governed_view()
+        if empty:
+            blocks=[{**block,'rows':[],'row_count':0,'preview_row_count':0}
+                    if block['kind']=='data_table' else block for block in view.model_dump()['blocks']
+                    if block['kind'] in {'data_table','limitations'}]
+            view=changed_view(view,blocks=blocks)
+        rule=SimpleNamespace(rule_id='sales_order_count',rule_version='1',definition_hash='a'*64,
+                             source_id='sales_order_analytics',display_name='订单数',can_execute=True)
+        actor=SimpleNamespace(has_capability=lambda capability:True)
+        identities=SimpleNamespace(authorization=SimpleNamespace(resolve=lambda principal:actor))
+        rules=SimpleNamespace(list_rules=lambda **kwargs:[rule],require_query=lambda **kwargs:rule)
+        monkeypatch.setattr(api,'get_identity_service',lambda settings:identities)
+        monkeypatch.setattr(api,'guard',lambda *args:None)
+        monkeypatch.setattr(api,'get_app_config',lambda:SimpleNamespace(analytics={'source_profile':'synthetic'}))
+        async def query(*args):return SimpleNamespace(request_id='query-result',answer_view=view)
+        monkeypatch.setattr(data,'_query',query)
+        store,run=setup(tmp_path)
+        agent=api.build_agent((store,run),request(),object(),SimpleNamespace(data_query_rule_service=rules),
+                              object(),SimpleNamespace(bind_agent_attachment=lambda ref:None))
+&gt;       result=await agent.query('sales_order_count','2022-06-01','2022-08-01')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_bounded_query_adapter.py:38: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+rule_id = 'sales_order_count', start = '2022-06-01', end = '2022-08-01'
+
+    async def query(rule_id,start,end):
+        current()
+        actor=identities.authorization.resolve(principal)
+        rule=container.data_query_rule_service.require_query(actor=actor,rule_id=rule_id)
+        request_type=LogisticsDataQueryRequestV1 if rule.source_id.startswith('logistics_') else SalesDataQueryRequestV1
+&gt;       payload=request_type(rule_id=rule_id,rule_version=rule.rule_version,definition_hash=rule.definition_hash,
+                             period_start=start,period_end_exclusive=end,granularity='month')
+E       pydantic_core._pydantic_core.ValidationError: 1 validation error for SalesDataQueryV1
+E         Value error, LF queries require complete months within 2024–2025 [type=value_error, input_value={'rule_id': 'sales_order_... 'granularity': 'month'}, input_type=dict]
+E           For further information visit https://errors.pydantic.dev/2.13/v/value_error
+
+apps\api\app\api\bounded_agent.py:53: ValidationError</failure></testcase><testcase classname="app.tests.test_bounded_query_adapter" name="test_only_knowledge_citations_bind_kb_documents_and_empty_events_keep_pins" time="0.056" /></testsuite></testsuites>

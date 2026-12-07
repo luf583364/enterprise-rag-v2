@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="6.019" timestamp="2026-11-04T09:50:19.254805+08:00" hostname="Shuker"><testcase classname="" name="app.tests.test_attachment_draft_strategy" time="0.000"><error message="collection failure">E:\python3.12.8\Lib\site-packages\_pytest\python.py:507: in importtestmodule
+    mod = import_path(
+E:\python3.12.8\Lib\site-packages\_pytest\pathlib.py:587: in import_path
+    importlib.import_module(module_name)
+E:\python3.12.8\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+&lt;frozen importlib._bootstrap&gt;:1387: in _gcd_import
+    ???
+&lt;frozen importlib._bootstrap&gt;:1360: in _find_and_load
+    ???
+&lt;frozen importlib._bootstrap&gt;:1331: in _find_and_load_unlocked
+    ???
+&lt;frozen importlib._bootstrap&gt;:935: in _load_unlocked
+    ???
+E:\python3.12.8\Lib\site-packages\_pytest\assertion\rewrite.py:188: in exec_module
+    source_stat, co = _rewrite_test(fn, self.config)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\site-packages\_pytest\assertion\rewrite.py:357: in _rewrite_test
+    tree = ast.parse(source, filename=strfn)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\ast.py:52: in parse
+    return compile(source, filename, mode, flags,
+E     File "E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\tests\test_attachment_draft_strategy.py", line 178
+E       from pathlib import Path
+E   IndentationError: unexpected indent</error></testcase></testsuite></testsuites>

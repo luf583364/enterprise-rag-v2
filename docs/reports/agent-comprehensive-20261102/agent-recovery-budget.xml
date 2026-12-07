@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="11" time="7.315" timestamp="2026-11-02T15:43:11.782739+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_chat_agent" name="test_same_request_replays_but_changed_input_conflicts" time="2.061" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_new_transport_negotiation_does_not_rebind_old_task" time="0.026" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_budget_and_cancel_survive_restart" time="0.089" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_real_graph_passes_read_result_into_write_and_generates_exact_file" time="0.245" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_invalid_parameters_reach_next_turn_without_side_effects" time="0.207" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_export_reuses_verified_file_and_refuses_changed_values" time="0.185" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_disjoint_periods_preserve_all_rows_in_one_table_and_download" time="0.187" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_read_without_write_uses_grounded_attachment_delivery" time="0.149" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_graph_stops_at_original_budget_after_repeated_invalid_parameters" time="0.199" /><testcase classname="app.tests.test_bounded_chat_agent" name="test_export_failure_resume_reuses_query_result_and_original_checkpoint" time="0.120"><failure message="assert (True and 0 == 1)&#10; +  where True = any(&lt;generator object test_export_failure_resume_reuses_query_result_and_original_checkpoint.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000025FAC9336B0&gt;)&#10; +  and   0 = len([])">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/ac15/test_export_failure_resume_reu0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000025FAC91D160&gt;
+
+    @pytest.mark.anyio
+    async def test_export_failure_resume_reuses_query_result_and_original_checkpoint(tmp_path,monkeypatch):
+        import app.application.bounded_chat_agent as module
+        original=module.write_table_candidate; writes=[];queries=[]
+        def writer(*args,**kwargs):
+            writes.append(1)
+            if len(writes)==1:raise OSError('temporary output failure')
+            return original(*args,**kwargs)
+        monkeypatch.setattr(module,'write_table_candidate',writer)
+        async def query(rule,start,end):
+            queries.append(1)
+            return {'columns':['month','count'],'rows':[['2025-01',10]],'source_id':'sales',
+                    'source_profile':'validation_snapshot','period_start':start,'period_end_exclusive':end}
+        state,_,events,agent=await run_agent(tmp_path,[('fixed_monthly_query',{'rule_id':'sales_order_count',
+            'period_start':'2025-01-01','period_end_exclusive':'2025-02-01','excel':True})],query=query)
+&gt;       assert any(e.type=='error' for e in events) and len(queries)==1
+E       assert (True and 0 == 1)
+E        +  where True = any(&lt;generator object test_export_failure_resume_reuses_query_result_and_original_checkpoint.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000025FAC9336B0&gt;)
+E        +  and   0 = len([])
+
+apps\api\app\tests\test_bounded_chat_agent.py:172: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_chat_agent" name="test_flag_is_off_by_default_and_mirrored_without_enabling_shared_runtime" time="0.040" /></testsuite></testsuites>

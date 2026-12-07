@@ -1,0 +1,30 @@
+{
+  "model_calls": 0,
+  "runtime_loaded": false,
+  "replays": [
+    {
+      "case": "1",
+      "wire_index": 3,
+      "raw_evidence_sha256": "b0164f78b4eb41609b8f7d44e7521ccc6935b4884aa00652d806f5338f2f9d63",
+      "raw_verdict": "supported",
+      "current_outcome": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+      "bounded_feedback": "该表述未保留引文的频率限定“往往”；请保留同等限定，或引用相应原文。"
+    },
+    {
+      "case": "1",
+      "wire_index": 9,
+      "raw_evidence_sha256": "b0164f78b4eb41609b8f7d44e7521ccc6935b4884aa00652d806f5338f2f9d63",
+      "raw_verdict": "supported",
+      "current_outcome": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+      "bounded_feedback": "该表述未保留引文的频率限定“往往”；请保留同等限定，或引用相应原文。"
+    },
+    {
+      "case": "maintenance",
+      "wire_index": 4,
+      "raw_evidence_sha256": "f4bf34e2868475158ae1a97844496f44de58fccf4e0bc7e22631584dc7d62b5f",
+      "raw_verdict": "unsupported",
+      "current_outcome": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+      "bounded_feedback": "The selected evidence only includes two rows from the list and does not cover the entire proposal text, so absence of renewal total amount, service start/end dates, and specific serial numbers for eac"
+    }
+  ]
+}

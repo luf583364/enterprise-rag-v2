@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-11-04T04:11:48.9508052Z",
+  "prior_pid": 38928,
+  "prior_process_present": false,
+  "port": 5128,
+  "listener_present": false,
+  "business_requests_started": 4,
+  "authorized_limit": 5,
+  "revoked_grants": 6,
+  "temporary_manager_absent": true,
+  "grant_receipt": "dsh-comparison-integrated44-cleanup.json"
+}

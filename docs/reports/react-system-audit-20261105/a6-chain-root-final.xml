@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="43" time="71.828" timestamp="2026-11-05T21:05:12.684271+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_goal_selection_bridge" name="test_reservation_survives_restart_and_cannot_refund_unknown_calls" time="0.797" /><testcase classname="app.tests.test_bounded_goal_selection_bridge" name="test_original_route_is_prepared_once_and_survives_private_snapshot" time="0.047" /><testcase classname="app.tests.test_bounded_goal_selection_bridge" name="test_selected_delivery_stream_history_and_parent_constraints" time="3.761" /><testcase classname="app.tests.test_bounded_goal_selection_flags" name="test_default_off_and_enabled_local_profile" time="0.072" /><testcase classname="app.tests.test_bounded_goal_selection_flags" name="test_missing_dependencies_reject_incomplete_enablement" time="0.005" /><testcase classname="app.tests.test_bounded_goal_selection_flags" name="test_audit_mirrors_and_chinese_comments_are_complete" time="0.042" /><testcase classname="app.tests.test_goal_selection" name="test_mixed_plan_knowledge_selection_keeps_original_closure_and_zero_business_io" time="0.015" /><testcase classname="app.tests.test_goal_selection" name="test_disabled_selection_refuses_but_old_full_execution_remains_unchanged" time="0.011" /><testcase classname="app.tests.test_goal_selection" name="test_bad_selection_hash_and_cancellation_stop_before_any_tool_io" time="0.012" /><testcase classname="app.tests.test_goal_selection" name="test_durable_remaining_budget_keeps_original_parent_and_fixed_deadline_on_restart" time="0.024" /><testcase classname="app.tests.test_goal_selection" name="test_expired_or_oversized_durable_budget_is_not_an_execution_authority" time="0.010" /><testcase classname="app.tests.test_goal_selection" name="test_selection_and_full_execution_cannot_reset_each_others_original_budget" time="0.019" /><testcase classname="app.tests.test_goal_selection" name="test_cross_request_selection_and_query_view_dependency_are_refused" time="0.012" /><testcase classname="app.tests.test_goal_selection" name="test_missing_dependency_is_blocked_and_real_original_result_can_be_bound" time="0.011" /><testcase classname="app.tests.test_goal_selection" name="test_parent_budget_is_shared_across_distinct_selections" time="0.019" /><testcase classname="app.tests.test_goal_selection_analysis" name="test_original_requirement_subset_is_verified_without_deferred_failure[False]" time="3.710" /><testcase classname="app.tests.test_goal_selection_analysis" name="test_original_requirement_subset_is_verified_without_deferred_failure[True]" time="3.696" /><testcase classname="app.tests.test_goal_selection_analysis" name="test_selection_coverage_rejects_foreign_or_changed_parent[route]" time="3.665" /><testcase classname="app.tests.test_goal_selection_analysis" name="test_selection_coverage_rejects_foreign_or_changed_parent[grant]" time="3.696" /><testcase classname="app.tests.test_goal_selection_analysis" name="test_selection_coverage_rejects_foreign_or_changed_parent[requirement]" time="3.617" /><testcase classname="app.tests.test_goal_selection_analysis" name="test_selection_coverage_rejects_foreign_or_changed_parent[compilation]" time="3.687" /><testcase classname="app.tests.test_goal_selection_analysis" name="test_selection_coverage_rejects_foreign_or_changed_parent[batch]" time="3.710" /><testcase classname="app.tests.test_goal_selection_analysis" name="test_selected_analysis_cancellation_stops_before_generation" time="3.666" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_real_chat_stream_rejects_business_plan_before_any_capability_io" time="0.038"><failure message="ValueError: GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE">monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001D4924B67B0&gt;
+
+    @pytest.mark.anyio
+    async def test_real_chat_stream_rejects_business_plan_before_any_capability_io(monkeypatch):
+        _enable_shared_context(monkeypatch)
+        text, envelope, result = business_plan()
+        forbidden = Forbidden()
+        planned = []
+    
+        def plan(**kwargs):
+            planned.append(kwargs)
+            return result
+    
+&gt;       events = [event async for event in run_chat_stream(request().model_copy(update={
+            "message": text, "session_id": envelope.conversation_context.conversation_session_id,
+            "attachment_refs": []}), query_envelope=envelope,
+            route_plan_service=SimpleNamespace(plan=plan), answer_service=forbidden,
+            db_service=forbidden, business_service=forbidden,
+            goal_selection_parent_consumer=lambda *_: (_ for _ in ()).throw(AssertionError("Unsupported old plan cannot be prepared")))]
+
+apps\api\app\tests\test_bounded_knowledge_loop.py:66: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\application\chat_service.py:730: in run_chat_stream
+    async for event in selected_goal_events(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+request = ChatRequest(reasoning_effort=None, network_contract_version=None, answer_method=None, expected_network_binding_revisio...very_stream_version=None, verified_section_stream_version=None, expected_session_revision=0, clarification_resume=None)
+request_id = 'req-1'
+planning = RoutePlanningResult(status='planned', plan=RoutePlan(schema_version='route-plan.v1', route_plan_id='route-plan:9456bdf...BUSINESS_IDENTIFIER_SELECTED', 'BUSINESS_IDENTIFIER_DETERMINISTIC', 'REGISTERED_GOAL_ROUTED'), multi_goal_handoff=None)
+runtime = None, assembler = None, strategy = None, verifier = None
+budget = None
+prepare = &lt;function test_real_chat_stream_rejects_business_plan_before_any_capability_io.&lt;locals&gt;.&lt;lambda&gt; at 0x000001D49249E480&gt;
+selection = None, consume = None, check = None, remaining_calls = None
+deadline = None, business_date_reader = None, topic_review_reader = None
+business_date_review_enabled = False, document_topics_enabled = False
+
+    async def selected_goal_events(request, *, request_id, planning, runtime, assembler,
+            strategy, verifier, budget, prepare, selection, consume, check,
+            remaining_calls, deadline,
+            business_date_reader, topic_review_reader, business_date_review_enabled,
+            document_topics_enabled):
+        from app.application.chat_service import MAX_EXECUTION_ELAPSED_MS, _project_primary_citation
+        from app.application.goal_delivery_projection import render_goal_delivery_text
+        from app.application.goal_selection_delivery import finish_selected_knowledge
+    
+        handoff = planning.multi_goal_handoff if planning is not None else None
+        if (handoff is None or type(handoff.route) is not RoutePlanV3
+                or handoff.route.clarification is not None or handoff.pending_state is not None
+                or handoff.previous_pending_state is not None or runtime is None):
+&gt;           raise ValueError('GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE')
+E           ValueError: GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE
+
+apps\api\app\application\selected_goal_chat.py:30: ValueError</failure></testcase><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_knowledge_scope_without_routing_prerequisites_fails_closed[envelope]" time="0.015" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_knowledge_scope_without_routing_prerequisites_fails_closed[routing]" time="0.014" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_knowledge_scope_without_routing_prerequisites_fails_closed[both]" time="0.014" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_old_chat_entry_without_selection_keeps_its_direct_response" time="0.036" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_missing_built_route_plan_cannot_fall_back_to_capability_io[no_plan]" time="0.039"><failure message="ValueError: GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE">monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001D4924DA990&gt;
+failure = 'no_plan'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("failure", ["no_plan", "builder_error"])
+    async def test_missing_built_route_plan_cannot_fall_back_to_capability_io(monkeypatch, failure):
+        _enable_shared_context(monkeypatch)
+        text, envelope, _ = business_plan()
+        forbidden = Forbidden()
+    
+        def plan(**kwargs):
+            if failure == "builder_error":
+                raise RuntimeError("synthetic plan builder failure")
+            return None
+    
+&gt;       events = [event async for event in run_chat_stream(request().model_copy(update={
+            "message": text, "session_id": envelope.conversation_context.conversation_session_id}),
+            query_envelope=envelope, route_plan_service=SimpleNamespace(plan=plan),
+            answer_service=forbidden, db_service=forbidden, business_service=forbidden,
+            goal_selection_parent_consumer=lambda *_: (_ for _ in ()).throw(AssertionError("A missing plan cannot execute")))]
+
+apps\api\app\tests\test_bounded_knowledge_loop.py:114: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\application\chat_service.py:730: in run_chat_stream
+    async for event in selected_goal_events(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+request = ChatRequest(reasoning_effort=None, network_contract_version=None, answer_method=None, expected_network_binding_revisio...very_stream_version=None, verified_section_stream_version=None, expected_session_revision=0, clarification_resume=None)
+request_id = 'req-1', planning = None, runtime = None, assembler = None
+strategy = None, verifier = None, budget = None
+prepare = &lt;function test_missing_built_route_plan_cannot_fall_back_to_capability_io.&lt;locals&gt;.&lt;lambda&gt; at 0x000001D4935B5440&gt;
+selection = None, consume = None, check = None, remaining_calls = None
+deadline = None, business_date_reader = None, topic_review_reader = None
+business_date_review_enabled = False, document_topics_enabled = False
+
+    async def selected_goal_events(request, *, request_id, planning, runtime, assembler,
+            strategy, verifier, budget, prepare, selection, consume, check,
+            remaining_calls, deadline,
+            business_date_reader, topic_review_reader, business_date_review_enabled,
+            document_topics_enabled):
+        from app.application.chat_service import MAX_EXECUTION_ELAPSED_MS, _project_primary_citation
+        from app.application.goal_delivery_projection import render_goal_delivery_text
+        from app.application.goal_selection_delivery import finish_selected_knowledge
+    
+        handoff = planning.multi_goal_handoff if planning is not None else None
+        if (handoff is None or type(handoff.route) is not RoutePlanV3
+                or handoff.route.clarification is not None or handoff.pending_state is not None
+                or handoff.previous_pending_state is not None or runtime is None):
+&gt;           raise ValueError('GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE')
+E           ValueError: GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE
+
+apps\api\app\application\selected_goal_chat.py:30: ValueError</failure></testcase><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_missing_built_route_plan_cannot_fall_back_to_capability_io[builder_error]" time="0.039"><failure message="ValueError: GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE">monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001D4924DAFC0&gt;
+failure = 'builder_error'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("failure", ["no_plan", "builder_error"])
+    async def test_missing_built_route_plan_cannot_fall_back_to_capability_io(monkeypatch, failure):
+        _enable_shared_context(monkeypatch)
+        text, envelope, _ = business_plan()
+        forbidden = Forbidden()
+    
+        def plan(**kwargs):
+            if failure == "builder_error":
+                raise RuntimeError("synthetic plan builder failure")
+            return None
+    
+&gt;       events = [event async for event in run_chat_stream(request().model_copy(update={
+            "message": text, "session_id": envelope.conversation_context.conversation_session_id}),
+            query_envelope=envelope, route_plan_service=SimpleNamespace(plan=plan),
+            answer_service=forbidden, db_service=forbidden, business_service=forbidden,
+            goal_selection_parent_consumer=lambda *_: (_ for _ in ()).throw(AssertionError("A missing plan cannot execute")))]
+
+apps\api\app\tests\test_bounded_knowledge_loop.py:114: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\application\chat_service.py:730: in run_chat_stream
+    async for event in selected_goal_events(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+request = ChatRequest(reasoning_effort=None, network_contract_version=None, answer_method=None, expected_network_binding_revisio...very_stream_version=None, verified_section_stream_version=None, expected_session_revision=0, clarification_resume=None)
+request_id = 'req-1', planning = None, runtime = None, assembler = None
+strategy = None, verifier = None, budget = None
+prepare = &lt;function test_missing_built_route_plan_cannot_fall_back_to_capability_io.&lt;locals&gt;.&lt;lambda&gt; at 0x000001D4935B51C0&gt;
+selection = None, consume = None, check = None, remaining_calls = None
+deadline = None, business_date_reader = None, topic_review_reader = None
+business_date_review_enabled = False, document_topics_enabled = False
+
+    async def selected_goal_events(request, *, request_id, planning, runtime, assembler,
+            strategy, verifier, budget, prepare, selection, consume, check,
+            remaining_calls, deadline,
+            business_date_reader, topic_review_reader, business_date_review_enabled,
+            document_topics_enabled):
+        from app.application.chat_service import MAX_EXECUTION_ELAPSED_MS, _project_primary_citation
+        from app.application.goal_delivery_projection import render_goal_delivery_text
+        from app.application.goal_selection_delivery import finish_selected_knowledge
+    
+        handoff = planning.multi_goal_handoff if planning is not None else None
+        if (handoff is None or type(handoff.route) is not RoutePlanV3
+                or handoff.route.clarification is not None or handoff.pending_state is not None
+                or handoff.previous_pending_state is not None or runtime is None):
+&gt;           raise ValueError('GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE')
+E           ValueError: GOAL_SELECTION_ORIGINAL_PLAN_UNAVAILABLE
+
+apps\api\app\application\selected_goal_chat.py:30: ValueError</failure></testcase><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_knowledge_selection_cannot_enter_a_skill_before_routing[skill_selection]" time="0.014" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_knowledge_selection_cannot_enter_a_skill_before_routing[instruction_skill_selection]" time="0.014" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_knowledge_query_gap_loop_retains_sources_file_and_exact_history" time="9.715" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_cancel_after_knowledge_verification_cannot_execute_next_query" time="4.046" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_real_scope_guard_pins_knowledge_release_without_breaking_old_records[release]" time="0.034" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_real_scope_guard_pins_knowledge_release_without_breaking_old_records[removed_kb]" time="0.035" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_real_scope_guard_pins_knowledge_release_without_breaking_old_records[legacy]" time="0.035" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_default_off_knowledge_preserves_full_runtime_delivery" time="0.395" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_completed_query_cannot_be_replayed_through_whole_runtime" time="0.660" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence[view]" time="4.010"><failure message="assert False&#10; +  where False = any(&lt;generator object test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001D4963F81E0&gt;)">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.react-selection-check/selection-loaded/test_foreign_knowledge_receipt0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001D4962CB920&gt;
+mismatch = 'view'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("mismatch", ["view", "start", "session", "done"])
+    async def test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence(tmp_path, monkeypatch, mismatch):
+        view = knowledge_view()
+        original = "核对制度并查询订单"
+        handoff, selected_legacy, _, _ = selected_knowledge_legacy(tmp_path, monkeypatch, original)
+        original = handoff.packet.envelope.raw_query
+        chat = request().model_copy(update={"message": original, "attachment_refs": []})
+        store, run = setup(tmp_path, chat)
+        expected = handoff.grant.request_id
+        queries = []
+    
+        async def query(*args):
+            queries.append(args)
+            raise AssertionError("Wrong-bound knowledge must stop dependent execution")
+    
+        async def legacy(candidate, **kwargs):
+            if kwargs.get("goal_selection_parent_consumer") is not None:
+                async for event in selected_legacy(candidate, **kwargs):
+                    yield event
+                return
+            if mismatch in {"start", "session"}:
+                yield StartEvent(request_id="foreign" if mismatch == "start" else expected,
+                    session_id="foreign-session" if mismatch == "session" else candidate.session_id,
+                    timestamp="2026-11-05T00:00:00Z")
+            if mismatch == "view":
+                kwargs["delivery_view_consumer"](view)
+                yield DoneEvent(request_id=expected, latency_ms=1)
+            else:
+                async for event in selected_legacy(candidate, **kwargs):
+                    yield DoneEvent(request_id="foreign", latency_ms=1) if event.type == "done" and mismatch == "done" else event
+    
+        adapter = Adapter([("search_enterprise_knowledge", {"query":"核对制度", "goal_ids": [handoff.route.goals[0].goal_id]})])
+        agent = BoundedChatAgent(store=store, run_id=run, guard=lambda:[{"rule_id":"sales_order_count"}],
+            query=query, read_sources=lambda:(), bind_sources=lambda ref:None, knowledge_selection_enabled=True)
+        events = [event async for event in agent.stream(chat, runtime=SimpleNamespace(resolve=lambda *args:adapter),
+            sources=None, legacy=legacy, request_id_override=expected)]
+        assert not queries and not store.read(run).get("capability_results")
+        assert not any(event.type in {"answer_delta", "agent_files", "citations"} for event in events)
+&gt;       assert any(event.type == "error" and event.code == "AGENT_KNOWLEDGE_REQUEST_CHANGED" for event in events)
+E       assert False
+E        +  where False = any(&lt;generator object test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence.&lt;locals&gt;.&lt;genexpr&gt; at 0x000001D4963F81E0&gt;)
+
+apps\api\app\tests\test_bounded_knowledge_loop.py:441: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence[start]" time="3.992" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence[session]" time="4.003" /><testcase classname="app.tests.test_bounded_knowledge_loop" name="test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence[done]" time="4.065" /></testsuite></testsuites>

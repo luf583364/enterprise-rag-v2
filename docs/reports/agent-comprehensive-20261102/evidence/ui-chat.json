@@ -1,0 +1,26 @@
+{
+  "entry": "employee browser chat",
+  "status": 200,
+  "runId": "9dbcc05051441f3b8598f78297eb1c2352446a4d06e1f7ac01fabcbc4ad04908",
+  "input": {
+    "message": "你好，请用一句话介绍自己。",
+    "session_id": "session-8810e13e-f3bb-48a6-97bc-e40342849d1a",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": "report-delivery-progress.v1",
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": "verified-section-stream.v1",
+    "client_correlation_id": "turn-7b9cceb9-b230-43b4-bf56-e8374ca85618",
+    "expected_session_revision": 0,
+    "attachment_refs": [],
+    "attachment_analysis_refresh": false,
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "wire": "id: 1\nevent: start\ndata: {\"type\": \"start\", \"request_id\": \"b52e13c2-77d1-4a9c-89bb-2c4917279a84\", \"session_id\": \"session-8810e13e-f3bb-48a6-97bc-e40342849d1a\", \"timestamp\": \"2026-11-02T07:42:48.574240+00:00\"}\n\nid: 2\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"b52e13c2-77d1-4a9c-89bb-2c4917279a84\", \"agent_run_id\": \"9dbcc05051441f3b8598f78297eb1c2352446a4d06e1f7ac01fabcbc4ad04908\", \"sequence\": 2, \"plan_revision\": 0, \"phase\": \"delivery\", \"status\": \"completed\", \"nodes\": []}}\n\nid: 3\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"你好！我是您的企业助手，可以帮您查询已授权的销售指标数据、读取和分析附件内容、检索企业知识库，并支持生成整理好的文件，随时为您服\"}\n\nid: 4\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"务。\"}\n\nid: 5\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"b52e13c2-77d1-4a9c-89bb-2c4917279a84\", \"latency_ms\": 2969}\n\n",
+  "errors": []
+}

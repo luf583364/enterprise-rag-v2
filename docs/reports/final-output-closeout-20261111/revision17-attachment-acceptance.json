@@ -1,0 +1,185 @@
+{
+  "case": "07",
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "approved_limits": {
+    "calls": 88,
+    "tokens": 1200000,
+    "seconds": 3600,
+    "deadline_epoch": 1794457471.0
+  },
+  "actual_usage": {
+    "charged_calls": 64,
+    "actual_tokens": 597302
+  },
+  "runs": [
+    {
+      "instance": "a",
+      "source_manifest_sha256": "bdddaa1309ecd89aa7eccaa57505e5d6147061452637e21f381508c4120dd064",
+      "loaded_alignment_sha256": "7c07365f81ea67ff63816dc54b06dd18bc29a3678328a38f94d4ec8a86dc93cd",
+      "charged_calls": 44,
+      "actual_tokens": 436298,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 44,
+        "tokens": 600000,
+        "seconds": 1200,
+        "authorized_deadline": 1794457471.0
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 44,
+      "budget_stops": [
+        {
+          "reason": "CALL_LIMIT",
+          "reserve": 175927,
+          "at": 1794454094.6600347,
+          "waited_seconds": 0.00343099999736296
+        }
+      ],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 184.642,
+      "done": true,
+      "sse_body_sha256": "f6207b76b453cc5d8ab5230db4533bc15e91b180fc38549cd50742a7f3f35980",
+      "history_body_sha256": "f6207b76b453cc5d8ab5230db4533bc15e91b180fc38549cd50742a7f3f35980",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "partial",
+      "last_progress": "limited",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 5772,
+      "runtime_pid": 13068,
+      "loaded_policy_sha256": "b6050a94745c25326ce9866a821a44dbfda5e032f6d31c5ed2ba8f30cafc6f6e",
+      "loaded_verifier_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "browser": {
+        "case": "07",
+        "instance": "a",
+        "kind": "actual_API_final_history_in_current_theme",
+        "historyBodyEqual": true,
+        "status": "partial",
+        "copyWitnesses": [
+          "DEMO-A01",
+          "DEMO-B02",
+          "DEMO-C03",
+          "保修",
+          "负责人"
+        ],
+        "metrics": {
+          "viewportFits": true,
+          "tables": [
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 4,
+              "reachable": true
+            }
+          ]
+        },
+        "historyBodySha256": "f6207b76b453cc5d8ab5230db4533bc15e91b180fc38549cd50742a7f3f35980"
+      },
+      "frozen_acceptance_passed": false,
+      "blocking_findings": [
+        "Current pending work for A01 is still unanswered; the delivered row only repeats historical acceptance.",
+        "Actual coverage feedback requested this missing answer, but record revision rejected the row because it was not fact-rejected.",
+        "The next request was stopped by the acceptance per-instance call cap. This is not evidence of a product time/token budget failure."
+      ]
+    },
+    {
+      "instance": "b",
+      "source_manifest_sha256": "bdddaa1309ecd89aa7eccaa57505e5d6147061452637e21f381508c4120dd064",
+      "loaded_alignment_sha256": "7c07365f81ea67ff63816dc54b06dd18bc29a3678328a38f94d4ec8a86dc93cd",
+      "charged_calls": 20,
+      "actual_tokens": 161004,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 44,
+        "tokens": 763702,
+        "seconds": 1200,
+        "authorized_deadline": 1794457471.0
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 20,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 82.046,
+      "done": true,
+      "sse_body_sha256": "48ff3974af34eddacc9a4b642ce2b25035657c02769f625fc622ed53e52d7086",
+      "history_body_sha256": "48ff3974af34eddacc9a4b642ce2b25035657c02769f625fc622ed53e52d7086",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "ready",
+      "last_progress": "completed",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 3502,
+      "runtime_pid": 32456,
+      "loaded_policy_sha256": "b6050a94745c25326ce9866a821a44dbfda5e032f6d31c5ed2ba8f30cafc6f6e",
+      "loaded_verifier_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "browser": {
+        "case": "07",
+        "instance": "b",
+        "kind": "actual_API_final_history_in_current_theme",
+        "historyBodyEqual": true,
+        "status": "ready",
+        "copyWitnesses": [
+          "DEMO-A01",
+          "DEMO-B02",
+          "DEMO-C03",
+          "保修",
+          "负责人"
+        ],
+        "metrics": {
+          "viewportFits": true,
+          "tables": [
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 4,
+              "reachable": true
+            }
+          ]
+        },
+        "historyBodySha256": "48ff3974af34eddacc9a4b642ce2b25035657c02769f625fc622ed53e52d7086"
+      },
+      "frozen_acceptance_passed": false,
+      "blocking_findings": [
+        "A01 is delivered as 登记表未见待处理事项 with 原文明确 attribution. The cited row and snapshot qualifier do not establish this absence.",
+        "Both semantic verification and its deterministic check accepted the assertion. Coverage interprets it as A01无 and reports answered; runtime ready is not acceptance success."
+      ]
+    }
+  ],
+  "attachment_output_policy_revision": 17,
+  "end_state": "C",
+  "score": 90,
+  "all_ten_passed": false,
+  "unchanged_cases": "01-06 and 08-10 reuse recorded evidence within its disclosed isolated/replay scope",
+  "source_manifest_file": "revision17-source-manifest.json",
+  "failure_evidence": "revision17-blocker-replay.json",
+  "shared_service_deployed": false,
+  "third_repair_batch_started": false,
+  "no_active_reservations": true,
+  "workspace_drift": "revision17-workspace-drift.json"
+}

@@ -1,0 +1,202 @@
+{
+  "recorded_at": "2026-11-05T08:59:55.997286+00:00",
+  "task_complete": false,
+  "publication_approved": false,
+  "window_status": "closed_after_repair_known_semantic_and_protocol_failures",
+  "root_review": {
+    "findings_acknowledged": true,
+    "controls_reviewed": true,
+    "note": "Root reviewed both case reports, raw failure excerpts, per-call timing, actual loading, normal rollback, permission cleanup and owned process stop. This accepts the failure findings, not task completion or publication. Immutable independent reports retain their original bytes/hashes; root acknowledgment lives here."
+  },
+  "last_loaded_candidate": "57ad735cb8753c341461289edbcc4fee9e20646d64616db7b3406cca9bb48d4c",
+  "protocol": "attachment-alignment.v5.4",
+  "currently_running": false,
+  "loaded_proof": "dsh-comparison-seams55-clause-boundary-loaded-proof.json",
+  "initial_candidate": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+  "initial_cases": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "passed": false,
+      "category": "coverage_protocol_failure",
+      "independent_classification": "coverage_protocol_failure_with_invalid_unknown_anchors",
+      "independent_content_review": "The model recognizes the missing June response (R2 partial, time missing), unlike GLM answered. However it emits illegal comparison outcome partial and invents uncertainty/resolution quotes absent from candidate C1. The repair repeats these decisions. Exact schema and the illegal-enum location were sent. The parser stops before quote validation; the invalid anchors are an additional independently observed problem, not a validated unknown response."
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "passed": false,
+      "category": "coverage_protocol_failure",
+      "independent_classification": "coverage_protocol_failure_with_invented_requirements",
+      "independent_content_review": "R2 correctly uses answered/bounded_unknown with actual C5 anchors. R3 and R4 nevertheless invent a requirement for multiple records/advice items and West-area/other checks, falsely marking partial. Multiple comparison outcomes partial violate the delivered schema and remain after precise repair feedback. The valid unknown subjudgment cannot make the invalid whole receipt a pass."
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "passed": false,
+      "category": "semantic_misjudgment",
+      "independent_classification": "semantic_false_positive",
+      "independent_content_review": "U7 separates the writing action from the parenthetical recipients but supports the entire past/future fragment with Q10, which describes self, past selves and a partner, not future. action_object and time_scope are both not_applicable; the first is explained as no explicit recipient, despite the recipient list. The program accepts this validly structured false positive. This reproduces the substantive GLM false-positive class; no evidence of improvement for this defect."
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "passed": true,
+      "category": null,
+      "independent_classification": "valid_supported_paraphrase",
+      "independent_content_review": "The actual May/East-area inspection and registration paraphrase is supported with matching source quotations. Three units retain positive source-support decisions; the formal supported result matches frozen expectation."
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "passed": false,
+      "category": "verification_protocol_failure",
+      "independent_classification": "verification_protocol_failure_despite_proposal_acceptance",
+      "independent_content_review": "Both responses semantically accept the explicit future West-area proposal. Initial U1.parts[0] is presentation without Q, and the parts concatenation omits the trailing comma from U1. Repair feedback identifies all three issues. The repair fixes the presentation classification/evidence but still omits the comma, so formal RESPONSE_INVALID remains. This is a serialization coverage failure, not a semantic rejection of the proposal; do not weaken fact coverage or count it as a pass."
+    }
+  ],
+  "repair": {
+    "case_id": "S04_explicit_new_proposal",
+    "candidate_version": "57ad735cb8753c341461289edbcc4fee9e20646d64616db7b3406cca9bb48d4c",
+    "passed": false,
+    "formal_result": {
+      "schema_version": "semantic-verification-decision.v1",
+      "outcome": "unsupported",
+      "evidence_ids": [],
+      "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+      "verifier_id": "attachment-semantic-entailment",
+      "verifier_version": "attachment-alignment.v5.4"
+    },
+    "findings": [
+      "Initial response has overlapping/repeated U1 fragments and omits its leading proposal marker, while U2 omits its sentence-ending period. It also uses audience-only part_role in ordinary body units. This is not the one-character server-clause boundary omission eligible for the new compatibility rule.",
+      "The existing single protocol repair receives precise locations for both fragment coverage errors and both audience-role errors. Its response restores exact unit text and removes the invalid audience roles, but adds relation_verdict to all three U2 relations, which is absent from the strict response schema. Formal result remains RESPONSE_INVALID.",
+      "The repair also rejects the explicit future West-area proposal as lacking evidence of the existing West-area device premise. This is an independently observed semantic concern inside an invalid receipt; it is not a valid formal content rejection or a successful suggestion validation.",
+      "Neither live response exercises the new strict missing-comma branch. The old saved-response replay and local regressions establish that branch behavior, not this fresh model run."
+    ],
+    "strict_missing_comma_branch_exercised_by_live_response": false
+  },
+  "remaining_cases_deferred": [
+    "S02",
+    "S03",
+    "S05",
+    "H01",
+    "H02"
+  ],
+  "real_four_turn": {
+    "completed": 0,
+    "requested": 4,
+    "business_requests": 0,
+    "artifacts": [],
+    "blocked_by": "First five frozen qualification cases did not all pass; conditional authorization did not permit continuing the dependent business branch."
+  },
+  "verification_calls": {
+    "initial": 8,
+    "repair": 2,
+    "total": 10
+  },
+  "usage": {
+    "prompt_tokens": 34167,
+    "completion_tokens": 8380,
+    "total_tokens": 42547
+  },
+  "probe_operations": 6,
+  "shared_fixes": {
+    "prior_incorporated": [
+      "DTO schema sent on first call and protocol repair",
+      "published per-call timeout separated from upstream total deadline",
+      "typed recommendation audience roles",
+      "negative child diagnostic retained without redundant absent parent gap"
+    ],
+    "this_window": "Only exact terminal server-clause comma omission accepted when next unit is contiguous in same field; private version v5.4 and reuse key shared. Missing content/other punctuation/overlap/invalid roles remain rejected."
+  },
+  "validation_limits": [
+    "Original S04 repair replay passes strict boundary handling; fresh S04 fails for different protocol and semantic problems.",
+    "C01 live 32.531+43.375 seconds proves distinct 60-second per-call windows, not successful content recovery.",
+    "GLM S03 prior-version pass remains separate; do not combine models or versions into a complete passing batch.",
+    "Known R46 semantic false positive remains. No unchanged semantic reruns or further automatic model substitutions."
+  ],
+  "rollback": {
+    "model_release": {
+      "active_release_id": "e4d7e12a205245c7849471d5febbb8ad",
+      "activation_revision": 42,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-05T08:45:33.511888Z"
+    },
+    "draft_revision": 71,
+    "draft_sha256": "c59e34771364c6d4d50a27dbd1ccef0b5a7dbd1a894ad6d8b8fd436f425ed872",
+    "code_backup": "tests/dsh_comparison_runtime/code-rollback/seams55-boundary",
+    "code_patch": "seams55-boundary-production.patch",
+    "root_parallel_changes_preserved": true,
+    "root_rollback_instruction": "Reverse only this task diff; do not overwrite the root verifier with the isolated snapshot, which excludes four parallel numeric-count prompt lines."
+  },
+  "cleanup": {
+    "checked_at": "2026-11-05T08:47:27.881452+00:00",
+    "grant_count": 6,
+    "all_grants_revoked": true,
+    "grants": [
+      {
+        "grant_id": "67f82907348f400da89438913f290e55",
+        "status": "REVOKED",
+        "revoked_at": "2026-11-05T08:43:05.654836+00:00"
+      },
+      {
+        "grant_id": "6954d5f8ce8a4a03853617b18ad5feeb",
+        "status": "REVOKED",
+        "revoked_at": "2026-11-05T08:26:44.798018+00:00"
+      },
+      {
+        "grant_id": "7856f6df6f1e4fe0a463cc840e7eba94",
+        "status": "REVOKED",
+        "revoked_at": "2026-11-05T08:26:45.189732+00:00"
+      },
+      {
+        "grant_id": "a3bdf7ef7d6c470f862dbe0f594e858d",
+        "status": "REVOKED",
+        "revoked_at": "2026-11-05T08:26:46.370942+00:00"
+      },
+      {
+        "grant_id": "b79a0ad106cd49b7a65ae0710d501d1d",
+        "status": "REVOKED",
+        "revoked_at": "2026-11-05T08:26:45.584954+00:00"
+      },
+      {
+        "grant_id": "da51492c8921419face6d588b7dfe46e",
+        "status": "REVOKED",
+        "revoked_at": "2026-11-05T08:26:45.976368+00:00"
+      }
+    ],
+    "temporary_manager_assignments": 0,
+    "owned_sessions_checked": 6,
+    "owned_active_runs": [],
+    "runs": [],
+    "supplier_calls": 10,
+    "business_requests": 0,
+    "rollback_release_id": "e4d7e12a205245c7849471d5febbb8ad",
+    "rollback_activation_revision": 42,
+    "current_bindings": {
+      "answer": "deepseek-flash",
+      "attachment_analysis": "deepseek-v4-pro"
+    }
+  },
+  "process_stop": {
+    "stopped_at": "2026-11-05T08:48:09.9624105Z",
+    "api_pid": 25316,
+    "web_pid": 15472,
+    "ports_closed": [
+      5128,
+      5198
+    ],
+    "last_loaded_candidate": "57ad735cb8753c341461289edbcc4fee9e20646d64616db7b3406cca9bb48d4c",
+    "shared_services_touched": false
+  },
+  "evidence_sha256": {
+    "seams55-results-independent-review.json": "739cd042bf6cb5553b7e30a2285a01e7462b720fa7e7a6dda0564bf17d55b265",
+    "seams55-clause-boundary-independent-review.json": "3d0b0d9927da6804b3425b183e727744e448bdbbeb98c2c1a4f7c31eeee7c76c",
+    "seams55-per-call-timeout-live-review.json": "318eb79da99b7eccb5e114327166d1661d7003ccefaed8169f562882ac326d59",
+    "seams55-permission-cleanup-proof.json": "33abdaeba0f231c356ffb1cc464a76b530c3569cba58d8f6abda38306c0e90ca",
+    "seams55-process-stop-proof.json": "737fbdc1b7cdaaa45f954c920d8b164f4e1b1a78e2647c91521867290e9c91de",
+    "seams55-rollback.json": "c43e4f3220823ba3a388617f49d9d03fcb3cfb9ecda6c9710490e0d417d580fd",
+    "seams55-authorized-window.json": "f920897c7ac66ddae7e3dee55660f3de93d7062e1acef85af63d76e6d44e4c79",
+    "seams55-boundary-candidate.json": "cc27a35b5771c312ba4a23f41a1a53545e11dcd22ec9866ca0fba36173a665ac",
+    "dsh-comparison-seams55-clause-boundary-loaded-proof.json": "da1229d550abe73049af71adcdc6c1ff80224abd01688de6f71ff28aca511fd9",
+    "seams55-boundary-final.xml": "5738342e8fa52b78df3e98806c791f2c624aadabf83191d7eeeacb08f858742c",
+    "seams55-boundary-isolated.xml": "769a187b9a5c621c3a9f1b12f6ccdfff1c670c9cf367f98d398b7740725d57eb",
+    "seams55-boundary-production.patch": "06a4f6e36ccff93a93837536404b6f3db0404f120c57201572648b62355bf4aa",
+    "seams55-boundary-unaffected-replay.json": "72ff4325a7f17df4f3aec99e2b756299ee386397c60e26613f776288b13695f0"
+  }
+}

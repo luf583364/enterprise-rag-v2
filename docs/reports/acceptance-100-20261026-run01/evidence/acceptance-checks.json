@@ -1,0 +1,9 @@
+{
+  "menu": true,
+  "pdf": true,
+  "history_immutable": true,
+  "trade_snapshot_equal": true,
+  "download": true,
+  "html_literal": true,
+  "exact_checks": true
+}

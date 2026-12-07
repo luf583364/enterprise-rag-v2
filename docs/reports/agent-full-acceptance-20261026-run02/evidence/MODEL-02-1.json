@@ -1,0 +1,70 @@
+{
+  "case_id": "MODEL-02-1",
+  "layer": "real_http",
+  "session": {
+    "session_id": "bff8a2223526499cb14b015ce748b122",
+    "session_type": "dialogue",
+    "title": "验收模型 1",
+    "message_revision": 0,
+    "created_at": "2026-10-26T16:03:54.786860+00:00",
+    "updated_at": "2026-10-26T16:03:54.786860+00:00",
+    "network_binding": {
+      "session_id": "bff8a2223526499cb14b015ce748b122",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T16:03:54.786860Z"
+    }
+  },
+  "request": {
+    "message": "你好，请用一句话回应。",
+    "session_id": "bff8a2223526499cb14b015ce748b122",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-5754210c16dd46c19cadb5cbaf25790d",
+    "expected_session_revision": 0,
+    "attachment_refs": [],
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"7b21d48b-8fb9-4195-ba33-790e8cdc58b4\", \"session_id\": \"bff8a2223526499cb14b015ce748b122\", \"timestamp\": \"2026-10-26T16:04:02.894742+00:00\"}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"你好，请用一句话回应。\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"你好\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"！很高兴\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"为你服务，\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"有什么可以帮\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"你的吗？\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"7b21d48b-8fb9-4195-ba33-790e8cdc58b4\", \"latency_ms\": 25313}\n\n",
+  "history": [
+    {
+      "message_id": "07ae633e3e624964ad8ca8d565512b3e",
+      "session_id": "bff8a2223526499cb14b015ce748b122",
+      "role": "user",
+      "content": "你好，请用一句话回应。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:03:59.154985+00:00"
+    },
+    {
+      "message_id": "eee8357ae8434b05ac6d8e7b35c008b7",
+      "session_id": "bff8a2223526499cb14b015ce748b122",
+      "role": "assistant",
+      "content": "你好！很高兴为你服务，有什么可以帮你的吗？",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "7b21d48b-8fb9-4195-ba33-790e8cdc58b4",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:04:28.351081+00:00"
+    }
+  ]
+}

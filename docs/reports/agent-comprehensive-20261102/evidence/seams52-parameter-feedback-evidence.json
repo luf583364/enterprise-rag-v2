@@ -1,0 +1,63 @@
+{
+  "scope": "shared draft slot constraints and registered tool validation feedback; no limit changes",
+  "real_run_id": "7cac4ae6157c09ac67d3a95420b4b875f7dc5014746cb6badbe9fcfd1aeb3460",
+  "first_failure": "main 2 invalid JSON; main 3 body length >1200; main 4..8 finding counts 12,12,11,10,9, main 9 submitted finding=8",
+  "evidence_correction": "There was eventual progress: main 9 submitted 11 claims and entered Pro verification before cancellation, not an infinite unchanged loop. Recommendations dropped from 3 to 1 while finding count was the violated constraint.",
+  "files_sha256": {
+    "apps/api/app/application/bounded_chat_agent.py": "8af4cbef0bbebb8d024c69edc042a3df8820f3edd941632822c0a1382aeaf203",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "9c590867bd2a625f80e61af369dc33d2fe945bf3b8881baf484dc06f35c0721f",
+    "apps/api/app/tests/test_bounded_chat_agent.py": "2cdbd57a76dc3e14704c638b34b9cceb44b99cd8e5fceb42ddbd6f50543b22af"
+  },
+  "reports": [
+    {
+      "path": "docs\\reports\\agent-comprehensive-20261102\\evidence\\seams52-parameter-feedback-tests.xml",
+      "counts": {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "2",
+        "skipped": "0",
+        "tests": "78",
+        "time": "18.819",
+        "timestamp": "2026-11-05T11:12:54.278039+08:00",
+        "hostname": "Shuker"
+      }
+    },
+    {
+      "path": "docs\\reports\\agent-comprehensive-20261102\\evidence\\seams52-parameter-feedback-repair-tests.xml",
+      "counts": {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "0",
+        "tests": "77",
+        "time": "18.782",
+        "timestamp": "2026-11-05T11:14:07.155310+08:00",
+        "hostname": "Shuker"
+      }
+    },
+    {
+      "path": "docs\\reports\\agent-comprehensive-20261102\\evidence\\seams52-parameter-feedback-record-test.xml",
+      "counts": {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "1",
+        "time": "6.415",
+        "timestamp": "2026-11-05T11:14:57.518374+08:00",
+        "hostname": "Shuker"
+      }
+    }
+  ],
+  "final_result": "76 related cases passed in second run; sole new record fixture missing title corrected and passed in isolated recheck: 77 affected cases passed across two runs. Existing .env=false assumption fails because current .env is true; no env change or frozen expectation change.",
+  "commands": [
+    "python -m pytest apps/api/app/tests/test_bounded_chat_agent.py apps/api/app/tests/test_attachment_draft_strategy.py -q",
+    "python -m pytest apps/api/app/tests/test_bounded_chat_agent.py apps/api/app/tests/test_attachment_draft_strategy.py -q -k \"not test_flag_is_off_by_default_and_mirrored_without_enabling_shared_runtime\"",
+    "python -m pytest apps/api/app/tests/test_bounded_chat_agent.py -q -k test_slot_feedback_reports_all_violated_groups_and_keeps_brief_and_record_paths"
+  ],
+  "no_model_calls": true,
+  "external_calls": 0,
+  "models": "scripted Adapter only; recorded actual argument replay is not model-quality validation",
+  "runtime_loaded": false,
+  "limits": "No call cap, no-progress stop, semantic gate relaxation, model or publishing change. Isolated ws unchanged."
+}

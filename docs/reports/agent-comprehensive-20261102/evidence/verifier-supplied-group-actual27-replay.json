@@ -1,0 +1,28 @@
+{
+  "source": "dsh-comparison-integrated27-1-model-wire.json",
+  "wire_index": 6,
+  "original_response": {
+    "outcome": "acceptable",
+    "evidence_ids": [
+      "E3",
+      "E4",
+      "6",
+      "E8",
+      "E10"
+    ]
+  },
+  "original_response_sha256": "7ab54f0641044873b11fa7fdc445a669d12070beef82616e203230af717a94d8",
+  "replay": "exact saved provider reply, actual selected source texts, local fixture canonical identities; no external model",
+  "actual_supplied_group_count": 10,
+  "decision": {
+    "schema_version": "semantic-verification-decision.v1",
+    "outcome": "unsupported",
+    "evidence_ids": [],
+    "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH",
+    "verifier_id": "attachment-semantic-entailment",
+    "verifier_version": "v1"
+  },
+  "fake_completion_calls": 1,
+  "external_calls": 0,
+  "deployed": false
+}

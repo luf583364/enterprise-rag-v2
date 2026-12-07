@@ -1,0 +1,11 @@
+{
+  "transport_failure": "ReadError",
+  "marker": {
+    "run_id": "cc34690f0258bafd5135bd61670538143ba41b754f1892fe42c1110027f9d469",
+    "artifact": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\ws\\data\\bounded-chat-runs\\cc34690f0258bafd5135bd61670538143ba41b754f1892fe42c1110027f9d469\\extracted.xlsx",
+    "mtime_ns": 1793602927648930900,
+    "model_calls": 1,
+    "registered_files": 0
+  },
+  "sha256": "2de0e9c11241f75a093373706595ad3874995a0ea03b9dad9eb02c56764e0889"
+}

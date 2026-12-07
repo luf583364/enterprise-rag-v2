@@ -1,0 +1,43 @@
+{
+  "text": "部分完成\n用时 25 秒\n理解请求与选择操作\n已完成\n2.2 秒\n读取附件\n·\n年度点检核对测试.docx\n已完成\n0.1 秒\n分析已读取内容\n已完成\n4.7 秒\n读取附件\n·\n年度点检核对测试.docx\n已完成\n0.2 秒\n分析已读取内容\n已完成\n5.0 秒\n整理分析候选\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n4.1 秒",
+  "rows": [
+    {
+      "x": 379.1875,
+      "y": 418.578125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 450.578125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 482.578125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 514.578125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 546.578125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 578.578125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 610.578125,
+      "border": "0px"
+    }
+  ],
+  "singleColumn": true,
+  "noRowBorders": true,
+  "note": "Read-only real server history, no new model request; status is the actual persisted terminal status."
+}

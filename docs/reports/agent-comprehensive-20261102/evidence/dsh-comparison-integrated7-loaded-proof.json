@@ -1,0 +1,26 @@
+{
+  "health_status": 200,
+  "pid": 25556,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "module_hashes": {
+    "app.application.goal_routing_service": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\goal_routing_service.py",
+      "sha256": "a3b8642769224184677075777d8ebc3801ba02cfa00d50e11e7835e71952f037"
+    },
+    "app.application.route_plan_service": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\route_plan_service.py",
+      "sha256": "44fb08bcc5cf6dae7c7f73ec2c8ecd7f1b07f4c0d3857fa5d0529183daca3f92"
+    },
+    "app.application.chat_service": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\chat_service.py",
+      "sha256": "c58dbffd1976d613bff1bd2bf6767281f4d36be0b254097c97d6b791bfde6576"
+    }
+  }
+}

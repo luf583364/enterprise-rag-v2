@@ -1,0 +1,84 @@
+{
+  "cases": [
+    {
+      "case": "dsh-comparison-integrated25-1",
+      "run_id": "0c1a798d1f75fa4f2796a562900a837fd9ac614c25537fd652627c7b057f9dbe",
+      "status": "completed",
+      "request_seconds": 25.99068940000143,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 21.479400500000338,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 9,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 7,
+      "prompt_tokens": 40331,
+      "completion_tokens": 1148,
+      "reasoning_token_count": 0,
+      "total_tokens": 41479,
+      "usage_records_available": 9,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    {
+      "case": "dsh-comparison-integrated25-2",
+      "run_id": "30e31ef3db538a49d84ed5e00ebcca73f2629cdf44f4b0ae822eb40fa5a853e6",
+      "status": "failed",
+      "request_seconds": 16.21502380000311,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": null,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 3,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 0,
+      "prompt_tokens": 35471,
+      "completion_tokens": 631,
+      "reasoning_token_count": 0,
+      "total_tokens": 36102,
+      "usage_records_available": 3,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "write_extracted_excel",
+          "outcome": "AGENT_QUOTE_RANGE_UNAVAILABLE"
+        },
+        {
+          "name": "write_extracted_excel",
+          "outcome": "values must be exact excerpts of the row quote, or null for unknown"
+        }
+      ],
+      "files": 0,
+      "errors": [
+        "AGENT_MODEL_CALL_LIMIT"
+      ]
+    }
+  ],
+  "business_requests": 2,
+  "r3_skipped": "R2 no file",
+  "total_model_calls": 12,
+  "total_tokens": 77581,
+  "currency_cost": null,
+  "publication_new_probes": 0
+}

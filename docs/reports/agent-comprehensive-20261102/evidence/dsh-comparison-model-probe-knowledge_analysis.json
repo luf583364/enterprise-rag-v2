@@ -1,0 +1,11 @@
+{
+  "test_id": "d3d3ccb1fe5a41a6ab95c2b637f75bd2",
+  "status": "passed",
+  "checked_at": "2026-11-02T07:59:53.083574Z",
+  "expires_at": "2026-11-02T08:14:53.083574Z",
+  "connection_fingerprint": "2420eed21f94457881883283fe26a06d",
+  "model_id": "glm-5.1",
+  "purpose_id": "knowledge_analysis",
+  "latency_ms": 3530,
+  "error_code": null
+}

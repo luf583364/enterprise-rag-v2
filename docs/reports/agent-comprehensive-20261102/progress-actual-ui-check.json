@@ -1,0 +1,150 @@
+{
+  "kind": "UI replay from real events including actual dialogue parent styles; not a new end-to-end run",
+  "missing_states": [],
+  "cases": {
+    "running": {
+      "file": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated-readgap-state.json",
+      "event_index": 8,
+      "request_id": "eff1e6be-1a6c-4986-84d5-e1bf2c832b7e",
+      "sequence": 9,
+      "status": "running",
+      "operations": 4,
+      "image": "progress-actual-running.png",
+      "collapsed_image": "progress-actual-running-collapsed.png",
+      "appearance": {
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "0px",
+        "radius": "0px",
+        "shadow": "none"
+      },
+      "rows": [
+        {
+          "x": 194,
+          "y": 289.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 194,
+          "y": 321.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 194,
+          "y": 353.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 194,
+          "y": 385.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        }
+      ],
+      "columns": "none",
+      "manual_collapse_survives_update_and_reload": true,
+      "terminal_timer_frozen": false
+    },
+    "completed": {
+      "file": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-noexecute3-state.json",
+      "event_index": 18,
+      "request_id": "3d27eadf-fa2d-4eca-a4e1-34c066b6bd62",
+      "sequence": 19,
+      "status": "completed",
+      "operations": 1,
+      "image": "progress-actual-completed.png",
+      "collapsed_image": "progress-actual-completed-collapsed.png",
+      "appearance": {
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "0px",
+        "radius": "0px",
+        "shadow": "none"
+      },
+      "rows": [
+        {
+          "x": 194,
+          "y": 260.59375,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        }
+      ],
+      "columns": "none",
+      "manual_collapse_survives_update_and_reload": true,
+      "terminal_timer_frozen": true
+    },
+    "failed": {
+      "file": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated-readgap-state.json",
+      "event_index": 17,
+      "request_id": "eff1e6be-1a6c-4986-84d5-e1bf2c832b7e",
+      "sequence": 18,
+      "status": "failed",
+      "operations": 5,
+      "image": "progress-actual-failed.png",
+      "collapsed_image": "progress-actual-failed-collapsed.png",
+      "appearance": {
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "0px",
+        "radius": "0px",
+        "shadow": "none"
+      },
+      "rows": [
+        {
+          "x": 194,
+          "y": 289.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 194,
+          "y": 321.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 194,
+          "y": 353.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 194,
+          "y": 385.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 194,
+          "y": 417.390625,
+          "border": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        }
+      ],
+      "columns": "none",
+      "manual_collapse_survives_update_and_reload": true,
+      "terminal_timer_frozen": true
+    }
+  },
+  "errors": []
+}

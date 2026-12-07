@@ -1,0 +1,46 @@
+{
+  "cases": [
+    {
+      "case": "dsh-comparison-integrated27-1",
+      "run_id": "b287201bf8454f3663b0aeca7328c8090cecbb962611e64452c6f25c05c334ea",
+      "status": "completed",
+      "request_seconds": 39.759270800001104,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 34.973236399993766,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 9,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 7,
+      "prompt_tokens": 40801,
+      "completion_tokens": 1348,
+      "reasoning_token_count": 0,
+      "total_tokens": 42149,
+      "usage_records_available": 9,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    }
+  ],
+  "business_requests": 1,
+  "r2_r3_skipped": "R1 action advice empty; dependency failed",
+  "total_model_calls": 9,
+  "total_tokens": 42149,
+  "currency_cost": null,
+  "publication_probe_attempts": 7,
+  "publication_probe_failed_attempts": 1,
+  "same_parameter_retest_explicitly_authorized": true
+}

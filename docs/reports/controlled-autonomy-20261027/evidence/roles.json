@@ -1,0 +1,284 @@
+{
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "id": "builtin:admin",
+        "key": "admin",
+        "name": "管理员",
+        "type": "BUILTIN",
+        "status": "ACTIVE",
+        "protected": true,
+        "description": "Built-in admin compatibility role",
+        "version": 1,
+        "created_by": "migration:20260825_0031",
+        "created_at": "2026-08-25T00:00:00",
+        "updated_at": "2026-08-25T00:00:00",
+        "capability_count": 37,
+        "member_count": 15,
+        "archived_at": null,
+        "actions": {
+          "edit": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "set_capabilities": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "activate": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "deactivate": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "archive": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "restore": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "delete": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          }
+        }
+      },
+      {
+        "id": "builtin:analyst",
+        "key": "analyst",
+        "name": "分析人员",
+        "type": "BUILTIN",
+        "status": "ACTIVE",
+        "protected": true,
+        "description": "Built-in analyst compatibility role",
+        "version": 2,
+        "created_by": "migration:20260825_0031",
+        "created_at": "2026-08-25T00:00:00",
+        "updated_at": "2026-10-22T11:26:16.076296Z",
+        "capability_count": 7,
+        "member_count": 8,
+        "archived_at": null,
+        "actions": {
+          "edit": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "set_capabilities": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "activate": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "deactivate": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "archive": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "restore": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "delete": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          }
+        }
+      },
+      {
+        "id": "20475e2e-423d-457b-95ad-58b65267dda8",
+        "key": "business_management",
+        "name": "管理层",
+        "type": "CUSTOM",
+        "status": "ACTIVE",
+        "protected": false,
+        "description": "管理层业务角色；未分配账号，数据范围待后续确认。",
+        "version": 2,
+        "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+        "created_at": "2026-10-17T06:44:39.113240",
+        "updated_at": "2026-10-17T06:44:39.130564",
+        "capability_count": 1,
+        "member_count": 0,
+        "archived_at": null,
+        "actions": {
+          "edit": {
+            "allowed": true,
+            "reason": null
+          },
+          "set_capabilities": {
+            "allowed": true,
+            "reason": null
+          },
+          "activate": {
+            "allowed": false,
+            "reason": "当前状态不支持此操作，或归档功能未开启。"
+          },
+          "deactivate": {
+            "allowed": true,
+            "reason": null
+          },
+          "archive": {
+            "allowed": false,
+            "reason": "请先停用角色，再归档。"
+          },
+          "restore": {
+            "allowed": false,
+            "reason": "当前状态不支持此操作，或归档功能未开启。"
+          },
+          "delete": {
+            "allowed": false,
+            "reason": "当前状态不支持此操作，或归档功能未开启。"
+          }
+        }
+      },
+      {
+        "id": "4f395238-41b1-4d9d-a12e-917277df93e2",
+        "key": "model_access_admin",
+        "name": "模型配置管理员",
+        "type": "CUSTOM",
+        "status": "ACTIVE",
+        "protected": false,
+        "description": "管理模型连接与发布；不授予资料外发许可。",
+        "version": 4,
+        "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+        "created_at": "2026-09-14T07:08:45.799169",
+        "updated_at": "2026-09-17T02:55:02.172628",
+        "capability_count": 5,
+        "member_count": 1,
+        "archived_at": null,
+        "actions": {
+          "edit": {
+            "allowed": true,
+            "reason": null
+          },
+          "set_capabilities": {
+            "allowed": true,
+            "reason": null
+          },
+          "activate": {
+            "allowed": false,
+            "reason": "当前状态不支持此操作，或归档功能未开启。"
+          },
+          "deactivate": {
+            "allowed": true,
+            "reason": null
+          },
+          "archive": {
+            "allowed": false,
+            "reason": "请先停用角色，再归档。"
+          },
+          "restore": {
+            "allowed": false,
+            "reason": "当前状态不支持此操作，或归档功能未开启。"
+          },
+          "delete": {
+            "allowed": false,
+            "reason": "当前状态不支持此操作，或归档功能未开启。"
+          }
+        }
+      },
+      {
+        "id": "builtin:super_admin",
+        "key": "super_admin",
+        "name": "超级管理员",
+        "type": "BUILTIN",
+        "status": "ACTIVE",
+        "protected": true,
+        "description": "显式授予全部知识库与已登记数据库查询，保留所有数据控制",
+        "version": 1,
+        "created_by": "migration:20260911_0043",
+        "created_at": "2026-09-11T00:00:00Z",
+        "updated_at": "2026-09-11T00:00:00Z",
+        "capability_count": 40,
+        "member_count": 1,
+        "archived_at": null,
+        "actions": {
+          "edit": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "set_capabilities": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "activate": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "deactivate": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "archive": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "restore": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "delete": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          }
+        }
+      },
+      {
+        "id": "builtin:viewer",
+        "key": "viewer",
+        "name": "只读用户",
+        "type": "BUILTIN",
+        "status": "ACTIVE",
+        "protected": true,
+        "description": "Built-in viewer compatibility role",
+        "version": 2,
+        "created_by": "migration:20260825_0031",
+        "created_at": "2026-08-25T00:00:00",
+        "updated_at": "2026-10-22T11:26:16.076296Z",
+        "capability_count": 5,
+        "member_count": 1,
+        "archived_at": null,
+        "actions": {
+          "edit": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "set_capabilities": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "activate": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "deactivate": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "archive": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "restore": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          },
+          "delete": {
+            "allowed": false,
+            "reason": "内置或受保护角色不可执行此操作。"
+          }
+        }
+      }
+    ],
+    "archive_enabled": true
+  }
+}

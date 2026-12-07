@@ -1,0 +1,46 @@
+{
+  "status": "rolled_back",
+  "probes": [
+    {
+      "model": "embedding-3",
+      "purpose": "embedding",
+      "status": "passed",
+      "error_code": null
+    },
+    {
+      "model": "glm-5.1",
+      "purpose": "query_understanding",
+      "status": "passed",
+      "error_code": null
+    },
+    {
+      "model": "deepseek-flash",
+      "purpose": "answer",
+      "status": "passed",
+      "error_code": null
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "purpose": "query_understanding",
+      "status": "passed",
+      "error_code": null
+    },
+    {
+      "model": null,
+      "purpose": null,
+      "status": "passed",
+      "error_code": null
+    }
+  ],
+  "rolled_back": true,
+  "draft_restored": true,
+  "http_status": 200,
+  "state": {
+    "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+    "activation_revision": 38,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-04T11:06:01.053504Z"
+  },
+  "draft_revision": 67,
+  "ended_at": "2026-11-04T11:06:01.498454+00:00"
+}

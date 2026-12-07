@@ -1,0 +1,60 @@
+{
+  "scope": "Current demand-driven optional slots integrated with existing requirement coverage/revision/Delivery, plus current local-timeout coexistence",
+  "authority": "docs/decisions/2026-11-05-demand-driven-attachment-delivery.md",
+  "production_changes_by_this_subtask": [],
+  "changed_tests": [
+    "apps/api/app/tests/test_attachment_request_coverage_runtime.py::test_optional_slots_still_complete_explicit_request_through_existing_revision"
+  ],
+  "findings": [
+    "Optional DTO slots do not bypass request_coverage, which remains enabled for model_proposed_attachment_semantics.",
+    "Four actual graph variants prove finding-only narrow requests do not force extra slots, while explicit conclusion/advice requests produce R2/R3 gaps, original revise additions, re-verification and actual final prose with preserved finding.",
+    "Existing post-verification content loss reopens completion and becomes revision targets; bounded_unknown content loss is not a complete response.",
+    "Delivery text/claim-binding loss refuses delivery, not a model rewrite target. No evidence of present projector loss was found.",
+    "Local timeout permits independently bound semantic targets only; pure technical/fatal scope/global-budget results remain closed and do not invent unknowns.",
+    "Normal targeted supplement reads and foreign-source rejection remain intact."
+  ],
+  "reports": [
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-optional-coverage-tests.xml",
+      "counts": {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "4",
+        "time": "8.586",
+        "timestamp": "2026-11-05T12:23:54.249118+08:00",
+        "hostname": "Shuker"
+      }
+    },
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-neighbor-tests.xml",
+      "counts": {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "26",
+        "time": "11.672",
+        "timestamp": "2026-11-05T12:25:00.405172+08:00",
+        "hostname": "Shuker"
+      }
+    }
+  ],
+  "files_sha256": {
+    "apps/api/app/tests/test_attachment_request_coverage_runtime.py": "974a094471f4ba71846a82bc1b9ffee1dfa890fdfdc3c576398e5b30b024eeb5",
+    "apps/api/app/application/attachment_draft_review.py": "2fe5c4314572fb822051ac32301e66c806de12dd9056b07d723de289c5c1b2dd",
+    "apps/api/app/application/attachment_full_text_analysis.py": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+    "apps/api/app/application/attachment_full_text_delivery.py": "6928c832507a77fac186cea988548a266074b92f2ac9aa11617dc094cbc2dde0",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "f7ef07970d4c629ecd5216bffa68c6fe63d7bf124e57a9a597fec0044e3c009b",
+    "apps/api/app/domain/agent_run/attachment_request_coverage.py": "9b2083ec4b2442340a3ffcea8f38178b445dc294ce3b2332b0dcefea16e4f64a"
+  },
+  "external_calls": 0,
+  "no_model_calls": true,
+  "model_provider": "scripted test completion only; actual graph/Analysis/Delivery exercised",
+  "limitations": [
+    "These tests demonstrate wiring/actions, not model semantic accuracy or natural four-round completion.",
+    "No runtime copy synced or service started. Existing actual seams52 results remain unchanged.",
+    "No new production change was justified in this ownership; existing corrected mechanisms were retained."
+  ]
+}

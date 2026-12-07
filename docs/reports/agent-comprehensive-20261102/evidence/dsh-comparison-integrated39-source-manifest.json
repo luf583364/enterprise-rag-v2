@@ -1,0 +1,30 @@
+{
+  "status": "stopped_snapshot_preparation_only",
+  "files": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "c567f04466cc756dd1e155352057fba86ac3f1065bc8c3c63b36f691bfafc175",
+      "approved_sha256": "46dbc1a73ab2b3190657c0491c91b25f431801c94f1c6925f84544150ea02fa5",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated39\\apps\\api\\app\\application\\bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "before_sha256": "b6105341790f3327b58aff8e899dab22c8952b293bea5c84a633396dc1ef9915",
+      "approved_sha256": "7b03267fe37c5f21ef8b11d6fc9087f8f2bc508d88c897589dd13bcdbcef4c96",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated39\\apps\\api\\app\\infrastructure\\llm\\bounded_agent_model.py"
+    },
+    {
+      "path": "apps/api/app/infrastructure/storage/bounded_agent_runs.py",
+      "before_sha256": "be12bbd9489e8c74e9e8e90252687a87fae415a66418a5fcbcb308eb63ab045d",
+      "approved_sha256": "cc3caf7705b4d0fded53731857345f59b8d37e3dabdbd58f2bd26182cdc15c16",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated39\\apps\\api\\app\\infrastructure\\storage\\bounded_agent_runs.py"
+    }
+  ],
+  "unchanged_root_and_snapshot": {
+    "apps/api/app/application/chat_model_sources.py": "0b4a24af9fd5f52e20aa8edaa5ad8049035aa1abf5e6cccc076651adbad21340",
+    "apps/api/app/domain/context/resolver.py": "83de40ed764029ad1844ee3eba11c69f2e4f51f13512aaf52cad072889185942",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "908ac74da07b65a61fdcf718801fa9166b194ee871e9f663d14cd1378f6b0d8e"
+  },
+  "prior_imported_snapshot_files_verified_unchanged": 710,
+  "rollback": "Restore only the three backups to their identical relative snapshot paths; verify before_sha256. Keep API stopped. Do not change model configuration or grants."
+}

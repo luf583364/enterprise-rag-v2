@@ -1,0 +1,91 @@
+{
+  "audited_at": "2026-11-11T05:50:02.611093+00:00",
+  "source_version": "a54b5ef8019f4fa7e320a8e0ef3be34354930ba727000bda466e2e6e7b6212ec",
+  "unchanged_source_files": 2336,
+  "previous_repair_files_unchanged": 24,
+  "environment_unchanged": true,
+  "new_provider_calls": 0,
+  "previous_provider_calls": 35,
+  "previous_provider_tokens": 309154,
+  "browser_script_exit_code": 1,
+  "browser_completed_assertions": [
+    {
+      "case": "03",
+      "kind": "rendering_replay_only",
+      "modelGenerationAccepted": false
+    },
+    {
+      "case": "05",
+      "kind": "rendering_replay_only",
+      "modelGenerationAccepted": false
+    },
+    {
+      "case": "10",
+      "kind": "real_frontend_transport_with_local_history_fixture",
+      "status": {
+        "status": "error",
+        "code": "stream_incomplete"
+      },
+      "preservedBody": true,
+      "singleNotice": true,
+      "copyEqual": true,
+      "reloadPostedNoBusinessTask": true
+    }
+  ],
+  "browser_final_failure": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(relevant.every(p=>loaded.has(p)))\n",
+  "browser_failure_assessment": "Harness required lazy SafeDiagram loading although no diagram was rendered; no product change or rerun.",
+  "browser_source_root": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web",
+  "theme": {
+    "source_default": "original",
+    "workspace_background_default": "white",
+    "shared_user_preference_verified": false
+  },
+  "attachment_history_checks": [
+    {
+      "run": "att",
+      "sse_equals_history": true,
+      "answer_sha256": "10d5b9bf6ceb5f6fd94a6fa8db0d166819297a9827c7986616d0d82d143592a8",
+      "independent_end_to_end": true,
+      "complete_success": false
+    },
+    {
+      "run": "repair5",
+      "sse_equals_history": true,
+      "answer_sha256": "2cd1f84e3eb66729cea48840fe502ddcd110eab8027a06acb6923d1e2c9b7da7",
+      "independent_end_to_end": false,
+      "complete_success": false
+    }
+  ],
+  "xlsx": {
+    "sha256": "b71245c49bd2a2ac8b2897dafae421fd044f86f32e86791fd52ddf2b2be490a0",
+    "rows": [
+      [
+        "日期",
+        "事项",
+        "负责人"
+      ],
+      [
+        "周一",
+        "核对批次单",
+        "待确认"
+      ],
+      [
+        "周三",
+        "登记实收",
+        "待确认"
+      ]
+    ],
+    "scope": "existing real artifact, not new generation"
+  },
+  "production_code_changes_this_closeout": 0,
+  "repair_batches": {
+    "batch_1": "retained localized candidate, preflight blocked for full model acceptance",
+    "batch_2": "not_started"
+  },
+  "overall_status": "C_BLOCKED_NOT_ACCEPTED",
+  "screenshots_sha256": {
+    "03-page.png": "fe3009e7867d31d44a0087bbf0e266d2c7af265f166d98ce04ada1b9bd779a6c",
+    "05-page.png": "504ca6675add0a00ddefd4e312456d0eeb2dc8a8be3c51da1b5617793024a971",
+    "10-page.png": "80ef5a8b53a9bbd6c72fd5c4afec259f231dbb4abc8b0e8e3a03a63b4412a789"
+  }
+}

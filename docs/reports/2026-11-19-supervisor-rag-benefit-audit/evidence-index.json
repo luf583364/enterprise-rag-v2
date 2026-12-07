@@ -1,0 +1,94 @@
+{
+  "schema_version": "supervisor-rag-benefit-audit.v1",
+  "audit_date": "2026-11-19",
+  "execution_mode": "offline_read_only",
+  "code_modified": false,
+  "network_calls": 0,
+  "model_calls": 0,
+  "business_system_calls": 0,
+  "verdict": {
+    "same_goal_synthetic_contract_trace": true,
+    "same_goal_real_source_benefit_pair": false,
+    "ranking_only_evidence": true,
+    "switch_recommendation": "保留试验入口"
+  },
+  "synthetic_pair": {
+    "goal_id": "goal:5b96dda9229fabf325c93d9a",
+    "requirement_id": "g1",
+    "missing_aspect": "例外条件",
+    "parent_evidence_immutable": true,
+    "delivery_uses_cumulative_evidence": true,
+    "formal_real_rag_benefit_proven": false,
+    "execution_mode": "offline_synthetic",
+    "parent_evidence_view_hash": "a87876ada2320326eb5b92a08988bd5fb616d7c817c09ba06ca883404c99ad75",
+    "supplement_evidence_view_hash": "0ef2a94750cc1eea543a0b38570713dac8c1d4586b94962e86f1f0a21995eb57",
+    "cumulative_evidence_view_hash": "e0b5acc2cc828e1c2a3ea67fb6fc1b70648344876bf3b611106802048331ca80",
+    "analysis_request_hash": "0675ce79f3743bac94b831996a3611fb4c70ddd07c7bd1c217c260c1f4efeea4",
+    "delivery_request_hash": "e8cba95169d23d01a2b4dde083f06aecad912f798125c2185a7642400d693cdd",
+    "delivery_projection_hash": "7ee05ddd824e64c90af6359eef2071e53f09719284f9bfad7ab85f6a4c2083a6",
+    "source_kind": "test_fixture",
+    "admissible_as_real_benefit": false
+  },
+  "files": [
+    {
+      "path": ".tmp/verification/supervisor-rag-supplement-paired/offline-receipt.json",
+      "sha256": "d3ce0a261a6fd26b30f2316c4d613784ff021dcd3a5b4ad4fcece0d46d20a851",
+      "parse_status": "invalid_json",
+      "usable_for": ["manual field inspection", "synthetic contract cross-check"],
+      "not_usable_for": ["machine replay", "real source benefit proof"]
+    },
+    {
+      "path": ".tmp/verification/supervisor-mainline/supplement-cross-exit/supervisor-supplement-replay.json",
+      "sha256": "503c5b715bccd52df1feceb256595bf7aa5999d3d9a55c69ca1eda0d0aed8392",
+      "parse_status": "invalid_json",
+      "usable_for": ["manual event summary"],
+      "not_usable_for": ["machine replay", "real source benefit proof"]
+    },
+    {
+      "path": "docs/reports/2026-11-10-rag-relevance-metrics.json",
+      "sha256": "974a7c6a3c56c7603835a6d1027c958574ba9857c7a6360c1e108613554ee211",
+      "parse_status": "valid_json",
+      "release_id": "release-17784424f9d447e4b5a584732ce29954",
+      "index_id": "document-index-4ec17929c7c344b2a7a2264e92e1b95f",
+      "query_count": 6,
+      "usable_for": ["fixed-material retrieval baseline"],
+      "not_usable_for": ["same-goal supplement benefit"]
+    },
+    {
+      "path": "docs/reports/2026-11-10-rag-relevance-real-metrics.json",
+      "sha256": "56a48b049c8601df2262b86e16bf4b241e7fa628c5d8c67cff7d4674902cc48c",
+      "parse_status": "valid_json",
+      "attempt_count": 6,
+      "selector_replay_new_provider_calls": 0,
+      "usable_for": ["offline metric and selector replay record"],
+      "not_usable_for": ["same-goal supplement benefit"]
+    },
+    {
+      "path": ".tmp/verification/rag-real/before-results.json",
+      "sha256": "5fad85ff11978e4e1f55585ffd111cafe70685200e6633af2aff2c36a0dfe51c",
+      "parse_status": "invalid_json",
+      "usable_for": ["manual historical comparison only"],
+      "not_usable_for": ["machine comparison", "same-goal supplement benefit"]
+    },
+    {
+      "path": ".tmp/verification/rag-real/after-results.json",
+      "sha256": "0e51c3ae2cd2ce81f87991f29b2ff8705b8834104300a1dd61ad7cce9771a72",
+      "parse_status": "invalid_json",
+      "usable_for": ["manual historical comparison only"],
+      "not_usable_for": ["machine comparison", "same-goal supplement benefit"]
+    },
+    {
+      "path": "docs/reports/2026-11-18-supervisor-rag-gap-baseline/audit-result.json",
+      "sha256": "2620669da892f25dd40bdbb09381b2390d0b5cbe4438f90eae1e851fc63defb9",
+      "parse_status": "invalid_json",
+      "usable_for": ["text report cross-check"],
+      "not_usable_for": ["machine audit replay"]
+    }
+  ],
+  "blocking_gaps": [
+    "No valid machine-readable same-goal parent/supplement pair from approved frozen source text.",
+    "No before/after fact-level citation comparison attributable only to one bounded supplement.",
+    "No valid post-supplement Analysis/Delivery receipt tied to a real source revision.",
+    "Several saved JSON artifacts are malformed and require regeneration before automated review."
+  ]
+}

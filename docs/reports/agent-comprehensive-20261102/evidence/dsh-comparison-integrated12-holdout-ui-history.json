@@ -1,0 +1,658 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "a64b14a27232491cabf5686c4a135f7f",
+      "session_id": "3ed41592f2a04d269a13288f5652324f",
+      "role": "user",
+      "content": "请核对这份材料，先给结论，再说明各项记录能否一起使用，以及哪些内容还需确认。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": null,
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_69ff7f70ed164e8bbc1f77be67ea2658"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T12:25:36.407966+00:00"
+    },
+    {
+      "message_id": "46c2f5a1f9a34759902ed10e6f23e23f",
+      "session_id": "3ed41592f2a04d269a13288f5652324f",
+      "role": "assistant",
+      "content": "## 结论\n\n核对结论：这份材料不能直接得出一个确定的2025年实际参训人数：同一期间、同一口径下存在92人与94人两个互斥登记值，且材料未注明优先采用哪份、未附更正通知，也没有可逐人核对的登记明细。因此2025年实际值目前只能标为“待定（92或94）”，不能相加、取平均或任选其一。表中2024年80人（实际完成）与2025年100人（计划目标）可各自独立引用，但不能替代2025年实际参训人数。\n\n## 文件概览\n\n材料构成：\n\n材料为“培训登记资料摘录”，由四部分构成：\n\n- 材料性质声明：自我标注为合成测试材料，不对应任何真实企业、人员或业务记录。\n- 统一口径说明：统计对象为同一培训项目的年度参训不同人员，全年去重，同一人重复参加只计一人，计量单位为“人”。\n- “历年汇总与本年安排”表：上年汇总表（2024-01-01至12-31，实际完成，80人）、本年安排表（2025-01-01至12-31，计划目标，100人）。\n- “另附的两份年度登记说明”：资料甲（2025年全年，实际参训不同人员92人）、资料乙（2025年全年，实际参训不同人员94人），并注明两份均未注明优先采用哪份、无更正通知、无逐人核对明细。\n\n## 核心发现\n\n1. 单位统一，但去重口径仅部分逐份标注：\n\n   材料开头以“统一口径”规定统计对象为同一培训项目的年度参训不同人员、全年去重、同一人重复参加只计一人、计量单位为“人”；资料甲、资料乙分别在各自说明中重复声明了该全年去重口径；表中“上年汇总表”与“本年安排表”两行只标注了人数（80人、100人），未逐份注明是否按该去重口径登记。就计量单位而言均为“人”，可以并列陈述；去重口径的一致性在表中两份记录上尚需确认。\n\n2. 2025年两个实际值互斥：\n\n   资料甲为92人、资料乙为94人，覆盖期间完全相同（2025年1月1日至12月31日）、记录性质相同（实际参训不同人员）、口径相同（全年去重）。两者相差2人，属于同一事实的两个登记结果，不能同时成立；材料明确写了未注明优先采用哪份、未附更正通知，也没有逐人明细，因此无法从材料内部判断哪个为最终值。\n\n3. 2024年80人与2025年100人性质不同：\n\n   表中“上年汇总表”期间为2024年1月1日至12月31日，记录性质为“实际完成”，80人；“本年安排表”期间为2025年1月1日至12月31日，记录性质为“计划目标”，100人。前者是已完成结果，后者是目标值，二者不能相互替代，也不能把100人与2025年实际值（92或94）混为同一性质后直接当作“完成/未完成”结论使用（该判断需先确定实际值口径与考核规则）。\n\n4. 材料本身声明不指向真实记录：\n\n   材料开头注明系合成测试材料，不对应任何真实企业、人员或业务记录。因此本材料的数字可用于核对方法与口径示范，不能作为真实培训完成情况的证据直接对外报送。\n\n## 行动建议\n\n**读者**\n\n1. 仍需确认的事项：以下为建议补充确认的点（属建议，非原文既定要求）：一是2025年最终采用92人还是94人，需取得更正通知、说明或逐人登记明细中的至少一项作为依据；二是若以100人作为2025年考核基数，需确认该目标同样按“全年去重人数”口径设定，否则目标与实际不可比；三是需确认2024年汇总表是否与本年度为同一培训项目、并同样按全年去重口径登记，材料只在统一口径段落和资料甲、乙中写了该口径，未逐份标注；四是若这些数字要用于报送，需替换为真实登记数据并附可追溯的逐人明细，因为本材料已声明为合成测试材料。",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "87914a3c-42f3-4193-bebd-bb6a5a1ba5f5",
+          "agent_run_id": "884f5fb2d670bf52360b223aacb9c623f660a3e4280db0af097589c97e6e4e1d",
+          "sequence": 109,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "completed",
+          "nodes": [],
+          "started_at": "2026-11-02T12:25:32.819414Z",
+          "elapsed_ms": 50790,
+          "operations": [
+            {
+              "operation_id": "op-f69d6026ff052e26",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T12:25:40.273268Z",
+              "finished_at": "2026-11-02T12:25:42.135703Z",
+              "elapsed_ms": 1836,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-d0d100584939149d",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+              "source_ref": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "source_name": "培训登记核对材料.docx",
+              "started_at": "2026-11-02T12:25:42.158322Z",
+              "finished_at": "2026-11-02T12:25:42.293929Z",
+              "elapsed_ms": 129,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-92b8811ebaf36bb7",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T12:25:42.367618Z",
+              "finished_at": "2026-11-02T12:25:55.693893Z",
+              "elapsed_ms": 13300,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-1743b43477f4d974",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T12:25:55.724944Z",
+              "finished_at": "2026-11-02T12:25:55.806997Z",
+              "elapsed_ms": 75,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-fdd4dc0de8d2199e",
+              "ordinal": 5,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": "有 1 段候选未通过原文核对。",
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T12:25:55.922049Z",
+              "finished_at": "2026-11-02T12:26:07.067973Z",
+              "elapsed_ms": 11144,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-da50531ed41d8852",
+              "ordinal": 6,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T12:26:07.217148Z",
+              "finished_at": "2026-11-02T12:26:11.039736Z",
+              "elapsed_ms": 3784,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-674a3eeb755e6316",
+              "ordinal": 7,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "修订未通过核对的内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T12:26:11.099644Z",
+              "finished_at": "2026-11-02T12:26:11.206607Z",
+              "elapsed_ms": 89,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-84e7c0d1ebe3ddd4",
+              "ordinal": 8,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T12:26:11.303490Z",
+              "finished_at": "2026-11-02T12:26:22.091174Z",
+              "elapsed_ms": 10788,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": {
+          "message": "请核对这份材料，先给结论，再说明各项记录能否一起使用，以及哪些内容还需确认。",
+          "attachment_refs": [
+            "att_69ff7f70ed164e8bbc1f77be67ea2658"
+          ]
+        },
+        "office_skill_run": null,
+        "agent_files": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-0ddcdce13234c0ccb99697aa",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-473addb668a8bb815261305e",
+            "revision": 1,
+            "artifact_hash": "14258d15b3cd28451a801561453dae097e38528a4064488006a452b2bc71402c"
+          },
+          "request_id": "87914a3c-42f3-4193-bebd-bb6a5a1ba5f5",
+          "trace_id": "87914a3c-42f3-4193-bebd-bb6a5a1ba5f5",
+          "status": "ready",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-d39aff82dc8710c93865f703",
+              "label": "结论",
+              "order": 0,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-efd07927dfd2e0704bdeae9e"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-1da0ddd264b9cb8c03b8c831",
+                  "evidence-7a7cd378a8edaad779c38133",
+                  "evidence-b1ddbb58b65617917eaec251",
+                  "evidence-ee7b75b6f981b2ccbd9bf675",
+                  "evidence-f48ce976f853885514f7dfa0",
+                  "evidence-fb379cc4a099f0ea7e1d6234"
+                ]
+              },
+              "citation_ids": [
+                "citation-0cfd0471fdaff85b679df3ed",
+                "citation-33b437787203cb124dc21d2d",
+                "citation-b72dc53e551b620233118cd5",
+                "citation-5a2ec1f0a0ffa1167324c060",
+                "citation-ea65f49e866f022e66065b9a",
+                "citation-5903ef46d48aa32983d8df46"
+              ],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "核对结论：这份材料不能直接得出一个确定的2025年实际参训人数：同一期间、同一口径下存在92人与94人两个互斥登记值，且材料未注明优先采用哪份、未附更正通知，也没有可逐人核对的登记明细。因此2025年实际值目前只能标为“待定（92或94）”，不能相加、取平均或任选其一。表中2024年80人（实际完成）与2025年100人（计划目标）可各自独立引用，但不能替代2025年实际参训人数。"
+            },
+            {
+              "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+              "label": "文件概览",
+              "order": 1,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-bb74f1b714382c8f51520573"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-1da0ddd264b9cb8c03b8c831",
+                  "evidence-2272162f1a8b312c0f722096",
+                  "evidence-7a7cd378a8edaad779c38133",
+                  "evidence-97f24e627705782c071ba486",
+                  "evidence-abb1ba0d5c26420e0cded597",
+                  "evidence-b1ddbb58b65617917eaec251",
+                  "evidence-d63247fb19f1f2e0f4c8aa30",
+                  "evidence-ee7b75b6f981b2ccbd9bf675",
+                  "evidence-ef9e581a332aeee4c7703eae",
+                  "evidence-f48ce976f853885514f7dfa0",
+                  "evidence-fb379cc4a099f0ea7e1d6234"
+                ]
+              },
+              "citation_ids": [
+                "citation-0cfd0471fdaff85b679df3ed",
+                "citation-a1eb62c0c3847cd6e1a4c81a",
+                "citation-33b437787203cb124dc21d2d",
+                "citation-5c276d544f491710401e851f",
+                "citation-938339d2b49e431aa48b9816",
+                "citation-b72dc53e551b620233118cd5",
+                "citation-7ebfdf460af4dca087fd2072",
+                "citation-5a2ec1f0a0ffa1167324c060",
+                "citation-f1e8a3d963c9f83a079284d6",
+                "citation-ea65f49e866f022e66065b9a",
+                "citation-5903ef46d48aa32983d8df46"
+              ],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "材料构成：\n\n材料为“培训登记资料摘录”，由四部分构成：\n\n- 材料性质声明：自我标注为合成测试材料，不对应任何真实企业、人员或业务记录。\n- 统一口径说明：统计对象为同一培训项目的年度参训不同人员，全年去重，同一人重复参加只计一人，计量单位为“人”。\n- “历年汇总与本年安排”表：上年汇总表（2024-01-01至12-31，实际完成，80人）、本年安排表（2025-01-01至12-31，计划目标，100人）。\n- “另附的两份年度登记说明”：资料甲（2025年全年，实际参训不同人员92人）、资料乙（2025年全年，实际参训不同人员94人），并注明两份均未注明优先采用哪份、无更正通知、无逐人核对明细。"
+            },
+            {
+              "block_id": "answer-block-960e17975f42a2585dc0753d",
+              "label": "核心发现",
+              "order": 2,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-717366ba711c2ef172a5bbc7",
+                  "attachment-semantic-claim-c0e06b7e08cb446f2f20a22d",
+                  "attachment-semantic-claim-c9afe7a8c52a845206b4cd0d",
+                  "attachment-semantic-claim-e58e9de7397556984b4e1c92"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-1da0ddd264b9cb8c03b8c831",
+                  "evidence-2272162f1a8b312c0f722096",
+                  "evidence-7a7cd378a8edaad779c38133",
+                  "evidence-b1ddbb58b65617917eaec251",
+                  "evidence-ee7b75b6f981b2ccbd9bf675",
+                  "evidence-ef9e581a332aeee4c7703eae",
+                  "evidence-f48ce976f853885514f7dfa0",
+                  "evidence-fb379cc4a099f0ea7e1d6234"
+                ]
+              },
+              "citation_ids": [
+                "citation-0cfd0471fdaff85b679df3ed",
+                "citation-a1eb62c0c3847cd6e1a4c81a",
+                "citation-33b437787203cb124dc21d2d",
+                "citation-b72dc53e551b620233118cd5",
+                "citation-5a2ec1f0a0ffa1167324c060",
+                "citation-f1e8a3d963c9f83a079284d6",
+                "citation-ea65f49e866f022e66065b9a",
+                "citation-5903ef46d48aa32983d8df46"
+              ],
+              "visibility": "primary",
+              "kind": "key_findings",
+              "items": [
+                {
+                  "finding_id": "finding-e4514ae0f4dac7477f0c377a",
+                  "text": "单位统一，但去重口径仅部分逐份标注：\n\n材料开头以“统一口径”规定统计对象为同一培训项目的年度参训不同人员、全年去重、同一人重复参加只计一人、计量单位为“人”；资料甲、资料乙分别在各自说明中重复声明了该全年去重口径；表中“上年汇总表”与“本年安排表”两行只标注了人数（80人、100人），未逐份注明是否按该去重口径登记。就计量单位而言均为“人”，可以并列陈述；去重口径的一致性在表中两份记录上尚需确认。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-717366ba711c2ef172a5bbc7",
+                  "citation_ids": [
+                    "citation-0cfd0471fdaff85b679df3ed",
+                    "citation-b72dc53e551b620233118cd5",
+                    "citation-5a2ec1f0a0ffa1167324c060",
+                    "citation-ea65f49e866f022e66065b9a",
+                    "citation-5903ef46d48aa32983d8df46"
+                  ],
+                  "evidence_ids": [
+                    "evidence-1da0ddd264b9cb8c03b8c831",
+                    "evidence-b1ddbb58b65617917eaec251",
+                    "evidence-ee7b75b6f981b2ccbd9bf675",
+                    "evidence-f48ce976f853885514f7dfa0",
+                    "evidence-fb379cc4a099f0ea7e1d6234"
+                  ]
+                },
+                {
+                  "finding_id": "finding-d028dd10732c6130487b1571",
+                  "text": "2025年两个实际值互斥：\n\n资料甲为92人、资料乙为94人，覆盖期间完全相同（2025年1月1日至12月31日）、记录性质相同（实际参训不同人员）、口径相同（全年去重）。两者相差2人，属于同一事实的两个登记结果，不能同时成立；材料明确写了未注明优先采用哪份、未附更正通知，也没有逐人明细，因此无法从材料内部判断哪个为最终值。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-c0e06b7e08cb446f2f20a22d",
+                  "citation_ids": [
+                    "citation-0cfd0471fdaff85b679df3ed",
+                    "citation-33b437787203cb124dc21d2d",
+                    "citation-b72dc53e551b620233118cd5",
+                    "citation-ea65f49e866f022e66065b9a"
+                  ],
+                  "evidence_ids": [
+                    "evidence-1da0ddd264b9cb8c03b8c831",
+                    "evidence-7a7cd378a8edaad779c38133",
+                    "evidence-b1ddbb58b65617917eaec251",
+                    "evidence-f48ce976f853885514f7dfa0"
+                  ]
+                },
+                {
+                  "finding_id": "finding-bb52a5df9d19cc6e593f6095",
+                  "text": "2024年80人与2025年100人性质不同：\n\n表中“上年汇总表”期间为2024年1月1日至12月31日，记录性质为“实际完成”，80人；“本年安排表”期间为2025年1月1日至12月31日，记录性质为“计划目标”，100人。前者是已完成结果，后者是目标值，二者不能相互替代，也不能把100人与2025年实际值（92或94）混为同一性质后直接当作“完成/未完成”结论使用（该判断需先确定实际值口径与考核规则）。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-c9afe7a8c52a845206b4cd0d",
+                  "citation_ids": [
+                    "citation-0cfd0471fdaff85b679df3ed",
+                    "citation-a1eb62c0c3847cd6e1a4c81a",
+                    "citation-33b437787203cb124dc21d2d",
+                    "citation-5a2ec1f0a0ffa1167324c060",
+                    "citation-ea65f49e866f022e66065b9a",
+                    "citation-5903ef46d48aa32983d8df46"
+                  ],
+                  "evidence_ids": [
+                    "evidence-1da0ddd264b9cb8c03b8c831",
+                    "evidence-2272162f1a8b312c0f722096",
+                    "evidence-7a7cd378a8edaad779c38133",
+                    "evidence-ee7b75b6f981b2ccbd9bf675",
+                    "evidence-f48ce976f853885514f7dfa0",
+                    "evidence-fb379cc4a099f0ea7e1d6234"
+                  ]
+                },
+                {
+                  "finding_id": "finding-22643155223714dd90492543",
+                  "text": "材料本身声明不指向真实记录：\n\n材料开头注明系合成测试材料，不对应任何真实企业、人员或业务记录。因此本材料的数字可用于核对方法与口径示范，不能作为真实培训完成情况的证据直接对外报送。",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-e58e9de7397556984b4e1c92",
+                  "citation_ids": [
+                    "citation-f1e8a3d963c9f83a079284d6"
+                  ],
+                  "evidence_ids": [
+                    "evidence-ef9e581a332aeee4c7703eae"
+                  ]
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-6d504c01400c037a0301a81d",
+              "label": "读者",
+              "order": 3,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-bd5b995d95a9f2eb7f355764"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-1da0ddd264b9cb8c03b8c831",
+                  "evidence-7a7cd378a8edaad779c38133",
+                  "evidence-b1ddbb58b65617917eaec251",
+                  "evidence-ee7b75b6f981b2ccbd9bf675",
+                  "evidence-ef9e581a332aeee4c7703eae",
+                  "evidence-f48ce976f853885514f7dfa0",
+                  "evidence-fb379cc4a099f0ea7e1d6234"
+                ]
+              },
+              "citation_ids": [
+                "citation-0cfd0471fdaff85b679df3ed",
+                "citation-33b437787203cb124dc21d2d",
+                "citation-b72dc53e551b620233118cd5",
+                "citation-5a2ec1f0a0ffa1167324c060",
+                "citation-f1e8a3d963c9f83a079284d6",
+                "citation-ea65f49e866f022e66065b9a",
+                "citation-5903ef46d48aa32983d8df46"
+              ],
+              "visibility": "primary",
+              "kind": "key_findings",
+              "items": [
+                {
+                  "finding_id": "finding-6e9a60add084cc201e76f26c",
+                  "text": "仍需确认的事项：以下为建议补充确认的点（属建议，非原文既定要求）：一是2025年最终采用92人还是94人，需取得更正通知、说明或逐人登记明细中的至少一项作为依据；二是若以100人作为2025年考核基数，需确认该目标同样按“全年去重人数”口径设定，否则目标与实际不可比；三是需确认2024年汇总表是否与本年度为同一培训项目、并同样按全年去重口径登记，材料只在统一口径段落和资料甲、乙中写了该口径，未逐份标注；四是若这些数字要用于报送，需替换为真实登记数据并附可追溯的逐人明细，因为本材料已声明为合成测试材料。",
+                  "statement_kind": "recommendation",
+                  "claim_id": "attachment-semantic-claim-bd5b995d95a9f2eb7f355764",
+                  "citation_ids": [
+                    "citation-0cfd0471fdaff85b679df3ed",
+                    "citation-33b437787203cb124dc21d2d",
+                    "citation-b72dc53e551b620233118cd5",
+                    "citation-5a2ec1f0a0ffa1167324c060",
+                    "citation-f1e8a3d963c9f83a079284d6",
+                    "citation-ea65f49e866f022e66065b9a",
+                    "citation-5903ef46d48aa32983d8df46"
+                  ],
+                  "evidence_ids": [
+                    "evidence-1da0ddd264b9cb8c03b8c831",
+                    "evidence-7a7cd378a8edaad779c38133",
+                    "evidence-b1ddbb58b65617917eaec251",
+                    "evidence-ee7b75b6f981b2ccbd9bf675",
+                    "evidence-ef9e581a332aeee4c7703eae",
+                    "evidence-f48ce976f853885514f7dfa0",
+                    "evidence-fb379cc4a099f0ea7e1d6234"
+                  ]
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 4,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-1da0ddd264b9cb8c03b8c831",
+                  "evidence-2272162f1a8b312c0f722096",
+                  "evidence-7a7cd378a8edaad779c38133",
+                  "evidence-97f24e627705782c071ba486",
+                  "evidence-abb1ba0d5c26420e0cded597",
+                  "evidence-b1ddbb58b65617917eaec251",
+                  "evidence-d63247fb19f1f2e0f4c8aa30",
+                  "evidence-ee7b75b6f981b2ccbd9bf675",
+                  "evidence-ef9e581a332aeee4c7703eae",
+                  "evidence-f48ce976f853885514f7dfa0",
+                  "evidence-fb379cc4a099f0ea7e1d6234"
+                ]
+              },
+              "citation_ids": [
+                "citation-0cfd0471fdaff85b679df3ed",
+                "citation-a1eb62c0c3847cd6e1a4c81a",
+                "citation-33b437787203cb124dc21d2d",
+                "citation-5c276d544f491710401e851f",
+                "citation-938339d2b49e431aa48b9816",
+                "citation-b72dc53e551b620233118cd5",
+                "citation-7ebfdf460af4dca087fd2072",
+                "citation-5a2ec1f0a0ffa1167324c060",
+                "citation-f1e8a3d963c9f83a079284d6",
+                "citation-ea65f49e866f022e66065b9a",
+                "citation-5903ef46d48aa32983d8df46"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-0cfd0471fdaff85b679df3ed",
+              "evidence_id": "evidence-1da0ddd264b9cb8c03b8c831",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b6 | chars:0-65",
+              "preview_text": "资料乙：2025年1月1日至12月31日，同一培训项目的实际参训不同人员为94人。该数按全年去重口径登记，同一人重复参加只计一人。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-a1eb62c0c3847cd6e1a4c81a",
+              "evidence_id": "evidence-2272162f1a8b312c0f722096",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": "att_69ff7f70ed164e8bbc1f77be67ea2658:t0",
+              "source_span": "table:att_69ff7f70ed164e8bbc1f77be67ea2658:t0:row:1 | rows:1-1 | chars:0-23",
+              "preview_text": "资料名称 | 覆盖期间 | 记录性质 | 人数",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-33b437787203cb124dc21d2d",
+              "evidence_id": "evidence-7a7cd378a8edaad779c38133",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b7 | chars:0-45",
+              "preview_text": "两份年度登记说明均未注明优先采用哪份，也未附更正通知；本材料没有附可供逐人核对的登记明细。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-5c276d544f491710401e851f",
+              "evidence_id": "evidence-97f24e627705782c071ba486",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b4 | chars:0-11",
+              "preview_text": "另附的两份年度登记说明",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-938339d2b49e431aa48b9816",
+              "evidence_id": "evidence-abb1ba0d5c26420e0cded597",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b3 | chars:0-9",
+              "preview_text": "历年汇总与本年安排",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-b72dc53e551b620233118cd5",
+              "evidence_id": "evidence-b1ddbb58b65617917eaec251",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b2 | chars:0-52",
+              "preview_text": "统一口径：统计对象为同一培训项目的年度参训不同人员，全年去重，同一人重复参加只计一人，计量单位为“人”。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-7ebfdf460af4dca087fd2072",
+              "evidence_id": "evidence-d63247fb19f1f2e0f4c8aa30",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b0 | chars:0-8",
+              "preview_text": "培训登记资料摘录",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-5a2ec1f0a0ffa1167324c060",
+              "evidence_id": "evidence-ee7b75b6f981b2ccbd9bf675",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": "att_69ff7f70ed164e8bbc1f77be67ea2658:t0",
+              "source_span": "table:att_69ff7f70ed164e8bbc1f77be67ea2658:t0:row:2 | rows:2-2 | chars:0-37",
+              "preview_text": "上年汇总表 | 2024年1月1日至12月31日 | 实际完成 | 80人",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-f1e8a3d963c9f83a079284d6",
+              "evidence_id": "evidence-ef9e581a332aeee4c7703eae",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b1 | chars:0-25",
+              "preview_text": "合成测试材料，不对应任何真实企业、人员或业务记录。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-ea65f49e866f022e66065b9a",
+              "evidence_id": "evidence-f48ce976f853885514f7dfa0",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b5 | chars:0-65",
+              "preview_text": "资料甲：2025年1月1日至12月31日，同一培训项目的实际参训不同人员为92人。该数按全年去重口径登记，同一人重复参加只计一人。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-5903ef46d48aa32983d8df46",
+              "evidence_id": "evidence-fb379cc4a099f0ea7e1d6234",
+              "source_type": "temporary_attachment",
+              "file_id": "att_69ff7f70ed164e8bbc1f77be67ea2658",
+              "file_name": "培训登记核对材料.docx",
+              "page": null,
+              "table_id": "att_69ff7f70ed164e8bbc1f77be67ea2658:t0",
+              "source_span": "table:att_69ff7f70ed164e8bbc1f77be67ea2658:t0:row:3 | rows:3-3 | chars:0-38",
+              "preview_text": "本年安排表 | 2025年1月1日至12月31日 | 计划目标 | 100人",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_READY"
+          ],
+          "created_at": "2026-11-02T12:26:12.389458Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "6245cfa3b989befd1528196e684b36f22536616d3801cc48c785d98ea8e4ff7f"
+        }
+      },
+      "request_id": "87914a3c-42f3-4193-bebd-bb6a5a1ba5f5",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T12:26:23.682483+00:00"
+    }
+  ]
+}

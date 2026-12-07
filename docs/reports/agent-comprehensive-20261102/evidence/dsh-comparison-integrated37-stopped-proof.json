@@ -1,0 +1,56 @@
+{
+  "status": "stopped_offline_import_only_not_runtime_loaded",
+  "checked_at": "2026-11-03T06:53:56.388125+00:00",
+  "last_runtime_pid": 40892,
+  "process_absent_before_and_after": true,
+  "offline_import_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\context\\resolver.py",
+  "offline_import_sha256": "83de40ed764029ad1844ee3eba11c69f2e4f51f13512aaf52cad072889185942",
+  "controls_before": {
+    "draft_revision": 62,
+    "draft_sha256": "a45063234ee12339a411239ab78cc752b89aa64e77e898659143e876c13d50d3",
+    "state": {
+      "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+      "activation_revision": 36,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-03T06:08:28.124174+00:00"
+    },
+    "temporary_role_absent": true,
+    "grants": [
+      {
+        "grant_id": "cdd8f737cddc458f96c987865cbd078d",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T06:35:36.308403+00:00"
+      },
+      {
+        "grant_id": "614d94b00df44e3b88250b9767a864f7",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T06:35:36.692567+00:00"
+      },
+      {
+        "grant_id": "02275017127149c7a54ce1dd782829d3",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T06:35:37.075322+00:00"
+      },
+      {
+        "grant_id": "5de73d3923e247e785de0c84c070bbcb",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T06:35:37.453119+00:00"
+      }
+    ],
+    "env_sha256": "d14de0cbaa272f483d0a964417471728c411bdde45cc44abdc20cd685c1170a6",
+    "model_wire_sha256": "37de755224a68b82e98ca05cb58f0aeb179d3b3807148752f7462c40af318839"
+  },
+  "controls_after_identical": true,
+  "network_calls": 0,
+  "business_requests": 0,
+  "probes": 0,
+  "publications": 0,
+  "role_or_grant_changes": 0,
+  "service_started": false,
+  "web_and_shared_services": "unchanged",
+  "next_business_plan": "Only after explicit new authorization: original file R2/R3 at most once each, reuse35 accepted R1 with explicit target; no new synthetic case. Existing3main/300second limits and new fixed window required."
+}

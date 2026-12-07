@@ -1,0 +1,76 @@
+{
+  "review_type": "Read-only pre-execution consistency check, not authorization or model-quality gate",
+  "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+  "input_plan_hashes": {
+    "seams54-replacement-acceptance-plan.json": "958370725264da8da1c9306fd1063f0e09ce71534fb8e366fefee9868678dc06",
+    "seams54-acceptance-plan.json": "a28a7d0162389a23aab6307726895a21d927ed0907ac746e41997de9b1245c89"
+  },
+  "approved_by_root": false,
+  "external_calls": 0,
+  "plan_edits_by_reviewer": false,
+  "checks": {
+    "candidate_version_matches": true,
+    "source_manifests_match": true,
+    "runtime_copy_manifest_matches": true,
+    "frozen_assets_match_previous": true,
+    "actual_frozen_assets_match": true,
+    "four_business_prompts_match": true,
+    "configuration_change_matches": true
+  },
+  "issues_requiring_root_plan_sync": [
+    {
+      "paths": [
+        "fixed_verification.business_gate",
+        "heldout_verification.business_gate",
+        "conditional_business.gate",
+        "execution.business"
+      ],
+      "issue": "Driver still permits diagnostic business despite fixed ordinary failures; this conflicts with replacement plan requiring all fixed gates pass before four-turn business."
+    },
+    {
+      "paths": [
+        "execution.initial_command",
+        "execution.initial_selected_cases",
+        "execution.other_cases"
+      ],
+      "issue": "Inherited seams53 C01/C02-only initial command and historical semantic reuse text conflict with new GLM configuration requiring current ten-case execution."
+    },
+    {
+      "paths": [
+        "execution.publication"
+      ],
+      "issue": "Inherited no model/binding changes wording conflicts with the authorized isolated attachment-verifier binding publication and rollback."
+    },
+    {
+      "paths": [
+        "status",
+        "authorized"
+      ],
+      "issue": "Preparation-state metadata remains; root must bind the new user authorization/window before running."
+    }
+  ],
+  "frozen_case_ids": [
+    "C01_missing_status_and_needed_information",
+    "C02_grounded_unknown_and_needed_information",
+    "R46_actual_added_future",
+    "S01_legal_paraphrase",
+    "S02_added_period",
+    "S03_added_object",
+    "S04_explicit_new_proposal",
+    "S05_current_status_unknown",
+    "H01_grounded_unknown",
+    "H02_unsupported_premise_in_advice"
+  ],
+  "remaining": "Wait for root current run folder; save actual original/program verdict, usage, elapsed time and first deviation. No extra request or changed standard.",
+  "root_plan_sync_recheck": {
+    "driver_sha256": "03899d5799de862279de1fe3f7da17dbc19e039677bf15970ba1e2642b51bb1a",
+    "replacement_sha256": "139ed92fd9fe63e304c3ec38264bbbea725a76be40169bfcf64144c8191530c0",
+    "resolved": [
+      "Business requires all ten current GLM frozen expectations; no diagnostic business-after-failure override.",
+      "Driver commands now identify seams54 fixed and heldout; no old DeepSeek verdict reused as GLM pass.",
+      "Normal authorized single-purpose model publication and rollback are explicit.",
+      "New authorization/window recorded in driver."
+    ],
+    "reviewer_approval_granted": false
+  }
+}

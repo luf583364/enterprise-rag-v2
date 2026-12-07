@@ -1,0 +1,20 @@
+{
+  "kind": "offline exact raw arguments strict-parser replay; no model or tool execution",
+  "source_wire": "dsh-comparison-integrated39-1-model-wire.json",
+  "wire_index": 1,
+  "raw_sha256": "e2186091dc20d71d4ac1383d124a3d604656535781b8a42c8ff6924e09e61e04",
+  "raw_characters": 1859,
+  "duplicate_keys": [
+    "document",
+    "document",
+    "document",
+    "document",
+    "document",
+    "document",
+    "document"
+  ],
+  "strict_parse_result": "DuplicateToolArgumentKeyError",
+  "selected_first_or_last_value": false,
+  "executed": false,
+  "transport_classification_test": "duplicate-tool-arguments-39.xml; synthetic valid envelope and anonymous keys; not a new real request"
+}

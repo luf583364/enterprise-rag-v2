@@ -1,0 +1,70 @@
+--- tested/apps/api/app/application/orchestration/bounded_chat_agent.py
++++ workspace/apps/api/app/application/orchestration/bounded_chat_agent.py
+@@ -466,7 +466,8 @@
+                     chunk_ids, query, start_at_chunk_id = [], None, prior.get('summary_next_chunk')
+                 args={'attachment_ref':attachment_ref,'chunk_ids':chunk_ids,'query':query,
+                     **({'start_at_chunk_id':start_at_chunk_id} if start_at_chunk_id is not None else {})}
+-                try:result=select_attachment_read(source,chunk_ids=chunk_ids,query=query,start_at_chunk_id=start_at_chunk_id)
++                try:result=select_attachment_read(source,chunk_ids=chunk_ids,query=query,start_at_chunk_id=start_at_chunk_id,
++                    token_budget=model.observation_token_budget if sequential else None,check=self.check)
+                 except ValueError as exc:
+                     self.record_tool('read_attachment',args,str(exc))
+                     return json.dumps({'status':'invalid_parameters','error':str(exc),'side_effects':False})
+--- tested/apps/api/app/infrastructure/llm/bounded_agent_model.py
++++ workspace/apps/api/app/infrastructure/llm/bounded_agent_model.py
+@@ -1,5 +1,6 @@
+ """LangChain messages over the existing governed, version-bound tool transport."""
+ import time
++import json
+ from hashlib import sha256
+ from uuid import uuid4
+ from typing import Any, Callable
+@@ -15,6 +16,9 @@
+ from app.domain.observability.model_calls import model_call_role
+ from app.infrastructure.llm.model_access_generator import InvalidToolArgumentsError, SerialToolCallRequired
+ from app.domain.agent_run.context_retention import TASK_STATE_MESSAGE_ID, project_tool_context
++from app.domain.tokens.budget import resolve_generation_budget_limits
++from app.domain.tokens.estimator import estimate_messages_tokens
++from app.domain.model_access.tool_turn import MAX_TOOL_TURN_BYTES
+ 
+ 
+ def _arguments_before_redundant_closer(raw):
+@@ -35,6 +39,12 @@
+     require_source_submission: Callable[[], bool] | None = Field(default=None, exclude=True)
+     revision_instruction: Callable[[], str | None] | None = Field(default=None, exclude=True)
+     _archived_call_ids: tuple[str, ...] = PrivateAttr(default=())
++    _observation_token_budget: int | None = PrivateAttr(default=None)
++
++    @property
++    def observation_token_budget(self):
++        """Capacity after the actual projected request; no extra model call or ledger."""
++        return self._observation_token_budget
+ 
+     @property
+     def archived_call_ids(self):
+@@ -56,6 +66,7 @@
+         invalid_tool_arguments = False
+         argument_normalization = None
+         self._archived_call_ids = ()
++        self._observation_token_budget = None
+         # Admission failures must preserve the original permission/cancellation error.
+         remaining = self.before_call()
+         try:
+@@ -99,6 +110,17 @@
+             with model_call_role('main_loop', step_id=step_id):
+                 response = adapter.complete_tool_turn(payload, timeout=remaining, usage_sink=usage)
+             message = response["choices"][0]["message"]
++            if metadata.get('context_tokens'):
++                limits=resolve_generation_budget_limits(query_type='answer',query_policy={},
++                    generation={'default_max_tokens':payload['max_tokens'],'hard_max_tokens':payload['max_tokens']},
++                    context={'model_context_limit':metadata['context_tokens']})
++                wire=json.dumps({**payload,'messages':[*payload['messages'],message]},ensure_ascii=False)
++                # Leave the existing safety margin for the result envelope and next live state.
++                self._observation_token_budget=max(0,min(
++                    limits.model_context_limit_tokens-estimate_messages_tokens([wire])
++                        -payload['max_tokens']-limits.safety_margin_tokens,
++                    (MAX_TOOL_TURN_BYTES-len(wire.encode('utf-8')))//4,
++                    1_048_576//4))
+             calls = [{"name": t["function"]["name"], "args": tool_arguments(t["function"]["arguments"]),
+                       "id": t["id"], "type": "tool_call"} for t in message.get("tool_calls", [])]
+             if len(calls) > 1:

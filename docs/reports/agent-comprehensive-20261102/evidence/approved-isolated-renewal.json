@@ -1,0 +1,156 @@
+[
+  {
+    "endpoint": "/api/admin/database-sources/sales_lf_2024_2025/grants",
+    "grant": {
+      "grant_id": "grant-1c36e6b9-8b7b-4dfe-a925-40bdd4701d2a",
+      "resource_type": "DATABASE_SOURCE",
+      "resource_id": "sales_lf_2024_2025",
+      "subject_type": "USER",
+      "subject_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-11-02T15:59:00Z",
+      "grant_reason": "负责人明确批准本轮隔离综合验收原范围临时续期",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 1,
+      "created_at": "2026-10-27T03:06:17.583258Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-11-02T05:47:17.157594Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "endpoint": "/api/admin/database-sources/logistics_lf_2024_2025/grants",
+    "grant": {
+      "grant_id": "grant-bc8178c8-2550-461f-948a-eed4f8483ad8",
+      "resource_type": "DATABASE_SOURCE",
+      "resource_id": "logistics_lf_2024_2025",
+      "subject_type": "USER",
+      "subject_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-11-02T15:59:00Z",
+      "grant_reason": "负责人明确批准本轮隔离综合验收原范围临时续期",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 1,
+      "created_at": "2026-10-27T03:06:17.677584Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-11-02T05:47:17.240757Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "endpoint": "/api/admin/data-query-rules/sales_order_count/grants",
+    "grant": {
+      "grant_id": "grant-0631353a-28e2-4843-bcf3-6a6a1024d692",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "sales_order_count",
+      "subject_type": "USER",
+      "subject_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-11-02T15:59:00Z",
+      "grant_reason": "负责人明确批准本轮隔离综合验收原范围临时续期",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 1,
+      "created_at": "2026-10-27T03:10:27.212859Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-11-02T05:51:18.415986Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "endpoint": "/api/admin/data-query-rules/sales_amount_total/grants",
+    "grant": {
+      "grant_id": "grant-54e55548-988f-4ece-b9a8-5338601bf4c4",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "sales_amount_total",
+      "subject_type": "USER",
+      "subject_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-11-02T15:59:00Z",
+      "grant_reason": "负责人明确批准本轮隔离综合验收原范围临时续期",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 1,
+      "created_at": "2026-10-27T03:10:27.295267Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-11-02T05:51:18.558572Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "endpoint": "/api/admin/data-query-rules/sales_actual_payable_total/grants",
+    "grant": {
+      "grant_id": "grant-75898daa-38fc-4f3f-9479-7e814439c890",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "sales_actual_payable_total",
+      "subject_type": "USER",
+      "subject_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-11-02T15:59:00Z",
+      "grant_reason": "负责人明确批准本轮隔离综合验收原范围临时续期",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 1,
+      "created_at": "2026-10-27T03:10:27.372416Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-11-02T05:51:18.703443Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "endpoint": "/api/admin/data-query-rules/shipment_count/grants",
+    "grant": {
+      "grant_id": "grant-d8902a7a-2bf9-4c11-b1e8-6fd8b343bbb0",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "shipment_count",
+      "subject_type": "USER",
+      "subject_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-11-02T15:59:00Z",
+      "grant_reason": "负责人明确批准本轮隔离综合验收原范围临时续期",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 1,
+      "created_at": "2026-10-27T03:10:27.449809Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-11-02T05:51:18.847230Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  },
+  {
+    "endpoint": "/api/admin/data-query-rules/delivery_quantity_total/grants",
+    "grant": {
+      "grant_id": "grant-a04aff13-1c5c-4514-972f-d4358ebc10fd",
+      "resource_type": "DATA_QUERY_RULE",
+      "resource_id": "delivery_quantity_total",
+      "subject_type": "USER",
+      "subject_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "capability": "QUERY",
+      "status": "ACTIVE",
+      "valid_from": null,
+      "valid_until": "2026-11-02T15:59:00Z",
+      "grant_reason": "负责人明确批准本轮隔离综合验收原范围临时续期",
+      "revoked_at": null,
+      "revoked_by": null,
+      "revision": 1,
+      "created_at": "2026-10-27T03:10:27.528749Z",
+      "created_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "updated_at": "2026-11-02T05:51:18.990589Z",
+      "updated_by": "a4f9c3e4-20e7-4566-9387-b8da765db119"
+    }
+  }
+]

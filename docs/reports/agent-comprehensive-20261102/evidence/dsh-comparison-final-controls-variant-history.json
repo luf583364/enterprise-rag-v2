@@ -1,0 +1,66 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "beeef947b7d44bdeaf18ec3312034b75",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "role": "user",
+      "content": "读取这份交接记录，把任务、负责人、截止日期三列逐字摘录为Excel。缺失字段标为待确认，不做分析，不补充建议，不改写原文日期。给我下载文件。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_cf327fff6d6e4983aa8ecc28459f6bb5"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:52:07.836594+00:00"
+    },
+    {
+      "message_id": "1c2f7fabbe43422ebb813a31f9d48cc7",
+      "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+      "role": "assistant",
+      "content": "| 任务 | 负责人 | 截止日期 |\n| --- | --- | --- |\n| 复核序号 | 甲组 | 2026年11月4日 |\n| 清点资料 | 乙组 | 2026年11月6日 |\n| 更新手册 | 待确认 | 待确认 |\n\n[下载 Excel](/api/chat/agent-runs/0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe/files/extracted)",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": null,
+        "agent_files": {
+          "type": "agent_files",
+          "run_id": "0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe",
+          "session_id": "6f926e19d7224b1fa375a7ac71ffffcd",
+          "files": [
+            {
+              "artifact_id": "extracted",
+              "filename": "extracted.xlsx",
+              "url": "/api/chat/agent-runs/0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe/files/extracted",
+              "sha256": "eb177724574f74cb3da63fe8f8597d126b048a0ea89c03c041e6d6ac7ad5e9b3"
+            }
+          ]
+        }
+      },
+      "request_id": "c49204df-7ad0-443d-936d-dde7b0874fba",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:52:19.142202+00:00"
+    }
+  ]
+}

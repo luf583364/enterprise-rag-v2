@@ -1,0 +1,59 @@
+{
+  "checked_at": "2026-11-03T06:02:14.408293+00:00",
+  "authorization_until": "2026-11-03T06:43:30Z",
+  "hard_stop": "2026-11-03T06:42:30Z",
+  "business_limit": 6,
+  "business_started": 5,
+  "remaining_business_slots": 1,
+  "business_requests": [
+    {
+      "name": "dsh-comparison-integrated34-1",
+      "status": "completed_transport",
+      "run_id": "cc7566e3067d9631909ccce194646fdf9efedd6fe63453f7b524a72af4bc305a"
+    },
+    {
+      "name": "dsh-comparison-integrated35-1",
+      "status": "completed_transport",
+      "run_id": "21a6cd0077c3497ee0051ae74e96ebcedd9549d0b71e95c5601705fc616ee71e"
+    },
+    {
+      "name": "dsh-comparison-integrated35-variant",
+      "status": "completed_transport",
+      "run_id": "027c85df5220cbdda4439cf03d27d647b62e63f4dd6fca412f7e9ef310606bae"
+    },
+    {
+      "name": "dsh-comparison-integrated35-2",
+      "status": "completed_transport",
+      "run_id": "40777440d71985a4ba5310cca2b564786ca649cdaa025343cdf8b60dc1b6b1e4"
+    },
+    {
+      "name": "dsh-comparison-integrated36-2",
+      "status": "completed_transport",
+      "run_id": "42730b7440abb773823f9ec4b028a0f0b9d01278815e31517d5225dcd5275b9a"
+    }
+  ],
+  "status": "awaiting_content_review",
+  "synthetic_probe_count": 3,
+  "probe_retry_count": 1,
+  "publications": 1,
+  "new_uploads": 1,
+  "permission_mutations": "four exact grants created; temporary manager immediately removed",
+  "original_grants": [
+    {
+      "grant_id": "072d9b7b788444c5ae82e57b43711eab",
+      "status": "REVOKED",
+      "revision": 2
+    },
+    {
+      "grant_id": "e250c3656746448fa9101ed0a83f9ded",
+      "status": "REVOKED",
+      "revision": 2
+    }
+  ],
+  "draft_restored": true,
+  "active_unchanged": true,
+  "temporary_role_absent": true,
+  "no_fault_injection_authorized": true,
+  "active_release": "ee0117a1d5844551a7aec37b25b109d4",
+  "activation_revision": 36
+}

@@ -1,0 +1,15 @@
+[
+  {
+    "status": 200,
+    "run_id": "ae5da726-6e8c-4448-9a17-743af2690487",
+    "artifact_id": "office-2e8eea74575940f38e3b968ddc5435ee7b75fe380f7c9696271f70cc92c03121",
+    "layer": "real_admin_trial_derivation",
+    "source_case": "table-trial-enrich",
+    "pages": 2,
+    "text": [
+      "编号\n金额\n客户名称\nA01\n100\nA02\n200 客户丙\n",
+      "问题编号\n类型\n位置\n来源\n工作表\n原行\n关联问题\n原因\n影响\n处理建议\nissue-0\nduplicate_key\nsource\n数据\n2\n相同匹配键出现多条记录\nissue-0\nduplicate_key\nsource\n数据\n3\n相同匹配键出现多条记录\nissue-1\nsource_conflict\nbase\n数据\n2 issue-0\n来源中同一匹配键对应多条记录\n未用有歧义的来源覆盖基准数据\natt_fde130ce2b854757abd29\n41dbfa9f355\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_fde130ce2b854757abd29\n41dbfa9f355\n保留原记录；来源重复时不自动选\n择或展开\n确认重复是否合理；来源重复需明\n确选择或聚合规则\natt_bba53bff2ce749ca8f1ea8\n9681cbbaa0\n查看关联重复组，明确选取、聚合\n或展开规则\n"
+    ],
+    "sha256": "fe12c480eeb161fb5ca4fcc5c5173404be1da7afd1abcda729aae36308f397d6"
+  }
+]

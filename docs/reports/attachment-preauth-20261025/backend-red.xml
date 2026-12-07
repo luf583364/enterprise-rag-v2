@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="5.761" timestamp="2026-10-25T19:36:37.627634+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_model_preauthorization" name="test_employee_uses_owned_attachment_without_grant_administration" time="3.861"><failure message="AssertionError: assert 'deny' == 'allow'&#10;  &#10;  - allow&#10;  + deny">def test_employee_uses_owned_attachment_without_grant_administration():
+        call, facts, actor, auth = attachment_state()
+        assert not actor.has_capability("network.egress_grant.manage")
+        assert not facts.grants
+&gt;       assert evaluate(call, facts, actor, auth).outcome == "allow"
+E       AssertionError: assert 'deny' == 'allow'
+E         
+E         - allow
+E         + deny
+
+app\tests\test_attachment_model_preauthorization.py:37: AssertionError</failure></testcase></testsuite></testsuites>

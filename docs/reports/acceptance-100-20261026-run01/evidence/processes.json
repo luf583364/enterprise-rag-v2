@@ -1,0 +1,51 @@
+﻿[
+    {
+        "ProcessId":  58372,
+        "ParentProcessId":  22856,
+        "CreationDate":  "\/Date(1792996116408)\/",
+        "ExecutablePath":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "CommandLine":  "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoExit -NoProfile -ExecutionPolicy Bypass -Command $env:VITE_DEV_NO_OPEN = \u00271\u0027; \u0026 \u0027E:\\node\\npm.cmd\u0027 run dev "
+    },
+    {
+        "ProcessId":  58684,
+        "ParentProcessId":  20744,
+        "CreationDate":  "\/Date(1792996116908)\/",
+        "ExecutablePath":  "C:\\Windows\\system32\\cmd.exe",
+        "CommandLine":  "C:\\Windows\\system32\\cmd.exe /d /s /c vite"
+    },
+    {
+        "ProcessId":  31780,
+        "ParentProcessId":  58684,
+        "CreationDate":  "\/Date(1792996116954)\/",
+        "ExecutablePath":  "E:\\node\\node.exe",
+        "CommandLine":  "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+    },
+    {
+        "ProcessId":  2752,
+        "ParentProcessId":  23540,
+        "CreationDate":  "\/Date(1793010032992)\/",
+        "ExecutablePath":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "CommandLine":  "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoExit -ExecutionPolicy Bypass -Command $host.UI.RawUI.WindowTitle = \u0027enterprise-rag-v2 API\u0027; \u0026 \u0027E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\u0027 -m app.main --no-reload "
+    },
+    {
+        "ProcessId":  20412,
+        "ParentProcessId":  18764,
+        "CreationDate":  "\/Date(1793010834698)\/",
+        "ExecutablePath":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "CommandLine":  "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoExit -NoProfile -ExecutionPolicy Bypass -Command \u0026 \u0027E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\u0027 -m app.main --no-reload "
+    },
+    {
+        "ProcessId":  3308,
+        "ParentProcessId":  20412,
+        "CreationDate":  "\/Date(1793010834959)\/",
+        "ExecutablePath":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "CommandLine":  "\"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\" -m app.main --no-reload"
+    },
+    {
+        "ProcessId":  48952,
+        "ParentProcessId":  3308,
+        "CreationDate":  "\/Date(1793010834967)\/",
+        "ExecutablePath":  "E:\\python3.12.8\\python.exe",
+        "CommandLine":  "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+    }
+]

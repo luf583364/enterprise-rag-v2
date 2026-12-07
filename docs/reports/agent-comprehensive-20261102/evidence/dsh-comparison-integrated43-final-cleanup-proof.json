@@ -1,0 +1,16 @@
+﻿{
+    "business_requests":  2,
+    "port5128_no_listener":  true,
+    "api_process_absent":  true,
+    "permission_receipt":  "dsh-comparison-integrated43-cleanup.json",
+    "actual_api_pid":  13108,
+    "model_binding_status":  "active36 remains pending normal rollback",
+    "no_new_model_publication":  true,
+    "dependent_rounds_not_sent":  true,
+    "business_limit":  4,
+    "exact_grants_revoked":  4,
+    "semantic_acceptance":  "failed",
+    "manager_absent":  true,
+    "shared_services_untouched":  true,
+    "checked_at":  "2026-11-04T03:27:19.0847336Z"
+}

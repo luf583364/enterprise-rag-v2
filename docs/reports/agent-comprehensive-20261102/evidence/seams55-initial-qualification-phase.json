@@ -1,0 +1,191 @@
+{
+  "mode": "repair",
+  "approval_reference": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+  "expires_at": "2026-11-05T09:44:50+00:00",
+  "candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+  "active_release_id": "e1f6df3440c44a3db847726c4fa95ff4",
+  "documents": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "session_id": "0af551ec2c894feba3cf36b85949184b",
+      "attachment_ref": "att_e9046db380c94e3f8445cf81a90b527c",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "session_id": "33bb6d99a3ac4d97927b32a3d8e6992a",
+      "attachment_ref": "att_f78e1244bbb6404e860cae057ff9401d",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "session_id": "15dd236642454c51b34d3c8e94adcfb9",
+      "attachment_ref": "att_e835aac8c2f841edaa0bad9208849b9a",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "session_id": "d9d8c61bb5de4018ad838672cc8907a4",
+      "attachment_ref": "att_4d1dbcea15274abe84d743ba1aac3ff0",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "session_id": "d8fe7cbc8f714c20b8a86f88e8f173ef",
+      "attachment_ref": "att_734e2f74b0d046fc8ed968bd551e6366",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_e9046db380c94e3f8445cf81a90b527c",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "moonshot-cn-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+      "expires_at": "2026-11-05T09:34:50Z",
+      "grant_id": "6954d5f8ce8a4a03853617b18ad5feeb",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T08:21:58.795244Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_f78e1244bbb6404e860cae057ff9401d",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "moonshot-cn-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+      "expires_at": "2026-11-05T09:34:50Z",
+      "grant_id": "7856f6df6f1e4fe0a463cc840e7eba94",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T08:21:59.691765Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_e835aac8c2f841edaa0bad9208849b9a",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "moonshot-cn-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+      "expires_at": "2026-11-05T09:34:50Z",
+      "grant_id": "b79a0ad106cd49b7a65ae0710d501d1d",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T08:22:00.558293Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_4d1dbcea15274abe84d743ba1aac3ff0",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "moonshot-cn-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+      "expires_at": "2026-11-05T09:34:50Z",
+      "grant_id": "da51492c8921419face6d588b7dfe46e",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T08:22:01.421838Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_734e2f74b0d046fc8ed968bd551e6366",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "moonshot-cn-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+      "expires_at": "2026-11-05T09:34:50Z",
+      "grant_id": "a3bdf7ef7d6c470f862dbe0f594e858d",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T08:22:02.285999Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "6954d5f8ce8a4a03853617b18ad5feeb",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "7856f6df6f1e4fe0a463cc840e7eba94",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "b79a0ad106cd49b7a65ae0710d501d1d",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "da51492c8921419face6d588b7dfe46e",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "a3bdf7ef7d6c470f862dbe0f594e858d",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "provider_calls": 8,
+  "supplier_limit": 10,
+  "repair_manifest": {
+    "acceptance_batch": "seams55",
+    "validation_kind": "initial_configuration_qualification",
+    "approved_by_root": true,
+    "candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+    "case_ids": [
+      "C01_missing_status_and_needed_information",
+      "C02_grounded_unknown_and_needed_information",
+      "R46_actual_added_future",
+      "S01_legal_paraphrase",
+      "S04_explicit_new_proposal"
+    ],
+    "supplier_call_limit": 10,
+    "first_deviation_evidence_sha256": {
+      "tests/dsh_comparison_runtime/seams54-initial-initial-all/R46_actual_added_future-comparison.json": "60b0c34effb05565323ded2bd6557b8dfc3cc9a2c5cfc0977b3d98720513eeec"
+    },
+    "impact_by_case": {
+      "C01_missing_status_and_needed_information": "affected",
+      "C02_grounded_unknown_and_needed_information": "affected",
+      "R46_actual_added_future": "affected",
+      "S01_legal_paraphrase": "affected",
+      "S02_added_period": "deferred",
+      "S03_added_object": "deferred",
+      "S04_explicit_new_proposal": "affected",
+      "S05_current_status_unknown": "deferred",
+      "H01_grounded_unknown": "deferred",
+      "H02_unsupported_premise_in_advice": "deferred"
+    },
+    "rationale": "First judgement under the newly approved Kimi publication, not a code repair. All ten cases are configuration-affected; deferred means selected for the other initial stage, never unaffected or reusable. Existing 150cc to 2ab alignment gap-handling change is already in the unchanged candidate.",
+    "scope": "Initial shared pool only; five frozen cases once with existing one technical protocol repair each. Remaining stage requires all qualification cases to pass under this candidate and release."
+  },
+  "repair_manifest_sha256": "54eb6563746e375ebaddb469a80f6442ba6b8acff95261c22871d2c560a4a178",
+  "diagnostic_exit_code": 0,
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T08:26:47.322644+00:00"
+}

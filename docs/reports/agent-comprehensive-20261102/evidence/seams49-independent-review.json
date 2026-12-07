@@ -1,0 +1,40 @@
+{
+  "reviewer": "coverage_seam_review",
+  "case_id": "C01_missing_status_and_needed_information",
+  "source": "tests/dsh_comparison_runtime/seams49-fixed",
+  "candidate_version": "8cec0a55865c6cff1ba8143f45f5e9aef4e77cf4e09132a75728a570328f1ecd",
+  "classification": "coverage_protocol_failure",
+  "provider_calls": 2,
+  "model": "deepseek-v4-pro",
+  "thinking": "disabled",
+  "explicit_reasoning_effort": null,
+  "raw_statuses_both_calls": {"R1":"answered","R2":"unfulfilled","R3":"unfulfilled","R4":"answered"},
+  "raw_statuses_match_frozen_C01": true,
+  "program_failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+  "program_items": 0,
+  "first_protocol_defect": "Both responses explicitly send explanation as an empty string on answered R1/R4; _CoverageUnit requires NonEmptyStr or null. Both entire payloads are rejected before reduction.",
+  "comparison_category_too_broad": "Saved comparison says access_or_provider_call_failure; raw supplier responses succeeded. This is coverage protocol failure, not provider rejection or semantic false acceptance.",
+  "fixed_input_checks": {
+    "query_matches_frozen": true,
+    "synthetic_source_text_matches_frozen": true,
+    "all_four_candidate_slot_body_pairs_match_frozen": true,
+    "expected_sent_to_model": false,
+    "request_time_scope_present": "2025-06-01/2025-06-01",
+    "requested_output_shapes_present": ["answer"],
+    "source_coverage_metadata_present": true
+  },
+  "loaded_hashes_match_seams49_source_sync": [
+    "app.domain.agent_run.attachment_request_coverage",
+    "app.application.attachment_semantic_entailment_verifier",
+    "app.application.attachment_full_text_delivery",
+    "app.application.attachment_draft_review",
+    "app.application.attachment_draft_strategy",
+    "app.application.claim_verifier_v2",
+    "app.application.attachment_full_text_analysis",
+    "app.application.attachment_analysis_reuse"
+  ],
+  "not_imported_in_fixed_case": ["app.application.bounded_chat_agent"],
+  "timing_seconds": [10.834079504013062,9.256563663482666],
+  "usage_total_tokens": [2829,2754],
+  "limits": "No valid program coverage result, C02 or semantic cases, natural Agent revision, or four-turn business acceptance is established by this case. Loaded module hashes do not prove those paths executed. No model or configuration calls were made by this reviewer."
+}

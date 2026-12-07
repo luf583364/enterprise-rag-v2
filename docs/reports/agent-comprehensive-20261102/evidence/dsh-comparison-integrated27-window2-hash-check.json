@@ -1,0 +1,37 @@
+{
+  "pid": 28284,
+  "checks": [
+    {
+      "module": "app.domain.agent_run.generated_table_edit",
+      "root": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01",
+      "snapshot": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01",
+      "loaded": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01",
+      "expected": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01",
+      "match": true
+    },
+    {
+      "module": "app.application.bounded_chat_agent",
+      "root": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f",
+      "snapshot": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f",
+      "loaded": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f",
+      "expected": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f",
+      "match": true
+    },
+    {
+      "module": "app.application.chat_model_sources",
+      "root": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32",
+      "snapshot": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32",
+      "loaded": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32",
+      "expected": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32",
+      "match": true
+    },
+    {
+      "module": "app.application.attachment_semantic_entailment_verifier",
+      "root": "54b23ab2030941043d10953bc712a167f46926bebbb551ac60a83529534ae58a",
+      "snapshot": "54b23ab2030941043d10953bc712a167f46926bebbb551ac60a83529534ae58a",
+      "loaded": "54b23ab2030941043d10953bc712a167f46926bebbb551ac60a83529534ae58a",
+      "expected": "54b23ab2030941043d10953bc712a167f46926bebbb551ac60a83529534ae58a",
+      "match": true
+    }
+  ]
+}

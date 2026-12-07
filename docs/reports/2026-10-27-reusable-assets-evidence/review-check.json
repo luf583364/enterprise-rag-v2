@@ -1,0 +1,14 @@
+{
+  "selected_candidate_files_unchanged": 41,
+  "report_local_links_missing": [],
+  "evidence_sha256": {
+    "business-api.json": "8a79ed5b22859a700e4dd71e96d5bec75e57b5269777aa5507d20e3848166992",
+    "business-check.json": "faba05f3c77ba6a6ebc5bf8d6cbb6192293d3a043c7767f72a59dafab1e9052d",
+    "business-trace.json": "f685cfeb9afb7db7f962e9a93c11c359e45cb45e35255085cabb57b50d99797d",
+    "document-read.json": "3d9efa0182c9c7e26f05a1117ee23099b92e7b284d03eedb1033ed989fc12006",
+    "file-check.json": "eb7d79c77741697fb1cb965586651386ea9923ab108fe22f896b80cefdce6260",
+    "review-baseline.json": "6ece7003a501d9ba318e299df55ba2a0072388853223fdc74d3a686244bcc4da",
+    "sales-order-count-2025.xlsx": "ea4251321d1cda30cba8637eee488535d291a1030c7d17d28357224c49fd7a21"
+  },
+  "scope": "Selected candidate hash and report link checks only; no full runtime equivalence or release acceptance."
+}

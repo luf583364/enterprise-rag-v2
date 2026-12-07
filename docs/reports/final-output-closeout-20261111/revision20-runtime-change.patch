@@ -1,0 +1,179 @@
+--- before/apps/api/app/application/analysis/attachment_verification_alignment.py
++++ revision20/apps/api/app/application/analysis/attachment_verification_alignment.py
+@@ -91,6 +91,14 @@
+                            'review_role': ('proposed_recipient_with_embedded_facts'
+                                if typed_recommendation and position == 'audience' else role),
+                            **({'neutral_label': True} if neutral_label else {})})
++    if isinstance(content, AttachmentDocumentContentV2):
++        # Preserve heading scope when clauses are reviewed separately.
++        for unit in result:
++            path = unit['path']
++            parents = [] if path == 'claim.content.title' else ['claim.content.title']
++            if '.children[' in path:
++                parents.append(path.split('.children[', 1)[0] + '.text')
++            unit['governing_unit_ids'] = [item['id'] for item in result if item['path'] in parents]
+     if typed_recommendation:
+         action_ids = [unit['id'] for unit in result if unit['path'] == 'claim.content.body']
+         for unit in result:
+@@ -553,6 +561,15 @@
+     "column position. presentation_with_embedded_facts identifies output headings, not source-table headers: "
+     "assess whether they accurately organize the associated values and check every embedded assertion, "
+     "including units, dates, counts and qualifications. Lack of the same heading in the source is not a gap. "
++    "For documents, governing_unit_ids identify the title and parent item that scope each child. "
++    "Read these together, including the full content governed by a heading. A source recommendation elsewhere "
++    "does not justify classifying a mandatory rule below that heading as advice. Preserve the source's "
++    "obligation strength and attribution: requirements, prohibitions and prerequisites remain binding; "
++    "optional source suggestions remain suggestions, and neither means an action already happened. "
++    "Evaluate this association in polarity_condition; reject the misclassifying heading or affected unit "
++    "with its exact location, source distinction and a specific gap, even when the isolated child sentence "
++    "is quoted correctly. A neutral heading that accurately groups separately labelled rules and suggestions "
++    "is valid. New recommendations may propose actions but cannot weaken or contradict an existing rule. "
+     "This role grants no factual support and still requires evidence, parts and relations. "
+     "source_fact cannot be accepted as a new proposal; supplementary_advice is an "
+     "explicitly proposed column; preserved_content retains its existing fact/advice classification and "
+--- before/apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py
++++ revision20/apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py
+@@ -202,8 +202,9 @@
+ 
+ def _batch_review_unit(unit: dict, prefix: str) -> dict:
+     projected = {**unit, 'id': prefix + unit['id']}
+-    if 'proposed_action_unit_ids' in unit:
+-        projected['proposed_action_unit_ids'] = [prefix + value for value in unit['proposed_action_unit_ids']]
++    for key in ('proposed_action_unit_ids', 'governing_unit_ids'):
++        if key in unit:
++            projected[key] = [prefix + value for value in unit[key]]
+     return projected
+ 
+ 
+@@ -313,6 +314,15 @@
+             'the file format or repeat its headings. Check explicit length, order, table and no-table requests '
+             'against visible body, items and rows. Without an explicit format requirement any readable shape '
+             'that conveys the required substance is valid. Do not fail coverage for a cosmetic preference. '
++            'Review the assembled candidates together, not just whether each requested value occurs somewhere. '
++            'An unnecessary second full comparison of the same objects and dimensions does not meet the '
++            'reading task merely because it adds one missing dimension. Mark output=missing for material '
++            'whole-group repetition, identifying both occurrences and the unique information to retain in '
++            'reason; bind answer_quotes to the affected existing rows/passages so they can be consolidated. '
++            'Accept a short takeaway, necessary object identifiers, genuinely different dimensions or a '
++            'repetition explicitly requested by the user. Do not fail for a repeated word or stylistic preference. '
++            'When a comparison lacks a dimension, quote the relevant existing rows even if their other facts '
++            'are correct, and name the missing dimension; this permits an edit at the original comparison. '
+             'Values alone do not complete a comparison when the source attaches material applicability '
+             'conditions, prerequisites, exceptions or stop/restart requirements to those values. Locate '
+             'those qualifications in the actual answer; absent qualifications are missing coverage, '
+@@ -330,6 +340,11 @@
+             'not context. A request to distinguish documented facts, document recommendations and unknown '
+             'information needs the relevant substantive recommendations too; merely saying a checklist '
+             'exists or marking table cells as facts does not cover omitted recommendations. '
++            'Check the actual classification, including governing headings and parent items: source '
++            'requirements/prohibitions must not be placed under optional advice, and source suggestions '
++            'must not become obligations or completed actions. Classification labels alone do not prove '
++            'this distinction. Mark condition=missing for lost obligation strength or attribution, quote '
++            'the affected body/item and name its misclassifying heading and source distinction in reason. '
+             'Return valid JSON exactly {"units":[{"id":"R1","completion":"answered|partial|unanswered|context",'
+             '"information_state":"determinate|bounded_unknown|not_assessed",'
+             '"explanation":"specific gap or uncertainty when needed",'
+--- before/apps/api/app/domain/agent_run/attachment_document_template.py
++++ revision20/apps/api/app/domain/agent_run/attachment_document_template.py
+@@ -15,7 +15,7 @@
+ 
+ ATTACHMENT_TEMPLATE_VERSION = "attachment-document.v2"
+ ATTACHMENT_OUTPUT_POLICY_VERSION = "attachment-demand-output.v1"
+-ATTACHMENT_OUTPUT_POLICY_REVISION = 19
++ATTACHMENT_OUTPUT_POLICY_REVISION = 20
+ DSH_ANSWER_GUIDANCE = (
+     "先判断读者拿到回答要做什么，用户指定的字段、顺序、篇幅或格式优先。文件格式决定怎样读取；"
+     "材料的实际结构和提问目的共同决定怎样回答。只问一个数值时，用无标题的短答给对象、值、单位；"
+@@ -28,6 +28,8 @@
+     "已有证据表明数项差异时，把同一主题下的差异"
+     "写成一个带标题的 finding，每项以 document.items.text 给短标题、children 给一句证据或影响。"
+     "简短并列背景可各写一个有标题的 finding。需逐项比较的改进方案用 record_set，表后只补充表中看不出的信息。"
++    "同组对象按同一组维度集中比较；补充遗漏维度时优先完善已有位置，不能为一项新信息再复制整组已有参数。"
++    "无法在原结构内补齐时，只新增缺少的信息及必要的对象标识；综合判断、例外说明不算重复比较。"
+     "这些内容仅在服务于提问且有原文依据时选用；保留影响理解的条件。"
+     "章节标题直接点明主题，每项只讲一个重点。并列事实可用 document.items；有序步骤保留显式 Markdown 序号。"
+     "原文支持分支或数量关系、且用户允许富文本时，可在 finding.body 写受支持的 Mermaid 或公式并保留必要解释；"
+@@ -41,6 +43,9 @@
+     "不要只在第一行写共同条件而让其余行看似不受约束；也不要把某一对象的专属条件推广到其他对象。"
+     "某条记录只能证明已登记状态时，保留该状态，并明确说明用户所问的哪个字段在所问时点无法确认。"
+     "例如问某项当前状态，就说明依据历史记录无法确认该项当前状态；只说原文未列或下一步不明，没有回答该字段。"
++    "保留材料的表述性质和约束强度：规定、禁止和前置条件不能归入可选建议，材料建议也不能写成强制规定或已完成事实。"
++    "标题与父级条目同样限定其下内容；规则和建议混合时分别组织或用准确的中性标题，不用一个建议标题覆盖材料规定。"
++    "转述材料规定或材料建议均是有出处的 finding；系统新增建议才使用 recommendation，并明确区分。"
+     "建议与事实分开。有轻重缓急的依据时可按 P0 / P1 / P2 分组，并说清理由；不得虚构优先级、期限、责任人或文件统计。"
+     "提交前自查：正文是否直接回应关注点？标题是否指出重点？表格每列是否对比较有用？"
+     "删除重复结论，保留用户要求的全部对象、必要限定、出处和无法确认项。每条结论的引用必须覆盖其所有断言；"
+--- before/apps/api/app/application/orchestration/bounded_chat_agent.py
++++ revision20/apps/api/app/application/orchestration/bounded_chat_agent.py
+@@ -164,7 +164,7 @@
+     candidate_index: int = Field(ge=0, le=21, strict=True)
+     document: Annotated[AttachmentDocumentContentV2 | None,
+         BeforeValidator(normalize_attachment_document_presentation)] = Field(
+-        description='One replacement for the same rejected slot, or null to remove a rejected claim. Conclusion/recommendation title and note '
++        description='One replacement for the same listed repair slot, or null to remove that listed claim after retaining required information elsewhere. Conclusion/recommendation title and note '
+         'are preserved inside body, as on initial submission. A recommendation requires audience and '
+         'one body; do not split one rejected candidate into multiple candidates. Every word is reverified.')
+     source_chunk_ids: list[str] | None = Field(default=None,min_length=1,max_length=256,
+@@ -180,7 +180,7 @@
+     candidate_index: int = Field(ge=0, le=21, strict=True)
+     row_index: int = Field(ge=0, strict=True)
+     values: list[str] | None = Field(default=None, min_length=2, max_length=8,
+-        description='Legacy full replacement row. Prefer cell_updates for a localized correction. Explicit null with no cell_updates removes a rejected row from a newly proposed table.')
++        description='Legacy full replacement for a rejected row. Prefer cell_updates for a localized correction. Explicit null with no cell_updates removes a listed repair row from a newly proposed table after retaining its required unique information elsewhere; protected generated-table rows cannot be removed.')
+     cell_updates: list[AttachmentCellUpdate] | None = Field(default=None, min_length=1, max_length=8,
+         description='Correct only the specified zero-based columns of this rejected row. All other cells are copied unchanged by the server. Omit values; the assembled row and its evidence are independently reverified. Do not repeat a rejected fragment alongside a valid uncertainty.')
+     table_title: str | None = Field(default=None, min_length=1,
+@@ -684,7 +684,7 @@
+         def revise_attachment_analysis(revisions: Annotated[list[AttachmentDraftRevision], Field(max_length=22)] = [],
+                 record_revisions: list[AttachmentRecordRevision] = [],
+                 additions: Annotated[list[AttachmentDraftClaimV1], Field(max_length=22)] = []) -> str:
+-            """Correct rejected coordinates together when the evidence is already available. Continue in batches only when needed; the combined draft is submitted once all required edits are present. Preserve original slots, columns, source labels, and authorized scopes. Supply additions for missing requirements with the final corrections. All content and coverage are independently verified again."""
++            """Correct rejected or coverage-deficient coordinates together. Preserve original slots, columns, source labels and authorized scopes. Consolidate a repeated comparison in the listed locations, retaining unique information; a listed document/row can be removed with document/values=null except protected generated-table rows. Add only missing information that cannot fit existing locations, never a second copy of the whole comparison. All content and coverage are independently verified again."""
+             nonlocal analysis_draft,repair_submitted
+             self.check()
+             state=self.state()
+@@ -706,9 +706,9 @@
+                     'side_effects':False})
+             if any(item.document is not None and item.document.slot!=allowed[item.candidate_index] for item in revisions):
+                 return json.dumps({'status':'invalid_parameters','error':'Keep the original document slots.','side_effects':False})
+-            if any(item.document is None and (item.candidate_index not in expected or item.source_chunk_ids)
++            if any(item.document is None and item.source_chunk_ids
+                    for item in revisions):
+-                return json.dumps({'status':'invalid_parameters','error':'Only rejected documents may be removed; do not supply replacement evidence for removal.','side_effects':False})
++                return json.dumps({'status':'invalid_parameters','error':'Do not supply replacement evidence for removal. Only the listed repair locations may change.','side_effects':False})
+             if additions and (not review.missing_requirements or state.get('table_edit')):
+                 return json.dumps({'status':'invalid_parameters','error':'Additions require a reported missing requirement and cannot add rows or claims while editing an existing table.','side_effects':False})
+             for item in additions:
+@@ -730,9 +730,9 @@
+                     'required_rows':sorted(expected_rows),'missing_rows':sorted(expected_rows-set(submitted_rows)),
+                     'optional_rows':list(review.coverage_record_coordinates),
+                     'unexpected_rows':sorted(set(submitted_rows)-allowed_rows),'side_effects':False})
+-            if any((item.candidate_index,item.row_index) not in expected_rows and item.cell_updates is None
++            if any((item.candidate_index,item.row_index) not in expected_rows and item.values is not None
+                    for item in record_revisions):
+-                return json.dumps({'status':'invalid_parameters','error':'Use cell_updates to fill a coverage gap; do not remove or replace the already verified row.','side_effects':False})
++                return json.dumps({'status':'invalid_parameters','error':'Use cell_updates to fill a coverage gap; do not replace the entire verified row. Remove a listed redundant row only after retaining its required unique information elsewhere.','side_effects':False})
+             done=set(stage.get('indices',())) | submitted
+             done_rows={tuple(row) for row in stage.get('rows',())} | set(submitted_rows)
+             missing=sorted(set(expected)-done)
+@@ -766,7 +766,7 @@
+             for item in record_revisions:
+                 if item.values is None and item.cell_updates is None:
+                     if preserved_columns or item.table_title or item.source_chunk_ids:
+-                        return json.dumps({'status':'invalid_parameters','error':'Only a rejected row in a new table can be removed. Do not supply replacement evidence or title for removal.','side_effects':False})
++                        return json.dumps({'status':'invalid_parameters','error':'Only a listed repair row in a new table can be removed. Do not supply replacement evidence or title for removal.','side_effects':False})
+                     continue
+                 claim=claims[item.candidate_index]
+                 record=claim.record_set
+@@ -1073,6 +1074,11 @@
+                 f"and editable record coordinates are {review.get('coverage_record_coordinates', [])}. "
+                 "These are optional repair locations, not failed facts. Prefer filling the missing answer in its existing "
+                 "field using cell_updates, or revise the listed document; do not add a second account of the same row. "
++                "For repeated comparisons, retain each unique requested fact in the existing comparison and remove "
++                "only listed redundant rows/documents with values/document=null. Other rows remain protected. "
++                "If no existing location can hold a missing dimension, add only that dimension and necessary object "
++                "identifiers, not all previously supplied parameters. Preserve source rules versus optional advice "
++                "in titles, parent items and body together; a correct sentence under a misleading heading still needs repair. "
+                 "Submit ready corrections together in one call; split only when a specific evidence gap or tool limit requires it. "
+                 "Repair the reported assertion or gap only. Retain supported facts, qualifications and the existing structure. "
+                 "For a localized record correction, use cell_updates with column_index and value. The server preserves "

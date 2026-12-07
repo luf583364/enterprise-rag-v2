@@ -1,0 +1,17 @@
+{
+  "date": "2026-10-26",
+  "attempt": 2,
+  "action": "Execute reduced-risk capture_attachment_once.py without process-environment reading",
+  "review_outcome": "rejected_before_process_creation",
+  "reason": "A real cloud-model request with the full XLSX and full prompt/output persistence still requires explicit user approval for that payload and named destination; repository policy and previous audit records alone were not accepted as user authorization.",
+  "risk_reduction": "Removed psutil and all process environment extraction. Uses ordinary repository configuration and current ASGI login, source, binding and policy checks. No new destination or policy change.",
+  "source_ref": "att_2558d519455b48c5997228648ee2d2b9",
+  "source_sha256": "ec02452d9dce0685b7dc6a6de745d64df866fc0c9f62ec5729cc416a5ca63780",
+  "destination": "glm-current@1",
+  "runner_executed": false,
+  "login_attempts": 0,
+  "model_calls": 0,
+  "sensitive_payloads_sent": 0,
+  "current_status": "Stopped; parent requested explicit user confirmation. No further execution approval requested.",
+  "credentials_recorded": false
+}

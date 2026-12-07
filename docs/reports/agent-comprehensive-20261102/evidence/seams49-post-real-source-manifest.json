@@ -1,0 +1,28 @@
+{
+  "candidate_version": "7b4ef85629a8bd67045bc7df9033194f2874d6b5dd430000d2167791f0d08d77",
+  "files": {
+    "apps/api/app/domain/agent_run/attachment_request_coverage.py": "ba7eeb242b84f0ca5815879d752f1e76c68c0741d4f579d487d9f4306722b305",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "d426d6c979ca1d94b715d504a7013fd39b7dc83d99537f2ab1c8f1348948685f",
+    "apps/api/app/application/attachment_full_text_delivery.py": "f6e901caf168c6cf0a595fa2ec56c14bff0463fc124a0942916e4891d6514d5e",
+    "apps/api/app/application/bounded_chat_agent.py": "d487b697e526a9a99ee3110ef6aa6ff235855e0c8434ca76f322edbb0b4c0559",
+    "apps/api/app/application/attachment_draft_review.py": "2343d947799533aa3c927477f52ff1c4fc8ebaeb7a90354acd9f2b44f5a72522",
+    "apps/api/app/application/attachment_draft_strategy.py": "7441148b3ce671f0ce7434c77d231aaa8b4019246ef3e70603151319dd2a8b2d",
+    "apps/api/app/application/claim_verifier_v2.py": "c74b03f6793fdbc3cd8326611fac44ad2fd21f795c8ef0695f3cc9ffde462039",
+    "apps/api/app/application/attachment_full_text_analysis.py": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+    "apps/api/app/application/attachment_analysis_reuse.py": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7"
+  },
+  "actually_loaded_before_patch": "8cec0a55865c6cff1ba8143f45f5e9aef4e77cf4e09132a75728a570328f1ecd",
+  "post_real_patch_loaded": false,
+  "prior_frozen_assets_unchanged": {
+    "inputs.json": true,
+    "expected.json": true,
+    "real46-source.json": true,
+    "manifest.json": true,
+    "coverage-inputs.json": true,
+    "coverage-expected.json": true,
+    "coverage-manifest.json": true,
+    "heldout48-inputs.json": true,
+    "heldout48-expected.json": true,
+    "heldout48-manifest.json": true
+  }
+}

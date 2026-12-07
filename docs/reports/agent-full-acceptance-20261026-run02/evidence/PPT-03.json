@@ -1,0 +1,223 @@
+{
+  "case_id": "PPT-03",
+  "layer": "real_employee_http",
+  "question": "根据验收物流材料制作两页PPT，原文100吨和1000千克分别保持原单位，不擅自换算。",
+  "events": [
+    {
+      "type": "start",
+      "request_id": "909e96b1-44e0-4d61-9e17-0bf9061942b0",
+      "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+      "timestamp": "2026-10-26T15:15:41.801889+00:00"
+    },
+    {
+      "type": "office_skill_run",
+      "contract_version": "office-skill-run.v1",
+      "request_id": "909e96b1-44e0-4d61-9e17-0bf9061942b0",
+      "run_id": "a6cf85da-6a11-4db8-8780-068a59876d34",
+      "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+      "status": "queued",
+      "skill_pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。"
+    },
+    {
+      "type": "done",
+      "request_id": "909e96b1-44e0-4d61-9e17-0bf9061942b0",
+      "latency_ms": 1983
+    }
+  ],
+  "session": {
+    "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+    "session_type": "dialogue",
+    "title": "验收 PPT-03",
+    "message_revision": 0,
+    "created_at": "2026-10-26T15:15:37.603677+00:00",
+    "updated_at": "2026-10-26T15:15:37.603677+00:00",
+    "network_binding": {
+      "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T15:15:37.603677Z"
+    }
+  },
+  "uploads": [
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_4c154a3fc5da48dfa0470641d5b27bd0",
+        "file_name": "验收物流材料.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36752,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    }
+  ],
+  "request": {
+    "message": "根据验收物流材料制作两页PPT，原文100吨和1000千克分别保持原单位，不擅自换算。",
+    "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-0fa3e5de18074b50b724138f53a2d166",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_4c154a3fc5da48dfa0470641d5b27bd0"
+    ],
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "skill_selection": {
+      "pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "output_format": "pptx",
+      "title": "验收 PPT-03"
+    }
+  },
+  "chat_status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"909e96b1-44e0-4d61-9e17-0bf9061942b0\", \"session_id\": \"7f669eb6b0be425da55bf2f33ac3beff\", \"timestamp\": \"2026-10-26T15:15:41.801889+00:00\"}\n\nevent: office_skill_run\ndata: {\"type\": \"office_skill_run\", \"contract_version\": \"office-skill-run.v1\", \"request_id\": \"909e96b1-44e0-4d61-9e17-0bf9061942b0\", \"run_id\": \"a6cf85da-6a11-4db8-8780-068a59876d34\", \"session_id\": \"7f669eb6b0be425da55bf2f33ac3beff\", \"status\": \"queued\", \"skill_pin\": {\"skill_id\": \"office.source-report\", \"revision\": 1, \"skill_version\": \"1.0.0\", \"content_hash\": \"085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f\"}, \"artifacts\": [], \"workbook_summary\": null, \"error_code\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"已创建办公任务，可在任务卡查看进度和验证后的文件。\"}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"909e96b1-44e0-4d61-9e17-0bf9061942b0\", \"latency_ms\": 1983}\n\n",
+  "run_status": 200,
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "a6cf85da-6a11-4db8-8780-068a59876d34",
+    "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+    "workspace_id": "organization-default",
+    "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+    "skill_pin": {
+      "skill_id": "office.source-report",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+    },
+    "idempotency_key": "a26-0fa3e5de18074b50b724138f53a2d166",
+    "payload_hash": "aa32fd8da6a0b84e4f3db9c4f6ed63b69c22aa7ff44941c837e676e50adbfc92",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "909e96b1-44e0-4d61-9e17-0bf9061942b0",
+    "input_ref": "ece276dbf039580c4e5368414147b674148b157ae28706c10403dbaab084b0b3",
+    "artifacts": [
+      {
+        "artifact_id": "office-2d398ec37361d5ae0bf5c9f42f8b58e0bd90ca7096d9972d3972128bbf916244",
+        "filename": "result.pptx",
+        "media_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "size_bytes": 29549,
+        "sha256": "2d398ec37361d5ae0bf5c9f42f8b58e0bd90ca7096d9972d3972128bbf916244",
+        "verified_content_hash": "ff96adc0aa08dbfd727d6e2f209ed47672c352a833f7d3bd8a9a435380fa5935"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:15:43.590515Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T15:15:43.649179Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-26T15:18:28.525644Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-26T15:18:29.823143Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-26T15:15:43.590515Z",
+    "updated_at": "2026-10-26T15:18:29.823143Z"
+  },
+  "history": [
+    {
+      "message_id": "293e7373a5864a6e87c5b4c2c45c38ef",
+      "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+      "role": "user",
+      "content": "根据验收物流材料制作两页PPT，原文100吨和1000千克分别保持原单位，不擅自换算。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_4c154a3fc5da48dfa0470641d5b27bd0"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:15:40.034810+00:00"
+    },
+    {
+      "message_id": "784bce899514478ea175e378ec6f26c7",
+      "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+      "role": "assistant",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": {
+          "type": "office_skill_run",
+          "contract_version": "office-skill-run.v1",
+          "request_id": "909e96b1-44e0-4d61-9e17-0bf9061942b0",
+          "run_id": "a6cf85da-6a11-4db8-8780-068a59876d34",
+          "session_id": "7f669eb6b0be425da55bf2f33ac3beff",
+          "status": "queued",
+          "skill_pin": {
+            "skill_id": "office.source-report",
+            "revision": 1,
+            "skill_version": "1.0.0",
+            "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+          },
+          "artifacts": [],
+          "workbook_summary": null,
+          "error_code": null
+        }
+      },
+      "request_id": "909e96b1-44e0-4d61-9e17-0bf9061942b0",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:15:43.792689+00:00"
+    }
+  ]
+}

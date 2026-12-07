@@ -1,0 +1,40 @@
+{
+  "r1_saved_runtime_draft_equal_after_new_normalizer": true,
+  "r1_old_sha256": "cfb5941ee7d430cf32ce16f1db50c2cbfc07546ecf2ea96b3d7aeff29dfb58ee",
+  "r1_new_sha256": "cfb5941ee7d430cf32ce16f1db50c2cbfc07546ecf2ea96b3d7aeff29dfb58ee",
+  "r1_document_claims": 7,
+  "r2": [
+    {
+      "wire_index": 1,
+      "fixture_exact": true,
+      "all_cells_order_exact": true,
+      "input_unmodified": true,
+      "group_kinds": [
+        "fact",
+        "recommendation"
+      ],
+      "source_column": [
+        3,
+        3
+      ],
+      "source_refs_unchanged": true
+    },
+    {
+      "wire_index": 2,
+      "fixture_exact": true,
+      "all_cells_order_exact": true,
+      "input_unmodified": true,
+      "group_kinds": [
+        "fact",
+        "recommendation"
+      ],
+      "source_column": [
+        3,
+        3
+      ],
+      "source_refs_unchanged": true
+    }
+  ],
+  "external_calls": 0,
+  "deployed_by_subtask": false
+}

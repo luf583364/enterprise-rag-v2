@@ -1,0 +1,223 @@
+{
+  "case_id": "PPT-01",
+  "layer": "real_employee_http",
+  "question": "根据验收材料A制作一页汇报PPT，保留原文的负责人、日期和120000元预算。",
+  "events": [
+    {
+      "type": "start",
+      "request_id": "8764c13a-37bf-4ac7-8bee-2c02a0de902b",
+      "session_id": "2167446be4cb406aa007c1a5159c7723",
+      "timestamp": "2026-10-26T15:11:19.856741+00:00"
+    },
+    {
+      "type": "office_skill_run",
+      "contract_version": "office-skill-run.v1",
+      "request_id": "8764c13a-37bf-4ac7-8bee-2c02a0de902b",
+      "run_id": "5e59ec51-36a5-4f50-8d97-74ce31d1df1b",
+      "session_id": "2167446be4cb406aa007c1a5159c7723",
+      "status": "queued",
+      "skill_pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。"
+    },
+    {
+      "type": "done",
+      "request_id": "8764c13a-37bf-4ac7-8bee-2c02a0de902b",
+      "latency_ms": 1625
+    }
+  ],
+  "session": {
+    "session_id": "2167446be4cb406aa007c1a5159c7723",
+    "session_type": "dialogue",
+    "title": "验收 PPT-01",
+    "message_revision": 0,
+    "created_at": "2026-10-26T15:11:15.689812+00:00",
+    "updated_at": "2026-10-26T15:11:15.689812+00:00",
+    "network_binding": {
+      "session_id": "2167446be4cb406aa007c1a5159c7723",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T15:11:15.689812Z"
+    }
+  },
+  "uploads": [
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_2960b738152b42d9ba11fc3d09802c03",
+        "file_name": "验收材料A.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36742,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    }
+  ],
+  "request": {
+    "message": "根据验收材料A制作一页汇报PPT，保留原文的负责人、日期和120000元预算。",
+    "session_id": "2167446be4cb406aa007c1a5159c7723",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-c06ca37a9c4448159c7b4da5277e64c6",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_2960b738152b42d9ba11fc3d09802c03"
+    ],
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "skill_selection": {
+      "pin": {
+        "skill_id": "office.source-report",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+      },
+      "output_format": "pptx",
+      "title": "验收 PPT-01"
+    }
+  },
+  "chat_status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"8764c13a-37bf-4ac7-8bee-2c02a0de902b\", \"session_id\": \"2167446be4cb406aa007c1a5159c7723\", \"timestamp\": \"2026-10-26T15:11:19.856741+00:00\"}\n\nevent: office_skill_run\ndata: {\"type\": \"office_skill_run\", \"contract_version\": \"office-skill-run.v1\", \"request_id\": \"8764c13a-37bf-4ac7-8bee-2c02a0de902b\", \"run_id\": \"5e59ec51-36a5-4f50-8d97-74ce31d1df1b\", \"session_id\": \"2167446be4cb406aa007c1a5159c7723\", \"status\": \"queued\", \"skill_pin\": {\"skill_id\": \"office.source-report\", \"revision\": 1, \"skill_version\": \"1.0.0\", \"content_hash\": \"085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f\"}, \"artifacts\": [], \"workbook_summary\": null, \"error_code\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"已创建办公任务，可在任务卡查看进度和验证后的文件。\"}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"8764c13a-37bf-4ac7-8bee-2c02a0de902b\", \"latency_ms\": 1625}\n\n",
+  "run_status": 200,
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "5e59ec51-36a5-4f50-8d97-74ce31d1df1b",
+    "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+    "workspace_id": "organization-default",
+    "session_id": "2167446be4cb406aa007c1a5159c7723",
+    "skill_pin": {
+      "skill_id": "office.source-report",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+    },
+    "idempotency_key": "a26-c06ca37a9c4448159c7b4da5277e64c6",
+    "payload_hash": "0fcafd7ca327224044137d9b145d03361aca458f8d7ac22c1c07436eed784d4f",
+    "mode": "employee",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "8764c13a-37bf-4ac7-8bee-2c02a0de902b",
+    "input_ref": "6de2fbca3fe61661cd03f5e78eafa167f92f126ddcee182893c357b6126f6c71",
+    "artifacts": [
+      {
+        "artifact_id": "office-7148a74a4fb9891d967f1089e348daff3e4709412dfd5f19844054477bb22640",
+        "filename": "result.pptx",
+        "media_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "size_bytes": 28525,
+        "sha256": "7148a74a4fb9891d967f1089e348daff3e4709412dfd5f19844054477bb22640",
+        "verified_content_hash": "6ce132becba2ea71a520a2ce9daf106185db27f2afc00da3f240616550825ae1"
+      }
+    ],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:11:21.320963Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T15:11:21.349038Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-26T15:13:08.241681Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-26T15:13:09.517274Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-26T15:11:21.320963Z",
+    "updated_at": "2026-10-26T15:13:09.517274Z"
+  },
+  "history": [
+    {
+      "message_id": "dc233a399edd43d4be224cf47fc39f9b",
+      "session_id": "2167446be4cb406aa007c1a5159c7723",
+      "role": "user",
+      "content": "根据验收材料A制作一页汇报PPT，保留原文的负责人、日期和120000元预算。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_2960b738152b42d9ba11fc3d09802c03"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:11:18.121315+00:00"
+    },
+    {
+      "message_id": "b71901cc86b64911b0b3a9cef33f0b30",
+      "session_id": "2167446be4cb406aa007c1a5159c7723",
+      "role": "assistant",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": {
+          "type": "office_skill_run",
+          "contract_version": "office-skill-run.v1",
+          "request_id": "8764c13a-37bf-4ac7-8bee-2c02a0de902b",
+          "run_id": "5e59ec51-36a5-4f50-8d97-74ce31d1df1b",
+          "session_id": "2167446be4cb406aa007c1a5159c7723",
+          "status": "queued",
+          "skill_pin": {
+            "skill_id": "office.source-report",
+            "revision": 1,
+            "skill_version": "1.0.0",
+            "content_hash": "085c342cc37eda13bbddad110754489c5468def85224d2aff0036eaeec21640f"
+          },
+          "artifacts": [],
+          "workbook_summary": null,
+          "error_code": null
+        }
+      },
+      "request_id": "8764c13a-37bf-4ac7-8bee-2c02a0de902b",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:11:21.490578+00:00"
+    }
+  ]
+}

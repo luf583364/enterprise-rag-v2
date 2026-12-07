@@ -1,0 +1,242 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "cfb40891b2c2499a9182f10c321b36c0",
+      "session_id": "2f9eb2b8c8284411808cfe82efc1a340",
+      "role": "user",
+      "content": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": null,
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_3a3f35ed9b95411a8995afbc08faa51e"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-04T02:53:07.196386+00:00"
+    },
+    {
+      "message_id": "18de603b3e9443cf89712e7d092cd038",
+      "session_id": "2f9eb2b8c8284411808cfe82efc1a340",
+      "role": "assistant",
+      "content": "## 限制说明\n\n- 当前已核验材料不足以回答该问题。\n\n## 限制说明\n\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 无法确定本次分析所依据数据的截至时间。",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "78ac8c5c-ad73-4e0d-b47c-1551bac0a1cb",
+          "agent_run_id": "ddd356bbae1557ec8e8a461000bb501f2ce417f715f221ba2fc0b47f175a9802",
+          "sequence": 58,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "limited",
+          "nodes": [],
+          "started_at": "2026-11-04T02:53:05.277152Z",
+          "elapsed_ms": 115238,
+          "operations": [
+            {
+              "operation_id": "op-5a71a31bef9add21",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T02:53:09.279884Z",
+              "finished_at": "2026-11-04T02:53:11.408019Z",
+              "elapsed_ms": 2100,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-e60bcdd2ab533ffb",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+              "source_ref": "att_3a3f35ed9b95411a8995afbc08faa51e",
+              "source_name": "视频总结.docx",
+              "started_at": "2026-11-04T02:53:11.423198Z",
+              "finished_at": "2026-11-04T02:53:11.505321Z",
+              "elapsed_ms": 77,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-3ee3da2eda93c9d9",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T02:53:11.558854Z",
+              "finished_at": "2026-11-04T02:53:29.058648Z",
+              "elapsed_ms": 17470,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-ac83bb23a3973c1d",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T02:53:29.078142Z",
+              "finished_at": "2026-11-04T02:53:29.141841Z",
+              "elapsed_ms": 59,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-e45073587c5dd2ea",
+              "ordinal": 5,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-04T02:53:29.213492Z",
+              "finished_at": "2026-11-04T02:55:00.193208Z",
+              "elapsed_ms": 90979,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": {
+          "message": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+          "attachment_refs": [
+            "att_3a3f35ed9b95411a8995afbc08faa51e"
+          ]
+        },
+        "office_skill_run": null,
+        "agent_files": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-ce3c185261fa036461e5763b",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-ade88f37ba9f75af71b93f85",
+            "revision": 1,
+            "artifact_hash": "854d8a631105380809d705ab5fe077cb1504db822fc4cf061355fea0867db369"
+          },
+          "request_id": "78ac8c5c-ad73-4e0d-b47c-1551bac0a1cb",
+          "trace_id": "78ac8c5c-ad73-4e0d-b47c-1551bac0a1cb",
+          "status": "partial",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-8761f68206eeaed6f159d95e",
+              "label": "限制说明",
+              "order": 0,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-114b57535e3b1231d664cc27"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "primary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-114b57535e3b1231d664cc27",
+                  "code": "ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE",
+                  "message": "当前已核验材料不足以回答该问题。",
+                  "severity": "warning"
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-41f93e8cc88e51774eeaea85",
+                  "analysis-limitation-a1792915f3bb62b6f8495059",
+                  "analysis-limitation-bee97dffb2ff670fb59c1450"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-41f93e8cc88e51774eeaea85",
+                  "code": "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+                  "message": "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+                  "severity": "warning"
+                },
+                {
+                  "limitation_id": "analysis-limitation-a1792915f3bb62b6f8495059",
+                  "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                  "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                  "severity": "warning"
+                },
+                {
+                  "limitation_id": "analysis-limitation-bee97dffb2ff670fb59c1450",
+                  "code": "ANALYSIS_DATA_AS_OF_UNKNOWN",
+                  "message": "无法确定本次分析所依据数据的截至时间。",
+                  "severity": "warning"
+                }
+              ]
+            }
+          ],
+          "citations": [],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_DEGRADED",
+            "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+          ],
+          "created_at": "2026-11-04T02:53:29.911025Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "e1bf2fa6990c527d606ed99daff2335cf829de3686c32d32429b76ca44ecb93d"
+        }
+      },
+      "request_id": "78ac8c5c-ad73-4e0d-b47c-1551bac0a1cb",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-04T02:55:00.667458+00:00"
+    }
+  ]
+}

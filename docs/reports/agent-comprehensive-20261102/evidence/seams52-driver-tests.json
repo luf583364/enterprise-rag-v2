@@ -1,0 +1,58 @@
+{
+  "kind": "offline_seams52_diagnostic_driver_checks",
+  "checks": [
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/test_alignment52_case_check.py",
+      "result": "3 tests passed using actual AlignmentPayload v5 reduction; not a model-quality test",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/test_seams52_driver.py",
+      "result": "4 tests passed",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/test_seams51_driver.py",
+      "result": "5 tests passed",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/test_seams50_business.py",
+      "result": "seams50 business offline authority/gate checks passed; external calls=0",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/seams52_business.py check",
+      "result": "Offline entry ready; no authority inferred and no HTTP performed",
+      "exit_code": 0
+    }
+  ],
+  "external_calls": 0,
+  "services_started": 0,
+  "new_authorization_requested_by_subagent": false,
+  "scripts_sha256": {
+    "coverage48_authorized.py": "49236219bda1a94f8fac9efa6fe6575e0286a4d3831e148557c5fa5b6fdd528c",
+    "seams51_business.py": "c9ca228a942e541b3bfbfac6f3ac4251a645ecbdc771166ae8d4b717180a8924",
+    "seams50_business.py": "7be0b81461d99210d7339adc3dfa5b062bfd764dd0abbe9a665d75ea47771c63",
+    "dsh_comparison_acceptance.py": "612cfe9824bcc636b69f165f7014bf2bc2b449670b112f8e31d8b54ed0bc906b",
+    "seams52_authorized.py": "28fa519343b30fa05f1556147fd1b4951217cb5153710e7fd891ff21af94cad2",
+    "seams52_business.py": "1230e724da400e33cd9a41608ab71d6c759c2672795a5cb1db63ab67fecd6131",
+    "test_seams52_driver.py": "51bc5ba86973a666c741343a4fdeb3c5bec7263aea2503609ac239578ecdf428",
+    "controlled_high_case_check.py": "ac6436b598944a54643dc89a8b29465993a7dbd2a6069b88ebd1e71d52d46fe1",
+    "test_alignment52_case_check.py": "0870aae6ceb4064c56d93715bb2d287ecb485fda839e5a14846c15c9fdca8281"
+  },
+  "limits": {
+    "initial_verification_calls": 20,
+    "single_affected_repair_calls": 20,
+    "natural_business_requests": 4,
+    "maximum_window_minutes": 90,
+    "cleanup_reserved_minutes": 10
+  },
+  "diagnostic_semantics": "Initial ten cases must finish normally with matching release/source and permissions cleaned. Ordinary independent failures allow isolated diagnostic business only. Every dependent business step still needs actual prior content acceptance. Diagnostic results are marked cannot_release; formal all-standard acceptance and publication approval are separate.",
+  "limitations": [
+    "No external model calls, service startup or real business validation performed.",
+    "No business retry wave or additional request budget implemented."
+  ],
+  "alignment_compatibility": "Original whole-unit assessments and nested parts/relations are retained; v5 effective support uses the existing production reducer. Frozen expectations unchanged; old non-decomposed receipts remain readable.",
+  "encoding_correction": "Restored frozen H02 Chinese anchors in diagnostic checker; added corrupted-string negative assertion. Re-ran all 3 affected checker tests successfully; no production rule or frozen fixture changed."
+}

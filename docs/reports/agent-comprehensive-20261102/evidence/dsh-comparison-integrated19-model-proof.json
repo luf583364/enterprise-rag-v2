@@ -1,0 +1,50 @@
+[
+  {
+    "case": "dsh-comparison-integrated19-1",
+    "release": "1605f2ff47564b5bad5238ccd4fa210d",
+    "models": {
+      "deepseek-v4-pro": 10
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 10
+    },
+    "main_calls": 3,
+    "verifier_calls": 7
+  },
+  {
+    "case": "dsh-comparison-integrated19-2",
+    "release": "1605f2ff47564b5bad5238ccd4fa210d",
+    "models": {
+      "deepseek-v4-pro": 10
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 10
+    },
+    "main_calls": 2,
+    "verifier_calls": 8
+  },
+  {
+    "case": "dsh-comparison-integrated19-3",
+    "release": "1605f2ff47564b5bad5238ccd4fa210d",
+    "models": {
+      "deepseek-v4-pro": 4
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 4
+    },
+    "main_calls": 2,
+    "verifier_calls": 2
+  },
+  {
+    "case": "dsh-comparison-integrated19-missing-ui",
+    "release": "1605f2ff47564b5bad5238ccd4fa210d",
+    "models": {
+      "deepseek-v4-pro": 3
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 3
+    },
+    "main_calls": 3,
+    "verifier_calls": 0
+  }
+]

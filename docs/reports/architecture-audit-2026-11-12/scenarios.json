@@ -1,0 +1,155 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "frozen_at": "2026-11-12T15:29:23.660999+00:00",
+  "maximum_new_requests": 16,
+  "reserve_discriminating_requests": 4,
+  "counting": "All attempted reproductions count; metadata GET probes are separate and never business successes.",
+  "scenarios": [
+    {
+      "id": "S01",
+      "chain": "P2",
+      "input": "介绍一下东华能源？",
+      "expectation": "同一发布母公司原文应可见；追踪候选、排序、摘录",
+      "method": "local_readonly_replay",
+      "status": "controlled_local_result",
+      "evidence": "evidence/retrieval-readonly-replay.json",
+      "limitation": "Current planner/store and selected pure preview bodies, no API/session/DOM",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S02",
+      "chain": "P2",
+      "input": "介绍一下东华能源股份有限公司。",
+      "expectation": "同发布全称对照，母公司原文可追溯",
+      "method": "local_readonly_replay",
+      "status": "controlled_local_result",
+      "evidence": "evidence/retrieval-readonly-replay.json",
+      "limitation": "Same release/full-name control, no live API",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S03",
+      "chain": "P2",
+      "input": "介绍一下东华能源（茂名）碳纤维有限公司。",
+      "expectation": "子公司对照，不被母公司规则覆盖",
+      "method": "local_readonly_replay",
+      "status": "controlled_local_result",
+      "evidence": "evidence/retrieval-readonly-replay.json",
+      "limitation": "Same release/subsidiary control, no live API",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S04",
+      "chain": "P2",
+      "input": "介绍一下东华能源？ [hybrid]",
+      "expectation": "相同发布权限、真实向量链、API与DOM一致",
+      "method": "requires_authenticated_preview",
+      "status": "blocked_authenticated_runtime",
+      "evidence": "evidence/historical-provider-crosscheck.json",
+      "limitation": "No authorized browser session available in tool context; MCP exposes metadata GET only. Historical provider result is not current run.",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S05",
+      "chain": "P1",
+      "input": "写一段简短的欢迎词。",
+      "expectation": "普通写作不误当业务事实拒绝",
+      "method": "requires_authorized_isolated_chat",
+      "status": "blocked_authenticated_runtime",
+      "evidence": "functions/chat-artifacts.md",
+      "limitation": "No available authenticated isolated chat session; existing shared instance has concurrent runs. No production session minted.",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S06",
+      "chain": "P2",
+      "input": "介绍一下东华能源？ [formal chat]",
+      "expectation": "检索证据到最终答案和引用同一request",
+      "method": "requires_authorized_isolated_chat",
+      "status": "blocked_authenticated_runtime",
+      "evidence": "functions/chat-artifacts.md",
+      "limitation": "Same condition as S05; no model call or mock business acceptance",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S07",
+      "chain": "P3",
+      "input": "现有pdf发布与最近ChangeJob核对",
+      "expectation": "succeeded与active release区别可追踪",
+      "method": "existing_readonly_records",
+      "status": "current_state_observed_transition_unverified",
+      "evidence": "evidence/mcp-pdf-jobs.json",
+      "limitation": "Catalog/release/index identity checked read-only; did not upload/publish or execute historical job",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S08",
+      "chain": "P4/P6",
+      "input": "已有附件处理、生成文件、预览下载记录",
+      "expectation": "源文件到操作、产物hash与授权下载一致",
+      "method": "existing_records_or_isolated_fixture",
+      "status": "blocked_complete_artifact_trace",
+      "evidence": "evidence/runtime-logs-selected.json",
+      "limitation": "Existing projections lack a complete input/verified output/file/hash/download trace; source mapped, no new user data execution",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S09",
+      "chain": "P7",
+      "input": "基于上一轮缩短输出并重开会话",
+      "expectation": "history/revision/产物版本一致",
+      "method": "depends_on_S05_or_S08",
+      "status": "blocked_dependency",
+      "evidence": "functions/frontend-state-stream.md",
+      "limitation": "No same-baseline authenticated S05/S08 run available to revise and reopen",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S10",
+      "chain": "P8",
+      "input": "start → : keep-alive → done",
+      "expectation": "标准SSE注释心跳不阻断done",
+      "method": "isolated_parser",
+      "status": "controlled_defect_reproduced",
+      "evidence": "evidence/frontend-parser-probe.json",
+      "limitation": "4 pure parser stimuli; standard comment heartbeat and split comment reject, controls pass; no live request correlation",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S11",
+      "chain": "P5",
+      "input": "已有真实数据库查询记录",
+      "expectation": "来源/权限/数值/终态可追踪，不以mock验收",
+      "method": "existing_records",
+      "status": "historical_partial_runtime",
+      "evidence": "evidence/database-query-history.json",
+      "limitation": "Existing db log entries are older than current source and lack row-level provenance; live DB numeric acceptance unavailable",
+      "complete_live_trace": false
+    },
+    {
+      "id": "S12",
+      "chain": "P8",
+      "input": "取消一个已有长任务的语义检查",
+      "expectation": "取消请求、执行停止、UI停止分别有证据",
+      "method": "static_only_no_live_task_cancellation",
+      "status": "blocked_no_isolated_owned_run",
+      "evidence": "functions/frontend-state-stream.md",
+      "limitation": "No isolated owned long-running task for safe cancellation; other tasks not interrupted",
+      "complete_live_trace": false
+    }
+  ],
+  "accounting": {
+    "new_business_http_requests": 0,
+    "new_model_calls": 0,
+    "local_retrieval_queries": 3,
+    "pure_parser_inputs": 4,
+    "conservatively_counted_reproduction_inputs": 7,
+    "max_allowed": 16,
+    "failed_inputs_counted": 2,
+    "retries": 0,
+    "metadata_probes": "separately in HTTP/MCP evidence; not business success",
+    "protocol_probe_preceded_manifest_freeze": true,
+    "process_note": "S10 opportunistic pure parser probe was executed before manifest freeze, then registered transparently; S01-S03 executed after freeze. No replay rerun to disguise order."
+  },
+  "encoding_correction": "Intended Chinese inputs were damaged by PowerShell stdin encoding in the initial manifest; restored during validation from the recorded task/scenario specification. Executed retrieval script was UTF-8 and used the intended original queries."
+}

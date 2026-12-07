@@ -1,0 +1,259 @@
+[
+  {
+    "case": "dsh-comparison-integrated16-1",
+    "costs": {
+      "case": "dsh-comparison-integrated16-1",
+      "run_id": "531ca8c13f18e8cab99a4e6eb88bfb6c19a9df1642141b29042baf832fe251b0",
+      "status": "completed",
+      "request_seconds": 59.475,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 31.499,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 21,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 18,
+      "prompt_tokens": 82705,
+      "completion_tokens": 3203,
+      "reasoning_token_count": 0,
+      "total_tokens": 85908,
+      "usage_records_available": 21,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        },
+        {
+          "name": "revise_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    "tool_requests_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "all_explicitly_disabled": true,
+    "invalid_json_responses": [],
+    "json_recovery_triggered": false
+  },
+  {
+    "case": "dsh-comparison-integrated16-2",
+    "costs": {
+      "case": "dsh-comparison-integrated16-2",
+      "run_id": "e64e5cbd913fd7b6e85abbe46b0c4c1f6de80b74df3c7b2fb36d09df5a662f7e",
+      "status": "completed",
+      "request_seconds": 36.84667239999544,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 34.773338899998635,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 13,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 10,
+      "prompt_tokens": 65179,
+      "completion_tokens": 1467,
+      "reasoning_token_count": 0,
+      "total_tokens": 66646,
+      "usage_records_available": 13,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 1,
+      "errors": []
+    },
+    "tool_requests_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "all_explicitly_disabled": true,
+    "invalid_json_responses": [],
+    "json_recovery_triggered": false
+  },
+  {
+    "case": "dsh-comparison-integrated16-3",
+    "costs": {
+      "case": "dsh-comparison-integrated16-3",
+      "run_id": "6ed8014f5b7b77a2c4cb883be98010482b6acff362576a3500ff0c092e04c014",
+      "status": "failed",
+      "request_seconds": 16.992,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": null,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 3,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 0,
+      "prompt_tokens": 31953,
+      "completion_tokens": 534,
+      "reasoning_token_count": 0,
+      "total_tokens": 32487,
+      "usage_records_available": 3,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        }
+      ],
+      "files": 0,
+      "errors": [
+        "AGENT_MODEL_CALL_LIMIT"
+      ]
+    },
+    "tool_requests_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "all_explicitly_disabled": true,
+    "invalid_json_responses": [],
+    "json_recovery_triggered": false
+  },
+  {
+    "case": "dsh-comparison-integrated16-readgap-ui",
+    "costs": {
+      "case": "dsh-comparison-integrated16-readgap-ui",
+      "run_id": "6a1eac48421d823c47c8b5f37d151069b57506de0b763a51465af41415eadd77",
+      "status": "completed",
+      "request_seconds": 25.342,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 24.433,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 4,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 1,
+      "prompt_tokens": 39942,
+      "completion_tokens": 783,
+      "reasoning_token_count": 0,
+      "total_tokens": 40725,
+      "usage_records_available": 4,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    "tool_requests_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "all_explicitly_disabled": true,
+    "invalid_json_responses": [],
+    "json_recovery_triggered": false
+  },
+  {
+    "case": "dsh-comparison-integrated16-missing-ui",
+    "costs": {
+      "case": "dsh-comparison-integrated16-missing-ui",
+      "run_id": "c87e0155b4a512ff88e65c61b8c75c7fe1a4e9803bbecddc058e51755b16eea6",
+      "status": "completed",
+      "request_seconds": 28.08,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 26.128,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 4,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 1,
+      "prompt_tokens": 39663,
+      "completion_tokens": 781,
+      "reasoning_token_count": 0,
+      "total_tokens": 40444,
+      "usage_records_available": 4,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    "tool_requests_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "all_explicitly_disabled": true,
+    "invalid_json_responses": [],
+    "json_recovery_triggered": false
+  }
+]

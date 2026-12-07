@@ -1,0 +1,25 @@
+{
+  "expected_expression_rows": [
+    3,
+    4
+  ],
+  "delivered_original_data_rows": [
+    3,
+    4
+  ],
+  "filter_complete": true,
+  "old_values_preserved": true,
+  "value_differences": [],
+  "old_styles_preserved": true,
+  "style_differences": [],
+  "old_column_widths_preserved": true,
+  "row_heights_preserved": true,
+  "freeze_panes_preserved": true,
+  "sheet_name_preserved": true,
+  "new_column_last": true,
+  "new_standards": [
+    "补充建议：能够用第三视角生动、身临其境地复述一件自己的经历，让对方有画面感，而不是生涩平淡",
+    "补充建议：坚持定期给自己、过去的自己和对象写信，把心中所想落实到文字，做到持续书写、有人可读"
+  ],
+  "sha256": "f1c41e6b4142a20c9a98111e91f5dc0320f24b20104d6b0a7fcea931cb1abf0b"
+}

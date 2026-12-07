@@ -1,0 +1,18 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "checked_at_utc": "2026-11-12T15:41:01.228397+00:00",
+  "checks": {
+    "markdown_file_links_resolved": 52,
+    "missing_file_links": 0,
+    "unique_inventory_ids": 935,
+    "unique_selected_symbol_ids": 59,
+    "selected_symbol_current_file_hash_matches": 59,
+    "sensitive_named_fields_containing_disk_value": 0,
+    "function_card_headings": 22
+  },
+  "limits": [
+    "Documentation and structure checks only; no business endpoints or tests executed.",
+    "Secret check inspects names/presence only; no credentials emitted.",
+    "All selected file hashes match source at validation time; serving process code not introspected."
+  ]
+}

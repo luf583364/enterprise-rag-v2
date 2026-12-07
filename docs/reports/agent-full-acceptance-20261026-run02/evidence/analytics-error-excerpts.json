@@ -1,0 +1,142 @@
+[
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T15:55:50.062393+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=office-generate tool_name=office_skill_execute exception_type=ManagedSkillError origin_module=app.application.office_skill_chat origin_function=current_actor origin_line=130 cause_chain=ManagedSkillError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T15:56:22.835721+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=office-generate tool_name=office_skill_execute exception_type=ManagedSkillError origin_module=app.application.office_skill_chat origin_function=current_actor origin_line=130 cause_chain=ManagedSkillError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T15:56:41.026074+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=office-generate tool_name=office.workbook.inspect_structure.v1 exception_type=ValueError origin_module=app.infrastructure.office_table_files origin_function=read_xlsx_table origin_line=106 cause_chain=ValueError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:01:56.626796+00:00",
+    "level": "ERROR",
+    "logger": "app.application.chat_service",
+    "message": "governed LF analytics primary failed",
+    "request_id": "28a890c7-3c12-4452-8e55-a019bf20c749",
+    "exception": "Traceback (most recent call last):\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\execution_progress.py\", line 232, in stream_execution_progress\n    yield ObservedResult(None, observer, error=exc)\nGeneratorExit\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\execution_progress.py\", line 258, in stream_execution_progress\n    await worker\napp.application.governed_analytics_chat_primary.GovernedAnalyticsChatPrimaryError: LF_ANALYTICS_COMPARISON_TWO_MONTHS_REQUIRED"
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:11:57.945791+00:00",
+    "level": "ERROR",
+    "logger": "app.application.chat_service",
+    "message": "governed LF analytics primary failed",
+    "request_id": "7028989b-02c4-44b3-9d73-aa1ccedaeea8",
+    "exception": "Traceback (most recent call last):\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\chat_service.py\", line 2559, in run_chat_stream\n    async for update in progress_events:\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\chat_service.py\", line 4433, in _primary_progress_events\n    yield ObservedResult(await run(), None)\n                         ^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_analytics_chat_primary.py\", line 314, in run\n    answer = await self._run(\n             ^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_analytics_chat_primary.py\", line 372, in _run\n    generated = await self._standard_reports.generate(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_standard_report_coordinator.py\", line 273, in generate\n    return await self._generate(\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_standard_report_coordinator.py\", line 385, in _generate\n    compilation = compile_report(\n                  ^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\standard_sales_report_plan_compiler.py\", line 120, in compile_standard_sales_report_plan\n    return compile_standard_report_plan(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\standard_sales_report_plan_compiler.py\", line 204, in compile_standard_report_plan\n    raise StandardReportWindowUnavailableError(role)\napp.application.standard_sales_report_plan_compiler.StandardReportWindowUnavailableError: standard sales primary window is outside DataProfile coverage"
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:16.670182+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:c5df446be51af9281407b096 tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:17.498320+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:9d7c870e8badb8cda9d4a6da tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:18.081107+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:c480448b7a9c76f80ceb2416 tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:19.557918+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:454c4bfe807d8276fd2ca2e6 tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:23.727787+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:754c89d8e1ba1d28a59291b3 tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:27.215404+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:bae490c5b7b04a1b143878ce tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:27.422852+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:13d35a8ac4a84e8e49955f9d tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:27.443684+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:02ebcbfd03d03cbed0c8e7de tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:28.292986+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:2f457d68cc5fab7a07654a83 tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:28.659327+00:00",
+    "level": "WARNING",
+    "logger": "app.application.plan_executor",
+    "message": "tool execution raised outside its public result contract node_id=node:governed-analytics:b694df71c5eb38d61d61e836 tool_name=descriptive_analytics exception_type=GovernedAnalyticsToolError origin_module=app.application.governed_analytics_tool_v2 origin_function=_validate_monthly_metric_rows origin_line=414 cause_chain=GovernedAnalyticsToolError:unavailable",
+    "request_id": null
+  },
+  {
+    "log": "api5.stdout.log",
+    "timestamp": "2026-10-26T16:12:29.042466+00:00",
+    "level": "ERROR",
+    "logger": "app.application.chat_service",
+    "message": "governed LF analytics primary failed",
+    "request_id": "699dbd30-772e-4437-9a3e-89608a2bcc03",
+    "exception": "Traceback (most recent call last):\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\chat_service.py\", line 2559, in run_chat_stream\n    async for update in progress_events:\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\chat_service.py\", line 4433, in _primary_progress_events\n    yield ObservedResult(await run(), None)\n                         ^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_analytics_chat_primary.py\", line 314, in run\n    answer = await self._run(\n             ^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_analytics_chat_primary.py\", line 372, in _run\n    generated = await self._standard_reports.generate(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_standard_report_coordinator.py\", line 273, in generate\n    return await self._generate(\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_standard_report_coordinator.py\", line 494, in _generate\n    evidence = build_evidence(\n               ^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_sales_evidence_pipeline.py\", line 126, in build_governed_standard_sales_evidence_pipelines\n    return build_governed_standard_evidence_pipelines(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_sales_evidence_pipeline.py\", line 160, in build_governed_standard_evidence_pipelines\n    _validate_standard_report_batch(\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_sales_evidence_pipeline.py\", line 572, in _validate_standard_report_batch\n    raise ValueError(\"unverified report failure cannot degrade into partial Evidence\")\nValueError: unverified report failure cannot degrade into partial Evidence"
+  },
+  {
+    "log": "api6.stdout.log",
+    "timestamp": "2026-10-26T16:27:31.952227+00:00",
+    "level": "ERROR",
+    "logger": "app.application.chat_service",
+    "message": "governed LF analytics primary failed",
+    "request_id": "21972586-b47d-47e9-910c-b2e7c419937f",
+    "exception": "Traceback (most recent call last):\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\chat_service.py\", line 2559, in run_chat_stream\n    async for update in progress_events:\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\chat_service.py\", line 4433, in _primary_progress_events\n    yield ObservedResult(await run(), None)\n                         ^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_analytics_chat_primary.py\", line 314, in run\n    answer = await self._run(\n             ^^^^^^^^^^^^^^^^\n  File \"E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\a26\\ws\\apps\\api\\app\\application\\governed_analytics_chat_primary.py\", line 495, in _run\n    raise GovernedAnalyticsChatPrimaryError(\"LF_ANALYTICS_COMPARISON_TWO_MONTHS_REQUIRED\")\napp.application.governed_analytics_chat_primary.GovernedAnalyticsChatPrimaryError: LF_ANALYTICS_COMPARISON_TWO_MONTHS_REQUIRED"
+  }
+]

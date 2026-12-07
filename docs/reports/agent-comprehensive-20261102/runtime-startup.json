@@ -1,0 +1,31 @@
+{
+  "pid": 34144,
+  "port": 5118,
+  "database": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\ws\\data\\app.db",
+  "flag": true,
+  "fault_injection": false,
+  "knowledge_diagnostics": false,
+  "source_sha256": {
+    "apps/api/app/api/chat.py": "47a617f305f0b1961097c701e166a7194322b913b3e31df3764b01b09348076c",
+    "apps/api/app/api/bounded_agent.py": "c188f749446424be3721c0529e9db499ffa6a14156c208d8f600592512f276c4",
+    "apps/api/app/core/config.py": "ea0b7c15407acef1a7ec45964af61b8c84ef842e09536f858236bc39d0ad7cf6",
+    "apps/api/app/main.py": "431bb8ae1f8950913c4893f2603356104e5f4bab1a2834207b0c97ccc8aad1ef",
+    "apps/api/app/application/chat_model_sources.py": "8f4881d1c3bce9c206fa46b2fd76c181271837c756da8a41e01f3292ee597239",
+    "apps/api/app/application/bounded_chat_agent.py": "d222f73dea9187bff39ff679a416f613f32a4532563c9bdc9a4f616752dd13ce",
+    "apps/api/app/application/bounded_agent_online.py": "a53363edbe89e926707289f97c73e932ba5529ea28629ec71353a655e017d2b0",
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py": "87df93df80e581954df1238e3d52e8b1f0dcea1ef5f6986669bfac40cfc041c2",
+    "apps/api/app/infrastructure/llm/model_access_generator.py": "9caaecc063cb7867da6bed0babd5bf092ad198eec2c6ffe0404e8da93d33a1a7",
+    "apps/api/app/infrastructure/storage/bounded_agent_runs.py": "4441df0ab900a9ad9dd68fa8225f38abe0027a1f793ec3edef289ae6714e5da1",
+    "apps/api/app/domain/agent_run/extracted_table.py": "d55887e4be7e12840aad7fb826f8d3e4bdfbe395aa5903e88ece39485fc1d274",
+    "apps/api/pyproject.toml": "f0f1b53fef2752af76ae4055f4ab6c5df7d12e5a2f8b6753b09b71726904a6e2",
+    "apps/api/app/schemas/bounded_agent.py": "ea1d2540664b36587f8d96771b1d8a7f26b7af41c80a538e864d3d63a762f2f8",
+    "apps/api/app/application/goal_routing_service.py": "3695e545f434466406bb4803992288540c6aca9425b8c8e15b3e12164ada2802",
+    "apps/api/app/application/route_plan_service.py": "ef96ade95b3d60822d26b3fa7cb741ab59431ae784f4439d6663314ed680ddbd",
+    "apps/api/app/application/chat_service.py": "91dc9fd2b6682c57da9a89715770df848388fdc39ff83819b7dcf8e5322bf458",
+    "apps/api/app/domain/context/attachment_query_strategy.py": "51a912892c174d3f827d2c7708f497e174bfe4e201b090238587b6c565516bbc",
+    "apps/api/app/domain/context/chat_request_binding.py": "b89107810f1a489c31c0fa57ce96bb7e644a7dce249b6b4ff5f5a3e8d3d6811b",
+    "apps/api/app/application/server_memory_service.py": "976f39f765d15d80b46a729b5467ec6a43e5a78b328a3d354c02f24f8fa947ab",
+    "apps/api/app/domain/context/attachment_analysis.py": "8483992133be7496213d26a8bdd744374f18954042bfec38866bada11b6e65b7",
+    "apps/api/app/application/knowledge_semantic_analysis.py": "daf2f3f298ef106005bd3e35d199a3fd7e83d99d819b483322e231937db88123"
+  }
+}

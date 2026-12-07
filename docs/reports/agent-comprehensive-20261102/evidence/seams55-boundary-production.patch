@@ -1,0 +1,50 @@
+--- a/apps/api/app/application/attachment_verification_alignment.py
++++ b/apps/api/app/application/attachment_verification_alignment.py
+@@ -13,10 +13,13 @@
+ from app.domain.query_routing.query_envelope import ContractModel
+ 
+ 
++_CLAUSE_COMMA = '，'
++
++
+ def segments(text: str, *, split_chinese_commas: bool = False):
+     """Exact Python character offsets; no ASCII-dot split, stripping or dropped delimiter."""
+     start = 0
+-    delimiters = r'[，。；;\r\n]+' if split_chinese_commas else r'[。；;\r\n]+'
++    delimiters = rf'[{_CLAUSE_COMMA if split_chinese_commas else ""}。；;\r\n]+'
+     for match in re.finditer(delimiters, text):
+         end = match.end()
+         yield start, end, text[start:end]
+@@ -148,7 +151,7 @@
+     return None
+ 
+ 
+-ALIGNMENT_PROTOCOL_VERSION = 'attachment-alignment.v5.3'
++ALIGNMENT_PROTOCOL_VERSION = 'attachment-alignment.v5.4'
+ RELATION_ASPECTS = frozenset({'action_object', 'time_scope', 'polarity_condition'})
+ 
+ 
+@@ -236,6 +239,7 @@
+     failures = []
+     scope_gap = None
+     predecessors = {current['id']: prior for prior, current in zip(units, units[1:])}
++    successors = {prior['id']: current for prior, current in zip(units, units[1:])}
+     assessments = []
+     for decision in payload.units:
+         unit = expected.get(decision.id)
+@@ -243,7 +247,14 @@
+             continue
+         recipient = unit.get('review_role') == 'proposed_recipient_with_embedded_facts'
+         if recipient or decision.verdict == 'supported' or decision.parts or decision.relations:
+-            if not decision.parts or ''.join(part.fragment for part in decision.parts) != unit['text']:
++            fragments = ''.join(part.fragment for part in decision.parts)
++            following = successors.get(decision.id)
++            # Only an actual inter-clause separator may be absent from the receipt;
++            # canonical text/offsets stay intact and every substantive part is still checked.
++            boundary_only = (bool(fragments) and unit['text'].endswith(_CLAUSE_COMMA)
++                and fragments == unit['text'][:-1] and following is not None
++                and following['path'] == unit['path'] and following['start'] == unit['end'])
++            if not decision.parts or fragments != unit['text'] and not boundary_only:
+                 protocol_errors.append(f"units[{decision.id}].parts must cover its exact text in order without gaps or overlap")
+             if (len(decision.relations) != len(RELATION_ASPECTS)
+                     or {item.relation for item in decision.relations} != RELATION_ASPECTS):

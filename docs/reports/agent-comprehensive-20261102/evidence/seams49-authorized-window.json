@@ -1,0 +1,15 @@
+{
+  "approved_at": "2026-11-05T00:51:13Z",
+  "last_new_task_at": "2026-11-05T01:41:13Z",
+  "expires_at": "2026-11-05T01:51:13Z",
+  "approval_reference": "call_a35021adcf7f4a66aba0186b1dea4e5e:authorized-seams49",
+  "verification_calls_limit": 20,
+  "business_requests_limit": 4,
+  "status": "closed_after_first_coverage_protocol_failure",
+  "pre_provider_host_failure": "state timestamp representation; typed equality confirmed, no upload or model call",
+  "verification_calls": 2,
+  "business_requests": 0,
+  "all_grants_revoked": true,
+  "temporary_capability_absent": true,
+  "closed_at": "2026-11-05T00:57:23.333435+00:00"
+}

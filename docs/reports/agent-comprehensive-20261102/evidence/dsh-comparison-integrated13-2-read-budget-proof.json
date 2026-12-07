@@ -1,0 +1,20 @@
+{
+  "run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+  "first_read_arguments": {
+    "attachment_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+    "chunk_ids": [],
+    "query": null,
+    "gap": null
+  },
+  "read_scope": "complete",
+  "read_chars": 3246,
+  "read_chunks": 10,
+  "total_chunks": 10,
+  "query_mode": null,
+  "main_model_calls": 2,
+  "tools": [
+    "read_attachment",
+    "submit_attachment_analysis"
+  ],
+  "assessment": "Single bounded full read followed by submission. This run did not exercise the empty-query hint or a 9-to-32 explicit-ID selection; actual schema32 independently captured in integrated13-actual-read-tool-schema."
+}

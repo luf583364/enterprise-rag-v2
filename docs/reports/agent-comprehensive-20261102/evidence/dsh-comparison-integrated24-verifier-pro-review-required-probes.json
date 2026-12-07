@@ -1,0 +1,24 @@
+[
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "connection_revision": 1,
+      "model_id": "deepseek-v4-pro",
+      "purpose_id": "attachment_analysis"
+    },
+    "result": {
+      "test_id": "b08f57705e4b449ca1011b1ef3380ad4",
+      "status": "passed",
+      "checked_at": "2026-11-03T01:11:21.518847Z",
+      "expires_at": "2026-11-03T01:26:21.518847Z",
+      "connection_fingerprint": "0666c93bf34d408da54b1bb88231e1c9",
+      "model_id": "deepseek-v4-pro",
+      "purpose_id": "attachment_analysis",
+      "latency_ms": 953,
+      "error_code": null
+    },
+    "previous_issue_count": 1,
+    "remaining_issue_count": 0
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "status": "candidate_synced_stopped_snapshot",
+  "snapshot": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "files": [
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "6c6a4012e5a38cacffca16f25458c7e0ebaa09309f75a0239f9083e65261187a",
+      "after_sha256": "9865adc67d840dd1602e7d123e6459765ea071fb99daccddc785d308258cce9e",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated44-1-recheck/apps/api/app/application/attachment_semantic_entailment_verifier.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "before_sha256": "9a1330b46f91d861f1c18848f2657f04db7fcfa7c4f2abc1aaf50eba1d36089f",
+      "after_sha256": "a2e221b815d67dbad2a375421b2d9c1ba741a81ad8cb721a76bfb09a222921c8",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated44-1-recheck/apps/api/app/application/attachment_verification_alignment.py"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "ce43e07e93160a897b2e952290e13039a434228e534ff0a15aed60c9e9fa6b80",
+      "after_sha256": "9de5dc228cd6e9e6cd73a21951fd2be7ea712aa9f5b3f8c061ab6b36d7facdff",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated44-1-recheck/apps/api/app/application/bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_template.py",
+      "before_sha256": "b1cd8a693b48c6f8e11276d8e9c4b5a7e1ef1e94092e49ee958d83a8234434d4",
+      "after_sha256": "e316a64c03963c267da0aa19b2dc5b64f31e0215a85b866683f11715eba1cda5",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated44-1-recheck/apps/api/app/domain/agent_run/attachment_document_template.py"
+    }
+  ],
+  "rollback": "With isolated API stopped, restore only the four backup_path files to their matching relative paths under snapshot and verify each before_sha256.",
+  "previous_source_manifest": "dsh-comparison-integrated44-source-manifest.json",
+  "previous_44_runtime_proof": "dsh-comparison-integrated44-1-loaded-proof.json"
+}

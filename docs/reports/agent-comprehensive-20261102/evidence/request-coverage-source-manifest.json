@@ -1,0 +1,107 @@
+{
+  "status": "candidate_synced_stopped_snapshot",
+  "checked_at": "2026-11-04T06:39:56.202463+00:00",
+  "snapshot": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "files": [
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_request_coverage.py",
+      "before_sha256": null,
+      "after_sha256": "e878ce791114ea8995ae1c5363a874b6109ce6a9b9877d2e893554f183dfacab",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_strategy_ports.py",
+      "before_sha256": "0250a39e6370512cc481072c7975784040057cc60e804477b99218d1d8db3d4c",
+      "after_sha256": "156737a58e8a86922540100cd4e4e8c22a4a60274e1c682f2e8736c54df64d8c",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/domain/agent_run/analysis_strategy_ports.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_verification.py",
+      "before_sha256": "041bac6a500b98a0593f5c847df143a22552bc29d2ccb50f40c566b3efb35bc0",
+      "after_sha256": "9d5eb04aea1b040a27ce728239e49e3ae3768600ceb1bb0b57fe85ba5e90ca54",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/domain/agent_run/analysis_verification.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_full_text_analysis.py",
+      "before_sha256": "e5097682b5dd58b226de07764dc5ba312349f29529ea073b6748745c4e65c223",
+      "after_sha256": "3386dd269b15989573a5882dee3396afd58209991e56b58d7c0ecfee8067ee98",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/domain/agent_run/attachment_full_text_analysis.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "e9853c3921e116a47acc52781033d8d30b6047ec94b810d03028abf3ebaa6534",
+      "after_sha256": "99b6db93ac3c6b163bcc4f0798104ad0ff93843929a9423749cc96d39ce5ee92",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/domain/agent_run/attachment_analysis_draft.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "2aef9f6b17380d334674df7fef9ae9d9f0ac799f4f728ac898f7d5daa556d3bf",
+      "after_sha256": "6cc2acc39b4af55fca25723a8c6c654aefa5f1d2483a8f3b7f2889e9f25d5953",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/attachment_semantic_entailment_verifier.py"
+    },
+    {
+      "path": "apps/api/app/application/claim_verifier_v2.py",
+      "before_sha256": "b384948e359a83fdac81acd14d86e0d589c62d000b272fc1c44fab6ebcbe4693",
+      "after_sha256": "c74b03f6793fdbc3cd8326611fac44ad2fd21f795c8ef0695f3cc9ffde462039",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/claim_verifier_v2.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_analysis.py",
+      "before_sha256": "1cad78df15e950e507b5d9096477f1202002b72391e6b500264f6d67c97c857c",
+      "after_sha256": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/attachment_full_text_analysis.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_delivery.py",
+      "before_sha256": "bc9bc7e301fb4487fdd5846d5ae5d5fb8e75994bde04661c8cce66b4eae32bc2",
+      "after_sha256": "f585cbf0c75fa296431da50471eb88c3d2f9e1232d3be0c07b94aad17083eba2",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/attachment_full_text_delivery.py"
+    },
+    {
+      "path": "apps/api/app/application/analysis_output_adapter_v1.py",
+      "before_sha256": "2b82ee9e691b5d712206519b02279f7144cfe0510523d107c231edbed4cd671c",
+      "after_sha256": "11d7f1e3aaa67718986df08395dbfa02cd7b9e751bc25b795fde96556204e2a9",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/analysis_output_adapter_v1.py"
+    },
+    {
+      "path": "apps/api/app/application/delivery_planner_v1.py",
+      "before_sha256": "f398cf93dac4eb287d252c0ba60d4533b4234f1a5834268205f99fb74dea1c38",
+      "after_sha256": "6c77591bef064cb8a183040664896139d1b0d8896066ed278a09c728d307b468",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/delivery_planner_v1.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "before_sha256": "cabca00673761445de0f5a3d88bd9c1e12da9d7e11ab765d18004073b1a0df8a",
+      "after_sha256": "2343d947799533aa3c927477f52ff1c4fc8ebaeb7a90354acd9f2b44f5a72522",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/attachment_draft_review.py"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "8ec61f0971fe38b447c826c4686dbc156c144586ff0179f7f0dc489122f890a2",
+      "after_sha256": "0af85e2d273b8192ee24effdf07c9a919ebf5eca9f6b634e4480c10412d4b700",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_failures.py",
+      "before_sha256": "f07919c49918574fa13f0e6a69d9731224a790e719f4480a717e493f38311514",
+      "after_sha256": "20dc5930bd548b4d6f841012372c2d6d2bb0cfdeeaa5b813351bf976f74244fc",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/attachment_semantic_failures.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_analysis_reuse.py",
+      "before_sha256": "a08527c10442ed532ddca53412ed9104f2e8d4ef7b20110d0a1d7d8a0c97c467",
+      "after_sha256": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/attachment_analysis_reuse.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "before_sha256": "11bd74218814cb381d451fc99480109117f7eea3358c5db3b37dcdf13bd90895",
+      "after_sha256": "eacfb9a49fb577ddbafc54eef9ac011daa890510ec05cec29ef32433675bb62c",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/coverage47/apps/api/app/application/attachment_verification_alignment.py"
+    }
+  ],
+  "provider_calls": 0,
+  "runtime_started": false,
+  "published_config_changed": false,
+  "candidate_version": "9987ec87beb87ab6f98048f7d53b57167deb1738fce29340480bf6c2557bec63"
+}

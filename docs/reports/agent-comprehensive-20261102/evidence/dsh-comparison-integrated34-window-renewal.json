@@ -1,0 +1,274 @@
+{
+  "approval": "Owner explicit integrated34 two exact documents45minute window; only answer and attachment_analysis until06:43:30UTC.",
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_9336fe5fda934037b92138d03fe8c1e2",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "Owner explicit integrated34 two exact documents45minute window; only answer and attachment_analysis until06:43:30UTC.",
+      "expires_at": "2026-11-03T06:43:30Z",
+      "grant_id": "cdd8f737cddc458f96c987865cbd078d",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-03T06:09:25.573928Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_9336fe5fda934037b92138d03fe8c1e2",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner explicit integrated34 two exact documents45minute window; only answer and attachment_analysis until06:43:30UTC.",
+      "expires_at": "2026-11-03T06:43:30Z",
+      "grant_id": "614d94b00df44e3b88250b9767a864f7",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-03T06:09:26.045212Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_fbcb52f45086461b9f75932e3876c53c",
+      "source_version": "sha256:420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "content_hash": "420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "Owner explicit integrated34 two exact documents45minute window; only answer and attachment_analysis until06:43:30UTC.",
+      "expires_at": "2026-11-03T06:43:30Z",
+      "grant_id": "02275017127149c7a54ce1dd782829d3",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-03T06:09:26.904882Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_fbcb52f45086461b9f75932e3876c53c",
+      "source_version": "sha256:420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "content_hash": "420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner explicit integrated34 two exact documents45minute window; only answer and attachment_analysis until06:43:30UTC.",
+      "expires_at": "2026-11-03T06:43:30Z",
+      "grant_id": "5de73d3923e247e785de0c84c070bbcb",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-03T06:09:27.354491Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "documents": [
+    {
+      "session_id": "c15fff501e994238a581644587ac0cd3",
+      "attachment_ref": "att_9336fe5fda934037b92138d03fe8c1e2",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    },
+    {
+      "session_id": "f5e7bedf323142649697ae3b6760e138",
+      "attachment_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+      "sha256": "420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57"
+    }
+  ],
+  "before": {
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "status": "ACTIVE",
+    "roles": [
+      {
+        "id": "builtin:analyst",
+        "key": "analyst",
+        "name": "分析人员",
+        "type": "BUILTIN",
+        "status": "ACTIVE",
+        "protected": true
+      },
+      {
+        "id": "eeb3684c-5ec1-49ab-bbc2-f1ebb36945ea",
+        "key": "ca27_web",
+        "name": "本轮联网验收",
+        "type": "CUSTOM",
+        "status": "ACTIVE",
+        "protected": false
+      }
+    ],
+    "assignments": [
+      {
+        "assignment_id": "4fc6ec21-0535-4f11-851e-1c7b2000cb94",
+        "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+        "role": {
+          "id": "builtin:analyst",
+          "key": "analyst",
+          "name": "分析人员",
+          "type": "BUILTIN",
+          "status": "ACTIVE",
+          "protected": true
+        },
+        "valid_from": null,
+        "valid_until": null,
+        "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+        "reason": "Initial builtin role assignment",
+        "created_at": "2026-10-27T02:53:00.001115",
+        "updated_at": "2026-10-27T02:53:00.001115",
+        "effective": true
+      },
+      {
+        "assignment_id": "102c5ac5-3ca8-4117-b9af-7d0a797c8553",
+        "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+        "role": {
+          "id": "eeb3684c-5ec1-49ab-bbc2-f1ebb36945ea",
+          "key": "ca27_web",
+          "name": "本轮联网验收",
+          "type": "CUSTOM",
+          "status": "ACTIVE",
+          "protected": false
+        },
+        "valid_from": null,
+        "valid_until": "2026-10-29T03:06:16.823365Z",
+        "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+        "reason": "本轮隔离员工联网验收",
+        "created_at": "2026-10-27T03:06:17.928016",
+        "updated_at": "2026-10-27T03:06:17.928016",
+        "effective": false
+      }
+    ],
+    "capabilities": [
+      "business.analytics.execute",
+      "knowledge.kb.read",
+      "knowledge.query.execute",
+      "network.external_model.use",
+      "report.export",
+      "report.generate",
+      "report.read"
+    ],
+    "authorization_revision": 79,
+    "compatibility_role": "analyst"
+  },
+  "assignment": {
+    "assignment_id": "3f14d255-2e8c-4c42-b8fe-31b9ecfeaf4c",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-03T06:43:30Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "Owner explicit integrated34 two exact documents45minute window; only answer and attachment_analysis until06:43:30UTC.",
+    "created_at": "2026-11-03T06:09:24.256995Z",
+    "updated_at": "2026-11-03T06:09:24.256995Z",
+    "effective": true
+  },
+  "revocation": {
+    "assignment_id": "3f14d255-2e8c-4c42-b8fe-31b9ecfeaf4c",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-03T06:43:30Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "Owner explicit integrated34 two exact documents45minute window; only answer and attachment_analysis until06:43:30UTC.",
+    "created_at": "2026-11-03T06:09:24.256995",
+    "updated_at": "2026-11-03T06:09:24.256995",
+    "effective": true
+  },
+  "after": {
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "status": "ACTIVE",
+    "roles": [
+      {
+        "id": "builtin:analyst",
+        "key": "analyst",
+        "name": "分析人员",
+        "type": "BUILTIN",
+        "status": "ACTIVE",
+        "protected": true
+      },
+      {
+        "id": "eeb3684c-5ec1-49ab-bbc2-f1ebb36945ea",
+        "key": "ca27_web",
+        "name": "本轮联网验收",
+        "type": "CUSTOM",
+        "status": "ACTIVE",
+        "protected": false
+      }
+    ],
+    "assignments": [
+      {
+        "assignment_id": "4fc6ec21-0535-4f11-851e-1c7b2000cb94",
+        "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+        "role": {
+          "id": "builtin:analyst",
+          "key": "analyst",
+          "name": "分析人员",
+          "type": "BUILTIN",
+          "status": "ACTIVE",
+          "protected": true
+        },
+        "valid_from": null,
+        "valid_until": null,
+        "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+        "reason": "Initial builtin role assignment",
+        "created_at": "2026-10-27T02:53:00.001115",
+        "updated_at": "2026-10-27T02:53:00.001115",
+        "effective": true
+      },
+      {
+        "assignment_id": "102c5ac5-3ca8-4117-b9af-7d0a797c8553",
+        "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+        "role": {
+          "id": "eeb3684c-5ec1-49ab-bbc2-f1ebb36945ea",
+          "key": "ca27_web",
+          "name": "本轮联网验收",
+          "type": "CUSTOM",
+          "status": "ACTIVE",
+          "protected": false
+        },
+        "valid_from": null,
+        "valid_until": "2026-10-29T03:06:16.823365Z",
+        "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+        "reason": "本轮隔离员工联网验收",
+        "created_at": "2026-10-27T03:06:17.928016",
+        "updated_at": "2026-10-27T03:06:17.928016",
+        "effective": false
+      }
+    ],
+    "capabilities": [
+      "business.analytics.execute",
+      "knowledge.kb.read",
+      "knowledge.query.execute",
+      "network.external_model.use",
+      "report.export",
+      "report.generate",
+      "report.read"
+    ],
+    "authorization_revision": 81,
+    "compatibility_role": "analyst"
+  },
+  "temporary_capability_absent": true
+}

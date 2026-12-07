@@ -1,0 +1,44 @@
+{
+  "source": "dsh-comparison-integrated31-2-model-wire.json",
+  "external_calls": 0,
+  "second_call_json_error": {
+    "msg": "Expecting ',' delimiter",
+    "line": 1,
+    "column": 275,
+    "position": 274
+  },
+  "third_call": {
+    "declared_kind": "fact",
+    "source_type_column_present": false,
+    "supplementary_columns_present": false,
+    "rows": 9,
+    "source_labels": [
+      "原文明确",
+      "补充建议",
+      "原文明确",
+      "原文明确",
+      "原文明确",
+      "原文明确",
+      "补充建议",
+      "原文明确",
+      "补充建议"
+    ]
+  },
+  "dto_errors": [
+    {
+      "loc": [
+        "claims",
+        0
+      ],
+      "type": "value_error",
+      "msg": "Value error, records require statement kind and source type column"
+    },
+    {
+      "loc": [
+        "claims"
+      ],
+      "type": "too_short",
+      "msg": "Tuple should have at least 1 item after validation, not 0"
+    }
+  ]
+}

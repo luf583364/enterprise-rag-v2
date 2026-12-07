@@ -1,0 +1,364 @@
+﻿[
+    {
+        "pid":  29152,
+        "parent_pid":  21948,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794461213202)\/",
+        "entrypoint":  [
+                           "E:/TraeWorkStation/enterprise-rag-v2/apps/api/.venv/Scripts\\python.exe",
+                           "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+                       ]
+    },
+    {
+        "pid":  4284,
+        "parent_pid":  21948,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794461213206)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  26932,
+        "parent_pid":  21948,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794461213210)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  32048,
+        "parent_pid":  21948,
+        "name":  "node_repl.exe",
+        "executable":  "C:\\Users\\19161\\AppData\\Local\\OpenAI\\Codex\\runtimes\\cua_node\\bbc9141fe9f920ac\\bin\\node_repl.exe",
+        "created":  "\/Date(1794461213213)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  24504,
+        "parent_pid":  29152,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794461213237)\/",
+        "entrypoint":  "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+    },
+    {
+        "pid":  2976,
+        "parent_pid":  21948,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794461300955)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  16724,
+        "parent_pid":  21948,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794461300958)\/",
+        "entrypoint":  [
+                           "E:/TraeWorkStation/enterprise-rag-v2/apps/api/.venv/Scripts\\python.exe",
+                           "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+                       ]
+    },
+    {
+        "pid":  26020,
+        "parent_pid":  16724,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794461300977)\/",
+        "entrypoint":  "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+    },
+    {
+        "pid":  18032,
+        "parent_pid":  21948,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794461304347)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  29880,
+        "parent_pid":  21948,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794461304349)\/",
+        "entrypoint":  [
+                           "E:/TraeWorkStation/enterprise-rag-v2/apps/api/.venv/Scripts\\python.exe",
+                           "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+                       ]
+    },
+    {
+        "pid":  12508,
+        "parent_pid":  29880,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794461304372)\/",
+        "entrypoint":  "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+    },
+    {
+        "pid":  28392,
+        "parent_pid":  21948,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794463617040)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  34904,
+        "parent_pid":  21948,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794463617043)\/",
+        "entrypoint":  [
+                           "E:/TraeWorkStation/enterprise-rag-v2/apps/api/.venv/Scripts\\python.exe",
+                           "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+                       ]
+    },
+    {
+        "pid":  8784,
+        "parent_pid":  21948,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794463617048)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  9456,
+        "parent_pid":  21948,
+        "name":  "node_repl.exe",
+        "executable":  "C:\\Users\\19161\\AppData\\Local\\OpenAI\\Codex\\runtimes\\cua_node\\bbc9141fe9f920ac\\bin\\node_repl.exe",
+        "created":  "\/Date(1794463617051)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  12604,
+        "parent_pid":  34904,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794463617064)\/",
+        "entrypoint":  "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+    },
+    {
+        "pid":  6112,
+        "parent_pid":  34420,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794473347390)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  23348,
+        "parent_pid":  25444,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794473348697)\/",
+        "entrypoint":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js"
+    },
+    {
+        "pid":  13260,
+        "parent_pid":  29088,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794491527351)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  32404,
+        "parent_pid":  19548,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794491527759)\/",
+        "entrypoint":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\.bin\\\\..\\electron\\cli.js"
+    },
+    {
+        "pid":  21080,
+        "parent_pid":  32404,
+        "name":  "electron.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\electron\\dist\\electron.exe",
+        "created":  "\/Date(1794491528297)\/",
+        "entrypoint":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\electron\\dist\\electron.exe"
+    },
+    {
+        "pid":  27052,
+        "parent_pid":  21080,
+        "name":  "electron.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\electron\\dist\\electron.exe",
+        "created":  "\/Date(1794491528478)\/",
+        "entrypoint":  [
+                           "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\electron\\dist\\electron.exe",
+                           "C:\\Users\\19161\\AppData\\Roaming\\enterprise-rag-v2-desktop"
+                       ]
+    },
+    {
+        "pid":  27068,
+        "parent_pid":  21080,
+        "name":  "electron.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\electron\\dist\\electron.exe",
+        "created":  "\/Date(1794491528519)\/",
+        "entrypoint":  [
+                           "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\electron\\dist\\electron.exe",
+                           "C:\\Users\\19161\\AppData\\Roaming\\enterprise-rag-v2-desktop"
+                       ]
+    },
+    {
+        "pid":  2180,
+        "parent_pid":  21080,
+        "name":  "electron.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\electron\\dist\\electron.exe",
+        "created":  "\/Date(1794491579675)\/",
+        "entrypoint":  [
+                           "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop\\node_modules\\electron\\dist\\electron.exe",
+                           "C:\\Users\\19161\\AppData\\Roaming\\enterprise-rag-v2-desktop",
+                           "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\desktop"
+                       ]
+    },
+    {
+        "pid":  19880,
+        "parent_pid":  21496,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794496449542)\/",
+        "entrypoint":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe"
+    },
+    {
+        "pid":  30176,
+        "parent_pid":  19880,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794496449576)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  30120,
+        "parent_pid":  29028,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794496457002)\/",
+        "entrypoint":  [
+                           "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+                           "app.main",
+                           "--no-reload"
+                       ]
+    },
+    {
+        "pid":  35368,
+        "parent_pid":  30120,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794496457009)\/",
+        "entrypoint":  [
+                           "app.main",
+                           "--no-reload"
+                       ]
+    },
+    {
+        "pid":  33344,
+        "parent_pid":  21948,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794496608893)\/",
+        "entrypoint":  [
+                           "E:/TraeWorkStation/enterprise-rag-v2/apps/api/.venv/Scripts\\python.exe",
+                           "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+                       ]
+    },
+    {
+        "pid":  25324,
+        "parent_pid":  21948,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794496608904)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  35336,
+        "parent_pid":  33344,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794496608920)\/",
+        "entrypoint":  "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+    },
+    {
+        "pid":  34584,
+        "parent_pid":  21948,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794496750538)\/",
+        "entrypoint":  {
+
+                       }
+    },
+    {
+        "pid":  33528,
+        "parent_pid":  21948,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794496750548)\/",
+        "entrypoint":  [
+                           "E:/TraeWorkStation/enterprise-rag-v2/apps/api/.venv/Scripts\\python.exe",
+                           "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+                       ]
+    },
+    {
+        "pid":  3372,
+        "parent_pid":  33528,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794496750569)\/",
+        "entrypoint":  "E:/TraeWorkStation/enterprise-rag-v2/scripts/mcp/readonly_server.py"
+    },
+    {
+        "pid":  29300,
+        "parent_pid":  4644,
+        "name":  "python.exe",
+        "executable":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+        "created":  "\/Date(1794496926397)\/",
+        "entrypoint":  [
+                           "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+                           "bounded_agent"
+                       ]
+    },
+    {
+        "pid":  30684,
+        "parent_pid":  29300,
+        "name":  "python.exe",
+        "executable":  "E:\\python3.12.8\\python.exe",
+        "created":  "\/Date(1794496926409)\/",
+        "entrypoint":  "bounded_agent"
+    },
+    {
+        "pid":  33728,
+        "parent_pid":  31708,
+        "name":  "node.exe",
+        "executable":  "E:\\node\\node.exe",
+        "created":  "\/Date(1794496938285)\/",
+        "entrypoint":  {
+
+                       }
+    }
+]

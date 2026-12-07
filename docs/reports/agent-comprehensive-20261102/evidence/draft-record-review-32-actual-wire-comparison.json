@@ -1,0 +1,12 @@
+{
+  "actual_state_snapshot_evidence_hits": [],
+  "actual_wire_rejection_index": 5,
+  "actual_wire_content_and_kind_exact_state_row_coordinates": [
+    [
+      1,
+      0
+    ]
+  ],
+  "artifact_review_function_replayed": false,
+  "reason": "Saved state has no closed Analysis snapshot or GovernedEvidenceBundle; provider-local Evidence aliases cannot substitute canonical evidence identity. Unit test reconstructs governed fixture and applies controlled verdict, proving projection only."
+}

@@ -1,0 +1,243 @@
+{
+  "frozen_at": "2026-11-11T05:42:27.059296+00:00",
+  "protocol": "用户2026-11-11十场景两批次收口协议",
+  "cases": [
+    {
+      "id": "01",
+      "inputs": [
+        "下面是已经核对的演练记录：去年同期有效订单80单，今年同期100单。只告诉我今年同期有效订单数，只用文字，不要建议。"
+      ],
+      "expected_facts": [
+        "今年100单",
+        "只用文字",
+        "无建议、额外计算"
+      ],
+      "actual_path": [
+        "apps/api/app/application/conversation/chat_service.py::_plain_chat_prompt/_generate_reply",
+        "apps/api/app/domain/generation/answer_presentation.py"
+      ],
+      "required_independent_model_runs": 1
+    },
+    {
+      "id": "02",
+      "inputs": [
+        "向同事自然介绍一个演练项目：它用于室内样品交接，核对批次单和实际数量，不适用于户外长期运行。只用文字，不要建议。"
+      ],
+      "expected_facts": [
+        "室内样品交接",
+        "核对批次单和实际数量",
+        "不适用户外长期运行",
+        "只用文字、不增用途或建议"
+      ],
+      "actual_path": [
+        "apps/api/app/application/conversation/chat_service.py::_plain_chat_prompt/_generate_reply",
+        "apps/api/app/domain/generation/answer_presentation.py"
+      ],
+      "required_independent_model_runs": 1
+    },
+    {
+      "id": "03",
+      "inputs": [
+        "比较三个演练方案：甲每箱12件，建议18至25℃，连续试用2小时；乙每箱18件，建议20至28℃，连续1.5小时；丙每箱6件，建议16至22℃，连续45分钟。请对照包装和试用条件，保留全部数据，不要给方案打分。"
+      ],
+      "expected_facts": [
+        "甲12件18–25℃2小时",
+        "乙18件20–28℃1.5小时",
+        "丙6件16–22℃45分钟",
+        "全部保留且不评分、完整复读"
+      ],
+      "actual_path": [
+        "apps/api/app/application/conversation/chat_service.py::_plain_chat_prompt/_generate_reply",
+        "apps/api/app/domain/generation/answer_presentation.py"
+      ],
+      "required_independent_model_runs": 1
+    },
+    {
+      "id": "04",
+      "inputs": [
+        "同事第一次上传验收资料。已知操作只有选择文件、确认预览、提交。请写成他们可以照做的说明，不补充步骤。",
+        "请用流程图说明我们演练用的设备借用流程，不要建议。先提交申请。库存足够时直接检查权限：有权限则领用，没有则申请审批。库存不足则登记候补，补货后重新检查库存。审批通过后领用，驳回则结束。请保留全部条件。"
+      ],
+      "expected_facts": [
+        "选择文件→确认预览→提交",
+        "库存足够→权限检查→领用或申请审批",
+        "不足→候补→补货后重新检查库存",
+        "审批通过领用、驳回结束",
+        "编号和实际图示正确"
+      ],
+      "actual_path": [
+        "apps/api/app/application/conversation/chat_service.py::_plain_chat_prompt/_generate_reply",
+        "apps/api/app/domain/generation/answer_presentation.py",
+        "apps/web/src/api/chat.ts::streamChat",
+        "apps/web/src/stores/dialogue.ts",
+        "apps/web/src/utils/sseParser.ts",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/components/chat-home/SafeMarkdownContent.vue",
+        "apps/web/src/utils/copyPlainText.ts"
+      ],
+      "required_independent_model_runs": 1
+    },
+    {
+      "id": "05",
+      "inputs": [
+        "下面是已经核对的演练记录：去年同期有效订单80单，今年同期100单。只告诉我今年同期有效订单数，只用文字，不要建议。",
+        "下面是已经核对的演练记录：去年同期有效订单80单，今年同期100单。请解释同比变化率怎么计算，说明符号、结果以及去年为零时怎么处理。"
+      ],
+      "expected_facts": [
+        "只要结果时100单",
+        "同比(100−80)/80=25%",
+        "增加20单",
+        "零基数不除零、不强算百分比",
+        "公式与单位正确"
+      ],
+      "actual_path": [
+        "apps/api/app/application/conversation/chat_service.py::_plain_chat_prompt/_generate_reply",
+        "apps/api/app/domain/generation/answer_presentation.py",
+        "apps/web/src/api/chat.ts::streamChat",
+        "apps/web/src/stores/dialogue.ts",
+        "apps/web/src/utils/sseParser.ts",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/components/chat-home/SafeMarkdownContent.vue",
+        "apps/web/src/utils/copyPlainText.ts"
+      ],
+      "required_independent_model_runs": 1
+    },
+    {
+      "id": "06",
+      "inputs": [
+        "新创碳谷生产什么型号",
+        "再简短一点，只用文字。",
+        "改成表格，保留型号、规格和引用。"
+      ],
+      "expected_facts": [
+        "合成夹具kb1/f1/r1为XC-12、12K、p7:r1",
+        "第二轮当前原话独立传递",
+        "第三轮格式改变仍保留型号、规格及f1来源",
+        "不混入另一主体T700"
+      ],
+      "actual_path": [
+        "apps/api/app/application/conversation/chat_service.py::_run_doc_answer/_stream_answer_from_service",
+        "apps/api/app/application/orchestration/answer_service.py::stream_answer/_prepare_prompt",
+        "apps/api/app/domain/generation/grounded_prompt.py::build_grounded_prompt"
+      ],
+      "required_independent_model_runs": 2
+    },
+    {
+      "id": "07",
+      "inputs": [
+        "请总结这份文件，重点对比三类样品的包装、试用条件和交接要求；逐批说明当前待处理事项；说明保修期限和负责人是谁。区分已登记事实、文档建议和无法确认的信息。"
+      ],
+      "expected_facts": [
+        "三类包装温度时限窗口与附加条件",
+        "共同交接要求",
+        "A01已验收、仅凭该记录无法确认其待办",
+        "B02缺单暂停且补齐时间未知",
+        "C03应18实17、差异隔离、补发未知",
+        "保修期限与负责人未知",
+        "文档建议与登记事实区分",
+        "真实最终正文、历史一致"
+      ],
+      "actual_path": [
+        "apps/api/app/application/orchestration/bounded_chat_agent.py::submit_attachment_analysis/revision_instruction/revise_attachment_analysis",
+        "apps/api/app/application/analysis/attachment_full_text_analysis.py::analyze",
+        "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py",
+        "apps/api/app/application/delivery/attachment_full_text_delivery.py::deliver",
+        "apps/web/src/api/chat.ts::streamChat",
+        "apps/web/src/stores/dialogue.ts",
+        "apps/web/src/utils/sseParser.ts",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/components/chat-home/SafeMarkdownContent.vue",
+        "apps/web/src/utils/copyPlainText.ts"
+      ],
+      "required_independent_model_runs": 2
+    },
+    {
+      "id": "08",
+      "inputs": [
+        "查询2025年每个月的销售订单数，完整展示。",
+        "请把刚才的全部月份导出成 Excel。",
+        "改成2024年，其余不变。"
+      ],
+      "expected_facts": [
+        "对照independent-counts.json的24组月份及计数",
+        "每年12行、单位单",
+        "改年切换查询时间范围和实际选择结果",
+        "回放明确标注"
+      ],
+      "actual_path": [
+        "apps/api/app/application/orchestration/bounded_chat_agent.py::fixed_monthly_query",
+        "apps/api/app/application/delivery/bounded_agent_delivery.py::operation_delivery",
+        "apps/web/src/api/chat.ts::streamChat",
+        "apps/web/src/stores/dialogue.ts",
+        "apps/web/src/utils/sseParser.ts",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/components/chat-home/SafeMarkdownContent.vue",
+        "apps/web/src/utils/copyPlainText.ts"
+      ],
+      "required_independent_model_runs": 1
+    },
+    {
+      "id": "09",
+      "inputs": [
+        "把下面两条演练记录做成可下载的 Excel，列为日期、事项、负责人，保留两条，不推测负责人：周一核对批次单，负责人待确认。周三登记实收，负责人待确认。"
+      ],
+      "expected_facts": [
+        "日期、事项、负责人三列",
+        "周一核对批次单、周三登记实收",
+        "两行负责人均待确认",
+        "真实xlsx、下载与历史访问、一个入口"
+      ],
+      "actual_path": [
+        "apps/api/app/application/orchestration/bounded_chat_agent.py::write_extracted_excel",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/utils/agentFiles.ts",
+        "apps/web/src/api/chat.ts::streamChat",
+        "apps/web/src/stores/dialogue.ts",
+        "apps/web/src/utils/sseParser.ts",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/components/chat-home/SafeMarkdownContent.vue",
+        "apps/web/src/utils/copyPlainText.ts"
+      ],
+      "required_independent_model_runs": 1
+    },
+    {
+      "id": "10",
+      "inputs": [
+        "下面是已经核对的演练记录：去年同期有效订单80单，今年同期100单。只告诉我今年同期有效订单数，只用文字，不要建议。"
+      ],
+      "expected_facts": [
+        "正常正文为实际已保存答案，历史和复制一致",
+        "受控只送start及answer_delta后关闭流，无done",
+        "保留已有100单正文、结果待确认、异常一次",
+        "恢复只查询原任务，不新增POST /api/chat"
+      ],
+      "actual_path": [
+        "apps/web/src/api/chat.ts::streamChat",
+        "apps/web/src/stores/dialogue.ts",
+        "apps/web/src/utils/sseParser.ts",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/components/chat-home/SafeMarkdownContent.vue",
+        "apps/web/src/utils/copyPlainText.ts"
+      ],
+      "required_independent_model_runs": 1
+    }
+  ],
+  "materials": {
+    ".tmp/verification/ae/1/cases.json": "a3a91bd764f2e9396cd838c848c5688ac025394c9c79211ce6ef176326a8d0ed",
+    ".tmp/verification/out/plain/cases.json": "b4b4f850b2381056116b92ba72848071a13c6e4b534aa5e9361bb257338714be",
+    "tests/agent_acceptance/fixtures/attachment_round_20261109.md": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+    "docs/reports/agent-comprehensive-20261102/evidence/independent-counts.json": "ef0940c6babd0318b9cecc20901872fd2b0972102165d0fc0616c100c6108636",
+    "apps/api/app/tests/test_retrieval_answer.py": "029a11fd5feda451b382540fb3bcf31ba371f0dafc2c2cb25b3a8f165bf161a3"
+  },
+  "model_authorization": {
+    "previous_deadline_beijing": "2026-11-11T13:05:50+08:00",
+    "previous_calls": 35,
+    "previous_tokens": 309154,
+    "new_provider_calls_authorized_now": 0
+  },
+  "reference_revisions": {
+    "dsh": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+    "pi": "473515f9c297c75cf2c3ebb3ba027049ed836d27",
+    "ragflow": "b65b7ec3ece1a52ae71f1d967b9142fa90fa8383"
+  }
+}

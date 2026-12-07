@@ -1,0 +1,192 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "公司2030年火星驻地员工的出差补贴是多少？请只依据知识库，资料不足就说明。",
+    "session_id": "bbcbd5ad5e1f454a897e81beb97ad8d2",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "69a83765-ac79-46a5-9b0d-cca6e8b93e42",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 21.17809810000108,
+  "first_result_seconds": 21.178001799999038,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+      "session_id": "bbcbd5ad5e1f454a897e81beb97ad8d2",
+      "timestamp": "2026-11-02T07:18:38.984801+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "agent_run_id": null,
+        "sequence": 1,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "agent_run_id": null,
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "agent_run_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "sequence": 4,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-ac9d5d2034ae3f98",
+            "ordinal": 1,
+            "status": "running"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "agent_run_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "sequence": 5,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-ac9d5d2034ae3f98",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "agent_run_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "sequence": 6,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-ac9d5d2034ae3f98",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "agent_run_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "sequence": 7,
+        "plan_revision": 1,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-ac9d5d2034ae3f98",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "agent_run_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+        "sequence": 8,
+        "plan_revision": 1,
+        "phase": "evidence",
+        "status": "failed",
+        "nodes": [
+          {
+            "node_id": "step-ac9d5d2034ae3f98",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "route",
+      "route": "clarify",
+      "reason": "GOAL_EVIDENCE_INSUFFICIENT",
+      "flags": {
+        "route_plan_disposition": "reject",
+        "retrieval_skipped": false,
+        "execution_skipped": false,
+        "reason_codes": [
+          "GOAL_EVIDENCE_INSUFFICIENT"
+        ]
+      },
+      "clarification": null,
+      "terminal_stage": "evidence"
+    },
+    {
+      "type": "retrieval",
+      "planner": "route_plan_guard",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "本次请求未形成可交付的完整回答，逐项目标状态如下：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. 资料业务日期尚未审核，无法核验该目标。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "done",
+      "request_id": "8c2d4b89-8253-4c94-bb63-b78490cfa1c2",
+      "latency_ms": 16717
+    }
+  ]
+}

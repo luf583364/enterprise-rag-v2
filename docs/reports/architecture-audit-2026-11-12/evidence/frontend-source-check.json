@@ -1,0 +1,1472 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "checked_files": 244,
+  "matches": 244,
+  "unmatched": [],
+  "files": [
+    {
+      "file": "apps/web/src/api/admin.ts",
+      "sha256": "0e7b6d8beaaad8a50c3315dfb00a7c83a671f63876434ec34e2b06fedfb312c3",
+      "baseline_sha256": "0e7b6d8beaaad8a50c3315dfb00a7c83a671f63876434ec34e2b06fedfb312c3",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/analytics.ts",
+      "sha256": "fb5c56e5be1ba7d6d52ea62318fb9d67655be45311742850ebccd4aa5449261a",
+      "baseline_sha256": "fb5c56e5be1ba7d6d52ea62318fb9d67655be45311742850ebccd4aa5449261a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/attachmentAssets.ts",
+      "sha256": "c8021f354ef84626c24005cc9c673dc9cd552b7eb0cdb7d26672e0ede5d2ed5f",
+      "baseline_sha256": "c8021f354ef84626c24005cc9c673dc9cd552b7eb0cdb7d26672e0ede5d2ed5f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/authorization.ts",
+      "sha256": "cb8355027f985ff83b5a8a028394f7df9ff48f451fc1ae64e615b7950cd4af55",
+      "baseline_sha256": "cb8355027f985ff83b5a8a028394f7df9ff48f451fc1ae64e615b7950cd4af55",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/business.ts",
+      "sha256": "8483d5f46426745d76eb17460724d3d396e15da3f9c8981b9c1bbf755e8bca6c",
+      "baseline_sha256": "8483d5f46426745d76eb17460724d3d396e15da3f9c8981b9c1bbf755e8bca6c",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/chat.ts",
+      "sha256": "3836e8b4343f5f437ec6e2c341d5a7acd757466bf7030c4d3ca7cfe072f5e630",
+      "baseline_sha256": "3836e8b4343f5f437ec6e2c341d5a7acd757466bf7030c4d3ca7cfe072f5e630",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/chatAttachments.ts",
+      "sha256": "19016b74c89654ce1270d438ee10ab703311a437d86da56baf1a55036e895332",
+      "baseline_sha256": "19016b74c89654ce1270d438ee10ab703311a437d86da56baf1a55036e895332",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/chatSkillShortcuts.ts",
+      "sha256": "091e8105b895b2a6f538f2987c71cdfb722503e2808cf2b8ae45cb2dd116c106",
+      "baseline_sha256": "091e8105b895b2a6f538f2987c71cdfb722503e2808cf2b8ae45cb2dd116c106",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/databaseAccess.ts",
+      "sha256": "9b71e58712b9907a4018e31702e5af2a509ad8f8c4b5082ad4ac02740858ea73",
+      "baseline_sha256": "9b71e58712b9907a4018e31702e5af2a509ad8f8c4b5082ad4ac02740858ea73",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/dataPlatform.ts",
+      "sha256": "2e5b8c47d71ebd3dfe806d74fb7a1a967f88b327e0649c2d0031fa7ff5491605",
+      "baseline_sha256": "2e5b8c47d71ebd3dfe806d74fb7a1a967f88b327e0649c2d0031fa7ff5491605",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/foreignTrade.ts",
+      "sha256": "43f5bc6ffb31c73e0cab0b7b9a361c2942fe9144edef332974c517fc0985e482",
+      "baseline_sha256": "43f5bc6ffb31c73e0cab0b7b9a361c2942fe9144edef332974c517fc0985e482",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/identity.ts",
+      "sha256": "8c9533fc10b0adf0e1caca803fcfddf249eea4d9571dbd5297904c004d1035e9",
+      "baseline_sha256": "8c9533fc10b0adf0e1caca803fcfddf249eea4d9571dbd5297904c004d1035e9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/knowledgeBaseGovernance.ts",
+      "sha256": "e0486dbb9bbf6a320a4e8a9663eeaa24ab0b547bbc731b393213b5622506f9a4",
+      "baseline_sha256": "e0486dbb9bbf6a320a4e8a9663eeaa24ab0b547bbc731b393213b5622506f9a4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/knowledgeBasePublishing.ts",
+      "sha256": "39b100ca613365bc8d1681fd3480bd4504fb5e2bfbf7699e9ba280e7a443c920",
+      "baseline_sha256": "39b100ca613365bc8d1681fd3480bd4504fb5e2bfbf7699e9ba280e7a443c920",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/knowledgeBases.ts",
+      "sha256": "ad862caa54741f1438f7264ac485310b4582d8685a11d5a7d06c289c4a7d0aa3",
+      "baseline_sha256": "ad862caa54741f1438f7264ac485310b4582d8685a11d5a7d06c289c4a7d0aa3",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/knowledgeRetrievalPreview.ts",
+      "sha256": "6fc289843312c0c75baf535a856231f16ca71ac55d43aeabee226448e35b18fb",
+      "baseline_sha256": "6fc289843312c0c75baf535a856231f16ca71ac55d43aeabee226448e35b18fb",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/managedSkills.ts",
+      "sha256": "a9ebd28bc2b754bf44ee38848a97135164a71503cd9babb31561a51beea60dd9",
+      "baseline_sha256": "a9ebd28bc2b754bf44ee38848a97135164a71503cd9babb31561a51beea60dd9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/modelAccess.ts",
+      "sha256": "7933124f0152e95934640e633e894891c1a376c6a99262c322922e7f2858e844",
+      "baseline_sha256": "7933124f0152e95934640e633e894891c1a376c6a99262c322922e7f2858e844",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/networkGrants.ts",
+      "sha256": "7085896f9d118bb2f443f36bbfd7ab118bd815436acb67aaa2b53827ae8ccce3",
+      "baseline_sha256": "7085896f9d118bb2f443f36bbfd7ab118bd815436acb67aaa2b53827ae8ccce3",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/networkPolicy.ts",
+      "sha256": "4949aff97f2f6bdf09c924f3c7f2aa1ea4e0e068641f09d9d1697080d91e2fee",
+      "baseline_sha256": "4949aff97f2f6bdf09c924f3c7f2aa1ea4e0e068641f09d9d1697080d91e2fee",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/notifications.ts",
+      "sha256": "9d7a4565b9fa61cb7211bf607890a630b50cb42358a087cba5e5b9ad0f988da5",
+      "baseline_sha256": "9d7a4565b9fa61cb7211bf607890a630b50cb42358a087cba5e5b9ad0f988da5",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/observability.ts",
+      "sha256": "d0a44297baf34c05f58bb92db642e45f7c40542321ba0786e97cefd5dd87bca6",
+      "baseline_sha256": "d0a44297baf34c05f58bb92db642e45f7c40542321ba0786e97cefd5dd87bca6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/reportExport.ts",
+      "sha256": "2aa865381574c3c74df66414e3dc0ed3164b6b623adb6f79e63526cd0e0fa9cf",
+      "baseline_sha256": "2aa865381574c3c74df66414e3dc0ed3164b6b623adb6f79e63526cd0e0fa9cf",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/reportNotifications.ts",
+      "sha256": "dd0e5b5d89a52fbeaa9ec44882a11efbb4a8389e03770f45a259f415d91eca17",
+      "baseline_sha256": "dd0e5b5d89a52fbeaa9ec44882a11efbb4a8389e03770f45a259f415d91eca17",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/reportSchedules.ts",
+      "sha256": "8547b5d34b59fec25c75caa0f279e4e4d382dcb545c676c726df5f3b3eb504e3",
+      "baseline_sha256": "8547b5d34b59fec25c75caa0f279e4e4d382dcb545c676c726df5f3b3eb504e3",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/sessions.ts",
+      "sha256": "2c29431d704e576f8cab75201851d4a71527a9953577630a50816b9d66179409",
+      "baseline_sha256": "2c29431d704e576f8cab75201851d4a71527a9953577630a50816b9d66179409",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/api/workspaceRouting.ts",
+      "sha256": "4d18df5b5c587f45e3063a023f11267512802c973587209bcd1c7633bd0aefc4",
+      "baseline_sha256": "4d18df5b5c587f45e3063a023f11267512802c973587209bcd1c7633bd0aefc4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/App.vue",
+      "sha256": "5cccfd4de7528af6621673044aebd57de077f03e1b5965daff5cc89f012754ab",
+      "baseline_sha256": "5cccfd4de7528af6621673044aebd57de077f03e1b5965daff5cc89f012754ab",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/AnswerFooter.vue",
+      "sha256": "4d95a0ada58153134d322aeb38e756ed565b30c8000e32552f84f2ea97478034",
+      "baseline_sha256": "4d95a0ada58153134d322aeb38e756ed565b30c8000e32552f84f2ea97478034",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/AppIcon.vue",
+      "sha256": "524abee9dde4e60ee378bd8b6d29c943e4bf59a3e385c0e08fe2ae11d75ca7d6",
+      "baseline_sha256": "524abee9dde4e60ee378bd8b6d29c943e4bf59a3e385c0e08fe2ae11d75ca7d6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/AppShell.vue",
+      "sha256": "e81a2b3cf0a8c0834b6a10681468276315f6838b079875d9cc100946e10b409e",
+      "baseline_sha256": "e81a2b3cf0a8c0834b6a10681468276315f6838b079875d9cc100946e10b409e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/AssistantAvatar.vue",
+      "sha256": "cfe3bb3eaf1615ad52f64a96a2d0979a845bebd061ac1bd7e877d2929df1db39",
+      "baseline_sha256": "cfe3bb3eaf1615ad52f64a96a2d0979a845bebd061ac1bd7e877d2929df1db39",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/AnalysisContextPanel.vue",
+      "sha256": "f9f7fa7ce3b31fdc117f836105de2272063ab79d3e0e7683024502fd35a87fd6",
+      "baseline_sha256": "f9f7fa7ce3b31fdc117f836105de2272063ab79d3e0e7683024502fd35a87fd6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/AnalysisEvidenceTrace.vue",
+      "sha256": "ae149ca124e84c148c54094ee6bf2c77e33c20dce83b760eba1424e7bf52a80b",
+      "baseline_sha256": "ae149ca124e84c148c54094ee6bf2c77e33c20dce83b760eba1424e7bf52a80b",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/AnalysisMessageCard.vue",
+      "sha256": "9231a326dc10f83cb355b951777c91700d1b76cb86d0f4256fa06e1e79b11ef4",
+      "baseline_sha256": "9231a326dc10f83cb355b951777c91700d1b76cb86d0f4256fa06e1e79b11ef4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/AnalyticsClarification.vue",
+      "sha256": "10c6921e913c4631fc5b612f0868611ae61b08156965c744a382de0df159d3c8",
+      "baseline_sha256": "10c6921e913c4631fc5b612f0868611ae61b08156965c744a382de0df159d3c8",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/AnalyticsEmptyState.vue",
+      "sha256": "177bd3845c6a8a4ea9459e8950fd217c8bcd943dc4b329ba2b7d3eebe87ab656",
+      "baseline_sha256": "177bd3845c6a8a4ea9459e8950fd217c8bcd943dc4b329ba2b7d3eebe87ab656",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/AnalyticsErrorState.vue",
+      "sha256": "9d2a3cc289a178a2f9068b5939bd5dcabbdab6c51bbb198c8619c5d0e85795de",
+      "baseline_sha256": "9d2a3cc289a178a2f9068b5939bd5dcabbdab6c51bbb198c8619c5d0e85795de",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/BusinessMessageRenderer.vue",
+      "sha256": "9437838d91586824ad3f8536df3a6f606a05eafbe1933b1423387236ce4a6512",
+      "baseline_sha256": "9437838d91586824ad3f8536df3a6f606a05eafbe1933b1423387236ce4a6512",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/BusinessStatusCard.vue",
+      "sha256": "2ee371dd1f521099937b1c6c951adb88846e6721ff3dac2fb794d44f00ca795e",
+      "baseline_sha256": "2ee371dd1f521099937b1c6c951adb88846e6721ff3dac2fb794d44f00ca795e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/ReportInsightCard.vue",
+      "sha256": "619b10069ad0c7818495453369e5cd7463eb1291f55c75450e85d49879e5b757",
+      "baseline_sha256": "619b10069ad0c7818495453369e5cd7463eb1291f55c75450e85d49879e5b757",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/business/ReportPreviewDrawer.vue",
+      "sha256": "bbf8131ae5485db75a4b007653f9e325543f6b29b0ee08e2b6d255d0724cc303",
+      "baseline_sha256": "bbf8131ae5485db75a4b007653f9e325543f6b29b0ee08e2b6d255d0724cc303",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/chat-home/ChatEvidencePanel.vue",
+      "sha256": "3233476de7f3b9c5ef190ee5fcaa71e914b5243c20270419eb26d918183de6bf",
+      "baseline_sha256": "3233476de7f3b9c5ef190ee5fcaa71e914b5243c20270419eb26d918183de6bf",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/chat-home/SafeDiagram.vue",
+      "sha256": "264daf2a5979689b1aa29b05543857088d236f020103170b946b8ea4e3ec2da4",
+      "baseline_sha256": "264daf2a5979689b1aa29b05543857088d236f020103170b946b8ea4e3ec2da4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/chat-home/SafeInlineText.vue",
+      "sha256": "92492118b2c4b543dfb13a221964dfd79bd39805bd82197229ad6dd2307f70c9",
+      "baseline_sha256": "92492118b2c4b543dfb13a221964dfd79bd39805bd82197229ad6dd2307f70c9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/chat-home/SafeMarkdownContent.vue",
+      "sha256": "3d9c22eed344b24059b785c8718fa62207659ff3fa3f5e1e5ce686d7abff5020",
+      "baseline_sha256": "3d9c22eed344b24059b785c8718fa62207659ff3fa3f5e1e5ce686d7abff5020",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/chat-home/SafeMarkdownList.vue",
+      "sha256": "8078b770748e28a948ac0ddbdc97e9e0b7b00d64d0b6c70e03fa2937afa5661f",
+      "baseline_sha256": "8078b770748e28a948ac0ddbdc97e9e0b7b00d64d0b6c70e03fa2937afa5661f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/chat-home/SafeMath.vue",
+      "sha256": "02ac0be1dc710445b13e68025e68d28e35a4ca8c83e946c61fc6045c5518d691",
+      "baseline_sha256": "02ac0be1dc710445b13e68025e68d28e35a4ca8c83e946c61fc6045c5518d691",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ChatContainer.vue",
+      "sha256": "e637c7e1804295482d94e0e836b5545d96eafca4fa1e2d186fc70538e78a6c64",
+      "baseline_sha256": "e637c7e1804295482d94e0e836b5545d96eafca4fa1e2d186fc70538e78a6c64",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/CitationBadges.vue",
+      "sha256": "caf5c58168ff77a8a70c192ecec815f1e160bddccd6ec48b2e47adb5fff84f5f",
+      "baseline_sha256": "caf5c58168ff77a8a70c192ecec815f1e160bddccd6ec48b2e47adb5fff84f5f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/AnswerViewRenderer.vue",
+      "sha256": "73b9e64eeaea721cf3dc10238d994ea3e22d67435d583131e2da7b79b1168a5e",
+      "baseline_sha256": "73b9e64eeaea721cf3dc10238d994ea3e22d67435d583131e2da7b79b1168a5e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/blockRegistry.ts",
+      "sha256": "399d1dbca24858b1fcd9ee17b4fe20b24bccdadb2185e9cb063d4156b8299d11",
+      "baseline_sha256": "399d1dbca24858b1fcd9ee17b4fe20b24bccdadb2185e9cb063d4156b8299d11",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/businessDisplay.ts",
+      "sha256": "eec7b2a7956e3aa0f1f4929b84832d9bbdf232d1863d618358185e44d0e49000",
+      "baseline_sha256": "eec7b2a7956e3aa0f1f4929b84832d9bbdf232d1863d618358185e44d0e49000",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/citationPresentation.ts",
+      "sha256": "1fada4ecbba848023c2af47a096d4f10a22abd07f998f7238ea4a752cb775ed9",
+      "baseline_sha256": "1fada4ecbba848023c2af47a096d4f10a22abd07f998f7238ea4a752cb775ed9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/decimalDisplay.ts",
+      "sha256": "3fbac60f399f0123775feb1e32b3b11c51cac4e785412883ede54b754469768d",
+      "baseline_sha256": "3fbac60f399f0123775feb1e32b3b11c51cac4e785412883ede54b754469768d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/DeliveryChartBlock.vue",
+      "sha256": "8ab383491c52b4ec92685153d97e6d8663ba70eadb5b0d8aa312e2a258b42ac8",
+      "baseline_sha256": "8ab383491c52b4ec92685153d97e6d8663ba70eadb5b0d8aa312e2a258b42ac8",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/DeliveryCitationBlock.vue",
+      "sha256": "d0f7369d73e00a57b074444d693b8729faa4b31034473b756dfc88c0b1074a47",
+      "baseline_sha256": "d0f7369d73e00a57b074444d693b8729faa4b31034473b756dfc88c0b1074a47",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/DeliveryDraftRenderer.vue",
+      "sha256": "b5791d0399319ee5a57aa35cad2118c7726eca8fc61fabc7356ce78714eab10d",
+      "baseline_sha256": "b5791d0399319ee5a57aa35cad2118c7726eca8fc61fabc7356ce78714eab10d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/DeliveryMetricGridBlock.vue",
+      "sha256": "efaa43a16431eb3ad5a3947e72170d6ea5bbbbaaae2102a126f297ffe1858e16",
+      "baseline_sha256": "efaa43a16431eb3ad5a3947e72170d6ea5bbbbaaae2102a126f297ffe1858e16",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/DeliveryNarrativeBlock.vue",
+      "sha256": "fb4b6c4685e8685000a0f89965b2d7bf42d1fab24ffd9d5258d49bb9c401dde2",
+      "baseline_sha256": "fb4b6c4685e8685000a0f89965b2d7bf42d1fab24ffd9d5258d49bb9c401dde2",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/DeliveryResourceBlock.vue",
+      "sha256": "a09a16a3005777f8ceb8510e9e6bd2eeedab8b270e9c9a205ed95dc0ce5e0fed",
+      "baseline_sha256": "a09a16a3005777f8ceb8510e9e6bd2eeedab8b270e9c9a205ed95dc0ce5e0fed",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/DeliveryTableBlock.vue",
+      "sha256": "d5e7573f430f1c77fe844d6213089386e760dd14a8e43bd0c3f3efeb11a26da7",
+      "baseline_sha256": "d5e7573f430f1c77fe844d6213089386e760dd14a8e43bd0c3f3efeb11a26da7",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/LogisticsBiDashboard.vue",
+      "sha256": "d974e9ecfa8f3ba20fde697107538552191f3a163af86845c98c64dc73909073",
+      "baseline_sha256": "d974e9ecfa8f3ba20fde697107538552191f3a163af86845c98c64dc73909073",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/SalesBiDashboard.vue",
+      "sha256": "79a8e9f35feab387fda06fccfe90bb39b4261e96ce5d04778a731c11efa5a960",
+      "baseline_sha256": "79a8e9f35feab387fda06fccfe90bb39b4261e96ce5d04778a731c11efa5a960",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/SalesBiMonthlyDetail.vue",
+      "sha256": "8bbeedc671f00997daae86abace4f6b92ba9b1b39325b0932b2d6951ac7fc336",
+      "baseline_sha256": "8bbeedc671f00997daae86abace4f6b92ba9b1b39325b0932b2d6951ac7fc336",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/SalesMonthRangePicker.vue",
+      "sha256": "8f8319442f7c52466f6e4da24533365570a54a0ea5aedb89fdc87e2d9c7caebf",
+      "baseline_sha256": "8f8319442f7c52466f6e4da24533365570a54a0ea5aedb89fdc87e2d9c7caebf",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/UnknownDeliveryBlock.vue",
+      "sha256": "54118a87739302eeb7e9f27df5daa1c4face6452465d22e7b5333779cb64a445",
+      "baseline_sha256": "54118a87739302eeb7e9f27df5daa1c4face6452465d22e7b5333779cb64a445",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/delivery/VerifiedSectionsRenderer.vue",
+      "sha256": "f5d6aa00068eac5e89778b0c011cf3dad4f67f4965ba2a3e8830e263ae377dee",
+      "baseline_sha256": "f5d6aa00068eac5e89778b0c011cf3dad4f67f4965ba2a3e8830e263ae377dee",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/AnswerModelPicker.vue",
+      "sha256": "b02542354cd1600a4a2e08de6dc15c64396cbaacbb07de0523679c5079785707",
+      "baseline_sha256": "b02542354cd1600a4a2e08de6dc15c64396cbaacbb07de0523679c5079785707",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/AttachmentThumbnail.vue",
+      "sha256": "1f51070745241d4f17de517c8f40568439c61a3ee411618986f344f165464f5f",
+      "baseline_sha256": "1f51070745241d4f17de517c8f40568439c61a3ee411618986f344f165464f5f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/DialogueComposer.vue",
+      "sha256": "a156b35c5a6af0e0d5bc01de60945a15749e0220c26d6f752f6c100979f40835",
+      "baseline_sha256": "a156b35c5a6af0e0d5bc01de60945a15749e0220c26d6f752f6c100979f40835",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/HistoricalAnalysisPicker.vue",
+      "sha256": "2ef60e53413f618d7d65f656503d8dc00b71552118cb1809561e144b9be439fa",
+      "baseline_sha256": "2ef60e53413f618d7d65f656503d8dc00b71552118cb1809561e144b9be439fa",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/MessageAttachments.vue",
+      "sha256": "f1f2fd205d834985443b5802b44cdc5870ebbe8cc683944238102631ea7a1973",
+      "baseline_sha256": "f1f2fd205d834985443b5802b44cdc5870ebbe8cc683944238102631ea7a1973",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/PendingTaskNotice.vue",
+      "sha256": "3e437f5c712c48ebca0e9723f6e15037048233197903ef3b858f417732fb5c3a",
+      "baseline_sha256": "3e437f5c712c48ebca0e9723f6e15037048233197903ef3b858f417732fb5c3a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/SessionAttachmentDrawer.vue",
+      "sha256": "4119b2ce8cb8072e8670535627e9a09b2e1d47073ba98623ba51b0a14d99acf5",
+      "baseline_sha256": "4119b2ce8cb8072e8670535627e9a09b2e1d47073ba98623ba51b0a14d99acf5",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/SkillRunPanel.vue",
+      "sha256": "a17ed58911181507e5d0e946d5b461c2370c5d6bc57bf1b044014ce9ec8899a4",
+      "baseline_sha256": "a17ed58911181507e5d0e946d5b461c2370c5d6bc57bf1b044014ce9ec8899a4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/TrialTableUpload.vue",
+      "sha256": "fba5cbaf5342c5883b7a0bc82dc2bbe2e04f04db9f56dbde3594210f3c035891",
+      "baseline_sha256": "fba5cbaf5342c5883b7a0bc82dc2bbe2e04f04db9f56dbde3594210f3c035891",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/dialogue/WorkbookPlanEditor.vue",
+      "sha256": "51c59257942e369046b8c5cc30fb7b4a84816676577e896b0d8fc19673cd0458",
+      "baseline_sha256": "51c59257942e369046b8c5cc30fb7b4a84816676577e896b0d8fc19673cd0458",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/DriverContactView.vue",
+      "sha256": "6889c663b04e7ebb7e9cb742af04e2513a0754eaacc2d2e71cdfd243547bd0e1",
+      "baseline_sha256": "6889c663b04e7ebb7e9cb742af04e2513a0754eaacc2d2e71cdfd243547bd0e1",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/DynamicResultTable.vue",
+      "sha256": "5040ef2ecd27676a80473817f5883a86a3ac135961c19f4dc2aaba5d217107ad",
+      "baseline_sha256": "5040ef2ecd27676a80473817f5883a86a3ac135961c19f4dc2aaba5d217107ad",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/EvidenceDrawer.vue",
+      "sha256": "56251b28a0b5f9600595218943b6a7005c7a134c234b0141f66bb41ac792a87a",
+      "baseline_sha256": "56251b28a0b5f9600595218943b6a7005c7a134c234b0141f66bb41ac792a87a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ExecutionTaskProgress.vue",
+      "sha256": "6c7194bbebd33e3476c1751792c9c7707e85f167116a054a585d84b27f94b2fb",
+      "baseline_sha256": "6c7194bbebd33e3476c1751792c9c7707e85f167116a054a585d84b27f94b2fb",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/KnowledgeBaseAccessControl.vue",
+      "sha256": "7750d20019f655c028d34e802527c343e91bf163623734f7ec9da78ea721b64a",
+      "baseline_sha256": "7750d20019f655c028d34e802527c343e91bf163623734f7ec9da78ea721b64a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/KnowledgeRetrievalPreview.vue",
+      "sha256": "852f929d7bfd96739a1851171d5bd89486da693433aac7946c5c3ce9c3ddbe1b",
+      "baseline_sha256": "852f929d7bfd96739a1851171d5bd89486da693433aac7946c5c3ce9c3ddbe1b",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/MessageBubble.vue",
+      "sha256": "52bce8b2096fcf930f2128ef64631ac16d2547d51253a23f894ebd7e412d511d",
+      "baseline_sha256": "52bce8b2096fcf930f2128ef64631ac16d2547d51253a23f894ebd7e412d511d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/notifications/NotificationBell.vue",
+      "sha256": "736ff685216353b02d1913449230f676e15b823b3269dd82ba665d1b9769b7ef",
+      "baseline_sha256": "736ff685216353b02d1913449230f676e15b823b3269dd82ba665d1b9769b7ef",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/notifications/NotificationList.vue",
+      "sha256": "426763270a5b5cee5d35149ab49fb588c8cca5cbfffd589e9af38287cf7180a3",
+      "baseline_sha256": "426763270a5b5cee5d35149ab49fb588c8cca5cbfffd589e9af38287cf7180a3",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/RelatedConceptRow.vue",
+      "sha256": "ccf73fc292530c170552f4748fc009cbb1f63fbe98183c963e43c850d9989ad8",
+      "baseline_sha256": "ccf73fc292530c170552f4748fc009cbb1f63fbe98183c963e43c850d9989ad8",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/SessionRail.vue",
+      "sha256": "db3f4b2c654e69a1c80e9e3b753735800f4c8d1174c0fec77c49f07638039fdd",
+      "baseline_sha256": "db3f4b2c654e69a1c80e9e3b753735800f4c8d1174c0fec77c49f07638039fdd",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/SourceCapsule.vue",
+      "sha256": "ffdc13d621d160b8a1476474ca7db392316f592e0fa48878eb0472471a9c7673",
+      "baseline_sha256": "ffdc13d621d160b8a1476474ca7db392316f592e0fa48878eb0472471a9c7673",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/SourceEgressGrants.vue",
+      "sha256": "badc08975bbc1c9015a6d493e22d4c898e2614c549664fde2137393a489106d3",
+      "baseline_sha256": "badc08975bbc1c9015a6d493e22d4c898e2614c549664fde2137393a489106d3",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/StreamingOutputToggle.vue",
+      "sha256": "6f8220abf6aeb4f83c168d03e73e68771ac0851cda9779f96952b7a1b99e6ad6",
+      "baseline_sha256": "6f8220abf6aeb4f83c168d03e73e68771ac0851cda9779f96952b7a1b99e6ad6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ThinkingOrb.vue",
+      "sha256": "245659cf9acf5d78bbb77d9882f6d2007ad93c82d17607f0f9ed40cb46e9ef43",
+      "baseline_sha256": "245659cf9acf5d78bbb77d9882f6d2007ad93c82d17607f0f9ed40cb46e9ef43",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/TracePanel.vue",
+      "sha256": "4d0bd5718c988e434e3e1e4078e1291a2846c4431c0664167219da0d94108b22",
+      "baseline_sha256": "4d0bd5718c988e434e3e1e4078e1291a2846c4431c0664167219da0d94108b22",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/AppActionMenu.vue",
+      "sha256": "5ceae21712cc7f3f3fe72c3983a232048a95fc7b852a34d78436a49681ce76f7",
+      "baseline_sha256": "5ceae21712cc7f3f3fe72c3983a232048a95fc7b852a34d78436a49681ce76f7",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/AppDatePicker.vue",
+      "sha256": "2f276626d8ed16047c6d3647babcee2f046f7d92b4dc3f4bb1e7d4b39c0c158d",
+      "baseline_sha256": "2f276626d8ed16047c6d3647babcee2f046f7d92b4dc3f4bb1e7d4b39c0c158d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/AppSelect.vue",
+      "sha256": "ace38825f86d83d9df5dc13444e7f5aee1fc6385105b332574351a8ee47d98c0",
+      "baseline_sha256": "ace38825f86d83d9df5dc13444e7f5aee1fc6385105b332574351a8ee47d98c0",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/calendar.ts",
+      "sha256": "8d59637882b0be795cc5806123bc989ff3a0e8d76c41c3e77397becd0e9a324c",
+      "baseline_sha256": "8d59637882b0be795cc5806123bc989ff3a0e8d76c41c3e77397becd0e9a324c",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/NavigationIcon.vue",
+      "sha256": "cb5575428bc272c06b49e462c5f99b2fbf53d1b4218a2bb3af2e57971eb23c7a",
+      "baseline_sha256": "cb5575428bc272c06b49e462c5f99b2fbf53d1b4218a2bb3af2e57971eb23c7a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/ProfileTagEditor.vue",
+      "sha256": "f1cae2df77412de072193d311f40085377cde5cc994cead47602347cc493d72b",
+      "baseline_sha256": "f1cae2df77412de072193d311f40085377cde5cc994cead47602347cc493d72b",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/ProviderIcon.vue",
+      "sha256": "c0bc75ba3ac411d7a2be3c6d04397cb5be53e9cd04d9599eb7e7f4eed32c0190",
+      "baseline_sha256": "c0bc75ba3ac411d7a2be3c6d04397cb5be53e9cd04d9599eb7e7f4eed32c0190",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/select.ts",
+      "sha256": "601aa67c55b2c2534f0275e25d4c6a174a1da80e6b6d53e6e1eda8f5eec6e3c6",
+      "baseline_sha256": "601aa67c55b2c2534f0275e25d4c6a174a1da80e6b6d53e6e1eda8f5eec6e3c6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/ui/ThemePicker.vue",
+      "sha256": "ef94c425b587118a2161acc71332a9a5266f279706b082a57db9f68c75bf77cb",
+      "baseline_sha256": "ef94c425b587118a2161acc71332a9a5266f279706b082a57db9f68c75bf77cb",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/UserAvatar.vue",
+      "sha256": "d6d617270729083a87259fea987a15262e6b71abfdc112770058c6dfbbd85757",
+      "baseline_sha256": "d6d617270729083a87259fea987a15262e6b71abfdc112770058c6dfbbd85757",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/components/WorkspaceIdentityActions.vue",
+      "sha256": "12e6803fd9689d83a640981196b0c8d2e87784854310c469d107a8886c677364",
+      "baseline_sha256": "12e6803fd9689d83a640981196b0c8d2e87784854310c469d107a8886c677364",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/composables/useColorTheme.ts",
+      "sha256": "679569407e4005b2f2915cfb1349695841a0984e773ca5b3e7255c9f84d461b9",
+      "baseline_sha256": "679569407e4005b2f2915cfb1349695841a0984e773ca5b3e7255c9f84d461b9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/composables/useResizableRail.ts",
+      "sha256": "a56e27149333c85d60ef56977c34f27056df66c3b33be522e796e3094d24fc45",
+      "baseline_sha256": "a56e27149333c85d60ef56977c34f27056df66c3b33be522e796e3094d24fc45",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/composables/useStreamingText.ts",
+      "sha256": "30e1d0954d313465f01ecb5d156a9eb98891e73cb86221322334c3878a7bca8d",
+      "baseline_sha256": "30e1d0954d313465f01ecb5d156a9eb98891e73cb86221322334c3878a7bca8d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/main.ts",
+      "sha256": "528f75aa41e9cd399bfbf7aa477a1d1b90753bcccd50a7bde09cd82880a27618",
+      "baseline_sha256": "528f75aa41e9cd399bfbf7aa477a1d1b90753bcccd50a7bde09cd82880a27618",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/associations.ts",
+      "sha256": "a3b8744ba7ae1a4b0cd952897e0307515da16af12711dc01306e823d1a777644",
+      "baseline_sha256": "a3b8744ba7ae1a4b0cd952897e0307515da16af12711dc01306e823d1a777644",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/authorizationOperations.ts",
+      "sha256": "9c259e281d857e7d36b298730f985cbca95effb7772a620f07bc620734cfc6ed",
+      "baseline_sha256": "9c259e281d857e7d36b298730f985cbca95effb7772a620f07bc620734cfc6ed",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/client.ts",
+      "sha256": "7f44e3bbabfb96031c2b8e74389d84560d10d8a604b05b6d95480c627d82e204",
+      "baseline_sha256": "7f44e3bbabfb96031c2b8e74389d84560d10d8a604b05b6d95480c627d82e204",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/dataServiceHub.ts",
+      "sha256": "5c249bb4146325a37a4d26c7c6b80b7ec59fc81c4f8a08b34d07920154c8054d",
+      "baseline_sha256": "5c249bb4146325a37a4d26c7c6b80b7ec59fc81c4f8a08b34d07920154c8054d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/entityRegistry.ts",
+      "sha256": "44f40877307d6df1cc7a67d9ab9b897eb9a655b650beb1dad5daefde6360e710",
+      "baseline_sha256": "44f40877307d6df1cc7a67d9ab9b897eb9a655b650beb1dad5daefde6360e710",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/index.ts",
+      "sha256": "1720aa1659218feefc157ca1eaec436fc80ba323f2af9d223744ad054f187c3f",
+      "baseline_sha256": "1720aa1659218feefc157ca1eaec436fc80ba323f2af9d223744ad054f187c3f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/mock/governance.ts",
+      "sha256": "e63838cb6a70a35e6b2a076c7d2b62ad4d6bcbce5b0510e36736796628520f63",
+      "baseline_sha256": "e63838cb6a70a35e6b2a076c7d2b62ad4d6bcbce5b0510e36736796628520f63",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/mock/observability.ts",
+      "sha256": "eb32f68ba76ff5da533f11ac0fbb3d895761bd9ef5df4f296a1a7c22872e01aa",
+      "baseline_sha256": "eb32f68ba76ff5da533f11ac0fbb3d895761bd9ef5df4f296a1a7c22872e01aa",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/mock/overview.ts",
+      "sha256": "8d9f7c0c046a0b6922be3024edd5b41cd36724f1eb9c35b4d120a92f38fae0f9",
+      "baseline_sha256": "8d9f7c0c046a0b6922be3024edd5b41cd36724f1eb9c35b4d120a92f38fae0f9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/mock/overviewDashboard.ts",
+      "sha256": "ab496d54360561e8872729ae0e9e5fed3fc0e16ae635c7a6601dc733f5ee64d8",
+      "baseline_sha256": "ab496d54360561e8872729ae0e9e5fed3fc0e16ae635c7a6601dc733f5ee64d8",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/api/types.ts",
+      "sha256": "eef85be273ddf1deb5c111ebae736878f92ba20c6a5905f5c19c14f997cc473a",
+      "baseline_sha256": "eef85be273ddf1deb5c111ebae736878f92ba20c6a5905f5c19c14f997cc473a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/AssociationManager.vue",
+      "sha256": "fb8c5704331b45482fddcc69cf4808830d72d638dbd3ae1172116c9557c2190d",
+      "baseline_sha256": "fb8c5704331b45482fddcc69cf4808830d72d638dbd3ae1172116c9557c2190d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/authorization/CapabilityCatalogPicker.vue",
+      "sha256": "a886e7532ef6d9d213b7b29b6e188c1b40f15c56fc03f2dcf6edf3d9900b487a",
+      "baseline_sha256": "a886e7532ef6d9d213b7b29b6e188c1b40f15c56fc03f2dcf6edf3d9900b487a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/authorization/capabilityDisplay.ts",
+      "sha256": "0ad7bd8af135dfea8249feb6d52d43d966b2e6a7634eae0261f60c4aa3fa741e",
+      "baseline_sha256": "0ad7bd8af135dfea8249feb6d52d43d966b2e6a7634eae0261f60c4aa3fa741e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/authorization/RoleBadgeList.vue",
+      "sha256": "d0db15aea273de7c32d5944b346d2dd496fce817e7da07dd473e346b72bc5654",
+      "baseline_sha256": "d0db15aea273de7c32d5944b346d2dd496fce817e7da07dd473e346b72bc5654",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/authorization/RoleCapabilityList.vue",
+      "sha256": "14439dae1af076203cf9a1f1f24ad0d15818b7439f8b6a6c2a5cdbbae9ffe9a9",
+      "baseline_sha256": "14439dae1af076203cf9a1f1f24ad0d15818b7439f8b6a6c2a5cdbbae9ffe9a9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/authorization/UserRoleAssignmentsDialog.vue",
+      "sha256": "42b0f36e4c057dab2586af17a00e6c2f0a4d7979d17888e66eb049366a52203e",
+      "baseline_sha256": "42b0f36e4c057dab2586af17a00e6c2f0a4d7979d17888e66eb049366a52203e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/ChartPanel.vue",
+      "sha256": "a0800ae0871d431c840278be6b6c395f16d64b14b56d213157c03c08265e2213",
+      "baseline_sha256": "a0800ae0871d431c840278be6b6c395f16d64b14b56d213157c03c08265e2213",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/ConsoleIcon.vue",
+      "sha256": "17c98cf6fe99e4794734fdbe8936855ca72fcde17ef76c0f07ae81b2e3f0ec79",
+      "baseline_sha256": "17c98cf6fe99e4794734fdbe8936855ca72fcde17ef76c0f07ae81b2e3f0ec79",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/ConsolePageHeader.vue",
+      "sha256": "7fdb5a7575dd929554beb69875f6de45a9b6cb2e2c78431b734eef2c5b9d7f97",
+      "baseline_sha256": "7fdb5a7575dd929554beb69875f6de45a9b6cb2e2c78431b734eef2c5b9d7f97",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/ConsoleRefreshButton.vue",
+      "sha256": "9ad05f64db03b303ed83a5c34ae0680b558b603ab27ce6c574e00a57c3305e84",
+      "baseline_sha256": "9ad05f64db03b303ed83a5c34ae0680b558b603ab27ce6c574e00a57c3305e84",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/ContextBudgetTracePanel.vue",
+      "sha256": "7ace12ca8ddbe4ad80e520b6e535ae9e18efbac996e5cf7d2eab0a485cc3f864",
+      "baseline_sha256": "7ace12ca8ddbe4ad80e520b6e535ae9e18efbac996e5cf7d2eab0a485cc3f864",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/DatabaseAccessPanel.vue",
+      "sha256": "ad345020f89333033233135eaac361b38ee40afdce197eb9dc956fd803705b12",
+      "baseline_sha256": "ad345020f89333033233135eaac361b38ee40afdce197eb9dc956fd803705b12",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/DataQueryRulesPanel.vue",
+      "sha256": "2caf362ec9df5fe14964c834c55d3d794d7bfe26c9000941bb6639a8eada1cd9",
+      "baseline_sha256": "2caf362ec9df5fe14964c834c55d3d794d7bfe26c9000941bb6639a8eada1cd9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/DataServiceCatalog.vue",
+      "sha256": "2f173d218baf45f67f0569daaf6f1677f8fa92229fb779667d410dc6b9e4e0c6",
+      "baseline_sha256": "2f173d218baf45f67f0569daaf6f1677f8fa92229fb779667d410dc6b9e4e0c6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/DataServiceDetails.vue",
+      "sha256": "0f041973a8b7b25e02c331bfb6f71d98e68446b0bc71b80bce80758c8de56f91",
+      "baseline_sha256": "0f041973a8b7b25e02c331bfb6f71d98e68446b0bc71b80bce80758c8de56f91",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/DataServiceMappings.vue",
+      "sha256": "89a6c6eb74dd2c9ee11dad9b7619b86c1b613c3baffffc6f2583add77e54ec29",
+      "baseline_sha256": "89a6c6eb74dd2c9ee11dad9b7619b86c1b613c3baffffc6f2583add77e54ec29",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/DataServiceReadIssues.vue",
+      "sha256": "f6e98f3d8b449dd5b8d961a76d9ce4510e805d2efc886df69dfda1051dcdc916",
+      "baseline_sha256": "f6e98f3d8b449dd5b8d961a76d9ce4510e805d2efc886df69dfda1051dcdc916",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/DataServiceRelationshipExample.vue",
+      "sha256": "c58e0b0a898196374df53137fa5a6d99faf62da0f821623006a277443911abbb",
+      "baseline_sha256": "c58e0b0a898196374df53137fa5a6d99faf62da0f821623006a277443911abbb",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/DocumentAssociationEditor.vue",
+      "sha256": "3c2258f8c7f2e15d7be9539c2f7c52d62510c8669b54e98f2e303529f967eff7",
+      "baseline_sha256": "3c2258f8c7f2e15d7be9539c2f7c52d62510c8669b54e98f2e303529f967eff7",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/entity-registry/EntityBatchImportDialog.vue",
+      "sha256": "3b4cd86fcb7353109390213b47a7495174a22ae00ecd7f0643ee3cb6dff64730",
+      "baseline_sha256": "3b4cd86fcb7353109390213b47a7495174a22ae00ecd7f0643ee3cb6dff64730",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/entity-registry/entityDraftAssist.ts",
+      "sha256": "5e81277d6dcb380ff9f646632a0cfd5a4f094a9b9ad67d982c906963999feb0e",
+      "baseline_sha256": "5e81277d6dcb380ff9f646632a0cfd5a4f094a9b9ad67d982c906963999feb0e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/entity-registry/EntityDraftEditor.vue",
+      "sha256": "35c12be0ab501cdcb50dda93cc9041d8179aeceac3c8a149aaf771ec46f6bbe9",
+      "baseline_sha256": "35c12be0ab501cdcb50dda93cc9041d8179aeceac3c8a149aaf771ec46f6bbe9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/EvidenceDrawer.vue",
+      "sha256": "f3753a70b457e0ed38f51ad38f138836da983a2856b9e5d777d0dc9faaf32d58",
+      "baseline_sha256": "f3753a70b457e0ed38f51ad38f138836da983a2856b9e5d777d0dc9faaf32d58",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/MetricCard.vue",
+      "sha256": "6597b41612564e0ccbac83a214b6e64dabdff105338c9792823ea25582bf0a32",
+      "baseline_sha256": "6597b41612564e0ccbac83a214b6e64dabdff105338c9792823ea25582bf0a32",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/ModelConnectionDrawer.vue",
+      "sha256": "7a76c39a7e23d7f7e525059ae96ee15bcf3d411d65337d45808744db6e2b43cf",
+      "baseline_sha256": "7a76c39a7e23d7f7e525059ae96ee15bcf3d411d65337d45808744db6e2b43cf",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/ModelFields.vue",
+      "sha256": "fd5c93aa3d6dff21c9324a6909f42cb3cab53fcdddbc36f9da3595321056047a",
+      "baseline_sha256": "fd5c93aa3d6dff21c9324a6909f42cb3cab53fcdddbc36f9da3595321056047a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/ModelSettingsPanel.vue",
+      "sha256": "2544ad0b21639d65acb22cf52cd2082d92bc30ea5bf322c9a857a67ea3341d22",
+      "baseline_sha256": "2544ad0b21639d65acb22cf52cd2082d92bc30ea5bf322c9a857a67ea3341d22",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/operations/AnswerQualityReviewPanel.vue",
+      "sha256": "4c00f1b79e0886e5b4195c74d5cf45fc754259850c6fad2e91df12b5ae5e9c1d",
+      "baseline_sha256": "4c00f1b79e0886e5b4195c74d5cf45fc754259850c6fad2e91df12b5ae5e9c1d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/operations/ExecutionComparisonPanel.vue",
+      "sha256": "d9243cc6833e6f2347cafe7c8161ac6235d4b5b67620da5c081c6e9347f06222",
+      "baseline_sha256": "d9243cc6833e6f2347cafe7c8161ac6235d4b5b67620da5c081c6e9347f06222",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/operations/OperationSnapshotPanel.vue",
+      "sha256": "c77c388faec69002fa61c884143dc59501c3c0b5aeac54756ee1fc48142d89fe",
+      "baseline_sha256": "c77c388faec69002fa61c884143dc59501c3c0b5aeac54756ee1fc48142d89fe",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/operations/OperationStageRail.vue",
+      "sha256": "d5e5421299b0d3c75ee2d79ed485dc3296de5c2d0e5775fe46facb56e559e5cf",
+      "baseline_sha256": "d5e5421299b0d3c75ee2d79ed485dc3296de5c2d0e5775fe46facb56e559e5cf",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/operations/OperationSteps.vue",
+      "sha256": "7ff92f02780bbb2ac37b4b6a21962b852d26cb1a810f35cd9042d547259e5015",
+      "baseline_sha256": "7ff92f02780bbb2ac37b4b6a21962b852d26cb1a810f35cd9042d547259e5015",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/operations/requestDiagnostics.ts",
+      "sha256": "247deea2ed9ac87f10c4daf444c5d6d28ee84a3527e4ed6341b8a96a219c0c93",
+      "baseline_sha256": "247deea2ed9ac87f10c4daf444c5d6d28ee84a3527e4ed6341b8a96a219c0c93",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/overview/dashboardModel.ts",
+      "sha256": "086ebd74cd464fd479b1cf5e97ffea1261049726b454eaba7182747611879b6a",
+      "baseline_sha256": "086ebd74cd464fd479b1cf5e97ffea1261049726b454eaba7182747611879b6a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/overview/OverviewDashboardView.vue",
+      "sha256": "ad88b2cc6c914ea7c7c9825a41ea34403a42c317e919142b5e2d98dbdc0df0db",
+      "baseline_sha256": "ad88b2cc6c914ea7c7c9825a41ea34403a42c317e919142b5e2d98dbdc0df0db",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/overview/OverviewTrendChart.vue",
+      "sha256": "871b2eacb6671cbcce5a8b7eb1d2bb649b6f05514d1a89ba94ed94674a22dc96",
+      "baseline_sha256": "871b2eacb6671cbcce5a8b7eb1d2bb649b6f05514d1a89ba94ed94674a22dc96",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/overview/RouteWaffle.vue",
+      "sha256": "a71a841a2ce31a51e7eee4ac932ebbee82452ed1abe6b2dbcccd4b8c11dc19aa",
+      "baseline_sha256": "a71a841a2ce31a51e7eee4ac932ebbee82452ed1abe6b2dbcccd4b8c11dc19aa",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/components/StatusBadge.vue",
+      "sha256": "7e33ba9607ab912ef002432b4e72784a4751df1da505f1ff9fb3db6bf0c9b906",
+      "baseline_sha256": "7e33ba9607ab912ef002432b4e72784a4751df1da505f1ff9fb3db6bf0c9b906",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/data/dataServiceCatalog.ts",
+      "sha256": "7b410105e2b3e074313f2d6f8e39f3190a10bf062d92de5df975480aaa990f7e",
+      "baseline_sha256": "7b410105e2b3e074313f2d6f8e39f3190a10bf062d92de5df975480aaa990f7e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/data/dataServiceDemo.ts",
+      "sha256": "6fa12f58545f289689d7f55a6578ff51ea384c5051b548a237a1ab694b33cfdf",
+      "baseline_sha256": "6fa12f58545f289689d7f55a6578ff51ea384c5051b548a237a1ab694b33cfdf",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/data/dataServicePreview.ts",
+      "sha256": "ab04db7578c4041b31b5c59fe57c739c67b6e32700fd77eb2855fe3a213a4ba8",
+      "baseline_sha256": "ab04db7578c4041b31b5c59fe57c739c67b6e32700fd77eb2855fe3a213a4ba8",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/layout/ConsoleLayout.vue",
+      "sha256": "c83b21e1733b7bc5a50657b8487fff8aeebe86b1f07a35b2d70efef352bbb308",
+      "baseline_sha256": "c83b21e1733b7bc5a50657b8487fff8aeebe86b1f07a35b2d70efef352bbb308",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/layout/ConsoleSidebar.vue",
+      "sha256": "47cd0cd7595d813657e984dff1be7c7d32cecc77b1f9ab4bd1855fd92ddb0915",
+      "baseline_sha256": "47cd0cd7595d813657e984dff1be7c7d32cecc77b1f9ab4bd1855fd92ddb0915",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/nav.ts",
+      "sha256": "7b038d0e216841b6417684930420b0d36def61d5ae9fbe9725f1635e4940e0f2",
+      "baseline_sha256": "7b038d0e216841b6417684930420b0d36def61d5ae9fbe9725f1635e4940e0f2",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/AnswerFeedbackPage.vue",
+      "sha256": "207d774f99163e44585f65fad0a0aedcf2cd47a2087b164259aa826b87ec64dc",
+      "baseline_sha256": "207d774f99163e44585f65fad0a0aedcf2cd47a2087b164259aa826b87ec64dc",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/authorizationDisplay.ts",
+      "sha256": "9afb0b99ded177d422844f2c27744d682ad76414be19ea4cd2c7f5fa9f78ba52",
+      "baseline_sha256": "9afb0b99ded177d422844f2c27744d682ad76414be19ea4cd2c7f5fa9f78ba52",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/AuthorizationOperationsPage.vue",
+      "sha256": "ff6b6fb43cb12d09e12ea67f2faefa3868621caae544b54f7c8fcbb340c13eb0",
+      "baseline_sha256": "ff6b6fb43cb12d09e12ea67f2faefa3868621caae544b54f7c8fcbb340c13eb0",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/BadCasesPage.vue",
+      "sha256": "27e690f97dff02544507c30b092cf2abd8fc120440f9d411e573fb39eaeaf443",
+      "baseline_sha256": "27e690f97dff02544507c30b092cf2abd8fc120440f9d411e573fb39eaeaf443",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/DataDictionaryPage.vue",
+      "sha256": "261f775908bf068992bc7cf5672f2bb679700463e6c36ae576ee9db065a57fdf",
+      "baseline_sha256": "261f775908bf068992bc7cf5672f2bb679700463e6c36ae576ee9db065a57fdf",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/DataServicesPage.vue",
+      "sha256": "14e315289890560512bf32a3a0b1a1c4131cbf2526d2394d5ca13d5f18fcc35a",
+      "baseline_sha256": "14e315289890560512bf32a3a0b1a1c4131cbf2526d2394d5ca13d5f18fcc35a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/DatasourcesPage.vue",
+      "sha256": "ac1fd8174ebc69e2505a4a5207944a92aca78c7dc83ed3865156b44c135e31f4",
+      "baseline_sha256": "ac1fd8174ebc69e2505a4a5207944a92aca78c7dc83ed3865156b44c135e31f4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/ExportsPage.vue",
+      "sha256": "0de82504d99024c3d58ba611a301709202ab94753148cd3b2696d4ec358ce3e7",
+      "baseline_sha256": "0de82504d99024c3d58ba611a301709202ab94753148cd3b2696d4ec358ce3e7",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/KnowledgeBasesPage.vue",
+      "sha256": "fc86a92ae97eaa57150332c1ed294020b99c9d29a2b76d1f35604e40d64d4cd7",
+      "baseline_sha256": "fc86a92ae97eaa57150332c1ed294020b99c9d29a2b76d1f35604e40d64d4cd7",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/ModelConfigPage.vue",
+      "sha256": "76cfcbd43df3b4f6e51056f2e75b4657fb0babb02bd44a5e865ada55e3ab74ec",
+      "baseline_sha256": "76cfcbd43df3b4f6e51056f2e75b4657fb0babb02bd44a5e865ada55e3ab74ec",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/OverviewPage.vue",
+      "sha256": "251cd34275279ec7a88a080bbed05c632d95f984538f305d26326c4a9e003c18",
+      "baseline_sha256": "251cd34275279ec7a88a080bbed05c632d95f984538f305d26326c4a9e003c18",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/PoliciesPage.vue",
+      "sha256": "d82debe09bda55c445df36105d5e7ba34a41a5b591c528d69399b3ca0da7f23f",
+      "baseline_sha256": "d82debe09bda55c445df36105d5e7ba34a41a5b591c528d69399b3ca0da7f23f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/ProfileCenterPage.vue",
+      "sha256": "f7e32f58c49956065caae80acb5739d96e67b0d9cd0fe3fb799412ec8ef610bc",
+      "baseline_sha256": "f7e32f58c49956065caae80acb5739d96e67b0d9cd0fe3fb799412ec8ef610bc",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/QueryCatalogPage.vue",
+      "sha256": "32b299f872026441ce4a7321137f409e9bb6c21729f2f2716ec885d69a18086c",
+      "baseline_sha256": "32b299f872026441ce4a7321137f409e9bb6c21729f2f2716ec885d69a18086c",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/ReportNotificationsPage.vue",
+      "sha256": "6ed88935f4048f6b1a139db22afd7c5eafeeee643c43922cdacc048c4a5a2fe5",
+      "baseline_sha256": "6ed88935f4048f6b1a139db22afd7c5eafeeee643c43922cdacc048c4a5a2fe5",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/ReportSchedulesPage.vue",
+      "sha256": "a841fd1ef340f1495171345d5421a52486350432a8dca267633bab064164ce9f",
+      "baseline_sha256": "a841fd1ef340f1495171345d5421a52486350432a8dca267633bab064164ce9f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/RoleManagementPage.vue",
+      "sha256": "f1644c2dca5688d23332cd01ce240cd8db578d245d453e7b84dad8845ebb6aae",
+      "baseline_sha256": "f1644c2dca5688d23332cd01ce240cd8db578d245d453e7b84dad8845ebb6aae",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/TracesPage.vue",
+      "sha256": "98397e3268ebc925693f802c37e6d7608fb4c4dbed9f7c172e3e384f5cca532f",
+      "baseline_sha256": "98397e3268ebc925693f802c37e6d7608fb4c4dbed9f7c172e3e384f5cca532f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/pages/UserManagementPage.vue",
+      "sha256": "a22ada595a4205365b0c7603cec21580bbfead33bfd350f2c2afd6bfb8e878b9",
+      "baseline_sha256": "a22ada595a4205365b0c7603cec21580bbfead33bfd350f2c2afd6bfb8e878b9",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/modules/console/routes.ts",
+      "sha256": "4c0d7157a3e888e5a3226c66b7f077c0ac2cfd430117e134300edb2964d60c36",
+      "baseline_sha256": "4c0d7157a3e888e5a3226c66b7f077c0ac2cfd430117e134300edb2964d60c36",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/navigation/registry.ts",
+      "sha256": "31a4489332f0cca76d3efeb1406623e64eb6250eb3eb3ae677cc2d98a786794b",
+      "baseline_sha256": "31a4489332f0cca76d3efeb1406623e64eb6250eb3eb3ae677cc2d98a786794b",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/router/index.ts",
+      "sha256": "3afd9a4b7b96816f356bd650d24cf2e83632ba6a80c2de6a7bb7cb0bbb1bd366",
+      "baseline_sha256": "3afd9a4b7b96816f356bd650d24cf2e83632ba6a80c2de6a7bb7cb0bbb1bd366",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/router/loginRedirect.ts",
+      "sha256": "71e2dec88dc7eee6783ed8d8f090ef438e5a77e1ff14ada82a7caad87c689619",
+      "baseline_sha256": "71e2dec88dc7eee6783ed8d8f090ef438e5a77e1ff14ada82a7caad87c689619",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/admin.ts",
+      "sha256": "370b2f8209742e344ef0cee6c42ed55909f1e67ac1d27751adc44d635cfe15f2",
+      "baseline_sha256": "370b2f8209742e344ef0cee6c42ed55909f1e67ac1d27751adc44d635cfe15f2",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/analytics.ts",
+      "sha256": "323a3b2bc44a63f68b00ddef1d054c6f9ac06ec002a26661842f469afa6018b6",
+      "baseline_sha256": "323a3b2bc44a63f68b00ddef1d054c6f9ac06ec002a26661842f469afa6018b6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/auth.ts",
+      "sha256": "601d360488d29e086cc2e583397daf44742f68fba00576104c1afa051534834c",
+      "baseline_sha256": "601d360488d29e086cc2e583397daf44742f68fba00576104c1afa051534834c",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/chat.ts",
+      "sha256": "8473bdbab53387416c2b08d4c00b32ce7db014ce7b6f823c9751e66a450117c6",
+      "baseline_sha256": "8473bdbab53387416c2b08d4c00b32ce7db014ce7b6f823c9751e66a450117c6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/console.ts",
+      "sha256": "0c1a7eb6328e5217b8c59c95ed366d28474c884652b738c7c18905ddc87f2eeb",
+      "baseline_sha256": "0c1a7eb6328e5217b8c59c95ed366d28474c884652b738c7c18905ddc87f2eeb",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/dialogue.ts",
+      "sha256": "8e489228459908f965eb45bed72f8db68b4da6383c3c7a8e1ef6e47067b872a5",
+      "baseline_sha256": "8e489228459908f965eb45bed72f8db68b4da6383c3c7a8e1ef6e47067b872a5",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/notifications.ts",
+      "sha256": "ab2d54e4fced13cd1672ab02f5185f01bc041cb6878d298d327566231fb41f56",
+      "baseline_sha256": "ab2d54e4fced13cd1672ab02f5185f01bc041cb6878d298d327566231fb41f56",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/sessions.ts",
+      "sha256": "458461097c1437aff4f6d6d9bad2faf9f2697016b32ec65d40c63ddaa4dfb6d6",
+      "baseline_sha256": "458461097c1437aff4f6d6d9bad2faf9f2697016b32ec65d40c63ddaa4dfb6d6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/stores/settings.ts",
+      "sha256": "89c89e66a18583852d43fec1052be0af7fe558084c3d3dc00bef03504990533d",
+      "baseline_sha256": "89c89e66a18583852d43fec1052be0af7fe558084c3d3dc00bef03504990533d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/admin.ts",
+      "sha256": "4d73dbde2671ecbb612838b06c9683f9ff65c591857a96d58bd43f9f07005cdb",
+      "baseline_sha256": "4d73dbde2671ecbb612838b06c9683f9ff65c591857a96d58bd43f9f07005cdb",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/authorization.ts",
+      "sha256": "c8bb4acba425321e86e7d5f8b0fd10ffc97b8e3d00f1c4173b0ed05c8a1290f4",
+      "baseline_sha256": "c8bb4acba425321e86e7d5f8b0fd10ffc97b8e3d00f1c4173b0ed05c8a1290f4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/chatAttachments.ts",
+      "sha256": "f050ac56f91afb33ca89be39572850b9d51b5426015f91d960f8791bc4b1209d",
+      "baseline_sha256": "f050ac56f91afb33ca89be39572850b9d51b5426015f91d960f8791bc4b1209d",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/events.ts",
+      "sha256": "25486d026bc0cb40c04ba89cacb2b2bbb376cc5aa7d847ef615d3c6300a81078",
+      "baseline_sha256": "25486d026bc0cb40c04ba89cacb2b2bbb376cc5aa7d847ef615d3c6300a81078",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/identity.ts",
+      "sha256": "83f4d283d6f2d7869fd629ae87067e3cbb53f8ff03ba0f9b59acf931b1f91cd3",
+      "baseline_sha256": "83f4d283d6f2d7869fd629ae87067e3cbb53f8ff03ba0f9b59acf931b1f91cd3",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/knowledgeBaseGovernance.ts",
+      "sha256": "ad8138b4316cd0412dc5bd5607b0240aa77d23f22bbedfe7e7ae82805a223f4a",
+      "baseline_sha256": "ad8138b4316cd0412dc5bd5607b0240aa77d23f22bbedfe7e7ae82805a223f4a",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/knowledgeBasePublishing.ts",
+      "sha256": "77bf4b4c2df17c62dbe49b06f751b7639f90ad590f2a4451a62ebc9ac1f10475",
+      "baseline_sha256": "77bf4b4c2df17c62dbe49b06f751b7639f90ad590f2a4451a62ebc9ac1f10475",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/managedSkills.ts",
+      "sha256": "bf1b9100fe4179b3edb447e68e5e3ab714e950d07e7158588267d3e1c3585bed",
+      "baseline_sha256": "bf1b9100fe4179b3edb447e68e5e3ab714e950d07e7158588267d3e1c3585bed",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/observability.ts",
+      "sha256": "559ec1a40bf7947d9f91086f6bfd468f46d9a2ccdd7dbf8e208ba0f97e82402b",
+      "baseline_sha256": "559ec1a40bf7947d9f91086f6bfd468f46d9a2ccdd7dbf8e208ba0f97e82402b",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/types/sessions.ts",
+      "sha256": "b259f07ab60ee8dae6c32cffeebaf9841a49e92a4636b219530bf2db8aa26831",
+      "baseline_sha256": "b259f07ab60ee8dae6c32cffeebaf9841a49e92a4636b219530bf2db8aa26831",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/adminFileFormat.ts",
+      "sha256": "bd5b9fe4baa35a53d432d5d63aaa4eb190f6a8edf683152efd2c24c9782beb89",
+      "baseline_sha256": "bd5b9fe4baa35a53d432d5d63aaa4eb190f6a8edf683152efd2c24c9782beb89",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/attachmentPresentation.ts",
+      "sha256": "24d5f887c69e3c322f05c0d984014febfaec3a2bd76d9e16ac20de7653af24ce",
+      "baseline_sha256": "24d5f887c69e3c322f05c0d984014febfaec3a2bd76d9e16ac20de7653af24ce",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/boundedBatch.ts",
+      "sha256": "c6bef7eaeb8b3a65e9b7adb0cccf88b519511282e8f7903e03e9ef6a2a15b22b",
+      "baseline_sha256": "c6bef7eaeb8b3a65e9b7adb0cccf88b519511282e8f7903e03e9ef6a2a15b22b",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/chatAttachmentJobPresentation.ts",
+      "sha256": "52472dc34699c36ff8b62aee54778f26dab5cf9352ab27c4f3ba58b149dc49cf",
+      "baseline_sha256": "52472dc34699c36ff8b62aee54778f26dab5cf9352ab27c4f3ba58b149dc49cf",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/chatHistory.ts",
+      "sha256": "01d4eb99de5609310b0d6ad780d5fa534fe160f2db49d48f310b07c0103e66d7",
+      "baseline_sha256": "01d4eb99de5609310b0d6ad780d5fa534fe160f2db49d48f310b07c0103e66d7",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/citationSources.ts",
+      "sha256": "07e11b487c4e581301d0a8c15ac62e41a781a859ca1fdfc40df2f47875c71fac",
+      "baseline_sha256": "07e11b487c4e581301d0a8c15ac62e41a781a859ca1fdfc40df2f47875c71fac",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/clarificationResume.ts",
+      "sha256": "34b145a8093014176eb1a951ac72ecfe90dbe793287ab0da58a60fb0c7e27279",
+      "baseline_sha256": "34b145a8093014176eb1a951ac72ecfe90dbe793287ab0da58a60fb0c7e27279",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/copyPlainText.ts",
+      "sha256": "3c55db77dd32634614037b6060847ffc21a1ee35427fc5b4c980a6af2e3309bc",
+      "baseline_sha256": "3c55db77dd32634614037b6060847ffc21a1ee35427fc5b4c980a6af2e3309bc",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/dateTime.ts",
+      "sha256": "67cb136c4dac1de3c8728b85d5d42813199bc8728a808a6450645bab48957fa7",
+      "baseline_sha256": "67cb136c4dac1de3c8728b85d5d42813199bc8728a808a6450645bab48957fa7",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/deliveryStream.ts",
+      "sha256": "2766207f79fbc445882e0758365ef1e1cf3d1905d7906b8ecfa0c5b4cdcd9225",
+      "baseline_sha256": "2766207f79fbc445882e0758365ef1e1cf3d1905d7906b8ecfa0c5b4cdcd9225",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/dialoguePersonalization.ts",
+      "sha256": "30bfcda1c9c921cb5a1fc29d6923fb17b732055d3df8d8c78ad0adc4225f0e54",
+      "baseline_sha256": "30bfcda1c9c921cb5a1fc29d6923fb17b732055d3df8d8c78ad0adc4225f0e54",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/feedbackReasons.ts",
+      "sha256": "8f41e7ac8e3782e79e1010f8868697234a06ea20e2da5e8a482fa9e35e7f29b0",
+      "baseline_sha256": "8f41e7ac8e3782e79e1010f8868697234a06ea20e2da5e8a482fa9e35e7f29b0",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/ingestionProgress.ts",
+      "sha256": "5fbba6fa74ad5256731dbfc02baec85b82f2566908e0acc2eae7c746a6c239cd",
+      "baseline_sha256": "5fbba6fa74ad5256731dbfc02baec85b82f2566908e0acc2eae7c746a6c239cd",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/knowledgeBaseAccessControl.ts",
+      "sha256": "88875b7f58bb853ee1ebde3a6d4abbe2a8d7931571d363ae66208f2c94a5e42f",
+      "baseline_sha256": "88875b7f58bb853ee1ebde3a6d4abbe2a8d7931571d363ae66208f2c94a5e42f",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/knowledgeViewState.ts",
+      "sha256": "c546e34373968f25a1272371467555f9cc49d1afd52a3779b7b8b9d4fdd67c3e",
+      "baseline_sha256": "c546e34373968f25a1272371467555f9cc49d1afd52a3779b7b8b9d4fdd67c3e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/messageRecovery.ts",
+      "sha256": "2a649f8e981485cda608dc115ebf9d7c4fa06e5fdfaa6f7773971522e2b1aa61",
+      "baseline_sha256": "2a649f8e981485cda608dc115ebf9d7c4fa06e5fdfaa6f7773971522e2b1aa61",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/messageStructuredResult.ts",
+      "sha256": "9c50fc036fc5a009b340a40580a26805f4247f45172e4c8e552763cdbdab64f7",
+      "baseline_sha256": "9c50fc036fc5a009b340a40580a26805f4247f45172e4c8e552763cdbdab64f7",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/modelDisplayName.ts",
+      "sha256": "116a45809e17a03d870fec7b4ae368f598f19b9fb11131f921cac6b4de10a6b4",
+      "baseline_sha256": "116a45809e17a03d870fec7b4ae368f598f19b9fb11131f921cac6b4de10a6b4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/profileTerms.ts",
+      "sha256": "772cac1a2140c2b9ca45b8425a767e3478a763c6fd7af32e7450451eda8e7fe4",
+      "baseline_sha256": "772cac1a2140c2b9ca45b8425a767e3478a763c6fd7af32e7450451eda8e7fe4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/safeMarkdown.ts",
+      "sha256": "f8218fd0e23909715944fd3f8b325c0ee1cf26a2c3ca149c0f0ddcd4e6d8c6db",
+      "baseline_sha256": "f8218fd0e23909715944fd3f8b325c0ee1cf26a2c3ca149c0f0ddcd4e6d8c6db",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/sessionHistory.ts",
+      "sha256": "580b5986ee317542d8a32718fa614783d7cf635cc40140473586757fa39a82f4",
+      "baseline_sha256": "580b5986ee317542d8a32718fa614783d7cf635cc40140473586757fa39a82f4",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/skillGithubSource.ts",
+      "sha256": "6f39282427cebc8a02b883f98ef249096a466dff59115f4480871952e07e07d5",
+      "baseline_sha256": "6f39282427cebc8a02b883f98ef249096a466dff59115f4480871952e07e07d5",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/sseParser.ts",
+      "sha256": "e0fc637f029170ec8ad42025e9eb8dc9fd098c201af063e2ec273e7ec05196c2",
+      "baseline_sha256": "e0fc637f029170ec8ad42025e9eb8dc9fd098c201af063e2ec273e7ec05196c2",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/typewriter.ts",
+      "sha256": "cfde9772aca6985017f55440d964ff5bea0070d7d3a5a36b62206bb48c8f8527",
+      "baseline_sha256": "cfde9772aca6985017f55440d964ff5bea0070d7d3a5a36b62206bb48c8f8527",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/uploadFileValidation.ts",
+      "sha256": "a4aba261d5bf92a8e23601f7d2c3eeaa88e72365b00837a2b77eb66d36538d8e",
+      "baseline_sha256": "a4aba261d5bf92a8e23601f7d2c3eeaa88e72365b00837a2b77eb66d36538d8e",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/verifiedSections.ts",
+      "sha256": "9cb09207a8a1418af3f13832dbcc81cd762b35735dd1053b6f5d5c20165b5797",
+      "baseline_sha256": "9cb09207a8a1418af3f13832dbcc81cd762b35735dd1053b6f5d5c20165b5797",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/utils/workbookStructure.ts",
+      "sha256": "37ddcf79e94c86e11f4ac5088cf4ff38235c5a086d6568279562f4573ca55e98",
+      "baseline_sha256": "37ddcf79e94c86e11f4ac5088cf4ff38235c5a086d6568279562f4573ca55e98",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/BusinessView.vue",
+      "sha256": "639819528acb45f75a74da6b98ff39ab21d702804dfa96ca170963944b81eb3c",
+      "baseline_sha256": "639819528acb45f75a74da6b98ff39ab21d702804dfa96ca170963944b81eb3c",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/ChangePasswordView.vue",
+      "sha256": "d14984a6e2e51fd520e5b57c9d9fcda9edbe4c222127ca297ebd95faa6a5cd1b",
+      "baseline_sha256": "d14984a6e2e51fd520e5b57c9d9fcda9edbe4c222127ca297ebd95faa6a5cd1b",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/DialogueView.vue",
+      "sha256": "aef03869b1c115c31072c0de63085ebc5ba915836e528eace7ec73481599d17c",
+      "baseline_sha256": "aef03869b1c115c31072c0de63085ebc5ba915836e528eace7ec73481599d17c",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/ForeignTradeView.vue",
+      "sha256": "fea12e33668be94d87d0f24df8756cf1d977968143a08ef281762d0dcbe5f430",
+      "baseline_sha256": "fea12e33668be94d87d0f24df8756cf1d977968143a08ef281762d0dcbe5f430",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/HomeView.vue",
+      "sha256": "e36da6c2953ef1b3e530cbdbb59fb6f7e79f4bab111cd19e1101bf0e8b4c3dab",
+      "baseline_sha256": "e36da6c2953ef1b3e530cbdbb59fb6f7e79f4bab111cd19e1101bf0e8b4c3dab",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/KnowledgeView.vue",
+      "sha256": "f108c5497dfab1d8fd9d929aa722f3a138ed3a2edee877c0ff9d7204be6de036",
+      "baseline_sha256": "f108c5497dfab1d8fd9d929aa722f3a138ed3a2edee877c0ff9d7204be6de036",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/LoginView.vue",
+      "sha256": "ed38a01261236c45a439317f2aeb68e4e9f224687894b5b8e5b1d66a4df53224",
+      "baseline_sha256": "ed38a01261236c45a439317f2aeb68e4e9f224687894b5b8e5b1d66a4df53224",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/ManagedSkillsPage.vue",
+      "sha256": "cd65431dd3124cc8c4e55592cdfc8feba4d0a3ecdfa3e448e9b04bc3ac40e403",
+      "baseline_sha256": "cd65431dd3124cc8c4e55592cdfc8feba4d0a3ecdfa3e448e9b04bc3ac40e403",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/MyAttachmentsView.vue",
+      "sha256": "016fabe9fd2841e9d3b4c71dd2644a9b810be486e3b3fd666930f8a3f97c0ad6",
+      "baseline_sha256": "016fabe9fd2841e9d3b4c71dd2644a9b810be486e3b3fd666930f8a3f97c0ad6",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/NotificationsView.vue",
+      "sha256": "fee7b580acea7facc1147975c1e4612df2f69cf5f3f8e97c8e86e1ecfe5db808",
+      "baseline_sha256": "fee7b580acea7facc1147975c1e4612df2f69cf5f3f8e97c8e86e1ecfe5db808",
+      "baseline_match": true
+    },
+    {
+      "file": "apps/web/src/views/SalesBiView.vue",
+      "sha256": "20945fa431264ca0ce6e2dffb83dad3bf79ce61ea466ebd9491a7c093500af28",
+      "baseline_sha256": "20945fa431264ca0ce6e2dffb83dad3bf79ce61ea466ebd9491a7c093500af28",
+      "baseline_match": true
+    }
+  ]
+}

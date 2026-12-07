@@ -1,0 +1,66 @@
+{
+  "base_url": "http://127.0.0.1:5109",
+  "scope": "read-only release artifact validation; JSON same-origin client; no model/publish",
+  "results": [
+    {
+      "kb_id": "pdf",
+      "release_id": "release-17784424f9d447e4b5a584732ce29954",
+      "http": 200,
+      "result": {
+        "schema_version": "knowledge-base-release-validation-result.v1",
+        "kb_id": "pdf",
+        "release_id": "release-17784424f9d447e4b5a584732ce29954",
+        "status": "valid",
+        "reason_code": null
+      }
+    },
+    {
+      "kb_id": "知识库",
+      "release_id": "release-5ee5bc561e564373baa327c8224f2cb4",
+      "http": 200,
+      "result": {
+        "schema_version": "knowledge-base-release-validation-result.v1",
+        "kb_id": "知识库",
+        "release_id": "release-5ee5bc561e564373baa327c8224f2cb4",
+        "status": "valid",
+        "reason_code": null
+      }
+    },
+    {
+      "kb_id": "PP",
+      "release_id": "release-eef8846a1b2c412aa9b64057d4b0f2de",
+      "http": 200,
+      "result": {
+        "schema_version": "knowledge-base-release-validation-result.v1",
+        "kb_id": "PP",
+        "release_id": "release-eef8846a1b2c412aa9b64057d4b0f2de",
+        "status": "valid",
+        "reason_code": null
+      }
+    },
+    {
+      "kb_id": "xlsx",
+      "release_id": "release-db4183d042da46bcbaa015950fb1168e",
+      "http": 200,
+      "result": {
+        "schema_version": "knowledge-base-release-validation-result.v1",
+        "kb_id": "xlsx",
+        "release_id": "release-db4183d042da46bcbaa015950fb1168e",
+        "status": "valid",
+        "reason_code": null
+      }
+    },
+    {
+      "kb_id": "policy-v2",
+      "release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+      "http": 200,
+      "result": {
+        "schema_version": "knowledge-base-release-validation-result.v1",
+        "kb_id": "policy-v2",
+        "release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+        "status": "valid",
+        "reason_code": null
+      }
+    }
+  ]
+}

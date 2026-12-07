@@ -1,0 +1,91 @@
+{
+  "case": "dsh-comparison-integrated44-1-recheck",
+  "reviewer": "dsh_entry",
+  "run_id": "251823c295097bc07c96034cf4f4914458f25ea9d706d67369ddf85ed35376b5",
+  "request_id": "e16d8a9b-b586-4858-a343-06449fa87b2c",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "assessment": "PASS_FULL_CONTENT_ACCEPTANCE",
+  "continue_R2_as_accepted_chain": true,
+  "independent_maintenance_test": "May proceed within its existing authorization; this review does not extend scope or authorization.",
+  "basis": [
+    "Unchanged original DOCX and independent comparison of all ten original paragraphs against prior captured read evidence",
+    "dsh-comparison-integrated44-1-recheck.json final answer_view.view_model",
+    "dsh-comparison-integrated44-1-recheck-state.json",
+    "dsh-comparison-integrated44-1-recheck-model-wire.json (zero-based indexes)"
+  ],
+  "checks": [
+    {
+      "id": "four_substantive_sections",
+      "result": "pass",
+      "finding": "Conclusion identifies the four topics and overall discursive character; overview lists four actual source headings; five findings cover the four topics with source attribution; one explicitly supplementary, executable practice is delivered. The response combines excerpts with substantive summaries and a new proposal rather than substituting excerpts for the entire analysis."
+    },
+    {
+      "id": "four_topics",
+      "result": "pass",
+      "finding": "Life meaning, expression improvement, process versus outcome and the interview/socializing topic are all present. No universal question-heading claim remains."
+    },
+    {
+      "id": "life_meaning_and_pairing",
+      "result": "pass",
+      "finding": "The original conclusion about focusing on present life is retained. Partner/career and value/belonging are quoted in parallel without inventing one-to-one associations."
+    },
+    {
+      "id": "expression_methods",
+      "result": "pass",
+      "finding": "Source-attributed logic/probability discussion, retelling with third perspective and writing are preserved. Third perspective is not replaced with third-person grammar."
+    },
+    {
+      "id": "process_outcome",
+      "result": "pass_in_full_context",
+      "finding": "The heading favors process, immediately followed by the original conditional contrast about overemphasizing endings. Read together, this captures the source's emphasis without saying outcomes never matter. The heading alone would overstate the scope; preserve its conditional body in downstream transformation."
+    },
+    {
+      "id": "social_frequency_and_scope",
+      "result": "pass",
+      "finding": "The online-effect frequency qualifier is explicit. Offline meetings, intermediaries and a relaxed atmosphere are attributed to the source. No claim that wealth determines love is introduced."
+    },
+    {
+      "id": "supplementary_advice",
+      "result": "pass",
+      "finding": "A weekly personal-experience review using third-perspective narration is explicitly labelled supplementary in both the block and body. Weekly frequency is not falsely attributed to the source. Unlike the previous answer, the proposed writing exercise explicitly includes third perspective rather than asserting that all writing inherently trains it. The training purpose is an identified proposal, not a guaranteed outcome."
+    }
+  ],
+  "nonblocking_precision_limits": [
+    {
+      "item": "Specific media genre",
+      "finding": "The conclusion calls the material short-video scripts. The original supports oral-style video-related content, but does not independently establish short duration or whether the text was a production script rather than a summary/transcript.",
+      "judgment": "This is a media-type wording precision risk, not a change to the covered topics, attributed views or actionable content. Acceptance does not certify that genre claim as proven."
+    },
+    {
+      "item": "Process heading in isolation",
+      "finding": "The heading alone is stronger than the conditional source. Its immediately following body supplies the qualification.",
+      "judgment": "The complete delivered passage is acceptable. Later Excel conversion must not silently drop the condition and treat the heading as a universal rule."
+    }
+  ],
+  "revision": {
+    "actually_executed": true,
+    "main_tool_sequence": ["read_attachment", "submit_attachment_analysis", "revise_attachment_analysis"],
+    "review_rejected_candidate_indexes": [0, 4, 5, 6],
+    "reasons": [
+      "Initial conclusion discussed topics beyond its selected life-meaning source.",
+      "Three paraphrased findings were incorrectly labelled exact excerpts and failed the deterministic exact-excerpt contract."
+    ],
+    "observed_fix": "wire[4] corrects the conclusion selection and replaces the three excerpt labels with topical paraphrase titles and corresponding original body selections. Final verification responses return and the answer includes those revised passages.",
+    "boundary": "The final content was independently compared with the source. Accepted verifier responses alone were not used as evidence of quality."
+  },
+  "execution": {
+    "runtime_status": "completed",
+    "answer_view_status": "ready",
+    "elapsed_seconds": 49.298641000001226,
+    "first_answer_event_seconds": 22.71115329998429,
+    "main_model_calls": 3,
+    "verification_calls": 7,
+    "wire_responses_with_usage": 10,
+    "read_chunks": 10,
+    "available_chunks": 10,
+    "read_scope": "complete",
+    "timeouts": 0
+  },
+  "acceptance_boundary": "This decision applies to this actual first answer under the unchanged substantive content criteria. It is not a measured accuracy rate, proof of universal semantic-verifier reliability, or acceptance of future Excel turns.",
+  "review_constraints": "Local read-only evidence review; no new model requests, network, production changes or changes to frozen expectations."
+}

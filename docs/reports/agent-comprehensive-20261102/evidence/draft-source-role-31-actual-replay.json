@@ -1,0 +1,62 @@
+{
+  "r1_saved29_document_draft_exact_unchanged": true,
+  "replays": [
+    {
+      "stage": 29,
+      "wire_index": 1,
+      "rows": 7,
+      "exact_cells_order": true,
+      "input_unmodified": true,
+      "kinds": [
+        "fact",
+        "recommendation"
+      ],
+      "source_columns": [
+        3,
+        3
+      ],
+      "source_refs_unchanged": true
+    },
+    {
+      "stage": 29,
+      "wire_index": 2,
+      "rows": 7,
+      "exact_cells_order": true,
+      "input_unmodified": true,
+      "kinds": [
+        "fact",
+        "recommendation"
+      ],
+      "source_columns": [
+        3,
+        3
+      ],
+      "source_refs_unchanged": true
+    },
+    {
+      "stage": 31,
+      "wire_index": 2,
+      "rows": 9,
+      "exact_cells_order": true,
+      "input_unmodified": true,
+      "kinds": [
+        "fact",
+        "recommendation",
+        "fact",
+        "recommendation",
+        "fact",
+        "recommendation"
+      ],
+      "source_columns": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "source_refs_unchanged": true
+    }
+  ],
+  "external_calls": 0
+}

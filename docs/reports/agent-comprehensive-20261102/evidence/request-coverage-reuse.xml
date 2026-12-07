@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="28" time="16.847" timestamp="2026-11-04T14:29:33.737319+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_scope_and_input_changes_never_share_results[actor_context-change0]" time="0.004" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_scope_and_input_changes_never_share_results[actor_context-change1]" time="0.003" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_scope_and_input_changes_never_share_results[conversation_context-change2]" time="0.003" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_scope_and_input_changes_never_share_results[query_input-change3]" time="0.003" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_scope_and_input_changes_never_share_results[runtime_snapshot-change4]" time="0.003" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_scope_and_input_changes_never_share_results[runtime_snapshot-change5]" time="0.003" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_manifest_template_version_change_and_deleted_attachment_invalidate" time="0.003" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_request_id_clock_and_transcript_revision_do_not_change_analysis_identity" time="0.003" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_coverage_contract_change_invalidates_existing_answer_reuse" time="0.003" /><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership[None]" time="2.491"><failure message="AssertionError: assert None is not None&#10; +  where None = find_attachment_analysis('session-1', '7218da68c27e363d0ed1bcab12d4080cb48c8455af1167a6e2d911ca431fcc9f')&#10; +    where find_attachment_analysis = &lt;app.application.session_message_service.SessionMessageService object at 0x00000213E92EC860&gt;.find_attachment_analysis">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/agent_comprehensive_runtime/coverage47reuse/test_api_reuses_after_restart_0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000213E93E8D10&gt;
+audit_failure = None
+
+    @pytest.mark.parametrize("audit_failure", [None, "noop", "write_failure"])
+    def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(
+        tmp_path,
+        monkeypatch,
+        audit_failure,
+    ):
+        import app.api.chat as api
+    
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="test", session_id="session-1")
+        _, view, _ = document_result()
+        scope = envelope()
+        flags = FeatureFlags(
+            _env_file=None,
+            query_envelope_v1=True,
+            server_session_memory=True,
+            shared_context_tool=True,
+            conversation_memory_actions=True,
+            chat_attachment_full_text_analysis_v1=True,
+            attachment_document_template_v1=True,
+            attachment_analysis_reuse_v1=True,
+            unified_chat_ingress_v1=True,
+        )
+        settings = Settings(_env_file=None, flags=flags, server_session_memory_mode="primary")
+        monkeypatch.setattr(Settings, "flags", property(lambda _: flags))
+        store = Attachments()
+        container = SimpleNamespace(
+            session_message_store=service._store,
+            legacy_chat_ingress_adapter=LegacyChatIngressAdapter(),
+            runtime_snapshot_provider=SimpleNamespace(freeze=lambda _: scope.runtime_snapshot),
+            query_envelope_service=SimpleNamespace(build=lambda *a, **kw: scope),
+            chat_attachment_store=store,
+            observability_sink=RecordingAuditSink(),
+            release_id="test",
+            answer_service=None,
+            db_service=None,
+            generator=None,
+        )
+        monkeypatch.setattr(
+            api,
+            "get_identity_service",
+            lambda _: SimpleNamespace(
+                authorization=SimpleNamespace(
+                    resolve=lambda _: SimpleNamespace(
+                        actor_id="actor-a",
+                        user_status=UserStatus.ACTIVE,
+                        authorization_revision=0,
+                    )
+                ),
+                list_own_sessions=lambda **_: [
+                    SimpleNamespace(session_id="auth-actor-a", user_id="actor-a")
+                ],
+            ),
+        )
+        calls = []
+    
+        async def generated(request, **kwargs):
+            calls.append(request)
+            yield StartEvent(
+                request_id=view.request_id, session_id="session-1", timestamp="2026-09-10T00:00:00Z"
+            )
+            yield AnswerDeltaEvent(content="verified answer")
+            yield AnswerViewEvent(view_model=view)
+            yield DoneEvent(request_id=view.request_id, latency_ms=1)
+    
+        monkeypatch.setattr(api, "run_chat_stream", generated)
+    
+        async def submit(*, refresh=False, correlation=None, revision=None):
+            request = ChatRequest(
+                message="analyze attachment",
+                session_id="session-1",
+                attachment_refs=["att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+                stream=False,
+                client_correlation_id=correlation or f"turn-{len(calls)}",
+                expected_session_revision=service.current_revision("session-1")
+                if revision is None
+                else revision,
+                attachment_analysis_refresh=refresh,
+            )
+            return await api.chat(
+                request,
+                role="analyst",
+                container=container,
+                settings=settings,
+                principal=_principal("actor-a"),
+            )
+    
+        asyncio.run(submit())
+        assert len(calls) == 1
+        key = attachment_reuse_key(scope, store)
+&gt;       assert service.find_attachment_analysis("session-1", key) is not None
+E       AssertionError: assert None is not None
+E        +  where None = find_attachment_analysis('session-1', '7218da68c27e363d0ed1bcab12d4080cb48c8455af1167a6e2d911ca431fcc9f')
+E        +    where find_attachment_analysis = &lt;app.application.session_message_service.SessionMessageService object at 0x00000213E92EC860&gt;.find_attachment_analysis
+
+apps\api\app\tests\test_attachment_analysis_reuse.py:222: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership[noop]" time="2.445"><failure message="AssertionError: assert None is not None&#10; +  where None = find_attachment_analysis('session-1', '7218da68c27e363d0ed1bcab12d4080cb48c8455af1167a6e2d911ca431fcc9f')&#10; +    where find_attachment_analysis = &lt;app.application.session_message_service.SessionMessageService object at 0x00000213E97C2C00&gt;.find_attachment_analysis">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/agent_comprehensive_runtime/coverage47reuse/test_api_reuses_after_restart_1')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000213E97C1490&gt;
+audit_failure = 'noop'
+
+    @pytest.mark.parametrize("audit_failure", [None, "noop", "write_failure"])
+    def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(
+        tmp_path,
+        monkeypatch,
+        audit_failure,
+    ):
+        import app.api.chat as api
+    
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="test", session_id="session-1")
+        _, view, _ = document_result()
+        scope = envelope()
+        flags = FeatureFlags(
+            _env_file=None,
+            query_envelope_v1=True,
+            server_session_memory=True,
+            shared_context_tool=True,
+            conversation_memory_actions=True,
+            chat_attachment_full_text_analysis_v1=True,
+            attachment_document_template_v1=True,
+            attachment_analysis_reuse_v1=True,
+            unified_chat_ingress_v1=True,
+        )
+        settings = Settings(_env_file=None, flags=flags, server_session_memory_mode="primary")
+        monkeypatch.setattr(Settings, "flags", property(lambda _: flags))
+        store = Attachments()
+        container = SimpleNamespace(
+            session_message_store=service._store,
+            legacy_chat_ingress_adapter=LegacyChatIngressAdapter(),
+            runtime_snapshot_provider=SimpleNamespace(freeze=lambda _: scope.runtime_snapshot),
+            query_envelope_service=SimpleNamespace(build=lambda *a, **kw: scope),
+            chat_attachment_store=store,
+            observability_sink=RecordingAuditSink(),
+            release_id="test",
+            answer_service=None,
+            db_service=None,
+            generator=None,
+        )
+        monkeypatch.setattr(
+            api,
+            "get_identity_service",
+            lambda _: SimpleNamespace(
+                authorization=SimpleNamespace(
+                    resolve=lambda _: SimpleNamespace(
+                        actor_id="actor-a",
+                        user_status=UserStatus.ACTIVE,
+                        authorization_revision=0,
+                    )
+                ),
+                list_own_sessions=lambda **_: [
+                    SimpleNamespace(session_id="auth-actor-a", user_id="actor-a")
+                ],
+            ),
+        )
+        calls = []
+    
+        async def generated(request, **kwargs):
+            calls.append(request)
+            yield StartEvent(
+                request_id=view.request_id, session_id="session-1", timestamp="2026-09-10T00:00:00Z"
+            )
+            yield AnswerDeltaEvent(content="verified answer")
+            yield AnswerViewEvent(view_model=view)
+            yield DoneEvent(request_id=view.request_id, latency_ms=1)
+    
+        monkeypatch.setattr(api, "run_chat_stream", generated)
+    
+        async def submit(*, refresh=False, correlation=None, revision=None):
+            request = ChatRequest(
+                message="analyze attachment",
+                session_id="session-1",
+                attachment_refs=["att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+                stream=False,
+                client_correlation_id=correlation or f"turn-{len(calls)}",
+                expected_session_revision=service.current_revision("session-1")
+                if revision is None
+                else revision,
+                attachment_analysis_refresh=refresh,
+            )
+            return await api.chat(
+                request,
+                role="analyst",
+                container=container,
+                settings=settings,
+                principal=_principal("actor-a"),
+            )
+    
+        asyncio.run(submit())
+        assert len(calls) == 1
+        key = attachment_reuse_key(scope, store)
+&gt;       assert service.find_attachment_analysis("session-1", key) is not None
+E       AssertionError: assert None is not None
+E        +  where None = find_attachment_analysis('session-1', '7218da68c27e363d0ed1bcab12d4080cb48c8455af1167a6e2d911ca431fcc9f')
+E        +    where find_attachment_analysis = &lt;app.application.session_message_service.SessionMessageService object at 0x00000213E97C2C00&gt;.find_attachment_analysis
+
+apps\api\app\tests\test_attachment_analysis_reuse.py:222: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership[write_failure]" time="2.452"><failure message="AssertionError: assert None is not None&#10; +  where None = find_attachment_analysis('session-1', '7218da68c27e363d0ed1bcab12d4080cb48c8455af1167a6e2d911ca431fcc9f')&#10; +    where find_attachment_analysis = &lt;app.application.session_message_service.SessionMessageService object at 0x00000213E946E150&gt;.find_attachment_analysis">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/agent_comprehensive_runtime/coverage47reuse/test_api_reuses_after_restart_2')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000213EA98F9E0&gt;
+audit_failure = 'write_failure'
+
+    @pytest.mark.parametrize("audit_failure", [None, "noop", "write_failure"])
+    def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(
+        tmp_path,
+        monkeypatch,
+        audit_failure,
+    ):
+        import app.api.chat as api
+    
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="test", session_id="session-1")
+        _, view, _ = document_result()
+        scope = envelope()
+        flags = FeatureFlags(
+            _env_file=None,
+            query_envelope_v1=True,
+            server_session_memory=True,
+            shared_context_tool=True,
+            conversation_memory_actions=True,
+            chat_attachment_full_text_analysis_v1=True,
+            attachment_document_template_v1=True,
+            attachment_analysis_reuse_v1=True,
+            unified_chat_ingress_v1=True,
+        )
+        settings = Settings(_env_file=None, flags=flags, server_session_memory_mode="primary")
+        monkeypatch.setattr(Settings, "flags", property(lambda _: flags))
+        store = Attachments()
+        container = SimpleNamespace(
+            session_message_store=service._store,
+            legacy_chat_ingress_adapter=LegacyChatIngressAdapter(),
+            runtime_snapshot_provider=SimpleNamespace(freeze=lambda _: scope.runtime_snapshot),
+            query_envelope_service=SimpleNamespace(build=lambda *a, **kw: scope),
+            chat_attachment_store=store,
+            observability_sink=RecordingAuditSink(),
+            release_id="test",
+            answer_service=None,
+            db_service=None,
+            generator=None,
+        )
+        monkeypatch.setattr(
+            api,
+            "get_identity_service",
+            lambda _: SimpleNamespace(
+                authorization=SimpleNamespace(
+                    resolve=lambda _: SimpleNamespace(
+                        actor_id="actor-a",
+                        user_status=UserStatus.ACTIVE,
+                        authorization_revision=0,
+                    )
+                ),
+                list_own_sessions=lambda **_: [
+                    SimpleNamespace(session_id="auth-actor-a", user_id="actor-a")
+                ],
+            ),
+        )
+        calls = []
+    
+        async def generated(request, **kwargs):
+            calls.append(request)
+            yield StartEvent(
+                request_id=view.request_id, session_id="session-1", timestamp="2026-09-10T00:00:00Z"
+            )
+            yield AnswerDeltaEvent(content="verified answer")
+            yield AnswerViewEvent(view_model=view)
+            yield DoneEvent(request_id=view.request_id, latency_ms=1)
+    
+        monkeypatch.setattr(api, "run_chat_stream", generated)
+    
+        async def submit(*, refresh=False, correlation=None, revision=None):
+            request = ChatRequest(
+                message="analyze attachment",
+                session_id="session-1",
+                attachment_refs=["att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+                stream=False,
+                client_correlation_id=correlation or f"turn-{len(calls)}",
+                expected_session_revision=service.current_revision("session-1")
+                if revision is None
+                else revision,
+                attachment_analysis_refresh=refresh,
+            )
+            return await api.chat(
+                request,
+                role="analyst",
+                container=container,
+                settings=settings,
+                principal=_principal("actor-a"),
+            )
+    
+        asyncio.run(submit())
+        assert len(calls) == 1
+        key = attachment_reuse_key(scope, store)
+&gt;       assert service.find_attachment_analysis("session-1", key) is not None
+E       AssertionError: assert None is not None
+E        +  where None = find_attachment_analysis('session-1', '7218da68c27e363d0ed1bcab12d4080cb48c8455af1167a6e2d911ca431fcc9f')
+E        +    where find_attachment_analysis = &lt;app.application.session_message_service.SessionMessageService object at 0x00000213E946E150&gt;.find_attachment_analysis
+
+apps\api\app\tests\test_attachment_analysis_reuse.py:222: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_cache_rejects_transient_failure_and_tampered_view" time="0.029"><failure message="AssertionError: assert None is not None&#10; +  where None = reusable_attachment_view({'view_model_id': 'answer-view-08d1cbbe9a5803dd956d0b2d', 'delivery_plan_ref': {'artifact_id': 'delivery-plan-f0652a93...: 'eccc43ea28ecd4f1615bcab79e673f4c30ccfe4c7164919dd7e7024c8620b612'}, 'request_id': 'req-1', 'trace_id': 'req-1', ...})&#10; +    where {'view_model_id': 'answer-view-08d1cbbe9a5803dd956d0b2d', 'delivery_plan_ref': {'artifact_id': 'delivery-plan-f0652a93...: 'eccc43ea28ecd4f1615bcab79e673f4c30ccfe4c7164919dd7e7024c8620b612'}, 'request_id': 'req-1', 'trace_id': 'req-1', ...} = model_dump()&#10; +      where model_dump = AnswerViewModelV1(view_model_id='answer-view-08d1cbbe9a5803dd956d0b2d', delivery_plan_ref=ArtifactRef(artifact_id='del...schema_version='answer-view-model.v1', content_hash='c9e8e317e7deec68b7676dcc218d9dbff7ac8cd608a61ffdcfe0042f792f66a3').model_dump">def test_cache_rejects_transient_failure_and_tampered_view():
+        from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+    
+        _, view, _ = document_result()
+&gt;       assert reusable_attachment_view(view.model_dump()) is not None
+E       AssertionError: assert None is not None
+E        +  where None = reusable_attachment_view({'view_model_id': 'answer-view-08d1cbbe9a5803dd956d0b2d', 'delivery_plan_ref': {'artifact_id': 'delivery-plan-f0652a93...: 'eccc43ea28ecd4f1615bcab79e673f4c30ccfe4c7164919dd7e7024c8620b612'}, 'request_id': 'req-1', 'trace_id': 'req-1', ...})
+E        +    where {'view_model_id': 'answer-view-08d1cbbe9a5803dd956d0b2d', 'delivery_plan_ref': {'artifact_id': 'delivery-plan-f0652a93...: 'eccc43ea28ecd4f1615bcab79e673f4c30ccfe4c7164919dd7e7024c8620b612'}, 'request_id': 'req-1', 'trace_id': 'req-1', ...} = model_dump()
+E        +      where model_dump = AnswerViewModelV1(view_model_id='answer-view-08d1cbbe9a5803dd956d0b2d', delivery_plan_ref=ArtifactRef(artifact_id='del...schema_version='answer-view-model.v1', content_hash='c9e8e317e7deec68b7676dcc218d9dbff7ac8cd608a61ffdcfe0042f792f66a3').model_dump
+
+apps\api\app\tests\test_attachment_analysis_reuse.py:281: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_analysis_reuse" name="test_reuse_flag_default_and_mirrors" time="0.099" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_missing_requests_are_reported_even_with_advice_slot_and_verified_facts" time="0.031" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_grounded_unknown_with_specific_information_needed_can_cover_request" time="0.036" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_requirement_is_lost_when_its_advice_is_removed_by_semantic_verification" time="0.037" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[{&quot;units&quot;:[]}-ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID]" time="0.033" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[{&quot;units&quot;:[{&quot;id&quot;:&quot;R1&quot;,&quot;status&quot;:&quot;answered&quot;,&quot;claims&quot;:[&quot;foreign&quot;]}]}-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]" time="0.033" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_failure_is_technical_not_a_false_missing_content_judgment[failure2-ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT]" time="0.034" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_coverage_output_budget_fails_before_provider_and_keeps_request_units" time="0.013" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_unresolved_required_dimension_selector_cannot_silently_pass_coverage[registered_default]" time="0.012" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_unresolved_required_dimension_selector_cannot_silently_pass_coverage[shared_available]" time="0.011" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_fatal_coverage_failure_cannot_be_reopened_by_an_adjacent_semantic_rejection[failure0]" time="0.039" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_fatal_coverage_failure_cannot_be_reopened_by_an_adjacent_semantic_rejection[{&quot;units&quot;:[{&quot;id&quot;:&quot;R1&quot;,&quot;status&quot;:&quot;answered&quot;,&quot;claims&quot;:[&quot;foreign&quot;]}]}]" time="0.034" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[complete]" time="3.299" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[decline]" time="0.457" /><testcase classname="app.tests.test_attachment_request_coverage_runtime" name="test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[foreign_source]" time="0.467" /></testsuite></testsuites>

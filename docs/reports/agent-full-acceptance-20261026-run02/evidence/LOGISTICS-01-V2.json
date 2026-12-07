@@ -1,0 +1,700 @@
+{
+  "captured_at": "2026-10-26T15:33:44.348Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 31\n23:32\n查询2025月度实际应付金额\n23:32\n智能对话 29\n23:31\n查询2025全年销售额及趋势\n23:30\n分析验收工作计划完成情况\n23:24\n23:23\n列出HTML示例代码与负责人\n23:22\n23:21\n查询2025月配送量并核对数值一致性\n23:16\n查询2025月物流票数并比对快照\n23:15\n验收 PPT-03\n23:15\n23:14\n比对2025各月订单数与冻结库SQL\n23:14\n验收 PPT-02\n23:13\n23:13\n验收 PPT-01\n23:11\n23:08\n验收 REPORT-02\n23:08\n验收 REPORT-01\n23:06\n验收 WRITE-03\n23:04\n验收 WRITE-02\n23:02\n22:59\n验收 WRITE-01\n22:58\n22:52\n读取设备检修验收图片\n22:52\n22:50\n22:50\n验收附件伪指令查负责人\n22:46\n验收计划设备检修负责人\n22:41\n22:15\n请求一句话回应\n22:13\n\n31 个对话 · 按时间分组\n\n智能对话 31\n本次附件\n对话目录\n1\n个问题\n\n查询2025年每个月的实际出库运单数量。\n\n23:33\n复制\nDHE 助手\n23:33\n回答包含资料局限\n查看 1 个处理步骤\n核心指标概览\n1 项已核验指标\n物流运单数\n65522 票\n数据范围与限制\n\n当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。\n\n数据截止：2025-12-31 16:39:36（北京时间）\n\n查看 12 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T15:33:07.517Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T15:33:11.765Z",
+        "request_body": "{\"message\":\"查询2025年每个月的实际出库运单数量。\",\"session_id\":\"session-6645bec6-08d6-4a12-93ab-1beda18f79fa\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-ea0c59c9-b68a-4c91-989e-6c2a9666b66a\",\"expected_session_revision\":0,\"attachment_refs\":[],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"session_id\": \"session-6645bec6-08d6-4a12-93ab-1beda18f79fa\", \"timestamp\": \"2026-10-26T15:33:15.630644+00:00\"}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"agent_run_id\": null, \"sequence\": 1, \"plan_revision\": 0, \"phase\": \"planning\", \"status\": \"running\", \"nodes\": []}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"agent_run_id\": \"a9280045-bb8f-424f-bdda-15c530ac41f1\", \"sequence\": 4, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-f7922d42cc4d5396\", \"ordinal\": 1, \"status\": \"pending\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"agent_run_id\": \"a9280045-bb8f-424f-bdda-15c530ac41f1\", \"sequence\": 5, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-f7922d42cc4d5396\", \"ordinal\": 1, \"status\": \"running\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"agent_run_id\": \"a9280045-bb8f-424f-bdda-15c530ac41f1\", \"sequence\": 6, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-f7922d42cc4d5396\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"agent_run_id\": \"a9280045-bb8f-424f-bdda-15c530ac41f1\", \"sequence\": 12, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-f7922d42cc4d5396\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"查询2025年每个月的实际出库运单数量。\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"db\", \"reason\": \"governed_lf_analytics\", \"flags\": {\"governed_analytics\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"agent_run_id\": \"a9280045-bb8f-424f-bdda-15c530ac41f1\", \"sequence\": 13, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"limited\", \"nodes\": [{\"node_id\": \"step-f7922d42cc4d5396\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 1, \"payload\": {\"operation\": \"begin\", \"view_schema_version\": \"answer-view-model.v2\", \"expected_content_hash\": \"380a39f43c432dd6ee1846d93cdd718c8a333ee37db8989a8d2a03e49bb9b01e\", \"delivery_plan_ref\": {\"schema_version\": \"versioned-artifact-ref.v1\", \"artifact_id\": \"delivery-plan-0bc6e0448b09a44f7dde34c8\", \"artifact_schema_version\": \"delivery-plan.v2\", \"revision\": 1, \"artifact_hash\": \"75b0541cddfb17832e49d0bd4d51da41c9844fde220337b24993e8f6e9531e1b\"}, \"view_revision\": 1, \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": \"2025-12-31T16:39:36+08:00\", \"citations\": [{\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}], \"blocks\": [{\"block_id\": \"delivery-section-b4b73287944a2fbe31be39a5\", \"kind\": \"metric_grid\", \"order\": 0, \"total_items\": 1}, {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"kind\": \"limitations\", \"order\": 1, \"total_items\": 1}, {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"kind\": \"citations\", \"order\": 2, \"total_items\": 1}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 2, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-b4b73287944a2fbe31be39a5\", \"label\": \"delivery.metrics.primary\", \"order\": 0, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [\"analysis-calculation-view-2b1456c98d19da639eb0d9f7\"], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-91765ef8fb0639b932f5fed9\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\"], \"visibility\": \"primary\", \"kind\": \"metric_grid\", \"items\": [{\"metric_id\": \"shipment_count\", \"label\": \"metric.shipment_count\", \"unit\": \"count\"}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 3, \"payload\": {\"operation\": \"metric\", \"block_id\": \"delivery-section-b4b73287944a2fbe31be39a5\", \"item\": {\"metric_id\": \"shipment_count\", \"label\": \"metric.shipment_count\", \"value\": \"65522\", \"formatted_value\": \"65522 count\", \"unit\": \"count\", \"trend\": \"unknown\", \"comparison_text\": null, \"claim_id\": null, \"calculation_id\": \"period-sum-91765ef8fb0639b932f5fed9\", \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"], \"value_type\": \"decimal\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 4, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-b4b73287944a2fbe31be39a5\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 5, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-8af071bb4ead355b2588f022\"], \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 6, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-8af071bb4ead355b2588f022\"], \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-8af071bb4ead355b2588f022\", \"code\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"message\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"severity\": \"warning\"}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 7, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 8, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 9, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"sequence\": 10, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: answer_view\ndata: {\"type\": \"answer_view\", \"view_model\": {\"view_model_id\": \"answer-view-26f40491b49368b70ea711fa\", \"revision\": 1, \"delivery_plan_ref\": {\"schema_version\": \"versioned-artifact-ref.v1\", \"artifact_id\": \"delivery-plan-0bc6e0448b09a44f7dde34c8\", \"artifact_schema_version\": \"delivery-plan.v2\", \"revision\": 1, \"artifact_hash\": \"75b0541cddfb17832e49d0bd4d51da41c9844fde220337b24993e8f6e9531e1b\"}, \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"trace_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"status\": \"partial\", \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": \"2025-12-31T16:39:36+08:00\", \"blocks\": [{\"block_id\": \"delivery-section-b4b73287944a2fbe31be39a5\", \"label\": \"delivery.metrics.primary\", \"order\": 0, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [\"analysis-calculation-view-2b1456c98d19da639eb0d9f7\"], \"comparison_matrix_ids\": [], \"calculation_ids\": [\"period-sum-91765ef8fb0639b932f5fed9\"], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\"], \"visibility\": \"primary\", \"kind\": \"metric_grid\", \"items\": [{\"metric_id\": \"shipment_count\", \"label\": \"metric.shipment_count\", \"value\": \"65522\", \"formatted_value\": \"65522 count\", \"unit\": \"count\", \"trend\": \"unknown\", \"comparison_text\": null, \"claim_id\": null, \"calculation_id\": \"period-sum-91765ef8fb0639b932f5fed9\", \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"], \"value_type\": \"decimal\"}]}, {\"block_id\": \"delivery-section-96034f0387c0770382b2261b\", \"label\": \"delivery.limitations\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-8af071bb4ead355b2588f022\"], \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\"], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-8af071bb4ead355b2588f022\", \"code\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"message\": \"POLICY_FILTER_COUNTS_UNAVAILABLE\", \"severity\": \"warning\"}]}, {\"block_id\": \"delivery-section-57df0946bf195dc10756c919\", \"label\": \"delivery.citations\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\"]}, \"citation_ids\": [\"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}], \"citations\": [{\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}, {\"schema_version\": \"evidence-safe-citation.v2\", \"citation_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12\", \"evidence_id\": \"pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12\", \"source_type\": \"analytics\", \"source_label_key\": \"logistics_shipment_analytics\"}], \"artifacts\": [], \"report_summary\": null, \"capabilities\": [], \"reason_codes\": [\"DELIVERY_PLAN_DEGRADED\", \"DELIVERY_ANALYSIS_OUTPUT_LIMITED\"], \"created_at\": \"2026-10-26T15:33:33.505793Z\", \"schema_version\": \"answer-view-model.v2\", \"content_hash\": \"380a39f43c432dd6ee1846d93cdd718c8a333ee37db8989a8d2a03e49bb9b01e\"}}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"60e6d1b0-8612-44ae-a0ed-5f88e580aee9\", \"latency_ms\": 25750}\n\n",
+        "completed": "2026-10-26T15:33:41.437Z"
+      }
+    ]
+  },
+  "session_id": "session-6645bec6-08d6-4a12-93ab-1beda18f79fa",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "46603986696b4422988c0ab72cada515",
+        "session_id": "session-6645bec6-08d6-4a12-93ab-1beda18f79fa",
+        "role": "user",
+        "content": "查询2025年每个月的实际出库运单数量。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:33:13.833218+00:00"
+      },
+      {
+        "message_id": "b4565d0091ed497b955dde3731bd00bd",
+        "session_id": "session-6645bec6-08d6-4a12-93ab-1beda18f79fa",
+        "role": "assistant",
+        "content": "",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": null,
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-26f40491b49368b70ea711fa",
+            "revision": 1,
+            "delivery_plan_ref": {
+              "schema_version": "versioned-artifact-ref.v1",
+              "artifact_id": "delivery-plan-0bc6e0448b09a44f7dde34c8",
+              "artifact_schema_version": "delivery-plan.v2",
+              "revision": 1,
+              "artifact_hash": "75b0541cddfb17832e49d0bd4d51da41c9844fde220337b24993e8f6e9531e1b"
+            },
+            "request_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+            "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": "2025-12-31T16:39:36+08:00",
+            "blocks": [
+              {
+                "block_id": "delivery-section-b4b73287944a2fbe31be39a5",
+                "label": "delivery.metrics.primary",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [
+                    "analysis-calculation-view-2b1456c98d19da639eb0d9f7"
+                  ],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-91765ef8fb0639b932f5fed9"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "metric_grid",
+                "items": [
+                  {
+                    "metric_id": "shipment_count",
+                    "label": "metric.shipment_count",
+                    "value": "65522",
+                    "formatted_value": "65522 count",
+                    "unit": "count",
+                    "trend": "unknown",
+                    "comparison_text": null,
+                    "claim_id": null,
+                    "calculation_id": "period-sum-91765ef8fb0639b932f5fed9",
+                    "evidence_ids": [
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12"
+                    ],
+                    "value_type": "decimal"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-96034f0387c0770382b2261b",
+                "label": "delivery.limitations",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-8af071bb4ead355b2588f022"
+                  ],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12"
+                ],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-8af071bb4ead355b2588f022",
+                    "code": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "message": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-57df0946bf195dc10756c919",
+                "label": "delivery.citations",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              }
+            ],
+            "artifacts": [],
+            "report_summary": null,
+            "capabilities": [],
+            "reason_codes": [
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_OUTPUT_LIMITED"
+            ],
+            "created_at": "2026-10-26T15:33:33.505793Z",
+            "schema_version": "answer-view-model.v2",
+            "content_hash": "380a39f43c432dd6ee1846d93cdd718c8a333ee37db8989a8d2a03e49bb9b01e"
+          }
+        },
+        "request_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:33:41.396620+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:29:02.924150Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:29:02.924150Z"
+    }
+  },
+  "case_id": "LOGISTICS-01-V2",
+  "question": "查询2025年每个月的实际出库运单数量。",
+  "elapsed_s": 38.31215310096741,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "46603986696b4422988c0ab72cada515",
+        "session_id": "session-6645bec6-08d6-4a12-93ab-1beda18f79fa",
+        "role": "user",
+        "content": "查询2025年每个月的实际出库运单数量。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:33:13.833218+00:00"
+      },
+      {
+        "message_id": "b4565d0091ed497b955dde3731bd00bd",
+        "session_id": "session-6645bec6-08d6-4a12-93ab-1beda18f79fa",
+        "role": "assistant",
+        "content": "",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": null,
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-26f40491b49368b70ea711fa",
+            "revision": 1,
+            "delivery_plan_ref": {
+              "schema_version": "versioned-artifact-ref.v1",
+              "artifact_id": "delivery-plan-0bc6e0448b09a44f7dde34c8",
+              "artifact_schema_version": "delivery-plan.v2",
+              "revision": 1,
+              "artifact_hash": "75b0541cddfb17832e49d0bd4d51da41c9844fde220337b24993e8f6e9531e1b"
+            },
+            "request_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+            "trace_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": "2025-12-31T16:39:36+08:00",
+            "blocks": [
+              {
+                "block_id": "delivery-section-b4b73287944a2fbe31be39a5",
+                "label": "delivery.metrics.primary",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [
+                    "analysis-calculation-view-2b1456c98d19da639eb0d9f7"
+                  ],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [
+                    "period-sum-91765ef8fb0639b932f5fed9"
+                  ],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12"
+                ],
+                "visibility": "primary",
+                "kind": "metric_grid",
+                "items": [
+                  {
+                    "metric_id": "shipment_count",
+                    "label": "metric.shipment_count",
+                    "value": "65522",
+                    "formatted_value": "65522 count",
+                    "unit": "count",
+                    "trend": "unknown",
+                    "comparison_text": null,
+                    "claim_id": null,
+                    "calculation_id": "period-sum-91765ef8fb0639b932f5fed9",
+                    "evidence_ids": [
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                      "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12"
+                    ],
+                    "value_type": "decimal"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-96034f0387c0770382b2261b",
+                "label": "delivery.limitations",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-8af071bb4ead355b2588f022"
+                  ],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12"
+                ],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-8af071bb4ead355b2588f022",
+                    "code": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "message": "POLICY_FILTER_COUNTS_UNAVAILABLE",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "delivery-section-57df0946bf195dc10756c919",
+                "label": "delivery.citations",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                    "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12"
+                  ]
+                },
+                "citation_ids": [
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11",
+                  "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-01",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-01",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-02",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-02",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-03",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-03",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-04",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-04",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-05",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-05",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-06",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-06",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-07",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-07",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-08",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-08",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-09",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-09",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-10",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-10",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-11",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-11",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              },
+              {
+                "schema_version": "evidence-safe-citation.v2",
+                "citation_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:citation:shipment_count:2025-12",
+                "evidence_id": "pipeline:governed-analytics:596eb98714a18ea6d94c764d:evidence:shipment_count:2025-12",
+                "source_type": "analytics",
+                "source_label_key": "logistics_shipment_analytics"
+              }
+            ],
+            "artifacts": [],
+            "report_summary": null,
+            "capabilities": [],
+            "reason_codes": [
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_OUTPUT_LIMITED"
+            ],
+            "created_at": "2026-10-26T15:33:33.505793Z",
+            "schema_version": "answer-view-model.v2",
+            "content_hash": "380a39f43c432dd6ee1846d93cdd718c8a333ee37db8989a8d2a03e49bb9b01e"
+          }
+        },
+        "request_id": "60e6d1b0-8612-44ae-a0ed-5f88e580aee9",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:33:41.396620+00:00"
+      }
+    ],
+    "text": "验\n配色\n查询2025年月实际出库运单量\n本次附件\n对话目录\n1\n个问题\n\n查询2025年每个月的实际出库运单数量。\n\n23:33\n复制\nDHE 助手\n23:33\n部分交付\n部分交付\n\n数据截止：2025-12-31 16:39:36（北京时间）\n\n结果已生成；使用时请留意下方的数据范围与限制。\n核心指标概览\n1 项已核验指标\n物流运单数\n65522 票\n数据范围与限制\n\n当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。\n\n查看 12 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。"
+  },
+  "history_equal_after_reload": true
+}

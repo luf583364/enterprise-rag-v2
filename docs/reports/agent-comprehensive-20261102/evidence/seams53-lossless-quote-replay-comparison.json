@@ -1,0 +1,375 @@
+{
+  "kind": "offline_same_saved_response_comparison",
+  "external_calls": 0,
+  "cases": [
+    {
+      "evidence_kind": "offline_saved_public_response_replay",
+      "lossless_comparison_quote_binding": false,
+      "saved_coverage_public_response_sha256": "a3852a03fd220d89346c8888c59735aa2a1172e71976c134b164d823ded1f5d2",
+      "original_request_id": "40c69419-3e6b-46c5-9dae-3b206710e975",
+      "original_run_id": "0bd38ad6e3f812f9092302f28427b93ed8b7de6954b986708f6fa95af861f0c1",
+      "provider_calls": 0,
+      "saved_verifier_transports_replayed": 10,
+      "fixture_changes": [
+        "attachment identity remapped consistently to the authorized local fixture",
+        "fixture manifest/provenance/time; source text, source ordering, selections and candidate content retained",
+        "private C aliases remapped for current draft-order strategy; content/kind/source signatures equal"
+      ],
+      "coverage_private_aliases": {
+        "C1": "C3",
+        "C2": "C4",
+        "C3": "C5",
+        "C4": "C6",
+        "C5": "C7",
+        "C6": "C8",
+        "C7": "C9",
+        "C8": "C1",
+        "C9": "C2",
+        "C10": "C10",
+        "C11": "C11",
+        "C12": "C12",
+        "C13": "C13"
+      },
+      "source_chunks": 10,
+      "candidate_count": 13,
+      "coverage_failure": "ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT",
+      "coverage_item_count": 0,
+      "rejected_claims": [
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-f9535beb69cc5e6da7d78f72",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"终了，聚焦眼前的生活，你才能找到人生的意义。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-b3c86b632f98e283560613d8",
+            "evidence-d4b6cd70265778a2ce38f72e"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-32a65d8fbf1ab29f4c79c018",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-41e8286f2c097ce6af549854",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-71a3564a0a307116ed9f3c26",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"二狗的演出，其实问的问题往往也都是这些，车房钱这些问题，看似是一种比较激进的方式，其实效率很高，在很短的时间里，只能通过这些问题，让两个陌生的人最快的方式了解双方，并且在一个轻松，真实的环境里面，大家也不会觉得被过多冒犯，可能有的男生女生不好意思开口，二狗的角色恰恰就是这个中间人的角色，那他就直接了解到ta的需求，很多人认为这样的问答方式过于势利了，说其实爱情跟这些没有关联，我也不是说爱情一定跟这些东西关联，他们想问，不好意思问，只是从他的嘴里帮ta说出来了，ta会好受一点，这样效率也高一点，而且在一个轻松的氛围里来完成这件事情，轻松社交。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-f7fb59ff690b371995b3af38"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-8441a617593f351a94897b13",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-32ef67f0d8501f6dc7965c83",
+            "evidence-73ef347f61d28c3a023f2890"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-7b0f159266cf00bc5a117d56",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交，需要一个轻松的氛围，而不是直接见面就爆自己的财富，车子，房子等等。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-f7fb59ff690b371995b3af38"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-e1b4b0da1fe6d1b2f6435b60",
+          "statement_kind": "inference",
+          "text": "{\"audience\":\"\",\"body\":\"《视频总结.docx》是一份四段视频内容的文字整理稿，按四个口语化提问或标题分段：人生意义、嘴笨与反应慢、过程与结局、二狗专访。四段各自独立成篇，中心分别是“聚焦当下、别追问山顶的问题”“嘴笨根子在思维逻辑，可用复述与书写训练”“过度看重结局会让过程变成说教”“线下轻松场景加中间人提问，是年轻人高效社交的方式”。材料为观点陈述，未见数据、方法说明或可核查的引用来源。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"conclusion\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3",
+            "evidence-abf2a36034fe42559c8155e7",
+            "evidence-b3c86b632f98e283560613d8",
+            "evidence-f7fb59ff690b371995b3af38"
+          ],
+          "unsupported_summary": "The selected evidence does not establish that the material contains no data, method descriptions, or verifiable citations. The absence of such elements in the provided excerpts does not prove their absence in the entire document, especially since only 4 of 10 available chunks were selected."
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-bf0e379f9df299dac714e55e",
+          "statement_kind": "recommendation",
+          "text": "{\"audience\":\"使用本文内容做分享的读者\",\"body\":\"为四段内容补上出处与背景：在每段内容前补一行来源信息（原视频标题、讲者、发布时间），便于读者判断哪些是个人观点、哪些可进一步查证。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3"
+          ]
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-efb0b52710561eb36eb9c222",
+          "statement_kind": "recommendation",
+          "text": "{\"audience\":\"希望练表达的读者\",\"body\":\"把复述与书写做成每日练习：按文中第二段给出的两个办法，每天用第三视角口述一件当天发生的事，并写一段文字记录同一件事，连续一段时间后回看表达是否更清楚。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3"
+          ]
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-3e30e8b4888dbb3d99366da0",
+          "statement_kind": "recommendation",
+          "text": "{\"audience\":\"希望把本文用于自我调节的读者\",\"body\":\"把“聚焦当下”落成一件具体小事：从今天能实际完成的一件小事入手（例如认真吃完一顿饭、完成手头一项具体任务），记录做完后的感受，而不是先去追问长期目标类的大问题。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-b3c86b632f98e283560613d8"
+          ],
+          "unsupported_summary": "audience is not mentioned in the selected evidence"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-ee852dde7e8f1c6ea519a122",
+          "statement_kind": "recommendation",
+          "text": "{\"audience\":\"整理或使用本文的编辑者\",\"body\":\"补充限定条件与反例：在谈到社交方式与人生意义等观点处，补充适用场景和可能的反例，说明这些是讲者在特定场合的表达，而非普适结论。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+          "evidence_ids": [
+            "evidence-32ef67f0d8501f6dc7965c83",
+            "evidence-f7fb59ff690b371995b3af38"
+          ]
+        }
+      ],
+      "semantic_revision_candidate_indices": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        11
+      ],
+      "preserved_protocol_failure_candidate_indices": [
+        9,
+        10,
+        12
+      ],
+      "missing_requirement_count": 0,
+      "candidate_unchanged": true,
+      "model_accuracy_improvement_demonstrated": false,
+      "known_model_false_rejection": {
+        "candidate_index": 11,
+        "content": "希望把本文用于自我调节的读者",
+        "reason": "Model rejected a generic proposed advice recipient because the source did not mention it; the supplied contract explicitly permits this recipient without an existing assignment.",
+        "limitation": "The program consumes this valid negative receipt; it does not establish that the model judgment is correct. Correct advice can still enter revision."
+      },
+      "natural_business_chain_passed": false
+    },
+    {
+      "evidence_kind": "offline_saved_public_response_replay",
+      "lossless_comparison_quote_binding": true,
+      "saved_coverage_public_response_sha256": "a3852a03fd220d89346c8888c59735aa2a1172e71976c134b164d823ded1f5d2",
+      "original_request_id": "40c69419-3e6b-46c5-9dae-3b206710e975",
+      "original_run_id": "0bd38ad6e3f812f9092302f28427b93ed8b7de6954b986708f6fa95af861f0c1",
+      "provider_calls": 0,
+      "saved_verifier_transports_replayed": 9,
+      "fixture_changes": [
+        "attachment identity remapped consistently to the authorized local fixture",
+        "fixture manifest/provenance/time; source text, source ordering, selections and candidate content retained",
+        "private C aliases remapped for current draft-order strategy; content/kind/source signatures equal"
+      ],
+      "coverage_private_aliases": {
+        "C1": "C3",
+        "C2": "C4",
+        "C3": "C5",
+        "C4": "C6",
+        "C5": "C7",
+        "C6": "C8",
+        "C7": "C9",
+        "C8": "C1",
+        "C9": "C2",
+        "C10": "C10",
+        "C11": "C11",
+        "C12": "C12",
+        "C13": "C13"
+      },
+      "source_chunks": 10,
+      "candidate_count": 13,
+      "coverage_failure": null,
+      "coverage_item_count": 4,
+      "rejected_claims": [
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-f9535beb69cc5e6da7d78f72",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"终了，聚焦眼前的生活，你才能找到人生的意义。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-b3c86b632f98e283560613d8",
+            "evidence-d4b6cd70265778a2ce38f72e"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-32a65d8fbf1ab29f4c79c018",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-41e8286f2c097ce6af549854",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-71a3564a0a307116ed9f3c26",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"二狗的演出，其实问的问题往往也都是这些，车房钱这些问题，看似是一种比较激进的方式，其实效率很高，在很短的时间里，只能通过这些问题，让两个陌生的人最快的方式了解双方，并且在一个轻松，真实的环境里面，大家也不会觉得被过多冒犯，可能有的男生女生不好意思开口，二狗的角色恰恰就是这个中间人的角色，那他就直接了解到ta的需求，很多人认为这样的问答方式过于势利了，说其实爱情跟这些没有关联，我也不是说爱情一定跟这些东西关联，他们想问，不好意思问，只是从他的嘴里帮ta说出来了，ta会好受一点，这样效率也高一点，而且在一个轻松的氛围里来完成这件事情，轻松社交。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-f7fb59ff690b371995b3af38"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-8441a617593f351a94897b13",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-32ef67f0d8501f6dc7965c83",
+            "evidence-73ef347f61d28c3a023f2890"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-7b0f159266cf00bc5a117d56",
+          "statement_kind": "fact",
+          "text": "{\"audience\":\"\",\"body\":\"我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交，需要一个轻松的氛围，而不是直接见面就爆自己的财富，车子，房子等等。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"原文摘录\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-f7fb59ff690b371995b3af38"
+          ],
+          "unsupported_summary": "标为“原文摘录”的内容必须是事实发现，并完整逐字引用唯一已选原文；不能改写、附加说明或同时选择多段原文。"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-e1b4b0da1fe6d1b2f6435b60",
+          "statement_kind": "inference",
+          "text": "{\"audience\":\"\",\"body\":\"《视频总结.docx》是一份四段视频内容的文字整理稿，按四个口语化提问或标题分段：人生意义、嘴笨与反应慢、过程与结局、二狗专访。四段各自独立成篇，中心分别是“聚焦当下、别追问山顶的问题”“嘴笨根子在思维逻辑，可用复述与书写训练”“过度看重结局会让过程变成说教”“线下轻松场景加中间人提问，是年轻人高效社交的方式”。材料为观点陈述，未见数据、方法说明或可核查的引用来源。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"conclusion\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3",
+            "evidence-abf2a36034fe42559c8155e7",
+            "evidence-b3c86b632f98e283560613d8",
+            "evidence-f7fb59ff690b371995b3af38"
+          ],
+          "unsupported_summary": "The selected evidence does not establish that the material contains no data, method descriptions, or verifiable citations. The absence of such elements in the provided excerpts does not prove their absence in the entire document, especially since only 4 of 10 available chunks were selected."
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-bf0e379f9df299dac714e55e",
+          "statement_kind": "recommendation",
+          "text": "{\"audience\":\"使用本文内容做分享的读者\",\"body\":\"为四段内容补上出处与背景：在每段内容前补一行来源信息（原视频标题、讲者、发布时间），便于读者判断哪些是个人观点、哪些可进一步查证。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3"
+          ]
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-efb0b52710561eb36eb9c222",
+          "statement_kind": "recommendation",
+          "text": "{\"audience\":\"希望练表达的读者\",\"body\":\"把复述与书写做成每日练习：按文中第二段给出的两个办法，每天用第三视角口述一件当天发生的事，并写一段文字记录同一件事，连续一段时间后回看表达是否更清楚。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+          "evidence_ids": [
+            "evidence-5a77c6b6752e7b6c03196ac3"
+          ]
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-3e30e8b4888dbb3d99366da0",
+          "statement_kind": "recommendation",
+          "text": "{\"audience\":\"希望把本文用于自我调节的读者\",\"body\":\"把“聚焦当下”落成一件具体小事：从今天能实际完成的一件小事入手（例如认真吃完一顿饭、完成手头一项具体任务），记录做完后的感受，而不是先去追问长期目标类的大问题。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "evidence_ids": [
+            "evidence-b3c86b632f98e283560613d8"
+          ],
+          "unsupported_summary": "audience is not mentioned in the selected evidence"
+        },
+        {
+          "schema_version": "claim-rejection.v2",
+          "claim_id": "attachment-semantic-claim-ee852dde7e8f1c6ea519a122",
+          "statement_kind": "recommendation",
+          "text": "{\"audience\":\"整理或使用本文的编辑者\",\"body\":\"补充限定条件与反例：在谈到社交方式与人生意义等观点处，补充适用场景和可能的反例，说明这些是讲者在特定场合的表达，而非普适结论。\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}",
+          "reason_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+          "evidence_ids": [
+            "evidence-32ef67f0d8501f6dc7965c83",
+            "evidence-f7fb59ff690b371995b3af38"
+          ]
+        }
+      ],
+      "semantic_revision_candidate_indices": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        11
+      ],
+      "preserved_protocol_failure_candidate_indices": [
+        9,
+        10,
+        12
+      ],
+      "missing_requirement_count": 4,
+      "candidate_unchanged": true,
+      "model_accuracy_improvement_demonstrated": false,
+      "known_model_false_rejection": {
+        "candidate_index": 11,
+        "content": "希望把本文用于自我调节的读者",
+        "reason": "Model rejected a generic proposed advice recipient because the source did not mention it; the supplied contract explicitly permits this recipient without an existing assignment.",
+        "limitation": "The program consumes this valid negative receipt; it does not establish that the model judgment is correct. Correct advice can still enter revision."
+      },
+      "natural_business_chain_passed": false
+    }
+  ],
+  "interpretation": "Only the unique lossless comparison quote binding changes. Model verdicts are unchanged; semantic false positives/false rejections and four-turn acceptance remain unproven."
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "path": "apps/api/app/application/verified_section_delivery.py",
+    "same_ast": false,
+    "root_sha256": "ead8a6142dd4f0d3f727c22d0465855c210460dcfbba527c2c6592bfa729e490",
+    "snapshot_sha256": "5acb2064effdabacd14c4f900d9e1fb9108b0179b7b7de8986b61d7f0fc2befc"
+  },
+  {
+    "path": "apps/api/app/application/execution_progress.py",
+    "same_ast": false,
+    "root_sha256": "f1ccf1b7ea5643a6bf308ad411aa2a2da6cb47a7cc2b917470d2de5c275af1c6",
+    "snapshot_sha256": "4f5ea1a6f00ca67278b471f762ab941f2d7504b7eb2ba714a1b3c15f0a9c5b48"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/verified_section.py",
+    "same_ast": false,
+    "root_sha256": "491997da5f1ab4318e00c669229fd588a2d4f87aba2bb18d3382e67e487fa7a2",
+    "snapshot_sha256": "242188b791421522b039b6e84701d12c8b5ee5f4c3da351f645aa9325ee77ca1"
+  },
+  {
+    "path": "apps/api/app/application/goal_verified_section_delivery.py",
+    "same_ast": true,
+    "root_sha256": "3b4977bf725007091a3ef24e59131839d720725f275236b2a59fce6a90f818a2",
+    "snapshot_sha256": "3b4977bf725007091a3ef24e59131839d720725f275236b2a59fce6a90f818a2"
+  },
+  {
+    "path": "apps/api/app/schemas/events.py",
+    "same_ast": true,
+    "root_sha256": "95e4e4ffb7ebd1a1e05ad4cbe96a3eb12380e586c88858d8096bf2953cc360f3",
+    "snapshot_sha256": "95e4e4ffb7ebd1a1e05ad4cbe96a3eb12380e586c88858d8096bf2953cc360f3"
+  }
+]

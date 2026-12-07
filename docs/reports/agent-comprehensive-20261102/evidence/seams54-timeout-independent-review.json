@@ -1,0 +1,44 @@
+{
+  "review": "Independent read-only review of per-call provider timeout versus upstream task deadline.",
+  "blocking_findings": [],
+  "approved_for_release": false,
+  "code_modified_by_reviewer": false,
+  "tests_rerun_by_reviewer": false,
+  "model_calls": 0,
+  "source_sha256": {
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "74e843ecfefe4a2126cf3743e1b1b93ba10e2c1a2f0c0597e59b0de263cde569",
+    "apps/api/app/application/claim_verifier_v2.py": "6c7ecb2f83ca22090d30c78acb317c3f2ea0154192cc90b9fa964fc045715ee0",
+    "apps/api/app/application/container.py": "f3c767c020fca8bbda9f599cd352b75cb4ee87c576ab30109f1c293d2eb4e2c4",
+    "apps/api/app/infrastructure/llm/attachment_semantic_completion.py": "ded41b92bb58e9808fa25dc1b5db9f397cfe45166bc64ef1aed492b71409dd59",
+    "apps/api/app/tests/test_attachment_protocol_repair_deadline.py": "f4cb13182a3f7acfb4838714f5ab8db2e3d151d0fcd564f5d3634ce590bc9a22"
+  },
+  "findings": [
+    "Constructor records whether duration was unspecified before published limits are copied. Binding capacities into a copy preserves that flag, without mutating the shared verifier.",
+    "Published mode: _task_duration returns only upstream timeout (or None). _complete gives each transport the published bound, clips to the original task elapsed remainder, and checks elapsed per-call wall time on return. Thus a 43-second malformed response no longer leaves an artificial 17-second repair allowance when no upstream deadline exists.",
+    "Explicit legacy max_duration_ms retains its shared attempt-plus-repair budget; upstream deadline can only shorten it.",
+    "Coverage, individual verify and grouped batch all use the same policy. Queued jobs derive remaining time when they start from the existing verify_many absolute upstream deadline; no reset of that shared deadline.",
+    "Container full-text and targeted governed callers both pass published limits as None; legacy path still uses explicit constructor defaults. ClaimVerifier passes its remaining absolute task deadline to coverage and semantic entry points.",
+    "Transport adapter independently clips timeout to its provider binding. Existing single protocol repair limit, source failures, permission cancellation and no-content negative outcomes remain unchanged."
+  ],
+  "limits": [
+    "The provider implementation must honor its timeout; this patch does not forcibly interrupt a completion that ignores it.",
+    "No upstream task deadline means finite jobs still each get the published per-call timeout and at most the existing protocol repair. This is not a blanket unlimited retry authorization.",
+    "Recorded local clock-controlled tests establish timeout wiring, not model output quality or completed business delivery."
+  ],
+  "test_evidence": {
+    "seams54-deadline-after.xml": {
+      "sha256": "485beae45e1a1e5897b52d9bfd99b43c61205b51ff2055ac9eb749b250794cb2",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "seams54-deadline-neighbors.xml": {
+      "sha256": "d08898f94d3fb2551d2166fcdcef29cb7bc746ec016b0367dfc5e775a1f4ce03",
+      "tests": "21",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  }
+}

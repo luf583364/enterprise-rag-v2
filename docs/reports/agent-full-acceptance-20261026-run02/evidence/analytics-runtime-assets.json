@@ -1,0 +1,62 @@
+[
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\lf-acceptance\\data-profiles\\81c6ffacfeb5ac9ad18b66e26928c881fab60e1e4cd6f785ff900013a336fde0\\revision-1.json",
+    "sha256": "f031edf30d9865c3e95ce247d5128509862c8ffaae50b935191eac62704153df",
+    "size": 2495
+  },
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\lf-acceptance\\data-profiles\\e9c0cab90707cecfa86f59d8b2fda0c0b6300a0605d9facd278e9a467900c1db\\revision-1.json",
+    "sha256": "90b0247df7397ad8891d186bdc4b08613abb8d445f0bee557975326590ebf5b5",
+    "size": 3053
+  },
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\lf-acceptance\\quality-gates\\000710cb88f318bb8a007811493c5b8bdb73b5620fff5bb70cca7f7115d3f852\\revision-1.json",
+    "sha256": "bddcabe71862ee62bc7b2b152b92a65fc4973e9b99ae5bca228f27c722f9d019",
+    "size": 2079
+  },
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\lf-acceptance\\quality-gates\\587cc013fe980849034e8aab111afae23e94616fd140e0daa3c9898133cc0c66\\revision-1.json",
+    "sha256": "99c2763c567f0c1a5f3e09ab93684d769412ee9d7bece7806c36a114f31b858b",
+    "size": 2512
+  },
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\lf-acceptance\\source-bindings\\10b644613f696e343a8093c46eb9042ea22bf02731ac215afce59d01d51eb8ed\\revision-1.json",
+    "sha256": "f2589f31254b2dabe4c565f9ffac5d832e427d0885bd56027ba9fb119ed0218d",
+    "size": 2043
+  },
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\lf-acceptance\\source-bindings\\3b7a1b61dd5af397a708283fba4a1ba6c9bcdbd95fb13fcd76da0aa45643dae8\\revision-1.json",
+    "sha256": "3c9a327cb36c5c7d6d0a4aa06a245c8312f675df200c19e6d3647706994a61ed",
+    "size": 2675
+  },
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\profiles\\7ffe467e5833b8a93498ad61dcb22c41ca4a9eb22cb728362419e5c495adbc44\\revision-1.json",
+    "sha256": "9f4d61c1f8c71a1dd71e8b9daa170dc736a9df9fb67972c3c335f67b54e368ce",
+    "size": 1467
+  },
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\quality-gates\\56b29c115534ac488011e1971d2903f3e0f81017074200a725e2aed1aec5dedb\\revision-1.json",
+    "sha256": "480e0fabf587663140425671e8fe2cfc7b2cdf1f6336429cf133134474f0d0a7",
+    "size": 2099
+  },
+  {
+    "path": "apps\\api\\data\\analytics-runtime\\source-bindings\\c55eddba8edf4bf952f80b31917d369e13314699928dd8e47fd96f4ff7c697d2\\revision-1.json",
+    "sha256": "ae3e8662691e53151e39c808807d16f4af0a09df5f64ae4a1be889cdd56169b1",
+    "size": 1882
+  },
+  {
+    "path": "apps\\api\\data\\analytics_profiles\\91b0e58fd47a2b64b522d17434828c2f07ea06840cdcf8c51e5f1613eab30cce\\revision-1.json",
+    "sha256": "290963a644343e7a121ea813edda6bd2f6ab154eea23f3d689d1ebef4ec8b987",
+    "size": 1469
+  },
+  {
+    "path": "apps\\api\\data\\analytics_profiles\\91b0e58fd47a2b64b522d17434828c2f07ea06840cdcf8c51e5f1613eab30cce\\revision-2.json",
+    "sha256": "42001cf22d2fe8d145f82e4a1ccf8d5bcf2e75469fbb551419861bd2958735a2",
+    "size": 1469
+  },
+  {
+    "path": "apps\\api\\data\\analytics_quality_gates\\c53a69b338d340e7eb3bc5486a7ad3002d885989cb8a29c0282635cf98ce2b4d\\revision-2.json",
+    "sha256": "e7528480cbc1d5033e97b69222c5ce6210e51bb6f669689a8cc4d206a4a59194",
+    "size": 2105
+  }
+]

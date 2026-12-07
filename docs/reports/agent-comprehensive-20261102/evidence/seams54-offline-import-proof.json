@@ -1,0 +1,17 @@
+{
+  "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+  "server_started": false,
+  "model_calls": 0,
+  "modules": [
+    {
+      "name": "app.application.attachment_semantic_entailment_verifier",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "33368648cf3426fea2ef06af333ead33757f26963709a1871f9254118a1a69ca"
+    },
+    {
+      "name": "app.application.attachment_verification_alignment",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_verification_alignment.py",
+      "sha256": "869fe4f85e9dfdac2c42cb167374077eb58632c45c93b42387be628bef7f7e50"
+    }
+  ]
+}

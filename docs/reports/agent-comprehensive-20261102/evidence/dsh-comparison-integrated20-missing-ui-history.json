@@ -1,0 +1,311 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "199ef41fde2b49018089551f7745d24b",
+      "session_id": "cab1ac2dd3874acfbd3b56e57046372a",
+      "role": "user",
+      "content": "这份材料能确认2025年实际完成了多少次设备点检吗？请按已有材料核对；如果没有对应实际记录，就明确说明不能确认及缺少什么，不要把其他年份或计划值当成答案，也不要反复查找没有新增信息的内容。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": null,
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_f9f1b9b3d2f54551be45235c940a29e1"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T16:17:46.920744+00:00"
+    },
+    {
+      "message_id": "1b752daa150b4b749e2c93af028583b3",
+      "session_id": "cab1ac2dd3874acfbd3b56e57046372a",
+      "role": "assistant",
+      "content": "## 结论\n\n本材料无法确认2025年实际完成的设备点检次数。材料中出现的实际完成值仅有2023年80次和2024年92次，均为2023、2024年度数值；材料未提供2025年度的任何实际点检完成记录，也没有2025年的计划目标。\n\n## 限制说明\n\n- 仅核对已选择的原文范围，未覆盖其余部分。",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "b7b37661-1bf0-4aef-84b4-c74bad780606",
+          "agent_run_id": "3f224f4103fcbbcbb0193a56eedf3c371e52c266331e730b57e349e386cc7026",
+          "sequence": 46,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "limited",
+          "nodes": [],
+          "started_at": "2026-11-02T16:17:43.298208Z",
+          "elapsed_ms": 24640,
+          "operations": [
+            {
+              "operation_id": "op-857a514d4ad9b774",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T16:17:50.742987Z",
+              "finished_at": "2026-11-02T16:17:53.006817Z",
+              "elapsed_ms": 2234,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-4ac3e8cd025565aa",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+              "source_ref": "att_f9f1b9b3d2f54551be45235c940a29e1",
+              "source_name": "年度点检核对测试.docx",
+              "started_at": "2026-11-02T16:17:53.028345Z",
+              "finished_at": "2026-11-02T16:17:53.162297Z",
+              "elapsed_ms": 129,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-76206ce2c11f32da",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T16:17:53.227245Z",
+              "finished_at": "2026-11-02T16:17:57.937206Z",
+              "elapsed_ms": 4671,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-248428ee5cc6450b",
+              "ordinal": 4,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 1 个片段，共 25 个；新增 1 个；文末年度台账核对记录的实际数值（2025年是否含点检实际完成次数）；用户询问2025年实际点检次数，摘要只列2023实际和2024计划，实际值在文末台账；读取年度台账核对记录，确认2025年是否有实际点检完成次数；读到台账记录全部内容，确认2025年实际完成值是否存在",
+              "source_ref": "att_f9f1b9b3d2f54551be45235c940a29e1",
+              "source_name": "年度点检核对测试.docx",
+              "started_at": "2026-11-02T16:17:57.973237Z",
+              "finished_at": "2026-11-02T16:17:58.140157Z",
+              "elapsed_ms": 160,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-4bb828dd871e7ba9",
+              "ordinal": 5,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T16:17:58.208661Z",
+              "finished_at": "2026-11-02T16:18:03.213563Z",
+              "elapsed_ms": 4962,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-8bfdf188189b6e4e",
+              "ordinal": 6,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T16:18:03.242920Z",
+              "finished_at": "2026-11-02T16:18:03.317294Z",
+              "elapsed_ms": 68,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-41cca70377fcaec4",
+              "ordinal": 7,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T16:18:03.403323Z",
+              "finished_at": "2026-11-02T16:18:07.529759Z",
+              "elapsed_ms": 4127,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": {
+          "message": "这份材料能确认2025年实际完成了多少次设备点检吗？请按已有材料核对；如果没有对应实际记录，就明确说明不能确认及缺少什么，不要把其他年份或计划值当成答案，也不要反复查找没有新增信息的内容。",
+          "attachment_refs": [
+            "att_f9f1b9b3d2f54551be45235c940a29e1"
+          ]
+        },
+        "office_skill_run": null,
+        "agent_files": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-ca68a6f70b74cedd6e089339",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-57a3b902cb44108f0dc7ba48",
+            "revision": 1,
+            "artifact_hash": "95af23f18eaaae5128cf2637b9462cc513ddc7a67b4460e4f127553e0330076c"
+          },
+          "request_id": "b7b37661-1bf0-4aef-84b4-c74bad780606",
+          "trace_id": "b7b37661-1bf0-4aef-84b4-c74bad780606",
+          "status": "partial",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-d39aff82dc8710c93865f703",
+              "label": "结论",
+              "order": 0,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-9a0e8e54f2b6fc8b83d1d91c"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-0e77822d3bfe428a6bf808a5",
+                  "evidence-c67ecac973498e21a711f238"
+                ]
+              },
+              "citation_ids": [
+                "citation-e3420365887f6c4a47c754c2",
+                "citation-c9dbb76c345587fdccb9e949"
+              ],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "本材料无法确认2025年实际完成的设备点检次数。材料中出现的实际完成值仅有2023年80次和2024年92次，均为2023、2024年度数值；材料未提供2025年度的任何实际点检完成记录，也没有2025年的计划目标。"
+            },
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-83cea7135324320b70ff4c2c"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-83cea7135324320b70ff4c2c",
+                  "code": "ATTACHMENT_SELECTED_RANGE_ONLY",
+                  "message": "仅核对已选择的原文范围，未覆盖其余部分。",
+                  "severity": "warning"
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 2,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-0e77822d3bfe428a6bf808a5",
+                  "evidence-c67ecac973498e21a711f238"
+                ]
+              },
+              "citation_ids": [
+                "citation-e3420365887f6c4a47c754c2",
+                "citation-c9dbb76c345587fdccb9e949"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-e3420365887f6c4a47c754c2",
+              "evidence_id": "evidence-0e77822d3bfe428a6bf808a5",
+              "source_type": "temporary_attachment",
+              "file_id": "att_f9f1b9b3d2f54551be45235c940a29e1",
+              "file_name": "年度点检核对测试.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b24 | chars:0-286",
+              "preview_text": "年度台账核对记录。下列记录由本合成资料的附录提供，阅读时必须先辨认统计对象、计量单位、覆盖期间和记录性质，再比较计划与实际。本段前部是记录使用说明，并不包含实际完成值。请保留这段说明与后部数据的关联，不要将前部摘要代替完整台账，也不要把同一项目不同年份的数值直接判断为矛盾。核对结论：2024年实际完成设备点检92次；统计期间为2024年1月1日至12月31日，单位为次，范围为同一组设备的年度点检，不包含维修或巡查。2023年80次与2024年92次均为同口径年度实际值；2024年100次是计划目标。因此这些值不冲突，2024年实际比上年增加12次，较当年目标少8次。",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-c9dbb76c345587fdccb9e949",
+              "evidence_id": "evidence-c67ecac973498e21a711f238",
+              "source_type": "temporary_attachment",
+              "file_id": "att_f9f1b9b3d2f54551be45235c940a29e1",
+              "file_name": "年度点检核对测试.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b1 | chars:0-73",
+              "preview_text": "年度摘要：2023年实际完成设备点检80次；2024年年度计划目标为100次。摘要不列2024年实际完成值，实际记录应以文末年度台账核对记录为准。",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_DEGRADED",
+            "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+          ],
+          "created_at": "2026-11-02T16:18:04.573207Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "c868de05a7018a97a11e4395a9e415b165a684b041893efec313aaf1a53cf5bc"
+        }
+      },
+      "request_id": "b7b37661-1bf0-4aef-84b4-c74bad780606",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T16:18:08.210904+00:00"
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "captured_at": "2026-10-26T15:17:32.925Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n当前对话\n本次附件\n对话目录\n1\n个问题\n\n查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。\n\n23:16\n复制\nDHE 助手\n23:16\n处理失败\n回答未完成\n用时 28 秒\n\n当前请求未通过路由校验，请调整问题后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T15:16:49.875Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T15:16:54.070Z",
+        "request_body": "{\"message\":\"查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。\",\"session_id\":\"322d57b43c054ccdb57bc40a71da21a0\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-e5694874-7705-4106-b435-37257cc6424a\",\"expected_session_revision\":0,\"attachment_refs\":[],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"483ba2fd-305c-467c-ad75-d412c95ee7b8\", \"session_id\": \"322d57b43c054ccdb57bc40a71da21a0\", \"timestamp\": \"2026-10-26T15:16:58.040749+00:00\"}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"ROUTE_PLAN_REJECT\", \"flags\": {\"route_plan_disposition\": \"reject\", \"retrieval_skipped\": true, \"execution_skipped\": true, \"reason_codes\": [\"ROUTE_PLAN_REJECT\", \"SEMANTIC_TASK_CANDIDATE_INVALID\"]}, \"clarification\": null, \"terminal_stage\": \"routing\"}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"route_plan_guard\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"当前请求未通过路由校验，请调整问题后重试。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"483ba2fd-305c-467c-ad75-d412c95ee7b8\", \"latency_ms\": 27672}\n\n",
+        "completed": "2026-10-26T15:17:25.766Z"
+      }
+    ]
+  },
+  "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "59d428ac11bf49778cd3896720a3adf0",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "user",
+        "content": "查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:16:56.255810+00:00"
+      },
+      {
+        "message_id": "d8a7f34f3b884bfca4bf4f0473f9f77e",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "assistant",
+        "content": "当前请求未通过路由校验，请调整问题后重试。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "483ba2fd-305c-467c-ad75-d412c95ee7b8",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T15:17:25.732533+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:01:53.833498Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:01:53.833498Z"
+    }
+  },
+  "case_id": "LOGISTICS-03",
+  "question": "查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。",
+  "elapsed_s": 44.512781620025635,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "59d428ac11bf49778cd3896720a3adf0",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "user",
+        "content": "查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:16:56.255810+00:00"
+      },
+      {
+        "message_id": "d8a7f34f3b884bfca4bf4f0473f9f77e",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "assistant",
+        "content": "当前请求未通过路由校验，请调整问题后重试。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "483ba2fd-305c-467c-ad75-d412c95ee7b8",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T15:17:25.732533+00:00"
+      }
+    ],
+    "text": "验\n配色\n当前对话\n本次附件\n对话目录\n1\n个问题\n\n查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。\n\n23:16\n复制\nDHE 助手\n23:17\n处理失败\n回答未完成\n\n当前请求未通过路由校验，请调整问题后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。"
+  },
+  "history_equal_after_reload": true
+}

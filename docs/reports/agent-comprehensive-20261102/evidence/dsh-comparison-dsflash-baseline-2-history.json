@@ -1,0 +1,78 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "b656cea719634e5b8eb4abc7ea29c911",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "role": "user",
+      "content": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_33e7a736f5f9400fbe3706c7dc83abb1"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:05:15.239634+00:00"
+    },
+    {
+      "message_id": "a93b74f0bf3f4479bbff8e13e91c7c3d",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "role": "assistant",
+      "content": "附件的云端分析许可不可用或已到期。文件已解析不代表已获准发送至云端。请由具有外发许可管理权限的管理员，为此文件配置当前接收服务的“附件分析”用途许可后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "62835114-c18d-4528-aedb-a79a02d84927",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-11-02T08:05:20.019315+00:00"
+    },
+    {
+      "message_id": "1bdb093993ee42d78a6eb1b1b7de10e8",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "role": "user",
+      "content": "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 3,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:05:22.713902+00:00"
+    },
+    {
+      "message_id": "ae924724c3db4296b09ad12cc0dce56d",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "role": "assistant",
+      "content": "目前我这边没有可整理的“上面的行动建议”内容：本次请求中附件标识为空 `[]`，也没有可引用的上文文本或指标数据。\n\n请从以下方式中任选一种提供来源：\n1. **上传或选中附件**（例如那份包含行动建议的文档），我会先读取原文；\n2. **直接粘贴文本**（把行动建议段落贴到对话里），我会据此整理。\n\n收到来源后，我会生成一个 Excel 文件，包含以下四列：\n- 主题\n- 行动建议\n- 具体做法\n- 来源类型（原文明确 / 补充建议）\n\n另外，请确认两点，以免我自行推断：\n- “补充建议”是否允许由我基于原文补充？还是仅按原文拆分、出现扩展内容就标注为“补充建议”？\n- 若原文缺少负责人或时间等信息，是否需要另加列（默认为不加，仅四列）。\n\n来源给出后我就开始处理，并输出可下载文件。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": "9b5d4a6b-b3d1-473d-bfb8-d946c2929d07",
+      "ordinal": 4,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:05:28.265001+00:00"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "note": "Current disk fingerprints include earlier task changes; not proof of shared process loading. .env is hash only.",
+  "sha256": {
+    ".env": "f5ca3f53665e74d0175ef4f37bc9b5802542c3769502285a2e249b5d8a62f996",
+    ".env.example": "4d495b7b1e9557cce16ab5a7433471148f2428283358116fe8afee34b79a5c20",
+    "apps/api/app/api/network_policy.py": "fe2e5c756a4e7268d0cc29226d47a100b5ad6fb236297d6e88bfc88cdfb26a0b",
+    "apps/api/app/application/network_policy_service.py": "484a7752b7c01f1cb4909f26f5f203f6cfbbc8747c350e9958bcedccca53c28f",
+    "apps/api/app/application/network_source_service.py": "aea36fab860ce1b1b25787c5299cbb5aa6fb64acf5b4e934101d94a9c4ee5050",
+    "apps/api/app/core/config.py": "206693eac125dbd9c6952f681743ea76af378fca04d983cf9559356456effa18",
+    "apps/api/app/domain/network_policy/contracts.py": "ea3fbdc0881b21aee8ea80c6fee7bd947c4aa39139e0d4609f6dfe54c9b1b8be",
+    "apps/api/app/domain/network_policy/policy.py": "8f5f2277123649e1876ed7d4bac2f625fd8b9af86869e6898f46256548b4cd6e",
+    "apps/api/app/infrastructure/governed_http.py": "a442b333f716f24597b635ee6538a9a54215607fa4fc7f1961f6515e64621eac",
+    "apps/api/app/infrastructure/persistence/sqlite_network_policy_store.py": "db3cd61d806dcbbc3f4b04f3b3744d093989b3858d6c232be15fa7f9afd181c9",
+    "apps/api/app/tests/test_attachment_model_preauthorization.py": "5bc2e95cd93ade7400e89e3ed942762b67f040e05b2ed07b6eb078f3b151349f",
+    "apps/api/app/tests/test_attachment_preauth_acceptance.py": "c8257a292cd934eadeeb906ab16c17ad1c35c2de4b4943624bf5d1551c7c5052",
+    "apps/api/app/tests/test_network_mode_context.py": "b362f6b95c61fc1f8980dc385ec1a365581ac9bcf0b25b97637ae6b2a6d7f728",
+    "apps/api/config/application.example.yaml": "f95dd9b20d4e0be14922cbdc03e6cc5a2a58d79be2a53ad06ec1a3f97363ef01",
+    "apps/api/config/application.local.yaml": "0fe1fc41fbd9d7f562c6a15a9cf26c0bf6b39901ea30893e2df02b9837e35257",
+    "apps/web/src/api/networkPolicy.ts": "ca24dbeb9b4039265fa13f2720b1675b352ab79ebb465b6d17434e322d1a9170",
+    "apps/web/src/components/AppShell.vue": "9088afbc1a940866d8c70c0fdadb6f8a774069cb56ef4204a29ccd5aa8e19275",
+    "apps/web/src/components/SourceEgressGrants.vue": "166f4d232aecfb01cf5c7448c371bad085ccd5b33f3ec7286c7ff8c706080c62",
+    "apps/web/src/stores/dialogue.ts": "d1c1e85ad4c71ec628e57449cf1081ae7ef3592204c930e151d4b013441d74e4",
+    "apps/web/src/views/DialogueView.vue": "fcea6841846e049560b0bdc3b7dc0b6e33cbe5207f06fe15acb0ec952cce1e12",
+    "docs/api/network_policy_v1.md": "7f97b41181ab8aceecce25ca90ccdaba4d46310acefdd302a82305b654a28fd3",
+    "docs/architecture/system_operating_guide.md": "37c294dcbff636ecc9fe7cd52bde39b0fde1653e9166b50225a2fd1a28d70c9c",
+    "docs/decisions/2026-10-25-attachment-model-preauthorization-v1.md": "1a839dbe77ec798fb896d0ef29e9c765e19d9a87c85a05e23f94a9e8f86fa0ef",
+    "docs/plans/2026-10-25-attachment-model-preauthorization.md": "1d8cdf8ff56d00c6c758a41bb4e97ffcb33896e5c2ede77d88f8349017a1f572",
+    "packages/shared-types/src/networkPolicy.ts": "b8462caad45880a486b523986ec7331e6ceb7287dfb782bae4b52539324de9f0"
+  }
+}

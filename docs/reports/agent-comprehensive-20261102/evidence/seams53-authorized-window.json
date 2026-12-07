@@ -1,0 +1,19 @@
+{
+  "authorized": true,
+  "approval_reference": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+  "status": "closed_after_business_failure",
+  "approved_at": "2026-11-05T05:32:42+00:00",
+  "last_new_task_at": "2026-11-05T06:52:42+00:00",
+  "expires_at": "2026-11-05T07:02:42+00:00",
+  "verification_calls_limit": 20,
+  "repair_verification_calls_limit": 20,
+  "business_requests_limit": 8,
+  "business_diagnostic_only": true,
+  "instance": "127.0.0.1:5128",
+  "isolated_ui": "127.0.0.1:5198",
+  "recipient": "DeepSeek",
+  "published_bindings_unchanged": true,
+  "old_windows_not_reused": true,
+  "closed_at": "2026-11-05T06:53:07.021015+00:00",
+  "close_reason": "All permits revoked; owned API/page stopped; business content failed; no dependent requests."
+}

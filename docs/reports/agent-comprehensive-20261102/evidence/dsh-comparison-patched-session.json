@@ -1,0 +1,19 @@
+{
+  "session_id": "a6f1310f953c492bb0f53453d6e4ecc6",
+  "session_type": "dialogue",
+  "title": "DSH 文档三轮真实对照 dsh-comparison-patched",
+  "message_revision": 0,
+  "created_at": "2026-11-02T08:34:05.703579+00:00",
+  "updated_at": "2026-11-02T08:34:05.703579+00:00",
+  "network_binding": {
+    "session_id": "a6f1310f953c492bb0f53453d6e4ecc6",
+    "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "workspace_id": "organization-default",
+    "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "answer_method": "cloud",
+    "answer_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+    "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+    "revision": 1,
+    "created_at": "2026-11-02T08:34:05.703579Z"
+  }
+}

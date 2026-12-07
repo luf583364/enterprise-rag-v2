@@ -1,0 +1,81 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "206d7f50367f4fd296cd13552d93aa9b",
+      "session_id": "721232a7b087474c80c8e7f51cfd4091",
+      "role": "user",
+      "content": "读取这份交接记录，把任务、负责人、截止日期三列逐字摘录为Excel。缺失字段留空，不做分析，不补充建议，不改写原文日期。给我下载文件。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_a2c9f8df8bc04a2c940edb180646b4fc"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:38:41.712515+00:00"
+    },
+    {
+      "message_id": "299f756858004e0883de506b83843040",
+      "session_id": "721232a7b087474c80c8e7f51cfd4091",
+      "role": "assistant",
+      "content": "| 任务 | 负责人 | 截止日期 |\n| --- | --- | --- |\n| 复核序号 | 甲组 | 2026年11月4日 |\n| 清点资料 | 乙组 | 2026年11月6日 |\n| 更新手册 | 待确认 | 待确认 |\n\n[下载 Excel](/api/chat/agent-runs/3b24caf0655bf908681e76db74dd85a418b6470309a030f3f797f79f9193aab6/files/extracted)",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": null,
+        "agent_files": {
+          "type": "agent_files",
+          "run_id": "3b24caf0655bf908681e76db74dd85a418b6470309a030f3f797f79f9193aab6",
+          "session_id": "721232a7b087474c80c8e7f51cfd4091",
+          "files": [
+            {
+              "artifact_id": "extracted",
+              "filename": "extracted.xlsx",
+              "url": "/api/chat/agent-runs/3b24caf0655bf908681e76db74dd85a418b6470309a030f3f797f79f9193aab6/files/extracted",
+              "sha256": "a2e67b127084725e1d7bf517f3a63ec1fedc5f43ded3dac0c7daa77767033354"
+            }
+          ]
+        }
+      },
+      "request_id": "609199fb-553f-4da4-b67b-265cd37c73f8",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:38:50.210633+00:00"
+    },
+    {
+      "message_id": "e1110d018df34b90b9330a5529306ebf",
+      "session_id": "721232a7b087474c80c8e7f51cfd4091",
+      "role": "user",
+      "content": "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 3,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "QUERY_HISTORY_SELECTION_UNAVAILABLE",
+      "created_at": "2026-11-02T08:38:53.771472+00:00"
+    }
+  ]
+}

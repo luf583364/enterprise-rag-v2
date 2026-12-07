@@ -1,0 +1,38 @@
+{
+  "original_run": "agent-full-acceptance-20261026-run02",
+  "original_frozen_at": "2026-10-26T13:37:54.426763+00:00",
+  "source_files": 2744,
+  "current_head": "266cb23bdbdde639aa4ca3643e7a3854909d46f2",
+  "changed_relevant_files": [
+    {
+      "path": "apps/api/app/domain/analytics/time_model.py",
+      "frozen_sha256": "ed4d0751fb8dda069db59e982fe38e7dbebeb54ba5b3ba9fb22bc0f1ff8fa6e1",
+      "current_sha256": "d5f02ee3d94b96ec1dad91a7f3b1e380992e5db4ccdb05afdcfc1716abe5633c"
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_model_preauthorization.py",
+      "frozen_sha256": "5bc2e95cd93ade7400e89e3ed942762b67f040e05b2ed07b6eb078f3b151349f",
+      "current_sha256": "8c5cb4a2bfe31d9b00a1885e518d811cc5064f8e1c4923c8587c1e96ea79774f"
+    },
+    {
+      "path": "apps/api/app/tests/test_attachment_model_runtime.py",
+      "frozen_sha256": "55cef4c3a06c04ee74c6d82455b7399e8e71ef4328d9fb96d450d94c5f9f5650",
+      "current_sha256": "92aac84094610eae6728f7660fa494418a0ac51efc737c5929829e732ebf382d"
+    },
+    {
+      "path": "apps/api/app/tests/test_model_access_store.py",
+      "frozen_sha256": "f146fa42396ebac09f84378b3a3c127da4dced5095b4998fc897dc6cb2b5a53f",
+      "current_sha256": "a95f57e9f91b163ef21d8cb861c9f86dd7ceae85430a80e72790fd875eddbbd2"
+    },
+    {
+      "path": "apps/api/app/tests/test_office_skill_chat.py",
+      "frozen_sha256": "2f4d7739088722ad6cb61b76b0e6d1d9d34b9e5dbc4b7c2015e3d71cc8bb646b",
+      "current_sha256": "0cdaf31d610972d84bf4cd79db6364917f59e92453a08197ac75527e8bc87bfd"
+    },
+    {
+      "path": "apps/api/app/tests/test_routing_flexible_metrics.py",
+      "frozen_sha256": "8f836b80b65f50de4dbc91dcf4038c765ce5bedd46afcc657a170b78b303f998",
+      "current_sha256": "c0ee90f2f53be3c3d930910db27b3f1eac500cb3b698655b4e10c9ffefb28627"
+    }
+  ]
+}

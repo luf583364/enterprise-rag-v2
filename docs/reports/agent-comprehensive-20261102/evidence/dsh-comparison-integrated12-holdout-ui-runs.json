@@ -1,0 +1,20 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "884f5fb2d670bf52360b223aacb9c623f660a3e4280db0af097589c97e6e4e1d",
+      "session_id": "3ed41592f2a04d269a13288f5652324f",
+      "request_id": "87914a3c-42f3-4193-bebd-bb6a5a1ba5f5",
+      "status": "completed",
+      "created_at": 1793622332.819414,
+      "updated_at": 1793622383.787416,
+      "deadline": 1793622632.819414,
+      "attempt": 1,
+      "model_calls": 3,
+      "sequence": 112,
+      "file_count": 0,
+      "error": null
+    }
+  ]
+}

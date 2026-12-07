@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="66" failures="0" errors="0" time="1.943">
+    <testsuite name="src/components/MessageBubble.test.ts" timestamp="2026-11-02T10:29:58.477Z" hostname="Shuker" tests="49" failures="0" errors="0" skipped="0" time="0.357">
+        <testcase classname="src/components/MessageBubble.test.ts" name="distinguishes a local stop from a service failure while retaining the received answer" time="0.008">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress failed before done arrives" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress refused before done arrives" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress cancelled before done arrives" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="explains a restored error user turn without inventing a running task" time="0.003">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="explains a restored streaming user turn without inventing a running task" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders persisted failed work below the user turn without creating assistant facts" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=complete and submitting=false" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=complete and submitting=true" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=streaming and submitting=true" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows an active generic clarification without inferring missing fields (expired=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows an active generic clarification without inferring missing fields (expired=true)" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows safe next steps for a failed plain-text record query and preserves the server answer" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="uses the typed clarification route for progress without masking a real complete outcome" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="uses the typed clarification route for progress without masking a real error outcome" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows recovery once when a business result uses AnswerView=false" time="0.314">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows recovery once when a business result uses AnswerView=true" time="0.002">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders accessible subject choices, expired=false" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders accessible subject choices, expired=true" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the thinking animation in report mode with progress=undefined" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the thinking animation in report mode with progress={ schema_version: &apos;execution-task-progress.v2&apos;, request_id: &apos;r&apos;, agent_run_id: null, sequence: 1, plan_revision: 1, phase: &apos;planning&apos;, status: &apos;running&apos;, nodes: [] }" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the planning animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the execution animation" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the evidence animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the analysis animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the delivery animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; describes execution as processing when no retrieval activity was reported" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; offers one-click reanalysis for a failed attachment request without citations" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; offers one-click reanalysis for a failed attachment request without citations" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps an explicit interruption visible when an approved view arrived before transport failed" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; shows an animated retrieval state only while the assistant is streaming" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase undefined" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity retrieving / phase undefined" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity retrieving / phase evidence" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase analysis" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase delivery" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / complete / " time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / error / " time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / streaming / 已有回答" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for user / streaming / " time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps activity visible after the first answer text without progress events" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=streaming, progress=running" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=false, message=streaming, progress=running" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=complete, progress=running" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=error, progress=running" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=streaming, progress=failed" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; shows recorded seconds for complete" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; shows recorded seconds for error" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; does not invent timing for restored history without a trace" time="0.009">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/components/delivery/DeliveryBlocks.test.ts" timestamp="2026-11-02T10:29:58.482Z" hostname="Shuker" tests="17" failures="0" errors="0" skipped="0" time="0.126">
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; shows four core cards and discloses supplementary and quarterly facts without changing their precision" time="0.007">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; localizes logistics table units while preserving protected states and evidence" time="0.002">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; renders formulas in governed summaries in document mode=false without changing bindings" time="0.107">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; renders formulas in governed summaries in document mode=true without changing bindings" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; uses one collapsed notice while keeping blocking limits directly visible" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; renders wrapped governed tables and preserves masked/conflicted states" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; renders document tables with readable labels, one heading and unchanged values" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; renders citation capsules from the canonical CitationItemV2 list" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; renders a compact public web citation with its title and safe URL" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; labels a temporary attachment citation without exposing its locator" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; keeps database citation lineage out of the ordinary user label" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; projects internal limitation codes to safe business messages" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; renders the requested section label and emphasizes structured findings" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; preserves detailed subcases and emphasis without interpreting embedded HTML" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; collapses long document clauses while preserving every clause and visible recommendations" time="0.002">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; deduplicates legacy limitation messages after safe projection" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/DeliveryBlocks.test.ts" name="delivery blocks &gt; explains material attachment limitations without a generic warning" time="0.001">
+        </testcase>
+    </testsuite>
+</testsuites>

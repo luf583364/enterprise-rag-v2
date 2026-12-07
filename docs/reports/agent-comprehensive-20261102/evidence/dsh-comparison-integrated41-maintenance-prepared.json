@@ -1,0 +1,27 @@
+{
+  "session": {
+    "session_id": "4b40d5b93da8418b9d08027589ac47ee",
+    "session_type": "dialogue",
+    "title": "DSH integrated41 maintenance fresh acceptance",
+    "message_revision": 0,
+    "created_at": "2026-11-04T01:06:11.084679+00:00",
+    "updated_at": "2026-11-04T01:06:11.084679+00:00",
+    "network_binding": {
+      "session_id": "4b40d5b93da8418b9d08027589ac47ee",
+      "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+      "revision": 1,
+      "created_at": "2026-11-04T01:06:11.084679Z"
+    }
+  },
+  "attachment_ref": "att_cfacf213a34c40378de996308797d6c9",
+  "source": {
+    "path": "C:\\Users\\19161\\Desktop\\合同\\东华能源网络安全设备及超融合维保升级方案202604.docx",
+    "sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+    "prompt": "请分析这份维保升级方案，先给出结论，再概览范围、服务与升级内容、关键条件、缺失或待确认事项和可执行建议，区分原文内容与你的补充建议。"
+  }
+}

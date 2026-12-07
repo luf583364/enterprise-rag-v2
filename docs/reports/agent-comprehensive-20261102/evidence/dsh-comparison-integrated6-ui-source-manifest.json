@@ -1,0 +1,7 @@
+{
+  "path": "apps/web/src/styles/agentConversation.css",
+  "before_sha256": "75fd7059a067bae24c02189460bdddb32029837710bc6d99c4c4bd1353adbbf2",
+  "source_sha256": "e1359ac37fbefcca3afcd18d54589f7fb894f6c5bafa711a9cd75e554f039b75",
+  "isolated_sha256": "e1359ac37fbefcca3afcd18d54589f7fb894f6c5bafa711a9cd75e554f039b75",
+  "note": "Approved removal of stale global grid/borders. Previous readgap screenshots retain old style; missing run will verify actual shell rows."
+}

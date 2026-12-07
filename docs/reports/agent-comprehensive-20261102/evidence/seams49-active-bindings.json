@@ -1,0 +1,23 @@
+{
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "activation_revision": 38,
+  "bindings": [
+    {
+      "purpose_id": "answer",
+      "network_mode": "connected",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_id": "deepseek-flash",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_id": "deepseek-v4-pro",
+      "reasoning_effort": null
+    }
+  ],
+  "read_only": true
+}

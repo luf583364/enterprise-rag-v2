@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="13" failures="5" errors="0" time="7.067">
+    <testsuite name="src/stores/chat.delivery-view.test.ts" timestamp="2026-10-26T03:45:50.367Z" hostname="Shuker" tests="13" failures="5" errors="0" skipped="0" time="0.481">
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView failed outcome when transport finishes" time="0.008">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView refused outcome when transport finishes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView partial outcome when transport finishes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView ready outcome when transport finishes" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; renders the same AnswerView DOM from live SSE and hydrated v2 history" time="0.096">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView refused outcome even when history records transport completion" time="0.067">
+            <failure message="expected &apos;&lt;button type=&quot;button&quot; class=&quot;message_…&apos; to contain &apos;已拒绝&apos;" type="AssertionError">
+AssertionError: expected &apos;&lt;button type=&quot;button&quot; class=&quot;message_…&apos; to contain &apos;已拒绝&apos;
+
+- Expected
++ Received
+
+- 已拒绝
++ &lt;button type=&quot;button&quot; class=&quot;message__processing&quot; data-v-a8e5f966&gt;&lt;!----&gt;&lt;span data-v-a8e5f966&gt;回答未完成&lt;/span&gt;&lt;!----&gt;&lt;/button&gt;
+
+ ❯ src/stores/chat.delivery-view.test.ts:185:26
+            </failure>
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView failed outcome even when history records transport completion" time="0.055">
+            <failure message="expected &apos;&lt;button type=&quot;button&quot; class=&quot;message_…&apos; to contain &apos;交付失败&apos;" type="AssertionError">
+AssertionError: expected &apos;&lt;button type=&quot;button&quot; class=&quot;message_…&apos; to contain &apos;交付失败&apos;
+
+- Expected
++ Received
+
+- 交付失败
++ &lt;button type=&quot;button&quot; class=&quot;message__processing&quot; data-v-a8e5f966&gt;&lt;!----&gt;&lt;span data-v-a8e5f966&gt;回答未完成&lt;/span&gt;&lt;!----&gt;&lt;/button&gt;
+
+ ❯ src/stores/chat.delivery-view.test.ts:185:26
+            </failure>
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView partial outcome even when history records transport completion" time="0.063">
+            <failure message="expected &apos;&lt;button type=&quot;button&quot; class=&quot;message_…&apos; to contain &apos;部分交付&apos;" type="AssertionError">
+AssertionError: expected &apos;&lt;button type=&quot;button&quot; class=&quot;message_…&apos; to contain &apos;部分交付&apos;
+
+- Expected
++ Received
+
+- 部分交付
++ &lt;button type=&quot;button&quot; class=&quot;message__processing&quot; data-v-a8e5f966&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; aria-hidden=&quot;true&quot; class=&quot;lucide lucide-check-icon lucide-check&quot; data-v-a8e5f966&gt;&lt;path d=&quot;M20 6 9 17l-5-5&quot;&gt;&lt;/path&gt;&lt;/svg&gt;&lt;span data-v-a8e5f966&gt;回答已完成&lt;/span&gt;&lt;!----&gt;&lt;/button&gt;
+
+ ❯ src/stores/chat.delivery-view.test.ts:185:26
+            </failure>
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView ready outcome even when history records transport completion" time="0.064">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; does not let a saved partial view mask an interrupted message" time="0.058">
+            <failure message="expected &apos;complete&apos; to be &apos;error&apos; // Object.is equality" type="AssertionError">
+AssertionError: expected &apos;complete&apos; to be &apos;error&apos; // Object.is equality
+
+- Expected
++ Received
+
+- error
++ complete
+
+ ❯ src/stores/chat.delivery-view.test.ts:198:38
+            </failure>
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; does not let a saved ready view mask an interrupted message" time="0.06">
+            <failure message="expected &apos;complete&apos; to be &apos;error&apos; // Object.is equality" type="AssertionError">
+AssertionError: expected &apos;complete&apos; to be &apos;error&apos; // Object.is equality
+
+- Expected
++ Received
+
+- error
++ complete
+
+ ❯ src/stores/chat.delivery-view.test.ts:198:38
+            </failure>
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; persists message-structured-result.v2 on the compatibility writer path" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps temporary attachments inside the verified AnswerView renderer" time="0.003">
+        </testcase>
+    </testsuite>
+</testsuites>

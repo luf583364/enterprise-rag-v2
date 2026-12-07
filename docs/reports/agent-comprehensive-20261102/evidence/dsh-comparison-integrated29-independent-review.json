@@ -1,0 +1,172 @@
+{
+  "actual_r1_content_checks": [
+    {
+      "wire_index": 2,
+      "statement_kind": "fact",
+      "slot": "finding",
+      "exact_original_draft": true,
+      "no_duplicate_raw": true,
+      "source_chars": 3246,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ]
+    },
+    {
+      "wire_index": 3,
+      "statement_kind": "fact",
+      "slot": "finding",
+      "exact_original_draft": true,
+      "no_duplicate_raw": true,
+      "source_chars": 3246,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ]
+    },
+    {
+      "wire_index": 4,
+      "statement_kind": "fact",
+      "slot": "finding",
+      "exact_original_draft": true,
+      "no_duplicate_raw": true,
+      "source_chars": 3246,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ]
+    },
+    {
+      "wire_index": 5,
+      "statement_kind": "fact",
+      "slot": "finding",
+      "exact_original_draft": true,
+      "no_duplicate_raw": true,
+      "source_chars": 3246,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ]
+    },
+    {
+      "wire_index": 6,
+      "statement_kind": "recommendation",
+      "slot": "recommendation",
+      "exact_original_draft": true,
+      "no_duplicate_raw": true,
+      "source_chars": 3246,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ]
+    },
+    {
+      "wire_index": 7,
+      "statement_kind": "inference",
+      "slot": "overview",
+      "exact_original_draft": true,
+      "no_duplicate_raw": true,
+      "source_chars": 3246,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ]
+    },
+    {
+      "wire_index": 8,
+      "statement_kind": "inference",
+      "slot": "conclusion",
+      "exact_original_draft": true,
+      "no_duplicate_raw": true,
+      "source_chars": 3246,
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ]
+    }
+  ],
+  "history_label_present": true,
+  "view_label": "补充建议 · 读者",
+  "view_statement_kind": "recommendation",
+  "canonical_evidence_count": 10,
+  "canonical_citation_count": 10,
+  "r2_result": "failed AGENT_MODEL_CALL_LIMIT; supplementary_columns [3] points to source type, unchanged after feedback; no verifier and no artifact",
+  "external_calls_by_reviewer": 0
+}

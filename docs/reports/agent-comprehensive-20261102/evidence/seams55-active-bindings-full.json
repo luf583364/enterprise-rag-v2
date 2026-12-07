@@ -1,0 +1,160 @@
+{
+  "active_release_id": "e1f6df3440c44a3db847726c4fa95ff4",
+  "activation_revision": 41,
+  "state": {
+    "active_release_id": "e1f6df3440c44a3db847726c4fa95ff4",
+    "activation_revision": 41,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-05T08:18:57.266892Z"
+  },
+  "bindings": [
+    {
+      "purpose_id": "answer",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2,
+      "required_capabilities": [],
+      "model_id": "deepseek-flash",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "question_decompose",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2,
+      "required_capabilities": [],
+      "model_id": "deepseek-flash",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "query_rewrite",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2,
+      "required_capabilities": [],
+      "model_id": "deepseek-flash",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "conversation_title",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 3,
+      "required_capabilities": [
+        "structured_output"
+      ],
+      "model_id": "deepseek-v4-pro",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "query_understanding",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 3,
+      "required_capabilities": [
+        "structured_output"
+      ],
+      "model_id": "deepseek-v4-pro",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "workspace_intent",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 3,
+      "required_capabilities": [
+        "structured_output"
+      ],
+      "model_id": "deepseek-v4-pro",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 3,
+      "required_capabilities": [
+        "structured_output"
+      ],
+      "model_id": "kimi-k2.6",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "knowledge_analysis",
+      "network_mode": "connected",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2,
+      "required_capabilities": [
+        "structured_output"
+      ],
+      "model_id": "glm-5.1",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "knowledge_base_rerank",
+      "network_mode": "connected",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2,
+      "required_capabilities": [
+        "structured_output"
+      ],
+      "model_id": "glm-5.1",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "knowledge_base_profile",
+      "network_mode": "connected",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2,
+      "required_capabilities": [
+        "structured_output"
+      ],
+      "model_id": "glm-5.1",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "embedding",
+      "network_mode": "connected",
+      "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2,
+      "required_capabilities": [],
+      "model_id": "embedding-3",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "analysis_planning",
+      "network_mode": "connected",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 3,
+      "required_capabilities": [
+        "structured_output"
+      ],
+      "model_id": "deepseek-v4-pro",
+      "reasoning_effort": null
+    }
+  ]
+}

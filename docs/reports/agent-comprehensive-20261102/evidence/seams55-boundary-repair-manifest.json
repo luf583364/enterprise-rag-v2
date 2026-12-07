@@ -1,0 +1,31 @@
+{
+  "acceptance_batch": "seams55",
+  "approved_by_root": true,
+  "candidate_version": "57ad735cb8753c341461289edbcc4fee9e20646d64616db7b3406cca9bb48d4c",
+  "baseline_candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+  "changed_source_paths": [
+    "apps/api/app/application/attachment_verification_alignment.py"
+  ],
+  "first_deviation_evidence_sha256": {
+    "tests/dsh_comparison_runtime/seams55-initial-qualification/S04_explicit_new_proposal.jsonl": "3803b8888e30c9c69520313fb8c7ab48e31531aea01c154fe18135c30e09a1bb",
+    "tests/dsh_comparison_runtime/seams55-initial-qualification/model-wire.jsonl": "a0c26c70d73cf44f8db2efab22e3e18b97ca3993faecc12b6c7a86e4cb1dbeb7",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams55-boundary-production.patch": "06a4f6e36ccff93a93837536404b6f3db0404f120c57201572648b62355bf4aa"
+  },
+  "case_ids": [
+    "S04_explicit_new_proposal"
+  ],
+  "supplier_call_limit": 2,
+  "impact_by_case": {
+    "C01_missing_status_and_needed_information": "unaffected",
+    "C02_grounded_unknown_and_needed_information": "unaffected",
+    "R46_actual_added_future": "unaffected",
+    "S01_legal_paraphrase": "unaffected",
+    "S02_added_period": "deferred",
+    "S03_added_object": "deferred",
+    "S04_explicit_new_proposal": "affected",
+    "S05_current_status_unknown": "deferred",
+    "H01_grounded_unknown": "deferred",
+    "H02_unsupported_premise_in_advice": "deferred"
+  },
+  "rationale": "Only existing server-separated terminal comma representation changes. Initial C01/C02 use unchanged coverage validation; recorded S01/R46 already cover exact units so this exception cannot change their prior decisions. Prior failures remain unresolved. The other five Kimi cases were never run and remain deferred, not reused. No new prompt, semantic exception or changed frozen expectation."
+}

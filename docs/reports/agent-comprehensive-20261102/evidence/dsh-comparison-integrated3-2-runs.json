@@ -1,0 +1,35 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "01a86ebb7a64f39aa415377f2b992dbedcbc6ab4426b7e261165f02a05010c9e",
+      "session_id": "77b10ce68b284a569c52c1f8f9523342",
+      "request_id": "2a895566-4432-493c-9566-50a22f6cadf1",
+      "status": "completed",
+      "created_at": 1793614624.9016302,
+      "updated_at": 1793614658.6030917,
+      "deadline": 1793614924.9016302,
+      "attempt": 1,
+      "model_calls": 2,
+      "sequence": 31,
+      "file_count": 0,
+      "error": null
+    },
+    {
+      "schema_version": "bounded-chat-run.v1",
+      "run_id": "4aa400a2cce626193e8f8b8c8c9d82c2d40b58435f2892c8f76c43527ac109b2",
+      "session_id": "77b10ce68b284a569c52c1f8f9523342",
+      "request_id": "0bcc3281-5b52-4e46-8866-bddb7ddd5350",
+      "status": "failed",
+      "created_at": 1793614660.156641,
+      "updated_at": 1793614671.4560416,
+      "deadline": 1793614960.156641,
+      "attempt": 1,
+      "model_calls": 1,
+      "sequence": 10,
+      "file_count": 0,
+      "error": "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+    }
+  ]
+}

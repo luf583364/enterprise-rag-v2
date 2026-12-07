@@ -1,0 +1,22 @@
+﻿{
+    "layer":  "real_process_identity_helpers",
+    "owned_root_ids":  [
+                           18944
+                       ],
+    "before":  [
+                   {
+                       "LocalPort":  5100,
+                       "OwningProcess":  50288
+                   }
+               ],
+    "valid_identity":  "accepted",
+    "wrong_identity":  "Port 5100 is occupied by an unidentified process; refusing to reuse it.",
+    "after":  [
+                  {
+                      "LocalPort":  5100,
+                      "OwningProcess":  50288
+                  }
+              ],
+    "shared_ready":  200,
+    "isolated_ready":  200
+}

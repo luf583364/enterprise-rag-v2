@@ -1,0 +1,80 @@
+{
+  "raw_wire_sha256": "0b3a282ce53974ba6170b028275422fd510b78903a16c45913d487f0da374a12",
+  "model_calls": 0,
+  "runtime_loaded": false,
+  "quality_acceptance": false,
+  "replays": [
+    {
+      "wire_index": 7,
+      "candidate_id": "C1",
+      "neutral_unit_ids": [
+        "U5",
+        "U6"
+      ],
+      "accepted_by_receipt_contract": true
+    },
+    {
+      "wire_index": 7,
+      "candidate_id": "C2",
+      "neutral_unit_ids": [
+        "U4",
+        "U5"
+      ],
+      "accepted_by_receipt_contract": true
+    },
+    {
+      "wire_index": 8,
+      "candidate_id": "C1",
+      "neutral_unit_ids": [
+        "U5",
+        "U6"
+      ],
+      "accepted_by_receipt_contract": true
+    },
+    {
+      "wire_index": 8,
+      "candidate_id": "C2",
+      "neutral_unit_ids": [
+        "U4",
+        "U5"
+      ],
+      "accepted_by_receipt_contract": true
+    },
+    {
+      "wire_index": 15,
+      "candidate_id": "C1",
+      "neutral_unit_ids": [
+        "U5",
+        "U6"
+      ],
+      "accepted_by_receipt_contract": true
+    },
+    {
+      "wire_index": 15,
+      "candidate_id": "C2",
+      "neutral_unit_ids": [
+        "U4",
+        "U5"
+      ],
+      "accepted_by_receipt_contract": true
+    },
+    {
+      "wire_index": 16,
+      "candidate_id": "C1",
+      "neutral_unit_ids": [
+        "U5",
+        "U6"
+      ],
+      "accepted_by_receipt_contract": true
+    },
+    {
+      "wire_index": 16,
+      "candidate_id": "C2",
+      "neutral_unit_ids": [
+        "U4",
+        "U5"
+      ],
+      "accepted_by_receipt_contract": true
+    }
+  ]
+}

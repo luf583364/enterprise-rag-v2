@@ -1,0 +1,45 @@
+{
+  "selected_original_data_rows": [
+    4,
+    5,
+    6,
+    13,
+    14
+  ],
+  "delivered_original_data_rows": [
+    4,
+    5,
+    6,
+    13
+  ],
+  "removed_selected_rows": [
+    14
+  ],
+  "old_four_columns_preserved": true,
+  "retained_cells_preserved": true,
+  "cell_differences": [],
+  "retained_styles_preserved": true,
+  "style_differences": [],
+  "column_widths_preserved": true,
+  "sheet_name_preserved": true,
+  "new_column_kinds": [
+    "supplementary"
+  ],
+  "new_column_last": true,
+  "new_values": [
+    "补充建议：能在1—2分钟内用第三视角完整复述一件当天经历，复述结束后他人（或自己复听录音）能说出事件的起因、经过和结果三个重点",
+    "补充建议：当月至少完成1封信（写给过去五年或十年的自己，或写给对象），写完后能指出信中最想传达的一个核心感受",
+    "补充建议：连续一周记录自己使用“那咋了”类口头禅的次数；在需要表达的场合至少3次改用完整句子替代口头禅，并记录对方反应",
+    "补充建议：连续4周每周完成1次复述练习、连续3个月每月完成1封信，并在自查记录中“是否抓住重点”“是否用概率视角替代以偏概全”两项都已勾选"
+  ],
+  "delivery_notes": [
+    [
+      "核对范围与限制"
+    ],
+    [
+      "本次仅交付通过核对的 4 行；候选共 5 行，另有 1 行未通过核对并已移除。此文件为部分结果，不能视为全部建议均已确认。\n已移除缺少证据支持或不满足证据约束的候选内容。\n来源类型列沿用原表，说明原有内容的来源；新增列中标注“补充建议”的内容为本次建议，不是原文既定要求。"
+    ]
+  ],
+  "full_selected_table_delivered": false,
+  "assessment": "Partial: old cells/styles retained and appended standards explicitly supplementary. One selected row was rejected; the workbook and chat disclose 4 of 5. Not a complete original-task pass."
+}

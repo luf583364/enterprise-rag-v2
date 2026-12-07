@@ -1,0 +1,1279 @@
+{
+  "started_at": "2026-10-25T16:53:43.037Z",
+  "kind": "xlsx",
+  "mocked_responses": 0,
+  "chat": [
+    {
+      "payload": {
+        "message": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+        "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+        "history": [],
+        "stream": true,
+        "workspace_mode": "auto",
+        "execution_progress_version": "execution-task-progress.v2",
+        "report_delivery_progress_version": "report-delivery-progress.v1",
+        "delivery_stream_version": "delivery-stream.v1",
+        "client_correlation_id": "turn-56dc63f5-40d1-4ca2-bb34-895922d310c2",
+        "expected_session_revision": 21,
+        "attachment_refs": [
+          "att_b1a05082b83d4016b56b8e84ea061630"
+        ],
+        "attachment_analysis_refresh": false,
+        "delivery_preference": "answer",
+        "network_contract_version": "network-policy.v1",
+        "answer_method": "cloud",
+        "expected_network_binding_revision": 1
+      },
+      "at": "2026-10-25T16:54:14.945Z"
+    }
+  ],
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/messages/34e8f91ae6094e4b8e6cc01c72b19816/feedback",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/messages/2b14483bf65c4dea82d3914389596049/feedback",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/messages/34e8f91ae6094e4b8e6cc01c72b19816/feedback",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/attachments/originals",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/attachments/originals/att_b1a05082b83d4016b56b8e84ea061630/jobs",
+      "status": 202
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/jobs/attjob_a268e94e44af442e9cb6f0a614447b7c",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/jobs/attjob_a268e94e44af442e9cb6f0a614447b7c",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/memory-capability",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/messages/34e8f91ae6094e4b8e6cc01c72b19816/feedback",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "original_file": {
+    "name": "工作计划表.xlsx",
+    "bytes": 19191,
+    "sha256": "ec02452d9dce0685b7dc6a6de745d64df866fc0c9f62ec5729cc416a5ca63780"
+  },
+  "history_before": [
+    {
+      "message_id": "6d082ac838a740bcae7be4daf4a59fc7",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_4de1f51e9f4c433f87ad66d4caf984e3"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T09:01:08.923577+00:00"
+    },
+    {
+      "message_id": "52111d1ccb57422f8b7255a664f9df2f",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "67f0bb9b-d677-4b35-a18a-64d088706b58",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",
+      "created_at": "2026-10-25T09:01:24.429207+00:00"
+    },
+    {
+      "message_id": "b61e41b0cc064e10ac7b7b808331dd92",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_758ce3ce1f9740fd899530c18c42d90c"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 3,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T09:33:22.702559+00:00"
+    },
+    {
+      "message_id": "c5b63bb0ee634b1abfc315f6487f25cd",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "a86bf600-d12d-4157-9e5d-582a15037de3",
+      "ordinal": 4,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",
+      "created_at": "2026-10-25T09:33:37.972117+00:00"
+    },
+    {
+      "message_id": "ee54c76c000e407386bd768d9981fe8c",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_cc6333708c374c73a72b03413d04dbf2"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 5,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T09:34:55.479736+00:00"
+    },
+    {
+      "message_id": "bb68da7bedbf42408c9e2310532d1eb6",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "36b22297-16c4-44af-a6b2-ab642b0f1d27",
+      "ordinal": 6,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",
+      "created_at": "2026-10-25T09:35:10.014072+00:00"
+    },
+    {
+      "message_id": "1ede5e1c8d094d2aac2756365aaf39a1",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（2025年月、重要假期机房安全及运维检查记录.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_50359a9af1014d599d18a5b43255fdf2"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 7,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "stream_interrupted",
+      "created_at": "2026-10-25T10:13:51.283240+00:00"
+    },
+    {
+      "message_id": "7e9765b535af472daa7f51c377427386",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_a270245d38e3473889496b0ab2feb94a"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 8,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T10:18:11.415926+00:00"
+    },
+    {
+      "message_id": "32072b782cc1484585d1c974b0e4e1f7",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件的云端分析许可不可用或已到期，请更新该附件的许可后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "ad5b0a66-8b4b-45d5-9230-7de2c6c20b14",
+      "ordinal": 9,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T10:18:28.156510+00:00"
+    },
+    {
+      "message_id": "661f5b2eb22142579dc6704772563270",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_bf3ff6b76b9f4b489e498ff35bc39fb0"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 10,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T13:55:19.828138+00:00"
+    },
+    {
+      "message_id": "5593215053db465d9b17f8c981c0e0e1",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件的云端分析许可不可用或已到期。文件已解析不代表已获准发送至云端。请由具有外发许可管理权限的管理员，为此文件配置当前接收服务的“附件分析”用途许可后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "2c723281-95e4-4c99-a54a-518b081e093e",
+      "ordinal": 11,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T13:55:35.902219+00:00"
+    },
+    {
+      "message_id": "48137e3cc0ed4995bd61dc5ab1a69fce",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 12,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T14:43:15.959827+00:00"
+    },
+    {
+      "message_id": "34e8f91ae6094e4b8e6cc01c72b19816",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "请补充第 1 项中第 1 份文档的完整名称。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "6c57ddf1-64c8-4d4e-a041-4baab3969d7f",
+      "ordinal": 13,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T14:43:36.052492+00:00"
+    },
+    {
+      "message_id": "bfa6128e98e7477599b3e2964fc48619",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_e7709b76239e4410becc0947a1562568"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 14,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T14:54:49.229139+00:00"
+    },
+    {
+      "message_id": "ab81d5e3419c42cc9f19b250d4a20724",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "a6030158-72de-475a-b9c0-984892198ada",
+      "ordinal": 15,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T14:56:07.313225+00:00"
+    },
+    {
+      "message_id": "f3dd0336072246ef97b751fb064c58b8",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_71d8eb6d38a74cf5a77eb50b1d038e48"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 16,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T15:04:57.268002+00:00"
+    },
+    {
+      "message_id": "52725af07c8542058c37da3a730d3ecc",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+      "ordinal": 17,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T15:06:11.545253+00:00"
+    },
+    {
+      "message_id": "d99b9b15d38f483a89d76026803e61ad",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_9091a36043784f049d5db4dd9ef70188"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 18,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T16:06:54.093694+00:00"
+    },
+    {
+      "message_id": "6f7dea84bb474c3ab4588850fc0f263e",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "612d5862-7bdf-49b6-9926-8cfbe8a4898d",
+      "ordinal": 19,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T16:08:14.628716+00:00"
+    },
+    {
+      "message_id": "f4d07f6502184f9eaf650ee42a57794f",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_5a322d77fb804930b7837ce5678204b5"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 20,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T16:36:19.624141+00:00"
+    },
+    {
+      "message_id": "c35148a0fe82444f839857182de8d67f",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "da949130-1464-422f-a303-c710eec57bb8",
+      "ordinal": 21,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T16:37:36.840562+00:00"
+    }
+  ],
+  "parsed_at": "2026-10-25T16:54:13.865Z",
+  "chat_status": 200,
+  "history_after": [
+    {
+      "message_id": "6d082ac838a740bcae7be4daf4a59fc7",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_4de1f51e9f4c433f87ad66d4caf984e3"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T09:01:08.923577+00:00"
+    },
+    {
+      "message_id": "52111d1ccb57422f8b7255a664f9df2f",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "67f0bb9b-d677-4b35-a18a-64d088706b58",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",
+      "created_at": "2026-10-25T09:01:24.429207+00:00"
+    },
+    {
+      "message_id": "b61e41b0cc064e10ac7b7b808331dd92",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_758ce3ce1f9740fd899530c18c42d90c"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 3,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T09:33:22.702559+00:00"
+    },
+    {
+      "message_id": "c5b63bb0ee634b1abfc315f6487f25cd",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "a86bf600-d12d-4157-9e5d-582a15037de3",
+      "ordinal": 4,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",
+      "created_at": "2026-10-25T09:33:37.972117+00:00"
+    },
+    {
+      "message_id": "ee54c76c000e407386bd768d9981fe8c",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_cc6333708c374c73a72b03413d04dbf2"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 5,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T09:34:55.479736+00:00"
+    },
+    {
+      "message_id": "bb68da7bedbf42408c9e2310532d1eb6",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "36b22297-16c4-44af-a6b2-ab642b0f1d27",
+      "ordinal": 6,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",
+      "created_at": "2026-10-25T09:35:10.014072+00:00"
+    },
+    {
+      "message_id": "1ede5e1c8d094d2aac2756365aaf39a1",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（2025年月、重要假期机房安全及运维检查记录.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_50359a9af1014d599d18a5b43255fdf2"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 7,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "stream_interrupted",
+      "created_at": "2026-10-25T10:13:51.283240+00:00"
+    },
+    {
+      "message_id": "7e9765b535af472daa7f51c377427386",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_a270245d38e3473889496b0ab2feb94a"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 8,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T10:18:11.415926+00:00"
+    },
+    {
+      "message_id": "32072b782cc1484585d1c974b0e4e1f7",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件的云端分析许可不可用或已到期，请更新该附件的许可后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "ad5b0a66-8b4b-45d5-9230-7de2c6c20b14",
+      "ordinal": 9,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T10:18:28.156510+00:00"
+    },
+    {
+      "message_id": "661f5b2eb22142579dc6704772563270",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_bf3ff6b76b9f4b489e498ff35bc39fb0"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 10,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T13:55:19.828138+00:00"
+    },
+    {
+      "message_id": "5593215053db465d9b17f8c981c0e0e1",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件的云端分析许可不可用或已到期。文件已解析不代表已获准发送至云端。请由具有外发许可管理权限的管理员，为此文件配置当前接收服务的“附件分析”用途许可后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "2c723281-95e4-4c99-a54a-518b081e093e",
+      "ordinal": 11,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T13:55:35.902219+00:00"
+    },
+    {
+      "message_id": "48137e3cc0ed4995bd61dc5ab1a69fce",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 12,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T14:43:15.959827+00:00"
+    },
+    {
+      "message_id": "34e8f91ae6094e4b8e6cc01c72b19816",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "请补充第 1 项中第 1 份文档的完整名称。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "6c57ddf1-64c8-4d4e-a041-4baab3969d7f",
+      "ordinal": 13,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T14:43:36.052492+00:00"
+    },
+    {
+      "message_id": "bfa6128e98e7477599b3e2964fc48619",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_e7709b76239e4410becc0947a1562568"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 14,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T14:54:49.229139+00:00"
+    },
+    {
+      "message_id": "ab81d5e3419c42cc9f19b250d4a20724",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "a6030158-72de-475a-b9c0-984892198ada",
+      "ordinal": 15,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T14:56:07.313225+00:00"
+    },
+    {
+      "message_id": "f3dd0336072246ef97b751fb064c58b8",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_71d8eb6d38a74cf5a77eb50b1d038e48"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 16,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T15:04:57.268002+00:00"
+    },
+    {
+      "message_id": "52725af07c8542058c37da3a730d3ecc",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+      "ordinal": 17,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T15:06:11.545253+00:00"
+    },
+    {
+      "message_id": "d99b9b15d38f483a89d76026803e61ad",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_9091a36043784f049d5db4dd9ef70188"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 18,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T16:06:54.093694+00:00"
+    },
+    {
+      "message_id": "6f7dea84bb474c3ab4588850fc0f263e",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "612d5862-7bdf-49b6-9926-8cfbe8a4898d",
+      "ordinal": 19,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T16:08:14.628716+00:00"
+    },
+    {
+      "message_id": "f4d07f6502184f9eaf650ee42a57794f",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_5a322d77fb804930b7837ce5678204b5"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 20,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T16:36:19.624141+00:00"
+    },
+    {
+      "message_id": "c35148a0fe82444f839857182de8d67f",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "da949130-1464-422f-a303-c710eec57bb8",
+      "ordinal": 21,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T16:37:36.840562+00:00"
+    },
+    {
+      "message_id": "6ed880bf88804572a301b18139d500dc",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "user",
+      "content": "请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_b1a05082b83d4016b56b8e84ea061630"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 22,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T16:54:19.103489+00:00"
+    },
+    {
+      "message_id": "a3e19d94131b4908a87dec59a3733b9e",
+      "session_id": "session-c8561e3f-d54a-4880-8113-3212b5f3ac1c",
+      "role": "assistant",
+      "content": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "291000f0-d253-4718-b4b3-40347120e34f",
+      "ordinal": 23,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T16:55:36.914768+00:00"
+    }
+  ],
+  "live_text": "A\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 73\n00:37\n智能对话 81\n00:35\n更早\n智能对话 80\n10/25\n智能对话 79\n10/25\n智能对话 78\n10/25\n智能对话 76\n10/25\n智能对话 77\n10/25\n智能对话 75\n10/25\n智能对话 74\n10/25\n智能对话 72\n10/24\n诊断强制记录验收（公开合成问题）\n10/24\n智能对话 70\n10/23\n快照采集验收（公开合成问题）\n10/23\n智能对话 68\n10/23\n智能对话 67\n10/23\n智能对话 66\n10/22\n知识内容问答日期边界验证\n10/22\n知识内容问答日期边界验证\n10/22\n知识内容问答日期边界验证\n10/22\n知识内容问答日期边界验证\n10/22\n可靠性验收（公开合成）\n10/22\n智能对话 60\n10/22\n智能对话 59\n10/22\n智能对话 58\n10/22\n智能对话 57\n10/22\n智能对话 56\n10/22\n智能对话 55\n10/22\n智能对话 54\n10/22\n10/21\n分析2025全年销售额\n10/21\n查询2025年销售总额\n10/21\n10/21\n10/21\n10/21\n受控月度汇总模型解读验收\n10/21\n受控月度汇总模型解读验收·总额\n10/20\n受控月度汇总模型解读验收·总额\n10/20\n受控月度汇总模型解读验收\n10/20\n受控月度汇总模型解读验收\n10/20\n受控月度汇总模型解读验收\n10/20\n年度销售查询修复验收\n10/20\n月度解读与流式交付验收\n10/20\n综合方案LF标准报表本地技术复验\n10/20\n综合方案LF标准报表本地技术复验\n10/20\n综合方案在途刷新before（合成）\n10/20\n综合方案LF标准报表本地技术复验\n10/20\n综合方案日期追问after（公开合成）\n10/20\n综合方案日期追问before（公开合成）\n10/20\nR2公开合成TXT原件上传（不解析）\n10/20\n综合方案显式停止after（合成）\n10/20\n综合方案在途刷新after（合成）\n10/20\n综合方案句中指代after（合成）\n10/20\n综合方案句中指代after（合成）\n10/20\n综合方案在途刷新before（合成）\n10/20\n综合方案句中指代before（合成）\n10/20\n综合方案普通概括修后复验（合成）\n10/20\n综合方案刷新恢复合成验证\n10/20\n综合方案准入形状after（合成）\n10/20\n综合方案准入形状after（合成）\n10/20\n综合方案准入形状before（合成）\n10/20\n综合方案准入形状before（合成）\n10/20\n比较两文档用途内容与差异\n10/19\n归纳碳纤维产品定位与技术优势\n10/17\n比较两文档用途核心与差异\n10/17\n归纳碳纤维项目技术特点与产品定位\n10/17\n归纳碳纤维项目技术特点与产品定位\n10/17\n比较两文档用途核心与差异\n10/17\n10/17\n默写醉翁亭记\n10/17\n10/16\n介绍一下东华能源\n10/14\n普通对话\n09/23\n查询订单RD3601803140042\n09/20\n对比2019年和2020年销售额\n09/17\n查询T03订单销售记录概要\n09/11\n自己\n09/02\n查询订单RD3601803140042\n09/01\n查询订单RD3601803140042\n08/14\n查询订单RD3601803140042\n07/27\n查询订单RD3601803140042\n07/27\n查询订单RD3601803140042\n07/27\n\n81 个对话 · 按时间分组\n\n智能对话 73\n本次附件\n对话目录\n12\n个问题\n附件已移除或不可访问\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 17:01\n复制\nDHE 助手\n周日 17:01\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n附件已移除或不可访问\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 17:33\n复制\nDHE 助手\n周日 17:33\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n附件已移除或不可访问\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 17:34\n复制\nDHE 助手\n周日 17:35\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n2025年月、重要假期机房安全及运维检查记录.xlsx\n\n请分析文件（2025年月、重要假期机房安全及运维检查记录.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n这条提问未完成\n\n请检查连接后重新发送。\n\n周日 18:13\n复制\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 18:18\n复制\nDHE 助手\n周日 18:18\n处理失败\n回答未完成\n\n附件的云端分析许可不可用或已到期，请更新该附件的许可后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 21:55\n复制\nDHE 助手\n周日 21:55\n处理失败\n回答未完成\n\n附件的云端分析许可不可用或已到期。文件已解析不代表已获准发送至云端。请由具有外发许可管理权限的管理员，为此文件配置当前接收服务的“附件分析”用途许可后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 22:43\n复制\nDHE 助手\n周日 22:43\n回答已完成\n\n请补充第 1 项中第 1 份文档的完整名称。\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 22:54\n复制\nDHE 助手\n周日 22:56\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 23:04\n复制\nDHE 助手\n周日 23:06\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n00:06\n复制\nDHE 助手\n00:08\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n00:36\n复制\nDHE 助手\n00:37\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n00:54\n复制\nDHE 助手\n00:54\n处理失败\n进度已停止更新\n查看 1 个处理步骤\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "latest_answer_text": "DHE 助手\n00:54\n处理失败\n进度已停止更新\n查看 1 个处理步骤\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情",
+  "reloaded_text": "A\n配色\n智能对话 73\n本次附件\n对话目录\n12\n个问题\n附件已移除或不可访问\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 17:01\n复制\nDHE 助手\n周日 17:01\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n附件已移除或不可访问\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 17:33\n复制\nDHE 助手\n周日 17:33\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n附件已移除或不可访问\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 17:34\n复制\nDHE 助手\n周日 17:35\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n2025年月、重要假期机房安全及运维检查记录.xlsx\n\n请分析文件（2025年月、重要假期机房安全及运维检查记录.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n这条提问未完成\n\n请检查连接后重新发送。\n\n周日 18:13\n复制\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 18:18\n复制\nDHE 助手\n周日 18:18\n处理失败\n回答未完成\n\n附件的云端分析许可不可用或已到期，请更新该附件的许可后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 21:55\n复制\nDHE 助手\n周日 21:55\n处理失败\n回答未完成\n\n附件的云端分析许可不可用或已到期。文件已解析不代表已获准发送至云端。请由具有外发许可管理权限的管理员，为此文件配置当前接收服务的“附件分析”用途许可后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 22:43\n复制\nDHE 助手\n周日 22:43\n回答已完成\n\n请补充第 1 项中第 1 份文档的完整名称。\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 22:54\n复制\nDHE 助手\n周日 22:56\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 23:04\n复制\nDHE 助手\n周日 23:06\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n00:06\n复制\nDHE 助手\n00:08\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n00:36\n复制\nDHE 助手\n00:37\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n工作计划表.xlsx\n\n请分析文件（工作计划表.xlsx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n00:54\n复制\nDHE 助手\n00:55\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "reloaded_answer_text": "DHE 助手\n00:55\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情",
+  "grant_writes": [],
+  "gate": "captured_requires_semantic_review",
+  "finished_at": "2026-10-25T16:55:48.834Z"
+}

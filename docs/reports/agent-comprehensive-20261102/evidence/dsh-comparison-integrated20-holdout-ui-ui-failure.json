@@ -1,0 +1,12 @@
+{
+  "error": "TimeoutError: page.goto: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:5198/dialogue\", waiting until \"networkidle\"\u001b[22m\n",
+  "errors": [],
+  "url": "http://127.0.0.1:5198/dialogue",
+  "body": "本\n配色\n今天有什么需要一起完成？\n\n从一个问题开始，让知识与数据为工作提供帮助。\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nDeepSeek V4 Pro · 0813\n\n将发送至 DeepSeek 官方 API、智谱 AI（当前服务）\n\n查企业知识\n制度、流程与企业资料\n阅读文件\n内容梳理与重点提取\n分析业务\n业务提问与变化分析\n\n选择一个起点，补充你的问题；也可以直接输入。",
+  "textareas": [
+    {
+      "label": "输入对话问题",
+      "placeholder": "输入问题，或上传文件…"
+    }
+  ]
+}

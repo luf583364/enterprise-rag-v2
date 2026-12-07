@@ -1,0 +1,82 @@
+{
+  "task": "Demand-driven attachment output and v2 stream same-version backend integration",
+  "historical_red_reconciliation": "Seven regression.txt failures and core3/document red checks referenced old mandatory slots/headings/order. Those assertions were already updated by concurrent demand-output work before this run; no production failure reproduced.",
+  "changes": {
+    "production": [],
+    "test_delivery_incremental_stream_v1.py": "Extended existing actual chat route matrix from no negotiation/v1 to none/v1/v2; verifies actual SSE event versions and v2 capabilities plus v1 wire omission.",
+    "test_attachment_request_coverage_runtime.py": "Two historical scope tests now assert the real covered Claim ID/text maps to the editable original draft content/slot, rather than assuming pre-change semantic sorting index2. Historical-vs-current-state business expectation is unchanged."
+  },
+  "commands": [
+    "python -m pytest apps/api/app/tests/test_attachment_demand_output.py apps/api/app/tests/test_attachment_draft_strategy.py apps/api/app/tests/test_attachment_document_template.py apps/api/app/tests/test_attachment_full_text_delivery.py apps/api/app/tests/test_attachment_semantic_analysis_strategy.py apps/api/app/tests/test_attachment_analysis_reuse.py apps/api/app/tests/test_goal_analysis_quality.py apps/api/app/tests/test_delivery_incremental_stream_v1.py -q",
+    "python -m pytest apps/api/app/tests/test_delivery_incremental_stream_v1.py -q -k actual_chat_route_requires_switch_stream_and_version",
+    "python -m pytest apps/api/app/tests/test_attachment_request_coverage_runtime.py -q -k partial_scope_match_overrides_overall_positive_and_drives_existing_revision"
+  ],
+  "reports": [
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-demand-regression.xml",
+      "result": {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "207",
+        "time": "78.990",
+        "timestamp": "2026-11-05T12:27:09.543699+08:00",
+        "hostname": "Shuker"
+      }
+    },
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-v2-api-negotiation.xml",
+      "result": {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "12",
+        "time": "9.961",
+        "timestamp": "2026-11-05T12:28:37.307117+08:00",
+        "hostname": "Shuker"
+      }
+    },
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-order-tests.xml",
+      "result": {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "2",
+        "time": "3.543",
+        "timestamp": "2026-11-05T12:29:39.336489+08:00",
+        "hostname": "Shuker"
+      }
+    }
+  ],
+  "files_sha256_at_handoff": {
+    "apps/api/app/tests/test_delivery_incremental_stream_v1.py": "34f54fc317afce6ff3ca5545ba2a7fbb63bf6ff4f8a267af98d36cae488314f2",
+    "apps/api/app/tests/test_attachment_request_coverage_runtime.py": "87a9924fcfdf8b5368264bb44c4586e5e80d4b93e1e906a466bc24c3d6fad083",
+    "apps/api/app/application/answer_view_projector_v1.py": "e954d4bcb9a22189ae76c28a24d985bd632b464a1ac6f99eaadf667a0a917ffa",
+    "apps/api/app/application/attachment_analysis_reuse.py": "36a9eb780f35d0d03a14fcaf1f5c6eb65a9ddb2623af424837cb68173f0c93a3",
+    "apps/api/app/application/attachment_draft_strategy.py": "b446de6e5b5a0907d9c789963002000c7aa25ea1d00f935c2ba70187853a9865",
+    "apps/api/app/application/attachment_full_text_delivery.py": "6928c832507a77fac186cea988548a266074b92f2ac9aa11617dc094cbc2dde0",
+    "apps/api/app/application/attachment_semantic_analysis_strategy.py": "634c03a96e654a24d81b1ca573ad0e925a19f651cdb30671e336d844f63f0c68",
+    "apps/api/app/application/delivery_incremental_stream_v1.py": "c39b7275ba490a68e2e165b61ec3d30abdffff579303800ca62cbfa86effee28",
+    "apps/api/app/application/delivery_planner_v1.py": "fc3019c7cdef702bd77fe5df385f3240e0c019fca312d544b1c31e62f5418af6",
+    "apps/api/app/application/delivery_view_stream_v1.py": "008635a8623f9714032d0b7627c3f2771df7b064f16c919c8e4fee51dfb0ff09",
+    "apps/api/app/application/goal_document_analysis.py": "26bdec0c3cc194a1ef28b8e15e2aa58c78bfa916b427d67d339a5aff8dbe7445",
+    "apps/api/app/schemas/chat.py": "bbc63b8ccea649187a4e655f83ceca23454e2611b9bce1ef74a68a1819d77666",
+    "apps/api/app/schemas/events.py": "ae6922f6e767cacaaaa5bc42d10ebdd02ff6083a9085c415088e89a77711af23",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "f7ef07970d4c629ecd5216bffa68c6fe63d7bf124e57a9a597fec0044e3c009b",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "49e1ca08ebe0a1542f71d1487ae27507e6a970782d30d0c9f791070049eb57e9",
+    "apps/api/app/domain/agent_run/delivery_stream_v1.py": "fb8305c32cafb681533b006590fdf410b0433e84a5c799d8e90a1e02c9c41257"
+  },
+  "no_model_calls": true,
+  "external_calls": 0,
+  "runtime_loaded": false,
+  "limitations": [
+    "No natural model business task or daily-environment release verified here.",
+    "The four optional-coverage graph cases and 26 prior neighbor checks were not rerun.",
+    "Sibling semantic agent owns new quote normalization/protocol tests; these are not duplicated or attributed to this subtask.",
+    "Source hashes are captured at handoff; concurrently edited semantic verifier/alignment excluded."
+  ]
+}

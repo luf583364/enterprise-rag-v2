@@ -1,0 +1,28 @@
+--- snapshot83e/apps/api/app/application/attachment_semantic_entailment_verifier.py
++++ workspace/apps/api/app/application/attachment_semantic_entailment_verifier.py
+@@ -786,12 +786,21 @@
+                 if len(ids) != len(set(ids)) or set(ids) != expected:
+                     raise AlignmentProtocolError('batch must cover every original candidate unit exactly once')
+                 decisions = []
++                protocol_errors = []
+                 for claim, local_units, mapping in layouts:
+-                    local = AlignmentPayload(units=tuple(
+-                        unit.model_copy(update={'id': mapping[unit.id]})
+-                        for unit in final.units if unit.id in mapping))
+-                    summary = validate_alignment(local, local_units, bank, claim.statement_kind)
++                    # Keep the IDs the model actually saw in repair feedback.
++                    # Local U1 can otherwise identify any candidate in this batch.
++                    global_ids = {local_id: global_id for global_id, local_id in mapping.items()}
++                    selected_units = [{**unit, 'id': global_ids[unit['id']]} for unit in local_units]
++                    local = AlignmentPayload(units=tuple(unit for unit in final.units if unit.id in mapping))
++                    try:
++                        summary = validate_alignment(local, selected_units, bank, claim.statement_kind)
++                    except AlignmentProtocolError as exc:
++                        protocol_errors.append(str(exc))
++                        continue
+                     decisions.append(self._decision(claim, local, summary))
++                if protocol_errors:
++                    raise AlignmentProtocolError('\n'.join(protocol_errors))
+                 return tuple(decisions)
+             except _VerificationBudgetExceeded as exc:
+                 return rejected(failure or exc.reason_code)

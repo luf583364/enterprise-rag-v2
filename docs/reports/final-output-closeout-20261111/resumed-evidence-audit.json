@@ -1,0 +1,193 @@
+{
+  "audited_at": "2026-11-11T07:09:14.980934+00:00",
+  "source_version": "71ecfb9e940e2c3f5821acbbda26942b64354dedb1f540d00b060e2b812bdaaf",
+  "source_files_verified": 2338,
+  "changed_files": {
+    "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py": "f734c60221d8564a65313e0a5c110baede5406c6182c74951503c37371604a75",
+    "apps/api/app/application/analysis/attachment_verification_alignment.py": "17a087fe65c518d891e215763915931ed9e556f3fcdcb1d96cbf6a889c208672",
+    "apps/api/app/application/delivery/answer_view_projector_v1.py": "43a149e8c0b73bc44412da63a5312016fc46381b5791bb53fa3e8487ceb15c7d",
+    "apps/api/app/application/delivery/delivery_planner_v1.py": "40c8fe687c3d9da1c0dc3c31e212daf23c3b83137331bcea4122a9b3b8bdbec7",
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "3b461081bf271189f4601d8335de298ff955f1b287bb0b7201ffe820dd385f9e",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "cedc3f41666014e199feba2e882e27157efe8b2b28b0ea76701ed6cfe9e038aa",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "f829f73f80f26ef3c1c6f8c07c421bf26e1ae6d14799c0b973ca77808b451aa8",
+    "apps/api/app/domain/context/rewriter.py": "b1cc14a3826de1952eb0657cb9c90d76f9c3c01538c355b409507ae8416fdf58",
+    "apps/api/app/tests/test_attachment_presentation_review.py": "da11d6fba36a2bbd8bedf94b09bd320813450da85d14ad2386c3fd0478f92bb4",
+    "apps/api/app/tests/test_attachment_semantic_entailment_verifier.py": "768f8e45aee0d379aa02cd93500b6279aab303c59917063f43d94240ab5a0f34",
+    "apps/api/app/tests/test_delivery_claim_reading_order.py": "c2cd01e0a34bb0f000a7de6f1aaec2f0a7fb12e8bcaa2dbfdce585df331f3fe0",
+    "apps/api/app/tests/test_delivery_planner_v1.py": "f95ee09ec15751723bddab42e17074416271cd327fa3db2160880d9bc8a86030"
+  },
+  "frozen_inputs_unchanged": true,
+  "shared_env_unchanged": true,
+  "provider_usage": {
+    "general": {
+      "calls": 5,
+      "tokens": 3917,
+      "non_actual_records": 0
+    },
+    "knowledge": {
+      "calls": 2,
+      "tokens": 4697,
+      "non_actual_records": 0
+    },
+    "knowledge-runtime": {
+      "calls": 0,
+      "tokens": 0,
+      "non_actual_records": 0
+    },
+    "knowledge-runtime-2": {
+      "calls": 3,
+      "tokens": 3135,
+      "non_actual_records": 0
+    },
+    "knowledge-runtime-3": {
+      "calls": 16,
+      "tokens": 14116,
+      "non_actual_records": 0
+    },
+    "file": {
+      "calls": 2,
+      "tokens": 10414,
+      "non_actual_records": 0
+    },
+    "orders": {
+      "calls": 1,
+      "tokens": 4979,
+      "non_actual_records": 0
+    },
+    "orders-2": {
+      "calls": 7,
+      "tokens": 36755,
+      "non_actual_records": 0
+    },
+    "attachment-1/after-run/result": {
+      "calls": 32,
+      "tokens": 320746,
+      "non_actual_records": 0
+    },
+    "attachment-2/after-run/result": {
+      "calls": 21,
+      "tokens": 168078,
+      "non_actual_records": 0
+    }
+  },
+  "total_calls": 89,
+  "total_tokens": 566837,
+  "authorization_calls_remaining": 7,
+  "authorization_tokens_remaining": 633163,
+  "tests": {
+    "batch2-tests-host": {
+      "tests": "77",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "context-tests-host": {
+      "tests": "100",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "delivery-tests-host": {
+      "tests": "153",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "semantic-tests-host": {
+      "tests": "115",
+      "failures": "2",
+      "errors": "0",
+      "skipped": "0"
+    }
+  },
+  "attachment": [
+    {
+      "run": 1,
+      "sse_equals_actual_api_history": true,
+      "body_sha256": "023e4e99646a54bb3e7fac0f83cdf7187596ce09758f418c6d50224ba3eacd7a",
+      "delivery_status": "complete",
+      "view_status": "partial",
+      "view_reason_codes": [
+        "DELIVERY_PLAN_DEGRADED",
+        "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+      ],
+      "full_task_completed": false
+    },
+    {
+      "run": 2,
+      "sse_equals_actual_api_history": true,
+      "body_sha256": "eae03c00e64b1214437f822eb3824b8d3e991535e1fc0e9fca6adf347ee99a4a",
+      "delivery_status": "complete",
+      "view_status": "partial",
+      "view_reason_codes": [
+        "DELIVERY_PLAN_DEGRADED",
+        "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+      ],
+      "full_task_completed": false
+    }
+  ],
+  "attachment_2_loaded_differences_from_last_version": {
+    "apps/api/app/application/delivery/delivery_planner_v1.py": {
+      "attachment_run_sha256": "b96e966b07b521798f0d275cae1e30a9ef7af35423b2fa93c0d8ca6fd06ccf54",
+      "last_sha256": "40c8fe687c3d9da1c0dc3c31e212daf23c3b83137331bcea4122a9b3b8bdbec7"
+    },
+    "apps/api/app/application/delivery/answer_view_projector_v1.py": {
+      "attachment_run_sha256": "300c510791b23b48ac6059093706d901f5560a63bcc382dc747ca5cfcd4c5961",
+      "last_sha256": "43a149e8c0b73bc44412da63a5312016fc46381b5791bb53fa3e8487ceb15c7d"
+    },
+    "apps/api/app/domain/context/rewriter.py": {
+      "attachment_run_sha256": "ee5df5e347bc9e7325390e188ee42441b9cd3cff9d51e6e7dca09c143ea5f051",
+      "last_sha256": "b1cc14a3826de1952eb0657cb9c90d76f9c3c01538c355b409507ae8416fdf58"
+    }
+  },
+  "file_sha256": "00c22337c2d36ed825a488c4ab68c4607b28e0ddd9c49ed7bf8bbb4714c2df4f",
+  "file_rows": [
+    [
+      "日期",
+      "事项",
+      "负责人"
+    ],
+    [
+      "周一",
+      "核对批次单",
+      "待确认"
+    ],
+    [
+      "周三",
+      "登记实收",
+      "待确认"
+    ]
+  ],
+  "browser_completed_checks": [
+    {
+      "case": "03",
+      "kind": "actual_current_model_answer_in_actual_Vue_theme",
+      "copyEqual": true
+    },
+    {
+      "case": "05",
+      "kind": "actual_current_model_answer_in_actual_Vue_theme",
+      "copyEqual": true
+    },
+    {
+      "case": "09",
+      "kind": "real_generated_file_UI_download_and_real_server_memory_replay",
+      "singleLink": true,
+      "downloadBytesEqual": true,
+      "historyDownloadBytesEqual": true
+    },
+    {
+      "case": "07",
+      "kind": "actual_API_partial_history_in_current_theme",
+      "historyBodyEqual": true,
+      "complete": false
+    },
+    {
+      "case": "06",
+      "kind": "actual_governed_delivery_output_rendering",
+      "requestedTableRendered": false
+    }
+  ],
+  "overall_status": "C_BLOCKED_NOT_ACCEPTED",
+  "shared_deployment": false
+}

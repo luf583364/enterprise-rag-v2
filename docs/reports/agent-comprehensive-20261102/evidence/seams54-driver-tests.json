@@ -1,0 +1,43 @@
+{
+  "kind": "offline_driver_checks",
+  "tests": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "25",
+    "time": "0.887",
+    "timestamp": "2026-11-05T15:30:53.999982+08:00",
+    "hostname": "Shuker"
+  },
+  "external_calls": 0,
+  "services_started": false,
+  "database_modified": false,
+  "production_source_modified": false,
+  "command": "pytest tests/agent_acceptance/test_seams54_driver.py tests/agent_acceptance/test_seams53.py tests/agent_acceptance/test_seams50_business.py -q --tb=short",
+  "entrypoint": "seams53.py --batch seams54 fixed|heldout|verify|repair|business ...",
+  "historical_default": "seams53",
+  "script_sha256": {
+    "seams53.py": "d176cc11e55d5cd56cdb8e03e3d2c9f11fbd6457e77b36258cfc1ff6baba133e",
+    "seams50_business.py": "b202424e82728b4bfc734c626850fb736f2bc7e6b1664105a17319a2227e1899",
+    "seams51_business.py": "c9ca228a942e541b3bfbfac6f3ac4251a645ecbdc771166ae8d4b717180a8924",
+    "seams52_business.py": "1230e724da400e33cd9a41608ab71d6c759c2672795a5cb1db63ab67fecd6131",
+    "coverage48_authorized.py": "8d91a5c16ff7041aa4f2e8c2be194bdfba4868288b7bc75e36c0962cf760781e",
+    "semantic_focus46_execute.py": "8d8a360c39d581badd0b0ed5f988e3384031bc95230a107bd2c26bd5951b016d",
+    "semantic_focus46_runner.py": "97154ba874508a56efefedb842fbca23da76890128157d7d581006ac2df12476",
+    "semantic_focus46_preflight.py": "9565438651844f4935ac0abcbe6fa10156a95570ff7f1cd9518d78bfca32e982",
+    "controlled_high_case_check.py": "ac6436b598944a54643dc89a8b29465993a7dbd2a6069b88ebd1e71d52d46fe1",
+    "dsh_comparison_acceptance.py": "554b67bb542a2601fede1fbcd6026da3722b9fdc261f5f7cf8daba8cf4c757a1",
+    "dsh_comparison_baseline.py": "da80e79e1438007b50449c9bc697c83cae869e01c6f98674e36d734a924c8bec",
+    "dsh_comparison_query.py": "91112e9a176bcce23a59aec1634735eff0310a89541f0e18ac32f7e1294f9df4",
+    "dsh_comparison_transport.py": "0cf3581bd055246aec5251410e030520e53841232ca2869e92da498b25ed9545",
+    "client.py": "8429f8e18633f9b915d2ea2602bdd3b7eb64cb84056024f6442c333ce6ccdc67",
+    "test_seams54_driver.py": "bed842cf5f15f4593ff823b4673194f2900c38419a22be6658fa88a6f8fc82f3"
+  },
+  "scope": "Existing ledgers, gate, normal APIs, cleanup and frozen cases are reused. New active release must match published proof and approved verifier model entry, revision, limits, reasoning and recipient. Business grants resolve answer and attachment_analysis recipients separately.",
+  "remaining_before_execution": [
+    "Normal publication proof and active bindings must be checked by runtime; execution is owned by root."
+  ],
+  "plan_sha256": "03899d5799de862279de1fe3f7da17dbc19e039677bf15970ba1e2642b51bb1a",
+  "business_gate": "All ten actual frozen case expectations must pass; no inherited diagnostic-after-failure bypass."
+}

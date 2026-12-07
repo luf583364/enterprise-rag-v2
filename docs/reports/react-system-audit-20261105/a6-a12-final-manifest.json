@@ -1,0 +1,315 @@
+{
+  "observed_at": "2026-11-05T13:25:21.976581+00:00",
+  "scope": "A6-A12 final selected seams; hashes include preserved adjacent changes and are not a claim that every line was authored in this task",
+  "branch": "codex/enterprise-rag-v2-snapshot-20261026",
+  "head": "266cb23bdbdde639aa4ca3643e7a3854909d46f2",
+  "runtime_shared_restart": false,
+  "shared_publication": false,
+  "configuration": {
+    "FF_V2_BOUNDED_GOAL_SELECTION_V1": false,
+    "default": false,
+    "restart_required": true
+  },
+  "files": [
+    {
+      "path": ".env.example",
+      "sha256": "bbc9af0839c7291f860578ea85b4a6baff1bd2c8acad90e5ba3ab0be43415131"
+    },
+    {
+      "path": "apps/api/app/api/bounded_agent.py",
+      "sha256": "fa64afe2918dc864c4addd7091961cf57f0c6bd9ae777251fbca48a5ef9ca877"
+    },
+    {
+      "path": "apps/api/app/api/chat.py",
+      "sha256": "c1166a05642185188ee198e2bff8cf862a247abcdc5b6ef3acd5a07c5f7b62b6"
+    },
+    {
+      "path": "apps/api/app/application/bounded_agent_delivery.py",
+      "sha256": "c3fc9e173ff09438b5edb3e98b538f86d4de0006f54d5395b0b9435ddee86035"
+    },
+    {
+      "path": "apps/api/app/application/bounded_agent_online.py",
+      "sha256": "5bf0120d052b57d8d7c9616f97ad3b5d6af263060e3d1fe8dc547316e6c4c630"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "sha256": "544f6e707fda03c9ef72f411c3322be08b50a965c2cb57e14cc2439aac5c010b"
+    },
+    {
+      "path": "apps/api/app/application/bounded_knowledge_capability.py",
+      "sha256": "9fd18875c77394304b69a9c5a01d4408e2b56545e0b600c0345a9e02870d459e"
+    },
+    {
+      "path": "apps/api/app/application/chat_service.py",
+      "sha256": "e9e315b1bfa48ea0652dd6f95c54a2251766affee514b650ac6961abd8145e2f"
+    },
+    {
+      "path": "apps/api/app/application/container.py",
+      "sha256": "8202312a72bcc54ec5e303851dfa0b482a07c463a5fab0f66bcc74da6a012277"
+    },
+    {
+      "path": "apps/api/app/application/current_orchestration_runtime.py",
+      "sha256": "cf17bebd4b1776c56ef58016c2ff12d3288369459f22a7fde44c7c45a44e14cb"
+    },
+    {
+      "path": "apps/api/app/application/evidence_assembler.py",
+      "sha256": "c8b6478e940b96274e0828a97a6f90ba66c53345987834dbd91e1ac0faf888a7"
+    },
+    {
+      "path": "apps/api/app/application/goal_analysis_handoff.py",
+      "sha256": "4a17a13e7ff61dd3e4ca92be3a77b7c151e6a8d42f2e9b9f1d49e676dd58c47b"
+    },
+    {
+      "path": "apps/api/app/application/goal_delivery_projection.py",
+      "sha256": "cf62a99a94e58bc4797cc1fc60c33709b0580f1e3971691af2af05b704d289d5"
+    },
+    {
+      "path": "apps/api/app/application/goal_document_admission_context.py",
+      "sha256": "89a194b334c9246bbb3fe800cad6be208e41d4453337e443b66d4821518fe3ac"
+    },
+    {
+      "path": "apps/api/app/application/goal_document_analysis.py",
+      "sha256": "21afb7562ab41c56ec595a6fc8305d941ccdbbe9d95d89ea86efe585bc66cb92"
+    },
+    {
+      "path": "apps/api/app/application/goal_evidence_status.py",
+      "sha256": "852930945da24c7b566e481804415f4ea7f561a3c2395303478968b4df64c9a2"
+    },
+    {
+      "path": "apps/api/app/application/goal_routing_service.py",
+      "sha256": "104bacaddb1062e5280c2d3669c21aad293eae11f2878cca64098cb1cdbf3ad6"
+    },
+    {
+      "path": "apps/api/app/application/goal_selection_delivery.py",
+      "sha256": "2641144fd079002d72f45e3b042ba8ce4684470f9406a3de9dde607d0f529444"
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base_operations_service.py",
+      "sha256": "188a690e0100fe907c0f6da1f8256dab4eec25d138e90c66fec8e1ab9a737e9e"
+    },
+    {
+      "path": "apps/api/app/application/orchestration_runtime.py",
+      "sha256": "7237fd21e27defd34346719cd1d52135d402049d1cd885e05b8b454347a87b6e"
+    },
+    {
+      "path": "apps/api/app/application/plan_executor.py",
+      "sha256": "e0e5eef81cebc26e5fb8cdce02887bf4618b9477b300374f17ca94bd2ef0da54"
+    },
+    {
+      "path": "apps/api/app/application/report_request_resolver.py",
+      "sha256": "173552d34b5f5aa335d2e8f644bcebc7523a4d9435ecb0dc582ad062217f347c"
+    },
+    {
+      "path": "apps/api/app/application/selected_goal_chat.py",
+      "sha256": "bbcadb0043de310946ab30d3dbabaace1854e455ff25aeb3fd13895cbe79278f"
+    },
+    {
+      "path": "apps/api/app/cli/bounded_agent_store.py",
+      "sha256": "6ef388b85058ecbb77181666d2623be8ef5080d5beab23b6f88061382dce8e2f"
+    },
+    {
+      "path": "apps/api/app/core/config.py",
+      "sha256": "4ee8a61b91ac0f73bae82c247e9f7f59757c83195799bf509af393760bdff976"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/context_retention.py",
+      "sha256": "45e5c1ae369ca504d46dced4755b7d6e29fd28464dcee3bbb10d151984f321d7"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_analysis_request.py",
+      "sha256": "e42f8aa19b00df82cba6f3b3a818affd931313989518af844a35077be2df8ca7"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_analysis_result.py",
+      "sha256": "38c72b1a965f9254e8a02eb378b0ed5dfe0ae8f506a0b892908ef7bdff55b4ce"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_delivery.py",
+      "sha256": "fa0a6aea0849bc00ad1b52b308d932cfdb0981cc5d5eb730f7d587f592200bb6"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_selection.py",
+      "sha256": "d6f7dec75627efb67f35e905b4c5e384b6cdfcb8f1ccdb876843ef15ceb898e4"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/goal_selection_analysis.py",
+      "sha256": "1932e590021c8d4d8c19eaa4299527426eafc64b5bad6503be021801c6e5d445"
+    },
+    {
+      "path": "apps/api/app/domain/evidence/goal_admission_context.py",
+      "sha256": "a8a4072d17308b12e1d4f6cf92239d7fce699b71cf6b66be1f1c2c60f8f595c7"
+    },
+    {
+      "path": "apps/api/app/domain/evidence/goal_documents.py",
+      "sha256": "864b019911b3a3c8fbab9ce3244f3ae4215361defc33db26f5de5a3bb1bca31a"
+    },
+    {
+      "path": "apps/api/app/domain/evidence/goal_evidence_status.py",
+      "sha256": "dd761ab8457de674db90a75baba69a0c73e6c8c6ebabebfcb8f4ff7375cc3565"
+    },
+    {
+      "path": "apps/api/app/domain/evidence/goal_selection_coverage.py",
+      "sha256": "4948df1dcb931a6046e4ee7471ebd943c779561c1d4b77bc4048d4088b53eb27"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/tool_turn.py",
+      "sha256": "1aec22467af37fed3cfbdc4590e09cb6964eed18cb48b6f9992259005bdff9bd"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "sha256": "6f2602883d102abdc92e4b24a4a35beadf494b059b265e3e56dbe7124d73168c"
+    },
+    {
+      "path": "apps/api/app/infrastructure/storage/bounded_agent_runs.py",
+      "sha256": "e56a14d6d0a9670c93436732b40a969d8d4e5f0d9b515cd06a805a6ce3e40f64"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_agent_store_journal.py",
+      "sha256": "facdced9e4d90097af607b7a02e19d8e77dbde4d3b68b4c52409792961c59d70"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_agent_verified_delivery.py",
+      "sha256": "4ef02e90f5f4762da3037f0b2aabfcf3cac8101fcb1c8e5e140f1ce2201bba54"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_chat_agent.py",
+      "sha256": "5af5f2d963bdcb99e636a4a13b354568c1f3951ee879fb4d32b690ad0dcc1941"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_context_retention.py",
+      "sha256": "b48f5a3d9c906d81095b34af7672f2a109c217a98500749c5b931a7e7fd5e8cf"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_goal_selection_bridge.py",
+      "sha256": "2ceeff7ffabe2c45806c23021f6ffbe5dd10abbfdb5ae49c2065404849ca6b5b"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_goal_selection_flags.py",
+      "sha256": "92c73c05a3b5feef6c640b026e6baa99de7c6f53c8b76ab57d1e9adfa2109c8b"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_knowledge_loop.py",
+      "sha256": "49a4b04a9f0cbd57ea160442fe01ee06508b65da851719e127377eaf35abe2b6"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_query_delivery.py",
+      "sha256": "9fe1bab3db121334dfb1f30a2a7221d971a0874b44631d9efe806bc51b65efea"
+    },
+    {
+      "path": "apps/api/app/tests/test_goal_selection.py",
+      "sha256": "5af7c41aed6ba35c05c02d1f4f904e1633e65117364ae5c2fbf21cb8450abd28"
+    },
+    {
+      "path": "apps/api/app/tests/test_goal_selection_analysis.py",
+      "sha256": "4237b92f0ffc210c8ab186606dd4a31b6eee3b6e59cf4838e67d3fd0c648153f"
+    },
+    {
+      "path": "apps/api/app/tests/test_knowledge_catalog_duplicates.py",
+      "sha256": "5f7ab91676ae09588d967151e0c86b0a2ce4ff0a812779582d7220c0a2dfcc6e"
+    },
+    {
+      "path": "apps/api/app/tests/test_report_version_admission.py",
+      "sha256": "2a4254420961f4bbb819c6d64aa53a21741e2336a262fb57f2319ddd99a18307"
+    },
+    {
+      "path": "apps/api/config/application.example.yaml",
+      "sha256": "f5b3fa0d218c1013adcc625ac2fbfdfb7602b1f72f84598bf3c794be5b8af20a"
+    },
+    {
+      "path": "apps/api/config/application.local.yaml",
+      "sha256": "3ad6544b630e3c2b0ad9d0fef223d3172457e1669092ba2719714818e2acd707"
+    },
+    {
+      "path": "apps/web/src/types/knowledgeBasePublishing.ts",
+      "sha256": "77bf4b4c2df17c62dbe49b06f751b7639f90ad590f2a4451a62ebc9ac1f10475"
+    },
+    {
+      "path": "apps/web/src/utils/knowledgeViewState.test.ts",
+      "sha256": "88c5ada735f201d33e3aaa6f957cf5d30289699b3a879d5b7d136302d84bcd78"
+    },
+    {
+      "path": "apps/web/src/utils/knowledgeViewState.ts",
+      "sha256": "c546e34373968f25a1272371467555f9cc49d1afd52a3779b7b8b9d4fdd67c3e"
+    },
+    {
+      "path": "apps/web/src/views/KnowledgeView.test.ts",
+      "sha256": "88c2994ad51f5f01c3aa18cdf8737b9eff503cec1a71a7f6d578ebd1ed267f4f"
+    },
+    {
+      "path": "apps/web/src/views/KnowledgeView.vue",
+      "sha256": "97f0ae3f9806b48c51bf122663a359192be06b4645378b7ee95a9f41e6bc04b4"
+    },
+    {
+      "path": "docs/api/bounded_chat_agent_v1.md",
+      "sha256": "b806970a8d8018364fee4ba5c2ae4611203da28bef8d31319a7d875192db773b"
+    },
+    {
+      "path": "docs/api/goal_selection_v1.md",
+      "sha256": "ea7a9e93462546f8def5fde38622ab3b8a701f904057c0706440a606c1ee25b6"
+    },
+    {
+      "path": "docs/api/knowledge_base_release_snapshot_v1.md",
+      "sha256": "b43e91123ffa50cdcb0cdda626e74460df2e3f71ed2c3208b19d3a24496e3d1b"
+    },
+    {
+      "path": "docs/api/report_request_plan_v1.md",
+      "sha256": "691f728c4377f6ef0707a3fb9e620d3c6b5121a878d6a06bf117a93ed709db87"
+    },
+    {
+      "path": "docs/architecture/system_operating_guide.md",
+      "sha256": "7e6509a843d188beadee49a26db005fdb4caa404fa53c3a4f227ec124571d601"
+    },
+    {
+      "path": "docs/decisions/2026-11-05-governed-goal-selection-review.md",
+      "sha256": "719369c8a082e8c3377190b1f0d13af89061734065f6b29724bb7a8de30c4a37"
+    },
+    {
+      "path": "docs/reports/react-system-audit-20261105/a11-control-metadata.json",
+      "sha256": "c8c3bfeae8f8d90943f452d500074f4d6f229af68e84b8bd3a6e1089e5bec488"
+    },
+    {
+      "path": "docs/reports/react-system-audit-20261105/a6-a12-fixes.md",
+      "sha256": "7cbf0bf12810c94b35048dab101a08a79cf23e38d83825008cdf9e44881cefdc"
+    },
+    {
+      "path": "docs/reports/react-system-audit-20261105/a9-a11-followup.md",
+      "sha256": "774b3a8f5c4411a345c3405e6803b1a7db84089565d75b1138743e57f7e52ba3"
+    }
+  ],
+  "checks": [
+    {
+      "path": "docs/reports/react-system-audit-20261105/a6-a12-final-integrated.xml",
+      "sha256": "2f12742925b41c65947b4eada63becbe01c9f5738fac0dffcab89c79839864a5",
+      "tests": 92,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "docs/reports/react-system-audit-20261105/a6-a12-bounded-final.xml",
+      "sha256": "1f81737ea4632131613732198f4904a84a7a3c349e67f8ecba97abb25a85f11c",
+      "tests": 87,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "docs/reports/react-system-audit-20261105/a6-root-budget-overlap.xml",
+      "sha256": "907f9b05d25277e4de9f48fd1805c1debf1241ecb49911d38015e6f2022d09d1",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "path": "docs/reports/react-system-audit-20261105/a10-storage-final.xml",
+      "sha256": "6d50b8d9d7dcc9d8231ce90175b4d59f549db658439fdf00b15630ada2d53ab8",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0
+    }
+  ],
+  "test_counts_overlap": true,
+  "real_model_window": "closed",
+  "real_model_tasks": 6,
+  "real_model_requests": 19,
+  "real_model_tokens": 58165,
+  "real_scope": "synthetic Analysis/Verifier/Delivery only; not full Chat/KB/GoalSelection acceptance"
+}

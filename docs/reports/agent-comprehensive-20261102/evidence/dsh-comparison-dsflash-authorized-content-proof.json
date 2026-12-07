@@ -1,0 +1,9 @@
+{
+  "analysis_request_index": 1,
+  "source_nonempty_paragraphs": 10,
+  "paragraphs_present_verbatim": 10,
+  "source_chars": 3246,
+  "model": "deepseek-flash",
+  "response_recommendation_removed": true,
+  "unsupported_verification_request_index": 6
+}

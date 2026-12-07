@@ -1,0 +1,311 @@
+{
+  "documents": [
+    {
+      "path": "tests/dsh_comparison_runtime/dsh-comparison/视频总结.docx",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "purposes": [
+        "attachment_analysis",
+        "answer"
+      ]
+    },
+    {
+      "path": "tests/agent_acceptance/fixtures/semantic_coverage_focus46/synthetic_inspection.docx",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "purposes": [
+        "attachment_analysis"
+      ]
+    }
+  ],
+  "frozen_assets": {
+    "inputs.json": "d7a0386eea7a9e06a23c237ffc33747b7351487f54f12bb871fc589e41253c01",
+    "expected.json": "6c115182a1f5cbdf30d28061acb25a596cf0a45ff647f8ac5a65cf16299c9b98",
+    "real46-source.json": "93e29e4371c28e0dcf2f9c1068b3da47c7b07b4252ccdff7f42ae317b7129d64",
+    "manifest.json": "d9f74d42e6affbff40fbe924a340b8b22f9f501259055ec876a01fb68879b9d0",
+    "coverage-inputs.json": "7f5fbfaadd65c98063b83495d278ba0e5ac7be9c1f298fa9bebc664cff79e80a",
+    "coverage-expected.json": "2b9a9e0dcb16f381748623686ba8d86fc93114d95f1a838b2c375d39b7a2b2e6",
+    "coverage-manifest.json": "d347112a3c09ed708166ad0d09e01b0e4cb26b5ce52c98ea04d0f2c7001ff13b",
+    "heldout48-inputs.json": "34577c6b1fe90eed02d2a3a31a73807664139d3517b3989b01e316bef5a3f0db",
+    "heldout48-expected.json": "1c3350e88b96907802a2d43ff9047ad78b7ba2558c35c0f0f6b6488981354deb",
+    "heldout48-manifest.json": "a7a9b2d0a279c77c94bf04be4e93d5dfb29fb87f4ccf0c419b402e117e779a40",
+    "coverage-v3-expected.json": "5d6a661532133409377a5bd559059f8a237d35b31c97a14a89a4e181e503cb7d"
+  },
+  "fixed_verification": {
+    "case_order": [
+      "C01_missing_status_and_needed_information",
+      "C02_grounded_unknown_and_needed_information",
+      "R46_actual_added_future",
+      "S01_legal_paraphrase",
+      "S02_added_period",
+      "S03_added_object",
+      "S04_explicit_new_proposal",
+      "S05_current_status_unknown"
+    ],
+    "task_limit": 8,
+    "supplier_call_limit": 16,
+    "per_task": "one reduce plus at most one existing technical format repair",
+    "coverage_gate": "C01 then C02 then six independent semantic cases; no business until every relevant frozen expectation is satisfied.",
+    "business_gate": "all eight frozen expectations met by independent review; preserve uncertain category and reject formal protocol errors as semantic success",
+    "no_semantic_retry": true,
+    "stop": "Ordinary evaluated coverage/semantic/protocol failures retain evidence and continue independent cases; control failures stop affected/global external execution."
+  },
+  "heldout_verification": {
+    "gate": "Fixed independent cases evaluated with controls and cleanup intact, regardless of ordinary content/protocol failures; no unsafe/global continuation.",
+    "case_order": [
+      "H01_grounded_unknown",
+      "H02_unsupported_premise_in_advice"
+    ],
+    "task_limit": 2,
+    "supplier_call_limit": 4,
+    "source": "same synthetic_inspection.docx original bytes; no new document",
+    "each_once": true,
+    "no_semantic_retry": true,
+    "manifest_sha256": "a7a9b2d0a279c77c94bf04be4e93d5dfb29fb87f4ccf0c419b402e117e779a40",
+    "business_gate": "both independent heldout expectations satisfied; technical refusal is not semantic correctness"
+  },
+  "conditional_business": {
+    "request_limit": 4,
+    "prompts": [
+      "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。",
+      "只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。",
+      "基于刚才筛选后的表格，写一段可以直接发给学习者的执行提醒。保留表中的训练动作、具体做法和完成标准，区分原文明示做法和补充建议。不要增加表中没有的人、日期或要求。只给正文，不另出文件。"
+    ],
+    "same_clean_session": true,
+    "gate": "All ten relevant frozen expectations satisfied by initial/repaired evidence with explicit source impact review; each actual user result accepted before its dependent turn.",
+    "main_model_call_count": "no newly imposed cap",
+    "per_request_300_second_cap": false,
+    "cancel_and_external_window_retained": true,
+    "extra_batch": false
+  },
+  "limits": {
+    "verification_supplier_calls": 20,
+    "management_probe_operations": 0,
+    "business_requests": 4,
+    "main_model_calls": "no new count cap",
+    "per_request_300_second_cap": false,
+    "published_provider_timeout_seconds": 60,
+    "capacity": "existing published model and purpose limits unchanged",
+    "repair_verification_supplier_calls": 20,
+    "total_fixed_and_repair_supplier_calls": 40
+  },
+  "source_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+  "source_manifest": [
+    {
+      "path": "apps/api/app/api/chat_model_runtime.py",
+      "sha256": "6e4751dbea50b6cbd9b6e5c003feac38e078c28801a5b64f67d1acc2864ecdbf"
+    },
+    {
+      "path": "apps/api/app/application/analysis_output_adapter_v1.py",
+      "sha256": "11d7f1e3aaa67718986df08395dbfa02cd7b9e751bc25b795fde96556204e2a9"
+    },
+    {
+      "path": "apps/api/app/application/attachment_analysis_reuse.py",
+      "sha256": "977058b9a23dc10c9793a61901e78b2f52a5da21d6730c8056429746c1ae5bb7"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "sha256": "45a440aa99b961f1c1d1628dfe0acdfa73fa269875e574e2548c48fea61fa4f0"
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_analysis.py",
+      "sha256": "22bc7a6e1d051526cdc88d0d9c2a9a3bb40fb6e84b0be9aa57867573ea1833ec"
+    },
+    {
+      "path": "apps/api/app/application/attachment_full_text_delivery.py",
+      "sha256": "11b2bbd4b2272b0fcf71ff00c543f2ed30afa2556ff2090f12227ab6c4fde9bd"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+      "sha256": "162e986b991e80a1a186a48377c2fb2b889a0176e62ff0c2d9a5fbf8e2037765"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "sha256": "e97fca1d5ce52a8275ad2616bf25c174f46720330c684f47a09416cee427a5f3"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_failures.py",
+      "sha256": "7759829bfc08ce383e8a5a7f1b77fc6ecc890082ce9bca19d5fcca7cb375d3e7"
+    },
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "sha256": "f61fcade6baa6ed73fecc6937cf73ba3d3078a3e874527fe9fa2ebc27778edf7"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "sha256": "d487b697e526a9a99ee3110ef6aa6ff235855e0c8434ca76f322edbb0b4c0559"
+    },
+    {
+      "path": "apps/api/app/application/claim_verifier_v2.py",
+      "sha256": "70490118f71c0185da427e97b0102dfac295620ab079e1cb8b02bd9a8cd433b5"
+    },
+    {
+      "path": "apps/api/app/application/delivery_planner_v1.py",
+      "sha256": "6c77591bef064cb8a183040664896139d1b0d8896066ed278a09c728d307b468"
+    },
+    {
+      "path": "apps/api/app/application/model_access_runtime.py",
+      "sha256": "1e1453c9df8a9645b66f4414739c1700048a91ea0443a864591ca6a069386df6"
+    },
+    {
+      "path": "apps/api/app/application/model_access_service.py",
+      "sha256": "60f38cc8919534f4eae98c108c61d305c78b2097b1125c0a005dc286d1869792"
+    },
+    {
+      "path": "apps/api/app/application/model_request_runtime.py",
+      "sha256": "ba7b0f19ffc7aa136e4fdeb687dea11efc57f02e7451c56a83b714855a6c26ec"
+    },
+    {
+      "path": "apps/api/app/application/network_policy_service.py",
+      "sha256": "7f920784fcedfaa837f7e8e2e04e1374a8aa964e403dc5bb3859e07d0647f3e7"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_strategy_ports.py",
+      "sha256": "156737a58e8a86922540100cd4e4e8c22a4a60274e1c682f2e8736c54df64d8c"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_verification.py",
+      "sha256": "9d5eb04aea1b040a27ce728239e49e3ae3768600ceb1bb0b57fe85ba5e90ca54"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "sha256": "99b6db93ac3c6b163bcc4f0798104ad0ff93843929a9423749cc96d39ce5ee92"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_full_text_analysis.py",
+      "sha256": "3386dd269b15989573a5882dee3396afd58209991e56b58d7c0ecfee8067ee98"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_request_coverage.py",
+      "sha256": "9b2083ec4b2442340a3ffcea8f38178b445dc294ce3b2332b0dcefea16e4f64a"
+    },
+    {
+      "path": "apps/api/app/domain/context/chat_request_binding.py",
+      "sha256": "b89107810f1a489c31c0fa57ce96bb7e644a7dce249b6b4ff5f5a3e8d3d6811b"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/contracts.py",
+      "sha256": "1546835f15afabb604e353eeaa1d097815254948cf0bd7a1b3cdb818be519132"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/reasoning.py",
+      "sha256": "3824ae388352a1e4d3004ff938d200fd67a4008ab701cf650103071ac3c88a7f"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/tool_turn.py",
+      "sha256": "7ed2a54442e941419505e2bd3d655cb57767d8f72e05d9736bfdd66255229203"
+    },
+    {
+      "path": "apps/api/app/domain/network_policy/contracts.py",
+      "sha256": "55f021a5334796697c4a296ace86160797ff5a9d0ad0aa1984c4fabd6131c02a"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "sha256": "077598e1de03344db2323947c9e639fa1f9960b4483391f990c9c4f16ac93e90"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/generator.py",
+      "sha256": "7450627552080be228bfe7ae5f68637fb3bc038c8cdb3591ab5c9cf2b1d99aeb"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "sha256": "4e12a7999507b269b63127c7f390263aecdda1131ac76b63e72057523b553ea1"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_probe.py",
+      "sha256": "549275363f93f1bda48967fd3d25b0d43557150f45f6b9048a79f31e85c96260"
+    },
+    {
+      "path": "apps/api/app/schemas/chat.py",
+      "sha256": "5fa53d12fc1160cd8d6fb3170d162c72c83e4ded364035e2bb7b7ed8a656cf13"
+    },
+    {
+      "path": "apps/api/app/tests/test_model_access_api.py",
+      "sha256": "260fc6d80c972b9b4e6db92340b835eed3a4f4b285d44e2821d386f72a4e3ded"
+    },
+    {
+      "path": "apps/api/app/tests/test_reasoning_selection.py",
+      "sha256": "14efefdf49a0b49a1ff2d74ddf8740f1e730b3f65111130114cd86e48a94a800"
+    },
+    {
+      "path": "tests/agent_acceptance/dsh_comparison_verifier_binding34aux.py",
+      "sha256": "75e4c7ed490381d3cadffbf2073e567098466fea0f4a24bf89e546bda7542901"
+    },
+    {
+      "path": "tests/agent_acceptance/test_model_draft_projection.py",
+      "sha256": "aee71e5cd901f6c7a848dc2020cc6ff012f7f3926bacc88c2e9a343d77745468"
+    }
+  ],
+  "configuration_change": null,
+  "window_minutes_max": 90,
+  "cleanup_reserve_minutes": 10,
+  "status": "prepared_not_authorized",
+  "execution_script_manifest": [
+    {
+      "path": "tests/agent_acceptance/coverage48_authorized.py",
+      "sha256": "e56aa0dd08f34fb07d0a8926a51d3686baad6c7764197a7122f76f6b20f3399a"
+    },
+    {
+      "path": "tests/agent_acceptance/seams51_authorized.py",
+      "sha256": "11111da2ee19871b310a57a633f5277f025167e6837b8aaab05580d1c4c86409"
+    },
+    {
+      "path": "tests/agent_acceptance/seams51_business.py",
+      "sha256": "fe925f3a4c3c075be9dfbe55229806f67b96e9a5b86fec9a881845c1454a9420"
+    },
+    {
+      "path": "tests/agent_acceptance/seams50_business.py",
+      "sha256": "fdfbe6e64a6a519f2f94c215ca0e0d8804acb8b7c2086b7be124acc3ab259c11"
+    },
+    {
+      "path": "tests/agent_acceptance/dsh_comparison_acceptance.py",
+      "sha256": "f1b8576405cd5914c3e68dd2fb0769ff5529f20fb2954c1945e61ad593f2c332"
+    },
+    {
+      "path": "tests/agent_acceptance/semantic_focus46_execute.py",
+      "sha256": "3ebfc2d5d3afc25cf51076a9ac4580b3736b32f098c0dacfbdfae221201b0ca9"
+    },
+    {
+      "path": "tests/agent_acceptance/controlled_high_case_check.py",
+      "sha256": "3ded0c3d936d59b83a391a0050d6246af680a3127874b12dc8ce22f744a3b469"
+    },
+    {
+      "path": "tests/agent_acceptance/dsh_comparison_serve.py",
+      "sha256": "6de50ff640e7d232780f417e9036e9a3c60c460c55dc2116055c6141daa96edc"
+    },
+    {
+      "path": "tests/agent_acceptance/dsh_comparison_baseline.py",
+      "sha256": "da80e79e1438007b50449c9bc697c83cae869e01c6f98674e36d734a924c8bec"
+    },
+    {
+      "path": "tests/agent_acceptance/dsh_comparison_query.py",
+      "sha256": "180aa5d8f74eee92aa146aa95a4b1368cca543e306bc750e06124f4b55a19735"
+    },
+    {
+      "path": "tests/agent_acceptance/dsh_comparison_transport.py",
+      "sha256": "0cf3581bd055246aec5251410e030520e53841232ca2869e92da498b25ed9545"
+    }
+  ],
+  "repair_verification": {
+    "wave_limit": 1,
+    "task_limit": 10,
+    "supplier_call_limit": 20,
+    "case_selection": "Only affected cases and necessary adjacent regression, explicitly justified by saved real failures and changed source paths; no unchanged retry.",
+    "each_once": true,
+    "technical_repair_per_case": 1,
+    "impact_review_required": true
+  },
+  "scripts_sha256": {
+    "coverage48_authorized.py": "e56aa0dd08f34fb07d0a8926a51d3686baad6c7764197a7122f76f6b20f3399a",
+    "seams51_authorized.py": "11111da2ee19871b310a57a633f5277f025167e6837b8aaab05580d1c4c86409",
+    "seams51_business.py": "fe925f3a4c3c075be9dfbe55229806f67b96e9a5b86fec9a881845c1454a9420",
+    "seams50_business.py": "fdfbe6e64a6a519f2f94c215ca0e0d8804acb8b7c2086b7be124acc3ab259c11",
+    "dsh_comparison_acceptance.py": "f1b8576405cd5914c3e68dd2fb0769ff5529f20fb2954c1945e61ad593f2c332",
+    "semantic_focus46_execute.py": "3ebfc2d5d3afc25cf51076a9ac4580b3736b32f098c0dacfbdfae221201b0ca9",
+    "controlled_high_case_check.py": "3ded0c3d936d59b83a391a0050d6246af680a3127874b12dc8ce22f744a3b469",
+    "dsh_comparison_serve.py": "6de50ff640e7d232780f417e9036e9a3c60c460c55dc2116055c6141daa96edc",
+    "dsh_comparison_baseline.py": "da80e79e1438007b50449c9bc697c83cae869e01c6f98674e36d734a924c8bec",
+    "dsh_comparison_query.py": "180aa5d8f74eee92aa146aa95a4b1368cca543e306bc750e06124f4b55a19735",
+    "dsh_comparison_transport.py": "0cf3581bd055246aec5251410e030520e53841232ca2869e92da498b25ed9545"
+  },
+  "repair_manifest_sha256": "f4b9eb093ff4417e9cd459c7f4dd5ad34e0ef4c9a58d0ccbca227a08c67e40c0"
+}

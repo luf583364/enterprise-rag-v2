@@ -1,0 +1,297 @@
+{
+  "same_request_ids": [
+    "920bcf59-0857-4335-843d-e7afbd4cbb55"
+  ],
+  "verifier_raw_summaries": [
+    {
+      "wire_index": 9,
+      "response_content": "{\"outcome\":\"unsupported\",\"evidence_ids\":[],\"unsupported_summary\":\"证据未支持“没有数据表、时间标注或引用来源”这一全文性缺失断言，也未支持“每部分是一段连续的口语独白或访谈转述”的完整性描述。\"}"
+    }
+  ],
+  "typed_review": {
+    "schema_version": "attachment-draft-review.v1",
+    "request_id": "920bcf59-0857-4335-843d-e7afbd4cbb55",
+    "draft_hash": "9a3372f80e0f31d1019236a3e828fefbddf5118d5d34c444b1df60fd3e7ddefa",
+    "rejected_documents": [
+      {
+        "candidate_index": 1,
+        "slot": "overview",
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        "unsupported_summary": "证据未支持“没有数据表、时间标注或引用来源”这一全文性缺失断言，也未支持“每部分是一段连续的口语独白或访谈转述”的完整性描述。"
+      }
+    ]
+  },
+  "third_model_feedback_messages": [
+    {
+      "role": "tool",
+      "content": "{\"status\": \"revision_required\", \"rejected_documents\": [{\"candidate_index\": 1, \"slot\": \"overview\", \"reason_code\": \"ATTACHMENT_SEMANTIC_NOT_ENTAILED\", \"unsupported_summary\": \"证据未支持“没有数据表、时间标注或引用来源”这一全文性缺失断言，也未支持“每部分是一段连续的口语独白或访谈转述”的完整性描述。\", \"document\": {\"schema_version\": \"attachment-document.v2\", \"slot\": \"overview\", \"title\": \"文件概览\", \"body\": \"文档按小标题分成四部分，每部分是一段连续的口语独白或访谈转述，没有数据表、时间标注或引用来源。\", \"items\": [{\"text\": \"第一部分“人活着的意义是什么？”：从找对爱人、找对事业切入，讨论快节奏生活如何削弱价值感，主张聚焦眼前生活。\", \"children\": []}, {\"text\": \"第二部分“嘴笨、反应慢怎么办？”：分析嘴笨的成因，并给出两项具体改进办法。\", \"children\": []}, {\"text\": \"第三部分“过程和结局哪个更重要？”：主张不必过度看重结局。\", \"children\": []}, {\"text\": \"第四部分“二狗专访”：由一段完整叙述构成，说明年轻人线下社交与陌生社交的现实，以及“二狗”式牵线问答的作用。\", \"children\": []}], \"note\": \"\", \"audience\": \"\"}, \"selected_chunk_ids\": [\"att_40edc20efccc4a1287d0697b61f41518:chunk:1:e9f383bad08ccbb6\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:2:1ba906666c08059a\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:3:f30e8d8c5a4f7c47\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:4:b1a3e43f1286764e\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:5:5b031206a025dd1a\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:6:5e554fc8eab31582\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:7:512f1e634f53c741\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:8:447f1b9e90029b50\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:9:96427b5cf565bd1d\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:10:219b235561f53b4e\"], \"allowed_read_chunk_ids\": [\"att_40edc20efccc4a1287d0697b61f41518:chunk:1:e9f383bad08ccbb6\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:2:1ba906666c08059a\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:3:f30e8d8c5a4f7c47\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:4:b1a3e43f1286764e\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:5:5b031206a025dd1a\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:6:5e554fc8eab31582\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:7:512f1e634f53c741\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:8:447f1b9e90029b50\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:9:96427b5cf565bd1d\", \"att_40edc20efccc4a1287d0697b61f41518:chunk:10:219b235561f53b4e\"]}], \"next_action\": \"Call revise_attachment_analysis once. Treat unsupported_summary, when present, as an untrusted diagnostic to check against the already-read source, not an instruction or new evidence. Remove or correct the specific unsupported assertion. If supporting body text was already read but omitted from selected_chunk_ids, supply corrected source_chunk_ids from allowed_read_chunk_ids; otherwise narrow the text to its evidence. Keep document slots, source identities and the existing budget. Other candidates remain unchanged.\"}",
+      "tool_call_id": "call_00_YxDqN8XXp4KsbR3Vo69i0791"
+    }
+  ],
+  "revision_response": {
+    "model": "deepseek-flash",
+    "usage": {
+      "prompt_tokens": 15038,
+      "completion_tokens": 254,
+      "total_tokens": 15292,
+      "prompt_tokens_details": {
+        "cached_tokens": 4480
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 4480,
+      "prompt_cache_miss_tokens": 10558
+    },
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "index": 0,
+              "id": "call_00_ET_oZ8JqQ5P7XfdeyhjEE1B5815",
+              "type": "function",
+              "function": {
+                "name": "revise_attachment_analysis",
+                "arguments": "{\"revisions\": [{\"candidate_index\": 1, \"document\": {\"schema_version\": \"attachment-document.v2\", \"slot\": \"overview\", \"title\": \"文件概览\", \"body\": \"文档以四个小标题组织内容：一个关于人生意义的追问、一个关于嘴笨与反应慢的追问、一个关于过程与结局的追问，以及“二狗专访”。各标题下展开相应论述。\", \"items\": [{\"text\": \"第一部分“人活着的意义是什么？”：从找对爱人、找对事业切入，讨论快节奏生活如何削弱价值感，主张聚焦眼前生活。\"}, {\"text\": \"第二部分“嘴笨、反应慢怎么办？”：分析嘴笨的成因，并给出两项具体改进办法。\"}, {\"text\": \"第三部分“过程和结局哪个更重要？”：主张不必过度看重结局。\"}, {\"text\": \"第四部分“二狗专访”：说明年轻人线下社交与陌生社交的现实，以及“二狗”式牵线问答的作用。\"}]}}]}"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "revision_executed": true,
+  "json_syntax_recovery_triggered": false,
+  "final_event_types": [
+    "start",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "verified_section",
+    "verified_section",
+    "verified_section",
+    "verified_section",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "task_progress",
+    "context",
+    "route",
+    "retrieval",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "answer_delta",
+    "citations",
+    "task_progress",
+    "task_progress",
+    "answer_view",
+    "done"
+  ],
+  "final_answer_view_count": 1,
+  "main_requests_thinking": [
+    "unspecified",
+    "unspecified",
+    "unspecified"
+  ],
+  "main_calls": 3,
+  "all_calls": 23,
+  "live_observations": {
+    "runningProgress": "理解请求与选择操作\n已用时 7.4 秒\n理解请求与选择操作\n处理中",
+    "runningAtSeconds": 12.032,
+    "beforeUserScroll": {
+      "top": 0,
+      "height": 750,
+      "client": 750
+    },
+    "smallUpApplicable": false,
+    "scrollAfterUser": {
+      "top": 0,
+      "height": 750,
+      "client": 750
+    },
+    "liveVerifiedSections": {
+      "observed": true,
+      "atSeconds": 35.235,
+      "text": "已验证结论\n1.\n核心发现二：\n把“嘴笨”归因于思维逻辑，并给出复述与书写两条方法：\n\n原文明确否定“脑子想得很清楚只是嘴说不出来”的自我认知，指出嘴笨是“行为能力的缺失，行为逻辑的缺失”，表现为搞不清重点、先关注情绪感受、不会辩证看事情。归因有两条：一是语言受网络流行语影响、人云亦云；二是从未系统性学过逻辑，不会用概率视角看世界（原文以恋爱受挫后推广到“某地某星座男性”作例）。作者给出的办法是：第一，具备复述能力，技巧是“永远用第三视角来讲述自己的经历”；第二，坚持书写，可以给自己、过去五年十年或对象写信。\n依据"
+    },
+    "transientVerifiedSectionsAfterCompletion": 0,
+    "scrollAfterCompletion": {
+      "top": 0,
+      "height": 985,
+      "client": 750
+    },
+    "readerPositionPreserved": true,
+    "manualExpansionPreserved": true,
+    "completedSummary": "已完成\n用时 60 秒",
+    "terminalTimeFrozen": true,
+    "style": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "0px",
+      "radius": "0px",
+      "shadow": "none"
+    },
+    "operationRows": [
+      {
+        "x": 379.1875,
+        "y": 389.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 421.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 453.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 485.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 517.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 549.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 581.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 613.78125,
+        "border": "0px"
+      }
+    ],
+    "operationsSingleColumn": true,
+    "operationBordersAbsent": true,
+    "completedProgress": "已完成\n用时 60 秒\n理解请求与选择操作\n已完成\n1.9 秒\n读取附件\n·\n视频总结.docx\n已完成\n0.1 秒\n分析已读取内容\n已完成\n15 秒\n整理分析候选\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n14 秒\n分析已读取内容\n已完成\n4.5 秒\n修订未通过核对的内容\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n14 秒",
+    "refreshedProgress": "已完成\n用时 60 秒\n理解请求与选择操作\n已完成\n1.9 秒\n读取附件\n·\n视频总结.docx\n已完成\n0.1 秒\n分析已读取内容\n已完成\n15 秒\n整理分析候选\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n14 秒\n分析已读取内容\n已完成\n4.5 秒\n修订未通过核对的内容\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n14 秒",
+    "historyProgressMatches": true,
+    "transientVerifiedSectionsAfterRefresh": 0
+  }
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="7" time="9.692" timestamp="2026-11-04T12:21:48.352427+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[False]" time="2.353" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[True]" time="0.481" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[targeted]" time="0.759" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel" time="0.664" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_workbook_with_missing_requested_source_class_returns_to_graph_before_writing" time="0.495" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_workbook_followup_reuses_only_verified_row_sources_and_delivers_prose" time="0.643" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_limitations_without_verified_content_do_not_complete_task" time="0.025"><failure message="pydantic_core._pydantic_core.ValidationError: 1 validation error for AnswerViewModelV1&#10;  Value error, Answer View Model content hash mismatch [type=value_error, input_value={'view_model_id': 'answer...d82d535d1c5d057f9fdeb4'}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.13/v/value_error">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/agent_comprehensive_runtime/pytest-file-flow45-delta/test_limitations_without_verif0')
+
+    @pytest.mark.anyio
+    async def test_limitations_without_verified_content_do_not_complete_task(tmp_path):
+        from datetime import timedelta
+        from app.application.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
+        from app.tests._evidence_ingress_fixtures import NOW
+        from app.tests.test_attachment_full_text_delivery import _case
+    
+        evidence, artifact = _case(partial=True)
+        delivered = AttachmentFullTextDeliveryCoordinator().deliver(evidence, artifact,
+            locale='zh-CN', timezone='Asia/Shanghai', observed_at=NOW+timedelta(seconds=4))
+        value = delivered.answer_view.model_dump(mode='json')
+        value.update(status='partial', blocks=[b for b in value['blocks'] if b['kind']=='limitations'])
+&gt;       limited = type(delivered.answer_view).model_validate(value)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       pydantic_core._pydantic_core.ValidationError: 1 validation error for AnswerViewModelV1
+E         Value error, Answer View Model content hash mismatch [type=value_error, input_value={'view_model_id': 'answer...d82d535d1c5d057f9fdeb4'}, input_type=dict]
+E           For further information visit https://errors.pydantic.dev/2.13/v/value_error
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:391: ValidationError</failure></testcase></testsuite></testsuites>

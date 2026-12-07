@@ -1,0 +1,22 @@
+[
+  {
+    "case": "dsh-comparison-integrated23-2",
+    "release": "455a8abf0f30486c9268b2fd2c755403",
+    "models": {
+      "deepseek-v4-pro": 12
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 12
+    }
+  },
+  {
+    "case": "dsh-comparison-integrated23-3",
+    "release": "455a8abf0f30486c9268b2fd2c755403",
+    "models": {
+      "deepseek-v4-pro": 4
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 4
+    }
+  }
+]

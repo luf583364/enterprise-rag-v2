@@ -1,0 +1,52 @@
+{
+  "first_read_scope": "complete",
+  "read_chunks": 10,
+  "total_chunks": 10,
+  "source_truncated": false,
+  "claims": 8,
+  "explicit_source_chunk_ids_count": 6,
+  "schema_extra_notes_present": false,
+  "main_model_calls": 2,
+  "candidate_bindings": [
+    {
+      "index": 0,
+      "slot": "conclusion",
+      "explicit_chunk_count": null
+    },
+    {
+      "index": 1,
+      "slot": "overview",
+      "explicit_chunk_count": null
+    },
+    {
+      "index": 2,
+      "slot": "finding",
+      "explicit_chunk_count": 3
+    },
+    {
+      "index": 3,
+      "slot": "finding",
+      "explicit_chunk_count": 1
+    },
+    {
+      "index": 4,
+      "slot": "finding",
+      "explicit_chunk_count": 1
+    },
+    {
+      "index": 5,
+      "slot": "finding",
+      "explicit_chunk_count": 1
+    },
+    {
+      "index": 6,
+      "slot": "recommendation",
+      "explicit_chunk_count": 2
+    },
+    {
+      "index": 7,
+      "slot": "recommendation",
+      "explicit_chunk_count": 2
+    }
+  ]
+}

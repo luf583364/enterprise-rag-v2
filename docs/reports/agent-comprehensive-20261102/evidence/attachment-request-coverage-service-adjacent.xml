@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="24" time="4.207" timestamp="2026-11-04T14:07:21.190241+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_attachment_analysis_reuses_standard_verified_analysis_chain" time="2.102" /><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_injected_semantic_strategy_runs_closed_chain_with_approved_evidence_subset" time="0.016" /><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_injected_semantic_verifier_failure_closes_without_artifact" time="0.015" /><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_attachment_analysis_preserves_transient_provider_reason_for_safe_retry_diagnosis" time="0.017" /><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_attachment_analysis_preserves_provider_timeout_reason" time="0.017" /><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_real_semantic_components_preserve_full_bundle_closure" time="0.030"><failure message="AssertionError: assert 2 == 3&#10; +  where 2 = len((VerifiedClaimV2(schema_version='verified-claim.v2', claim_id='attachment-semantic-claim-05105194bae04b73c4479e4f', st... comparison_matrix_ref=None, premise_claim_ids=(), verification_reason_code='ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED')))">def test_real_semantic_components_preserve_full_bundle_closure() -&gt; None:
+        request = _two_chunk_request()
+        first_id, second_id = (item.evidence_id for item in request.evidence.items)
+        map_claims = {
+            "claims": [
+                {"role": "finding", "text": "Alpha is approved.", "evidence_ids": [first_id]},
+                {"role": "finding", "text": "Beta is deferred.", "evidence_ids": [second_id]},
+                {
+                    "role": "overview",
+                    "text": "The attachment records two decisions.",
+                    "evidence_ids": [first_id, second_id],
+                },
+            ]
+        }
+        proposal_completion = _QueueCompletion(json.dumps(map_claims))
+        verification_completion = _QueueCompletion(
+            json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
+            json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
+            json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}),
+        )
+    
+        result = AttachmentFullTextAnalysisCoordinator(
+            strategy=AttachmentSemanticAnalysisStrategy(proposal_completion),
+            verifier=ClaimVerifierV2(
+                semantic_verifier=AttachmentSemanticEntailmentVerifier(verification_completion)
+            ),
+        ).analyze(request, produced_at=NOW + timedelta(seconds=3))
+    
+        assert result.outcome == "verified"
+        assert result.artifact is not None
+        snapshot = result.artifact.snapshot_result.snapshot
+        assert snapshot is not None
+        exact_claims = tuple(
+            claim
+            for claim in snapshot.verified_claims
+            if claim.verification_reason_code == "ANALYSIS_EXACT_EXCERPT_VERIFIED"
+        )
+        semantic_claims = tuple(
+            claim
+            for claim in snapshot.verified_claims
+            if claim.verification_reason_code == "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED"
+        )
+        assert len(exact_claims) == 2
+&gt;       assert len(semantic_claims) == 3
+E       AssertionError: assert 2 == 3
+E        +  where 2 = len((VerifiedClaimV2(schema_version='verified-claim.v2', claim_id='attachment-semantic-claim-05105194bae04b73c4479e4f', st... comparison_matrix_ref=None, premise_claim_ids=(), verification_reason_code='ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED')))
+
+apps\api\app\tests\test_attachment_full_text_analysis.py:454: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_partial_attachment_manifest_stays_explicitly_limited" time="0.013" /><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_attachment_analysis_rejects_non_attachment_directive" time="0.008" /><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_failed_attachment_execution_never_fabricates_verified_output[failed]" time="0.007" /><testcase classname="app.tests.test_attachment_full_text_analysis" name="test_failed_attachment_execution_never_fabricates_verified_output[timeout]" time="0.007" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_projection_failure_logs_structure_without_document_body" time="0.014" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_partial_document_without_summary_keeps_citation_selection_closed[rejected_slots0]" time="0.030" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_partial_document_without_summary_keeps_citation_selection_closed[rejected_slots1]" time="0.026" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_partial_document_without_summary_keeps_citation_selection_closed[rejected_slots2]" time="0.025" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_attachment_delivery_builds_closed_answer_view_using_public_catalog_only" time="0.016" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_limited_attachment_delivery_keeps_limitation_visible" time="0.015" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_semantic_attachment_delivery_hides_exact_coverage_claims" time="0.035"><failure message="AssertionError: assert ('结论', '核心发现') == ('结论', '核心发现', '行动建议')&#10;  &#10;  Right contains one more item: '行动建议'&#10;  Use -v to get more diff">def test_semantic_attachment_delivery_hides_exact_coverage_claims() -&gt; None:
+        request = _two_chunk_request()
+        first_id, second_id = (item.evidence_id for item in request.evidence.items)
+        map_claims = {
+            "claims": [
+                {"role": "finding", "text": "Alpha is approved.", "evidence_ids": [first_id]},
+                {"role": "finding", "text": "Beta is deferred.", "evidence_ids": [second_id]},
+                {
+                    "role": "overview",
+                    "text": "The attachment records two decisions.",
+                    "evidence_ids": [first_id, second_id],
+                },
+                {
+                    "role": "action",
+                    "text": "Review the deferred decision.",
+                    "evidence_ids": [second_id],
+                },
+            ]
+        }
+        proposal = _QueueCompletion(json.dumps(map_claims))
+        verification = ChecklistCompletion(*[
+            json.dumps({"outcome": "supported", "evidence_scope": "supplied_group"}) for _ in range(4)
+        ])
+        analysis = AttachmentFullTextAnalysisCoordinator(
+            strategy=AttachmentSemanticAnalysisStrategy(proposal),
+            verifier=ClaimVerifierV2(
+                semantic_verifier=AttachmentSemanticEntailmentVerifier(verification)
+            ),
+        ).analyze(request, produced_at=NOW + timedelta(seconds=3))
+        assert analysis.artifact is not None
+    
+        result = AttachmentFullTextDeliveryCoordinator().deliver(
+            request.evidence,
+            analysis.artifact,
+            locale="zh-CN",
+            timezone="Asia/Shanghai",
+            observed_at=NOW + timedelta(seconds=4),
+        )
+    
+        assert result.outcome == "delivered_with_limitations"
+        assert result.answer_view is not None
+&gt;       assert tuple(
+            block.label
+            for block in result.answer_view.blocks
+            if block.kind in {"summary", "key_findings"}
+        ) == ("结论", "核心发现", "行动建议")
+E       AssertionError: assert ('结论', '核心发现') == ('结论', '核心发现', '行动建议')
+E         
+E         Right contains one more item: '行动建议'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_full_text_delivery.py:246: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_attachment_delivery_rejects_non_attachment_evidence" time="0.012" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_attachment_delivery_allows_unused_bundle_items_but_requires_selected_hashes[False-True]" time="0.015" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_attachment_delivery_allows_unused_bundle_items_but_requires_selected_hashes[True-True]" time="0.014" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_attachment_delivery_allows_unused_bundle_items_but_requires_selected_hashes[False-False]" time="0.014" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_attachment_delivery_returns_stable_catalog_failures" time="0.013" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_attachment_delivery_requires_active_scope_grant" time="0.013" /><testcase classname="app.tests.test_attachment_full_text_delivery" name="test_exact_original_sections_survive_semantic_timeout_without_claiming_full_delivery" time="0.020"><failure message="assert (2 == 1)&#10; +  where 2 = len([AttachmentSemanticCompletionRequest(operation='verification_reduce', prompt='Review request coverage, not factual ent...g verification.&quot;}],&quot;verification_date&quot;:&quot;2026-07-22&quot;}\nVERIFICATION_DATA_END', max_output_tokens=512, timeout_ms=15000)])">def test_exact_original_sections_survive_semantic_timeout_without_claiming_full_delivery():
+        from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
+        from app.application.attachment_draft_strategy import AttachmentDraftStrategy
+        from app.application.attachment_semantic_entailment_verifier import BatchAttachmentSemanticEntailmentVerifier
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1
+        from app.domain.agent_run.attachment_document_template import (
+            ATTACHMENT_EXACT_OVERVIEW_TITLE, ATTACHMENT_EXACT_QUOTE_TITLE,
+        )
+    
+        request = _request()
+        item = request.evidence.items[0].candidate.content
+        source = {"source_refs": [item.attachment_ref], "source_chunk_ids": [item.chunk_id]}
+        quote = item.text
+        draft = AttachmentAnalysisDraftV1.model_validate({"claims": [
+            {**source, "document": {"slot": "conclusion", "body": "Interpretation pending verification."}},
+            {**source, "document": {"slot": "overview", "title": ATTACHMENT_EXACT_OVERVIEW_TITLE,
+                                   "items": [{"text": quote}]}},
+            {**source, "document": {"slot": "finding", "title": ATTACHMENT_EXACT_QUOTE_TITLE, "body": quote}},
+        ]})
+        model_requests = []
+    
+        class Timeout:
+            def complete(self, request):
+                model_requests.append(request)
+                raise RuntimeError("MODEL_PROVIDER_TIMEOUT")
+    
+        analysis = AttachmentFullTextAnalysisCoordinator(verifier=ClaimVerifierV2(
+            semantic_verifier=BatchAttachmentSemanticEntailmentVerifier(Timeout(), repair_protocol=True),
+        )).analyze(request, produced_at=NOW + timedelta(seconds=3), strategy=AttachmentDraftStrategy(draft))
+&gt;       assert len(model_requests) == 1 and '"slot":"conclusion"' in model_requests[0].prompt
+E       assert (2 == 1)
+E        +  where 2 = len([AttachmentSemanticCompletionRequest(operation='verification_reduce', prompt='Review request coverage, not factual ent...g verification."}],"verification_date":"2026-07-22"}\nVERIFICATION_DATA_END', max_output_tokens=512, timeout_ms=15000)])
+
+apps\api\app\tests\test_attachment_full_text_delivery.py:452: AssertionError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="11" time="4.706" timestamp="2026-11-05T15:01:41.168852+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline[None-60000-single]" time="2.685"><failure message="assert False&#10; +  where False = all(&lt;generator object test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000022A33475CB0&gt;)">path = 'single', budget = None, expected_second = 60000
+
+    @pytest.mark.parametrize('path', ['single', 'batch', 'coverage'])
+    @pytest.mark.parametrize('budget,expected_second', [(None, 60_000), (70_000, 27_000)])
+    def test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline(path, budget, expected_second):
+        clock = [0]
+        calls = []
+    
+        class Completion:
+            def verification_limits(self):
+                return 32_000, 8192, 60_000
+    
+            def complete(self, request):
+                calls.append(request)
+                payload = task(request)
+                # Captured R53 timing: first malformed response consumed ~43 seconds.
+                clock[0] += (43_000 if len(calls) == 1 else 20_000) * 1_000_000
+                if len(calls) == 1:
+                    return '{"units": "not-an-array"}'
+                if path == 'coverage':
+                    candidate = payload['candidates'][0]
+                    return json.dumps({'units': [{'id': unit['id'], 'completion': 'answered',
+                        'information_state': 'determinate', 'claims': [candidate['id']],
+                        'comparisons': covered_comparisons(candidate['id'], candidate['content']['body'])}
+                        for unit in payload['request_units']]})
+                return minimum_response(payload['review_units'], 'fact')
+    
+        verifier = BatchAttachmentSemanticEntailmentVerifier(Completion(), max_input_tokens=None,
+            max_output_tokens=None, max_duration_ms=None, repair_protocol=True,
+            monotonic_clock_ns=lambda: clock[0])
+        if path == 'coverage':
+            source, candidates = context('Describe the recorded arrangement.')
+            result = verifier.review_request_coverage(source, candidates, timeout_ms=budget)
+            assert result.failure_code is None and result.items
+        else:
+            source, claim = _claim(text='Alpha is approved.', evidence_text='Alpha is approved. Beta is deferred.')
+            if path == 'batch':
+                beta = claim.model_copy(update={'claim_id': 'beta', 'text': 'Beta is deferred.'})
+                results = verifier.verify_many((claim, beta), source.evidence, timeout_ms=budget)
+            else:
+                results = (verifier.verify(claim, source.evidence, timeout_ms=budget),)
+&gt;           assert all(result.outcome == 'supported' for result in results)
+E           assert False
+E            +  where False = all(&lt;generator object test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000022A33475CB0&gt;)
+
+apps\api\app\tests\test_attachment_protocol_repair_deadline.py:55: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline[None-60000-batch]" time="0.022"><failure message="assert False&#10; +  where False = all(&lt;generator object test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000022A6DBCF920&gt;)">path = 'batch', budget = None, expected_second = 60000
+
+    @pytest.mark.parametrize('path', ['single', 'batch', 'coverage'])
+    @pytest.mark.parametrize('budget,expected_second', [(None, 60_000), (70_000, 27_000)])
+    def test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline(path, budget, expected_second):
+        clock = [0]
+        calls = []
+    
+        class Completion:
+            def verification_limits(self):
+                return 32_000, 8192, 60_000
+    
+            def complete(self, request):
+                calls.append(request)
+                payload = task(request)
+                # Captured R53 timing: first malformed response consumed ~43 seconds.
+                clock[0] += (43_000 if len(calls) == 1 else 20_000) * 1_000_000
+                if len(calls) == 1:
+                    return '{"units": "not-an-array"}'
+                if path == 'coverage':
+                    candidate = payload['candidates'][0]
+                    return json.dumps({'units': [{'id': unit['id'], 'completion': 'answered',
+                        'information_state': 'determinate', 'claims': [candidate['id']],
+                        'comparisons': covered_comparisons(candidate['id'], candidate['content']['body'])}
+                        for unit in payload['request_units']]})
+                return minimum_response(payload['review_units'], 'fact')
+    
+        verifier = BatchAttachmentSemanticEntailmentVerifier(Completion(), max_input_tokens=None,
+            max_output_tokens=None, max_duration_ms=None, repair_protocol=True,
+            monotonic_clock_ns=lambda: clock[0])
+        if path == 'coverage':
+            source, candidates = context('Describe the recorded arrangement.')
+            result = verifier.review_request_coverage(source, candidates, timeout_ms=budget)
+            assert result.failure_code is None and result.items
+        else:
+            source, claim = _claim(text='Alpha is approved.', evidence_text='Alpha is approved. Beta is deferred.')
+            if path == 'batch':
+                beta = claim.model_copy(update={'claim_id': 'beta', 'text': 'Beta is deferred.'})
+                results = verifier.verify_many((claim, beta), source.evidence, timeout_ms=budget)
+            else:
+                results = (verifier.verify(claim, source.evidence, timeout_ms=budget),)
+&gt;           assert all(result.outcome == 'supported' for result in results)
+E           assert False
+E            +  where False = all(&lt;generator object test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000022A6DBCF920&gt;)
+
+apps\api\app\tests\test_attachment_protocol_repair_deadline.py:55: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline[None-60000-coverage]" time="0.020"><failure message="AssertionError: assert ('ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID' is None)&#10; +  where 'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID' = AttachmentRequestCoverageV1(schema_version='attachment-request-coverage.v3', analysis_input_hash='2aa76c395a12023b6e10...2254b1e477ddfe69fd7f174e6ab7c38db7bc6887d5c50', items=(), failure_code='ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID').failure_code">path = 'coverage', budget = None, expected_second = 60000
+
+    @pytest.mark.parametrize('path', ['single', 'batch', 'coverage'])
+    @pytest.mark.parametrize('budget,expected_second', [(None, 60_000), (70_000, 27_000)])
+    def test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline(path, budget, expected_second):
+        clock = [0]
+        calls = []
+    
+        class Completion:
+            def verification_limits(self):
+                return 32_000, 8192, 60_000
+    
+            def complete(self, request):
+                calls.append(request)
+                payload = task(request)
+                # Captured R53 timing: first malformed response consumed ~43 seconds.
+                clock[0] += (43_000 if len(calls) == 1 else 20_000) * 1_000_000
+                if len(calls) == 1:
+                    return '{"units": "not-an-array"}'
+                if path == 'coverage':
+                    candidate = payload['candidates'][0]
+                    return json.dumps({'units': [{'id': unit['id'], 'completion': 'answered',
+                        'information_state': 'determinate', 'claims': [candidate['id']],
+                        'comparisons': covered_comparisons(candidate['id'], candidate['content']['body'])}
+                        for unit in payload['request_units']]})
+                return minimum_response(payload['review_units'], 'fact')
+    
+        verifier = BatchAttachmentSemanticEntailmentVerifier(Completion(), max_input_tokens=None,
+            max_output_tokens=None, max_duration_ms=None, repair_protocol=True,
+            monotonic_clock_ns=lambda: clock[0])
+        if path == 'coverage':
+            source, candidates = context('Describe the recorded arrangement.')
+            result = verifier.review_request_coverage(source, candidates, timeout_ms=budget)
+&gt;           assert result.failure_code is None and result.items
+E           AssertionError: assert ('ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID' is None)
+E            +  where 'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID' = AttachmentRequestCoverageV1(schema_version='attachment-request-coverage.v3', analysis_input_hash='2aa76c395a12023b6e10...2254b1e477ddfe69fd7f174e6ab7c38db7bc6887d5c50', items=(), failure_code='ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID').failure_code
+
+apps\api\app\tests\test_attachment_protocol_repair_deadline.py:47: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline[70000-27000-single]" time="0.016"><failure message="assert False&#10; +  where False = all(&lt;generator object test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000022A6DCE8040&gt;)">path = 'single', budget = 70000, expected_second = 27000
+
+    @pytest.mark.parametrize('path', ['single', 'batch', 'coverage'])
+    @pytest.mark.parametrize('budget,expected_second', [(None, 60_000), (70_000, 27_000)])
+    def test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline(path, budget, expected_second):
+        clock = [0]
+        calls = []
+    
+        class Completion:
+            def verification_limits(self):
+                return 32_000, 8192, 60_000
+    
+            def complete(self, request):
+                calls.append(request)
+                payload = task(request)
+                # Captured R53 timing: first malformed response consumed ~43 seconds.
+                clock[0] += (43_000 if len(calls) == 1 else 20_000) * 1_000_000
+                if len(calls) == 1:
+                    return '{"units": "not-an-array"}'
+                if path == 'coverage':
+                    candidate = payload['candidates'][0]
+                    return json.dumps({'units': [{'id': unit['id'], 'completion': 'answered',
+                        'information_state': 'determinate', 'claims': [candidate['id']],
+                        'comparisons': covered_comparisons(candidate['id'], candidate['content']['body'])}
+                        for unit in payload['request_units']]})
+                return minimum_response(payload['review_units'], 'fact')
+    
+        verifier = BatchAttachmentSemanticEntailmentVerifier(Completion(), max_input_tokens=None,
+            max_output_tokens=None, max_duration_ms=None, repair_protocol=True,
+            monotonic_clock_ns=lambda: clock[0])
+        if path == 'coverage':
+            source, candidates = context('Describe the recorded arrangement.')
+            result = verifier.review_request_coverage(source, candidates, timeout_ms=budget)
+            assert result.failure_code is None and result.items
+        else:
+            source, claim = _claim(text='Alpha is approved.', evidence_text='Alpha is approved. Beta is deferred.')
+            if path == 'batch':
+                beta = claim.model_copy(update={'claim_id': 'beta', 'text': 'Beta is deferred.'})
+                results = verifier.verify_many((claim, beta), source.evidence, timeout_ms=budget)
+            else:
+                results = (verifier.verify(claim, source.evidence, timeout_ms=budget),)
+&gt;           assert all(result.outcome == 'supported' for result in results)
+E           assert False
+E            +  where False = all(&lt;generator object test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000022A6DCE8040&gt;)
+
+apps\api\app\tests\test_attachment_protocol_repair_deadline.py:55: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline[70000-27000-batch]" time="0.022"><failure message="assert False&#10; +  where False = all(&lt;generator object test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000022A6DCCFC60&gt;)">path = 'batch', budget = 70000, expected_second = 27000
+
+    @pytest.mark.parametrize('path', ['single', 'batch', 'coverage'])
+    @pytest.mark.parametrize('budget,expected_second', [(None, 60_000), (70_000, 27_000)])
+    def test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline(path, budget, expected_second):
+        clock = [0]
+        calls = []
+    
+        class Completion:
+            def verification_limits(self):
+                return 32_000, 8192, 60_000
+    
+            def complete(self, request):
+                calls.append(request)
+                payload = task(request)
+                # Captured R53 timing: first malformed response consumed ~43 seconds.
+                clock[0] += (43_000 if len(calls) == 1 else 20_000) * 1_000_000
+                if len(calls) == 1:
+                    return '{"units": "not-an-array"}'
+                if path == 'coverage':
+                    candidate = payload['candidates'][0]
+                    return json.dumps({'units': [{'id': unit['id'], 'completion': 'answered',
+                        'information_state': 'determinate', 'claims': [candidate['id']],
+                        'comparisons': covered_comparisons(candidate['id'], candidate['content']['body'])}
+                        for unit in payload['request_units']]})
+                return minimum_response(payload['review_units'], 'fact')
+    
+        verifier = BatchAttachmentSemanticEntailmentVerifier(Completion(), max_input_tokens=None,
+            max_output_tokens=None, max_duration_ms=None, repair_protocol=True,
+            monotonic_clock_ns=lambda: clock[0])
+        if path == 'coverage':
+            source, candidates = context('Describe the recorded arrangement.')
+            result = verifier.review_request_coverage(source, candidates, timeout_ms=budget)
+            assert result.failure_code is None and result.items
+        else:
+            source, claim = _claim(text='Alpha is approved.', evidence_text='Alpha is approved. Beta is deferred.')
+            if path == 'batch':
+                beta = claim.model_copy(update={'claim_id': 'beta', 'text': 'Beta is deferred.'})
+                results = verifier.verify_many((claim, beta), source.evidence, timeout_ms=budget)
+            else:
+                results = (verifier.verify(claim, source.evidence, timeout_ms=budget),)
+&gt;           assert all(result.outcome == 'supported' for result in results)
+E           assert False
+E            +  where False = all(&lt;generator object test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline.&lt;locals&gt;.&lt;genexpr&gt; at 0x0000022A6DCCFC60&gt;)
+
+apps\api\app\tests\test_attachment_protocol_repair_deadline.py:55: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline[70000-27000-coverage]" time="0.019"><failure message="AssertionError: assert ('ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID' is None)&#10; +  where 'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID' = AttachmentRequestCoverageV1(schema_version='attachment-request-coverage.v3', analysis_input_hash='2aa76c395a12023b6e10...2254b1e477ddfe69fd7f174e6ab7c38db7bc6887d5c50', items=(), failure_code='ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID').failure_code">path = 'coverage', budget = 70000, expected_second = 27000
+
+    @pytest.mark.parametrize('path', ['single', 'batch', 'coverage'])
+    @pytest.mark.parametrize('budget,expected_second', [(None, 60_000), (70_000, 27_000)])
+    def test_protocol_repair_gets_per_call_timeout_clipped_only_by_task_deadline(path, budget, expected_second):
+        clock = [0]
+        calls = []
+    
+        class Completion:
+            def verification_limits(self):
+                return 32_000, 8192, 60_000
+    
+            def complete(self, request):
+                calls.append(request)
+                payload = task(request)
+                # Captured R53 timing: first malformed response consumed ~43 seconds.
+                clock[0] += (43_000 if len(calls) == 1 else 20_000) * 1_000_000
+                if len(calls) == 1:
+                    return '{"units": "not-an-array"}'
+                if path == 'coverage':
+                    candidate = payload['candidates'][0]
+                    return json.dumps({'units': [{'id': unit['id'], 'completion': 'answered',
+                        'information_state': 'determinate', 'claims': [candidate['id']],
+                        'comparisons': covered_comparisons(candidate['id'], candidate['content']['body'])}
+                        for unit in payload['request_units']]})
+                return minimum_response(payload['review_units'], 'fact')
+    
+        verifier = BatchAttachmentSemanticEntailmentVerifier(Completion(), max_input_tokens=None,
+            max_output_tokens=None, max_duration_ms=None, repair_protocol=True,
+            monotonic_clock_ns=lambda: clock[0])
+        if path == 'coverage':
+            source, candidates = context('Describe the recorded arrangement.')
+            result = verifier.review_request_coverage(source, candidates, timeout_ms=budget)
+&gt;           assert result.failure_code is None and result.items
+E           AssertionError: assert ('ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID' is None)
+E            +  where 'ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID' = AttachmentRequestCoverageV1(schema_version='attachment-request-coverage.v3', analysis_input_hash='2aa76c395a12023b6e10...2254b1e477ddfe69fd7f174e6ab7c38db7bc6887d5c50', items=(), failure_code='ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID').failure_code
+
+apps\api\app\tests\test_attachment_protocol_repair_deadline.py:47: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_explicit_task_deadline_is_not_reset_by_protocol_repair[False]" time="0.016" /><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_explicit_task_deadline_is_not_reset_by_protocol_repair[True]" time="0.016" /><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_no_extra_retry_for_content_cancellation_or_provider_failure[negative]" time="0.012" /><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_no_extra_retry_for_content_cancellation_or_provider_failure[cancelled]" time="0.012" /><testcase classname="app.tests.test_attachment_protocol_repair_deadline" name="test_no_extra_retry_for_content_cancellation_or_provider_failure[timeout]" time="0.012" /></testsuite></testsuites>

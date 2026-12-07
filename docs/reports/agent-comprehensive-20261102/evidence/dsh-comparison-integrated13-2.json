@@ -1,0 +1,4614 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。",
+    "session_id": "f3781ada458043df8e03363b23369f6c",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "3d15761c-d4f6-4da5-a45c-7d82259273c0",
+    "expected_session_revision": 2,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": "verified-section-stream.v1"
+  },
+  "seconds": 35.981373400005396,
+  "first_result_seconds": 34.77489230000356,
+  "first_result_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "session_id": "f3781ada458043df8e03363b23369f6c",
+      "timestamp": "2026-11-02T12:53:32.049111+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 4014,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "running",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 11528,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 11545,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 11569,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 6,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 11640,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 7,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 11685,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "running",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 8,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 24911,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 9,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 24932,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "running",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 10,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 24988,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 11,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25055,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 12,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25707,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 12,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25707,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25745,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25745,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25776,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25776,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 18,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25803,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 18,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25803,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 20,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25842,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 20,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 25842,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 22,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34084,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 22,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34084,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 24,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34116,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 24,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34116,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 26,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34148,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": "2026-11-02T12:54:02.306985Z",
+            "elapsed_ms": 9092,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 26,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34148,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": "2026-11-02T12:54:02.306985Z",
+            "elapsed_ms": 9092,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。；把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "doc",
+      "reason": "attachment_full_text_primary",
+      "flags": {
+        "attachment_full_text_primary": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "attachment_full_text_primary",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "warning",
+      "code": "attachment_analysis_partial",
+      "message": "附件分析仅完成部分内容，请查看结果中的限制说明。"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 核心发现\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. **《视频总结.docx》行动清单（原文明确部分）**\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 主题 | 行动建议 | 具体做法 | 来源类型 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| --- | --- | --- | --- |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 人生意义 | 聚焦眼前的生活，不去追问“山顶的问题” | 原文表述：“不要去问山顶的问题”“踏踏实实地过好当下” | 原文明"
+    },
+    {
+      "type": "answer_delta",
+      "content": "确 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 嘴笨与反应慢 | 练习复述能力 | 原文表述：“永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角” | "
+    },
+    {
+      "type": "answer_delta",
+      "content": "原文明确 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 嘴笨与反应慢 | 坚持书写 | 原文表述：“没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信” | 原文明确"
+    },
+    {
+      "type": "answer_delta",
+      "content": " |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 社交与链接（二狗专访） | 让年轻人产生链接，落到线下见面 | 原文表述：“线上联系方式往往起不到什么促进作用，一定是要线下"
+    },
+    {
+      "type": "answer_delta",
+      "content": "见面” | 原文明确 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 社交与链接（二狗专访） | 设一个牵线搭桥的中间人，营造轻松氛围 | 原文表述：“需要一个牵线搭桥的人”“年轻人更喜欢活泼一"
+    },
+    {
+      "type": "answer_delta",
+      "content": "点，轻松一点，有趣一点” | 原文明确 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. **《视频总结.docx》行动清单（补充建议部分）**\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 主题 | 行动建议 | 具体做法 | 来源类型 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| --- | --- | --- | --- |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 人生意义 | 把“聚焦当下、过程优先”转成固定的自问清单 | 建议在个人回顾或团队复盘时固定问几句，例如“当前这一步我能控制"
+    },
+    {
+      "type": "answer_delta",
+      "content": "的是什么”“我正在追问的是不是‘山顶的问题’”；提问频次与场合为补充设定，原文未规定 | 补充建议 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 嘴笨与反应慢 | 把“复述”练成可执行的小任务 | 建议每周选一次自己的经历，用第三视角完整讲一遍，并记下卡壳处与漏掉的重点"
+    },
+    {
+      "type": "answer_delta",
+      "content": "，逐次对照改进；每周一次的频率由本次建议给出 | 补充建议 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 嘴笨与反应慢 | 把“书写”固定成周期性复盘 | 建议每月写一封复盘式信件，对照“心里怎么想”与“实际怎么表达”的差距，积累"
+    },
+    {
+      "type": "answer_delta",
+      "content": "可复用的表达素材；周期为补充设定 | 补充建议 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 社交与链接（二狗专访） | 组织线下活动时采用“中间人＋小场景＋轻松氛围”的设计 | 建议小规模场次、由主持人充当中间人代问"
+    },
+    {
+      "type": "answer_delta",
+      "content": "关键问题，并提前约定话题边界（如是否谈收入、房车），避免以效率为名造成冒犯 | 补充建议 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 限制说明\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 已移除缺少证据支持或不满足证据约束的候选内容。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 66,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34781,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": "2026-11-02T12:54:02.306985Z",
+            "elapsed_ms": 9092,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9e487a4fc2ad63bb",
+            "ordinal": 6,
+            "kind": "write",
+            "status": "running",
+            "label": "生成 Excel 行动清单",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:54:02.932257Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 66,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34781,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": "2026-11-02T12:54:02.306985Z",
+            "elapsed_ms": 9092,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9e487a4fc2ad63bb",
+            "ordinal": 6,
+            "kind": "write",
+            "status": "running",
+            "label": "生成 Excel 行动清单",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:54:02.932257Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 68,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34921,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": "2026-11-02T12:54:02.306985Z",
+            "elapsed_ms": 9092,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9e487a4fc2ad63bb",
+            "ordinal": 6,
+            "kind": "write",
+            "status": "completed",
+            "label": "生成 Excel 行动清单",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:54:02.932257Z",
+            "finished_at": "2026-11-02T12:54:03.075171Z",
+            "elapsed_ms": 142,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 68,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 34921,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": "2026-11-02T12:54:02.306985Z",
+            "elapsed_ms": 9092,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9e487a4fc2ad63bb",
+            "ordinal": 6,
+            "kind": "write",
+            "status": "completed",
+            "label": "生成 Excel 行动清单",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:54:02.932257Z",
+            "finished_at": "2026-11-02T12:54:03.075171Z",
+            "elapsed_ms": 142,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "warning",
+      "code": "AGENT_TABLE_PARTIAL_VERIFIED",
+      "message": "本次仅交付通过核对的 9 行；候选共 10 行，另有 1 行未通过核对并已移除。此文件为部分结果，不能视为全部建议均已确认。\n已移除缺少证据支持或不满足证据约束的候选内容。"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "本次仅交付通过核对的 9 行；候选共 10 行，另有 1 行未通过核对并已移除。此文件为部分结果，不能视为全部建议均已确认。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "已移除缺少证据支持或不满足证据约束的候选内容。"
+    },
+    {
+      "type": "agent_files",
+      "run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+      "session_id": "f3781ada458043df8e03363b23369f6c",
+      "files": [
+        {
+          "artifact_id": "analysis",
+          "filename": "analysis.xlsx",
+          "url": "/api/chat/agent-runs/2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09/files/analysis",
+          "sha256": "2114dd361558bddc5ba288c57613b8234241568dd08f2d81f1d92e2ed2134381"
+        }
+      ]
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "[下载 Excel](/api/chat/agent-runs/2b0a1b7e03ce7522d2096860ba475d63"
+    },
+    {
+      "type": "answer_delta",
+      "content": "aed706dab270296ba0d1ec53a7ee7c09/files/analysis)"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 80,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "limited",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 35088,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": "2026-11-02T12:54:02.306985Z",
+            "elapsed_ms": 9092,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9e487a4fc2ad63bb",
+            "ordinal": 6,
+            "kind": "write",
+            "status": "completed",
+            "label": "生成 Excel 行动清单",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:54:02.932257Z",
+            "finished_at": "2026-11-02T12:54:03.075171Z",
+            "elapsed_ms": 142,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "agent_run_id": "2b0a1b7e03ce7522d2096860ba475d63aed706dab270296ba0d1ec53a7ee7c09",
+        "sequence": 80,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "limited",
+        "nodes": [],
+        "started_at": "2026-11-02T12:53:28.159976Z",
+        "elapsed_ms": 35088,
+        "operations": [
+          {
+            "operation_id": "op-868e78652f16d5ef",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:32.174386Z",
+            "finished_at": "2026-11-02T12:53:39.688452Z",
+            "elapsed_ms": 7496,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-238a4f5bf0fbe2b4",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+            "source_ref": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "source_name": "视频总结.docx",
+            "started_at": "2026-11-02T12:53:39.704000Z",
+            "finished_at": "2026-11-02T12:53:39.800435Z",
+            "elapsed_ms": 92,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-229c98408979737c",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:39.844760Z",
+            "finished_at": "2026-11-02T12:53:53.071198Z",
+            "elapsed_ms": 13208,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-f22de7e495053269",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.092809Z",
+            "finished_at": "2026-11-02T12:53:53.148424Z",
+            "elapsed_ms": 51,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-18b5513f8f11c54e",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:53:53.215692Z",
+            "finished_at": "2026-11-02T12:54:02.306985Z",
+            "elapsed_ms": 9092,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-9e487a4fc2ad63bb",
+            "ordinal": 6,
+            "kind": "write",
+            "status": "completed",
+            "label": "生成 Excel 行动清单",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T12:54:02.932257Z",
+            "finished_at": "2026-11-02T12:54:03.075171Z",
+            "elapsed_ms": 142,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 1,
+      "payload": {
+        "operation": "begin",
+        "view_schema_version": "answer-view-model.v1",
+        "expected_content_hash": "ea1706f92f412a384ed8aa4b87450d73b471e017aaff4b693cfef8ef3556bb4b",
+        "delivery_plan_ref": {
+          "artifact_id": "delivery-plan-4c80803e8a14aacdff04f00c",
+          "revision": 1,
+          "artifact_hash": "6564b2eff6af9898544a1df5e5726300237e4ce5299b9bae707b531f33e240fe"
+        },
+        "view_revision": null,
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "data_as_of": null,
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-e29dd611f66768014cf3f3dc",
+            "evidence_id": "evidence-30a4a9f1306857bff10be281",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b7 | chars:0-91",
+            "preview_text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-e2c90de35f2142334ea33578",
+            "evidence_id": "evidence-564709c63797c4ff74ce9ed6",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b5 | chars:0-1009",
+            "preview_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-c3ddf9de4e6f705536e7a39b",
+            "evidence_id": "evidence-6329d422e7f9859028070447",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b9 | chars:0-606",
+            "preview_text": "现在很多女生没有那么多接触面去接触一些新鲜的男生，或者是心仪的crush等等，所以则这样的场次和机会能让她快速地认识一些人，从创业初期就感知到，一定要让年轻人产生链接，线上的联系方式往往起不到什么促进作用，一定是要线下见面，回想一下，我们现在能在哪些地方认识异性，除非是朋友介绍，比如打个羽毛球，也是朋友介绍，很少有那种陌生异性社交，熟人社交那是朋友圈社交，陌生社交在我们国人身上就很陌生，我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交，需要一个轻松的氛围，而不是直接见面就爆自己的财富，车子，房子等等。现在这种方式往往在当代社交的环境里在下沉了，现在的年轻人更喜欢活泼一点，轻松一点，有趣一点。二狗的演出，其实问的问题往往也都是这些，车房钱这些问题，看似是一种比较激进的方式，其实效率很高，在很短的时间里，只能通过这些问题，让两个陌生的人最快的方式了解双方，并且在一个轻松，真实的环境里面，大家也不会觉得被过多冒犯，可能有的男生女生不好意思开口，二狗的角色恰恰就是这个中间人的角色，那他就直接了解到ta的需求，很多人认为这样的问答方式过于势利了，说其实爱情跟这些没有关联，我也不是说爱情一定跟这些东西关联，他们想问，不好意思问，只是从他的嘴里帮ta说出来了，ta会好受一点，这样效率也高一点，而且在一个轻松的氛围里来完成这件事情，轻松社交。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-c029901c981037971937e195",
+            "evidence_id": "evidence-689d4bbdb701980ce2daf25f",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-22",
+            "preview_text": "终了，聚焦眼前的生活，你才能找到人生的意义。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-aaaee343b6e0b1062038a74b",
+            "evidence_id": "evidence-e8b89d4e1e48e73778b0a746",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b2 | chars:0-1409",
+            "preview_text": "为什么现在大家都比较执着问这个问题，是因为当下生活节奏太快，当生活节奏变快的时候，留给我们思考的时间变多了，留给我们胡思乱想的时间变多了，有句古话叫读万卷书不如行万里路，现在我们去了很多地方，但是我们所谓在认知方面的本质并没有提高，为什么？因为太快了，过去想去趟云南，我们至少走一年半载，如果你想看日照金山，那只一路的见闻和经历就是最好的经验跟背书，因为你会考虑吃什么，喝什么，怎么住，怎么过去等等，现在一张机票，几个小时就到了，甚至游玩的攻略都是别人做好的，所以如果不读书，出去玩的再多本质上和送信的邮差没有半点区别，就是因为这种节奏变快以后，让我们对现在的生活产生了困惑，这些困惑的来源主要有两点，一，就是价值感弱了，我们现在几乎很难创造东西了，要是回到一万五千年之前，会打一个结都会得到赞许，现在的价值感低源自于“太快了”，源自于现在我们想知道点什么，我们打开AI，随便找个大模型，问题一输进去，它就告诉我们了，我们得到的都是别人的答案，我们的脑子里没有我们自己的答案，但是我们为什么会纠结于这个问题，“吃得太饱了”，很多情况，我们一旦陷入快节奏里面，我们就老想要一个标准的，优化过的答案，而不是自己思考过的答案，我们对自己拥有的东西往往不知道珍稀，有这么一句话，只要你活着，你就被人羡慕，但是大家觉得，我们过得好吗？很多人的回答都是不好，各有各的理由，但是，我们现在会被谁羡慕呢？会被残疾人羡慕，我们的脑子里面没有残疾人，我们只会一味觉得，大家不应该都是独生子，独生女嘛，大家不应该都有自己的工作嘛，大家不应该都想某某东西嘛。大家忘记了，因为灾难，因为天灾人祸失去一条胳膊一条腿的人呢，我们脑子里面不会想这些，那我们今天如果是个残疾人呢，我们会被谁羡慕？会被那些看不见的人羡慕，会被那些说不出来话的人羡慕，就是只要你活着，你一定会被人羡慕，所以每个阶段里面，大家对人生的定义都一样嘛？不一样，但是有一件事情是共通的，叫不要去问山顶的问题，如果我们今天想去爬一座山，山顶就在那，我们想登顶，想一点点的去凑过去，你把它定为你人生的目标，但是你总是问一些山顶的问题，怎么样能考上清华啊？怎么样能嫁给王思聪啊？人这一辈子，怎么样才算成功啊，怎么样才叫幸福快乐啊，我们老聚焦山顶的问题，我们就忽略掉一件事，就是我们今天买的这个手抓饼可能就不那么香了，你老是想这个问题的时候，我怎么这么惨啊，我只能吃手抓",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-9b755e5098711a52c2508107",
+            "evidence_id": "evidence-e9306fd49c6dc556250a06ca",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b8 | chars:0-4",
+            "preview_text": "二狗专访",
+            "score": null
+          }
+        ],
+        "blocks": [
+          {
+            "block_id": "answer-block-97547a9e7bda675e18739bd5",
+            "kind": "data_table",
+            "order": 0,
+            "total_items": 5
+          },
+          {
+            "block_id": "answer-block-e5ce61cfa7230f396ec088e4",
+            "kind": "data_table",
+            "order": 1,
+            "total_items": 4
+          },
+          {
+            "block_id": "answer-block-51e17972eede6bba37ef40e4",
+            "kind": "limitations",
+            "order": 2,
+            "total_items": 1
+          },
+          {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "kind": "citations",
+            "order": 3,
+            "total_items": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 2,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-97547a9e7bda675e18739bd5",
+          "label": "《视频总结.docx》行动清单（原文明确部分）",
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "attachment-record-row-d3d227e04e140c50e489c85d",
+              "attachment-record-row-7506c2eb48a1c5767b4655b9",
+              "attachment-record-row-5f1879a8482dbd3564e242a0",
+              "attachment-record-row-e83a631b110163769311064c",
+              "attachment-record-row-b830dd89a3c8db535609f688"
+            ],
+            "data_view_ids": [
+              "attachment-records-1d2af888ba87c2a2d9e3fba5"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-564709c63797c4ff74ce9ed6",
+              "evidence-6329d422e7f9859028070447",
+              "evidence-689d4bbdb701980ce2daf25f",
+              "evidence-e8b89d4e1e48e73778b0a746",
+              "evidence-e9306fd49c6dc556250a06ca"
+            ]
+          },
+          "citation_ids": [
+            "citation-e2c90de35f2142334ea33578",
+            "citation-c3ddf9de4e6f705536e7a39b",
+            "citation-c029901c981037971937e195",
+            "citation-aaaee343b6e0b1062038a74b",
+            "citation-9b755e5098711a52c2508107"
+          ],
+          "visibility": "primary",
+          "kind": "data_table",
+          "data_view_id": "attachment-records-1d2af888ba87c2a2d9e3fba5",
+          "columns": [
+            {
+              "column_id": "column-0",
+              "label": "主题",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            },
+            {
+              "column_id": "column-1",
+              "label": "行动建议",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            },
+            {
+              "column_id": "column-2",
+              "label": "具体做法",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            },
+            {
+              "column_id": "column-3",
+              "label": "来源类型",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            }
+          ],
+          "row_count": 5,
+          "preview_row_count": 5,
+          "overflow": "horizontal_scroll",
+          "wrap_cells": true,
+          "sticky_header": true,
+          "artifact_id": null
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 3,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-97547a9e7bda675e18739bd5",
+        "row": {
+          "row_id": "row-0",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "人生意义",
+              "formatted_value": "人生意义",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c029901c981037971937e195",
+                "citation-aaaee343b6e0b1062038a74b"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "聚焦眼前的生活，不去追问“山顶的问题”",
+              "formatted_value": "聚焦眼前的生活，不去追问“山顶的问题”",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c029901c981037971937e195",
+                "citation-aaaee343b6e0b1062038a74b"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "原文表述：“不要去问山顶的问题”“踏踏实实地过好当下”",
+              "formatted_value": "原文表述：“不要去问山顶的问题”“踏踏实实地过好当下”",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c029901c981037971937e195",
+                "citation-aaaee343b6e0b1062038a74b"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "原文明确",
+              "formatted_value": "原文明确",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c029901c981037971937e195",
+                "citation-aaaee343b6e0b1062038a74b"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 4,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-97547a9e7bda675e18739bd5",
+        "row": {
+          "row_id": "row-1",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "嘴笨与反应慢",
+              "formatted_value": "嘴笨与反应慢",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "练习复述能力",
+              "formatted_value": "练习复述能力",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "原文表述：“永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角”",
+              "formatted_value": "原文表述：“永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角”",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "原文明确",
+              "formatted_value": "原文明确",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 5,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-97547a9e7bda675e18739bd5",
+        "row": {
+          "row_id": "row-2",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "嘴笨与反应慢",
+              "formatted_value": "嘴笨与反应慢",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "坚持书写",
+              "formatted_value": "坚持书写",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "原文表述：“没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信”",
+              "formatted_value": "原文表述：“没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信”",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "原文明确",
+              "formatted_value": "原文明确",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 6,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-97547a9e7bda675e18739bd5",
+        "row": {
+          "row_id": "row-3",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "社交与链接（二狗专访）",
+              "formatted_value": "社交与链接（二狗专访）",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b",
+                "citation-9b755e5098711a52c2508107"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "让年轻人产生链接，落到线下见面",
+              "formatted_value": "让年轻人产生链接，落到线下见面",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b",
+                "citation-9b755e5098711a52c2508107"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "原文表述：“线上联系方式往往起不到什么促进作用，一定是要线下见面”",
+              "formatted_value": "原文表述：“线上联系方式往往起不到什么促进作用，一定是要线下见面”",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b",
+                "citation-9b755e5098711a52c2508107"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "原文明确",
+              "formatted_value": "原文明确",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b",
+                "citation-9b755e5098711a52c2508107"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 7,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-97547a9e7bda675e18739bd5",
+        "row": {
+          "row_id": "row-4",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "社交与链接（二狗专访）",
+              "formatted_value": "社交与链接（二狗专访）",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "设一个牵线搭桥的中间人，营造轻松氛围",
+              "formatted_value": "设一个牵线搭桥的中间人，营造轻松氛围",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "原文表述：“需要一个牵线搭桥的人”“年轻人更喜欢活泼一点，轻松一点，有趣一点”",
+              "formatted_value": "原文表述：“需要一个牵线搭桥的人”“年轻人更喜欢活泼一点，轻松一点，有趣一点”",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "原文明确",
+              "formatted_value": "原文明确",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 8,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-97547a9e7bda675e18739bd5",
+        "received_items": 5,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 9,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-e5ce61cfa7230f396ec088e4",
+          "label": "《视频总结.docx》行动清单（补充建议部分）",
+          "order": 1,
+          "binding": {
+            "claim_ids": [
+              "attachment-record-row-6bc9b1187628423533c34534",
+              "attachment-record-row-a53de512ba0cdb41714ac520",
+              "attachment-record-row-b776dc1ef13f493e16bff1be",
+              "attachment-record-row-2ccc351388a9897b2d3399d2"
+            ],
+            "data_view_ids": [
+              "attachment-records-0ade8e6cdc35116280d94706"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-30a4a9f1306857bff10be281",
+              "evidence-564709c63797c4ff74ce9ed6",
+              "evidence-6329d422e7f9859028070447",
+              "evidence-689d4bbdb701980ce2daf25f",
+              "evidence-e8b89d4e1e48e73778b0a746",
+              "evidence-e9306fd49c6dc556250a06ca"
+            ]
+          },
+          "citation_ids": [
+            "citation-e29dd611f66768014cf3f3dc",
+            "citation-e2c90de35f2142334ea33578",
+            "citation-c3ddf9de4e6f705536e7a39b",
+            "citation-c029901c981037971937e195",
+            "citation-aaaee343b6e0b1062038a74b",
+            "citation-9b755e5098711a52c2508107"
+          ],
+          "visibility": "primary",
+          "kind": "data_table",
+          "data_view_id": "attachment-records-0ade8e6cdc35116280d94706",
+          "columns": [
+            {
+              "column_id": "column-0",
+              "label": "主题",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            },
+            {
+              "column_id": "column-1",
+              "label": "行动建议",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            },
+            {
+              "column_id": "column-2",
+              "label": "具体做法",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            },
+            {
+              "column_id": "column-3",
+              "label": "来源类型",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            }
+          ],
+          "row_count": 4,
+          "preview_row_count": 4,
+          "overflow": "horizontal_scroll",
+          "wrap_cells": true,
+          "sticky_header": true,
+          "artifact_id": null
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 10,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-e5ce61cfa7230f396ec088e4",
+        "row": {
+          "row_id": "row-0",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "人生意义",
+              "formatted_value": "人生意义",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e29dd611f66768014cf3f3dc",
+                "citation-c029901c981037971937e195",
+                "citation-aaaee343b6e0b1062038a74b"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "把“聚焦当下、过程优先”转成固定的自问清单",
+              "formatted_value": "把“聚焦当下、过程优先”转成固定的自问清单",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e29dd611f66768014cf3f3dc",
+                "citation-c029901c981037971937e195",
+                "citation-aaaee343b6e0b1062038a74b"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "建议在个人回顾或团队复盘时固定问几句，例如“当前这一步我能控制的是什么”“我正在追问的是不是‘山顶的问题’”；提问频次与场合为补充设定，原文未规定",
+              "formatted_value": "建议在个人回顾或团队复盘时固定问几句，例如“当前这一步我能控制的是什么”“我正在追问的是不是‘山顶的问题’”；提问频次与场合为补充设定，原文未规定",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e29dd611f66768014cf3f3dc",
+                "citation-c029901c981037971937e195",
+                "citation-aaaee343b6e0b1062038a74b"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "补充建议",
+              "formatted_value": "补充建议",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e29dd611f66768014cf3f3dc",
+                "citation-c029901c981037971937e195",
+                "citation-aaaee343b6e0b1062038a74b"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 11,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-e5ce61cfa7230f396ec088e4",
+        "row": {
+          "row_id": "row-1",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "嘴笨与反应慢",
+              "formatted_value": "嘴笨与反应慢",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "把“复述”练成可执行的小任务",
+              "formatted_value": "把“复述”练成可执行的小任务",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "建议每周选一次自己的经历，用第三视角完整讲一遍，并记下卡壳处与漏掉的重点，逐次对照改进；每周一次的频率由本次建议给出",
+              "formatted_value": "建议每周选一次自己的经历，用第三视角完整讲一遍，并记下卡壳处与漏掉的重点，逐次对照改进；每周一次的频率由本次建议给出",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "补充建议",
+              "formatted_value": "补充建议",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 12,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-e5ce61cfa7230f396ec088e4",
+        "row": {
+          "row_id": "row-2",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "嘴笨与反应慢",
+              "formatted_value": "嘴笨与反应慢",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "把“书写”固定成周期性复盘",
+              "formatted_value": "把“书写”固定成周期性复盘",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "建议每月写一封复盘式信件，对照“心里怎么想”与“实际怎么表达”的差距，积累可复用的表达素材；周期为补充设定",
+              "formatted_value": "建议每月写一封复盘式信件，对照“心里怎么想”与“实际怎么表达”的差距，积累可复用的表达素材；周期为补充设定",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "补充建议",
+              "formatted_value": "补充建议",
+              "status": "supported",
+              "citation_ids": [
+                "citation-e2c90de35f2142334ea33578"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 13,
+      "payload": {
+        "operation": "row",
+        "block_id": "answer-block-e5ce61cfa7230f396ec088e4",
+        "row": {
+          "row_id": "row-3",
+          "cells": [
+            {
+              "column_id": "column-0",
+              "value": "社交与链接（二狗专访）",
+              "formatted_value": "社交与链接（二狗专访）",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b",
+                "citation-9b755e5098711a52c2508107"
+              ]
+            },
+            {
+              "column_id": "column-1",
+              "value": "组织线下活动时采用“中间人＋小场景＋轻松氛围”的设计",
+              "formatted_value": "组织线下活动时采用“中间人＋小场景＋轻松氛围”的设计",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b",
+                "citation-9b755e5098711a52c2508107"
+              ]
+            },
+            {
+              "column_id": "column-2",
+              "value": "建议小规模场次、由主持人充当中间人代问关键问题，并提前约定话题边界（如是否谈收入、房车），避免以效率为名造成冒犯",
+              "formatted_value": "建议小规模场次、由主持人充当中间人代问关键问题，并提前约定话题边界（如是否谈收入、房车），避免以效率为名造成冒犯",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b",
+                "citation-9b755e5098711a52c2508107"
+              ]
+            },
+            {
+              "column_id": "column-3",
+              "value": "补充建议",
+              "formatted_value": "补充建议",
+              "status": "supported",
+              "citation_ids": [
+                "citation-c3ddf9de4e6f705536e7a39b",
+                "citation-9b755e5098711a52c2508107"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 14,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-e5ce61cfa7230f396ec088e4",
+        "received_items": 4,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 15,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-51e17972eede6bba37ef40e4",
+          "label": "限制说明",
+          "order": 2,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [
+              "analysis-limitation-2180edbec48c0ba628bcc832"
+            ],
+            "evidence_ids": []
+          },
+          "citation_ids": [],
+          "visibility": "secondary",
+          "kind": "limitations"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 16,
+      "payload": {
+        "operation": "block",
+        "block": {
+          "block_id": "answer-block-51e17972eede6bba37ef40e4",
+          "label": "限制说明",
+          "order": 2,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [
+              "analysis-limitation-2180edbec48c0ba628bcc832"
+            ],
+            "evidence_ids": []
+          },
+          "citation_ids": [],
+          "visibility": "secondary",
+          "kind": "limitations",
+          "items": [
+            {
+              "limitation_id": "analysis-limitation-2180edbec48c0ba628bcc832",
+              "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+              "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+              "severity": "warning"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 17,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-51e17972eede6bba37ef40e4",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 18,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 3,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-30a4a9f1306857bff10be281",
+              "evidence-564709c63797c4ff74ce9ed6",
+              "evidence-6329d422e7f9859028070447",
+              "evidence-689d4bbdb701980ce2daf25f",
+              "evidence-e8b89d4e1e48e73778b0a746",
+              "evidence-e9306fd49c6dc556250a06ca"
+            ]
+          },
+          "citation_ids": [
+            "citation-e29dd611f66768014cf3f3dc",
+            "citation-e2c90de35f2142334ea33578",
+            "citation-c3ddf9de4e6f705536e7a39b",
+            "citation-c029901c981037971937e195",
+            "citation-aaaee343b6e0b1062038a74b",
+            "citation-9b755e5098711a52c2508107"
+          ],
+          "visibility": "details",
+          "kind": "citations"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 19,
+      "payload": {
+        "operation": "block",
+        "block": {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 3,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-30a4a9f1306857bff10be281",
+              "evidence-564709c63797c4ff74ce9ed6",
+              "evidence-6329d422e7f9859028070447",
+              "evidence-689d4bbdb701980ce2daf25f",
+              "evidence-e8b89d4e1e48e73778b0a746",
+              "evidence-e9306fd49c6dc556250a06ca"
+            ]
+          },
+          "citation_ids": [
+            "citation-e29dd611f66768014cf3f3dc",
+            "citation-e2c90de35f2142334ea33578",
+            "citation-c3ddf9de4e6f705536e7a39b",
+            "citation-c029901c981037971937e195",
+            "citation-aaaee343b6e0b1062038a74b",
+            "citation-9b755e5098711a52c2508107"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+      "sequence": 20,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "answer_view",
+      "view_model": {
+        "view_model_id": "answer-view-ba6e4f5d4153f888a75b5992",
+        "delivery_plan_ref": {
+          "artifact_id": "delivery-plan-4c80803e8a14aacdff04f00c",
+          "revision": 1,
+          "artifact_hash": "6564b2eff6af9898544a1df5e5726300237e4ce5299b9bae707b531f33e240fe"
+        },
+        "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "trace_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+        "status": "partial",
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "data_as_of": null,
+        "blocks": [
+          {
+            "block_id": "answer-block-97547a9e7bda675e18739bd5",
+            "label": "《视频总结.docx》行动清单（原文明确部分）",
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-record-row-d3d227e04e140c50e489c85d",
+                "attachment-record-row-7506c2eb48a1c5767b4655b9",
+                "attachment-record-row-5f1879a8482dbd3564e242a0",
+                "attachment-record-row-e83a631b110163769311064c",
+                "attachment-record-row-b830dd89a3c8db535609f688"
+              ],
+              "data_view_ids": [
+                "attachment-records-1d2af888ba87c2a2d9e3fba5"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-564709c63797c4ff74ce9ed6",
+                "evidence-6329d422e7f9859028070447",
+                "evidence-689d4bbdb701980ce2daf25f",
+                "evidence-e8b89d4e1e48e73778b0a746",
+                "evidence-e9306fd49c6dc556250a06ca"
+              ]
+            },
+            "citation_ids": [
+              "citation-e2c90de35f2142334ea33578",
+              "citation-c3ddf9de4e6f705536e7a39b",
+              "citation-c029901c981037971937e195",
+              "citation-aaaee343b6e0b1062038a74b",
+              "citation-9b755e5098711a52c2508107"
+            ],
+            "visibility": "primary",
+            "kind": "data_table",
+            "data_view_id": "attachment-records-1d2af888ba87c2a2d9e3fba5",
+            "columns": [
+              {
+                "column_id": "column-0",
+                "label": "主题",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              },
+              {
+                "column_id": "column-1",
+                "label": "行动建议",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              },
+              {
+                "column_id": "column-2",
+                "label": "具体做法",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              },
+              {
+                "column_id": "column-3",
+                "label": "来源类型",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              }
+            ],
+            "rows": [
+              {
+                "row_id": "row-0",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "人生意义",
+                    "formatted_value": "人生意义",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c029901c981037971937e195",
+                      "citation-aaaee343b6e0b1062038a74b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "聚焦眼前的生活，不去追问“山顶的问题”",
+                    "formatted_value": "聚焦眼前的生活，不去追问“山顶的问题”",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c029901c981037971937e195",
+                      "citation-aaaee343b6e0b1062038a74b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "原文表述：“不要去问山顶的问题”“踏踏实实地过好当下”",
+                    "formatted_value": "原文表述：“不要去问山顶的问题”“踏踏实实地过好当下”",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c029901c981037971937e195",
+                      "citation-aaaee343b6e0b1062038a74b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "原文明确",
+                    "formatted_value": "原文明确",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c029901c981037971937e195",
+                      "citation-aaaee343b6e0b1062038a74b"
+                    ]
+                  }
+                ]
+              },
+              {
+                "row_id": "row-1",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "嘴笨与反应慢",
+                    "formatted_value": "嘴笨与反应慢",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "练习复述能力",
+                    "formatted_value": "练习复述能力",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "原文表述：“永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角”",
+                    "formatted_value": "原文表述：“永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角”",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "原文明确",
+                    "formatted_value": "原文明确",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  }
+                ]
+              },
+              {
+                "row_id": "row-2",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "嘴笨与反应慢",
+                    "formatted_value": "嘴笨与反应慢",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "坚持书写",
+                    "formatted_value": "坚持书写",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "原文表述：“没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信”",
+                    "formatted_value": "原文表述：“没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信”",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "原文明确",
+                    "formatted_value": "原文明确",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  }
+                ]
+              },
+              {
+                "row_id": "row-3",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "社交与链接（二狗专访）",
+                    "formatted_value": "社交与链接（二狗专访）",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b",
+                      "citation-9b755e5098711a52c2508107"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "让年轻人产生链接，落到线下见面",
+                    "formatted_value": "让年轻人产生链接，落到线下见面",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b",
+                      "citation-9b755e5098711a52c2508107"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "原文表述：“线上联系方式往往起不到什么促进作用，一定是要线下见面”",
+                    "formatted_value": "原文表述：“线上联系方式往往起不到什么促进作用，一定是要线下见面”",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b",
+                      "citation-9b755e5098711a52c2508107"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "原文明确",
+                    "formatted_value": "原文明确",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b",
+                      "citation-9b755e5098711a52c2508107"
+                    ]
+                  }
+                ]
+              },
+              {
+                "row_id": "row-4",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "社交与链接（二狗专访）",
+                    "formatted_value": "社交与链接（二狗专访）",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "设一个牵线搭桥的中间人，营造轻松氛围",
+                    "formatted_value": "设一个牵线搭桥的中间人，营造轻松氛围",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "原文表述：“需要一个牵线搭桥的人”“年轻人更喜欢活泼一点，轻松一点，有趣一点”",
+                    "formatted_value": "原文表述：“需要一个牵线搭桥的人”“年轻人更喜欢活泼一点，轻松一点，有趣一点”",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "原文明确",
+                    "formatted_value": "原文明确",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "row_count": 5,
+            "preview_row_count": 5,
+            "overflow": "horizontal_scroll",
+            "wrap_cells": true,
+            "sticky_header": true,
+            "artifact_id": null
+          },
+          {
+            "block_id": "answer-block-e5ce61cfa7230f396ec088e4",
+            "label": "《视频总结.docx》行动清单（补充建议部分）",
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-record-row-6bc9b1187628423533c34534",
+                "attachment-record-row-a53de512ba0cdb41714ac520",
+                "attachment-record-row-b776dc1ef13f493e16bff1be",
+                "attachment-record-row-2ccc351388a9897b2d3399d2"
+              ],
+              "data_view_ids": [
+                "attachment-records-0ade8e6cdc35116280d94706"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-30a4a9f1306857bff10be281",
+                "evidence-564709c63797c4ff74ce9ed6",
+                "evidence-6329d422e7f9859028070447",
+                "evidence-689d4bbdb701980ce2daf25f",
+                "evidence-e8b89d4e1e48e73778b0a746",
+                "evidence-e9306fd49c6dc556250a06ca"
+              ]
+            },
+            "citation_ids": [
+              "citation-e29dd611f66768014cf3f3dc",
+              "citation-e2c90de35f2142334ea33578",
+              "citation-c3ddf9de4e6f705536e7a39b",
+              "citation-c029901c981037971937e195",
+              "citation-aaaee343b6e0b1062038a74b",
+              "citation-9b755e5098711a52c2508107"
+            ],
+            "visibility": "primary",
+            "kind": "data_table",
+            "data_view_id": "attachment-records-0ade8e6cdc35116280d94706",
+            "columns": [
+              {
+                "column_id": "column-0",
+                "label": "主题",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              },
+              {
+                "column_id": "column-1",
+                "label": "行动建议",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              },
+              {
+                "column_id": "column-2",
+                "label": "具体做法",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              },
+              {
+                "column_id": "column-3",
+                "label": "来源类型",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              }
+            ],
+            "rows": [
+              {
+                "row_id": "row-0",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "人生意义",
+                    "formatted_value": "人生意义",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e29dd611f66768014cf3f3dc",
+                      "citation-c029901c981037971937e195",
+                      "citation-aaaee343b6e0b1062038a74b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "把“聚焦当下、过程优先”转成固定的自问清单",
+                    "formatted_value": "把“聚焦当下、过程优先”转成固定的自问清单",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e29dd611f66768014cf3f3dc",
+                      "citation-c029901c981037971937e195",
+                      "citation-aaaee343b6e0b1062038a74b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "建议在个人回顾或团队复盘时固定问几句，例如“当前这一步我能控制的是什么”“我正在追问的是不是‘山顶的问题’”；提问频次与场合为补充设定，原文未规定",
+                    "formatted_value": "建议在个人回顾或团队复盘时固定问几句，例如“当前这一步我能控制的是什么”“我正在追问的是不是‘山顶的问题’”；提问频次与场合为补充设定，原文未规定",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e29dd611f66768014cf3f3dc",
+                      "citation-c029901c981037971937e195",
+                      "citation-aaaee343b6e0b1062038a74b"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "补充建议",
+                    "formatted_value": "补充建议",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e29dd611f66768014cf3f3dc",
+                      "citation-c029901c981037971937e195",
+                      "citation-aaaee343b6e0b1062038a74b"
+                    ]
+                  }
+                ]
+              },
+              {
+                "row_id": "row-1",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "嘴笨与反应慢",
+                    "formatted_value": "嘴笨与反应慢",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "把“复述”练成可执行的小任务",
+                    "formatted_value": "把“复述”练成可执行的小任务",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "建议每周选一次自己的经历，用第三视角完整讲一遍，并记下卡壳处与漏掉的重点，逐次对照改进；每周一次的频率由本次建议给出",
+                    "formatted_value": "建议每周选一次自己的经历，用第三视角完整讲一遍，并记下卡壳处与漏掉的重点，逐次对照改进；每周一次的频率由本次建议给出",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "补充建议",
+                    "formatted_value": "补充建议",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  }
+                ]
+              },
+              {
+                "row_id": "row-2",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "嘴笨与反应慢",
+                    "formatted_value": "嘴笨与反应慢",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "把“书写”固定成周期性复盘",
+                    "formatted_value": "把“书写”固定成周期性复盘",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "建议每月写一封复盘式信件，对照“心里怎么想”与“实际怎么表达”的差距，积累可复用的表达素材；周期为补充设定",
+                    "formatted_value": "建议每月写一封复盘式信件，对照“心里怎么想”与“实际怎么表达”的差距，积累可复用的表达素材；周期为补充设定",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "补充建议",
+                    "formatted_value": "补充建议",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-e2c90de35f2142334ea33578"
+                    ]
+                  }
+                ]
+              },
+              {
+                "row_id": "row-3",
+                "cells": [
+                  {
+                    "column_id": "column-0",
+                    "value": "社交与链接（二狗专访）",
+                    "formatted_value": "社交与链接（二狗专访）",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b",
+                      "citation-9b755e5098711a52c2508107"
+                    ]
+                  },
+                  {
+                    "column_id": "column-1",
+                    "value": "组织线下活动时采用“中间人＋小场景＋轻松氛围”的设计",
+                    "formatted_value": "组织线下活动时采用“中间人＋小场景＋轻松氛围”的设计",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b",
+                      "citation-9b755e5098711a52c2508107"
+                    ]
+                  },
+                  {
+                    "column_id": "column-2",
+                    "value": "建议小规模场次、由主持人充当中间人代问关键问题，并提前约定话题边界（如是否谈收入、房车），避免以效率为名造成冒犯",
+                    "formatted_value": "建议小规模场次、由主持人充当中间人代问关键问题，并提前约定话题边界（如是否谈收入、房车），避免以效率为名造成冒犯",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b",
+                      "citation-9b755e5098711a52c2508107"
+                    ]
+                  },
+                  {
+                    "column_id": "column-3",
+                    "value": "补充建议",
+                    "formatted_value": "补充建议",
+                    "status": "supported",
+                    "citation_ids": [
+                      "citation-c3ddf9de4e6f705536e7a39b",
+                      "citation-9b755e5098711a52c2508107"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "row_count": 4,
+            "preview_row_count": 4,
+            "overflow": "horizontal_scroll",
+            "wrap_cells": true,
+            "sticky_header": true,
+            "artifact_id": null
+          },
+          {
+            "block_id": "answer-block-51e17972eede6bba37ef40e4",
+            "label": "限制说明",
+            "order": 2,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [
+                "analysis-limitation-2180edbec48c0ba628bcc832"
+              ],
+              "evidence_ids": []
+            },
+            "citation_ids": [],
+            "visibility": "secondary",
+            "kind": "limitations",
+            "items": [
+              {
+                "limitation_id": "analysis-limitation-2180edbec48c0ba628bcc832",
+                "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                "severity": "warning"
+              }
+            ]
+          },
+          {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-30a4a9f1306857bff10be281",
+                "evidence-564709c63797c4ff74ce9ed6",
+                "evidence-6329d422e7f9859028070447",
+                "evidence-689d4bbdb701980ce2daf25f",
+                "evidence-e8b89d4e1e48e73778b0a746",
+                "evidence-e9306fd49c6dc556250a06ca"
+              ]
+            },
+            "citation_ids": [
+              "citation-e29dd611f66768014cf3f3dc",
+              "citation-e2c90de35f2142334ea33578",
+              "citation-c3ddf9de4e6f705536e7a39b",
+              "citation-c029901c981037971937e195",
+              "citation-aaaee343b6e0b1062038a74b",
+              "citation-9b755e5098711a52c2508107"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        ],
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-e29dd611f66768014cf3f3dc",
+            "evidence_id": "evidence-30a4a9f1306857bff10be281",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b7 | chars:0-91",
+            "preview_text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-e2c90de35f2142334ea33578",
+            "evidence_id": "evidence-564709c63797c4ff74ce9ed6",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b5 | chars:0-1009",
+            "preview_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-c3ddf9de4e6f705536e7a39b",
+            "evidence_id": "evidence-6329d422e7f9859028070447",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b9 | chars:0-606",
+            "preview_text": "现在很多女生没有那么多接触面去接触一些新鲜的男生，或者是心仪的crush等等，所以则这样的场次和机会能让她快速地认识一些人，从创业初期就感知到，一定要让年轻人产生链接，线上的联系方式往往起不到什么促进作用，一定是要线下见面，回想一下，我们现在能在哪些地方认识异性，除非是朋友介绍，比如打个羽毛球，也是朋友介绍，很少有那种陌生异性社交，熟人社交那是朋友圈社交，陌生社交在我们国人身上就很陌生，我们的生活、文化属性就促使了我们不擅长陌生社交，所有中间就需要一个调剂品，需要一个牵线搭桥的人，而且现在的年轻人社交，需要一个轻松的氛围，而不是直接见面就爆自己的财富，车子，房子等等。现在这种方式往往在当代社交的环境里在下沉了，现在的年轻人更喜欢活泼一点，轻松一点，有趣一点。二狗的演出，其实问的问题往往也都是这些，车房钱这些问题，看似是一种比较激进的方式，其实效率很高，在很短的时间里，只能通过这些问题，让两个陌生的人最快的方式了解双方，并且在一个轻松，真实的环境里面，大家也不会觉得被过多冒犯，可能有的男生女生不好意思开口，二狗的角色恰恰就是这个中间人的角色，那他就直接了解到ta的需求，很多人认为这样的问答方式过于势利了，说其实爱情跟这些没有关联，我也不是说爱情一定跟这些东西关联，他们想问，不好意思问，只是从他的嘴里帮ta说出来了，ta会好受一点，这样效率也高一点，而且在一个轻松的氛围里来完成这件事情，轻松社交。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-c029901c981037971937e195",
+            "evidence_id": "evidence-689d4bbdb701980ce2daf25f",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-22",
+            "preview_text": "终了，聚焦眼前的生活，你才能找到人生的意义。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-aaaee343b6e0b1062038a74b",
+            "evidence_id": "evidence-e8b89d4e1e48e73778b0a746",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b2 | chars:0-1409",
+            "preview_text": "为什么现在大家都比较执着问这个问题，是因为当下生活节奏太快，当生活节奏变快的时候，留给我们思考的时间变多了，留给我们胡思乱想的时间变多了，有句古话叫读万卷书不如行万里路，现在我们去了很多地方，但是我们所谓在认知方面的本质并没有提高，为什么？因为太快了，过去想去趟云南，我们至少走一年半载，如果你想看日照金山，那只一路的见闻和经历就是最好的经验跟背书，因为你会考虑吃什么，喝什么，怎么住，怎么过去等等，现在一张机票，几个小时就到了，甚至游玩的攻略都是别人做好的，所以如果不读书，出去玩的再多本质上和送信的邮差没有半点区别，就是因为这种节奏变快以后，让我们对现在的生活产生了困惑，这些困惑的来源主要有两点，一，就是价值感弱了，我们现在几乎很难创造东西了，要是回到一万五千年之前，会打一个结都会得到赞许，现在的价值感低源自于“太快了”，源自于现在我们想知道点什么，我们打开AI，随便找个大模型，问题一输进去，它就告诉我们了，我们得到的都是别人的答案，我们的脑子里没有我们自己的答案，但是我们为什么会纠结于这个问题，“吃得太饱了”，很多情况，我们一旦陷入快节奏里面，我们就老想要一个标准的，优化过的答案，而不是自己思考过的答案，我们对自己拥有的东西往往不知道珍稀，有这么一句话，只要你活着，你就被人羡慕，但是大家觉得，我们过得好吗？很多人的回答都是不好，各有各的理由，但是，我们现在会被谁羡慕呢？会被残疾人羡慕，我们的脑子里面没有残疾人，我们只会一味觉得，大家不应该都是独生子，独生女嘛，大家不应该都有自己的工作嘛，大家不应该都想某某东西嘛。大家忘记了，因为灾难，因为天灾人祸失去一条胳膊一条腿的人呢，我们脑子里面不会想这些，那我们今天如果是个残疾人呢，我们会被谁羡慕？会被那些看不见的人羡慕，会被那些说不出来话的人羡慕，就是只要你活着，你一定会被人羡慕，所以每个阶段里面，大家对人生的定义都一样嘛？不一样，但是有一件事情是共通的，叫不要去问山顶的问题，如果我们今天想去爬一座山，山顶就在那，我们想登顶，想一点点的去凑过去，你把它定为你人生的目标，但是你总是问一些山顶的问题，怎么样能考上清华啊？怎么样能嫁给王思聪啊？人这一辈子，怎么样才算成功啊，怎么样才叫幸福快乐啊，我们老聚焦山顶的问题，我们就忽略掉一件事，就是我们今天买的这个手抓饼可能就不那么香了，你老是想这个问题的时候，我怎么这么惨啊，我只能吃手抓",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-9b755e5098711a52c2508107",
+            "evidence_id": "evidence-e9306fd49c6dc556250a06ca",
+            "source_type": "temporary_attachment",
+            "file_id": "att_fc4337f4b6714f16b45f4056ec0ebc2a",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b8 | chars:0-4",
+            "preview_text": "二狗专访",
+            "score": null
+          }
+        ],
+        "artifacts": [],
+        "capabilities": [
+          {
+            "capability_id": "answer_view_v1",
+            "enabled": true,
+            "disabled_reason": null
+          }
+        ],
+        "reason_codes": [
+          "DELIVERY_PLAN_DEGRADED",
+          "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+        ],
+        "created_at": "2026-11-02T12:53:53.883019Z",
+        "schema_version": "answer-view-model.v1",
+        "content_hash": "ea1706f92f412a384ed8aa4b87450d73b471e017aaff4b693cfef8ef3556bb4b"
+      }
+    },
+    {
+      "type": "done",
+      "request_id": "ff719011-163a-48f6-907d-c74e77cdf1ae",
+      "latency_ms": 35110
+    }
+  ],
+  "event_timings_seconds": [
+    4.339271700002428,
+    4.573983499998576,
+    11.978058500004408,
+    11.978282100004435,
+    12.265310599999793,
+    12.265354900002421,
+    12.265378299998702,
+    25.417606100003468,
+    25.41783060000307,
+    25.4178608000002,
+    25.734522800004925,
+    26.14967610000167,
+    26.15829759999906,
+    26.9309235000037,
+    26.9315471000009,
+    26.93157639999845,
+    26.93159800000285,
+    26.931619200004207,
+    26.931638300004124,
+    26.931656600005226,
+    26.931674999999814,
+    34.76879249999911,
+    34.774619800002256,
+    34.774648700004036,
+    34.774790700001176,
+    34.77481590000389,
+    34.77483800000482,
+    34.77485120000347,
+    34.774862199999916,
+    34.774871300003724,
+    34.77488440000161,
+    34.77489230000356,
+    34.77489939999941,
+    34.77490730000136,
+    34.93601840000338,
+    34.94265209999867,
+    34.942668600000616,
+    34.942681900000025,
+    34.942691600001126,
+    34.94270040000265,
+    34.94270840000536,
+    34.94271730000037,
+    34.94272450000426,
+    34.9427319000024,
+    34.942738999998255,
+    34.94274589999986,
+    34.942752399998426,
+    35.11710580000363,
+    35.1235977000033,
+    35.12361470000178,
+    35.12362600000051,
+    35.12363860000187,
+    35.123656100004155,
+    35.12366800000018,
+    35.123677399998996,
+    35.123685500002466,
+    35.12369330000365,
+    35.12370480000391,
+    35.123712200002046,
+    35.12371970000095,
+    35.12372690000484,
+    35.42283000000316,
+    35.42947570000251,
+    35.429492900002515,
+    35.42950330000167,
+    35.429538800002774,
+    35.42956360000244,
+    35.42958650000219,
+    35.429608200000075,
+    35.42961940000532,
+    35.429629600002954,
+    35.429636600005324,
+    35.42964580000262,
+    35.608756800000265,
+    35.6164665000033,
+    35.616481800003385,
+    35.61662130000332,
+    35.616636800004926,
+    35.616646700000274,
+    35.61667850000231,
+    35.61670250000316,
+    35.616747100000794,
+    35.61677950000012,
+    35.61680150000029,
+    35.616822100004356,
+    35.78554299999814,
+    35.793459900000016,
+    35.79349119999824,
+    35.793506800000614,
+    35.79353160000028,
+    35.79355049999867,
+    35.7935667999991,
+    35.79358270000375,
+    35.79359950000071,
+    35.793609899999865,
+    35.79362409999885,
+    35.980660300003365,
+    35.98110209999868,
+    35.98112750000291,
+    35.98115130000224,
+    35.98116380000283,
+    35.98127840000234,
+    35.98129250000056
+  ]
+}

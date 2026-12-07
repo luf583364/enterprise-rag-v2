@@ -1,0 +1,32 @@
+{
+  "model_calls": 0,
+  "sizing_only": true,
+  "results": [
+    {
+      "label": "saved_xlsx_analysis_input",
+      "items": 61,
+      "map_calls": 1,
+      "complete_map_tokens": [
+        5838
+      ],
+      "groups_per_map": [
+        {
+          "G1": 61
+        }
+      ]
+    },
+    {
+      "label": "saved_docx_manifest_synthetic_evidence_ids",
+      "items": 41,
+      "map_calls": 1,
+      "complete_map_tokens": [
+        2772
+      ],
+      "groups_per_map": [
+        {
+          "G1": 41
+        }
+      ]
+    }
+  ]
+}

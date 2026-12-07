@@ -1,0 +1,275 @@
+{
+  "request_id": "27ec4d05-e3f0-441a-b6d3-6484308a915d",
+  "reads": [
+    {
+      "actor": "employee",
+      "kind": "query",
+      "status": 403,
+      "body": {
+        "detail": {
+          "code": "CAPABILITY_DENIED",
+          "message": "the requested operation is not permitted",
+          "required_capability": "system.audit.read"
+        }
+      }
+    },
+    {
+      "actor": "employee",
+      "kind": "operation",
+      "status": 403,
+      "body": {
+        "detail": {
+          "code": "CAPABILITY_DENIED",
+          "message": "the requested operation is not permitted",
+          "required_capability": "system.audit.read"
+        }
+      }
+    },
+    {
+      "actor": "viewer",
+      "kind": "query",
+      "status": 403,
+      "body": {
+        "detail": {
+          "code": "CAPABILITY_DENIED",
+          "message": "the requested operation is not permitted",
+          "required_capability": "system.audit.read"
+        }
+      }
+    },
+    {
+      "actor": "viewer",
+      "kind": "operation",
+      "status": 403,
+      "body": {
+        "detail": {
+          "code": "CAPABILITY_DENIED",
+          "message": "the requested operation is not permitted",
+          "required_capability": "system.audit.read"
+        }
+      }
+    },
+    {
+      "actor": "smoke",
+      "kind": "query",
+      "status": 200,
+      "body": {
+        "query": {
+          "request_id": "27ec4d05-e3f0-441a-b6d3-6484308a915d",
+          "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+          "actor_username": "acceptance26_employee",
+          "actor_display_name": "验收专用-employee",
+          "actor_department": null,
+          "session_id": "session-555f8f48-f8e9-4d23-98b4-584ed78e29a5",
+          "record_source": "runtime",
+          "workspace_trace_id": null,
+          "ts": "2026-10-26T14:13:04.637768+00:00",
+          "route": "route_guard",
+          "query_type": "route_terminal",
+          "kb_id": null,
+          "db_query_id": null,
+          "release_id": "rel-20260721-073257",
+          "latency_ms": 12781,
+          "table_fact_hits": 0,
+          "vector_hits": 0,
+          "rerank_hits": 0,
+          "semantic_query_type": "",
+          "working_memory_total_turns": 0,
+          "working_memory_selected_turns": 0,
+          "working_memory_selection_mode": "",
+          "working_memory_tokens": 0,
+          "context_selected_assembly": "",
+          "context_query_allocated_tokens": 0,
+          "context_query_used_tokens": 0,
+          "context_memory_allocated_tokens": 0,
+          "context_memory_used_tokens": 0,
+          "context_memory_dropped_blocks": 0,
+          "context_memory_drop_reason_codes": [],
+          "context_evidence_allocated_tokens": 0,
+          "context_evidence_used_tokens": 0,
+          "context_evidence_dropped_blocks": 0,
+          "context_evidence_drop_reason_codes": [],
+          "context_output_allocated_tokens": 0,
+          "context_output_used_tokens": 0,
+          "candidate_k": 0,
+          "retrieved_count": 0,
+          "rerank_top_n": 0,
+          "rerank_input_count": 0,
+          "rerank_output_count": 0,
+          "context_default_top_n": 0,
+          "context_selected_count": 0,
+          "context_dropped_count": 0,
+          "context_tokens": 0,
+          "context_selection_mode": "",
+          "max_output_tokens": 0,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "reasoning_tokens": 0,
+          "finish_reason": "",
+          "answer_strategy": "",
+          "map_groups": 0,
+          "map_partials": 0,
+          "refused": true,
+          "reason_codes": [
+            "NO_EXECUTABLE_GOAL"
+          ],
+          "disposition": "reject",
+          "terminal_stage": "routing",
+          "authorization_outcome": "denied",
+          "execution_invoked": false,
+          "retrieval_invoked": false,
+          "standalone_query": "",
+          "answer_preview": "",
+          "schema_version": 6
+        },
+        "audit": [],
+        "conversation": {
+          "question": "谢谢。接下来我上传一份文件，你能根据文件内容回答并说明不确定的地方吗？",
+          "answer": "本次请求未形成可交付回答，逐项目标状态如下：\n1. 该需求尚未明确，未执行。"
+        }
+      }
+    },
+    {
+      "actor": "smoke",
+      "kind": "operation",
+      "status": 200,
+      "body": {
+        "schema_version": "operation-snapshot.v1",
+        "request_id": "27ec4d05-e3f0-441a-b6d3-6484308a915d",
+        "trace_id": "27ec4d05-e3f0-441a-b6d3-6484308a915d",
+        "generated_at": "2026-10-26T16:46:35.899131Z",
+        "overall_status": "refused",
+        "runtime": {
+          "release_id": "rel-20260721-073257",
+          "configuration_version": "configuration.sha256:a3920b69d52e776c4d7c31a5e9117d493a5c7dbc1bb3b07915605690fb2d9f35",
+          "capability_registry_version": "capability-registry.sha256:3c521478ea075269a2213a1b5d89607e9333d1ae2253e03a4b61ea6ca3d9f8ac",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "source_binding_version": "source-binding.sha256:59e20441edf9689d37ef1d4cef2c83bd9f9000c21a420ca34920c06ec383ade7",
+          "policy_snapshot_version": null,
+          "index_versions": []
+        },
+        "stages": [
+          {
+            "layer": "query_routing",
+            "status": "rejected",
+            "authority": "primary",
+            "source_kinds": [
+              "runtime_span"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [
+              {
+                "artifact_type": "query_envelope",
+                "artifact_id": "envelope:8c4a1203eb1c2f6da6ef48c3be2a21d2",
+                "artifact_hash": "8c4a1203eb1c2f6da6ef48c3be2a21d2c2a3e6ee2c957129b10f806bf0f0b484",
+                "revision": null
+              }
+            ],
+            "metrics": [],
+            "reason_codes": [
+              "ROUTING_RUNTIME_SPAN_RECORDED",
+              "ROUTING_OPERATION_RECORDED",
+              "NO_EXECUTABLE_GOAL",
+              "QUERY_LOG_TERMINAL_RECORDED"
+            ]
+          },
+          {
+            "layer": "execution",
+            "status": "not_applicable",
+            "authority": "legacy",
+            "source_kinds": [
+              "query_log"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "STOPPED_AFTER_QUERY_ROUTING"
+            ]
+          },
+          {
+            "layer": "evidence",
+            "status": "not_applicable",
+            "authority": "legacy",
+            "source_kinds": [
+              "query_log"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "STOPPED_AFTER_QUERY_ROUTING"
+            ]
+          },
+          {
+            "layer": "analysis",
+            "status": "not_applicable",
+            "authority": "legacy",
+            "source_kinds": [
+              "query_log"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "STOPPED_AFTER_QUERY_ROUTING"
+            ]
+          },
+          {
+            "layer": "delivery",
+            "status": "not_applicable",
+            "authority": "legacy",
+            "source_kinds": [
+              "query_log"
+            ],
+            "duration_ms": null,
+            "artifact_refs": [],
+            "metrics": [],
+            "reason_codes": [
+              "STOPPED_AFTER_QUERY_ROUTING"
+            ]
+          }
+        ],
+        "availability": [
+          {
+            "source_kind": "query_log",
+            "status": "available",
+            "reason_codes": [
+              "QUERY_LOG_AVAILABLE"
+            ]
+          },
+          {
+            "source_kind": "audit",
+            "status": "not_recorded",
+            "reason_codes": [
+              "AUDIT_NOT_RECORDED"
+            ]
+          },
+          {
+            "source_kind": "runtime_span",
+            "status": "available",
+            "reason_codes": [
+              "RUNTIME_SPAN_AVAILABLE"
+            ]
+          },
+          {
+            "source_kind": "evidence_store",
+            "status": "not_recorded",
+            "reason_codes": [
+              "EVIDENCE_STORE_NOT_RECORDED"
+            ]
+          }
+        ],
+        "audit_summary": {
+          "record_count": 0,
+          "allowed_count": 0,
+          "denied_count": 0,
+          "failed_count": 0,
+          "reason_codes": [
+            "AUDIT_NOT_RECORDED"
+          ]
+        }
+      }
+    }
+  ]
+}

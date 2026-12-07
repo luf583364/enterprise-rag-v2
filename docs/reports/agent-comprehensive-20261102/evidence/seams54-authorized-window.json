@@ -1,0 +1,32 @@
+{
+  "authorized": true,
+  "status": "closed_after_repair_known_semantic_failures",
+  "approval_reference": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+  "approved_at": "2026-11-05T07:23:11+00:00",
+  "last_new_task_at": "2026-11-05T08:43:11+00:00",
+  "expires_at": "2026-11-05T08:53:11+00:00",
+  "verification_calls_limit": 20,
+  "repair_verification_calls_limit": 20,
+  "business_requests_limit": 8,
+  "business_diagnostic_only": true,
+  "probe_limit": 12,
+  "probe_operations": 10,
+  "approved_verifier_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+  "approved_destinations": {
+    "original": {
+      "answer": "deepseek-official",
+      "attachment_analysis": "glm-current"
+    },
+    "synthetic": {
+      "attachment_analysis": "glm-current"
+    }
+  },
+  "closed_at": "2026-11-05T08:08:46.637334+00:00",
+  "supplier_calls_initial": 13,
+  "supplier_calls_repair": 1,
+  "business_requests_used": 0,
+  "all_grants_revoked": true,
+  "temporary_manager_absent": true,
+  "model_binding_rolled_back": true,
+  "owned_instances_stopped": true
+}

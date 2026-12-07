@@ -1,0 +1,656 @@
+{
+  "schema_version": "bounded-chat-run.v1",
+  "run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+  "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+  "session_id": "d689f178159b4706b1f2ab6be022f8e2",
+  "correlation_id": "bf72222b-9abb-4852-821d-4f60a1a9009f",
+  "payload": {
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_analysis_refresh": false,
+    "message": "只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。",
+    "skill_selection": null,
+    "instruction_skill_selection": null,
+    "session_id": "d689f178159b4706b1f2ab6be022f8e2",
+    "kb_id": null,
+    "resource_scope_mode": null,
+    "resource_ids": [],
+    "attachment_refs": [],
+    "collection_name": null,
+    "history": [],
+    "stream": true,
+    "delivery_preference": "answer",
+    "requested_analysis_output_ref": null,
+    "workspace_mode": "auto",
+    "routing_trace_id": null,
+    "client_correlation_id": "bf72222b-9abb-4852-821d-4f60a1a9009f",
+    "execution_progress_version": "execution-task-progress.v2",
+    "report_delivery_progress_version": null,
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": null,
+    "expected_session_revision": 2,
+    "clarification_resume": null
+  },
+  "input_hash": "ccf50ee36a6ecb4872eba098030cf5dfde265673f7704d8b73d7d3e4bad93a94",
+  "status": "failed",
+  "created_at": 1793612018.0892437,
+  "updated_at": 1793612029.4190857,
+  "payload_fields": [
+    "answer_method",
+    "attachment_refs",
+    "client_correlation_id",
+    "delivery_preference",
+    "delivery_stream_version",
+    "execution_progress_version",
+    "expected_network_binding_revision",
+    "expected_session_revision",
+    "history",
+    "message",
+    "network_contract_version",
+    "session_id",
+    "stream",
+    "workspace_mode"
+  ],
+  "deadline": 1793612318.0892437,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+      "session_id": "d689f178159b4706b1f2ab6be022f8e2",
+      "timestamp": "2026-11-02T09:33:45.236942+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+        "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T09:33:38.089244Z",
+        "elapsed_ms": 9008,
+        "operations": [
+          {
+            "operation_id": "op-94bff8eeb99e1bcd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "running",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:47.097290Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+        "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T09:33:38.089244Z",
+        "elapsed_ms": 11051,
+        "operations": [
+          {
+            "operation_id": "op-94bff8eeb99e1bcd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:47.097290Z",
+            "finished_at": "2026-11-02T09:33:49.140573Z",
+            "elapsed_ms": 2018,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+        "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T09:33:38.089244Z",
+        "elapsed_ms": 11077,
+        "operations": [
+          {
+            "operation_id": "op-94bff8eeb99e1bcd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:47.097290Z",
+            "finished_at": "2026-11-02T09:33:49.140573Z",
+            "elapsed_ms": 2018,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-5a573a8b54bfa567",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:49.166415Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+        "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T09:33:38.089244Z",
+        "elapsed_ms": 11105,
+        "operations": [
+          {
+            "operation_id": "op-94bff8eeb99e1bcd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:47.097290Z",
+            "finished_at": "2026-11-02T09:33:49.140573Z",
+            "elapsed_ms": 2018,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-5a573a8b54bfa567",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:49.166415Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+        "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+        "sequence": 6,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T09:33:38.089244Z",
+        "elapsed_ms": 11128,
+        "operations": [
+          {
+            "operation_id": "op-94bff8eeb99e1bcd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:47.097290Z",
+            "finished_at": "2026-11-02T09:33:49.140573Z",
+            "elapsed_ms": 2018,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-5a573a8b54bfa567",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "failed",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:49.166415Z",
+            "finished_at": "2026-11-02T09:33:49.218055Z",
+            "elapsed_ms": 46,
+            "reason_code": "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+        "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+        "sequence": 7,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": [],
+        "started_at": "2026-11-02T09:33:38.089244Z",
+        "elapsed_ms": 11162,
+        "operations": [
+          {
+            "operation_id": "op-94bff8eeb99e1bcd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:47.097290Z",
+            "finished_at": "2026-11-02T09:33:49.140573Z",
+            "elapsed_ms": 2018,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-5a573a8b54bfa567",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "failed",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:49.166415Z",
+            "finished_at": "2026-11-02T09:33:49.218055Z",
+            "elapsed_ms": 46,
+            "reason_code": "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+        "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+        "sequence": 7,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": [],
+        "started_at": "2026-11-02T09:33:38.089244Z",
+        "elapsed_ms": 11162,
+        "operations": [
+          {
+            "operation_id": "op-94bff8eeb99e1bcd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:47.097290Z",
+            "finished_at": "2026-11-02T09:33:49.140573Z",
+            "elapsed_ms": 2018,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-5a573a8b54bfa567",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "failed",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:49.166415Z",
+            "finished_at": "2026-11-02T09:33:49.218055Z",
+            "elapsed_ms": 46,
+            "reason_code": "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+          }
+        ]
+      }
+    },
+    {
+      "type": "error",
+      "code": "AGENT_ATTACHMENT_OUT_OF_SCOPE",
+      "message": "本次任务未完成，已保留执行状态。"
+    },
+    {
+      "type": "done",
+      "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+      "latency_ms": 4031
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+        "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+        "sequence": 11,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": [],
+        "started_at": "2026-11-02T09:33:38.089244Z",
+        "elapsed_ms": 11298,
+        "operations": [
+          {
+            "operation_id": "op-94bff8eeb99e1bcd",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:47.097290Z",
+            "finished_at": "2026-11-02T09:33:49.140573Z",
+            "elapsed_ms": 2018,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-5a573a8b54bfa567",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "failed",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T09:33:49.166415Z",
+            "finished_at": "2026-11-02T09:33:49.218055Z",
+            "elapsed_ms": 46,
+            "reason_code": "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+          }
+        ]
+      }
+    },
+    {
+      "type": "done",
+      "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+      "latency_ms": 11315
+    }
+  ],
+  "attempt": 1,
+  "attempt_start": 0,
+  "model_calls": 1,
+  "model_measurements": [
+    {
+      "seconds": 2.0186772999986715,
+      "usage": {
+        "prompt_tokens_estimate": 2752,
+        "streaming": false,
+        "model": "deepseek-flash",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 3017,
+        "completion_tokens": 54,
+        "reasoning_tokens": 0,
+        "tool_response_shape": {
+          "call_count": 1,
+          "duplicate_call_ids": false,
+          "unknown_tool": false,
+          "reused_call_id": false
+        }
+      },
+      "status": "completed"
+    }
+  ],
+  "tool_calls": [],
+  "operations": {},
+  "sources": {},
+  "rules": {},
+  "files": [],
+  "memory_revision": 3,
+  "error": "AGENT_ATTACHMENT_OUT_OF_SCOPE",
+  "resume": false,
+  "total_model_measurements": [
+    {
+      "call_id": "530bbf05c0dc4a4ca8d30f0598eaab24",
+      "purpose": "query_rewrite",
+      "operation": "generate",
+      "model": "deepseek-flash",
+      "role": "downstream",
+      "streaming": false,
+      "started_at": 1793612025.593478,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 1344,
+      "prompt_tokens": 362,
+      "completion_tokens": 13,
+      "total_tokens": 375,
+      "finish_reason": "stop"
+    },
+    {
+      "call_id": "c21ee9f16f6642b191231198a360edc6",
+      "purpose": "answer",
+      "operation": "tool_turn",
+      "model": "deepseek-flash",
+      "role": "main_loop",
+      "streaming": false,
+      "started_at": 1793612027.4066021,
+      "status": "completed",
+      "usage_available": true,
+      "elapsed_ms": 1698,
+      "prompt_tokens": 3017,
+      "completion_tokens": 54,
+      "reasoning_tokens": 0,
+      "total_tokens": 3071,
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "network_context": {
+    "schema_version": "resolved-network-context.v1",
+    "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "auth_session_id": "861ccc5e-ba95-4fe5-80fe-053614de525e",
+    "workspace_id": "organization-default",
+    "conversation_session_id": "d689f178159b4706b1f2ab6be022f8e2",
+    "network_binding_revision": 1,
+    "answer_method": "cloud",
+    "answer_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+    "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+    "release_id": "rel-20260721-073257",
+    "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "source_binding_version": "source-binding.sha256:cb2364f87154c857e0850efeee6b655467b9bfaf468a7524a3f55bee30431684",
+    "model_access_release_id": "9c4375e8790e4adfaef8981bed3a52b9",
+    "authorization_revision": 69,
+    "network_policy_revision": 244
+  },
+  "execution_progress": {
+    "schema_version": "execution-task-progress.v2",
+    "request_id": "70342e7b-376b-460f-9b27-db72fc6527ef",
+    "agent_run_id": "06410704e4f6c2602c12cdd8a441137100ed1bf6e2f007540241ced506935bec",
+    "sequence": 11,
+    "plan_revision": 0,
+    "phase": "execution",
+    "status": "failed",
+    "nodes": [],
+    "started_at": "2026-11-02T09:33:38.089244Z",
+    "elapsed_ms": 11298,
+    "operations": [
+      {
+        "operation_id": "op-94bff8eeb99e1bcd",
+        "ordinal": 1,
+        "kind": "analyze",
+        "status": "completed",
+        "label": "理解请求与选择操作",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-02T09:33:47.097290Z",
+        "finished_at": "2026-11-02T09:33:49.140573Z",
+        "elapsed_ms": 2018,
+        "reason_code": null
+      },
+      {
+        "operation_id": "op-5a573a8b54bfa567",
+        "ordinal": 2,
+        "kind": "read",
+        "status": "failed",
+        "label": "读取附件",
+        "detail": null,
+        "source_ref": null,
+        "source_name": null,
+        "started_at": "2026-11-02T09:33:49.166415Z",
+        "finished_at": "2026-11-02T09:33:49.218055Z",
+        "elapsed_ms": 46,
+        "reason_code": "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+      }
+    ]
+  },
+  "progress_attempt": 1,
+  "error_locations": [
+    {
+      "function": "stream",
+      "line": 392
+    },
+    {
+      "function": "ainvoke",
+      "line": 3158
+    },
+    {
+      "function": "astream",
+      "line": 2971
+    },
+    {
+      "function": "atick",
+      "line": 304
+    },
+    {
+      "function": "arun_with_retry",
+      "line": 137
+    },
+    {
+      "function": "ainvoke",
+      "line": 705
+    },
+    {
+      "function": "ainvoke",
+      "line": 473
+    },
+    {
+      "function": "_afunc",
+      "line": 667
+    },
+    {
+      "function": "_arun_one",
+      "line": 1003
+    },
+    {
+      "function": "_handle_tool_error",
+      "line": 367
+    },
+    {
+      "function": "_default_handle_tool_errors",
+      "line": 330
+    },
+    {
+      "function": "_arun_one",
+      "line": 994
+    },
+    {
+      "function": "async_wrapped",
+      "line": 1535
+    },
+    {
+      "function": "observe_tool",
+      "line": 349
+    },
+    {
+      "function": "execute",
+      "line": 985
+    },
+    {
+      "function": "_execute_tool_async",
+      "line": 929
+    },
+    {
+      "function": "_handle_tool_error",
+      "line": 367
+    },
+    {
+      "function": "_default_handle_tool_errors",
+      "line": 330
+    },
+    {
+      "function": "_execute_tool_async",
+      "line": 892
+    },
+    {
+      "function": "ainvoke",
+      "line": 61
+    },
+    {
+      "function": "run_in_executor",
+      "line": 603
+    },
+    {
+      "function": "run",
+      "line": 59
+    },
+    {
+      "function": "wrapper",
+      "line": 594
+    },
+    {
+      "function": "invoke",
+      "line": 591
+    },
+    {
+      "function": "run",
+      "line": 856
+    },
+    {
+      "function": "run",
+      "line": 825
+    },
+    {
+      "function": "_run",
+      "line": 90
+    },
+    {
+      "function": "read_attachment",
+      "line": 183
+    },
+    {
+      "function": "read_manifest",
+      "line": 76
+    }
+  ]
+}

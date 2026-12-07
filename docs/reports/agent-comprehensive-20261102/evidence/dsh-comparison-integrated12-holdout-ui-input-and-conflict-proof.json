@@ -1,0 +1,27 @@
+{
+  "frozen_sha256": "27141930192794e48b71d2c9f07e2991c39cb7b1964f89d6b49d5a8f622209e2",
+  "current_file_sha256": "27141930192794e48b71d2c9f07e2991c39cb7b1964f89d6b49d5a8f622209e2",
+  "uploaded_source_sha256": "27141930192794e48b71d2c9f07e2991c39cb7b1964f89d6b49d5a8f622209e2",
+  "prompt_unchanged": true,
+  "model_received_all_nonempty_paragraphs": true,
+  "model_received_all_table_cell_text": true,
+  "read_scope": "complete",
+  "read_chunks": 11,
+  "total_chunks": 11,
+  "revision_attempted": true,
+  "revision_explicit_chunks": [
+    "att_69ff7f70ed164e8bbc1f77be67ea2658:chunk:3:cf2f1f54fe2371a1",
+    "att_69ff7f70ed164e8bbc1f77be67ea2658:chunk:6:2ed9a6463ef14930",
+    "att_69ff7f70ed164e8bbc1f77be67ea2658:chunk:7:282f0abcff150778",
+    "att_69ff7f70ed164e8bbc1f77be67ea2658:chunk:10:95032e13d52fbcd0",
+    "att_69ff7f70ed164e8bbc1f77be67ea2658:chunk:11:199f11efd27dc1f5"
+  ],
+  "revision_changes_chunk_selection": true,
+  "revised_chunks_within_actual_read": true,
+  "core_conflict_result": "Correctly separates historical actual/plan from same-period actual conflict; does not choose, add or average 92/94.",
+  "quality_limitation": "Despite a global unified scope declaration, final finding unnecessarily requires separate confirmation of deduplication for the historical/plan rows. Therefore the core conflict distinction passes but the full interpretation has an over-clarification error.",
+  "frozen_first_attempt_only": true,
+  "no_application_tuning_against_this_holdout": true,
+  "main_calls": 3,
+  "all_calls": 17
+}

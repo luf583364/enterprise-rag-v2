@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "One reply combines paragraphs, emphasis, a table and a rendered flowchart",
+    "Desktop reading width and local overflow are correct; copy retains the complete Markdown",
+    "An unfinished diagram stays inert until the closing fence arrives",
+    "Streaming, completion and historical hydration share table and diagram semantics",
+    "Real frontend POST → SSE parser → dialogue store → Bubble preserves rich content and handles EOF without resubmission",
+    "Invalid syntax and model configuration, HTML and link instructions fall back to escaped text",
+    "A basic sequence diagram is also rendered through the same safe boundary",
+    "Interruption is shown once and partial-answer copy accurately marks the unknown result"
+  ],
+  "errors": [],
+  "external": []
+}

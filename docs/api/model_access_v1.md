@@ -1,5 +1,9 @@
 # Model Access v1（候选合同）
 
+2026-11-04 推理等级补充：模型草稿/发布条目增加可选 `reasoning_effort: none|low|high|max|null`，null 保留原策略。服务端按供应商与精确型号校验；目录及回答模型选项返回 `reasoning_levels`，回答模型选项同时返回已发布默认值。当前支持 DeepSeek flash/v4-pro 四档、GLM-5.3 三档（无 none）。修改默认值递增模型修订，仍须按原流程发布。
+
+`ChatRequest.reasoning_effort` 同为可选字段，仅覆盖该请求当前回答模型；null 使用模型发布默认值。该字段属于原任务语义绑定，恢复不可更换。其他用途不继承聊天覆盖。受控工具消息增加有长度限制、仅 assistant 可携带的 `reasoning_content`；仅显式启用推理的模型响应保留该字段以续接工具调用，不向用户答案、SSE 或普通历史暴露。原来源授权及上下文/输出/超时预算保持。实现与验收见[推理等级报告](../reports/reasoning-selection-20261104/report.md)。
+
 2026-10-16 展示补充：`availability.methods[].answer_model_options[]` 增加可选的
 `provider_key`、`provider_display_name`（连接展示名）、`logo_asset_id`。只投影现有已发布、
 当前账号和回答方式可用的聊天模型；不改变候选范围、用途分配或资料外发授权。
@@ -10,6 +14,13 @@
 
 设置页按 PC 展示紧凑默认模型行、可搜索厂商列表和内联连接编辑，查看场景只切换视图；保存草稿、保存后测试、发布、
 冲突保护和回退沿用原控制面。聊天选择只影响后续发送，不据当前选择补写历史模型归属。
+
+2026-11-02 默认模型保存修复：设置页选择默认对话模型后，自动通过既有版本化草稿接口保存，
+刷新后从草稿恢复；保存失败保留输入并明确提示未保存，支持重试。默认模型行就近显示待发布状态及发布入口，
+发布仍复用既有权限、验证、探针和版本冲突检查，成功发布后新会话生效。专用用途覆盖、分析规划独立分配及其它网络模式保持原规则。
+负责人同日明确：默认回答模型变更发布或回退后，当前打开的会话也切换到该默认模型。
+前端刷新 availability，再通过既有会话 network-binding 更新接口同步实际模型；名称、图标及下一次发送均读取该绑定。
+在途回答完成后再同步；同步失败明确提示并保留原绑定和草稿，不伪装图标已切换，也不自动重发历史请求。
 
 2026-10-26 Kimi 接入修订：经[官方目录接口](https://platform.kimi.com/docs/api/list-models)核对，
 `moonshot` 复用既有 `openai_compatible` 的鉴权目录读取；中国站已登记接收方时请求
@@ -92,7 +103,7 @@ Embedding 或工具调用。搜索按用户最新要求优先验证本机浏览�
 |---|---|
 | `answer` | `build_llm_generator`，chat |
 | `question_decompose` | `build_question_decomposer`，chat |
-| `query_rewrite` | `build_query_rewriter`，chat |
+| `query_rewrite` | `build_query_rewriter`，chat；已发布 `structured_output=true` 时使用 JSON 协议完成历史依赖判断、主体回复分类和改写，未知/false 保持文本兼容；不新增用途准入要求 |
 | `conversation_title` | `build_conversation_title_generator`，chat |
 | `query_understanding` | `build_semantic_understander`，chat + structured_output |
 | `workspace_intent` | `build_workspace_intent_fallback`，chat |
@@ -161,6 +172,18 @@ model_id?,purpose_id?,latency_ms?,error_code?}`。fingerprint 为不透明服务
 本次测试，测试记录不保存密钥；保存时服务端验证当前输入匹配记录。测试有效期候选 15 分钟，
 不证明余额、长期可用性或完整模型容量。UI 可先测试再保存，保存后还须显式发布；运行可用性另行判定。
 
+2026-11-04 探针边界澄清：上述配置匹配指列明的连接与受测能力。`purpose_id` 选择固定合成
+协议（普通回答、JSON、embedding等），并不重放拟发布用途的完整参数。当前探针没有接收模型
+条目的 `reasoning_effort`，其指纹也不含该默认值、用途超时或输出额度；它验证基础连接及固定
+输入的响应能力，不证明某推理等级已被供应商接受，更不证明附件语义准确性。推理默认值仍经
+草稿修订和显式发布进入运行；按用途执行的实际请求载荷与真实任务必须另留证，不能把基础
+探针的 passed 复用为推理配置验收。固定 `{"ok":true}` 的严格布尔检查保持不变。
+
+显式推理等级通过既有共享协议函数统一应用；省略/null 保留供应商旧默认分支。工具调用仍保留
+已批准的私有推理历史续接及角色、大小、来源检查，启用 DeepSeek 推理时不允许强制工具选择。
+推理默认值属于模型条目，同条目的所有用途均会读取它；仅验证某一用途时，不能把修改共享
+条目默认值描述为“只改该用途”。复用既有独立模型条目与用途绑定可隔离配置，不新增用途覆盖字段。
+
 `DraftValidationResultV1={draft_revision,status:ready/validation_failed,issues:[{code,field_path}]}`。
 校验问题只含已知字段路径和脱敏码，不回显输入值。连接测试同时支持已有凭据引用和一次性新凭据，
 没有读回完整密钥的路由；一次性输入提交/取消后清空，禁止浏览器持久化或埋点。
@@ -220,6 +243,7 @@ stale/failed 目录不提供预填；编辑模式读取既有目录并按原权�
 
 1. 草稿 revision 与 activation_revision 双重 CAS；冲突返回 409，不覆盖他人修改。相同 revision
    重试不能再次发布；返回冲突后客户端重新读取 state，核对实际结果。校验失败保留旧 active release。
+   回退先核对 activation_revision，再重探历史快照。若修订在探测期间变化，提交时的 CAS 仍返回 409。
 2. 配置快照、active pointer、审计写入同一持久化事务。每个进程在请求开始从同一权威状态读取 release，
    不依赖进程内可变默认值。现有工厂按 `(release_id,purpose_id,network_mode)` 解析客户端；无需重建整个 container。
 3. 请求和后台任务固定 release、model revision、credential revision、预算、模式、上下文及来源；
@@ -253,7 +277,7 @@ OCR 已有 GLM `/layout_parsing` 适配与固定合成 PNG 探针，复用现有
 
 Embedding 运行适配复用既有 provider port，空间指纹绑定协议、规范服务地址、实际 model ID、管理员确认的空间 ID 和维度；凭据轮换或显示名变化不更改空间。迁移 `20260914_0046` 独立保存每条向量的实际指纹，不给旧向量补造来源；`20260916_0049` 扩展文档索引 fingerprint 字段，以容纳不可变发布指纹。检索在发送 query 前核对候选记录空间；更换空间、旧记录空间未知或回退后不匹配均拒绝，需从原资料重建。
 
-Embedding 切换使用两步管理 API：`POST /api/model-access/v1/embedding-snapshots/freeze` 按草稿 revision 冻结已探针验证的配置，但不修改 active pointer；`POST /api/model-access/v1/embedding-snapshots/activate` 必须提交冻结 snapshot、network mode、activation revision、变更原因，以及至少一个显式 `{kb_id,document_index_version_id}` 目标。激活前逐目标检查 `knowledge.release.manage`、ready 版本、artifact、fingerprint 与 snapshot 精确绑定，任何拒绝或冲突均不改变活动版本。当前还没有携带该冻结 snapshot 和网络披露上下文的知识库重建入口，因此不能对真实业务索引执行重建或激活。
+Embedding 切换使用两步管理 API：`POST /api/model-access/v1/embedding-snapshots/freeze` 按草稿 revision 冻结已探针验证的配置，但不修改 active pointer。内网模式的候选快照仅冻结已验证的内网 Embedding 绑定及对应型号和连接，可供知识库显式候选构建使用。`POST /api/model-access/v1/embedding-snapshots/activate` 必须提交冻结 snapshot、network mode、activation revision、变更原因，以及至少一个显式 `{kb_id,document_index_version_id}` 目标。激活前逐目标检查 `knowledge.release.manage`、ready 版本、artifact、fingerprint 与 snapshot 精确绑定，并继续校验活动模型配置所需用途。
 
 沿用现有 FastAPI/`requestIdentityJson` 的错误投影 `{detail:{code,message,request_id,field_path?}}`；message 为受控中文文案，
 不包含上游原始 response、URL 凭据、授权头、模型输入、堆栈或密文。
@@ -301,3 +325,13 @@ PurposeId 共 14 项，两种网络模式的三处绑定容量同步为 28；旧
 规划输入是批准的服务器合成观察投影，详见 [合同建议](../decisions/2026-10-21-analysis-planning-synthetic-input-proposal.md)
 及 [Execution Loop](execution_loop_v1.md)。主开关 `FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1` 默认关闭；
 本机配置为 true，仍需有效模型/网络/当前查询权限与 owned session，开关不构成外发许可。
+
+## 有界 Agent 的工具参数语法反馈（2026-11-02）
+
+`ToolTurnRequestV1`、`ToolFunctionV1` 及既有工具历史保持严格 JSON object 校验，不允许把非法参数作为可执行调用重新提交。Published tool transport 先验证完整响应外壳、model、工具名称/id、重复/复用身份、数量、finish_reason、usage 和原输出预算，再判断参数；单个调用的 JSON 语法错误，或确认其它结构/数值策略均通过、只剩重复键错误时，可抛出 `InvalidToolArgumentsError`。该异常继承 `LLMGenerationError`，对普通 Office 调用仍为原 `MODEL_PROVIDER_REJECTED`，不在 transport 内重试。
+
+其有界 `ToolArgumentSyntaxDiagnosticV1` 保留既有名称与字段，包含 `name`、`id`、原样 `arguments`（最多 262144 字符）、`error`（最多 200 字符，仅解析错误及位置）。2026-11-03 的真实重复键失败补齐同一恢复机制：重复键参数仍被拒绝，不采用首值/末值，不删除 null 或改写任何字段；只返回未执行的原样诊断，要求模型重生完整参数。分类检查保留全部键值对，不把选值后的对象交给工具。NaN/非有限数值、非 object、深度、权限、未知工具、并行、身份复用、截断或预算错误继续终止，包含与重复键并存的结构/数值错误；不猜修、不截断、不执行。
+
+只有 `BoundedAgentModel` 捕获此精确异常，产生明确 `executed=false/untrusted=true` 的诊断正文和内部 `bounded_tool_arguments_invalid` 标记；有效 tool_calls 为空。原始非法文本作为不可信历史内容保留，`invalid_tool_calls` 与内部标记不作为工具字段外发。模型计数仍扣一次，原操作记录 failed/invalid_tool_arguments；用户进度只给简短错误说明，不展示参数内容。
+
+原 create_agent 的 after_model 可据内部标记在原剩余预算内返回 model，追加固定纠错提示；不另建循环、不增加模型次数或请求期限。无预算则准确失败，已有通过核验的部分是否交付仍由原 partial 合同决定。完整历史再次经过原输入授权与预算检查，取消、期限和权限失败不能触发该反馈重试。此机制不改变 thinking/reasoning 协议配置。

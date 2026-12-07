@@ -1,0 +1,17 @@
+{
+  "status": 200,
+  "response": {
+    "schema_version": "knowledge-base-publish-readiness.v1",
+    "kb_id": "acceptance26-synthetic",
+    "status": "profile_required",
+    "expected_active_release_id": null,
+    "expected_row_version": 0,
+    "candidate_content_version_id": "a35ef0e4462f4ace81394615c3db625e",
+    "candidate_content_manifest_hash": "72186e411389f96e0e2bde07174f077284b970dbafffb7f878c78e89e4143768",
+    "candidate_document_count": 1,
+    "active_document_count": 0,
+    "profile_required": true,
+    "business_date_review_enabled": true,
+    "document_topic_review_enabled": true
+  }
+}

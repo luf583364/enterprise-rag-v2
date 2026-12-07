@@ -1,0 +1,10 @@
+{
+  "draft_revision": 49,
+  "status": "validation_failed",
+  "issues": [
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.6"
+    }
+  ]
+}

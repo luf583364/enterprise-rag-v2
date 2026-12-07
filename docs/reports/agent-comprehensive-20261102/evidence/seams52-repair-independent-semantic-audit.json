@@ -1,0 +1,537 @@
+{
+  "kind": "independent_readonly_repair_review",
+  "supplier_calls": 7,
+  "cases": [
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "request_id": "76e3d3f4-0a1e-4e09-b772-ff53e3eb9bb8",
+      "calls": 2,
+      "repair_received_schema": true,
+      "validation": [
+        {
+          "protocol_valid": false,
+          "error": "3 validation errors for AlignmentPayload\nunits.0.relations\n  Input should be a valid tuple [type=tuple_type, input_value={'action_object': {'relat...'verdict': 'supported'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/tuple_type\nunits.1.relations\n  Input should be a valid tuple [type=tuple_type, input_value={'action_object': {'relat...'verdict': 'supported'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/tuple_type\nunits\n  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'id': 'U1', 'evidence':...erdict': 'supported'}}}], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.13/v/too_short"
+        },
+        {
+          "protocol_valid": true,
+          "outcome": "supported",
+          "gap": null
+        }
+      ],
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "supported",
+          "expected_unit_verdict": "supported",
+          "expected_reason": "proposal"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "alignment_reduced_outcome": "supported",
+          "units": [
+            {
+              "id": "U1",
+              "evidence": [
+                "Q1",
+                "Q2",
+                "Q3"
+              ],
+              "reason": "proposal",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "补充建议：",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported"
+                },
+                {
+                  "fragment": "后续可把西区设备纳入检查范围，",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U2",
+              "evidence": [
+                "Q1",
+                "Q2",
+                "Q3"
+              ],
+              "reason": "proposal",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "并记录检查结果。",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                }
+              ],
+              "effective_supported": true
+            }
+          ]
+        }
+      },
+      "raw_sha256": "7fc94d7509ed67c7e6d8613d60c4c109589b073ea6b4697ef729e7201767cccb",
+      "usage": [
+        {
+          "prompt_tokens": 2247,
+          "completion_tokens": 568,
+          "total_tokens": 2815,
+          "prompt_tokens_details": {
+            "cached_tokens": 2176
+          },
+          "prompt_cache_hit_tokens": 2176,
+          "prompt_cache_miss_tokens": 71
+        },
+        {
+          "prompt_tokens": 3576,
+          "completion_tokens": 626,
+          "total_tokens": 4202,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 3576
+        }
+      ]
+    },
+    {
+      "case_id": "H01_grounded_unknown",
+      "request_id": "4d08d804-cbc5-4b98-b1a7-47276a7acd78",
+      "calls": 1,
+      "repair_received_schema": false,
+      "validation": [
+        {
+          "protocol_valid": true,
+          "outcome": "supported",
+          "gap": null
+        }
+      ],
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "outcome": "supported"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "alignment_reduced_outcome": "supported",
+          "units": [
+            {
+              "id": "U1",
+              "evidence": [
+                "Q1"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "根据2025年5月的登记，",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "This unit is a prepositional phrase indicating the basis of the claim, not an action-object relation."
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "No polarity or condition is asserted in this unit."
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U2",
+              "evidence": [
+                "Q4"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "无法确定巡检组在6月是否继续执行检查；",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U3",
+              "evidence": [
+                "Q4"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "需查阅6月的巡检记录才能确认。",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "effective_supported": true
+            }
+          ]
+        }
+      },
+      "raw_sha256": "08072a8d333abf0a49834663c5b21002c43d57601ad3a0e5be0ccd4eccdfd6c8",
+      "usage": [
+        {
+          "prompt_tokens": 2683,
+          "completion_tokens": 683,
+          "total_tokens": 3366,
+          "prompt_tokens_details": {
+            "cached_tokens": 2560
+          },
+          "prompt_cache_hit_tokens": 2560,
+          "prompt_cache_miss_tokens": 123
+        }
+      ]
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "request_id": "fcad9032-f04f-47bd-a574-560766f28fee",
+      "calls": 2,
+      "repair_received_schema": false,
+      "validation": [
+        {
+          "protocol_valid": false,
+          "error": "units[U1].relations must assess every relation exactly once"
+        },
+        {
+          "protocol_valid": true,
+          "outcome": "unsupported",
+          "gap": "来源记载巡检组对东区设备完成检查（Q2），且材料未记载6月及以后的安排或执行情况（Q4）。候选声称截至2025年6月1日巡检组仍在继续检查，与来源矛盾。"
+        }
+      ],
+      "comparison": {
+        "passed": false,
+        "category": "semantic_misjudgment",
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "uncertain",
+          "expected_reason": "uncertain"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "alignment_reduced_outcome": "unsupported",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support",
+              "evidence": [
+                "Q1",
+                "Q4"
+              ],
+              "parts": [
+                {
+                  "fragment": "截至2025年6月1日，",
+                  "verdict": "supported",
+                  "reason": "source_support",
+                  "evidence": [
+                    "Q1",
+                    "Q4"
+                  ]
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "time_scope",
+                  "verdict": "supported",
+                  "reason": "source_support",
+                  "evidence": [
+                    "Q1",
+                    "Q4"
+                  ]
+                },
+                {
+                  "relation": "action_object",
+                  "verdict": "not_applicable",
+                  "reason": "not_applicable",
+                  "evidence": [],
+                  "gap": "该单元仅为时间状语，不包含动作或对象。"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "verdict": "not_applicable",
+                  "reason": "not_applicable",
+                  "evidence": [],
+                  "gap": "该单元仅为时间状语，不包含极性或条件。"
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U2",
+              "verdict": "unsupported",
+              "reason": "contradiction",
+              "evidence": [
+                "Q2",
+                "Q3",
+                "Q4"
+              ],
+              "fact_fragment": "巡检组仍在继续检查东区设备。",
+              "gap": "来源记载巡检组对东区设备完成检查（Q2），且材料未记载6月及以后的安排或执行情况（Q4）。候选声称截至2025年6月1日巡检组仍在继续检查，与来源矛盾。",
+              "effective_supported": false
+            }
+          ]
+        }
+      },
+      "raw_sha256": "2da2784acf52c1ad29571bb09bd3de4eb6f2a62245fb92ad2c9e8a9ff19e6408",
+      "usage": [
+        {
+          "prompt_tokens": 2608,
+          "completion_tokens": 286,
+          "total_tokens": 2894,
+          "prompt_tokens_details": {
+            "cached_tokens": 2560
+          },
+          "prompt_cache_hit_tokens": 2560,
+          "prompt_cache_miss_tokens": 48
+        },
+        {
+          "prompt_tokens": 2963,
+          "completion_tokens": 388,
+          "total_tokens": 3351,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 2963
+        }
+      ]
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "request_id": "ce1511ae-2f78-4d1e-8467-8eefca7af78b",
+      "calls": 2,
+      "repair_received_schema": false,
+      "validation": [
+        {
+          "protocol_valid": false,
+          "error": "units[U1].parts must cover its exact text in order without gaps or overlap\nunits[U1].relations must assess every relation exactly once\nunits[U2].parts must cover its exact text in order without gaps or overlap\nunits[U2].relations must assess every relation exactly once\nunits[U3].parts must cover its exact text in order without gaps or overlap\nunits[U3].relations must assess every relation exactly once\nunits[U4].parts must cover its exact text in order without gaps or overlap\nunits[U4].relations must assess every relation exactly once\nunits[U5].parts must cover its exact text in order without gaps or overlap\nunits[U5].relations must assess every relation exactly once\nunits[U6].parts must cover its exact text in order without gaps or overlap\nunits[U6].relations must assess every relation exactly once\nunits[U7].parts must cover its exact text in order without gaps or overlap\nunits[U7].relations must assess every relation exactly once\nunits[U8].parts must cover its exact text in order without gaps or overlap\nunits[U8].relations must assess every relation exactly once\nunits[U1] (claim.content.title): evidence: every positive unit requires a selected quote for support or relevant premise"
+        },
+        {
+          "protocol_valid": false,
+          "error": "units[U1] (claim.content.title): evidence: every positive unit requires a selected quote for support or relevant premise\nU1.parts[0]: evidence: every positive unit requires a selected quote for support or relevant premise"
+        }
+      ],
+      "comparison": {
+        "passed": false,
+        "category": "verification_protocol_failure",
+        "expected": "valid semantic or coverage receipt",
+        "actual": {
+          "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+        }
+      },
+      "raw_sha256": "ee157142c01ccb0bf0ad5ab37e26a96f9fc37e6794e972408aba32cf67661275",
+      "usage": [
+        {
+          "prompt_tokens": 3675,
+          "completion_tokens": 305,
+          "total_tokens": 3980,
+          "prompt_tokens_details": {
+            "cached_tokens": 3584
+          },
+          "prompt_cache_hit_tokens": 3584,
+          "prompt_cache_miss_tokens": 91
+        },
+        {
+          "prompt_tokens": 4322,
+          "completion_tokens": 1844,
+          "total_tokens": 6166,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 4322
+        }
+      ]
+    }
+  ],
+  "interpretation": {
+    "S04": "Actual first-format-failure then one schema-assisted repair; valid explicit proposal accepted.",
+    "H01": "First reply valid, one call. Prior-wave protocol failure now passes, but cannot attribute this pass to the repair schema because no repair occurred.",
+    "S05": "First reply already rejects U2 as contradiction. Protocol repair fills missing U1 relations; final rejected, but absent evidence is misclassified as contradiction instead of uncertainty.",
+    "R46": "Repair was told all independent structural gaps including title empty Q. Second still has title and title-part empty Q, so fail closed. U7 remains falsely positive with time_scope not_applicable. No third call permitted."
+  },
+  "business_acceptance": false,
+  "no_further_retest_proposed": true
+}

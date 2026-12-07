@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_33e7a736f5f9400fbe3706c7dc83abb1",
+    "file_name": "视频总结.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 15909,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

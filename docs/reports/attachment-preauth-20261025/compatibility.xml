@@ -1,0 +1,489 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="192" time="555.046" timestamp="2026-10-25T19:47:52.861095+08:00" hostname="Shuker"><testcase classname="app.tests.test_model_request_runtime" name="test_exact_prompt_and_source_roots_are_separate_and_audited_each_time" time="4.292" /><testcase classname="app.tests.test_model_request_runtime" name="test_authority_changes_between_prepare_and_send_block_all_provider_io[auth_revoked]" time="4.191" /><testcase classname="app.tests.test_model_request_runtime" name="test_authority_changes_between_prepare_and_send_block_all_provider_io[source_unreadable]" time="4.184" /><testcase classname="app.tests.test_model_request_runtime" name="test_authority_changes_between_prepare_and_send_block_all_provider_io[source_version]" time="4.436" /><testcase classname="app.tests.test_model_request_runtime" name="test_authority_changes_between_prepare_and_send_block_all_provider_io[destination]" time="4.297" /><testcase classname="app.tests.test_model_request_runtime" name="test_database_content_cannot_be_reclassified_as_the_current_user_query" time="4.078" /><testcase classname="app.tests.test_model_request_runtime" name="test_summary_actual_transport_and_mandatory_hash_audit" time="4.139" /><testcase classname="app.tests.test_model_request_runtime" name="test_summary_audit_failure_prevents_provider_io_and_rolls_back_decision" time="4.141" /><testcase classname="app.tests.test_model_request_runtime" name="test_binding_change_blocks_old_admission_with_context_reason_and_no_provider_io[prepare]" time="4.210" /><testcase classname="app.tests.test_model_request_runtime" name="test_binding_change_blocks_old_admission_with_context_reason_and_no_provider_io[transport]" time="4.221" /><testcase classname="app.tests.test_model_request_runtime" name="test_binding_change_blocks_old_admission_with_context_reason_and_no_provider_io[source_read]" time="4.196" /><testcase classname="app.tests.test_model_request_runtime" name="test_unknown_source_facts_are_not_promoted_to_current_query_authority" time="4.179" /><testcase classname="app.tests.test_model_request_runtime" name="test_missing_purpose_is_policy_denial_and_never_uses_legacy" time="4.211" /><testcase classname="app.tests.test_model_request_runtime" name="test_request_release_stays_pinned_when_active_publication_changes" time="4.248" /><testcase classname="app.tests.test_chat_model_sources" name="test_pinned_document_lineage_uses_source_file_version_and_rechecks_access[answer]" time="4.227" /><testcase classname="app.tests.test_chat_model_sources" name="test_pinned_document_lineage_uses_source_file_version_and_rechecks_access[document_rerank]" time="4.455" /><testcase classname="app.tests.test_chat_model_sources" name="test_legacy_evidence_without_lineage_is_explicitly_denied[answer]" time="4.176" /><testcase classname="app.tests.test_chat_model_sources" name="test_legacy_evidence_without_lineage_is_explicitly_denied[document_rerank]" time="4.147" /><testcase classname="app.tests.test_chat_model_sources" name="test_requested_attachment_is_not_a_query_model_source_before_evidence[query_rewrite]" time="4.100" /><testcase classname="app.tests.test_chat_model_sources" name="test_requested_attachment_is_not_a_query_model_source_before_evidence[query_understanding]" time="4.185" /><testcase classname="app.tests.test_chat_model_sources" name="test_explicit_attachment_request_isolates_attachment_derived_history" time="4.358" /><testcase classname="app.tests.test_chat_model_sources" name="test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[1]" time="4.213" /><testcase classname="app.tests.test_chat_model_sources" name="test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[32]" time="4.245" /><testcase classname="app.tests.test_chat_model_sources" name="test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[33]" time="4.177" /><testcase classname="app.tests.test_chat_model_sources" name="test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[61]" time="4.284" /><testcase classname="app.tests.test_chat_model_sources" name="test_repeated_attachment_evidence_still_checks_the_last_chunk_manifest" time="4.277" /><testcase classname="app.tests.test_chat_model_sources" name="test_distinct_attachment_binding_limit_is_not_relaxed" time="4.461" /><testcase classname="app.tests.test_chat_model_sources" name="test_stored_assistant_keeps_document_parents_in_the_next_owned_turn" time="4.142" /><testcase classname="app.tests.test_chat_model_sources" name="test_independent_input_excludes_old_text_and_revoked_sources_together[\u4f60\u597d\uff0c\u4f60\u662f\u8c01\u554a\uff1f]" time="4.095" /><testcase classname="app.tests.test_chat_model_sources" name="test_independent_input_excludes_old_text_and_revoked_sources_together[\u89e3\u91ca\u725b\u987f\u7b2c\u4e00\u5b9a\u5f8b]" time="4.146" /><testcase classname="app.tests.test_chat_model_sources" name="test_independent_input_excludes_old_text_and_revoked_sources_together[\u516c\u53f8\u7684\u62a5\u9500\u6d41\u7a0b\u662f\u4ec0\u4e48\uff1f]" time="4.123" /><testcase classname="app.tests.test_chat_model_sources" name="test_independent_input_excludes_old_text_and_revoked_sources_together[\u4ecb\u7ecd\u516c\u53f8\u5236\u5ea6\u5e76\u67e5\u8be2\u8ba2\u5355 RD1234567890]" time="4.206" /><testcase classname="app.tests.test_chat_model_sources" name="test_dependent_input_keeps_revoked_history_denied" time="4.608" /><testcase classname="app.tests.test_chat_model_sources" name="test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy[True]" time="4.210" /><testcase classname="app.tests.test_chat_model_sources" name="test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy[False]" time="4.228" /><testcase classname="app.tests.test_chat_model_sources" name="test_valid_slot_continuation_precedes_a_failing_history_classifier[record-True]" time="4.601" /><testcase classname="app.tests.test_chat_model_sources" name="test_valid_slot_continuation_precedes_a_failing_history_classifier[analysis-True]" time="8.186" /><testcase classname="app.tests.test_chat_model_sources" name="test_valid_slot_continuation_precedes_a_failing_history_classifier[identifier-True]" time="4.641" /><testcase classname="app.tests.test_chat_model_sources" name="test_valid_slot_continuation_precedes_a_failing_history_classifier[record-False]" time="4.260" /><testcase classname="app.tests.test_chat_model_sources" name="test_valid_slot_continuation_precedes_a_failing_history_classifier[semantic-True]" time="4.374" /><testcase classname="app.tests.test_chat_model_sources" name="test_unusable_dependency_verdict_stops_before_reusing_old_sources[not json]" time="4.246" /><testcase classname="app.tests.test_chat_model_sources" name="test_unusable_dependency_verdict_stops_before_reusing_old_sources[{&quot;needs_history&quot;:false,&quot;confidence&quot;:0.7}]" time="4.133" /><testcase classname="app.tests.test_chat_model_sources" name="test_unusable_dependency_verdict_stops_before_reusing_old_sources[```json\n{&quot;needs_history&quot;: true, &quot;confidence&quot;: 0.8}\n```]" time="4.127" /><testcase classname="app.tests.test_chat_model_sources" name="test_unusable_dependency_verdict_stops_before_reusing_old_sources[{&quot;needs_history&quot;:&quot;false&quot;,&quot;confidence&quot;:0.99}]" time="4.152" /><testcase classname="app.tests.test_chat_model_sources" name="test_unusable_dependency_verdict_stops_before_reusing_old_sources[{&quot;needs_history&quot;:false,&quot;confidence&quot;:true}]" time="4.223" /><testcase classname="app.tests.test_chat_model_sources" name="test_unusable_dependency_verdict_stops_before_reusing_old_sources[{&quot;needs_history&quot;:false,&quot;confidence&quot;:NaN}]" time="4.352" /><testcase classname="app.tests.test_chat_model_sources" name="test_unusable_dependency_verdict_stops_before_reusing_old_sources[{&quot;needs_history&quot;:false,&quot;confidence&quot;:0.99,&quot;router_required&quot;:false}]" time="4.218" /><testcase classname="app.tests.test_chat_model_sources" name="test_selection_policy_denial_restores_sources_and_never_retries" time="4.261" /><testcase classname="app.tests.test_chat_model_sources" name="test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-{}]" time="0.009" /><testcase classname="app.tests.test_chat_model_sources" name="test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-```json\n{}\n```]" time="0.010" /><testcase classname="app.tests.test_chat_model_sources" name="test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-```\r\n{}\r\n```]" time="0.009" /><testcase classname="app.tests.test_chat_model_sources" name="test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-{}]" time="0.009" /><testcase classname="app.tests.test_chat_model_sources" name="test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-```json\n{}\n```]" time="0.009" /><testcase classname="app.tests.test_chat_model_sources" name="test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-```\r\n{}\r\n```]" time="0.009" /><testcase classname="app.tests.test_chat_model_sources" name="test_saved_assistant_context_cannot_be_replayed_across_bindings[workspace_id-other]" time="4.220" /><testcase classname="app.tests.test_chat_model_sources" name="test_saved_assistant_context_cannot_be_replayed_across_bindings[conversation_session_id-other]" time="4.134" /><testcase classname="app.tests.test_chat_model_sources" name="test_saved_assistant_context_cannot_be_replayed_across_bindings[data_profile_version-other]" time="3.353" /><testcase classname="app.tests.test_chat_model_sources" name="test_missing_or_invalid_assistant_provenance_is_isolated_not_guessed[metadata0]" time="3.251" /><testcase classname="app.tests.test_chat_model_sources" name="test_missing_or_invalid_assistant_provenance_is_isolated_not_guessed[metadata1]" time="3.301" /><testcase classname="app.tests.test_chat_model_sources" name="test_refused_completed_turn_does_not_reuse_its_text_or_document_lineage" time="3.076" /><testcase classname="app.tests.test_chat_model_sources" name="test_previous_network_binding_history_is_isolated[recipient_set_hash-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]" time="2.983" /><testcase classname="app.tests.test_chat_model_sources" name="test_previous_network_binding_history_is_isolated[network_binding_revision-2]" time="3.130" /><testcase classname="app.tests.test_chat_model_sources" name="test_changed_assistant_text_hash_is_rejected" time="3.257" /><testcase classname="app.tests.test_chat_model_sources" name="test_current_user_source_must_be_the_actual_pending_server_turn[change0]" time="3.214" /><testcase classname="app.tests.test_chat_model_sources" name="test_current_user_source_must_be_the_actual_pending_server_turn[change1]" time="3.240" /><testcase classname="app.tests.test_chat_model_sources" name="test_current_user_source_must_be_the_actual_pending_server_turn[change2]" time="3.084" /><testcase classname="app.tests.test_chat_model_sources" name="test_current_user_source_must_be_the_actual_pending_server_turn[change3]" time="3.106" /><testcase classname="app.tests.test_chat_model_sources" name="test_current_user_source_must_be_the_actual_pending_server_turn[change4]" time="3.347" /><testcase classname="app.tests.test_chat_model_sources" name="test_governed_bundle_must_match_request_actor_and_runtime_versions[request_id-other]" time="3.202" /><testcase classname="app.tests.test_chat_model_sources" name="test_governed_bundle_must_match_request_actor_and_runtime_versions[actor_id-other]" time="3.788" /><testcase classname="app.tests.test_chat_model_sources" name="test_governed_bundle_must_match_request_actor_and_runtime_versions[release_id-other]" time="3.035" /><testcase classname="app.tests.test_chat_model_sources" name="test_governed_bundle_must_match_request_actor_and_runtime_versions[data_profile_version-other]" time="3.209" /><testcase classname="app.tests.test_chat_model_sources" name="test_governed_bundle_must_match_request_actor_and_runtime_versions[source_binding_version-other]" time="3.153" /><testcase classname="app.tests.test_chat_model_sources" name="test_typed_metric_evidence_and_multiple_tables_retain_distinct_database_roots" time="3.291" /><testcase classname="app.tests.test_chat_model_sources" name="test_table_without_source_does_not_become_admitted_user_input" time="3.122" /><testcase classname="app.tests.test_chat_model_sources" name="test_same_request_id_foreign_actor_bundle_is_rejected" time="3.038" /><testcase classname="app.tests.test_chat_model_sources" name="test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage[knowledge_base_rerank]" time="3.178" /><testcase classname="app.tests.test_chat_model_sources" name="test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage[knowledge_base_profile]" time="3.146" /><testcase classname="app.tests.test_chat_model_sources" name="test_request_bound_summary_is_not_replayed_as_next_turn_model_input" time="3.116" /><testcase classname="app.tests.test_chat_network_runtime" name="test_actual_chat_scope_and_same_context_followup_preserve_server_provenance[False]" time="3.539" /><testcase classname="app.tests.test_chat_network_runtime" name="test_actual_chat_scope_and_same_context_followup_preserve_server_provenance[True]" time="3.407" /><testcase classname="app.tests.test_chat_network_runtime" name="test_current_only_selection_runs_in_scope_before_http_chat_pipeline[False]" time="3.735" /><testcase classname="app.tests.test_chat_network_runtime" name="test_current_only_selection_runs_in_scope_before_http_chat_pipeline[True]" time="3.578" /><testcase classname="app.tests.test_chat_network_runtime" name="test_subject_reply_override_reaches_http_pipeline_without_old_history[{&quot;kind&quot;:&quot;subject&quot;}-False]" time="3.694" /><testcase classname="app.tests.test_chat_network_runtime" name="test_subject_reply_override_reaches_http_pipeline_without_old_history[{&quot;kind&quot;:&quot;subject&quot;}-True]" time="3.648" /><testcase classname="app.tests.test_chat_network_runtime" name="test_subject_reply_override_reaches_http_pipeline_without_old_history[&quot;subject&quot;-False]" time="3.554" /><testcase classname="app.tests.test_chat_network_runtime" name="test_subject_reply_override_reaches_http_pipeline_without_old_history[&quot;subject&quot;-True]" time="3.574" /><testcase classname="app.tests.test_chat_network_runtime" name="test_subject_reply_override_reaches_http_pipeline_without_old_history[subject-False]" time="3.616" /><testcase classname="app.tests.test_chat_network_runtime" name="test_subject_reply_override_reaches_http_pipeline_without_old_history[subject-True]" time="3.589" /><testcase classname="app.tests.test_chat_network_runtime" name="test_selection_denial_is_error_done_and_failed_memory_turn[egress_source_denied-403-False]" time="3.562" /><testcase classname="app.tests.test_chat_network_runtime" name="test_selection_denial_is_error_done_and_failed_memory_turn[egress_source_denied-403-True]" time="3.992" /><testcase classname="app.tests.test_chat_network_runtime" name="test_selection_denial_is_error_done_and_failed_memory_turn[egress_destination_denied-403-False]" time="3.713" /><testcase classname="app.tests.test_chat_network_runtime" name="test_selection_denial_is_error_done_and_failed_memory_turn[egress_destination_denied-403-True]" time="3.596" /><testcase classname="app.tests.test_chat_network_runtime" name="test_selection_denial_is_error_done_and_failed_memory_turn[network_context_changed-409-False]" time="3.471" /><testcase classname="app.tests.test_chat_network_runtime" name="test_selection_denial_is_error_done_and_failed_memory_turn[network_context_changed-409-True]" time="3.593" /><testcase classname="app.tests.test_chat_network_runtime" name="test_selection_denial_is_error_done_and_failed_memory_turn[purpose_model_unavailable-503-False]" time="4.286" /><testcase classname="app.tests.test_chat_network_runtime" name="test_selection_denial_is_error_done_and_failed_memory_turn[purpose_model_unavailable-503-True]" time="3.536" /><testcase classname="app.tests.test_chat_network_runtime" name="test_invalid_selection_never_invokes_old_history_and_logs_routing_failure[False]" time="3.726" /><testcase classname="app.tests.test_chat_network_runtime" name="test_invalid_selection_never_invokes_old_history_and_logs_routing_failure[True]" time="3.718" /><testcase classname="app.tests.test_chat_network_runtime" name="test_revocation_before_transport_is_zero_io_and_failed_turn_can_retry" time="3.644" /><testcase classname="app.tests.test_chat_network_runtime" name="test_missing_model_key_returns_safe_unavailable_without_starting_turn" time="3.236" /><testcase classname="app.tests.test_chat_network_runtime" name="test_stream_scope_is_removed_between_yields_and_restored_for_close" time="3.194" /><testcase classname="app.tests.test_chat_network_runtime" name="test_early_model_policy_denial_preserves_reason_and_actual_elapsed_time[denial0-\u8d44\u6599\u6743\u9650\u4e0e\u7528\u9014\u8bb8\u53ef]" time="0.010" /><testcase classname="app.tests.test_chat_network_runtime" name="test_early_model_policy_denial_preserves_reason_and_actual_elapsed_time[denial1-\u7f51\u7edc\u53ca\u670d\u52a1\u5730\u5740\u914d\u7f6e]" time="0.011" /><testcase classname="app.tests.test_chat_network_runtime" name="test_success_latency_includes_history_selection_before_main_pipeline" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_v3_requires_server_network_context_and_preserves_system_release" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_web_search_envelope_does_not_carry_internal_resource_scope" time="0.007" /><testcase classname="app.tests.test_network_ingress" name="test_context_mismatch_cannot_cross_the_envelope_boundary[actor_id]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_context_mismatch_cannot_cross_the_envelope_boundary[auth_session_id]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_context_mismatch_cannot_cross_the_envelope_boundary[request_id]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_context_mismatch_cannot_cross_the_envelope_boundary[release_id]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_context_mismatch_cannot_cross_the_envelope_boundary[data_profile_version]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_context_mismatch_cannot_cross_the_envelope_boundary[source_binding_version]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_v3_preserves_exact_historical_analysis_selection" time="0.006" /><testcase classname="app.tests.test_network_ingress" name="test_http_network_preferences_reject_unknown_authority_and_types[forged0]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_http_network_preferences_reject_unknown_authority_and_types[forged1]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_http_network_preferences_reject_unknown_authority_and_types[forged2]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_http_network_preferences_reject_unknown_authority_and_types[forged3]" time="0.006" /><testcase classname="app.tests.test_network_ingress" name="test_http_network_preferences_reject_unknown_authority_and_types[forged4]" time="0.005" /><testcase classname="app.tests.test_network_ingress" name="test_http_network_preferences_reject_unknown_authority_and_types[forged5]" time="0.008" /><testcase classname="app.tests.test_network_ingress" name="test_http_network_preferences_reject_unknown_authority_and_types[forged6]" time="0.006" /><testcase classname="app.tests.test_network_ingress" name="test_mode_requests_fail_before_touching_any_legacy_provider[fields0-409-network_context_required]" time="0.006" /><testcase classname="app.tests.test_network_ingress" name="test_mode_requests_fail_before_touching_any_legacy_provider[fields1-503-network_modes_unavailable]" time="0.017" /><testcase classname="app.tests.test_network_session_api" name="test_availability_is_user_read_without_administration_or_provider_call" time="3.133" /><testcase classname="app.tests.test_network_session_api" name="test_knowledge_reader_can_start_cloud_dialogue_without_administration[viewer]" time="3.365" /><testcase classname="app.tests.test_network_session_api" name="test_knowledge_reader_can_start_cloud_dialogue_without_administration[analyst]" time="3.117" /><testcase classname="app.tests.test_network_session_api" name="test_answer_model_selection_is_stored_on_the_same_controlled_session" time="3.126" /><testcase classname="app.tests.test_network_session_api" name="test_chat_branding_only_exposes_authorized_published_logo" time="3.423" /><testcase classname="app.tests.test_network_session_api" name="test_model_selection_flag_off_hides_options_and_rejects_client_selection" time="3.528" /><testcase classname="app.tests.test_network_session_api" name="test_controlled_create_persists_binding_and_rejects_stale_duplicate_or_disabled" time="3.317" /><testcase classname="app.tests.test_network_session_api" name="test_historical_session_gets_its_first_binding_in_place" time="3.145" /><testcase classname="app.tests.test_network_session_api" name="test_switching_answer_method_updates_the_same_session" time="3.178" /><testcase classname="app.tests.test_network_session_api" name="test_controlled_session_rejects_incomplete_or_forged_fields[extra0]" time="3.189" /><testcase classname="app.tests.test_network_session_api" name="test_controlled_session_rejects_incomplete_or_forged_fields[extra1]" time="3.441" /><testcase classname="app.tests.test_network_session_api" name="test_controlled_session_rejects_incomplete_or_forged_fields[extra2]" time="3.096" /><testcase classname="app.tests.test_network_session_api" name="test_controlled_session_rejects_incomplete_or_forged_fields[extra3]" time="3.207" /><testcase classname="app.tests.test_network_session_api" name="test_controlled_session_rejects_incomplete_or_forged_fields[extra4]" time="3.301" /><testcase classname="app.tests.test_network_session_api" name="test_cutover_survives_flag_rollback_and_prevents_unbound_create" time="3.285" /><testcase classname="app.tests.test_network_session_api" name="test_legacy_create_before_cutover_keeps_existing_behavior" time="3.140" /><testcase classname="app.tests.test_network_grants_api" name="test_grant_routes_create_page_revoke_and_conflict_without_internal_scope" time="3.196" /><testcase classname="app.tests.test_network_grants_api" name="test_current_resource_authorization_and_live_document_guard_both_apply" time="3.150" /><testcase classname="app.tests.test_network_grants_api" name="test_grant_management_is_independent_and_rechecked" time="3.018" /><testcase classname="app.tests.test_network_grants_api" name="test_session_only_feature_off_and_safe_bounded_validation" time="3.042" /><testcase classname="app.tests.test_network_grants_api" name="test_attachment_session_is_resolved_from_owned_catalog" time="3.077" /><testcase classname="app.tests.test_network_grants_api" name="test_runtime_scope_changes_do_not_leak_or_modify_other_profile" time="3.025" /><testcase classname="app.tests.test_network_grants_api" name="test_stale_version_destination_and_disabled_model_cannot_create_grant" time="3.565" /><testcase classname="app.tests.test_network_grants_api" name="test_audit_failure_rolls_back_grant_and_returns_safe_error" time="3.262" /><testcase classname="app.tests.test_network_grants_api" name="test_read_operation_records_audit_and_page_limit" time="3.204" /><testcase classname="app.tests.test_network_grants_api" name="test_shared_builder_preserves_pinned_publication_and_original_request_scope" time="3.328" /><testcase classname="app.tests.test_network_grant_selection" name="test_readable_published_document_choices_need_no_kb_maintenance_permission" time="3.304" /><testcase classname="app.tests.test_network_grant_selection" name="test_current_document_visibility_is_rechecked_for_list_and_exact_selection[read_revoked]" time="3.274" /><testcase classname="app.tests.test_network_grant_selection" name="test_current_document_visibility_is_rechecked_for_list_and_exact_selection[unpublished]" time="3.169" /><testcase classname="app.tests.test_network_grant_selection" name="test_current_document_visibility_is_rechecked_for_list_and_exact_selection[disabled]" time="3.211" /><testcase classname="app.tests.test_network_grant_selection" name="test_current_document_visibility_is_rechecked_for_list_and_exact_selection[content_building]" time="3.349" /><testcase classname="app.tests.test_network_grant_selection" name="test_selected_version_changes_are_visible_and_old_grant_payload_is_rejected" time="3.465" /><testcase classname="app.tests.test_network_grant_selection" name="test_owned_original_choices_are_metadata_only_and_exact_selection_reads_bytes" time="3.319" /><testcase classname="app.tests.test_network_grant_selection" name="test_original_pagination_uses_owned_catalog_and_detects_filter_mismatch" time="3.298" /><testcase classname="app.tests.test_network_grant_selection" name="test_private_original_and_session_are_never_visible_to_other_admin" time="3.879" /><testcase classname="app.tests.test_network_grant_selection" name="test_raw_replacement_invalidates_selection_instead_of_trusting_catalog_hash" time="3.396" /><testcase classname="app.tests.test_network_grant_selection" name="test_recipients_are_published_connected_safe_projection_and_current_destination_is_checked" time="3.277" /><testcase classname="app.tests.test_network_grant_selection" name="test_every_read_requires_independent_manage_permission_and_current_actor[sources-params0]" time="3.244" /><testcase classname="app.tests.test_network_grant_selection" name="test_every_read_requires_independent_manage_permission_and_current_actor[source-params1]" time="3.327" /><testcase classname="app.tests.test_network_grant_selection" name="test_every_read_requires_independent_manage_permission_and_current_actor[recipients-params2]" time="3.382" /><testcase classname="app.tests.test_network_grant_selection" name="test_choice_filters_are_bounded_and_unambiguous[params0]" time="3.320" /><testcase classname="app.tests.test_network_grant_selection" name="test_choice_filters_are_bounded_and_unambiguous[params1]" time="3.245" /><testcase classname="app.tests.test_network_grant_selection" name="test_choice_filters_are_bounded_and_unambiguous[params2]" time="3.130" /><testcase classname="app.tests.test_network_grant_selection" name="test_choice_filters_are_bounded_and_unambiguous[params3]" time="3.332" /><testcase classname="app.tests.test_network_grant_selection" name="test_choice_filters_are_bounded_and_unambiguous[params4]" time="3.289" /><testcase classname="app.tests.test_network_grant_selection" name="test_choice_filters_are_bounded_and_unambiguous[params5]" time="3.199" /><testcase classname="app.tests.test_network_grant_selection" name="test_choice_filters_are_bounded_and_unambiguous[params6]" time="3.457" /><testcase classname="app.tests.test_model_access_config" name="test_model_flags_are_default_off_and_mirrors_match" time="0.236" /><testcase classname="app.tests.test_model_access_config" name="test_model_capabilities_do_not_implicitly_grant_existing_roles" time="0.011" /><testcase classname="app.tests.test_model_access_config" name="test_model_master_key_is_not_in_settings_serialization" time="0.012" /><testcase classname="app.tests.test_configuration_surface_fixtures" name="test_enabled_configuration_surface_never_reads_private_runtime_files" time="0.561" /><testcase classname="app.tests.test_configuration_surface_fixtures" name="test_runtime_fixture_stays_default_off_and_uses_controlled_configuration" time="0.060" /><testcase classname="app.tests.test_configuration_surface_fixtures" name="test_subject_configuration_checks_without_private_files[test_configuration_default_off_and_mirrors]" time="0.158" /><testcase classname="app.tests.test_configuration_surface_fixtures" name="test_subject_configuration_checks_without_private_files[test_fact_partial_configuration]" time="0.103" /><testcase classname="app.tests.test_app_config" name="test_example_config_has_two_database_slots_and_catalog" time="0.060" /><testcase classname="app.tests.test_app_config" name="test_runtime_config_merges_example_and_expands_env" time="0.073" /><testcase classname="app.tests.test_app_config" name="test_runtime_config_expands_dotenv_values" time="0.071" /><testcase classname="app.tests.test_app_config" name="test_local_empty_query_catalog_replaces_example_without_db_service_fallback" time="0.029" /><testcase classname="app.tests.test_app_config" name="test_answer_budget_config_blocks_are_directly_readable" time="0.045" /><testcase classname="app.tests.test_app_config" name="test_example_and_local_query_policy_keys_match" time="0.120" /><testcase classname="app.tests.test_app_config" name="test_resource_authorization_v2_flag_defaults_off_and_configuration_surfaces_match" time="0.096" /><testcase classname="app.tests.test_office_trial_recording" name="test_real_trial_entry_links_receipt_background_and_snapshot[True]" time="3.299"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x000002952B0BFD40&gt;
+kb_id = '63e16d6f40c43cf2514d98b37c1bde7926efb88e842de054d9418e6f56afffa3'
+data = b'{"actor_id":"1004f3f1-6b70-43a3-b0b2-941cb82001df","run_id":"54189176-2ad9-4bc0-a5c6-922a035c1f1e","session_id":"cha...tle":"\xe4\xbc\x9a\xe8\xae\xae\xe7\xba\xaa\xe8\xa6\x81","workbook_plan":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = '170ba16d3fb5a8ae06d6ce6e95942024b4cbd83c982246e4249ded61c8ba0fb5'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\logs\\attachment-preauth-root-tmp\\pytest-of-19161\\pytest-0\\test_real_trial_entry_links_re0\\office\\.inputs_r\\f1ecca8feabd6aedc375cd75d93dec4a64644de46540202a72577465c17ae1fb\\.rb-0qmhwreb.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\logs\\attachment-preauth-root-tmp\\pytest-of-19161\\pytest-0\\test_real_trial_entry_links_re0\\office\\.inputs_r\\f1ecca8feabd6aedc375cd75d93dec4a64644de46540202a72577465c17ae1fb\\170ba16d3fb5a8ae06d6ce6e95942024b4cbd83c982246e4249ded61c8ba0fb5'
+
+app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x0000029528841AF0&gt;)
+tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/logs/attachment-preauth-root-tmp/pytest-of-19161/pytest-0/test_real_trial_entry_links_re0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000029528A75310&gt;
+required = True
+
+    @pytest.mark.parametrize('required',[True,False])
+    def test_real_trial_entry_links_receipt_background_and_snapshot(rig,tmp_path,monkeypatch,required):
+        client,sink,current=trial_client(rig,tmp_path,monkeypatch,required=required)
+        version=rig.catalog.register_official(current,'meeting_minutes')
+        rig.catalog.check(current,version.skill_pin,expected_revision=1)
+        with client:
+&gt;           response=client.post('/api/admin/managed-skills/trial',json={
+                'skillPin':version.skill_pin.model_dump(mode='json'),'sessionId':'chat-admin',
+                'message':'会议决定：本周完成验收。','idempotencyKey':'recording-trial','outputFormats':['docx']})
+
+app\tests\test_office_trial_recording.py:82: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv\Lib\site-packages\starlette\testclient.py:555: in post
+    return super().post(
+.venv\Lib\site-packages\httpx\_client.py:1144: in post
+    return self.request(
+.venv\Lib\site-packages\starlette\testclient.py:454: in request
+    return super().request(
+.venv\Lib\site-packages\httpx\_client.py:825: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx\_client.py:914: in send
+    response = self._send_handling_auth(
+.venv\Lib\site-packages\httpx\_client.py:942: in _send_handling_auth
+    response = self._send_handling_redirects(
+.venv\Lib\site-packages\httpx\_client.py:979: in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx\_client.py:1014: in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\starlette\testclient.py:356: in handle_request
+    raise exc
+.venv\Lib\site-packages\starlette\testclient.py:353: in handle_request
+    portal.call(self.app, scope, receive, send)
+.venv\Lib\site-packages\anyio\from_thread.py:338: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+.venv\Lib\site-packages\anyio\from_thread.py:263: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\applications.py:1163: in __call__
+    await super().__call__(scope, receive, send)
+.venv\Lib\site-packages\starlette\applications.py:90: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv\Lib\site-packages\starlette\middleware\errors.py:186: in __call__
+    raise exc
+.venv\Lib\site-packages\starlette\middleware\errors.py:164: in __call__
+    await self.app(scope, receive, _send)
+.venv\Lib\site-packages\starlette\middleware\exceptions.py:63: in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+.venv\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+.venv\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+.venv\Lib\site-packages\starlette\routing.py:660: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:2531: in app
+    await route.handle(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:1700: in handle
+    await self.original_router.handle(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:2586: in handle
+    await included_router._handle_selected(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:1720: in _handle_selected
+    await original_route.handle(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:1239: in handle
+    await app(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:150: in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+.venv\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+.venv\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+.venv\Lib\site-packages\fastapi\routing.py:136: in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:690: in app
+    raw_response = await run_endpoint_function(
+.venv\Lib\site-packages\fastapi\routing.py:344: in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\api\managed_skills.py:203: in trial_skill
+    return await service.trial(
+app\application\managed_skill_catalog_service.py:332: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\application\office_skill_chat.py:487: in trial
+    context.run = await self.start(
+app\application\office_skill_chat.py:413: in start
+    return await self.runs.start(
+app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x000002952B0BFD40&gt;
+kb_id = '63e16d6f40c43cf2514d98b37c1bde7926efb88e842de054d9418e6f56afffa3'
+data = b'{"actor_id":"1004f3f1-6b70-43a3-b0b2-941cb82001df","run_id":"54189176-2ad9-4bc0-a5c6-922a035c1f1e","session_id":"cha...tle":"\xe4\xbc\x9a\xe8\xae\xae\xe7\xba\xaa\xe8\xa6\x81","workbook_plan":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = '170ba16d3fb5a8ae06d6ce6e95942024b4cbd83c982246e4249ded61c8ba0fb5'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_trial_recording" name="test_real_trial_entry_links_receipt_background_and_snapshot[False]" time="3.375"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x000002952B1034A0&gt;
+kb_id = '6796e666b6845f6475d5e03fde9155103fa6073a63cc89cf421238d2beb72b6e'
+data = b'{"actor_id":"4d6d8615-70f7-414a-9329-13452f3a98d2","run_id":"85057d0b-a9fd-40bd-b991-3a59c55b3e8c","session_id":"cha...tle":"\xe4\xbc\x9a\xe8\xae\xae\xe7\xba\xaa\xe8\xa6\x81","workbook_plan":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = '0c84e8b1e7ffa2abd804549e4dcd69babd34553760f4820103056a9595d0ed7f'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\logs\\attachment-preauth-root-tmp\\pytest-of-19161\\pytest-0\\test_real_trial_entry_links_re1\\office\\.inputs_r\\f159040162a36d387631d71d3902ca1bd047afbf2723b0aa0b27908e1df62b61\\.rb-xsjy1a8n.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\logs\\attachment-preauth-root-tmp\\pytest-of-19161\\pytest-0\\test_real_trial_entry_links_re1\\office\\.inputs_r\\f159040162a36d387631d71d3902ca1bd047afbf2723b0aa0b27908e1df62b61\\0c84e8b1e7ffa2abd804549e4dcd69babd34553760f4820103056a9595d0ed7f'
+
+app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000295288752E0&gt;)
+tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/logs/attachment-preauth-root-tmp/pytest-of-19161/pytest-0/test_real_trial_entry_links_re1')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002952A0DC080&gt;
+required = False
+
+    @pytest.mark.parametrize('required',[True,False])
+    def test_real_trial_entry_links_receipt_background_and_snapshot(rig,tmp_path,monkeypatch,required):
+        client,sink,current=trial_client(rig,tmp_path,monkeypatch,required=required)
+        version=rig.catalog.register_official(current,'meeting_minutes')
+        rig.catalog.check(current,version.skill_pin,expected_revision=1)
+        with client:
+&gt;           response=client.post('/api/admin/managed-skills/trial',json={
+                'skillPin':version.skill_pin.model_dump(mode='json'),'sessionId':'chat-admin',
+                'message':'会议决定：本周完成验收。','idempotencyKey':'recording-trial','outputFormats':['docx']})
+
+app\tests\test_office_trial_recording.py:82: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv\Lib\site-packages\starlette\testclient.py:555: in post
+    return super().post(
+.venv\Lib\site-packages\httpx\_client.py:1144: in post
+    return self.request(
+.venv\Lib\site-packages\starlette\testclient.py:454: in request
+    return super().request(
+.venv\Lib\site-packages\httpx\_client.py:825: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx\_client.py:914: in send
+    response = self._send_handling_auth(
+.venv\Lib\site-packages\httpx\_client.py:942: in _send_handling_auth
+    response = self._send_handling_redirects(
+.venv\Lib\site-packages\httpx\_client.py:979: in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx\_client.py:1014: in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\starlette\testclient.py:356: in handle_request
+    raise exc
+.venv\Lib\site-packages\starlette\testclient.py:353: in handle_request
+    portal.call(self.app, scope, receive, send)
+.venv\Lib\site-packages\anyio\from_thread.py:338: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+.venv\Lib\site-packages\anyio\from_thread.py:263: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\applications.py:1163: in __call__
+    await super().__call__(scope, receive, send)
+.venv\Lib\site-packages\starlette\applications.py:90: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv\Lib\site-packages\starlette\middleware\errors.py:186: in __call__
+    raise exc
+.venv\Lib\site-packages\starlette\middleware\errors.py:164: in __call__
+    await self.app(scope, receive, _send)
+.venv\Lib\site-packages\starlette\middleware\exceptions.py:63: in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+.venv\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+.venv\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+.venv\Lib\site-packages\starlette\routing.py:660: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:2531: in app
+    await route.handle(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:1700: in handle
+    await self.original_router.handle(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:2586: in handle
+    await included_router._handle_selected(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:1720: in _handle_selected
+    await original_route.handle(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:1239: in handle
+    await app(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:150: in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+.venv\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+    raise exc
+.venv\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+.venv\Lib\site-packages\fastapi\routing.py:136: in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:690: in app
+    raw_response = await run_endpoint_function(
+.venv\Lib\site-packages\fastapi\routing.py:344: in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\api\managed_skills.py:203: in trial_skill
+    return await service.trial(
+app\application\managed_skill_catalog_service.py:332: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\application\office_skill_chat.py:487: in trial
+    context.run = await self.start(
+app\application\office_skill_chat.py:413: in start
+    return await self.runs.start(
+app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x000002952B1034A0&gt;
+kb_id = '6796e666b6845f6475d5e03fde9155103fa6073a63cc89cf421238d2beb72b6e'
+data = b'{"actor_id":"4d6d8615-70f7-414a-9329-13452f3a98d2","run_id":"85057d0b-a9fd-40bd-b991-3a59c55b3e8c","session_id":"cha...tle":"\xe4\xbc\x9a\xe8\xae\xae\xe7\xba\xaa\xe8\xa6\x81","workbook_plan":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = '0c84e8b1e7ffa2abd804549e4dcd69babd34553760f4820103056a9595d0ed7f'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_trial_recording" name="test_trial_registration_failure_stops_before_task" time="4.034" /><testcase classname="app.tests.test_office_trial_recording" name="test_trial_without_real_owned_session_never_invents_context" time="3.135" /><testcase classname="app.tests.test_office_trial_recording" name="test_trial_admission_failure_retains_known_failure" time="3.369" /><testcase classname="" name="test_catalogue_schema_guard_bindings_and_safe_content" time="0.030" /><testcase classname="" name="test_strategy_and_ranker_meet_v1_thresholds" time="0.006" /><testcase classname="" name="test_catalogue_is_isolated_from_training_candidates" time="0.005" /></testsuite></testsuites>

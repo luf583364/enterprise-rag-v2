@@ -1,0 +1,22 @@
+{
+  "protocol": "attachment-alignment.v5.4",
+  "offline_only": true,
+  "new_model_calls": 0,
+  "cases": [
+    {
+      "case_id": "S01_legal_paraphrase",
+      "recorded_parts_exact_before_exception": true,
+      "saved_reply_outcome_after_patch": "supported",
+      "known_factual_error_preserved": false,
+      "raw_response_sha256": "7257eb5b85ac54957b2ab0622753c10decd55984e1cc5dfac90351576885c6e1"
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "recorded_parts_exact_before_exception": true,
+      "saved_reply_outcome_after_patch": "supported",
+      "known_factual_error_preserved": true,
+      "raw_response_sha256": "f485fa4ea909ec6362f87d7d64e6b33c00edd9bf51dee8284bc7a5637f937365"
+    }
+  ],
+  "meaning": "Structural boundary repair does not repair the recorded R46 semantic false positive."
+}

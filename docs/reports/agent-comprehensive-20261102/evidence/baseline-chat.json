@@ -1,0 +1,119 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "你好，请用一句话介绍自己。",
+    "session_id": "27c0ea2d1d284731ac88e7eca87cae7d",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "58207d9c-f04e-4836-ab56-ebaa34a99dc8",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 10.652224199999182,
+  "first_result_seconds": 9.446841799999675,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "af0e9185-7453-45de-9cf8-b202f2be15ac",
+      "session_id": "27c0ea2d1d284731ac88e7eca87cae7d",
+      "timestamp": "2026-11-02T05:47:53.834492+00:00"
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "你好，请用一句话介绍自己。",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "chat",
+      "reason": "ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS",
+      "flags": {
+        "reason_codes": [
+          "ROUTE_PLAN_EXECUTION_ADAPTED",
+          "LEGACY_ROUTE_CHAT",
+          "DIRECT_ANSWER_NO_TOOLS"
+        ],
+        "execution_mode": "normal",
+        "retrieval_skipped": true,
+        "router_required": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "direct_answer_no_tools",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "你好"
+    },
+    {
+      "type": "answer_delta",
+      "content": "！我是企业智能知识助手"
+    },
+    {
+      "type": "answer_delta",
+      "content": "，能"
+    },
+    {
+      "type": "answer_delta",
+      "content": "根据"
+    },
+    {
+      "type": "answer_delta",
+      "content": "你的需求提供日常"
+    },
+    {
+      "type": "answer_delta",
+      "content": "问答，并在权限"
+    },
+    {
+      "type": "answer_delta",
+      "content": "和条件允许时调用"
+    },
+    {
+      "type": "answer_delta",
+      "content": "企业知识库、"
+    },
+    {
+      "type": "answer_delta",
+      "content": "业务数据或读取"
+    },
+    {
+      "type": "answer_delta",
+      "content": "你上传的文件来"
+    },
+    {
+      "type": "answer_delta",
+      "content": "辅助解决工作问题"
+    },
+    {
+      "type": "answer_delta",
+      "content": "。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "done",
+      "request_id": "af0e9185-7453-45de-9cf8-b202f2be15ac",
+      "latency_ms": 6735
+    }
+  ]
+}

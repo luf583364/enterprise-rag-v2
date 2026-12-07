@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-02T13:13:47.375302+00:00",
+  "protected_recipient_endpoint_status": 200,
+  "egress_manage_effective": true,
+  "test_role_valid_until": "2026-11-02T16:12:36.232603Z",
+  "scope": "isolated 5128 test employee only",
+  "note": "auth/me has no capabilities field; protected permission endpoint confirms effective access"
+}

@@ -1,0 +1,525 @@
+{
+  "captured_at": "2026-10-26T15:21:21.937Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n当前对话\n本次附件\n对话目录\n2\n个问题\n\n查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。\n\n23:16\n复制\nDHE 助手\n23:17\n处理失败\n回答未完成\n\n当前请求未通过路由校验，请调整问题后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。\n\n23:20\n复制\nDHE 助手\n23:20\n回答包含资料局限\n查看 1 个处理步骤\n核心发现\n1 项\n1.\n事项：设备检修依据\n限制说明\n\n本次结果存在以下资料或分析限制。\n\n查看详情 · 3 项\n查看 1 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n可用方式已更新，草稿已保留，请重新选择。\n重试\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T15:20:39.065Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T15:20:43.349Z",
+        "request_body": "{\"message\":\"请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。\",\"session_id\":\"322d57b43c054ccdb57bc40a71da21a0\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-39c51c75-f8c5-4fab-9aa0-4f9400a0a399\",\"expected_session_revision\":2,\"attachment_refs\":[\"att_e3bbcc6cd0774b63b0572275f5dc8ea1\"],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"session_id\": \"322d57b43c054ccdb57bc40a71da21a0\", \"timestamp\": \"2026-10-26T15:20:47.353002+00:00\"}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"agent_run_id\": null, \"sequence\": 1, \"plan_revision\": 0, \"phase\": \"planning\", \"status\": \"running\", \"nodes\": []}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"agent_run_id\": \"5472501c-949b-4529-937b-c00d40f8caab\", \"sequence\": 3, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-3d46712543d7bb49\", \"ordinal\": 1, \"status\": \"running\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"agent_run_id\": \"5472501c-949b-4529-937b-c00d40f8caab\", \"sequence\": 4, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-3d46712543d7bb49\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"agent_run_id\": \"5472501c-949b-4529-937b-c00d40f8caab\", \"sequence\": 5, \"plan_revision\": 1, \"phase\": \"evidence\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-3d46712543d7bb49\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"agent_run_id\": \"5472501c-949b-4529-937b-c00d40f8caab\", \"sequence\": 7, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-3d46712543d7bb49\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"doc\", \"reason\": \"attachment_targeted_primary\", \"flags\": {\"attachment_targeted_primary\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"attachment_targeted_primary\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: warning\ndata: {\"type\": \"warning\", \"code\": \"attachment_analysis_partial\", \"message\": \"附件分析仅完成部分内容，请查看结果中的限制说明。\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"## 核心发现\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"1. 事项：设备检修\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"## 限制说明\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 已移除缺少证据支持或不满足证据约束的候选内容。\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 仅覆盖与问题相关的召回片段，不代表全文审查\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"agent_run_id\": \"5472501c-949b-4529-937b-c00d40f8caab\", \"sequence\": 8, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"limited\", \"nodes\": [{\"node_id\": \"step-3d46712543d7bb49\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 1, \"payload\": {\"operation\": \"begin\", \"view_schema_version\": \"answer-view-model.v1\", \"expected_content_hash\": \"c3cb55d3158cf8d338c950ae6dbd0020a5005b27c02141f1ef8d73c4c8fcd262\", \"delivery_plan_ref\": {\"artifact_id\": \"delivery-plan-1755a3ad1cde6275d8ee69ef\", \"revision\": 1, \"artifact_hash\": \"f9784d2adfa82ea95ab32a040fdccfb19f27eeeda0e4e30b212f2d0875cd086b\"}, \"view_revision\": null, \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": null, \"citations\": [{\"schema_version\": \"citation-item.v2\", \"citation_id\": \"citation-b1a2bbc8afcae46ffdd135c6\", \"evidence_id\": \"evidence-8093670846a66d634729ef37\", \"source_type\": \"temporary_attachment\", \"file_id\": \"att_e3bbcc6cd0774b63b0572275f5dc8ea1\", \"file_name\": \"验收清晰图片.png\", \"page\": 1, \"table_id\": null, \"source_span\": \"page=1 | chars:0-21\", \"preview_text\": \"设备检修负责人：张三\\n预算：120000元\", \"score\": 0.03278688524590164}], \"blocks\": [{\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"kind\": \"key_findings\", \"order\": 0, \"total_items\": 1}, {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"kind\": \"limitations\", \"order\": 1, \"total_items\": 1}, {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"kind\": \"citations\", \"order\": 2, \"total_items\": 1}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 2, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"label\": \"核心发现\", \"order\": 0, \"binding\": {\"claim_ids\": [\"attachment-targeted-claim-888fb7aeb4b7b35c1831c012\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8093670846a66d634729ef37\"]}, \"citation_ids\": [\"citation-b1a2bbc8afcae46ffdd135c6\"], \"visibility\": \"primary\", \"kind\": \"key_findings\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 3, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"label\": \"核心发现\", \"order\": 0, \"binding\": {\"claim_ids\": [\"attachment-targeted-claim-888fb7aeb4b7b35c1831c012\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8093670846a66d634729ef37\"]}, \"citation_ids\": [\"citation-b1a2bbc8afcae46ffdd135c6\"], \"visibility\": \"primary\", \"kind\": \"key_findings\", \"items\": [{\"finding_id\": \"finding-3a81a15df55f80bcf11290d9\", \"text\": \"事项：设备检修\", \"statement_kind\": \"fact\", \"claim_id\": \"attachment-targeted-claim-888fb7aeb4b7b35c1831c012\", \"citation_ids\": [\"citation-b1a2bbc8afcae46ffdd135c6\"], \"evidence_ids\": [\"evidence-8093670846a66d634729ef37\"]}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 4, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 5, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-53298161294d50e1b61ebac3\", \"analysis-limitation-53c74aeb5f55a0e3396bd4af\", \"analysis-limitation-e0144782fee4be213054eaa3\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 6, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-53298161294d50e1b61ebac3\", \"analysis-limitation-53c74aeb5f55a0e3396bd4af\", \"analysis-limitation-e0144782fee4be213054eaa3\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-53298161294d50e1b61ebac3\", \"code\": \"ANALYSIS_CANDIDATE_CLAIMS_REJECTED\", \"message\": \"已移除缺少证据支持或不满足证据约束的候选内容。\", \"severity\": \"warning\"}, {\"limitation_id\": \"analysis-limitation-53c74aeb5f55a0e3396bd4af\", \"code\": \"ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE\", \"message\": \"部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\", \"severity\": \"warning\"}, {\"limitation_id\": \"analysis-limitation-e0144782fee4be213054eaa3\", \"code\": \"ANALYSIS_LIMITATION_LEGACY_TEXT\", \"message\": \"仅覆盖与问题相关的召回片段，不代表全文审查\", \"severity\": \"warning\"}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 7, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 8, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8093670846a66d634729ef37\"]}, \"citation_ids\": [\"citation-b1a2bbc8afcae46ffdd135c6\"], \"visibility\": \"details\", \"kind\": \"citations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 9, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8093670846a66d634729ef37\"]}, \"citation_ids\": [\"citation-b1a2bbc8afcae46ffdd135c6\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"sequence\": 10, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: answer_view\ndata: {\"type\": \"answer_view\", \"view_model\": {\"view_model_id\": \"answer-view-952540cf33f93c81d5bc550b\", \"delivery_plan_ref\": {\"artifact_id\": \"delivery-plan-1755a3ad1cde6275d8ee69ef\", \"revision\": 1, \"artifact_hash\": \"f9784d2adfa82ea95ab32a040fdccfb19f27eeeda0e4e30b212f2d0875cd086b\"}, \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"trace_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"status\": \"partial\", \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": null, \"blocks\": [{\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"label\": \"核心发现\", \"order\": 0, \"binding\": {\"claim_ids\": [\"attachment-targeted-claim-888fb7aeb4b7b35c1831c012\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8093670846a66d634729ef37\"]}, \"citation_ids\": [\"citation-b1a2bbc8afcae46ffdd135c6\"], \"visibility\": \"primary\", \"kind\": \"key_findings\", \"items\": [{\"finding_id\": \"finding-3a81a15df55f80bcf11290d9\", \"text\": \"事项：设备检修\", \"statement_kind\": \"fact\", \"claim_id\": \"attachment-targeted-claim-888fb7aeb4b7b35c1831c012\", \"citation_ids\": [\"citation-b1a2bbc8afcae46ffdd135c6\"], \"evidence_ids\": [\"evidence-8093670846a66d634729ef37\"]}]}, {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-53298161294d50e1b61ebac3\", \"analysis-limitation-53c74aeb5f55a0e3396bd4af\", \"analysis-limitation-e0144782fee4be213054eaa3\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-53298161294d50e1b61ebac3\", \"code\": \"ANALYSIS_CANDIDATE_CLAIMS_REJECTED\", \"message\": \"已移除缺少证据支持或不满足证据约束的候选内容。\", \"severity\": \"warning\"}, {\"limitation_id\": \"analysis-limitation-53c74aeb5f55a0e3396bd4af\", \"code\": \"ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE\", \"message\": \"部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\", \"severity\": \"warning\"}, {\"limitation_id\": \"analysis-limitation-e0144782fee4be213054eaa3\", \"code\": \"ANALYSIS_LIMITATION_LEGACY_TEXT\", \"message\": \"仅覆盖与问题相关的召回片段，不代表全文审查\", \"severity\": \"warning\"}]}, {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8093670846a66d634729ef37\"]}, \"citation_ids\": [\"citation-b1a2bbc8afcae46ffdd135c6\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}], \"citations\": [{\"schema_version\": \"citation-item.v2\", \"citation_id\": \"citation-b1a2bbc8afcae46ffdd135c6\", \"evidence_id\": \"evidence-8093670846a66d634729ef37\", \"source_type\": \"temporary_attachment\", \"file_id\": \"att_e3bbcc6cd0774b63b0572275f5dc8ea1\", \"file_name\": \"验收清晰图片.png\", \"page\": 1, \"table_id\": null, \"source_span\": \"page=1 | chars:0-21\", \"preview_text\": \"设备检修负责人：张三\\n预算：120000元\", \"score\": 0.03278688524590164}], \"artifacts\": [], \"capabilities\": [{\"capability_id\": \"answer_view_v1\", \"enabled\": true, \"disabled_reason\": null}], \"reason_codes\": [\"ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE\", \"DELIVERY_PLAN_DEGRADED\", \"DELIVERY_ANALYSIS_LIMITATIONS_PRESENT\"], \"created_at\": \"2026-10-26T15:21:01.287461Z\", \"schema_version\": \"answer-view-model.v1\", \"content_hash\": \"c3cb55d3158cf8d338c950ae6dbd0020a5005b27c02141f1ef8d73c4c8fcd262\"}}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"c6d7ac37-6703-461c-a4e4-39f5686d8718\", \"latency_ms\": 30641}\n\n",
+        "completed": "2026-10-26T15:21:18.064Z"
+      },
+      {
+        "url": "/api/chat/attachments/att_e3bbcc6cd0774b63b0572275f5dc8ea1/content?session_id=322d57b43c054ccdb57bc40a71da21a0",
+        "method": "GET",
+        "started": "2026-10-26T15:20:43.357Z",
+        "request_body": null,
+        "status": 200,
+        "response_body": "�PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR\u0000\u0000\u0003�\u0000\u0000\u0001,\b\u0002\u0000\u0000\u0000�'\u000e8\u0000\u00008\u001dIDATx���wX\u0014�\u001f����X�!��\u0013{�(\u0016\u0002\u0016\u0010\u000b�-\u001a\rX�-�h\u0012Ůh�\n\u001a��^Ѡ��X�FTT\u0012{'�\n��  \u0016������<{S���\f�_\r3���\"��g�GO�VK\u0000\u0000\u0000\u0000�7��}\u0003\u0000\u0000\u0000\u0000�Fp\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w���~̘1���\u001f��\u0002\u0000\u0000\u0000�ԧ\u001eܽ���\u001c9�r�J[[ۤ��<?hh��;>>>����~�E���\u0000I9F�\u0018ѱcGOO�7o�|�Ko޼Y��6o���/]`\u0004\u0007\u0007���?����\u0005\u0000\u0000���~��]\u001b\u001b��O�~�����O�<Yl/\\��P�B��6nܸ��D��w���v�}�v�J��u�v��Q-Ͷn�ڼys77���p)/lܸq�ڵ'N�\u00184hЩS����ȑ#\"�6n��c�\u000b\u0000\u0000��|��~�V�Z�:u�k׮�_�ΰMPP���bccu��̙3\u001f=z$IR�֭\u0007\f\u0018 }l~~~�\u000e\u001d�\\�r�K��u�cǎ=}�����ڛ���_�ti޼yR^�r���ѣ���\t\u0013�t�\"\u0015\\ϟ?\u0017\u001beʔ��y��i�/�m۶98�˗/;u�t�ȑ�p�\u0000\u0000 \u0007�*U�\u0014+VL���W�~���*���\\����\u001e\u001e\u001eb�ܹsz92}�����������K�d``�|�r\u0003\u0003\u0003�J5bĈl�B�\u001f?.IRѢE���3k�����\rI�\u0006\f\u0018`nn���~��a�n�\u0012\u0012\u0012$I������_�<\u0012\u0010\u0010��!CD�!C���%(((gw\u0015\u0019\u0019����>���[[[\u001f=z�{��\u001f�v\u0000\u0000��\u0018~�\u001b�������ߪU��o�����\u00193fժU�5nԨї_~���Ǐ����xѨ�(ggg�Z-�\u001b...����$����\u00193��ÇK�,�t��ԩS\u0017.\\��\u0019RRR�4����\u001b\u001b\u001bg�&55���UlO�81��\u001c\u001e\u001enkk+�q�t�Rf�Mc�ҥ\u0013&L��<�^�\\9)�֭[f\u000ff3f���,����k׮��ߗ$������4M��m۞={V�k]�v=p�@��\u0016\u0000\u0000����]��\u001b7���_��իWרQ㧟~�l '�]����/\u0019����Q�����2p��gϞ�{f̘ѨQ#\u001d�v���'N�\u0010�\r\u001a4��²e��۫M�6�9s�$Innn{��}���E��ׯ����I���^�z%~K��Y�~��k��v�\u001fy�����[fG������D�{\u001f�4ir��I]Z\u001e>|X<�L�<���^�.����ep��Ϥ���;\u0019\u001erww�np?|�p���_�|)IR�J����\u001b6l�Gw\n\u0000\u0000�\u0013�%I�ׯ_``��\u0015+D��^�z�>}�111b�x�⹿�ȑ#Ż�͛7�z�jJJʦM����*U��e_7779����O�a#�Ξ=+\u001eTJ�(���edd$IR�\"Ev��imm\u001d\u001f\u001f?|��Z�j�n�Z�y����L�^�ze� **jƌ\u0019��aI�\u001e?~ܩS�۷o������g9�~�����[�$##��\u0002�&SSS\u001b\u001b\u001b]nF|S!IR�:ut�c�\u001f?\u0016\u001b5jԐ>\u0019���S�L\u0011��\u001a5j������\u0002\u0000@\u0001��7\u0012\u0013\u0013-,,�X�k�4\u000f�����ݺukf�{��!����h��ܹsE��u����.X�@�X�N����OKǄ���C�ʿ7gg�����ͮ\\��˯�իW���K�J�,)I������_���رC�755\r\f\f�r{*��bŊ�$u��A�V'''���V������S�477?u�ԕ�\u0004\u0004\u0004ȳ�}||2�Vpp���LLL�\u001d;�Ί���x 144ܽ{�:OmڴI�̦M������?���V�/��B��6m��{�ܹ#>פI�4[FEE988���{�~��uf�MLL�\u000f������\u0003\u0000\u0000e�G�]�V߽{���6<<\\sgjjjݺuEn\b\u000e\u000e�Mp_�r�hS�L���\u0010q�~�����+W�~�z�\u001dCBB�7o.Ǘ�c�f�ڳ\u001b�o޼Y�lY����-�\u0013Κ5K��\u0007\u000f\u001e��ɳJ֬Y�ap߰a��\r�m��͛7iN������ۋ\u0006ӦM��B����=�(Q⯿�Rg�ԩS&&&\"�{{{��c���R�Z�t�:�4�Wi�*\u0018��ĉ\u0013�i�����ϝ;7�?{\u0000\u0000��\u0005�\f�^�ZD����ki&O��l(���]4(T�ЩS���III�p\u0013\u0013\u0013�!j��/_^�hQ����p���Zn#66�[������4����\\�vM~wp�СZ\"є)S䫯_�>�6#G�\u0014m.\\��>�_�x�H�\"\"j���mmm��Z\u001d\u001d\u001d-ע\u00191bD�WY�r�\u00188\u0017��W�\\Qg%00PT\r244ܵk�:��Up�����3}�tu�\r�Ç\u000f���\u0013;+T�p�ĉ�z�\u0000\u0000 �\u0007�S�N\u0015.\\X��͛7ki��\u000f?�f�ʕ���o]�/___�\u00192FFF���K�7))I.)(I����V�ϝ;gii)�X��3g�u����4#�~~~\"�J�Կ�J��<��K�ԧO�\u0017/^h\u001e}���\\�#}p��\u00187���߿jj���kժu��E�Z}���Z�j����}��������\u0007��дiӰ��,?~@@���\u0006\u0006\u0006;w�Tg��ǏOfE^Ek���Y6~��:�4�]6k�L�\u0017����J�*�/_>�G����Nsf�=((H\u001eh�$�������y~o\u0000\u0000�@\u0005��[��)\u0016�$Y[[kO��ϟ�\u0007\b5�X�\"55���I\f�f6o[�V/Y�D~����𫯾�<��������u�111\u0006\u0006\u0006郻����������蘜���ٖ-[&��bŊ'O��\u000fi\u0016�L\u001f�7l� ~3���\u0017퓓�\u0007\u000e\u001c(\u001a\u0018\u0019\u00199;;�Uc���\u0017,X����޽[�Z5����Is��͚5K��9�����={��\u0013FDD���\u001a\u0018\u0018<x�@��lmms\u0010�_�x!^�.V��\u001f���\u0018\u0000\u0000򉏶\u0000S����SG\u001e?~ܭ[7gg���xI�j׮�c�\u000e9�f�����?�lذa��&\u0015+V���ۼy������g�޽3;�\u000f?�p��I1B���r��i��P�B>>>�6m��;G�\u001eM�|�Z�~��Ijj�$IÇ\u000f���14ԩ�ϸq�\u001d;&^�LNN�,�-��df�С{��qrr�:u��chh�m�6777==����[�&%%���\u001e9rD���F�ڵ���ڴi��\u001d����\u0011\u001f\u001f/ַ\u0012��&�<���ϓ��ĶJ��+��\u00151)�F�\u001a��_�\u0017�*]��������͛7G�\u001a���0\u0000\u0000�t�A�Q�l�7oވ�V�Z�޽[�5>����!}}�-[�d�1555  `˖-�w+KJJ�ׯ������c�v�\u001a4h��\u0011B�k�.�\u001f_�zU�xq==�%K�\u0018\u001a\u001a\u0016/^|ƌ\u0019��������l\u001d:t8~���K����\u0017,XP�N\u001d������u������Y�nݲe��K����Ι3'\"\"�{��\u0019��,_�|```��C�\f�qe�����;wfx���<\"\"\"�'\u001c򎎍˗/��Z�ǎ\u001d\u0013���˗/\\�pXXؖ-[�\u000f\u001f.�B�z�ڶm+~�͚5kѢ��\u001e�{�z����l�qo�N��\f\u0000\u0000Pjp�T��<5Y���۷�\u0015�%I*\\�������Cǎ\u001d'O�,�\u0010�����\u001e=z��\u0001ya\u001dq�^�z������\u001d8p 99Y�R\u0005�#��lٲe�f;x���?���h���=p�@���ŢH���VVVÇ\u000f����%IZ�hQ��r������\u001e\u001d�U�������-\\�0((H<�4i����ˢRJ``���qǎ\u001d;t�`mmݸqcy~N��\u000e\u001dڶmۜ}\u0016__�̂{>$����ѣx��\u001e\u001e\u001e�Ν���ŋ�9������={�������;o�Γ�����ŗNi\u000e\u0005\u0007\u0007��\u0000\u0000@\u0001\u000f�U�T�|�/00P3����DP�[���gϞ\u0015\t�����\\p1k�E�\u0016NNN\u0003\u0007\u000e\u0014�z�y�;v�طoߙ3g\u0012\u0013\u0013E�?�����ظ\\�rfffs�Ε\u000b�x{{'&&:88�%Q׬Ys�ڵ\u001f���ں~��r_ggg��_����k:}��XL�V�Z!!!������m۶mذAnikk�x��ƍ\u001b_�ti��ž����\u001c|G<�4h�`ɒ%VVVRv����\u0018Z�~��7of��$I{��琼'��r]���\u001c8p@l��ٳt��\u001e\u001e\u001ebV��q\u000e\u0018\u001b\u001b��7�{ ʪ��0\u00196رcG�K{���U���u��\u0005\u0000\u0000rK�?�i�FLB�ܹx��}�N�:i����\u0003S�L�ҥK�ʕ�7.T�����\u001f����\u0013-w��������\u001f?���R.t����F��YQ�}�֭��-[D�nܸq\u001e.(#򴱱�u�2{9588������Z�ᣧ�׽{����4g�����?:v�9�knn\u001e\u001f\u001f����ѣ������7����޽{����\u000f`����VMMM\u0013\u0013\u0013�ju���%I233K_\u000e?�\u0010ߨȥ�����r-ͫ�:�c���T\u0001\u0002\u0000���$������\f�\u001a\u0019\u00195o޼]�v666mڴ\u00115ε+Z�h�w���\u001b7._�|���{��ݽ{7&&���SN�\u0001\u0001\u0001\u0017/^433��A\u0016)RdժU�;w�v�����gϞ��\u00127n�pww?}���#G>��s�C�F�\n\u000b\u000b�ܹ�\u0001\u0003�wd\u000f\u001f>|��\u0019I����\f�I��\u001b7�3sʖ-;x���#G֬YSnp���\t\u0013&����}��\u001d�N\\\\܉\u0013'\u0002\u0002\u0002N�>ݻw�\f\u001fT>)K�.\u0015\u001b�\u0006\r\u0012C�...ӧO����5k�R����\\T��2B�z���j����ٯE�\u0016bv{hh������_���\f���\u0007\u0000\u0000Ƚ|\u001d�;v�|�r�C�\u000eI�4e�\u0014Q�.3>>>�N�\u0012#���]\\\\v�����3\u000b\u000b�f͚�ݻ��ɓ����_rs�ӦM۳gO��b��o��Fs������������,Y2q��\u0012%J��\u0015\u001f\u001f/F�O�:�&����������w��E\u000e���bŊM�6�ڵk���y����oQ޾s�ΚSD�={6}�tQEqРA�\u001a5\u00123�K�(��\u001d)\u001f\u0018<x��\u0017��eĈ\u0011�z^�;u��ŋ\u0017Ŷ���������\u0012\u0013\u0013\u0017/^<jԨ|�l#\u0007w�*���͛'?�\u0006\u0007\u0007��nee%v��ŉ�S\u0015+V�}:������\"���6\u0000\u0000(#�7y���Z\u0004����1c�d�8..N\fc�������i�\u001e9rDގ��8y�����\u0017/�\u001bN��͢E�.\\��{�n\u0013\u0013�\u0005\u000b\u0016\u001c:t���A�[\u000b\u000b�\u0012%J��ŝ>}zذar��wD\u001d\u0018͑�޽{�\u001e=zƌ\u0019\u0015*T�\u0012܍��ҿ-\u0010\u001e\u001e�p��իW'$$H�ԥK�e˖�k0A�<e�}��r1�r�����w۶mϞ=[�f�����mpό�hW�J�(ѩS'???OO�����򭔘\t�����;\u0005\u0000\u0000�\u000f�BÆ\r[�n}�ܹ�k�N�<9�h�����ŋ\u0017b�[��O-BCC3\u001c\u001d\f\f\f\u0014/�yyyeX2E�Re���0q�D�Zݴi�f͚���j\u001e�S��ݻwE��u��=|�0..N\u000e�\u0006\u0006\u0006���G�\u001e\u0015�\u001b��؝f�H�\"3f̘0a��\u001d�Ν[�z������͛7wss���\u0017uHfϞ���COOϼz�0\u000f+�\u001c:t(g��_�|��\u001a��\u000e\u001c8 �ӕ$iƌ\u0019��~���۷���Y�f}��י�\u0003��t��9�J��n�����$I*U���3�\u001c9����ŋ\u0017�W��8q�{�S\u0000\u0000PP��$I���\u000e\u000e\u000eo޼�0aB�o�ݾ}[TE,R��������T�R��T.�X�l�\f�k\u0019Sܻw��w�YБK�;88����ׯ_\u000f\t\t���Ep��Qhh��l ? f�k�駟$�\\�r����������b���Ŵi���07o�trr�z��$IիW��$�ׯ_��<\\����J,��Ʈ]����'^\u0005\u0016K�\u0011\u0015\u0015��+�y�F~\r������F�h�F����cǎ�/_�\u001b7���[�OZ��~��={Dp�>�.&w}��\u0017����\u000b]\\\\J�,��n\u0016\u0000\u0000dM\u0019/�u��Md�\u001d;v�_�2%%eРA�V�����\u0017�>\u00001�_�R%\u0011%��޽������w�l�Rl�;wN�)\u0016�,[����kv\u0005\u0005\u0005�n�z�ܹ�o�600�ի��ӧ/^�(R{LL̏?�haaq��U\u0003\u0003�ɓ'Ϛ5K�\u001d�퇘q!�g�sT����5k���'fZg�$3w�\\������BZ\u001f�XX@�\u0011w===1����箮�\u001f��\u0000\u0000��(�!b٠A��ݻ�yhĈ\u0011����-[~���]�v�X��̙3�\f�_}��\u0018�ܿ���I�&b�ҥKb����O�<\u0011g��k����֭kԨ�����Ǐw��-�H&&&zxxԬY���#))�q��AAA��������;\u000f\u001f>\u0014\u001b9^WUw�b�\u0019����ɓ'�-[&�G�\u001emaa��M�ڵǎ\u001d+��\f\u0019�e)��@�ʤˈ�$I���\u0013�MW�^}����w\u0000\u0000@���I�&b\u000eLlll���EA\u00151&�q�FQQ{׮]ي�FFFz\u0019���\u0015\rlmm3l�%�\u001b\u0018\u0018L�:���E��w��A\f��|�R�X�����fp�Wz�ѣ��\u000b�~���k�&M�dnn.�P�̙S�j�\u001f�1&&�bŊ�ׯ�|��Hij�z�ʕvvvo߾�����]\u0003\u0003\u0003�w����\u0010\u001b�K�Ϋs޽{�w��b,�Z�j\u000b\u0016,Ȭ��%OLL����<G(ߊ���q�]\f��[����H�V�����\u0018\u0000\u0000���op?s�̏?������ԩ�(]׮]��O��\u00193f�ܹ\"\u0004�޽�\u0003\f��b���:>?��?)))��6j�HLI\u0017�^�\u00025&&&vvvyr{�ϟ\u001f:t�g�}6{�숈\bSS�9s�ܻw���E��~�����ݘ1c�\u001d;6jԨ\u001c\\\"))iǎ\u001db�Ν;�;wnݺ��g�[����\u0003����֭�\b�\u0006\u0006\u0006\u001b7n�2�_�hѵk׊�[�n���?[k�&&&n۶m���9~Fʮ���l=�4i�d���b�������\u0004\u0000\u0000>��\u0018�߼y3n�8kkk�y�b������/�\u0014\t�V�Z+W�\u0014����dX�%[�>��y��1�˂����f��[���n\u0019\u0012\u0012���\u001bQa�S�NE�\u0016�͵�_����Z�z�֭[oڴI��^�h���7s�L�؟��g�\u0006\rĬzGGG\u000f\u000f�\u001c\\k���bhV~3����vvvVVVi�Ms/55U�\rlhh�'��qqq����t�ŋ\u0017�\u0005���ر�)S����\u0007�w�\u001e\u001f\u001f�˵RSS;v����4d�\u0010++�l%�\\��,V��fE�\f�m۶m}���$i���]�t�$)$$���F��\u0007\u0000\u0000\u001f�:���\u0014\u000b'���_�ۥ�k�N�222RL&\u0011\f\f\f\u000e\u001f>��kM�6-����iӴ_K�Z����hjj��`S�F\ry�ڵk���˟��ɓ'{��\u0015�===�_���_��p�B��\t\t\t�7,�h�b�ƍ����m\u0002\u0003\u0003凟bŊ�[�N�#���p�ȑ�'Oj^Z��{��-�O8h� ��իW鏊�R2\u000b\u000b\u000b\u000f\u000f�'O�h��'V�\u00181B���<y\"��\u0010���u�I�J������MLLL��nܸ�y󁁁��O\u0014K�Z����;w�{�4i�J�ڱc�x�,\\�pRR�Z����iР�hS�b�s��}�[\u0005\u0000\u0000��Kp\u0017�\u001c����\u0012K�*%V��t���\u0016-Z�y�����V\u0010�?�]�V;;;w��}͚5*�*��!C�H�T�P�,S���V��={V�~�q��ݸq#͡\u001b7nhV�o۶mHH�:�nܸѾ}{�<ӧO�\u000f���֫WO>d``���\u0012\u001e\u001e�Ν���g�E���~�\u000e\u001d6oޜa��̭[�4'����CdV\u001d�x�B��bf����w����ߗ��׿���={�왘\u0010զM\u001b���;\u0015���b�\\���������\u0005}\r\r\r����\u000b\u0002\u0000\u0000\u00056�������&�\u001d9rDsDS__�{��r�122\u001a5j���'_\u0005w-����,�]�f�8���������o�\u0015IN���5k�ڵ+���V�/\\�Я_?�<���s��M�&%%e�ʕ�ʕ��\u0011�\u0017/�p��4\u0003�:��������7u�Ԁ��aÆ���]�H�\u0001\u0003\u0006\u001c>|8��\"M����UV\u001c\u001d\u001d��څ��\b��\u0013CC�y��%$$h��x#y͚5��)99�ƍ\u001b�����&L��y4�۷���Ç\u000f�w�f�gϞ5m�TnӨQ#\u0011�?L�w�\u0013\u0000\u0000��|\u0011�;v�(���\\�r��122r���\u0003�bP����j�����i�q���{��!�K)��ȑ#��-[�6���ŭZ�J.=)�����oٍ��\u001e=Z�d��y$I�U�։\u0013'2�\u0012\u001b\u001b��O?i��Y�����u��[��/_ncc#GvI�~��\u00079�'&&������'�\u0004�ʕ+����������ɓ4+[���� �\u000bϞ=kܸ��٪V���陚������D��ӻz���288X��~�ǎ\u001d�f��,..�k׮����C||<�\u001d\u0000�O(�o߾]�nݺEDD����ϟoݺ���!M�ņ\r\u001b�ڵK3\u0003���ϙ3'�|�2eʸ��l߾�����\u0012�s/g�]L2΍ƍ\u001b� ��~�������E�FJ�*U�͛\u0017\u001b\u001b��?֛7o�\u001f?>u�ԦM�j�gI�*T�����\b��;w䚛���cXX�8���\u001a\u001d\u001d\u001d\u0012\u0012\u0012\u0014\u0014������1f�\u0018kk���\u000b?���\u0007\u000ffx����e˖�y�\u0010˯nݺU�M�Z}��ḿv##�\u0015+V�s�����N����ŋ\u0017�\u001f\\fev~��47,ʀ���\r\u001b6�����O����믿���G~��T�R��/%%�}��\u0000\u0000���EpW��Æ\r[�l�Z�~��i�V��I\u0017�6m����d6l����aÆeX%#�P��\u0016��ݻ��o����i.�$���ݻW�04�|\u000b\u000b�\fkطi�FT�Qg���w�*U�\u0014-Z���G�i��W\u0019\u0019\u0019����ٳG���p�����\u000b\u0017.�y�\n\u0015*�}�V4�4i����\u0017_��;���N�B����t^�6m���������E�&M,--\u0007\r\u001at����-���۴is���q�\u0000\u0000@'�[�=?�+aW�P�aÆ�ϟ\u0017?�,Y�o�\u00195j�f���*T��v��9s�X�b͚5/^�\u0010�\u0007\u000f\u001eܧO��z����l-R�JU�Z5)������ϟ縻$Ib\u0011%\u001dm߾],\\/4n������ٹv��ٺh�ƍ5�y\f\f\fZ�l٭[�~��ըQCʾ>}����O�>}Ŋ\u0015*��dɒ��Mݺuǎ\u001d�d�\u0012�����\r\u001b6lժ��������7o�i�&ww�\r\u001b6����b\u0019�^�zɥ*\u0017/^\u001c\u0019\u0019Y�B�ٳg����1i�$GGǑ#G\u000e\u00192D�?��͛7Oǖ�˗\u000f\f\f|Ϸ\u0003\u0000\u0000rEO�򓯼}���Ʀf͚����ܹ��8�.���������\u001e<x\u0010\u0010\u0010 W(�M�>}���b���aN\u001e]RRRĐ�iӴg���PQ����[�#D�\u001d>|�s��b�]L{��T�v��\u0015/^��;�������t�֭�m�ZYYu��!�V*�t�H�r�ȸ��\u001f~���̬R�JU�V�S�N�\u001a5r���)99y���˖-������\u0001\u0000\u0000��ˏ�\u001d\u0000\u0000\u0000�\u0002VN\u0005\u0000\u0000\u0000�\u0006�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005�D�{|||�\n\u0015���ʕ+\u0017\u001d\u001d�e{;;;�wN�<�An\u0010\u0000\u0000\u0000�|��}�ʕ���$-Z��t���\u001b߼y�رc�$u�֭]�v\u001f�\u001e\u0001\u0000\u0000����Z��>1�^��Y�fddd�6mΜ9��������Ӷm�\f\f\f�_�^�^�\u000fu�\u0000\u0000\u0000@>\u0018qOII��MHHȄ\t\u0013�rj���i.���\u001a\u0019\u0019)I�ٳg���3�ح[7I��_���J��R��ׯ��Z)))R����0y�d}}��~�M��*�jϞ=���u��)U�������y�v���ܞ={��\u0019\u000e\u001e<د_�:u�\u0014+V�T�R\r\u001b6\u001c?~�իW\u000bp���qf���^�\u001b\u0006\u0000\u0000�\u001c�G�����\u001d޻wo���9���V�Ҽ�\b�t�ڵ�Z������Z����| 55��ǧf͚⮖.]�e�S�N5h� ��U�P�\u0005\u000b\u0016�T*-g\b\r\rmӦM�����~��礤�\u0002�=7�\u0019�ԩ��[\u0005\u0000\u0000�,C�#100X�`AfGoݺ�m�6I�J�(Q�T)\u0007\u0007\u0007ss������O�>-f�d6����Rގ��\u001d4hPjjj�޽7o�,I��ɓ7l�\u0010\u0010\u0010�>�\u001a\u001a\u001an۶��ѣ�$mܸ�o߾�$mڴi���K�.uqqI-CÏ��\u0014\u0012\u0013\u0013w�ܹdɒk׮��k˖-Æ\r�|�255U��/_�\u0014?&%%���>x�`�ڵ\u0019�!,,�E�\u0016ϟ?\u0017?��陛����$$$���E�\u0016�x�b���\u0005�{�&Mz��-坦M����\u0000\u0000@���\"##�U���y<��\u0007\u000f\u001e�����Q|����,O�R��$�*U�DGG���G�\u001e\u0015-ZT��:u�z�*M��O��-[V��F�\u001a��攔�&M���~��1u��R�N�>��\u000f?�/_>�?q�#�\u0016\u0016\u0016�e�v����bcc���O�.Z��x���nݚ�{BBB�ƍE\u0003CCC777q����}��U�\\Y�y��\u0002�\u001d\u0000\u0000���w�=11���JD%\u000f\u000f\u000f�?��3I����t9�\t\u0013��@@@��S\u001eB\u001e8p�f���䯾�J\u001c���������p\\�dɛ7o��\u0007Q�FӨQ�\f\f\ft\u000f��˗���������K�(!NU�z��\r�-[&_w�Νi�>x����T\u001c�Z�j��D��\u000e\u0000\u0000�\t\u0005���h[[�u�։\u001f�\u000e\u001d*r�СC�w|��h����U~��G�x���i\u000eu��E��\"E�����;oݺU�\\9I���铦}@@��%?w�\\u�\u000b�u��=|��Z��=�\u000f\u00180��ÇZ\u001a,\\�P>��\u001b74\u000f%$$ȳ����a���]����U`�\u0003\u0000\u0000|Z��cǎ� �<����*11Q{��Ǐ�Ƌ\u0016-��R��8f̘�G\u001f?~\\�J�3gΤ����S;;��O���2s�̱cǪ�\r\u0011�---w��%�B�{p���Z�\u000e\t\t�ë���桃\u0007\u000fʇΟ?�a�W�^\u0015)RD�\u00190`@��\u000e\u0000\u0000�i\u0005��\u000f\u001f֮][�Ob>Fddd�f���e˖rw//�����P;i�$)�XXX�󁈈��C�\u0007�,%&&�\u001fy�����F�\u001c)�W�VM�\u0019z��)��-[655�`t\u0007\u0000\u0000��>�ʩժU\u000b\f\f\u0014/}��\u001e>>>��<Կ//�4� �sAǚ����W�ʕ���7l� �\u0007fff�u��$>>^��|WU���'O����)���\u0013\u0015\u0015�����\u001d\u0000\u0000�C���\u000b\u000533��Ǐ�k�N̟�={���of�x̘1_|��\u0013zxx���joS�|����\u001c�s���w�ܩK��ϟ\u000f\u001e<8))I��\u0011#F�o߾z�꒢\\�~]ޖ�Ë�����\u0017�ri�\fɕ[Da�*U�(�;\u0000\u0000��\u0018�%I*S�����mllBCC\u0007\f\u0018�e<�G�\u001e�����3g�����r�m۶e\u0019�?��ϟ��.��|���₻����(Y�dÆ\r����ߗ\u0017�\u0015\u0015~2�YW�����۷WzwSSS���������\u0017\u0007\u0000\u0000\u0000��G�\u0004۶msrr���7�h�̰e\\\\�ʕ+E��\f��\u0010o��o���k۶m``�$I͚5kѢ��(w�ܑg���۷P�B�G�\u001ee�nӫX���\u001d\u001b\u001b[\u0000�\u0003\u0000\u0000|`��`���a�Sn�x����\u0003����Ǐ\u001f߳gOJJJ�޽���$刊��ٳ���������U���ׯ��bŊi9�X�Jx��M\u0001�ޣG\u000fy;���8Q�t���ڵKsT�R�����g�nݲ����\u0000\u0000\u0000|:>Zpoڴ�\\�QزeKppp�g͚%��ٳ�\u000b���r=�<T�L��7o~�9�\"���\u000eA\u0011�<yboo����\u001f=<<jԨ��@3�\u0016.\\X˩\n\u0015*�������YtV\\�-[�d���͛bB��������ׯ�\u000b�����\u0002\u0000\u0000��^�\u001d�=���������S�L\u0011{���+IR�F��Gp�vAAA�{�~����q�ĉ�G�N�&!!A���\u0004\u0003\u0003\u0003�}�:���Err��МV\u0004\u0000\u0000P`�ʼ}��ʕ+Y��\u0013r0[���qW\u001c�Z�t��)S��\u0001t�̙s��I�Rs�Z��{z*�J>�</E�ݵ�G�y�\u0004\u0000\u0000�Dp\u000f\n\n\u0012i���*˄����\u000f6�]Y������\u000e\u001f>,~,Q�ĺu����\f\u001bk�X�Z��i\u001e�{)��\u0016\u0004w\u0000\u0000�i\u0005w�T������]fm^�z%6LLL��\u001cw��x�b�^��r+-[�ܾ}�f��4J�(�e�\u001f!\"\"B�677/\u0000ݵ����p�*\u0000\u0000��ȿ5+D�V�Z�*U*�6111b#�WZ�\u0004\u001d8p���Z�v}}��S�\u0006\u0006\u0006jI�$i��\u001a\u0016\u0016���f�źu�\u0016��Z������U�f�\u0018\u0000\u0000@�#�*������ۻS�NZ�ݺuK�:�\u0019b����G����K�M*W����W�\u000e\u001d��\u001dV�Z���D�$�s玖�7n�\u0010\u001b����\f%Ew�B^�U�c\u000f\u0000\u0000@A\b�\u0006\u0006\u0006����L$*==�z����*���9���U\u000e\u0011eF\n��\u000f\u001f~��7\"�7l�����U�Tѥ���~�ƍ���DQ --ϟ?/6Z�l)�\u0015���Z�sJ�T�v�,\u001b\u0003\u0000\u0000(~�L�RSS�\u001f?.�ek�W�Q���\u0013ޙ3gN�;aaa\tZM�2E�\f\t\t�۷�TP�\u001d;VLˮ]���\u0013'tL�B׮]�ƅ\u000b\u00174��hJHH���\u0017�={�,0�3\u0014\u0016\u0016&*�\u0017)R���\"��\u0000\u0000\u0000\u0005?��>}ZT\u0019�����yRRRĆ.��\u0005��˗\u000f\u001e<(�7n�X�\\�lu�ի��P�T+V�Ȱ�֭[cccE��4\u0005j\u0014�=C���b���*�u�'M�Խ{�U�V={�,gg\u0000\u0000\u0000\u0005�����ŋņ��ߥK�t����V��������Vp߱c�Z��x�.�\u0013\u0013\u0013�m۶y��o�J�̾}��F�Z�ڶm�������޽��^�t�����������*��\r\u001b��}MEwO/11q�ҥi�\nr���\u0007���������\u0000\u0000\u0000�����O�y\u000b%K�ԥ�����?����U�rv�q�Ɖ�d�r֬Y��G�t?�J��\u0003q�f�\u0012\u0013\u0013�\u001f����ҥK�4�_B�رc�nRRR4�p��\r�m��ŋ�_�^|���T???��ass�����7���i̝;W�733���ϰ�\\ô|�����R�9p�@�\u0017\u0005\u0000\u0000�\bE\u0006��7o�����\u000bG�\u001c����7\u00188p��ׯӷ�^3$\u000fe\u0018��$B``�:?\u0005�\u0006\r\u001ad�c�?>�I<==5\u001b\u0018\u0019\u0019U�ZUs�P\u0013\u0013���'�{PtwY@@��;\u0017���8��/_^�\t\u000e\u000e��\u0000\u0000�\u0013���2w�ܱ��\u0017ӎgΜ�j�*�ҥKK��}��\u0016-Z|���#333###����_�B\u0005)?�k��Ʒ�~�cǎ�%K�\u001f�������yAu��9w�ܗ_~Y �\u000b�ΝsttT�T�$}���Ǐ�r����bɧB�\nQP\u0012\u0000\u0000��r��\u001b��ʾ}����Ę�СC��\u0015;;�\u000b\u0017.�������o�nѢ�����˒$U�^�ʕ+\u0019����\u00033f̐$iܸqC�\f�~�իW�Y�F��#G�����oP�R��;���6n�8y�䔔\u0014777�u�\u0003���\\�ׯ�W_}�y�f__߇\u000f\u001f���U�P�^�z\u0003\u0007\u000e�իW��\u000f(���C�����7o�H�T�B\u0005oooC�L�˒g�DGG'%%����ѣb�N�:Z�\u0003\u0000\u0000>9�|�Q�F�$�*U*ãQQQ...zzzⶇ\u000e\u001d������͛7���\u0017G���~��,�x��\u00051T_�X�'O���9�(�\u0012\u0013\u0013'M�$�Y���߼y3�^r�ͱc�FEE��������onn.�N�6�=�>\u0000\u0000P�|1U&>>~���ׯ_�$�L�2i�&&&�Z��/�ذa���X_ѢE\u001b6lH3\u0018Y�H\u0011//�y�执��S�\u000e\u00180 !!!�+FFFN�:�m۶�~�ʕ++V��>?\"\n��g϶h����C|YT�~��g�֯_?ˎ\u0003\u0006\f\u0010\u001b˗//[����U�D\t\u0007\u0007\u0007Q�������{�\u001f\u0002\u0000\u0000(�G�\">,,�Z�j��[[[��\t\t\t�V�rww\u0017����M�6�57қ6mZ�jՆ\u000e\u001d������\u0015\u0012\u0012���+Byrr�K�����G�\u001e;vL,\u0014Z�p�իW;;;��O��)<<|�ĉ^^^�\u001e''�?���X�b�t�5k�����u�ҫY���͛3�\u000f\u0004\u0000\u0000|�>Zp�Z�jٲe���4wV�Ti�̙򏆆��Ν\u0013��H�\"�&M�6m�<E83\u0003\u0007\u000e�\\�rϞ=cbb^�x!�W��cǎ�+�\u001b\u001a\u001a���w���իW��\u000f�\u0002Ṋ\u0012ە+W^�|������MLL\u000e\u001d:��?��?��˗���b������Y�ڵ۵k'�J\u0002\u0000\u0000\u0010�ty%�=�3gν{�Ķ��IÆ\r���J�*��&99�gϞժU�>}�<�W\u0017���Æ\r����\u001c�|�����M�����������1�gϞ3g���.W�Ƨ����\u000e\u000e\u000e�[�vuu�q�\u001d\u0000\u0000@��\u001d\u0000\u0000\u0000���:\u001e\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000\n@p\u0007\u0000\u0000\u0000\u0014��\u000e\u0000\u0000\u0000(\u0000�\u001d\u0000\u0000\u0000P\u0000�;\u0000\u0000\u0000�\u0000\u0004w\u0000\u0000\u0000@\u0001\b�\u0000\u0000\u0000�\u0002\u0010�\u0001\u0000\u0000\u0000\u0005 �\u0003\u0000\u0000\u0000R���\u0001p�2\u0017̰\r�\u0000\u0000\u0000\u0000IEND�B`�",
+        "completed": "2026-10-26T15:20:47.372Z"
+      }
+    ]
+  },
+  "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "59d428ac11bf49778cd3896720a3adf0",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "user",
+        "content": "查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:16:56.255810+00:00"
+      },
+      {
+        "message_id": "d8a7f34f3b884bfca4bf4f0473f9f77e",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "assistant",
+        "content": "当前请求未通过路由校验，请调整问题后重试。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "483ba2fd-305c-467c-ad75-d412c95ee7b8",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T15:17:25.732533+00:00"
+      },
+      {
+        "message_id": "ac6ebd50db684f3492cc168040feaf2b",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "user",
+        "content": "请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。",
+        "citations": null,
+        "structured_result": {
+          "version": "message-structured-result.v1",
+          "blocks": [
+            {
+              "kind": "attachments",
+              "payload": {
+                "attachment_refs": [
+                  "att_e3bbcc6cd0774b63b0572275f5dc8ea1"
+                ]
+              }
+            }
+          ],
+          "office_skill_run": null
+        },
+        "request_id": null,
+        "ordinal": 3,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:20:45.616814+00:00"
+      },
+      {
+        "message_id": "d6096c34496e4848a94d3eca9509f4db",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "assistant",
+        "content": "## 核心发现\n\n1. 事项：设备检修\n\n\n## 限制说明\n\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\n- 仅覆盖与问题相关的召回片段，不代表全文审查",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": {
+            "message": "请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。",
+            "attachment_refs": [
+              "att_e3bbcc6cd0774b63b0572275f5dc8ea1"
+            ]
+          },
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-952540cf33f93c81d5bc550b",
+            "delivery_plan_ref": {
+              "artifact_id": "delivery-plan-1755a3ad1cde6275d8ee69ef",
+              "revision": 1,
+              "artifact_hash": "f9784d2adfa82ea95ab32a040fdccfb19f27eeeda0e4e30b212f2d0875cd086b"
+            },
+            "request_id": "c6d7ac37-6703-461c-a4e4-39f5686d8718",
+            "trace_id": "c6d7ac37-6703-461c-a4e4-39f5686d8718",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": null,
+            "blocks": [
+              {
+                "block_id": "answer-block-960e17975f42a2585dc0753d",
+                "label": "核心发现",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [
+                    "attachment-targeted-claim-888fb7aeb4b7b35c1831c012"
+                  ],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "evidence-8093670846a66d634729ef37"
+                  ]
+                },
+                "citation_ids": [
+                  "citation-b1a2bbc8afcae46ffdd135c6"
+                ],
+                "visibility": "primary",
+                "kind": "key_findings",
+                "items": [
+                  {
+                    "finding_id": "finding-3a81a15df55f80bcf11290d9",
+                    "text": "事项：设备检修",
+                    "statement_kind": "fact",
+                    "claim_id": "attachment-targeted-claim-888fb7aeb4b7b35c1831c012",
+                    "citation_ids": [
+                      "citation-b1a2bbc8afcae46ffdd135c6"
+                    ],
+                    "evidence_ids": [
+                      "evidence-8093670846a66d634729ef37"
+                    ]
+                  }
+                ]
+              },
+              {
+                "block_id": "answer-block-51e17972eede6bba37ef40e4",
+                "label": "限制说明",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-53298161294d50e1b61ebac3",
+                    "analysis-limitation-53c74aeb5f55a0e3396bd4af",
+                    "analysis-limitation-e0144782fee4be213054eaa3"
+                  ],
+                  "evidence_ids": []
+                },
+                "citation_ids": [],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-53298161294d50e1b61ebac3",
+                    "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                    "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                    "severity": "warning"
+                  },
+                  {
+                    "limitation_id": "analysis-limitation-53c74aeb5f55a0e3396bd4af",
+                    "code": "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+                    "message": "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+                    "severity": "warning"
+                  },
+                  {
+                    "limitation_id": "analysis-limitation-e0144782fee4be213054eaa3",
+                    "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+                    "message": "仅覆盖与问题相关的召回片段，不代表全文审查",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "answer-block-68d9c332e334d8730415203d",
+                "label": "引用来源",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "evidence-8093670846a66d634729ef37"
+                  ]
+                },
+                "citation_ids": [
+                  "citation-b1a2bbc8afcae46ffdd135c6"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "citation-item.v2",
+                "citation_id": "citation-b1a2bbc8afcae46ffdd135c6",
+                "evidence_id": "evidence-8093670846a66d634729ef37",
+                "source_type": "temporary_attachment",
+                "file_id": "att_e3bbcc6cd0774b63b0572275f5dc8ea1",
+                "file_name": "验收清晰图片.png",
+                "page": 1,
+                "table_id": null,
+                "source_span": "page=1 | chars:0-21",
+                "preview_text": "设备检修负责人：张三\n预算：120000元",
+                "score": 0.03278688524590164
+              }
+            ],
+            "artifacts": [],
+            "capabilities": [
+              {
+                "capability_id": "answer_view_v1",
+                "enabled": true,
+                "disabled_reason": null
+              }
+            ],
+            "reason_codes": [
+              "ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE",
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+            ],
+            "created_at": "2026-10-26T15:21:01.287461Z",
+            "schema_version": "answer-view-model.v1",
+            "content_hash": "c3cb55d3158cf8d338c950ae6dbd0020a5005b27c02141f1ef8d73c4c8fcd262"
+          }
+        },
+        "request_id": "c6d7ac37-6703-461c-a4e4-39f5686d8718",
+        "ordinal": 4,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:21:18.023959+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:19:06.505260Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:19:06.505260Z"
+    }
+  },
+  "case_id": "OCR-01-V2",
+  "question": "请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。",
+  "elapsed_s": 44.41274642944336,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "59d428ac11bf49778cd3896720a3adf0",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "user",
+        "content": "查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。",
+        "citations": null,
+        "structured_result": null,
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:16:56.255810+00:00"
+      },
+      {
+        "message_id": "d8a7f34f3b884bfca4bf4f0473f9f77e",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "assistant",
+        "content": "当前请求未通过路由校验，请调整问题后重试。",
+        "citations": [],
+        "structured_result": null,
+        "request_id": "483ba2fd-305c-467c-ad75-d412c95ee7b8",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "failed",
+        "error_code": "ROUTE_PLAN_REJECT",
+        "created_at": "2026-10-26T15:17:25.732533+00:00"
+      },
+      {
+        "message_id": "ac6ebd50db684f3492cc168040feaf2b",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "user",
+        "content": "请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。",
+        "citations": null,
+        "structured_result": {
+          "version": "message-structured-result.v1",
+          "blocks": [
+            {
+              "kind": "attachments",
+              "payload": {
+                "attachment_refs": [
+                  "att_e3bbcc6cd0774b63b0572275f5dc8ea1"
+                ]
+              }
+            }
+          ],
+          "office_skill_run": null
+        },
+        "request_id": null,
+        "ordinal": 3,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:20:45.616814+00:00"
+      },
+      {
+        "message_id": "d6096c34496e4848a94d3eca9509f4db",
+        "session_id": "322d57b43c054ccdb57bc40a71da21a0",
+        "role": "assistant",
+        "content": "## 核心发现\n\n1. 事项：设备检修\n\n\n## 限制说明\n\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\n- 仅覆盖与问题相关的召回片段，不代表全文审查",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": {
+            "message": "请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。",
+            "attachment_refs": [
+              "att_e3bbcc6cd0774b63b0572275f5dc8ea1"
+            ]
+          },
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-952540cf33f93c81d5bc550b",
+            "delivery_plan_ref": {
+              "artifact_id": "delivery-plan-1755a3ad1cde6275d8ee69ef",
+              "revision": 1,
+              "artifact_hash": "f9784d2adfa82ea95ab32a040fdccfb19f27eeeda0e4e30b212f2d0875cd086b"
+            },
+            "request_id": "c6d7ac37-6703-461c-a4e4-39f5686d8718",
+            "trace_id": "c6d7ac37-6703-461c-a4e4-39f5686d8718",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": null,
+            "blocks": [
+              {
+                "block_id": "answer-block-960e17975f42a2585dc0753d",
+                "label": "核心发现",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [
+                    "attachment-targeted-claim-888fb7aeb4b7b35c1831c012"
+                  ],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "evidence-8093670846a66d634729ef37"
+                  ]
+                },
+                "citation_ids": [
+                  "citation-b1a2bbc8afcae46ffdd135c6"
+                ],
+                "visibility": "primary",
+                "kind": "key_findings",
+                "items": [
+                  {
+                    "finding_id": "finding-3a81a15df55f80bcf11290d9",
+                    "text": "事项：设备检修",
+                    "statement_kind": "fact",
+                    "claim_id": "attachment-targeted-claim-888fb7aeb4b7b35c1831c012",
+                    "citation_ids": [
+                      "citation-b1a2bbc8afcae46ffdd135c6"
+                    ],
+                    "evidence_ids": [
+                      "evidence-8093670846a66d634729ef37"
+                    ]
+                  }
+                ]
+              },
+              {
+                "block_id": "answer-block-51e17972eede6bba37ef40e4",
+                "label": "限制说明",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-53298161294d50e1b61ebac3",
+                    "analysis-limitation-53c74aeb5f55a0e3396bd4af",
+                    "analysis-limitation-e0144782fee4be213054eaa3"
+                  ],
+                  "evidence_ids": []
+                },
+                "citation_ids": [],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-53298161294d50e1b61ebac3",
+                    "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                    "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                    "severity": "warning"
+                  },
+                  {
+                    "limitation_id": "analysis-limitation-53c74aeb5f55a0e3396bd4af",
+                    "code": "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+                    "message": "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+                    "severity": "warning"
+                  },
+                  {
+                    "limitation_id": "analysis-limitation-e0144782fee4be213054eaa3",
+                    "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+                    "message": "仅覆盖与问题相关的召回片段，不代表全文审查",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "answer-block-68d9c332e334d8730415203d",
+                "label": "引用来源",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "evidence-8093670846a66d634729ef37"
+                  ]
+                },
+                "citation_ids": [
+                  "citation-b1a2bbc8afcae46ffdd135c6"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "citation-item.v2",
+                "citation_id": "citation-b1a2bbc8afcae46ffdd135c6",
+                "evidence_id": "evidence-8093670846a66d634729ef37",
+                "source_type": "temporary_attachment",
+                "file_id": "att_e3bbcc6cd0774b63b0572275f5dc8ea1",
+                "file_name": "验收清晰图片.png",
+                "page": 1,
+                "table_id": null,
+                "source_span": "page=1 | chars:0-21",
+                "preview_text": "设备检修负责人：张三\n预算：120000元",
+                "score": 0.03278688524590164
+              }
+            ],
+            "artifacts": [],
+            "capabilities": [
+              {
+                "capability_id": "answer_view_v1",
+                "enabled": true,
+                "disabled_reason": null
+              }
+            ],
+            "reason_codes": [
+              "ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE",
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+            ],
+            "created_at": "2026-10-26T15:21:01.287461Z",
+            "schema_version": "answer-view-model.v1",
+            "content_hash": "c3cb55d3158cf8d338c950ae6dbd0020a5005b27c02141f1ef8d73c4c8fcd262"
+          }
+        },
+        "request_id": "c6d7ac37-6703-461c-a4e4-39f5686d8718",
+        "ordinal": 4,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:21:18.023959+00:00"
+      }
+    ],
+    "text": "验\n配色\n当前对话\n本次附件\n对话目录\n2\n个问题\n\n查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。\n\n23:16\n复制\nDHE 助手\n23:17\n处理失败\n回答未完成\n\n当前请求未通过路由校验，请调整问题后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n请识别这张图片中的事项、负责人和预算金额；看不清的字段请明确说明。\n\n23:20\n复制\nDHE 助手\n23:21\n部分交付\n结果已生成；使用时请留意下方的数据范围与限制。\n核心发现\n1.\n事项：\n设备检修\n限制说明\n\n本次结果存在以下资料或分析限制。\n\n查看详情\n部分交付\n本次仅展示已核验内容。\n查看 1 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\n暂无可用模型"
+  },
+  "history_equal_after_reload": true
+}

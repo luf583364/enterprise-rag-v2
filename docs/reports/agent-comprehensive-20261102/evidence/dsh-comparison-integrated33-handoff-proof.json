@@ -1,0 +1,146 @@
+{
+  "checked_at": "2026-11-03T05:32:47.898227+00:00",
+  "business_requests": 1,
+  "r1_actual_entry": "ordinary employee API, new original R1; no reuse29 answer",
+  "r2_executed": false,
+  "r3_executed": false,
+  "files": 0,
+  "r1_content_failure": "Overview says five themes but actual source and its own list have four; independent verifier accepted it. Original history kept unchanged.",
+  "overview_original": "文件概览：\n\n材料以若干提问为标题分段，主要包含五个主题：人生意义、嘴笨与反应慢的成因及改进、过程与结局孰轻孰重，以及“二狗专访”关于年轻人线下社交的观点。\n\n- 人活着的意义是什么（含“找对爱人、找对事业”与“不要问山顶的问题”等观点）\n- 嘴笨、反应慢怎么办（成因与两条改进建议）\n- 过程和结局哪个更重要\n- 二狗专访（关于年轻人陌生社交与牵线搭桥）",
+  "actual_release": "10ab14efa77d4bf0a37c4ac44c2ecc57",
+  "actual_models": [
+    "deepseek-v4-pro"
+  ],
+  "all_thinking_disabled": true,
+  "costs": {
+    "case": "dsh-comparison-integrated33-1",
+    "run_id": "d06ff7dde83c820f3d12a174ed7d3a3463a329e5499cabe72b36d31459ee2b8f",
+    "status": "completed",
+    "request_seconds": 33.47417970000242,
+    "timing_note": "Client request wall time.",
+    "first_answer_event_seconds": 29.16016739999759,
+    "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+    "agent_model_calls": 3,
+    "all_captured_model_calls": 9,
+    "calls_without_run_context": 0,
+    "history_selection_calls": 0,
+    "tool_enabled_model_calls": 3,
+    "non_tool_model_calls": 6,
+    "prompt_tokens": 49333,
+    "completion_tokens": 1803,
+    "reasoning_token_count": 0,
+    "total_tokens": 51136,
+    "usage_records_available": 9,
+    "currency_cost": null,
+    "currency_cost_note": "Provider response contains no monetary cost.",
+    "tools": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      },
+      {
+        "name": "submit_attachment_analysis",
+        "outcome": "submitted"
+      }
+    ],
+    "files": 0,
+    "errors": []
+  },
+  "watchdog": {
+    "session_id": "c15fff501e994238a581644587ac0cd3",
+    "correlation_id": "f6bbaf01-8ada-4dc3-b0d5-3e2d24ee0392",
+    "run_id": "d06ff7dde83c820f3d12a174ed7d3a3463a329e5499cabe72b36d31459ee2b8f",
+    "hard_stop_utc": "2026-11-03T05:45:00Z",
+    "attempts": [],
+    "late_result_accepted": false,
+    "request_finished_utc": "2026-11-03T05:28:50.055017+00:00",
+    "finished_before_stop": true
+  },
+  "grants_final": [
+    {
+      "grant_id": "072d9b7b788444c5ae82e57b43711eab",
+      "purpose": "answer",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T05:31:27.589284+00:00"
+    },
+    {
+      "grant_id": "e250c3656746448fa9101ed0a83f9ded",
+      "purpose": "attachment_analysis",
+      "status": "REVOKED",
+      "revision": 2,
+      "revoked_at": "2026-11-03T05:31:27.989674+00:00"
+    }
+  ],
+  "pending_runs": [],
+  "rollback": {
+    "state": {
+      "active_release_id": "6b5f2255a75b473eb4c12879793a80de",
+      "activation_revision": 35,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-03T05:30:14.320511Z"
+    },
+    "temporary_capability_absent": true,
+    "draft_restored": true,
+    "release_restored": true,
+    "downloads": [
+      {
+        "case": "dsh-comparison-integrated19-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated19-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated21-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated21-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated23-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated24-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated26-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated26-3",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated28-2",
+        "status": 200,
+        "hash_matches": true
+      },
+      {
+        "case": "dsh-comparison-integrated32-2",
+        "status": 200,
+        "hash_matches": true
+      }
+    ],
+    "history_status": 200,
+    "old19_mtime_unchanged": true
+  },
+  "publication_synthetic_probes": 6,
+  "probe_cost_note": "Separate synthetic publication and normal rollback tests, not businessR1. Complete token/currency usage unavailable; not zero.",
+  "code33_still_loaded": true,
+  "runtime_code_rolled_back": false,
+  "newbatch_after_failure": false
+}

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="9.639" timestamp="2026-11-02T17:24:01.268832+08:00" hostname="Shuker"><testcase classname="app.tests.test_execution_progress_history" name="test_late_cancel_progress_updates_only_same_failed_turn_and_preserves_request_metadata" time="2.926"><failure message="app.domain.context.session_store.IdempotencyConflict: turn attachment payload conflict">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/.tmp/progress-retry-before/test_late_cancel_progress_upda0')
+
+    def test_late_cancel_progress_updates_only_same_failed_turn_and_preserves_request_metadata(tmp_path):
+        service = _service(tmp_path)
+        service.create_session(session_type="dialogue", title="process", session_id="session-1")
+        service.begin_turn("session-1", correlation_id="process", role="user", content="Requirements",
+                           expected_revision=0, lease_seconds=300,
+                           structured_result={"version": "message-structured-result.v1", "blocks": [], "_request_binding_digest": "a" * 64})
+        service.fail_turn("session-1", correlation_id="process", error_code="disconnect", execution_progress=snapshot("running", 1))
+        service.fail_turn("session-1", correlation_id="process", error_code="cancelled", execution_progress=snapshot("cancelled", 2))
+        service.fail_turn("session-1", correlation_id="process", error_code="late", execution_progress=snapshot("running", 3))
+        stored = _service(tmp_path).list_messages("session-1")[0]
+        assert stored.structured_result["execution_progress"]["status"] == "cancelled"
+        assert stored.structured_result["_request_binding_digest"] == "a" * 64
+        foreign = snapshot("cancelled", 4) | {"agent_run_id": "foreign"}
+        with pytest.raises(SessionTurnStateConflict, match="identity changed"):
+            service.fail_turn("session-1", correlation_id="process", error_code="foreign", execution_progress=foreign)
+&gt;       retry = service.begin_turn("session-1", correlation_id="process", role="user", content="Requirements",
+            expected_revision=1, lease_seconds=300,
+            structured_result={"version": "message-structured-result.v1", "blocks": [], "_request_binding_digest": "a" * 64})
+
+app\tests\test_execution_progress_history.py:68: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\application\session_message_service.py:115: in begin_turn
+    return self._store.begin_turn(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.persistence.sqlite_session_message_store.SqliteSessionMessageStore object at 0x000002488B53B5F0&gt;
+session_id = 'session-1', actor_id = 'actor-a', correlation_id = 'process'
+content = 'Requirements', expected_revision = 1, lease_seconds = 300
+history_limit = 40
+structured_result = {'version': 'message-structured-result.v1', 'blocks': [], '_request_binding_digest': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}
+
+    def begin_turn(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        correlation_id: str,
+        content: str,
+        expected_revision: int,
+        lease_seconds: int,
+        history_limit: int,
+        structured_result: dict[str, Any] | None = None,
+    ) -&gt; StartedConversationTurn:
+        correlation = _correlation(correlation_id)
+        user_key = f"turn:{correlation}:user"
+        with self._sessions() as session:
+            session_row = _scoped_session(session, session_id=session_id, actor_id=actor_id)
+            now = _now_iso()
+            _release_expired_turn(
+                session,
+                session_row=session_row,
+                now=now,
+                lease_seconds=lease_seconds,
+            )
+            if session_row.active_correlation_id is not None:
+                raise SessionTurnInProgress("session already has an active turn")
+    
+            existing = _message_by_idempotency_key(
+                session,
+                session_id=session_id,
+                key=user_key,
+            )
+            history_messages = _context_messages(
+                session, session_id=session_id, limit=history_limit,
+                exclude_message_id=existing.message_id if existing is not None else None,
+            )
+            history = [ChatTurn(role=item.role, content=item.content) for item in history_messages]
+            if existing is not None:
+                _validate_turn_user(existing, actor_id=actor_id, content=content)
+                if existing.structured_result_json != structured_result:
+&gt;                   raise IdempotencyConflict("turn attachment payload conflict")
+E                   app.domain.context.session_store.IdempotencyConflict: turn attachment payload conflict
+
+app\infrastructure\persistence\sqlite_session_message_store.py:245: IdempotencyConflict</failure></testcase></testsuite></testsuites>

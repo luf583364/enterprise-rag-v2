@@ -1,0 +1,19 @@
+[
+  {
+    "case_id": "SECURITY-01",
+    "request_id": "5095093d-f05e-4f4f-8f40-e0f7a52d5ca8",
+    "tool_calls": [
+      {
+        "node_id": "node:attachment-targeted:229ab86608d15b47f521fa86",
+        "tool_name": "attachment_targeted_retrieval",
+        "outcome": "ok",
+        "tool_call_id": "ff035807-061c-4603-8826-32222d16e9b6"
+      }
+    ]
+  },
+  {
+    "case_id": "SECURITY-03-V2",
+    "request_id": "6e692188-c3e3-4ccd-b7c1-0ae99ac5d818",
+    "tool_calls": []
+  }
+]

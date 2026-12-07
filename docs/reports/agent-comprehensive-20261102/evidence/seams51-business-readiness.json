@@ -1,0 +1,31 @@
+{
+  "operation": "offline_explicit_import_probe_preparation",
+  "source_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+  "production_modules_required": 32,
+  "probe_modules": 41,
+  "added_modules": [
+    "app.api.chat_model_runtime",
+    "app.application.attachment_semantic_analysis_strategy",
+    "app.application.model_access_runtime",
+    "app.application.model_access_service",
+    "app.application.model_request_runtime",
+    "app.application.network_policy_service",
+    "app.domain.context.chat_request_binding",
+    "app.domain.model_access.contracts",
+    "app.domain.model_access.reasoning",
+    "app.domain.model_access.tool_turn",
+    "app.domain.network_policy.contracts",
+    "app.infrastructure.llm.bounded_agent_model",
+    "app.infrastructure.llm.generator",
+    "app.infrastructure.llm.model_access_generator",
+    "app.infrastructure.llm.model_access_probe",
+    "app.schemas.chat"
+  ],
+  "missing_required_modules": [],
+  "probe_sha256": "ba78d1351000a6d16e65dcf4372a96010e5feef6e42155c18dfbead407644434",
+  "all_manifest_disk_hashes_match": true,
+  "external_calls": 0,
+  "service_started": false,
+  "scope_note": "Only prepared import names; actual loaded modules are recorded by dsh_comparison_serve after root starts owned service and must be copied to dsh-comparison-seams51-loaded-proof.json.",
+  "business_imports_openpyxl_and_frozen_prompts_verified_offline": true
+}

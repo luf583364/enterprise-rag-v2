@@ -1,0 +1,397 @@
+{
+  "schema_version": "supervisor-acceptance-evidence-index.v1",
+  "audit_date": "2026-11-30",
+  "current_review": {
+    "status": "limited_handoff_with_unresolved_live_analysis",
+    "supersedes_historical_evidence_interpretation": true,
+    "report": "docs/reports/2026-11-19-supervisor-final-handoff.md",
+    "live_failure_stage": "json_decode",
+    "live_failure_root_cause": "unknown_raw_response_not_retained",
+    "response_length_unit": "characters",
+    "replay_evidence_kind": "synthetic_claim_and_verification_assembly_only",
+    "live9_and_replay8_max_input_tokens": 100000,
+    "live9_total_transmissions_proven": false,
+    "live9_four_evidence_outbound_scope_proven": false,
+    "complex_rag_benefit_owner": "user_manual_acceptance",
+    "new_runtime_tests": 0,
+    "new_external_calls": 0
+  },
+  "scope": "主任务交付矩阵的只读证据分层复核",
+  "execution_mode": "offline_read_only",
+  "code_modified": false,
+  "progress_estimate": {
+    "value": 96,
+    "unit": "percent",
+    "meaning": "工程实现与受控验收证据覆盖估计；不是测试通过率、部署就绪率或正式切换就绪率"
+  },
+  "host_goal_state": "paused",
+  "switch_recommendation": "保留试验入口",
+  "overall_verdict": "主功能和受控运行证据已较完整；默认预算下窄问题成功交付已证明，同一生产 Container 实时 GLM、成本边界、跨出口和人工切换仍未闭合",
+  "latest_technical_summary_receipt": ".tmp/verification/sv-mainline/latest-technical-evidence-summary-receipt.json",
+  "latest_verified_receipt": {
+    "status": "succeeded_with_response_replay",
+    "summary": ".tmp/verification/sv-mainline/replay-glm-container-8/authenticated-container-route-receipt.json",
+    "raw": ".tmp/verification/sv-mainline/replay-glm-container-8/authenticated-container-route-receipt.json",
+    "raw_sha256": "28a4ef2878040039fc21387b1f9447fe6637bac9770381c8d3f185fc76a7e1fe",
+    "single_container_full_chain_proven": true,
+    "boundary": "仅证明隔离生产 Container 在注入占位 claim 和固定 supported 核验后的装配/finalization；不是原始 GLM 响应回放质量证据。该运行覆盖输入预算为 100000，不能证明默认预算成功。"
+  },
+  "latest_live_glm_attempt": {
+    "proven": true,
+    "status": "live_model_called_but_analysis_failed_closed",
+    "raw_receipt": ".tmp/verification/sv-mainline/live-glm-container-9/authenticated-container-route-receipt.json",
+    "raw_receipt_sha256": "052904c8b9de249e96e3ca9a1646b11236ec77794be9162c3c630b8929a2cace",
+    "provider": "glm",
+    "model": "glm-5.1",
+    "model_access_release_id": "72d2582b168441fda9ad0193aa96741a",
+    "destination_id": "glm-current",
+    "real_model_live_call_in_final_chain": true,
+    "live_model_call_count": 1,
+    "retrieval_result_count": 4,
+    "analysis_reason_code": "KNOWLEDGE_SEMANTIC_RESPONSE_INVALID",
+    "production_container_full_chain_proven": false,
+    "finalization_proven": false,
+    "response_replay": false
+  },
+  "evidence_categories": {
+    "verified_controlled": [
+      {
+        "id": "authoritative-plan-and-dependency-control",
+        "completion_conditions": [
+          "单一权威 Supervisor 计划",
+          "Goal 依赖和结果绑定",
+          "重复、取消、迟到和恢复边界"
+        ],
+        "evidence": [
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/report.md",
+          ".tmp/verification/supervisor-implementation/gc3/",
+          ".tmp/verification/supervisor-implementation/sp-guards2/",
+          ".tmp/verification/sv-short/online-lf-receipt.json"
+        ],
+        "proves": "受控计划、依赖、状态和 attempt 语义在固定候选环境中可复查。",
+        "boundary": "不等于真实业务系统或真实模型运行。"
+      },
+      {
+        "id": "deep-agents-controlled-adapter",
+        "completion_conditions": [
+          "固定 Deep Agents 候选版本",
+          "注册工具和显式命名委派",
+          "拒绝文件工具、任意脚本、通用委派和 SDK Todo 写入"
+        ],
+        "evidence": [
+          ".tmp/verification/sv-b/",
+          ".tmp/verification/supervisor-mainline/current-supervisor-core/",
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/report.md"
+        ],
+        "proves": "Deep Agents 作为受控适配层接入现有五层主链，没有形成第二套编排链。",
+        "boundary": "没有真实模型调用质量或正式服务成本证据。"
+      },
+      {
+        "id": "sales-logistics-and-state-projection",
+        "completion_conditions": [
+          "销售回执绑定物流输入",
+          "空销售不触发物流",
+          "独立失败和部分结果可保留",
+          "Run、Progress、Evidence、Analysis、Delivery 终态一致"
+        ],
+        "evidence": [
+          ".tmp/verification/sv-short/online-lf-receipt.json",
+          ".tmp/verification/supervisor-mainline-cross-exit/real-run-replay.json",
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/report.md"
+        ],
+        "proves": "隔离 IOCP runner 的受控销售→物流主链和状态投影回归通过；同一计划 hash 可穿过 Run、Progress、SSE、Server Memory 和历史投影。",
+        "boundary": "没有真实销售或物流系统调用；HTTP、浏览器和真实数据源仍未覆盖。"
+      },
+      {
+        "id": "controlled-cross-exit-projection",
+        "completion_conditions": [
+          "SSE 分块解析",
+          "AnswerView、Server Memory 和 History 投影",
+          "取消与迟到事件不重新完成任务"
+        ],
+        "evidence": [
+          "apps/api/app/tests/test_supervisor_task_plan.py",
+          "apps/web/src/utils/sseParser.supervisor.test.ts",
+          "docs/reports/2026-11-19-supervisor-rag-benefit-audit/report.md"
+        ],
+        "proves": "受控回放和定向前端回归覆盖跨出口合同。",
+        "boundary": "不是浏览器真实连接或完整混合端到端收据。"
+      },
+      {
+        "id": "rollback-and-stop-controls",
+        "completion_conditions": [
+          "默认关闭",
+          "正常关闭",
+          "紧急停用",
+          "安全回退"
+        ],
+        "evidence": [
+          ".env",
+          ".env.example",
+          "apps/api/config/application.local.yaml",
+          "apps/api/config/application.example.yaml",
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/report.md"
+        ],
+        "proves": "试验开关保持关闭，紧急停用和兼容回退边界已写入验收材料。",
+        "boundary": "没有正式发布或入口切换授权。"
+      },
+      {
+        "id": "production-container-live-full-chain-response-replay",
+        "completion_conditions": [
+          "同一生产 Container",
+          "当前 actor/session、授权、release 和 source binding",
+          "Goal → Retrieval → Evidence → Analysis V8 → Delivery → finalization",
+          "raw receipt 可由 SHA-256 校验"
+        ],
+        "evidence": [
+          ".tmp/verification/sv-mainline/r09/authenticated-container-route-receipt.json",
+          ".tmp/verification/sv-mainline/r09/full-supervisor-real-model-live-container-receipt.json",
+          ".tmp/verification/supervisor-mainline/production-assembly-runtime/run_authenticated_container_route_probe.py"
+        ],
+        "proves": "同一隔离生产 Container 在当前身份、会话、授权、release 和 source binding 下完成 Goal、60 条 Retrieval Evidence、累计补查 Evidence、Analysis V8、Delivery 和 finalization；raw receipt 与汇总收据的 SHA-256 已校验一致。",
+        "boundary": "该链使用已记录 GLM JSON 的受控 response replay，主链内实时模型调用数为 0；不证明正式复杂 RAG 净收益、Token/金额成本或人工切换。"
+      },
+      {
+        "id": "production-container-default-analysis-budget",
+        "completion_conditions": [
+          "同一生产 Container",
+          "真实 Goal Retrieval 已进入",
+          "默认 Analysis 输入预算被实际读取",
+          "超限时 fail closed 且不发生模型调用"
+        ],
+        "evidence": [
+          ".tmp/verification/sv-budget-probe3/authenticated-container-route-receipt.json",
+          "apps/api/app/application/bootstrap/container.py",
+          "apps/api/app/application/analysis/knowledge_semantic_analysis.py"
+        ],
+        "proves": "同一隔离生产 Container 的默认 Analysis 输入上限为 16000 tokens 已被实际读取；窄问题成功收据返回 4 条受控 Evidence，并完成 Analysis V8、Delivery 和 finalization。",
+        "boundary": "成功收据使用已记录 GLM 响应的受控 replay；60 条 Evidence 超限收据仍证明 KNOWLEDGE_SEMANTIC_INPUT_BUDGET_EXCEEDED 的 fail-closed 行为，不能把窄问题成功提升为实时 GLM 主链质量证据。"
+      },
+      {
+        "id": "production-container-live-glm-attempt",
+        "completion_conditions": [
+          "同一生产 Container",
+          "glm-5.1 / glm-current 绑定",
+          "默认 Analysis 输入预算",
+          "实时 Provider 请求和失败边界可校验"
+        ],
+        "evidence": [
+          ".tmp/verification/sv-mainline/live-glm-container-4/authenticated-container-route-receipt.json",
+          ".tmp/verification/supervisor-mainline/real-model-parallel/receipt.json",
+          ".tmp/verification/sv-mainline/latest-technical-evidence-summary-receipt.json"
+        ],
+        "proves": "实时 GLM 尝试确实进入同一生产 Container 的受控路径，并绑定 glm-5.1、glm-current、model access release 72d2582b168441fda9ad0193aa96741a 和默认 16000 tokens 预算；失败原因可归档为 MODEL_PROVIDER_REJECTED。",
+        "boundary": "当前 DNS/DestinationPolicy 拒绝外发，未产生实时 GLM 响应，未完成同一 Container 的 Analysis、Delivery 和 finalization；独立 Provider 成功收据不能替代该完整主链。"
+      }
+    ],
+    "contract_or_substitute": [
+      {
+        "id": "supplement-cumulative-evidence-chain",
+        "completion_conditions": [
+          "parent Evidence",
+          "typed gap",
+          "bounded supplement",
+          "cumulative Evidence V8",
+          "Analysis V8",
+          "Delivery V7",
+          "material finalization",
+          "restore/idempotency"
+        ],
+        "evidence": [
+          ".tmp/verification/supervisor-rag-supplement-paired/offline-receipt.json",
+          ".tmp/verification/supervisor-mainline/supplement-cross-exit/supervisor-supplement-replay.json",
+          "docs/reports/2026-11-19-supervisor-rag-benefit-audit/report.md"
+        ],
+        "proves": "同一合成 Goal 中出现 parent/supplement/cumulative Evidence、Analysis/Delivery hash、parent 不可变和累计 Evidence 使用。",
+        "boundary": "收据标记为 offline_synthetic，补查文本和 source content hash 来自测试夹具；不能证明真实原文收益。"
+      },
+      {
+        "id": "same-release-source-backed-pair",
+        "completion_conditions": [
+          "同一活动 Release",
+          "同一文档和 revision",
+          "parent 缺项与 bounded supplement",
+          "原文 locator 和 content hash",
+          "调用次数与停止原因"
+        ],
+        "evidence": [
+          ".tmp/verification/supervisor-mainline/real-source-supplement-paired/receipt.json",
+          ".tmp/verification/supervisor-mainline/real-source-audit-764-current.json",
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/2026-11-19-source-backed-rag-update.md"
+        ],
+        "proves": "同一活动 Release 的同一文档和 revision 中，parent 覆盖工艺案例，bounded supplement 补齐万吨级放大风险和30天稳定运行条件，并保留来源绑定。",
+        "boundary": "这是离线 source-backed 配对，不是运行时 Evidence V8 → Analysis V8 → Delivery V7 收据，也没有真实模型、embedding 或正式成本证据。"
+      },
+      {
+        "id": "production-container-analysis-assembly",
+        "completion_conditions": [
+          "生产 Container 初始化",
+          "Analysis strategy/verifier 装配",
+          "主 Delivery runtime 装配",
+          "外部调用保持为零"
+        ],
+        "evidence": [
+          ".tmp/verification/supervisor-mainline/production-assembly-runtime/run_container_analysis_assembly_probe.py",
+          ".tmp/verification/supervisor-mainline/production-assembly-runtime/container-analysis-assembly-receipt.json"
+        ],
+        "proves": "同一生产 Container 在隔离进程中完成 Retrieval、Knowledge Analysis 和 Document Delivery runtime 装配；确定性 Completion 只作为验证注入。",
+        "boundary": "未执行同一 Container 的真实 run_chat_stream、Run/SSE/History/Frontend 混合闭环，也未证明真实模型质量、正式复杂 RAG 收益或成本。"
+      },
+      {
+        "id": "production-container-authenticated-route",
+        "completion_conditions": [
+          "同一生产 Container 使用当前身份和会话",
+          "当前授权修订和主部门绑定",
+          "RoutePlanService 受控计划通过",
+          "Goal handoff 和 Grant hash 可追踪"
+        ],
+        "evidence": [
+          ".tmp/verification/supervisor-mainline/production-assembly-runtime/run_authenticated_container_route_probe.py",
+          ".tmp/verification/supervisor-mainline/production-assembly-runtime/authenticated-route-run/authenticated-container-route-receipt.json"
+        ],
+        "proves": "在隔离数据库副本中创建未来有效的临时会话后，同一生产 Container 读取当前授权修订 57、销售主部门和活动 QUERY Grant，RoutePlanService 返回 planned/full 并生成 MultiGoalRouteHandoffV1。",
+        "boundary": "该探针默认只跑到路由；Goal handoff 继续执行时复现 Windows AnyIO/socketpair 环境阻断，因此不证明同一 Container 的 Retrieval、Evidence、Analysis、Delivery 或 finalization。"
+      },
+      {
+        "id": "ordinary-rag-and-retrieval-baseline",
+        "completion_conditions": [
+          "带引用的普通知识问答",
+          "固定 release/index 检索基线",
+          "受控 selector replay"
+        ],
+        "evidence": [
+          ".tmp/verification/supervisor-implementation/kr7/",
+          "docs/reports/2026-11-10-rag-relevance-metrics.json",
+          "docs/reports/2026-11-10-rag-relevance-real-metrics.json"
+        ],
+        "proves": "普通知识合同、固定材料检索排名和离线 selector replay 可复查。",
+        "boundary": "没有同一 Goal 的补查绑定、事实级前后差异或真实模型/资料范围收益。"
+      },
+      {
+        "id": "permission-partial-and-presentation-reuse",
+        "completion_conditions": [
+          "拒权分支",
+          "独立结果部分交付",
+          "仅改变展示形式时复用合法 Evidence/Citation"
+        ],
+        "evidence": [
+          ".tmp/verification/supervisor-mainline/current-permission/",
+          ".tmp/verification/supervisor-mainline/presentation-api-binding-final2/",
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/report.md"
+        ],
+        "proves": "合同和受控替身覆盖部分交付、展示复用和当前权限绑定。",
+        "boundary": "完整聊天/API/SSE/历史/前端混合运行仍未形成统一收据。"
+      }
+    ],
+    "not_proven": [
+      {
+        "id": "same-goal-real-source-benefit",
+        "hard_gate": true,
+        "required": "同一 Goal、同一来源绑定和文档范围下，补查前后真实原文事实、引用位置、Evidence revision、Analysis/Delivery 和停止原因的可解析配对收据。",
+        "current_evidence": [
+          ".tmp/verification/supervisor-mainline/real-source-supplement-paired/receipt.json",
+          ".tmp/verification/supervisor-mainline/real-source-audit-764-current.json",
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/2026-11-19-source-backed-rag-update.md",
+          ".tmp/verification/supervisor-rag-supplement-paired/offline-receipt.json",
+          ".tmp/verification/supervisor-mainline/production-assembly-runtime/production-retrieval-assembly-receipt.json",
+          ".tmp/verification/supervisor-mainline/production-assembly-runtime/production-goal-assembly-receipt.json",
+          "docs/reports/2026-11-18-supervisor-rag-gap-baseline/report.md",
+          "docs/reports/2026-11-19-supervisor-rag-benefit-audit/report.md",
+          ".tmp/verification/supervisor-mainline/real-model-parallel/full-supervisor-real-model-live-container-receipt.json"
+        ],
+        "reason": "source-backed parent/supplement 已有同一来源范围的配对材料，但 formal_real_rag_benefit_proven=false；正式净收益仍未完成质量和成本对照。",
+        "impact": "可以确认来源配对和补查材料的原文支持边界；仍不能把该 source-backed 配对标为 formal real RAG benefit，也不能证明运行时最终交付闭环。"
+      },
+      {
+        "id": "production-container-live-full-chain",
+        "status": "blocked_by_live_glm_destination_policy",
+        "hard_gate": true,
+        "required": "同一生产 Container 在当前身份、会话、来源和授权绑定下完成 Goal → Retrieval → Evidence → Analysis → Delivery → finalization，并由可校验 raw receipt 支持。",
+        "current_evidence": [
+          ".tmp/verification/sv-mainline/live-glm-container-4/authenticated-container-route-receipt.json",
+          ".tmp/verification/sv-mainline/latest-technical-evidence-summary-receipt.json",
+          ".tmp/verification/sv-mainline/r09/full-supervisor-real-model-live-container-receipt.json"
+        ],
+        "reason": "最新实时 GLM raw receipt 已绑定同一生产 Container、glm-5.1、glm-current 和默认 16000 tokens 预算，但请求在 governed HTTP 后被 MODEL_PROVIDER_REJECTED 拒绝，未产生实时模型响应，也未完成 finalization。",
+        "impact": "response replay 收据可以证明同一生产 Container 的受控完整主链；当前仍不能把实时 GLM 完整主链标为已证明。"
+      },
+      {
+        "id": "complete-supplement-cross-exit-run",
+        "hard_gate": true,
+        "required": "一条补查场景完整穿过 BoundedChatAgent → Run → HTTP/SSE → Server Memory/History → Frontend，并统一覆盖成功、拒绝、失败、部分交付、取消和迟到结果。",
+        "current_evidence": [
+          ".tmp/verification/supervisor-mainline/supplement-cross-exit/supervisor-supplement-replay.json",
+          ".tmp/verification/supervisor-mainline/http-sse-bridge/supervisor-http-sse-receipt.json",
+          ".tmp/verification/supervisor-mainline-cross-exit/real-run-replay.json"
+        ],
+        "reason": "现有材料分别是离线替身桥接、事件回放或非补查主链，尚未形成单次完整混合收据。",
+        "impact": "不能把补查后的最终化和历史/前端一致性标为完整用户运行已证明。"
+      },
+      {
+        "id": "real-model-and-source-costs",
+        "hard_gate": true,
+        "required": "在明确授权的真实模型、embedding 和来源范围内记录请求数、wall-clock、Token、失败和成本，并与可复用基线对照。",
+        "current_evidence": [
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/authorization-request.md",
+          "docs/reports/2026-11-19-supervisor-rag-benefit-audit/report.md",
+          ".tmp/verification/supervisor-mainline/real-model-parallel/receipt.json",
+          ".tmp/verification/supervisor-mainline/real-model-parallel/dns-diagnostic.json",
+          ".tmp/verification/supervisor-mainline/real-model-parallel/full-supervisor-real-model-replay-receipt.json",
+          ".tmp/verification/supervisor-mainline/real-model-parallel/full-supervisor-real-model-receipt.json",
+          ".tmp/verification/supervisor-mainline/real-model-parallel/full-supervisor-real-model-live-container-receipt.json"
+        ],
+        "reason": "GLM Provider 成功收据已形成，但响应没有返回 Token 用量或金额；Embedding、正式来源成本和可复用基线成本也没有形成可计费对照。",
+        "impact": "真实模型 Provider 和后半主链回放已证明，正式服务 Token、金额、同一生产 Container 实时闭环、复杂 RAG 收益和完整切换条件仍未知，不能进入正式切换评审。"
+      },
+      {
+        "id": "formal-human-switch-review",
+        "hard_gate": true,
+        "required": "基于真实复杂 RAG 收益证据、跨出口收据和成本对照完成正式人工验收。",
+        "current_evidence": [
+          "docs/reports/2026-11-18-supervisor-acceptance-matrix/report.md"
+        ],
+        "reason": "前述硬门槛仍未闭合。",
+        "impact": "建议继续保留试验入口，不标记宿主目标完成。"
+      }
+    ],
+    "environment_blocked": [
+      {
+        "id": "windows-asyncio-socketpair",
+        "evidence": [
+          ".tmp/verification/supervisor-mainline/sales-logistics-matched-blocked.json",
+          ".tmp/verification/supervisor-mainline/full-knowledge-chain-fixed-blocked.json",
+          "docs/plans/2026-11-17-supervisor-implementation-progress.md"
+        ],
+        "classification": "environment_blocked",
+        "boundary": "未产生产品断言，不计为产品通过或产品失败；不因该阻断扩展本轮代码修复范围。"
+      },
+      {
+        "id": "malformed-saved-receipts",
+        "evidence": [
+          ".tmp/verification/supervisor-rag-supplement-paired/offline-receipt.json",
+          ".tmp/verification/supervisor-mainline/supplement-cross-exit/supervisor-supplement-replay.json",
+          ".tmp/verification/rag-real/before-results.json",
+          ".tmp/verification/rag-real/after-results.json",
+          "docs/reports/2026-11-18-supervisor-rag-gap-baseline/audit-result.json"
+        ],
+        "classification": "evidence_quality_blocked",
+        "boundary": "可作人工字段检查或文字交叉核对，不能作机器重放证据；本轮不修复收据生成。"
+      },
+      {
+        "id": "stale-live-container-summary-receipt",
+        "evidence": [
+          ".tmp/verification/supervisor-mainline/real-model-parallel/full-supervisor-real-model-live-container-receipt.json",
+          ".tmp/verification/supervisor-mainline/production-assembly-runtime/authenticated-route-run/authenticated-container-route-receipt.json"
+        ],
+        "classification": "evidence_quality_blocked",
+        "boundary": "汇总收据与当前 raw receipt 的状态和 SHA256 不一致；保留原始文件供审计，不作为实时完整主链通过证据。"
+      }
+    ]
+  },
+  "required_for_completion": [
+    "正式复杂 RAG 收益与可复用基线对照",
+    "真实模型、Embedding 和来源调用的 Token、耗时、失败与金额边界",
+    "同一补查场景的 HTTP/SSE/Server Memory/History/Frontend 跨出口收据",
+    "负责人完成正式人工切换评审"
+  ]
+}

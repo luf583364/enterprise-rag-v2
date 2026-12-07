@@ -1,0 +1,131 @@
+{
+  "status": "stopped_offline_import_only_not_runtime_loaded",
+  "checked_at": "2026-11-04T00:58:48.085265+00:00",
+  "old_pid_absent": true,
+  "ports_observation": "Read-only elevated Get-NetTCPConnection completed successfully with no listener at 5128/5198/5100/5118/5188; CIM found no old PID 10640.",
+  "offline_imports": [
+    {
+      "module": "app.application.bounded_chat_agent",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "46c045aaa8d295b7c892ae6c742237fe565d62f0e84516180966775fe3d1072e"
+    },
+    {
+      "module": "app.domain.model_access.tool_turn",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\model_access\\tool_turn.py",
+      "sha256": "1983d4b9ce48254842c0db2d5728285d1dab8c668bc84621d912fcc50bd02ea6"
+    },
+    {
+      "module": "app.infrastructure.llm.model_access_generator",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py",
+      "sha256": "317b85b77dec3b11777cddafe45af97890e7bcc6f3315f6b35b5c5a52ce65801"
+    },
+    {
+      "module": "app.application.chat_model_sources",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\chat_model_sources.py",
+      "sha256": "0b4a24af9fd5f52e20aa8edaa5ad8049035aa1abf5e6cccc076651adbad21340"
+    },
+    {
+      "module": "app.domain.context.resolver",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\context\\resolver.py",
+      "sha256": "83de40ed764029ad1844ee3eba11c69f2e4f51f13512aaf52cad072889185942"
+    },
+    {
+      "module": "app.application.attachment_semantic_entailment_verifier",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "d4e81653ad08e1bb957128f61e7c94021db37c9951c43265dcd3331e65ea9222"
+    },
+    {
+      "module": "app.infrastructure.llm.bounded_agent_model",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\bounded_agent_model.py",
+      "sha256": "7b03267fe37c5f21ef8b11d6fc9087f8f2bc508d88c897589dd13bcdbcef4c96"
+    },
+    {
+      "module": "app.infrastructure.storage.bounded_agent_runs",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\storage\\bounded_agent_runs.py",
+      "sha256": "cc3caf7705b4d0fded53731857345f59b8d37e3dabdbd58f2bd26182cdc15c16"
+    }
+  ],
+  "controls": {
+    "draft_revision": 62,
+    "draft_sha256": "a45063234ee12339a411239ab78cc752b89aa64e77e898659143e876c13d50d3",
+    "state": {
+      "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+      "activation_revision": 36,
+      "disabled_connection_ids": [],
+      "last_activation_at": "2026-11-03T06:08:28.124174+00:00"
+    },
+    "grants": [
+      {
+        "grant_id": "cdd8f737cddc458f96c987865cbd078d",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T06:35:36.308403+00:00"
+      },
+      {
+        "grant_id": "614d94b00df44e3b88250b9767a864f7",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T06:35:36.692567+00:00"
+      },
+      {
+        "grant_id": "02275017127149c7a54ce1dd782829d3",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T06:35:37.075322+00:00"
+      },
+      {
+        "grant_id": "5de73d3923e247e785de0c84c070bbcb",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T06:35:37.453119+00:00"
+      },
+      {
+        "grant_id": "873a03b1a31940af9c7abf75a6fe3102",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T07:00:51.731400+00:00"
+      },
+      {
+        "grant_id": "43ed7999b1e64d919f580b6421b342af",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T07:00:52.111594+00:00"
+      },
+      {
+        "grant_id": "9fc0a638cf5443a89f5d16235ec3ae6e",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T08:26:45.446754+00:00"
+      },
+      {
+        "grant_id": "f154cefc0f394f2fbccd133e42167d10",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T08:26:45.827513+00:00"
+      },
+      {
+        "grant_id": "9591c72aba11470fb21670476199417f",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T08:43:02.830721+00:00"
+      },
+      {
+        "grant_id": "f0806a8ed6c04073a1acf19025d93dae",
+        "status": "REVOKED",
+        "revision": 2,
+        "revoked_at": "2026-11-03T08:43:03.218596+00:00"
+      }
+    ],
+    "temporary_role_absent": true,
+    "env_sha256": "d14de0cbaa272f483d0a964417471728c411bdde45cc44abdc20cd685c1170a6",
+    "model_wire_sha256": "75dcbe78c2ba384a749969378700f7bec7492f8cab64e1a833a95466dcaae9f8"
+  },
+  "controls_unchanged": true,
+  "network_calls": 0,
+  "business_requests": 0,
+  "probes": 0,
+  "publications": 0,
+  "role_or_grant_changes": 0,
+  "service_started": false,
+  "next_acceptance_authorized": false
+}

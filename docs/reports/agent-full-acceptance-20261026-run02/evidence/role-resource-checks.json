@@ -1,0 +1,784 @@
+[
+  {
+    "check": "admin effective permissions",
+    "status": 200,
+    "body": {
+      "user_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "status": "ACTIVE",
+      "roles": [
+        {
+          "key": "admin",
+          "name": "管理员",
+          "type": "BUILTIN"
+        },
+        {
+          "key": "model_access_admin",
+          "name": "模型配置管理员",
+          "type": "CUSTOM"
+        },
+        {
+          "key": "super_admin",
+          "name": "超级管理员",
+          "type": "BUILTIN"
+        }
+      ],
+      "capabilities": [
+        "authorization.grant.manage",
+        "authorization.grant.read",
+        "authorization.resource.query_all",
+        "business.analytics.execute",
+        "identity.department.assign",
+        "identity.department.manage",
+        "identity.department.read",
+        "identity.role.assign",
+        "identity.user.archive",
+        "identity.user.create",
+        "identity.user.deactivate",
+        "identity.user.edit",
+        "identity.user.purge",
+        "identity.user.reactivate",
+        "identity.user.read",
+        "identity.user.reset_password",
+        "identity.user.restore",
+        "knowledge.kb.manage",
+        "knowledge.kb.read",
+        "knowledge.query.execute",
+        "knowledge.release.activate",
+        "knowledge.release.manage",
+        "knowledge.release.publish",
+        "knowledge.release.read",
+        "model_access.manage",
+        "model_access.publish",
+        "model_access.read",
+        "network.external_model.use",
+        "network.web_search.use",
+        "report.export",
+        "report.generate",
+        "report.read",
+        "report.schedule.manage",
+        "report.template.manage",
+        "system.audit.read",
+        "system.badcase.manage",
+        "system.badcase.read",
+        "system.data_policy.read",
+        "system.entity_registry.manage",
+        "system.entity_registry.publish",
+        "system.entity_registry.read",
+        "system.mapping.manage",
+        "system.mapping.read",
+        "system.platform.manage",
+        "system.runtime.read"
+      ],
+      "authorization_revision": 55
+    }
+  },
+  {
+    "check": "admin model administration",
+    "status": 200,
+    "body": {
+      "draft_id": "33e2bec782714d96bad59f1f747d7069",
+      "revision": 29,
+      "base_release_id": "888decec367c46ef820a71912c8ce94d",
+      "connections": [
+        {
+          "display_name": "智谱 AI",
+          "provider_key": "glm",
+          "adapter_id": "glm",
+          "service_kind": "model",
+          "base_url": "https://open.bigmodel.cn/api/paas/v4",
+          "destination_id": "glm-current",
+          "destination_revision": 1,
+          "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee",
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "revision": 1,
+          "credential_configured": true,
+          "credential_source": "encrypted",
+          "state": "draft",
+          "updated_at": "2026-10-26T10:01:24.485537Z"
+        },
+        {
+          "display_name": "360 ??????",
+          "provider_key": "so",
+          "adapter_id": "so_browser",
+          "service_kind": "search",
+          "base_url": "https://www.so.com",
+          "destination_id": "so-public-web",
+          "destination_revision": 1,
+          "logo_asset_id": null,
+          "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+          "revision": 3,
+          "credential_configured": false,
+          "credential_source": "none",
+          "state": "draft",
+          "updated_at": "2026-10-26T10:01:24.485537Z"
+        },
+        {
+          "display_name": "DeepSeek",
+          "provider_key": "deepseek",
+          "adapter_id": "openai_compatible",
+          "service_kind": "model",
+          "base_url": "https://api.deepseek.com",
+          "destination_id": "deepseek-official",
+          "destination_revision": 1,
+          "logo_asset_id": null,
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "revision": 1,
+          "credential_configured": true,
+          "credential_source": "encrypted",
+          "state": "draft",
+          "updated_at": "2026-10-26T10:01:24.485537Z"
+        },
+        {
+          "display_name": "Kimi · Moonshot",
+          "provider_key": "moonshot",
+          "adapter_id": "openai_compatible",
+          "service_kind": "model",
+          "base_url": "https://api.moonshot.cn/v1",
+          "destination_id": "moonshot-cn-official",
+          "destination_revision": 1,
+          "logo_asset_id": null,
+          "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+          "revision": 1,
+          "credential_configured": true,
+          "credential_source": "encrypted",
+          "state": "draft",
+          "updated_at": "2026-10-26T10:01:24.485537Z"
+        }
+      ],
+      "models": [
+        {
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "revision": 2,
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "model_id": "glm-5.1",
+          "display_name": "glm-5.1",
+          "model_kind": "chat",
+          "capabilities": {
+            "context_tokens": 204800,
+            "max_output_tokens": 131072,
+            "streaming": true,
+            "vision": false,
+            "structured_output": true,
+            "tool_calls": true,
+            "embedding_dimensions": null,
+            "embedding_space_id": null
+          },
+          "metadata_provenance": {
+            "source": "official",
+            "source_ref": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.1",
+            "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "confirmed_at": "2026-09-16T07:05:42.437170Z",
+            "catalog_version": "zhipu-docs-2026-09-16"
+          },
+          "catalog_presence": "manual",
+          "validation_state": "draft"
+        },
+        {
+          "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+          "revision": 1,
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "model_id": "glm-ocr",
+          "display_name": "GLM OCR",
+          "model_kind": "ocr",
+          "capabilities": {
+            "context_tokens": null,
+            "max_output_tokens": null,
+            "streaming": null,
+            "vision": null,
+            "structured_output": null,
+            "tool_calls": null,
+            "embedding_dimensions": null,
+            "embedding_space_id": null
+          },
+          "metadata_provenance": {
+            "source": "admin_confirmed",
+            "source_ref": "GLM layout_parsing",
+            "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "confirmed_at": "2026-09-17T08:39:02.532999Z",
+            "catalog_version": null
+          },
+          "catalog_presence": "manual",
+          "validation_state": "draft"
+        },
+        {
+          "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+          "revision": 2,
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "model_id": "embedding-3",
+          "display_name": "Embedding-3",
+          "model_kind": "embedding",
+          "capabilities": {
+            "context_tokens": 8192,
+            "max_output_tokens": null,
+            "streaming": null,
+            "vision": null,
+            "structured_output": null,
+            "tool_calls": null,
+            "embedding_dimensions": 2048,
+            "embedding_space_id": "zhipu-embedding-3-2048-v1"
+          },
+          "metadata_provenance": {
+            "source": "admin_confirmed",
+            "source_ref": "https://docs.bigmodel.cn/cn/guide/models/embedding/embedding-3",
+            "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "confirmed_at": "2026-09-17T08:46:42.729789Z",
+            "catalog_version": null
+          },
+          "catalog_presence": "manual",
+          "validation_state": "draft"
+        },
+        {
+          "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+          "revision": 2,
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "model_id": "glm-5.3",
+          "display_name": "GLM-5.3",
+          "model_kind": "chat",
+          "capabilities": {
+            "context_tokens": 1000000,
+            "max_output_tokens": 128000,
+            "streaming": true,
+            "vision": true,
+            "structured_output": true,
+            "tool_calls": true,
+            "embedding_dimensions": null,
+            "embedding_space_id": null
+          },
+          "metadata_provenance": {
+            "source": "admin_confirmed",
+            "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)",
+            "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "confirmed_at": "2026-10-26T08:47:13.772539Z",
+            "catalog_version": null
+          },
+          "catalog_presence": "manual",
+          "validation_state": "draft"
+        },
+        {
+          "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+          "revision": 1,
+          "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+          "model_id": "glm-5.2",
+          "display_name": "GLM-5.2",
+          "model_kind": "chat",
+          "capabilities": {
+            "context_tokens": 1000000,
+            "max_output_tokens": 128000,
+            "streaming": null,
+            "vision": null,
+            "structured_output": null,
+            "tool_calls": null,
+            "embedding_dimensions": null,
+            "embedding_space_id": null
+          },
+          "metadata_provenance": {
+            "source": "admin_confirmed",
+            "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)",
+            "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "confirmed_at": "2026-10-26T05:48:02.611952Z",
+            "catalog_version": null
+          },
+          "catalog_presence": "manual",
+          "validation_state": "draft"
+        },
+        {
+          "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+          "revision": 2,
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "model_id": "deepseek-flash",
+          "display_name": "DeepSeek V4.1 Flash · 1017",
+          "model_kind": "chat",
+          "capabilities": {
+            "context_tokens": 1048576,
+            "max_output_tokens": 393216,
+            "streaming": true,
+            "vision": true,
+            "structured_output": true,
+            "tool_calls": true,
+            "embedding_dimensions": null,
+            "embedding_space_id": null
+          },
+          "metadata_provenance": {
+            "source": "admin_confirmed",
+            "source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)",
+            "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "confirmed_at": "2026-10-25T13:30:14.159893Z",
+            "catalog_version": null
+          },
+          "catalog_presence": "manual",
+          "validation_state": "draft"
+        },
+        {
+          "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "revision": 3,
+          "connection_id": "80ff548323e547bcab67fd52cff60da0",
+          "model_id": "deepseek-v4-pro",
+          "display_name": "DeepSeek V4 Pro · 0813",
+          "model_kind": "chat",
+          "capabilities": {
+            "context_tokens": 1048576,
+            "max_output_tokens": 393216,
+            "streaming": true,
+            "vision": false,
+            "structured_output": true,
+            "tool_calls": true,
+            "embedding_dimensions": null,
+            "embedding_space_id": null
+          },
+          "metadata_provenance": {
+            "source": "admin_confirmed",
+            "source_ref": "https://api.deepseek.com/models; https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)",
+            "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "confirmed_at": "2026-10-25T13:30:31.281337Z",
+            "catalog_version": null
+          },
+          "catalog_presence": "manual",
+          "validation_state": "draft"
+        },
+        {
+          "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+          "revision": 3,
+          "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+          "model_id": "kimi-k2.6",
+          "display_name": "kimi-k2.6",
+          "model_kind": "chat",
+          "capabilities": {
+            "context_tokens": 204800,
+            "max_output_tokens": 131072,
+            "streaming": true,
+            "vision": true,
+            "structured_output": true,
+            "tool_calls": true,
+            "embedding_dimensions": null,
+            "embedding_space_id": null
+          },
+          "metadata_provenance": {
+            "source": "admin_confirmed",
+            "source_ref": null,
+            "confirmed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+            "confirmed_at": "2026-10-26T08:48:05.848548Z",
+            "catalog_version": null
+          },
+          "catalog_presence": "manual",
+          "validation_state": "draft"
+        }
+      ],
+      "purpose_bindings": [
+        {
+          "purpose_id": "answer",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": []
+        },
+        {
+          "purpose_id": "question_decompose",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": []
+        },
+        {
+          "purpose_id": "query_rewrite",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": []
+        },
+        {
+          "purpose_id": "conversation_title",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "query_understanding",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "workspace_intent",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "attachment_analysis",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "knowledge_analysis",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "knowledge_base_rerank",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "knowledge_base_profile",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "ocr",
+          "network_mode": "connected",
+          "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 1,
+          "required_capabilities": []
+        },
+        {
+          "purpose_id": "embedding",
+          "network_mode": "connected",
+          "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": []
+        },
+        {
+          "purpose_id": "analysis_planning",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        }
+      ],
+      "search_service": {
+        "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "adapter_id": "so_browser",
+        "timeout_seconds": 10,
+        "max_results": 5,
+        "max_page_bytes": 1048576,
+        "max_total_bytes": 5242880,
+        "max_pages": 0,
+        "connection_revision": 3
+      },
+      "validation_state": "draft",
+      "updated_at": "2026-10-26T10:01:24.486537Z"
+    }
+  },
+  {
+    "check": "employee effective permissions",
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "status": "ACTIVE",
+      "roles": [
+        {
+          "key": "analyst",
+          "name": "分析人员",
+          "type": "BUILTIN"
+        }
+      ],
+      "capabilities": [
+        "business.analytics.execute",
+        "knowledge.kb.read",
+        "knowledge.query.execute",
+        "network.external_model.use",
+        "report.export",
+        "report.generate",
+        "report.read"
+      ],
+      "authorization_revision": 55
+    }
+  },
+  {
+    "check": "employee model administration",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "model_access.read"
+      }
+    }
+  },
+  {
+    "check": "viewer effective permissions",
+    "status": 200,
+    "body": {
+      "user_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+      "status": "ACTIVE",
+      "roles": [
+        {
+          "key": "viewer",
+          "name": "只读用户",
+          "type": "BUILTIN"
+        }
+      ],
+      "capabilities": [
+        "knowledge.kb.read",
+        "knowledge.query.execute",
+        "network.external_model.use",
+        "report.export",
+        "report.read"
+      ],
+      "authorization_revision": 55
+    }
+  },
+  {
+    "check": "viewer model administration",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "model_access.read"
+      }
+    }
+  },
+  {
+    "check": "viewer original roles",
+    "status": 200,
+    "body": {
+      "user_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+      "status": "ACTIVE",
+      "roles": [
+        {
+          "id": "builtin:viewer",
+          "key": "viewer",
+          "name": "只读用户",
+          "type": "BUILTIN",
+          "status": "ACTIVE",
+          "protected": true
+        }
+      ],
+      "assignments": [
+        {
+          "assignment_id": "bb46e972-bf63-473f-b3ed-0b33d742f420",
+          "user_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+          "role": {
+            "id": "builtin:viewer",
+            "key": "viewer",
+            "name": "只读用户",
+            "type": "BUILTIN",
+            "status": "ACTIVE",
+            "protected": true
+          },
+          "valid_from": null,
+          "valid_until": null,
+          "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "reason": "Initial builtin role assignment",
+          "created_at": "2026-10-26T13:53:03.971811",
+          "updated_at": "2026-10-26T13:53:03.971811",
+          "effective": true
+        }
+      ],
+      "capabilities": [
+        "knowledge.kb.read",
+        "knowledge.query.execute",
+        "network.external_model.use",
+        "report.export",
+        "report.read"
+      ],
+      "authorization_revision": 55,
+      "compatibility_role": "viewer"
+    }
+  },
+  {
+    "check": "assign second role",
+    "status": 201,
+    "body": {
+      "assignment_id": "01a67818-7f9d-44e9-9544-e3f90ed959ea",
+      "user_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+      "role": {
+        "id": "builtin:analyst",
+        "key": "analyst",
+        "name": "分析人员",
+        "type": "BUILTIN",
+        "status": "ACTIVE",
+        "protected": true
+      },
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "reason": "隔离验收角色并集及旧会话撤权",
+      "created_at": "2026-10-26T15:19:07.105731Z",
+      "updated_at": "2026-10-26T15:19:07.105731Z",
+      "effective": true
+    }
+  },
+  {
+    "check": "old session after assign",
+    "status": 200,
+    "body": {
+      "user_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+      "status": "ACTIVE",
+      "roles": [
+        {
+          "key": "analyst",
+          "name": "分析人员",
+          "type": "BUILTIN"
+        },
+        {
+          "key": "viewer",
+          "name": "只读用户",
+          "type": "BUILTIN"
+        }
+      ],
+      "capabilities": [
+        "business.analytics.execute",
+        "knowledge.kb.read",
+        "knowledge.query.execute",
+        "network.external_model.use",
+        "report.export",
+        "report.generate",
+        "report.read"
+      ],
+      "authorization_revision": 56
+    }
+  },
+  {
+    "check": "revoke second role",
+    "status": 200,
+    "body": {
+      "assignment_id": "01a67818-7f9d-44e9-9544-e3f90ed959ea",
+      "user_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+      "role": {
+        "id": "builtin:analyst",
+        "key": "analyst",
+        "name": "分析人员",
+        "type": "BUILTIN",
+        "status": "ACTIVE",
+        "protected": true
+      },
+      "valid_from": null,
+      "valid_until": "2026-10-27T16:00:00Z",
+      "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "reason": "隔离验收角色并集及旧会话撤权",
+      "created_at": "2026-10-26T15:19:07.105731",
+      "updated_at": "2026-10-26T15:19:07.105731",
+      "effective": true
+    }
+  },
+  {
+    "check": "old session after revoke",
+    "status": 200,
+    "body": {
+      "user_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+      "status": "ACTIVE",
+      "roles": [
+        {
+          "key": "viewer",
+          "name": "只读用户",
+          "type": "BUILTIN"
+        }
+      ],
+      "capabilities": [
+        "knowledge.kb.read",
+        "knowledge.query.execute",
+        "network.external_model.use",
+        "report.export",
+        "report.read"
+      ],
+      "authorization_revision": 57
+    }
+  },
+  {
+    "check": "viewer private history",
+    "status": 404,
+    "body": {
+      "detail": "session not found"
+    }
+  },
+  {
+    "check": "viewer private attachments",
+    "status": 404,
+    "body": {
+      "detail": "session not found"
+    }
+  },
+  {
+    "check": "viewer foreign-trade",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "system.platform.manage"
+      }
+    }
+  },
+  {
+    "check": "employee foreign-trade",
+    "status": 403,
+    "body": {
+      "detail": {
+        "code": "CAPABILITY_DENIED",
+        "message": "the requested operation is not permitted",
+        "required_capability": "system.platform.manage"
+      }
+    }
+  },
+  {
+    "check": "admin foreign-trade write method",
+    "status": 405,
+    "body": {
+      "detail": "Method Not Allowed"
+    }
+  },
+  {
+    "check": "viewer private office artifact",
+    "status": 404,
+    "body": {
+      "detail": {
+        "code": "skill_run_not_found"
+      }
+    }
+  }
+]

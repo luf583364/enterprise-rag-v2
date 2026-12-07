@@ -1,0 +1,72 @@
+{
+  "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: '????', exact: true })\u001b[22m\n",
+  "requests": [
+    {
+      "path": "/api/sessions",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/messages",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/pending-task",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/pending-task",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/attachments/originals/synthetic-attachment/jobs",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    }
+  ],
+  "errors": [],
+  "blocked": []
+}

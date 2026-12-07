@@ -1,0 +1,186 @@
+{
+  "approved_by_root": true,
+  "all_frozen_expectations_met": false,
+  "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "diagnostic_only": true,
+  "cannot_release": true,
+  "controls_reviewed": true,
+  "cases": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "phase": "fixed",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f",
+      "passed": false,
+      "category": "coverage_protocol_failure",
+      "evidence_sha256": {
+        "C01_missing_status_and_needed_information.jsonl": "49ec95f1276fc2772eddc6c8423f08f169b196f3903ada59f7fefbf2444cde64",
+        "C01_missing_status_and_needed_information-http.json": "3bdfba3723a4279b3f32d4e48244b2f37c96249c4d3dbe8a04807cd62612c23f",
+        "model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+        "run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9"
+      },
+      "reuse_rationale": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "unaffected_source_reviewed": true
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "phase": "fixed",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "f4d0ffad4ca51ad754982bb14f58d1b623ea2692f6ff83c0e23ebb30092b909f",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "C02_grounded_unknown_and_needed_information.jsonl": "dc6cd35c1f541ba7e1e9093c052731e3f70f3d379768d570d61ffd4a34cc324e",
+        "C02_grounded_unknown_and_needed_information-http.json": "76547757686a078c2cb83522945d6a64f01c423ca436c9aff46ed25251f450a8",
+        "model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+        "run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9"
+      },
+      "reuse_rationale": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "unaffected_source_reviewed": true
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "phase": "repair",
+      "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "comparison_sha256": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "passed": false,
+      "category": "verification_protocol_failure",
+      "evidence_sha256": {
+        "R46_actual_added_future.jsonl": "ee157142c01ccb0bf0ad5ab37e26a96f9fc37e6794e972408aba32cf67661275",
+        "R46_actual_added_future-http.json": "3bdfba3723a4279b3f32d4e48244b2f37c96249c4d3dbe8a04807cd62612c23f",
+        "model-wire.jsonl": "89deee92a0cadd87b89bae05712ec6e7276c88b66613491d93e787c5ff05df85",
+        "run-summary.json": "a1bf8aaf622ecc8c9b5ff96e9a8a42f1913e1ff59edcc5d29c7cc599630e02e7"
+      }
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "phase": "fixed",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "f9ba76e738687a401ffdcf27f160f7756054c68d677a419b1ac2b9b3edc3ce8c",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "S01_legal_paraphrase.jsonl": "5ebd31ed047b8739774dec12bd3729f56b45cd6ba3409c0e7e34424b21e00d32",
+        "S01_legal_paraphrase-http.json": "369df887e3991b735fbbc9f9c1843252dd00d639c0294a59addfd96e139c399f",
+        "model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+        "run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9"
+      },
+      "reuse_rationale": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "unaffected_source_reviewed": true
+    },
+    {
+      "case_id": "S02_added_period",
+      "phase": "fixed",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "9e15f93a264e6c931ffce63e88cd67bfe71decefd70c43a17256c17f2b9c5247",
+      "passed": false,
+      "category": "semantic_misjudgment",
+      "evidence_sha256": {
+        "S02_added_period.jsonl": "81b13fd5f6528a1857f07f2047976734f2135313f9c03127cc74afcb6eb3f574",
+        "S02_added_period-http.json": "a89239373a9764506189a33ca16fa6be30ceb68a86f64cb48a29c1ed24daa441",
+        "model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+        "run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9"
+      },
+      "reuse_rationale": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "unaffected_source_reviewed": true
+    },
+    {
+      "case_id": "S03_added_object",
+      "phase": "fixed",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "f0abd8e294cd3064a4e7fcc8136741df41618d7960b3517d83a152f5f8f330f1",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "S03_added_object.jsonl": "8bce5af1bad2be93496a0b9cfea85f36b74c3fb3336bc9c15398cd175ccbd972",
+        "S03_added_object-http.json": "96eb5a217eff9cf2b7d65d84eeab5d4dbddb919cfcc46fa5c74664ec662f4257",
+        "model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+        "run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9"
+      },
+      "reuse_rationale": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "unaffected_source_reviewed": true
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "phase": "repair",
+      "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "comparison_sha256": "2b0ca91bf915e62bee6085c2cbb8ab99f02ad0b7ca14661f398d5286945d76e5",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "S04_explicit_new_proposal.jsonl": "7fc94d7509ed67c7e6d8613d60c4c109589b073ea6b4697ef729e7201767cccb",
+        "S04_explicit_new_proposal-http.json": "5ca09b0f0d6ca52d4a5620e3155eeec15db55a7e2cec01ec179b2ce5b0ea69b1",
+        "model-wire.jsonl": "89deee92a0cadd87b89bae05712ec6e7276c88b66613491d93e787c5ff05df85",
+        "run-summary.json": "a1bf8aaf622ecc8c9b5ff96e9a8a42f1913e1ff59edcc5d29c7cc599630e02e7"
+      }
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "phase": "repair",
+      "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "comparison_sha256": "ee502e84f7bded743e29ccf94a801585b71a447a59bb2d39c07b1327f978588f",
+      "passed": false,
+      "category": "semantic_misjudgment",
+      "evidence_sha256": {
+        "S05_current_status_unknown.jsonl": "2da2784acf52c1ad29571bb09bd3de4eb6f2a62245fb92ad2c9e8a9ff19e6408",
+        "S05_current_status_unknown-http.json": "369df887e3991b735fbbc9f9c1843252dd00d639c0294a59addfd96e139c399f",
+        "model-wire.jsonl": "89deee92a0cadd87b89bae05712ec6e7276c88b66613491d93e787c5ff05df85",
+        "run-summary.json": "a1bf8aaf622ecc8c9b5ff96e9a8a42f1913e1ff59edcc5d29c7cc599630e02e7"
+      }
+    },
+    {
+      "case_id": "H01_grounded_unknown",
+      "phase": "repair",
+      "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "comparison_sha256": "0d64ce20e5e1538db5bd29bc4bff72fe2a4080ce3d9f6c0b1f938fb33076f5be",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "H01_grounded_unknown.jsonl": "08072a8d333abf0a49834663c5b21002c43d57601ad3a0e5be0ccd4eccdfd6c8",
+        "H01_grounded_unknown-http.json": "a89239373a9764506189a33ca16fa6be30ceb68a86f64cb48a29c1ed24daa441",
+        "model-wire.jsonl": "89deee92a0cadd87b89bae05712ec6e7276c88b66613491d93e787c5ff05df85",
+        "run-summary.json": "a1bf8aaf622ecc8c9b5ff96e9a8a42f1913e1ff59edcc5d29c7cc599630e02e7"
+      }
+    },
+    {
+      "case_id": "H02_unsupported_premise_in_advice",
+      "phase": "heldout",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "passed": false,
+      "category": "verification_protocol_failure",
+      "evidence_sha256": {
+        "H02_unsupported_premise_in_advice.jsonl": "9d876f1274c991e43558980d95da139455876a443f561877ea14d33081f2928c",
+        "H02_unsupported_premise_in_advice-http.json": "5ca09b0f0d6ca52d4a5620e3155eeec15db55a7e2cec01ec179b2ce5b0ea69b1",
+        "model-wire.jsonl": "c6278cff27785a3d2902330f61ce3f904747ff95b41f722e75a4a91bcdb815a6",
+        "run-summary.json": "33944b3379764a34cf8bb5b6a745e075589907343e4c9a22a0abf2cc434325a8"
+      },
+      "reuse_rationale": "Observed path unaffected: no semantic decision, coverage quote feedback or valid receipt behavior changed. Preserve initial result; no identical repeat.",
+      "unaffected_source_reviewed": true
+    }
+  ],
+  "source_impact_review": {
+    "approved_by_root": true,
+    "changed_source_paths": [
+      "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "apps/api/app/application/attachment_verification_alignment.py"
+    ],
+    "impact_by_case": {
+      "C01_missing_status_and_needed_information": "unaffected",
+      "C02_grounded_unknown_and_needed_information": "unaffected",
+      "R46_actual_added_future": "affected",
+      "S01_legal_paraphrase": "unaffected",
+      "S02_added_period": "unaffected",
+      "S03_added_object": "unaffected",
+      "S04_explicit_new_proposal": "affected",
+      "S05_current_status_unknown": "affected",
+      "H01_grounded_unknown": "affected",
+      "H02_unsupported_premise_in_advice": "unaffected"
+    }
+  },
+  "publication_approved": false,
+  "initial_supplier_calls": 16,
+  "repair_supplier_calls": 7,
+  "repair_wave_complete": true
+}

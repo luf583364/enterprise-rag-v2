@@ -1,0 +1,16 @@
+{
+  "source_sha256": "726b255d4e6f19feb7704fe2d311615ff5788aa9fdba7f853f24c073dd507050",
+  "payload_matches": true,
+  "normalization_only": [
+    "generated_at"
+  ],
+  "records": 392540,
+  "cohort_records": [
+    3402,
+    197336,
+    132978,
+    58824
+  ],
+  "period_start": "2024-10-01",
+  "period_end": "2026-10-15"
+}

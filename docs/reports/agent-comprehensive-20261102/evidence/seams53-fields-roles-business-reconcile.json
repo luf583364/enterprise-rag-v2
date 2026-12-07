@@ -1,0 +1,16 @@
+{
+  "approved_by_root": true,
+  "controls_safe_to_continue": true,
+  "owned_runs_terminal": true,
+  "cleanup_confirmed": true,
+  "approval_reference": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+  "key": "dsh-comparison-seams53-fields-roles-1",
+  "actual_supplier_calls": 43,
+  "evidence_sha256": {
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-1-state.json": "10327a63182d31d78150a9025b61d7b9cbf79107c01ec483442bad29313c927a",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-cleanup.json": "1dc3b9d22c6a65d9d3d291a2e3cf3f46ad21c60ed0b1ac36f228d52b639a226c",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams53-final-cleanup-independent-review.json": "2dade06670e8059cd3f9d61bbc825a5cfacfcc92f4a8f46f633b99c683cab795",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams53-process-stop-proof.json": "ce7523927431591749721342a229b40e18c58096e39ac740c2c87e2cee2b3e6d"
+  },
+  "note": "Failed business request remains charged one business request. Existing recovery review closes reservation; not an acceptance or authorization to dispatch after closed window."
+}

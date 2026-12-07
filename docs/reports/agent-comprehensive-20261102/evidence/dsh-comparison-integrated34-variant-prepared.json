@@ -1,0 +1,27 @@
+{
+  "session": {
+    "session_id": "f5e7bedf323142649697ae3b6760e138",
+    "session_type": "dialogue",
+    "title": "DSH integrated34 frozen fire drill first run",
+    "message_revision": 0,
+    "created_at": "2026-11-03T06:09:23.149537+00:00",
+    "updated_at": "2026-11-03T06:09:23.149537+00:00",
+    "network_binding": {
+      "session_id": "f5e7bedf323142649697ae3b6760e138",
+      "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+      "revision": 1,
+      "created_at": "2026-11-03T06:09:23.149537Z"
+    }
+  },
+  "attachment_ref": "att_fbcb52f45086461b9f75932e3876c53c",
+  "source": {
+    "path": "E:/TraeWorkStation/enterprise-rag-v2/tests/agent_acceptance/fixtures/plan_actual_20261103/两场消防演练登记单.docx",
+    "sha256": "420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+    "prompt": "请帮我审阅这张演练登记单：六月的目标完成情况怎样，各登记数字是否打架？请把能算清的差异算出来并说明依据。另外，七月目前参加了多少人，凭这张单能下结论吗？"
+  }
+}

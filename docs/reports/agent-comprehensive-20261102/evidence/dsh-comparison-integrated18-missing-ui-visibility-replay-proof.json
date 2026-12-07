@@ -1,0 +1,19 @@
+{
+  "kind": "controlled_final_view_presentation_replay",
+  "source_run_id": "becb5c5fa12969e39a8ca823cd72dd72df1b9b16105fe00fed5a239fa8b21cbe",
+  "source_sha256": "691b0e54fac13c77fb5859a93f74c6918c33507c0c37bca3b2130f6c8e0572b2",
+  "original_view_hash": "74f66c40de56eb31eb94a48975ba4871dc414d974a0da61fae3a948db9fd4f7c",
+  "replay_view_hash": "fc5a883a1fcfb8ec4a4fb9b2f9401a2e09e4196eb6e3a13fe3a5af3bbadc740b",
+  "analysis_artifact_available": false,
+  "analysis_reconstructed": false,
+  "production_planner_executed_by_this_script": false,
+  "original_plan_ref_preserved_only_for_ui_compatibility": true,
+  "unchanged_limitation_items": true,
+  "new_model_calls": 0,
+  "persistent_history_modified": false,
+  "changed_fields": [
+    "view_model_id",
+    "blocks grouping/order/identity/binding/visibility",
+    "content_hash"
+  ]
+}

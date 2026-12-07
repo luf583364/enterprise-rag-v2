@@ -1,0 +1,266 @@
+{
+  "task": "shift-summary",
+  "query": "总结这份材料，只要三句话，不用提出建议。",
+  "analysis_status": "verified",
+  "reason_codes": [
+    "ANALYSIS_OUTPUT_VERIFIED_LIMITED"
+  ],
+  "text": "这份材料说明了交接的时限要求以及记录缺失时的处理方式。\n\n交接期限为换班前十分钟；记录缺失时应暂停交接。\n\n## 限制说明\n\n- 未完成请求“只要三句话，”：要求恰好三句话，实际仅两句，句数约束未满足。\n- 本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+  "view": {
+    "view_model_id": "answer-view-081999c464e00f1045756e59",
+    "delivery_plan_ref": {
+      "artifact_id": "delivery-plan-5f377268081907d13c871420",
+      "revision": 1,
+      "artifact_hash": "681a3a32fdd643c221d860304803fea9371fac9c37ad8d4193a74baee4588da7"
+    },
+    "request_id": "req-1",
+    "trace_id": "req-1",
+    "status": "partial",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai",
+    "data_as_of": null,
+    "blocks": [
+      {
+        "block_id": "answer-block-b2d563d219f2900258689cd6",
+        "label": null,
+        "order": 0,
+        "binding": {
+          "claim_ids": [
+            "attachment-semantic-claim-9f729b89343aba87064ed202"
+          ],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-0c4bbfeb18f516d818e8e990"
+          ]
+        },
+        "citation_ids": [
+          "citation-d84a608828769c857938d2a9"
+        ],
+        "visibility": "primary",
+        "kind": "summary",
+        "headline": null,
+        "body": "这份材料说明了交接的时限要求以及记录缺失时的处理方式。"
+      },
+      {
+        "block_id": "answer-block-0492e1ee1549b6e1896a42e5",
+        "label": null,
+        "order": 1,
+        "binding": {
+          "claim_ids": [
+            "attachment-semantic-claim-2c4c9dc651610785794dd87b"
+          ],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-0c4bbfeb18f516d818e8e990"
+          ]
+        },
+        "citation_ids": [
+          "citation-d84a608828769c857938d2a9"
+        ],
+        "visibility": "primary",
+        "kind": "key_findings",
+        "items": [
+          {
+            "finding_id": "finding-46edc6498750b797ddbd7190",
+            "text": "交接期限为换班前十分钟；记录缺失时应暂停交接。",
+            "statement_kind": "fact",
+            "claim_id": "attachment-semantic-claim-2c4c9dc651610785794dd87b",
+            "citation_ids": [
+              "citation-d84a608828769c857938d2a9"
+            ],
+            "evidence_ids": [
+              "evidence-0c4bbfeb18f516d818e8e990"
+            ]
+          }
+        ]
+      },
+      {
+        "block_id": "answer-block-51e17972eede6bba37ef40e4",
+        "label": "限制说明",
+        "order": 2,
+        "binding": {
+          "claim_ids": [],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [
+            "analysis-limitation-64bf9929c8bf40b38d6fac24",
+            "analysis-limitation-9867d939c10692bb461224be"
+          ],
+          "evidence_ids": []
+        },
+        "citation_ids": [],
+        "visibility": "secondary",
+        "kind": "limitations",
+        "items": [
+          {
+            "limitation_id": "analysis-limitation-64bf9929c8bf40b38d6fac24",
+            "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+            "message": "未完成请求“只要三句话，”：要求恰好三句话，实际仅两句，句数约束未满足。",
+            "severity": "warning"
+          },
+          {
+            "limitation_id": "analysis-limitation-9867d939c10692bb461224be",
+            "code": "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE",
+            "message": "本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+            "severity": "warning"
+          }
+        ]
+      },
+      {
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "label": "引用来源",
+        "order": 3,
+        "binding": {
+          "claim_ids": [],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-0c4bbfeb18f516d818e8e990"
+          ]
+        },
+        "citation_ids": [
+          "citation-d84a608828769c857938d2a9"
+        ],
+        "visibility": "details",
+        "kind": "citations",
+        "display": "capsules"
+      }
+    ],
+    "citations": [
+      {
+        "schema_version": "citation-item.v2",
+        "citation_id": "citation-d84a608828769c857938d2a9",
+        "evidence_id": "evidence-0c4bbfeb18f516d818e8e990",
+        "source_type": "temporary_attachment",
+        "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "file_name": "排班说明.txt",
+        "page": 7,
+        "table_id": null,
+        "source_span": "paragraph:12 | chars:0-22",
+        "preview_text": "交接期限为换班前十分钟。记录缺失时暂停交接。",
+        "score": null
+      }
+    ],
+    "artifacts": [],
+    "capabilities": [
+      {
+        "capability_id": "answer_view_v1",
+        "enabled": true,
+        "disabled_reason": null
+      },
+      {
+        "capability_id": "attachment-demand-output.v1",
+        "enabled": true,
+        "disabled_reason": null
+      },
+      {
+        "capability_id": "attachment-document.v2",
+        "enabled": true,
+        "disabled_reason": null
+      }
+    ],
+    "reason_codes": [
+      "DELIVERY_PLAN_DEGRADED",
+      "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+    ],
+    "created_at": "2026-07-22T09:00:03Z",
+    "schema_version": "answer-view-model.v1",
+    "content_hash": "67a0fc2b035baa1b330ccc9b3a0c5832bff305ac67e9d866bccf734e6205f167"
+  },
+  "analysis_output": {
+    "analysis_output_id": "analysis-output-312145332869d5236f5e4816",
+    "request_ref": {
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "agent_run_id": "run-1",
+      "actor_id": "user-1",
+      "workspace": "hybrid",
+      "query_envelope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "context_packet_id": "packet-1",
+      "context_packet_revision": 1
+    },
+    "plan_ref": {
+      "route_plan_id": "route-1",
+      "route_plan_revision": 1,
+      "route_plan_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "execution_plan_id": "exec-1",
+      "execution_plan_revision": 1,
+      "execution_plan_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "scope_grant_ref": {
+      "grant_id": "grant-1",
+      "grant_version": "authorized-scope-grant.v1",
+      "grant_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "scope_outcome": "full",
+      "issued_at": "2026-07-22T09:00:00Z",
+      "expires_at": "2026-07-22T09:05:00Z",
+      "authorization_revision": 0,
+      "authorization_revalidate_at": null
+    },
+    "runtime_ref": {
+      "release_id": "rel-1",
+      "runtime_data_profile_id": "smoke",
+      "runtime_data_profile_version": "smoke-v1",
+      "capability_registry_version": "cap-v1",
+      "source_binding_version": "binding-v1",
+      "policy_snapshot_version": "policy-v1",
+      "contract_version": "tool-result.v1"
+    },
+    "verified_snapshot_ref": {
+      "artifact_id": "verified-analysis-23bf6a9de633726f1022dd51",
+      "revision": 1,
+      "artifact_hash": "fc5fbbb83e3d2cb30f53a3f021b6de45973fc838000ac6801567d23dc9ce2608"
+    },
+    "verified_snapshot_hash": "fc5fbbb83e3d2cb30f53a3f021b6de45973fc838000ac6801567d23dc9ce2608",
+    "outcome": "deliverable_with_limitations",
+    "verified_data_views": [],
+    "limitations": [
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-9867d939c10692bb461224be",
+        "code": "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE",
+        "message": "本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      },
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-64bf9929c8bf40b38d6fac24",
+        "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+        "message": "未完成请求“只要三句话，”：要求恰好三句话，实际仅两句，句数约束未满足。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      },
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-7f1ea7c420bbfd365339bf22",
+        "code": "ANALYSIS_DATA_AS_OF_UNKNOWN",
+        "message": "无法确定本次分析所依据数据的截至时间。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      }
+    ],
+    "reason_codes": [
+      "ANALYSIS_OUTPUT_VERIFIED_LIMITED"
+    ],
+    "data_as_of": null,
+    "produced_at": "2026-07-22T09:00:03Z",
+    "schema_version": "analysis-output-envelope.v1",
+    "content_hash": "ac2f472a1c05a8cff62a19f3c17804dd2fc377bc126565af8749adc584914d7d"
+  }
+}

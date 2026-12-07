@@ -1,0 +1,57 @@
+{
+  "schema_version": "managed-skill-run.v1",
+  "run_id": "6a0512c9-ebdd-431c-8ccd-032ccfac025e",
+  "actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+  "workspace_id": "organization-default",
+  "session_id": "4a32d047d2004df58cbb8947673f5bb2",
+  "skill_pin": {
+    "skill_id": "office.policy-comparison",
+    "revision": 1,
+    "skill_version": "1.0.0",
+    "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+  },
+  "idempotency_key": "a26-17f989bc52bc4442978f13c015d62e9d",
+  "payload_hash": "0bb93335c245062a57510aa334e8cbecd42c5ae95b7c4132a620c72f0514f8ce",
+  "mode": "trial",
+  "status": "succeeded",
+  "attempt": 1,
+  "trace_id": "254b841e-3d36-4881-bf1c-5ee061d941dd",
+  "input_ref": "ac92617e7f8793d7f540cf829bb2766fb52c4fe164a2f824078e09f629869145",
+  "artifacts": [
+    {
+      "artifact_id": "office-9e0a470e264f858b805d2d85a7c593c2ce225abf51161b787780bdbaebd9ead2",
+      "filename": "result.docx",
+      "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "size_bytes": 36897,
+      "sha256": "9e0a470e264f858b805d2d85a7c593c2ce225abf51161b787780bdbaebd9ead2",
+      "verified_content_hash": "ad3f0ef2cda2e5797ff19dd030222ea796cb304d3ade367b2a9cf42a7da955dc"
+    }
+  ],
+  "workbook_summary": null,
+  "error_code": null,
+  "events": [
+    {
+      "status": "queued",
+      "occurred_at": "2026-10-26T15:37:29.684567Z",
+      "error_code": null
+    },
+    {
+      "status": "running",
+      "occurred_at": "2026-10-26T15:37:29.748079Z",
+      "error_code": null
+    },
+    {
+      "status": "verifying",
+      "occurred_at": "2026-10-26T15:39:13.840472Z",
+      "error_code": null
+    },
+    {
+      "status": "succeeded",
+      "occurred_at": "2026-10-26T15:39:16.839326Z",
+      "error_code": null
+    }
+  ],
+  "revision": 4,
+  "created_at": "2026-10-26T15:37:29.684567Z",
+  "updated_at": "2026-10-26T15:39:16.839326Z"
+}

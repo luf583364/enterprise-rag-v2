@@ -1,0 +1,12 @@
+{
+  "before-retest": {
+    "citations": 13,
+    "unmatched_previews": [],
+    "source_refs_match": true
+  },
+  "after-retest": {
+    "citations": 7,
+    "unmatched_previews": [],
+    "source_refs_match": true
+  }
+}

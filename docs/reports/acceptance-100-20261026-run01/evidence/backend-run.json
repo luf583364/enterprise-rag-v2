@@ -1,0 +1,246 @@
+{
+  "exit_code": 1,
+  "duration_s": 2339.11687040329,
+  "files": [
+    "apps/api/app/tests/test_agent_run_loop_handoff_v4.py",
+    "apps/api/app/tests/test_agent_run_state_v4.py",
+    "apps/api/app/tests/test_attachment_analysis_reuse.py",
+    "apps/api/app/tests/test_attachment_citation_groups.py",
+    "apps/api/app/tests/test_attachment_claim_reference_guidance.py",
+    "apps/api/app/tests/test_attachment_compatibility_text.py",
+    "apps/api/app/tests/test_attachment_delivery_access.py",
+    "apps/api/app/tests/test_attachment_document_template.py",
+    "apps/api/app/tests/test_attachment_execution_evidence_contract.py",
+    "apps/api/app/tests/test_attachment_full_text_analysis.py",
+    "apps/api/app/tests/test_attachment_full_text_delivery.py",
+    "apps/api/app/tests/test_attachment_full_text_primary_runtime.py",
+    "apps/api/app/tests/test_attachment_model_preauthorization.py",
+    "apps/api/app/tests/test_attachment_model_runtime.py",
+    "apps/api/app/tests/test_attachment_original_jobs.py",
+    "apps/api/app/tests/test_attachment_overview_premises.py",
+    "apps/api/app/tests/test_attachment_pending_office_compatibility.py",
+    "apps/api/app/tests/test_attachment_preauth_acceptance.py",
+    "apps/api/app/tests/test_attachment_primary_dispatcher.py",
+    "apps/api/app/tests/test_attachment_query_strategy.py",
+    "apps/api/app/tests/test_attachment_retrieval_index_contract.py",
+    "apps/api/app/tests/test_attachment_semantic_analysis_strategy.py",
+    "apps/api/app/tests/test_attachment_semantic_completion_adapter.py",
+    "apps/api/app/tests/test_attachment_semantic_entailment_verifier.py",
+    "apps/api/app/tests/test_attachment_targeted_analysis.py",
+    "apps/api/app/tests/test_attachment_targeted_analysis_strategy.py",
+    "apps/api/app/tests/test_attachment_targeted_delivery.py",
+    "apps/api/app/tests/test_attachment_targeted_evidence_contract.py",
+    "apps/api/app/tests/test_attachment_targeted_execution_contract.py",
+    "apps/api/app/tests/test_attachment_targeted_primary_runtime.py",
+    "apps/api/app/tests/test_attachment_targeted_ranker.py",
+    "apps/api/app/tests/test_attachment_terminal_history.py",
+    "apps/api/app/tests/test_attachment_upload_answer_regression.py",
+    "apps/api/app/tests/test_attachment_verification_failure_regressions.py",
+    "apps/api/app/tests/test_chat_attachment_office_originals.py",
+    "apps/api/app/tests/test_chat_attachment_originals_api.py",
+    "apps/api/app/tests/test_chat_attachments_v1.py",
+    "apps/api/app/tests/test_csv_chat_attachments.py",
+    "apps/api/app/tests/test_delivery_incremental_stream_v1.py",
+    "apps/api/app/tests/test_document_rag_primary_runtime.py",
+    "apps/api/app/tests/test_foreign_trade.py",
+    "apps/api/app/tests/test_goal_execution_contract_recovery_binding.py",
+    "apps/api/app/tests/test_goal_execution_feedback.py",
+    "apps/api/app/tests/test_governed_logistics_analysis.py",
+    "apps/api/app/tests/test_governed_logistics_analytics_catalog_da7a.py",
+    "apps/api/app/tests/test_governed_logistics_evidence_pipeline.py",
+    "apps/api/app/tests/test_governed_sales_analysis.py",
+    "apps/api/app/tests/test_governed_sales_analytics_catalog_p0.py",
+    "apps/api/app/tests/test_governed_sales_artifact_codecs.py",
+    "apps/api/app/tests/test_governed_sales_delivery.py",
+    "apps/api/app/tests/test_governed_sales_evidence_pipeline.py",
+    "apps/api/app/tests/test_governed_sales_execution_plan.py",
+    "apps/api/app/tests/test_governed_sales_five_layer_nodes.py",
+    "apps/api/app/tests/test_governed_sales_primary_chat_gate.py",
+    "apps/api/app/tests/test_governed_sales_runtime_artifacts.py",
+    "apps/api/app/tests/test_governed_sales_runtime_selection.py",
+    "apps/api/app/tests/test_identity_api.py",
+    "apps/api/app/tests/test_identity_passwords.py",
+    "apps/api/app/tests/test_identity_service.py",
+    "apps/api/app/tests/test_identity_store.py",
+    "apps/api/app/tests/test_instruction_skill_chat.py",
+    "apps/api/app/tests/test_instruction_skill_runtime.py",
+    "apps/api/app/tests/test_knowledge_semantic_analysis.py",
+    "apps/api/app/tests/test_managed_skill_api.py",
+    "apps/api/app/tests/test_managed_skill_catalog.py",
+    "apps/api/app/tests/test_managed_skill_import.py",
+    "apps/api/app/tests/test_managed_skill_runs.py",
+    "apps/api/app/tests/test_model_access_api.py",
+    "apps/api/app/tests/test_model_access_contract.py",
+    "apps/api/app/tests/test_model_access_generator.py",
+    "apps/api/app/tests/test_model_access_ocr.py",
+    "apps/api/app/tests/test_model_access_probe.py",
+    "apps/api/app/tests/test_model_access_rerank.py",
+    "apps/api/app/tests/test_model_access_runtime.py",
+    "apps/api/app/tests/test_model_access_search_probe.py",
+    "apps/api/app/tests/test_model_access_store.py",
+    "apps/api/app/tests/test_network_grant_selection.py",
+    "apps/api/app/tests/test_network_grants_api.py",
+    "apps/api/app/tests/test_network_ingress.py",
+    "apps/api/app/tests/test_network_mode_context.py",
+    "apps/api/app/tests/test_network_original_sources.py",
+    "apps/api/app/tests/test_network_policy.py",
+    "apps/api/app/tests/test_network_policy_ocr_media.py",
+    "apps/api/app/tests/test_network_policy_store.py",
+    "apps/api/app/tests/test_network_session_api.py",
+    "apps/api/app/tests/test_network_source_service.py",
+    "apps/api/app/tests/test_office_artifacts.py",
+    "apps/api/app/tests/test_office_chat_ingress.py",
+    "apps/api/app/tests/test_office_copy_delivery_boundary.py",
+    "apps/api/app/tests/test_office_document_executor.py",
+    "apps/api/app/tests/test_office_dsh_agent_worker.py",
+    "apps/api/app/tests/test_office_dsh_executor.py",
+    "apps/api/app/tests/test_office_meeting_budget.py",
+    "apps/api/app/tests/test_office_meeting_execution.py",
+    "apps/api/app/tests/test_office_meeting_generation.py",
+    "apps/api/app/tests/test_office_meeting_semantic_boundaries.py",
+    "apps/api/app/tests/test_office_meeting_verification.py",
+    "apps/api/app/tests/test_office_model_broker.py",
+    "apps/api/app/tests/test_office_model_ingress.py",
+    "apps/api/app/tests/test_office_model_sources.py",
+    "apps/api/app/tests/test_office_pdf_cell_coverage.py",
+    "apps/api/app/tests/test_office_pptx_authoring.py",
+    "apps/api/app/tests/test_office_print_layout.py",
+    "apps/api/app/tests/test_office_probe_transport.py",
+    "apps/api/app/tests/test_office_sales_logistics_goal.py",
+    "apps/api/app/tests/test_office_skill_chat.py",
+    "apps/api/app/tests/test_office_skill_delivery.py",
+    "apps/api/app/tests/test_office_skill_events.py",
+    "apps/api/app/tests/test_office_skill_routing.py",
+    "apps/api/app/tests/test_office_skill_runtime.py",
+    "apps/api/app/tests/test_office_table_files.py",
+    "apps/api/app/tests/test_office_table_operations.py",
+    "apps/api/app/tests/test_office_trial_acceptance.py",
+    "apps/api/app/tests/test_office_trial_recording.py",
+    "apps/api/app/tests/test_office_workbook_copy_check.py",
+    "apps/api/app/tests/test_office_workbook_copy_contract.py",
+    "apps/api/app/tests/test_office_workbook_copy_ingress.py",
+    "apps/api/app/tests/test_office_workbook_copy_runtime.py",
+    "apps/api/app/tests/test_office_workbook_execution.py",
+    "apps/api/app/tests/test_office_workbook_preparation.py",
+    "apps/api/app/tests/test_office_workbook_verification.py",
+    "apps/api/app/tests/test_operation_diagnostic_export_v1.py",
+    "apps/api/app/tests/test_operation_recording_alignment.py",
+    "apps/api/app/tests/test_operation_review_api_v1.py",
+    "apps/api/app/tests/test_operation_review_contract_v1.py",
+    "apps/api/app/tests/test_operation_review_service_v1.py",
+    "apps/api/app/tests/test_operation_snapshot_api_v1.py",
+    "apps/api/app/tests/test_operation_snapshot_contract_v1.py",
+    "apps/api/app/tests/test_operation_snapshot_service_v1.py",
+    "apps/api/app/tests/test_query_log_stream.py",
+    "apps/api/app/tests/test_report_access_and_preview.py",
+    "apps/api/app/tests/test_report_delivery_export_v1.py",
+    "apps/api/app/tests/test_report_in_app_delivery.py",
+    "apps/api/app/tests/test_report_integrity_isolation.py",
+    "apps/api/app/tests/test_report_notifications_api.py",
+    "apps/api/app/tests/test_report_period_selection_v2.py",
+    "apps/api/app/tests/test_report_schedule_contract_v1.py",
+    "apps/api/app/tests/test_report_schedule_coordinator.py",
+    "apps/api/app/tests/test_report_schedule_store.py",
+    "apps/api/app/tests/test_report_schedules_api.py",
+    "apps/api/app/tests/test_report_version_service.py",
+    "apps/api/app/tests/test_report_xlsx.py",
+    "apps/api/app/tests/test_role_archive.py",
+    "apps/api/app/tests/test_role_management_api.py",
+    "apps/api/app/tests/test_role_store.py",
+    "apps/api/app/tests/test_semantic_task_context.py",
+    "apps/api/app/tests/test_server_memory_primary.py",
+    "apps/api/app/tests/test_skill_package_inspection.py"
+  ],
+  "barrier_events": [
+    {
+      "event": "os.mkdir",
+      "path": "C:\\Users\\19161\\.matplotlib"
+    },
+    {
+      "event": "os.mkdir",
+      "path": "C:\\Users\\19161\\.matplotlib"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "os.mkdir",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "subprocess.Popen",
+      "reason": "network or subprocess forbidden in isolated runner"
+    },
+    {
+      "event": "os.mkdir",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2"
+    }
+  ],
+  "real_model_calls": 0,
+  "seed": 20261026
+}

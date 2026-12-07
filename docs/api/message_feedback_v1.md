@@ -15,6 +15,10 @@ and the associated runtime QueryLog's actor/session. A client cannot supply a re
 question, answer, actor, arbitrary metadata or policy. Missing/unowned targets return the same 404.
 Legacy messages without trustworthy request binding are ineligible.
 
+On a successful primary-memory write, the chat SSE `done` event carries the saved
+assistant `message_id`. Feedback controls use that ID immediately. History uses
+the stored message ID, and older streams can still resolve it by request ID.
+
 GET returns `{ "enabled": true, "feedback": null }` before a first write. PUT body:
 
 ```json
@@ -51,6 +55,16 @@ Success audit is atomic with the mutation, carries ownership verification and ID
 Target/revision/quota rejection records only actor, safe error code and ownership outcome. Audit failure returns 503.
 
 ## Retention and rollback
+
+The read-only console at `/admin/answer-feedback` uses
+`GET /api/observability/answer-feedback` with the existing feedback and observability
+switches and interactive `system.badcase.manage` permission. The `days` window
+(default 7, maximum 90) uses the current rating's last update time. Counts include
+one current like/dislike per actor/message. Withdrawals are visible only with
+`value=withdrawn`. The list supports `offset` and `limit`; totals and unexpired
+reason counts cover the full window. Raw question previews additionally require
+`system.audit.read`; opening the original answer uses the existing protected
+request-detail endpoint. No feedback or conversation text is duplicated.
 
 Unfiled feedback has a 30-day text deadline; feedback attached to a pending case has a 90-day deadline after
 the last write. Read projection hides expired reason/correction immediately; the existing 60-second retention

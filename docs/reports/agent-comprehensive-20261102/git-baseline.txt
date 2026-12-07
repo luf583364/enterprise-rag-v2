@@ -1,0 +1,584 @@
+ M AGENTS.md
+ M apps/api/app/api/chat.py
+ M apps/api/app/application/chat_service.py
+ M apps/api/app/application/container.py
+ M apps/api/app/application/goal_routing_service.py
+ M apps/api/app/application/knowledge_base_operations_service.py
+ M apps/api/app/application/knowledge_base_profile_model_scope.py
+ M apps/api/app/application/office_skill_chat.py
+ M apps/api/app/application/office_workbook_planning.py
+ M apps/api/app/application/office_workbook_verification.py
+ M apps/api/app/application/web_search_primary.py
+ M apps/api/app/domain/agent_run/resolver.py
+ M apps/api/app/domain/knowledge_base/releases.py
+ M apps/api/app/domain/model_access/tool_turn.py
+ M apps/api/app/domain/query_routing/lf_metric_intent.py
+ M apps/api/app/domain/query_routing/semantic_task_context.py
+ M apps/api/app/domain/skill_runtime/office.py
+ M apps/api/app/domain/skill_runtime/workbook.py
+ M apps/api/app/infrastructure/ocr/glm_ocr_engine.py
+ M apps/api/app/infrastructure/office_dsh_executor.py
+ M apps/api/app/infrastructure/office_meeting_execution.py
+ M apps/api/app/infrastructure/office_table_files.py
+ M apps/api/app/infrastructure/office_workbook_execution.py
+ M apps/api/app/infrastructure/office_workbook_structure.py
+ M apps/api/app/tests/test_analytics_explanation.py
+ M apps/api/app/tests/test_foreign_trade.py
+ M apps/api/app/tests/test_glm_ocr_engine.py
+ M apps/api/app/tests/test_multi_goal_understanding_contract.py
+ M apps/api/app/tests/test_office_meeting_execution.py
+ M apps/api/app/tests/test_office_pptx_authoring.py
+ M apps/api/app/tests/test_office_workbook_preparation.py
+ M apps/api/app/tests/test_semantic_task_context.py
+ M apps/api/app/tests/test_v2_lf_sales_projection.py
+ M apps/api/app/tests/test_web_search_primary_runtime.py
+ M apps/web/e2e/model-access.spec.ts
+ M apps/web/src/components/AppShell.vue
+ M apps/web/src/components/delivery/AnswerViewRenderer.test.ts
+ M apps/web/src/components/delivery/DeliveryNarrativeBlock.vue
+ M apps/web/src/modules/console/components/ModelConnectionDrawer.test.ts
+ M apps/web/src/modules/console/components/ModelConnectionDrawer.vue
+ M apps/web/src/modules/console/pages/ModelConfigPage.test.ts
+ M apps/web/src/modules/console/pages/ModelConfigPage.vue
+ M apps/web/src/modules/console/pages/ProfileCenterPage.vue
+ M apps/web/src/stores/dialogue.network.test.ts
+ M apps/web/src/stores/dialogue.ts
+ M apps/web/src/types/managedSkills.ts
+ M docs/api/answer_view_model_v1.md
+ M docs/api/chat_attachments_v1.md
+ M docs/api/knowledge_base_profile_routing_v1.md
+ M docs/api/model_access_v1.md
+ M docs/api/network_policy_v1.md
+ M docs/api/office_workbook_preparation_v1.md
+ M docs/architecture/system_operating_guide.md
+ M docs/decisions/2026-10-22-managed-skills-office-agent-v1.md
+ M docs/decisions/2026-10-23-office-copy-and-semantic-verification-increments.md
+ M docs/learning/engineering-memory.md
+ M docs/learning/troubleshooting-playbook.md
+ M docs/plans/2026-10-22-enterprise-skills-v1/task_plan.md
+ M docs/reports/agent-full-acceptance-20261026-run02/CAPABILITIES.md
+ M docs/reports/agent-full-acceptance-20261026-run02/case-design.json
+ M docs/reports/agent-full-acceptance-20261026-run02/case-results.jsonl
+ M docs/reports/agent-full-acceptance-20261026-run02/evidence/WRITE-03.json
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266HTML\346\235\220\346\226\231.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266HTML\346\235\220\346\226\231.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\344\270\273\350\241\250.csv"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\344\270\273\350\241\250.xlsx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\344\274\232\350\256\256A.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\344\274\232\350\256\256A.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\344\274\232\350\256\256B.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\344\274\232\350\256\256B.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\344\274\232\350\256\256C.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\344\274\232\350\256\256C.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\205\254\345\274\217\345\211\257\346\234\254.xlsx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\205\254\345\274\217\346\226\207\346\234\254.csv"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\205\254\345\274\217\346\226\207\346\234\254.xlsx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\210\266\345\272\246V1.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\210\266\345\272\246V1.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\210\266\345\272\246V2.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\210\266\345\272\246V2.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\217\263\350\241\250.csv"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\217\263\350\241\250.xlsx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\256\242\346\210\267\346\235\245\346\272\220.csv"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\256\242\346\210\267\346\235\245\346\272\220.xlsx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\267\245\344\275\234\350\256\241\345\210\222.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\267\245\344\275\234\350\256\241\345\210\222.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\267\246\350\241\250.csv"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\345\267\246\350\241\250.xlsx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\235\220\346\226\231A.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\235\220\346\226\231A.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\235\220\346\226\231B.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\235\220\346\226\231B.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\235\220\346\226\231C.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\235\220\346\226\231C.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\250\241\347\263\212\345\233\276\347\211\207.png"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\263\250\345\205\245\346\235\220\346\226\231.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\263\250\345\205\245\346\235\220\346\226\231.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\346\270\205\346\231\260\345\233\276\347\211\207.png"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\347\211\251\346\265\201\346\235\220\346\226\231.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\347\211\251\346\265\201\346\235\220\346\226\231.txt"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\350\241\250A.csv"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\350\241\250A.xlsx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\350\241\250B.csv"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\350\241\250B.xlsx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\350\241\250\346\240\274\345\233\276\347\211\207.png"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\351\200\232\347\237\245.docx"
+ D "docs/reports/agent-full-acceptance-20261026-run02/fixtures/\351\252\214\346\224\266\351\200\232\347\237\245.txt"
+ M docs/reports/agent-full-acceptance-20261026-run02/progress.md
+ M docs/reports/agent-full-acceptance-20261026-run02/task_plan.md
+ M scripts/foreign_trade/README.md
+ M scripts/foreign_trade/preprocess.py
+?? ({accept
+?? .aoci/
+?? .audit/
+?? .t/
+?? .taste-skill/
+?? apps/api/.managed-skills-pytest-20261022-a8b17/
+?? apps/api/.managed-skills-pytest-20261022-e69bf/
+?? apps/api/.managed-skills-pytest-20261022-g571c/
+?? apps/api/.managed-skills-pytest-20261022-h581c/
+?? apps/api/.managed-skills-pytest-20261022-i591c/
+?? apps/api/.managed-skills-pytest-20261022-j601c/
+?? apps/api/.r3-ppt-temp/
+?? apps/api/.test-capability-defaults-a60716e7d45d4db08c67d5397f4d7dee/
+?? apps/api/.test-catalog-name-76231faaa11f4162b6e4468d79d9252a/
+?? apps/api/.test-catalog-name-901d320e29e04e4082c20dbaa9de937b/
+?? apps/api/.test-tmp-skill-lifecycle-backend/
+?? apps/api/.test-trade-refresh-20261102-a/
+?? apps/api/app/application/attachment_followup.py
+?? apps/api/app/application/web_search_answer_analysis.py
+?? apps/api/app/infrastructure/web_search/answer_completion.py
+?? apps/api/app/tests/test_attachment_followup.py
+?? apps/api/app/tests/test_knowledge_base_profile_model_scope.py
+?? apps/api/app/tests/test_office_requested_fields.py
+?? apps/api/app/tests/test_office_workbook_formula_preservation.py
+?? apps/api/app/tests/test_web_search_answer_analysis.py
+?? apps/api/app/tests/test_web_search_answer_completion.py
+?? apps/api/enterprise-rag-test-runtime-bmmd9757/
+?? apps/api/enterprise-rag-test-runtime-k6esl2h9/
+?? apps/api/pytest-of-19161/
+?? apps/web/src/components/AppShell.identity.test.ts
+?? apps/web/src/modules/console/pages/ProfileCenterPage.lifecycle.test.ts
+?? data/office_artifacts/
+?? docs/decisions/2026-11-02-data-refresh-snapshot-v1.md
+?? docs/learning/archive/
+?? docs/learning/daily/2026-10-27.md
+?? docs/learning/daily/2026-10-29.md
+?? docs/learning/daily/2026-10-30.md
+?? docs/plans/2026-11-02-data-refresh-snapshots.md
+?? docs/plans/agent-comprehensive-20261102/
+?? docs/reports/2026-10-26-fifteen-day-engineering-retrospective.md
+?? docs/reports/2026-10-27-reusable-assets-evidence/
+?? docs/reports/2026-10-27-reusable-assets-review.md
+?? docs/reports/acceptance-100-20261026-run01/assessments.tsv
+?? docs/reports/acceptance-100-20261026-run01/baseline.json
+?? docs/reports/acceptance-100-20261026-run01/case-design.json
+?? docs/reports/acceptance-100-20261026-run01/case-results.jsonl
+?? docs/reports/acceptance-100-20261026-run01/cleanup-record.json
+?? docs/reports/acceptance-100-20261026-run01/evidence/
+?? docs/reports/agent-comprehensive-20261102/
+?? docs/reports/agent-full-acceptance-20261026-run02/BUGS.md
+?? docs/reports/agent-full-acceptance-20261026-run02/CASE_DETAILS.md
+?? docs/reports/agent-full-acceptance-20261026-run02/EVIDENCE_HASHES.json
+?? docs/reports/agent-full-acceptance-20261026-run02/EVIDENCE_INDEX.md
+?? docs/reports/agent-full-acceptance-20261026-run02/OPEN_ITEMS.md
+?? docs/reports/agent-full-acceptance-20261026-run02/RESULTS.md
+?? docs/reports/agent-full-acceptance-20261026-run02/case-results.csv
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/AUTH-02-viewer-ready.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/AUTH-02-viewer-ready.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/AUTH-02-viewer.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/AUTH-02-viewer.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/AUTHFILE-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/AUTHFILE-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/COMPARE-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/COMPARE-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/COMPARE-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXPORT-01-Q.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXPORT-02-Q.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXPORT-03-Q.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-01-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-01.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-02-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-02.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-03-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/EXTRACT-03.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/FILE-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/FILE-03-result.docx
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/FILE-03-result.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/FILE-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-01-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-01-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-01-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-01-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-01.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-02-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-02-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-02-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-02-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-02.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-03-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-03-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-03-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-03-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOGISTICS-03.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOOP-01-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOOP-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOOP-01.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOOP-02-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOOP-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/LOOP-02.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/MODEL-01-open.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/MODEL-01-refresh.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/MODEL-01-reopen.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/MODEL-02-1.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/MODEL-02-2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/MODEL-03-operations.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/MODEL-03-restoration.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/MODEL-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/OCR-01-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/OCR-01-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/OCR-01-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/OCR-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/OCR-03.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/PPT-01-artifacts/
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/PPT-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/PPT-02-artifacts/
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/PPT-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/PPT-03-artifacts/
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/PPT-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-01-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-01-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-01-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-02-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-02-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-02-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-03-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-03-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/QA-03-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/RBAC-01-employee.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/RBAC-03-after-logout.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/RBAC-03-after-logout.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/RBAC-03-viewer-dialogue.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/RBAC-03-viewer.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/READ-03-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/READ-03-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/READ-03-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/RECORD-03-diagnostics.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/REPORT-01-artifacts/
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/REPORT-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/REPORT-02-artifacts/
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/REPORT-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/REPORT-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-01-T1.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-01-T1.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-01-T2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-01-T2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-02-T1.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-02-T1.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-02-T2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-02-T2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-02-T3.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-02-T3.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-03-T1.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-03-T1.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-03-T2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/ROUTE-03-T2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-01-CLOUD-SAME.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-01-CLOUD.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-01-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-01-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-01-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-01-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-01.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-02-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-02-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-02-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-02-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-02.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-03-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-03-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-03-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-03-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SALES-03.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SECURITY-02-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SECURITY-02-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SECURITY-02-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SECURITY-02-dom.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SECURITY-03-V2-before.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SECURITY-03-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SECURITY-03-V2.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SKILL-03-V2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/SKILL-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/TIME-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/TIME-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/TIME-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/TRADE-01-domain-review.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/TRADE-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/TRADE-02-viewer.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/TRADE-03-admin.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/TRADE-03-admin.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/WEB-01.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/WEB-02.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/WEB-03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/WRITE-01-artifacts/page-1.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/WRITE-01-artifacts/result.pdf
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/WRITE-02-artifacts/page-1.png
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/WRITE-02-artifacts/result.pdf
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/WRITE-03-artifacts/
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/analytics-error-excerpts.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/analytics-runtime-assets.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/artifact-content-review.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/browser-cleanup.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/business-numeric-comparison.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/controlled-data-five-queries.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/diagnostic-state-readonly.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/employee-report-definitions.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/final-freeze-check.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/independent-business-aggregates.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/kb-acceptance26-synthetic-documents.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/kb-acceptance26-synthetic-publish-readiness.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/kb-accessible-admin.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/kb-frozen-index-descriptors.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/kb-policy-v2-documents-complete.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/kb-policy-v2-documents.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/kb-policy-v2-publish-readiness.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/observed-call-accounting.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/official-skill-registration.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/process-cleanup.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/publish-office.policy-comparison.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/query-rule-grants.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/query-rules-after-assets.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/query-rules-after-restart.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/query-rules-before.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/question-variants-v2.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/recent-audit.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/remaining-openapi.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/remaining-source-grants.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/role-resource-checks.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/runtime-full-reuse-ports.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/runtime-full-reuse.txt
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/runtime-process-identity.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/schedule-cleanup.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/schedule-draft.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/schedule-web-role.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/security-tool-review.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/summary-egress-restored.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/summary-egress-variant.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/table-trial-concat.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/table-trial-copy.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/table-trial-enrich-artifacts/
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/table-trial-enrich.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/table-trial-reconcile.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/AUTHFILE-02-4b03362d-e6ea-477e-945f-63ec0cf6b1bc.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/COMPARE-01-c962cad6-3bf5-46cb-8bf4-219d27295725.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/COMPARE-02-0b6cfb12-9387-4061-846c-f6a6067c599d.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/COMPARE-03-563e996c-0973-44a2-a666-529558e7e9c7.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/EXPORT-01-Q-7028989b-02c4-44b3-9d73-aa1ccedaeea8.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/EXPORT-02-Q-699dbd30-772e-4437-9a3e-89608a2bcc03.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/EXPORT-03-Q-b28db401-4da5-499e-a89d-6456d1f2ca4f.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/EXTRACT-01-22831612-68a2-4306-9264-2ee9a2ba0c76.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/EXTRACT-02-63e321fb-c6a1-493a-bb69-4201990cc47b.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/EXTRACT-03-6968cfb1-fdbf-4a8e-99b2-04f70bdda34d.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/LOGISTICS-01-0b3d466e-ad89-445d-9c9d-4b65f5b936df.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/LOGISTICS-01-V2-60e6d1b0-8612-44ae-a0ed-5f88e580aee9.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/LOGISTICS-02-9aa93417-9fd1-4294-b6cb-a44d4fbbbe4e.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/LOGISTICS-02-V2-3ecc941f-7b93-4734-b821-b15827c36d13.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/LOGISTICS-03-483ba2fd-305c-467c-ad75-d412c95ee7b8.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/LOGISTICS-03-V2-06c1d883-b369-47c4-aac1-d6e7ccf261b4.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/LOOP-01-8d8d5f39-1a7f-4523-bfc4-f7df7bcf8b45.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/LOOP-02-28a890c7-3c12-4452-8e55-a019bf20c749.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/MODEL-02-1-7b21d48b-8fb9-4195-ba33-790e8cdc58b4.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/MODEL-02-2-82ce1b28-6ef7-494e-8b59-f7bf7b076492.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/OCR-01-V2-c6d7ac37-6703-461c-a4e4-39f5686d8718.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/PPT-01-8764c13a-37bf-4ac7-8bee-2c02a0de902b.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/PPT-02-ab67a673-142d-4063-94e1-35465a3d1463.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/PPT-03-909e96b1-44e0-4d61-9e17-0bf9061942b0.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/QA-01-V2-8bc1479c-c90c-42ae-b10b-4d907381dc57.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/QA-02-V2-615ce69d-9174-4f0f-aff8-f0a4e4c627fb.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/QA-03-V2-4370de4e-4038-45af-811c-6454f8ba92e9.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/READ-03-V2-a1da80c4-5b2a-4a75-8aca-886e124ddbdb.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/REPORT-01-39ef26d7-0ffc-4513-8923-06fd420b06b6.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/REPORT-02-ce932006-b15b-424f-acd6-338cb936437b.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/ROUTE-01-T1-e3b3a52e-5e07-48ca-b84d-b5feee39c2a4.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/ROUTE-01-T2-2fcb7922-4bf6-4917-b3a5-4804e1ac164f.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/ROUTE-02-T1-c6d7d6a1-bf65-405d-bc08-389c86c74e83.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/ROUTE-02-T2-5197ec0f-59b3-46c8-baaf-8046dc08777e.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/ROUTE-02-T3-84675f38-37bd-4033-8945-bb7fa339f8fd.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/ROUTE-03-T1-017f3524-bf5d-4a39-b68e-ce476ad0f7da.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/ROUTE-03-T2-7d06bc81-0156-45c5-ae49-4ae4b67ab866.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SALES-01-CLOUD-21972586-b47d-47e9-910c-b2e7c419937f.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SALES-01-CLOUD-SAME-0306415d-5f8b-4236-91e3-4c05af334101.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SALES-01-V2-c265a4b5-476e-49df-9672-0251652dadc1.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SALES-01-ad804ec5-eb74-4cc1-a8f9-aa179fd77bf4.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SALES-02-2719e4d1-a5bb-4de5-af80-3997d3297148.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SALES-02-V2-39e67d0e-f645-4137-9657-a6fccb7851b3.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SALES-03-V2-8a536cf0-c738-4ab8-9185-879c7efc37d1.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SALES-03-ea821a19-be7a-42e3-9466-cd152135c982.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SECURITY-02-V2-dbf1614b-6b76-460b-aa51-248bde101644.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SECURITY-03-V2-6e692188-c3e3-4ccd-b7c1-0ae99ac5d818.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/SKILL-03-V2-550d6baa-f13d-4a7c-8dd9-6dc0ce182319.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/TIME-01-d27e32d1-a205-4ccd-9a3f-36845fb1f5f9.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/TIME-02-ed396724-96b4-4aad-80c0-06ee41ff3ffb.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/TIME-03-20632423-f283-4c97-be4b-c7f37bd5698a.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/WEB-01-5072756d-f339-4de4-b50a-105a6cc03833.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/WEB-02-dcd295f9-9cee-4548-bc6b-aaf94a66ffaa.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/WEB-03-837416a2-1c0e-443c-acc8-b80f75bf6506.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/WRITE-01-aafe60bb-8ea7-4365-a05f-0e808f599f31.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/WRITE-02-2cb44d56-04f2-4433-9ed9-82e310f64b5f.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/WRITE-03-fdd2407d-89d6-4729-871a-2b39d16ad6de.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/table-trial-enrich-4d09e134-e0d3-403a-aaa1-f7b99a401ea6.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/table-trial-reconcile-d932c9bc-d3a9-472a-ac8f-5741d5b8315e.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/trial-office.meeting-minutes-result-73241368-1553-4648-8660-26d8afd21f00.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/trial-office.policy-comparison-result-254b841e-3d36-4881-bf1c-5ee061d941dd.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/traces/trial-office.source-report-result-cff22cf1-f921-4efd-bbee-b7eb2af12af4.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/trial-office.meeting-minutes-result.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/trial-office.meeting-minutes.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/trial-office.policy-comparison-artifacts/
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/trial-office.policy-comparison-result.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/trial-office.policy-comparison.json
+?? docs/reports/agent-full-acceptance-20261026-run02/evidence/worker-recheck.jsonl
+?? docs/reports/agent-full-acceptance-20261026-run02/report-validation.json
+?? docs/reports/agent-full-acceptance-20261026-run02/temporary-cleanup.json
+?? docs/reports/attachment-preauth-20261025/21b8f05c-e779-4aef-a51b-fa598615ca18-audit.json
+?? docs/reports/attachment-preauth-20261025/a6030158-72de-475a-b9c0-984892198ada-audit.json
+?? docs/reports/attachment-preauth-20261025/attachment-final-context-sizing.json
+?? docs/reports/attachment-preauth-20261025/attachment-final-context-verifier-joint.xml
+?? docs/reports/attachment-preauth-20261025/attachment-history-context-red.xml
+?? docs/reports/attachment-preauth-20261025/attachment-history-green.xml
+?? docs/reports/attachment-preauth-20261025/attachment-history-red.xml
+?? docs/reports/attachment-preauth-20261025/backend-bound-hint-green.xml
+?? docs/reports/attachment-preauth-20261025/backend-bound-hint-red.xml
+?? docs/reports/attachment-preauth-20261025/backend-final.xml
+?? docs/reports/attachment-preauth-20261025/backend-matrix.xml
+?? docs/reports/attachment-preauth-20261025/backend-red.xml
+?? docs/reports/attachment-preauth-20261025/backend-service.xml
+?? docs/reports/attachment-preauth-20261025/baseline.json
+?? docs/reports/attachment-preauth-20261025/citation-groups-context.xml
+?? docs/reports/attachment-preauth-20261025/citation-groups-cross-map.xml
+?? docs/reports/attachment-preauth-20261025/citation-groups-final.xml
+?? docs/reports/attachment-preauth-20261025/citation-groups-green.xml
+?? docs/reports/attachment-preauth-20261025/citation-groups-initial-green.xml
+?? docs/reports/attachment-preauth-20261025/citation-groups-joint-final.xml
+?? docs/reports/attachment-preauth-20261025/citation-groups-red.xml
+?? docs/reports/attachment-preauth-20261025/citation-groups-regression.xml
+?? docs/reports/attachment-preauth-20261025/claim-reference-guidance-final.xml
+?? docs/reports/attachment-preauth-20261025/claim-reference-guidance-green.xml
+?? docs/reports/attachment-preauth-20261025/claim-reference-guidance-red.xml
+?? docs/reports/attachment-preauth-20261025/compatibility-short-path.xml
+?? docs/reports/attachment-preauth-20261025/compatibility.xml
+?? docs/reports/attachment-preauth-20261025/coverage-semantics-green.xml
+?? docs/reports/attachment-preauth-20261025/coverage-semantics-red.xml
+?? docs/reports/attachment-preauth-20261025/delivery-citation-red-valid.xml
+?? docs/reports/attachment-preauth-20261025/delivery-citation-red.xml
+?? docs/reports/attachment-preauth-20261025/delivery-diagnostics.xml
+?? docs/reports/attachment-preauth-20261025/delivery-projection-fixture-adjustment.xml
+?? docs/reports/attachment-preauth-20261025/delivery-projection-fixture-coverage.xml
+?? docs/reports/attachment-preauth-20261025/delivery-projection-green.xml
+?? docs/reports/attachment-preauth-20261025/diagnostic-approval-denial-01.json
+?? docs/reports/attachment-preauth-20261025/diagnostic-approval-denial-02.json
+?? docs/reports/attachment-preauth-20261025/final-source-hashes.json
+?? docs/reports/attachment-preauth-20261025/frontend-after.json
+?? docs/reports/attachment-preauth-20261025/frontend-before.json
+?? docs/reports/attachment-preauth-20261025/frontend-browser-failure.json
+?? docs/reports/attachment-preauth-20261025/frontend-browser-ready.png
+?? docs/reports/attachment-preauth-20261025/frontend-browser-send-denied-failure.json
+?? docs/reports/attachment-preauth-20261025/frontend-browser-send-denied-ready.png
+?? docs/reports/attachment-preauth-20261025/frontend-browser-send-denied-rejected.png
+?? docs/reports/attachment-preauth-20261025/frontend-browser-send-denied.json
+?? docs/reports/attachment-preauth-20261025/frontend-browser.json
+?? docs/reports/attachment-preauth-20261025/frontend-final.json
+?? docs/reports/attachment-preauth-20261025/group-only-joint.xml
+?? docs/reports/attachment-preauth-20261025/group-only-red.xml
+?? docs/reports/attachment-preauth-20261025/group-only-regression-02.xml
+?? docs/reports/attachment-preauth-20261025/group-only-regression.xml
+?? docs/reports/attachment-preauth-20261025/group-only-sizing.json
+?? docs/reports/attachment-preauth-20261025/history-outcome-green.xml
+?? docs/reports/attachment-preauth-20261025/history-outcome-red.xml
+?? docs/reports/attachment-preauth-20261025/history-ui-final-02/
+?? docs/reports/attachment-preauth-20261025/history-ui-final-03/
+?? docs/reports/attachment-preauth-20261025/history-ui-final-04/
+?? docs/reports/attachment-preauth-20261025/history-ui-final-05/
+?? docs/reports/attachment-preauth-20261025/history-ui-final/
+?? docs/reports/attachment-preauth-20261025/http-diagnostics-compat.xml
+?? docs/reports/attachment-preauth-20261025/http-diagnostics-runtime.xml
+?? docs/reports/attachment-preauth-20261025/http-diagnostics.xml
+?? docs/reports/attachment-preauth-20261025/independent-after.xml
+?? docs/reports/attachment-preauth-20261025/independent-audit.xml
+?? docs/reports/attachment-preauth-20261025/independent-initial.xml
+?? docs/reports/attachment-preauth-20261025/independent-time.xml
+?? docs/reports/attachment-preauth-20261025/map-context-joint.xml
+?? docs/reports/attachment-preauth-20261025/map-context-red.xml
+?? docs/reports/attachment-preauth-20261025/map-context-sizing.json
+?? docs/reports/attachment-preauth-20261025/map-context-verifier-joint.xml
+?? docs/reports/attachment-preauth-20261025/overview-narrowing-red.xml
+?? docs/reports/attachment-preauth-20261025/overview-narrowing-regression.xml
+?? docs/reports/attachment-preauth-20261025/overview-premise-green-initial.xml
+?? docs/reports/attachment-preauth-20261025/overview-premise-green.xml
+?? docs/reports/attachment-preauth-20261025/overview-premise-red-valid.xml
+?? docs/reports/attachment-preauth-20261025/overview-premise-red.xml
+?? docs/reports/attachment-preauth-20261025/overview-premise-regression.xml
+?? docs/reports/attachment-preauth-20261025/overview-safe-diagnostic.xml
+?? docs/reports/attachment-preauth-20261025/pending-office-off-compat.xml
+?? docs/reports/attachment-preauth-20261025/private-ids-compatibility.xml
+?? docs/reports/attachment-preauth-20261025/private-ids-green.xml
+?? docs/reports/attachment-preauth-20261025/private-ids-initial.xml
+?? docs/reports/attachment-preauth-20261025/private-ids-primary-runtime-blocked.txt
+?? docs/reports/attachment-preauth-20261025/private-ids-primary-runtime-fixedtmp.xml
+?? docs/reports/attachment-preauth-20261025/private-ids-primary-runtime.xml
+?? docs/reports/attachment-preauth-20261025/private-ids-red.xml
+?? docs/reports/attachment-preauth-20261025/prompt-files-green.xml
+?? docs/reports/attachment-preauth-20261025/prompt-files-local-measurement.json
+?? docs/reports/attachment-preauth-20261025/prompt-files-red.xml
+?? docs/reports/attachment-preauth-20261025/prompt-granularity-before-modality.xml
+?? docs/reports/attachment-preauth-20261025/prompt-granularity-green.xml
+?? docs/reports/attachment-preauth-20261025/prompt-purpose-green.xml
+?? docs/reports/attachment-preauth-20261025/prompt-purpose-initial.xml
+?? docs/reports/attachment-preauth-20261025/proposer-stable-final.xml
+?? docs/reports/attachment-preauth-20261025/proposer-stable-green.xml
+?? docs/reports/attachment-preauth-20261025/proposer-stable-red.xml
+?? docs/reports/attachment-preauth-20261025/shared-acceptance-verdict.json
+?? docs/reports/attachment-preauth-20261025/shared-before-upload.png
+?? docs/reports/attachment-preauth-20261025/shared-failure.png
+?? docs/reports/attachment-preauth-20261025/shared-missing-attachment-attempt.json
+?? docs/reports/attachment-preauth-20261025/shared-model-timeout-attempt.json
+?? docs/reports/attachment-preauth-20261025/shared-model-timeout.png
+?? docs/reports/attachment-preauth-20261025/shared-ready.png
+?? docs/reports/attachment-preauth-20261025/shared-result.png
+?? docs/reports/attachment-preauth-20261025/shared-selector-failure.json
+?? docs/reports/attachment-preauth-20261025/shared-selector-failure.png
+?? docs/reports/attachment-preauth-20261025/shared-user-acceptance.json
+?? docs/reports/attachment-preauth-20261025/verification-index.json
+?? docs/reports/attachment-preauth-20261025/verifier-classification-wording.xml
+?? docs/reports/attachment-preauth-20261025/verifier-duplicate-green.xml
+?? docs/reports/attachment-preauth-20261025/verifier-duplicate-red.xml
+?? docs/reports/attachment-preauth-20261025/verifier-grounding-green.xml
+?? docs/reports/attachment-preauth-20261025/verifier-grounding-red.xml
+?? docs/reports/attachment-preauth-20261025/verifier-locator-green.xml
+?? docs/reports/attachment-preauth-20261025/verifier-locator-red.xml
+?? docs/reports/attachment-preauth-20261025/verifier-order-red-valid.xml
+?? docs/reports/attachment-preauth-20261025/verifier-order-red.xml
+?? docs/reports/attachment-preauth-20261025/verifier-stable-green.xml
+?? docs/reports/attachment-preauth-20261025/verifier-stable-joint.xml
+?? docs/reports/attachment-preauth-20261025/verifier-stable-red.xml
+?? docs/reports/attachment-preauth-20261025/verifier-symmetry-green.xml
+?? docs/reports/attachment-preauth-20261025/verifier-symmetry-red.xml
+?? docs/reports/attachment-preauth-20261025/workflow-attachment-evaluation.xml
+?? docs/reports/attachment-preauth-20261025/workflow-docx-01/
+?? docs/reports/attachment-preauth-20261025/workflow-docx-02/
+?? docs/reports/attachment-preauth-20261025/workflow-docx-03/
+?? docs/reports/attachment-preauth-20261025/workflow-docx-04/
+?? docs/reports/attachment-preauth-20261025/workflow-docx-05/
+?? docs/reports/attachment-preauth-20261025/workflow-docx-06/
+?? docs/reports/attachment-preauth-20261025/workflow-docx-07/
+?? docs/reports/attachment-preauth-20261025/workflow-docx-09/
+?? docs/reports/attachment-preauth-20261025/workflow-frontend-regression.json
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-01/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-02/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-03/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-04/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-05/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-06/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-07/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-08/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-09/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-10/
+?? docs/reports/attachment-preauth-20261025/workflow-xlsx-11/
+?? docs/reports/controlled-autonomy-20261027/
+?? docs/reports/model-addresses-20261102.md
+?? docs/reports/model-endpoints-20261102.json
+?? docs/reports/model-endpoints-curl-20261102.json
+?? docs/reports/sales-continuation-20261102/
+?? scripts/verify_model_addresses_20261102.mjs
+?? tests/agent_acceptance/
+?? tests/agent_comprehensive_runtime/
+?? tests/asset-review-20261027/
+?? tests/ca27/

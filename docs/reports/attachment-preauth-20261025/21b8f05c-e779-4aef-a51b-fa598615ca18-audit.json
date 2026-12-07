@@ -1,0 +1,130 @@
+[
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "admit_conversation_turn",
+    "object_id": "f3dd0336072246ef97b751fb064c58b8",
+    "outcome": "completed",
+    "created_at": "2026-10-25T15:04:57.546392+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "egress_decision",
+    "object_id": "9a95028da6d64f5583d0a5fbe0161479",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:04:59.337016+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "egress_decision",
+    "object_id": "a071a87e8d7c4a668b7ce9fb026eafd0",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:04:59.482753+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "egress_decision",
+    "object_id": "a1df6172ed3046ffa27c64a1d250e9b7",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:04:59.631144+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "egress_decision",
+    "object_id": "894d8eacfbd3485f907b76da68efc468",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.629743+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy",
+    "object_id": "ffe284510d62cc0270ac7700e8cf4af8a89cf36392d7e1bde2999c50d3c33bcd:aa03bf80ad8a6a99bc70d014be2f2099cfd58270bf92db17ca394c063d6ca00e:1:98da6ae4950ebb8e7b719312c188422e69d54a28df77aef19f057a11e3a5165f",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.629743+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy_sources",
+    "object_id": "ffe284510d62cc0270ac7700e8cf4af8a89cf36392d7e1bde2999c50d3c33bcd:d253ef381cfd99810d56dfea1cdbeb0d43b689850d28726aa3bcc680246bd516",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.629743+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy_destination",
+    "object_id": "ffe284510d62cc0270ac7700e8cf4af8a89cf36392d7e1bde2999c50d3c33bcd:894bd019cb28d91d1de9183a3b2a8caa43b8a047d1872848cb558d84af539239",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.629743+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "egress_decision",
+    "object_id": "b69b8da54c56480db94111f829032a64",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.785427+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy",
+    "object_id": "1b828997ddb5b8b1470ac31d4b98d4f9bb6c2ddb9b9fd6d8971bd5a8cf7048ab:aa03bf80ad8a6a99bc70d014be2f2099cfd58270bf92db17ca394c063d6ca00e:1:98da6ae4950ebb8e7b719312c188422e69d54a28df77aef19f057a11e3a5165f",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.785427+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy_sources",
+    "object_id": "1b828997ddb5b8b1470ac31d4b98d4f9bb6c2ddb9b9fd6d8971bd5a8cf7048ab:d253ef381cfd99810d56dfea1cdbeb0d43b689850d28726aa3bcc680246bd516",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.785427+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy_destination",
+    "object_id": "1b828997ddb5b8b1470ac31d4b98d4f9bb6c2ddb9b9fd6d8971bd5a8cf7048ab:894bd019cb28d91d1de9183a3b2a8caa43b8a047d1872848cb558d84af539239",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.785427+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "egress_decision",
+    "object_id": "8e353480f20c440487426975bb1c06d8",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.938723+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy",
+    "object_id": "d54b7db3402c8fea770c35a5fc1fbe364e5303aa530d129ebd03d16d1bcbe0b9:aa03bf80ad8a6a99bc70d014be2f2099cfd58270bf92db17ca394c063d6ca00e:1:98da6ae4950ebb8e7b719312c188422e69d54a28df77aef19f057a11e3a5165f",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.938723+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy_sources",
+    "object_id": "d54b7db3402c8fea770c35a5fc1fbe364e5303aa530d129ebd03d16d1bcbe0b9:d253ef381cfd99810d56dfea1cdbeb0d43b689850d28726aa3bcc680246bd516",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.938723+00:00"
+  },
+  {
+    "request_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "trace_id": "21b8f05c-e779-4aef-a51b-fa598615ca18",
+    "operation": "attachment_policy_destination",
+    "object_id": "d54b7db3402c8fea770c35a5fc1fbe364e5303aa530d129ebd03d16d1bcbe0b9:894bd019cb28d91d1de9183a3b2a8caa43b8a047d1872848cb558d84af539239",
+    "outcome": "egress_allowed",
+    "created_at": "2026-10-25T15:05:11.938723+00:00"
+  }
+]

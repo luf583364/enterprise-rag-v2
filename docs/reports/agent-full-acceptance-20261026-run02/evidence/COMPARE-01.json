@@ -1,0 +1,228 @@
+{
+  "case_id": "COMPARE-01",
+  "layer": "real_employee_http",
+  "question": "对比验收制度V1与V2，列出住宿上限从500元改为600元的条款并生成Word。",
+  "events": [
+    {
+      "type": "start",
+      "request_id": "c962cad6-3bf5-46cb-8bf4-219d27295725",
+      "session_id": "26b52950e144421aa2e9987cf8c373e8",
+      "timestamp": "2026-10-26T15:50:50.161418+00:00"
+    },
+    {
+      "type": "office_skill_run",
+      "contract_version": "office-skill-run.v1",
+      "request_id": "c962cad6-3bf5-46cb-8bf4-219d27295725",
+      "run_id": "205c640a-9167-4146-b688-6dcfaf5a1536",
+      "session_id": "26b52950e144421aa2e9987cf8c373e8",
+      "status": "queued",
+      "skill_pin": {
+        "skill_id": "office.policy-comparison",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+      },
+      "artifacts": [],
+      "workbook_summary": null,
+      "error_code": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。"
+    },
+    {
+      "type": "done",
+      "request_id": "c962cad6-3bf5-46cb-8bf4-219d27295725",
+      "latency_ms": 1656
+    }
+  ],
+  "session": {
+    "session_id": "26b52950e144421aa2e9987cf8c373e8",
+    "session_type": "dialogue",
+    "title": "验收 COMPARE-01",
+    "message_revision": 0,
+    "created_at": "2026-10-26T15:50:45.718279+00:00",
+    "updated_at": "2026-10-26T15:50:45.718279+00:00",
+    "network_binding": {
+      "session_id": "26b52950e144421aa2e9987cf8c373e8",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T15:50:45.718279Z"
+    }
+  },
+  "uploads": [
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_7530972e8d8a4940ba4c72733b848491",
+        "file_name": "验收制度V1.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36809,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    },
+    {
+      "status": 201,
+      "body": {
+        "attachment_ref": "att_1fd55d44944a4a229e82fdf7a5b87818",
+        "file_name": "验收制度V2.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36809,
+        "source_type": "document",
+        "status": "ready",
+        "content_truncated": false
+      }
+    }
+  ],
+  "request": {
+    "message": "对比验收制度V1与V2，列出住宿上限从500元改为600元的条款并生成Word。",
+    "session_id": "26b52950e144421aa2e9987cf8c373e8",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-0da777c652c94046b439aee3d9c4b195",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_7530972e8d8a4940ba4c72733b848491",
+      "att_1fd55d44944a4a229e82fdf7a5b87818"
+    ],
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "skill_selection": {
+      "pin": {
+        "skill_id": "office.policy-comparison",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+      },
+      "output_format": "docx",
+      "title": "验收 COMPARE-01"
+    }
+  },
+  "chat_status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"c962cad6-3bf5-46cb-8bf4-219d27295725\", \"session_id\": \"26b52950e144421aa2e9987cf8c373e8\", \"timestamp\": \"2026-10-26T15:50:50.161418+00:00\"}\n\nevent: office_skill_run\ndata: {\"type\": \"office_skill_run\", \"contract_version\": \"office-skill-run.v1\", \"request_id\": \"c962cad6-3bf5-46cb-8bf4-219d27295725\", \"run_id\": \"205c640a-9167-4146-b688-6dcfaf5a1536\", \"session_id\": \"26b52950e144421aa2e9987cf8c373e8\", \"status\": \"queued\", \"skill_pin\": {\"skill_id\": \"office.policy-comparison\", \"revision\": 1, \"skill_version\": \"1.0.0\", \"content_hash\": \"e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b\"}, \"artifacts\": [], \"workbook_summary\": null, \"error_code\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"已创建办公任务，可在任务卡查看进度和验证后的文件。\"}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"c962cad6-3bf5-46cb-8bf4-219d27295725\", \"latency_ms\": 1656}\n\n",
+  "run_status": 200,
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "205c640a-9167-4146-b688-6dcfaf5a1536",
+    "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+    "workspace_id": "organization-default",
+    "session_id": "26b52950e144421aa2e9987cf8c373e8",
+    "skill_pin": {
+      "skill_id": "office.policy-comparison",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+    },
+    "idempotency_key": "a26-0da777c652c94046b439aee3d9c4b195",
+    "payload_hash": "b8f7a6f42e0279eb4355854c4a26cbfdd97948645d977ad9a9083c35d70f8dcb",
+    "mode": "employee",
+    "status": "timed_out",
+    "attempt": 1,
+    "trace_id": "c962cad6-3bf5-46cb-8bf4-219d27295725",
+    "input_ref": "c9c4804cfb3f4e274772c8c81b0bdb3da57e13dfd7d55ea7f6c1f6367749af82",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": "skill_run_timeout",
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:50:51.646152Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T15:50:51.670018Z",
+        "error_code": null
+      },
+      {
+        "status": "cancelling",
+        "occurred_at": "2026-10-26T15:52:50.002158Z",
+        "error_code": "skill_cleanup_required"
+      },
+      {
+        "status": "timed_out",
+        "occurred_at": "2026-10-26T15:52:50.068973Z",
+        "error_code": "skill_run_timeout"
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-26T15:50:51.646152Z",
+    "updated_at": "2026-10-26T15:52:50.068973Z"
+  },
+  "history": [
+    {
+      "message_id": "533cbf2bb5d240dda6678274e44fe7e8",
+      "session_id": "26b52950e144421aa2e9987cf8c373e8",
+      "role": "user",
+      "content": "对比验收制度V1与V2，列出住宿上限从500元改为600元的条款并生成Word。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_7530972e8d8a4940ba4c72733b848491",
+                "att_1fd55d44944a4a229e82fdf7a5b87818"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:50:48.386959+00:00"
+    },
+    {
+      "message_id": "c8695e167c9e4f2f8b2d26b28ad28a8b",
+      "session_id": "26b52950e144421aa2e9987cf8c373e8",
+      "role": "assistant",
+      "content": "已创建办公任务，可在任务卡查看进度和验证后的文件。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [],
+        "office_skill_run": {
+          "type": "office_skill_run",
+          "contract_version": "office-skill-run.v1",
+          "request_id": "c962cad6-3bf5-46cb-8bf4-219d27295725",
+          "run_id": "205c640a-9167-4146-b688-6dcfaf5a1536",
+          "session_id": "26b52950e144421aa2e9987cf8c373e8",
+          "status": "queued",
+          "skill_pin": {
+            "skill_id": "office.policy-comparison",
+            "revision": 1,
+            "skill_version": "1.0.0",
+            "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+          },
+          "artifacts": [],
+          "workbook_summary": null,
+          "error_code": null
+        }
+      },
+      "request_id": "c962cad6-3bf5-46cb-8bf4-219d27295725",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T15:50:51.817858+00:00"
+    }
+  ]
+}

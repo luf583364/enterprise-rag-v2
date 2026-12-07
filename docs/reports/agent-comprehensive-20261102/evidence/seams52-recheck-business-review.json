@@ -1,0 +1,196 @@
+{
+  "review_kind": "independent_readonly_business_content_review",
+  "diagnostic_only": true,
+  "cannot_release": true,
+  "approved_by_root": true,
+  "content_accepted": false,
+  "case": "1",
+  "run_id": "0bd38ad6e3f812f9092302f28427b93ed8b7de6954b986708f6fa95af861f0c1",
+  "session_id": "bb3b507193064bbb9e373b1a8e4dadda",
+  "candidate_version": "9bda418bcfee1bc418946391542f0853e86df77c2a4a75452667cb5f424a9ae5",
+  "actual_user_request": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+  "actual_user_result": {
+    "assistant_content": "## 结论\n\n—\n\n## 文件概览\n\n已读原文提要：\n\n- 人活着的意义是什么？\n- 嘴笨、反应慢怎么办？\n- 过程和结局哪个更重要？\n- 二狗专访\n\n## 核心发现\n\n1. 原文摘录：\n\n   如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉\n\n## 行动建议\n\n—\n\n## 限制说明\n\n- 本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+    "history_delivery_status": "complete",
+    "runtime_status": "completed",
+    "answer_view_status": "partial",
+    "delivered_claim_ids": [
+      "attachment-semantic-claim-18be200eab2a2da6a957a156",
+      "attachment-semantic-claim-afb37829ef95c365e5c5e3c9"
+    ],
+    "files": [],
+    "downloads": [],
+    "limitations": [
+      {
+        "limitation_id": "analysis-limitation-3c930558c40ae9e80374a36d",
+        "code": "ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE",
+        "message": "本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。",
+        "severity": "warning"
+      },
+      {
+        "limitation_id": "analysis-limitation-69614dcabc6a1afa7ccfc1bc",
+        "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+        "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+        "severity": "warning"
+      },
+      {
+        "limitation_id": "analysis-limitation-e0bf85674df07b2412203098",
+        "code": "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+        "message": "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+        "severity": "warning"
+      }
+    ]
+  },
+  "business_progress": {
+    "attempted_turns": 1,
+    "accepted_turns": 0,
+    "total_required_turns": 4,
+    "dependent_turns_not_dispatched": [
+      "2_table",
+      "3_filter_and_append",
+      "4_text_from_actual_table"
+    ],
+    "ledger_cases": [
+      "1"
+    ]
+  },
+  "runtime_path": {
+    "main_model_calls": 2,
+    "supplier_measurements_total": 12,
+    "downstream_measurements": 10,
+    "all_supplier_wire_records": 12,
+    "tool_calls": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      },
+      {
+        "name": "submit_attachment_analysis",
+        "outcome": "submitted"
+      }
+    ],
+    "parameter_retries": 0,
+    "note": "read_attachment then the first submit_attachment_analysis was structurally valid; this proves parameter handoff improvement, not business acceptance."
+  },
+  "first_deviation": {
+    "stage": "candidate_content",
+    "candidate_index": 0,
+    "candidate_slot": "conclusion",
+    "candidate_body": "《视频总结.docx》是一份四段视频内容的文字整理稿，按四个口语化提问或标题分段：人生意义、嘴笨与反应慢、过程与结局、二狗专访。四段各自独立成篇，中心分别是“聚焦当下、别追问山顶的问题”“嘴笨根子在思维逻辑，可用复述与书写训练”“过度看重结局会让过程变成说教”“线下轻松场景加中间人提问，是年轻人高效社交的方式”。材料为观点陈述，未见数据、方法说明或可核查的引用来源。",
+    "issue": "The candidate says no data or method descriptions were seen, while the source contains retelling, third-person narration and writing methods. The candidate itself also mentions those methods.",
+    "raw_verifier_observation": "Two recorded semantic responses reject U8 as unsupported/insufficient: selected 4 of 10 chunks do not establish absence throughout the document. The inaccurate sentence is absent from final delivery. Protocol failures/incomplete verification must not be described as a complete successful semantic review."
+  },
+  "acceptance_findings": [
+    "The final conclusion and action-advice sections contain only an em dash.",
+    "The overview lists four source headings; the sole substantive finding is an exact excerpt on process versus outcome.",
+    "No actionable advice was actually delivered for turn two to convert, so the three dependent requests must not use this result as an accepted prerequisite.",
+    "The actual final result is partial and explicitly reports request-coverage unavailability and incomplete semantic verification. Runtime completed and history complete do not establish task completion."
+  ],
+  "additional_unresolved_observation": "Raw verifier responses reject ordinary proposed readers/editors because those audiences are not named in source. This is a separate recommendation-boundary observation, not a claim that all such responses passed the protocol.",
+  "evidence_sha256": {
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams52-recheck-1-state.json": "4fbf411fa577bec17c83582336069eb379e702ab653003d4fe8d4c5b4c430d7d",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams52-recheck-1-history.json": "d4c33b8b640b6e46bc2743ed67f199b737b76b4f3ad69cfc72760174f973e3ac",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams52-recheck-1.json": "0b57c38da8039e06f0de6f670cd5cbd79b2eb00af6a3e14a61aa8d15f1865c70",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams52-recheck-1-downloads.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams52-recheck-batch-ledger.json": "c0c24600d09d2b5b2d1230bf35d21d18b9a00027d0875566ec31c0e9e22952dd"
+  },
+  "supplier_evidence": {
+    "path": "tests/dsh_comparison_runtime/model-wire.jsonl",
+    "run_id": "0bd38ad6e3f812f9092302f28427b93ed8b7de6954b986708f6fa95af861f0c1",
+    "matched_records": [
+      {
+        "line_number": 1131,
+        "line_sha256_utf8": "7f710d270e4c80dccee96a403b146540f5bc2b23a21b778db357c1a515a24c9c",
+        "model": "deepseek-flash",
+        "seconds": 1.4057798385620117,
+        "error_class": null
+      },
+      {
+        "line_number": 1132,
+        "line_sha256_utf8": "cb7ccce99e7a3c4a5bb69806a44b8cb307a7ee67ce41e5890a2bb8f66280c76c",
+        "model": "deepseek-flash",
+        "seconds": 11.234840154647827,
+        "error_class": null
+      },
+      {
+        "line_number": 1133,
+        "line_sha256_utf8": "04646204ffeac41558cee844c399a431e670751d59eaa0398898977e5484fe86",
+        "model": "deepseek-v4-pro",
+        "seconds": 41.50549912452698,
+        "error_class": null
+      },
+      {
+        "line_number": 1134,
+        "line_sha256_utf8": "4e7cd86f802f39866ae2b17ee5cacf6ff28c46ab8b21c06a31f03d5d8111e07f",
+        "model": "deepseek-v4-pro",
+        "seconds": 18.111605405807495,
+        "error_class": "ProviderRequestFailed"
+      },
+      {
+        "line_number": 1135,
+        "line_sha256_utf8": "7ee059d63b4ef7f5b39f6d95cffb90721b81c3f5959c181f73e8979a796bd0d0",
+        "model": "deepseek-v4-pro",
+        "seconds": 4.135230779647827,
+        "error_class": null
+      },
+      {
+        "line_number": 1136,
+        "line_sha256_utf8": "ecfa2787e7ea6ce2ad923adc3bc1641118eb8acf91b1f8a934fbdf07aba34322",
+        "model": "deepseek-v4-pro",
+        "seconds": 5.199032306671143,
+        "error_class": null
+      },
+      {
+        "line_number": 1137,
+        "line_sha256_utf8": "c79c5bcc4b1cbc033f27c95aa6bef4cf784a2917081eea3c8ebbe562f576d2ae",
+        "model": "deepseek-v4-pro",
+        "seconds": 8.064089298248291,
+        "error_class": null
+      },
+      {
+        "line_number": 1138,
+        "line_sha256_utf8": "8fbff02f15e18ebf1296e99cca529347f6513d32f56878e1df1d08fb731bfe9d",
+        "model": "deepseek-v4-pro",
+        "seconds": 13.0428626537323,
+        "error_class": null
+      },
+      {
+        "line_number": 1139,
+        "line_sha256_utf8": "5864972dcefd4b283b93e6ad0fac47cccb46211dfa7dd165010bd8d39da11938",
+        "model": "deepseek-v4-pro",
+        "seconds": 18.824337244033813,
+        "error_class": null
+      },
+      {
+        "line_number": 1140,
+        "line_sha256_utf8": "385423b92a3d2e366c3d82b0e5d913b22a5a76826d6070390f66f043f323f128",
+        "model": "deepseek-v4-pro",
+        "seconds": 24.51488757133484,
+        "error_class": null
+      },
+      {
+        "line_number": 1141,
+        "line_sha256_utf8": "f4db98240fdf34f2b19d91db88da26c45723da6e86f34f87a0a5bbd95432a47a",
+        "model": "deepseek-v4-pro",
+        "seconds": 10.847220182418823,
+        "error_class": null
+      },
+      {
+        "line_number": 1142,
+        "line_sha256_utf8": "5d4158a3dd696f7ae07a0153d804d96e950c290fa9fefedf6dea73dcb80d2895",
+        "model": "deepseek-v4-pro",
+        "seconds": 20.528252601623535,
+        "error_class": null
+      }
+    ],
+    "note": "Per-record hashes bind this run without assuming the shared append-only file will never receive another run."
+  },
+  "review_operations": {
+    "http_calls": 0,
+    "model_calls": 0,
+    "original_evidence_modified": false,
+    "frozen_expectations_modified": false,
+    "ledger_modified": false
+  },
+  "limitations": "This local independent review is not an acceptance-gate approval. The root agent owns any official ledger decision. No workbook or follow-up text was produced in this four-turn sequence."
+}

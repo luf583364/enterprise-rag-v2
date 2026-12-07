@@ -1,0 +1,198 @@
+{
+  "time": "2026-11-12T15:35:48.595108+00:00",
+  "source": "SQLite explicit JSON projections only; no credential payload read",
+  "runtime_binding": "persisted state; not proof every current request selected it",
+  "workspaces": [
+    {
+      "workspace_id": "organization-default",
+      "data_profile_id": "validation_snapshot",
+      "activation_revision": 9,
+      "active_release_id": "e3578b4a24df420c88859b92e95814ca"
+    }
+  ],
+  "purpose_bindings": [
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "answer",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "question_decompose",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "query_rewrite",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "conversation_title",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "query_understanding",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "workspace_intent",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "knowledge_analysis",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "knowledge_base_rerank",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "knowledge_base_profile",
+      "network_mode": "connected",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "ocr",
+      "network_mode": "connected",
+      "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 1
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "embedding",
+      "network_mode": "connected",
+      "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "purpose_id": "analysis_planning",
+      "network_mode": "connected",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_revision": 2
+    }
+  ],
+  "models": [
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "model_id": "glm-5.1",
+      "model_kind": "chat",
+      "revision": 2,
+      "validation_state": "draft"
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+      "model_id": "glm-ocr",
+      "model_kind": "ocr",
+      "revision": 1,
+      "validation_state": "draft"
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+      "model_id": "embedding-3",
+      "model_kind": "embedding",
+      "revision": 2,
+      "validation_state": "draft"
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+      "model_id": "glm-5.3",
+      "model_kind": "chat",
+      "revision": 2,
+      "validation_state": "draft"
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+      "model_id": "glm-5.2",
+      "model_kind": "chat",
+      "revision": 1,
+      "validation_state": "draft"
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "model_id": "deepseek-flash",
+      "model_kind": "chat",
+      "revision": 2,
+      "validation_state": "draft"
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "model_id": "deepseek-v4-pro",
+      "model_kind": "chat",
+      "revision": 3,
+      "validation_state": "draft"
+    },
+    {
+      "release_id": "e3578b4a24df420c88859b92e95814ca",
+      "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+      "model_id": "kimi-k2.6",
+      "model_kind": "chat",
+      "revision": 3,
+      "validation_state": "draft"
+    }
+  ]
+}

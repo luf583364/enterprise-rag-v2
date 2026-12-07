@@ -1,0 +1,92 @@
+--- apps/api/app/application/attachment_semantic_entailment_verifier.py
++++ apps/api/app/application/attachment_semantic_entailment_verifier.py
+@@ -71,13 +71,22 @@
+         super().__init__(reason_code)
+ 
+ 
++class _CoverageAnswerField(ContractModel):
++    claim_id: NonEmptyStr
++    field_id: NonEmptyStr
++
++
++class _CoverageComparison(CoverageComparisonV1):
++    answer_quotes: tuple[CoverageAnswerQuoteV1 | _CoverageAnswerField, ...] = ()
++
++
+ class _CoverageUnit(ContractModel):
+     id: NonEmptyStr
+     completion: Literal['answered', 'partial', 'unanswered', 'context']
+     information_state: Literal['determinate', 'bounded_unknown', 'not_assessed']
+     claims: tuple[NonEmptyStr, ...] = ()
+     explanation: NonEmptyStr | None = None
+-    comparisons: tuple[CoverageComparisonV1, ...] = ()
++    comparisons: tuple[_CoverageComparison, ...] = ()
+     uncertainty: CoverageAnswerQuoteV1 | None = None
+     resolution: CoverageAnswerQuoteV1 | None = None
+ 
+@@ -146,6 +155,8 @@
+         visible = tuple(claim for claim in candidates.claims
+                         if claim.verification_mode in {'semantic_entailment', 'premise_bound_interpretation'})
+         aliases = {f'C{index}': claim for index, claim in enumerate(visible, 1)}
++        answer_fields = {key: {f'{key}.F{index}': text for index, text in enumerate(
++            _coverage_answer_texts(claim.text), 1)} for key, claim in aliases.items()}
+         evidence = _source_ordered_prompt_items(analysis_input.evidence.items)
+         if any(not isinstance(item.candidate.content,
+                 (AttachmentChunkSupportContentV1, AttachmentRetrievedChunkSupportContentV1)) for item in evidence):
+@@ -161,6 +172,7 @@
+             'declared_requirements':[item.model_dump(mode='json') for item in analysis_input.directive.dimension_requirements],
+             'request_units':[{'id':key,'text':text} for key,text in units],
+             'candidates':[{'id':key,'content':json.loads(content.claim_text) if (content:=_canonical_content(claim.text)) else claim.text,
++                           'answer_fields':[{'id':field_id,'text':text} for field_id,text in answer_fields[key].items()],
+                            'statement_kind':claim.statement_kind,
+                            'evidence_ids':[evidence_ids[eid] for eid in claim.evidence_ids]} for key,claim in aliases.items()],
+             'evidence':[{'id':evidence_ids[item.evidence_id],
+@@ -189,6 +201,12 @@
+             '"answer_quotes":[{"claim_id":"C1","text":"exact candidate body fragment"}],'
+             '"reason":"comparison of requested result and actual answer"}],'
+             '"uncertainty":null,"resolution":null}]}. '
++            'Within comparisons.answer_quotes only, reference an exact listed candidate answer field with '
++            '{"claim_id":"C1","field_id":"C1.F1"} instead of copying its text. The server restores that '
++            'complete original field. The legacy text form remains valid; do not mix text and field_id. '
++            'Choose only fields that actually answer the compared constraint; a field reference alone does '
++            'not establish a match. Every declared candidate still requires its own actual answer reference. '
++            'uncertainty and resolution require exact text quotes, never field_id references. '
+             'Judge two independent dimensions: completion describes how fully the candidate responds to the '
+             'requirement; information_state describes whether that response supplies a definite conclusion or '
+             'an evidence-bounded unknown. A substantive explanation that the requested state cannot be established '
+@@ -267,6 +285,13 @@
+                         if quote.claim_id not in unit.claims:
+                             raise AlignmentProtocolError('answer quote must bind a declared requirement candidate')
+                         claim = aliases[quote.claim_id]
++                        if isinstance(quote, _CoverageAnswerField):
++                            text = answer_fields[quote.claim_id].get(quote.field_id)
++                            if text is None:
++                                raise AlignmentProtocolError(
++                                    f'units[{unit.id}].{location}: field_id must reference a listed '
++                                    f'answer field of candidate {quote.claim_id}')
++                            return (CoverageAnswerQuoteV1(claim_id=claim.claim_id, text=text),)
+                         fields = _coverage_answer_texts(claim.text)
+                         fragments = (_coverage_comparison_quote_parts(quote.text, fields) if multiple else
+                             (quote.text,) if any(quote.text in text for text in fields) else None)
+@@ -278,10 +303,10 @@
+                         restored = tuple(quote.model_copy(update={'claim_id': claim.claim_id, 'text': text})
+                                          for text in fragments)
+                         return restored if multiple else restored[0]
+-                    comparisons = tuple(c.model_copy(update={'answer_quotes': tuple(
++                    comparisons = tuple(CoverageComparisonV1(**c.model_dump(exclude={'answer_quotes'}), answer_quotes=tuple(
+                         restored for index, q in enumerate(c.answer_quotes)
+                         for restored in bind_quote(q, f'comparisons[{c.aspect}].answer_quotes[{index}]', multiple=True)
+-                        )}) for c in unit.comparisons)
++                        )) for c in unit.comparisons)
+                     uncertainty = bind_quote(unit.uncertainty, 'uncertainty')
+                     resolution = bind_quote(unit.resolution, 'resolution')
+                     if invalid_quotes:
+@@ -625,7 +650,7 @@
+             detail = None
+             if isinstance(exc, ValidationError):
+                 fields = {'units','id','status','completion','information_state','claims','explanation','comparisons','aspect','outcome',
+-                          'answer_quotes','claim_id','text','reason','uncertainty','resolution','verdict','evidence',
++                          'answer_quotes','claim_id','field_id','text','reason','uncertainty','resolution','verdict','evidence',
+                           'parts','relations','relation','fragment','fact_fragment','gap'}
+                 detail = 'Invalid response fields: ' + '; '.join(
+                     '.'.join(str(part) if isinstance(part, int) or part in fields else 'field'

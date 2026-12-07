@@ -1,0 +1,9 @@
+{
+  "status": 503,
+  "response": {
+    "detail": {
+      "code": "KNOWLEDGE_BASE_OPERATION_UNAVAILABLE",
+      "message": "knowledge base operation rejected"
+    }
+  }
+}

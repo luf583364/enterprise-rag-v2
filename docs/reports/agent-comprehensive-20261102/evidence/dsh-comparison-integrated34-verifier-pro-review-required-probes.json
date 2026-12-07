@@ -1,0 +1,23 @@
+[
+  {
+    "request": {
+      "schema_version": "model-access.v1",
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "connection_revision": 1,
+      "model_id": "deepseek-flash",
+      "purpose_id": "conversation_title"
+    },
+    "result": {
+      "test_id": "a3d54d9300664369820acc09aa723f31",
+      "status": "failed",
+      "checked_at": "2026-11-03T06:01:04.550492Z",
+      "expires_at": "2026-11-03T06:16:04.550492Z",
+      "connection_fingerprint": "35da3f22685f4f6ca87193be665030fc",
+      "model_id": "deepseek-flash",
+      "purpose_id": "conversation_title",
+      "latency_ms": 906,
+      "error_code": "MODEL_PROVIDER_REJECTED"
+    },
+    "previous_issue_count": 10
+  }
+]

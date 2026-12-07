@@ -1,0 +1,37 @@
+{
+  "pid": 28108,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "modules": {
+    "app.domain.agent_run.attachment_analysis_draft": {
+      "startup_loaded": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py",
+        "sha256": "060d48bf3785aa47a0f6be1226d212562258bdc08a9b0f2fd3d877bea8e3e562"
+      },
+      "isolated_current_sha256": "060d48bf3785aa47a0f6be1226d212562258bdc08a9b0f2fd3d877bea8e3e562",
+      "root_current_sha256": "060d48bf3785aa47a0f6be1226d212562258bdc08a9b0f2fd3d877bea8e3e562"
+    },
+    "app.application.bounded_chat_agent": {
+      "startup_loaded": null,
+      "isolated_current_sha256": "c1b270b366d0468d30c015204e0dfe4b3debc60d561d54627ac6b70c860c8d58",
+      "root_current_sha256": "0122ef8e56e706fb7e6aba649a596a8cf1f560f6d698a0460e5716c6ca051f90"
+    },
+    "app.application.attachment_draft_strategy": {
+      "startup_loaded": null,
+      "isolated_current_sha256": "e2783eff0f3b281f44fcf0fb1c556e711b22fae9a30ac1ed136c56796e6395a7",
+      "root_current_sha256": "e2783eff0f3b281f44fcf0fb1c556e711b22fae9a30ac1ed136c56796e6395a7"
+    },
+    "app.application.attachment_semantic_analysis_strategy": {
+      "startup_loaded": null,
+      "isolated_current_sha256": "49bc9b7b7ae9d3bf3179aa03091c5138f3428e463fb9a57541ee25c88b7818b7",
+      "root_current_sha256": "49bc9b7b7ae9d3bf3179aa03091c5138f3428e463fb9a57541ee25c88b7818b7"
+    },
+    "app.infrastructure.llm.model_access_generator": {
+      "startup_loaded": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py",
+        "sha256": "656274c1e7984e16893adad4485564078571ff5213d76aa0e95de77894318103"
+      },
+      "isolated_current_sha256": "656274c1e7984e16893adad4485564078571ff5213d76aa0e95de77894318103",
+      "root_current_sha256": "656274c1e7984e16893adad4485564078571ff5213d76aa0e95de77894318103"
+    }
+  }
+}

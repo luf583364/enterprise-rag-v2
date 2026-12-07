@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="3.512" timestamp="2026-11-03T12:04:52.824291+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_draft_input_normalization" name="test_actual29_misplaced_source_column_recovers_without_changing_any_cell[0]" time="2.657"><failure message="pydantic_core._pydantic_core.ValidationError: 2 validation errors for AttachmentAnalysisDraftV1&#10;claims.0.record_set&#10;  Value error, supplementary cells require an explicit advice prefix and nonempty content [type=value_error, input_value={'title': '视频总结·...。', '补充建议']]}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.11/v/value_error&#10;claims&#10;  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'source_refs': ['att_93...', '补充建议']]}}], input_type=list]&#10;    For further information visit https://errors.pydantic.dev/2.11/v/too_short">apps\api\app\tests\test_attachment_draft_input_normalization.py:78: in test_actual29_misplaced_source_column_recovers_without_changing_any_cell
+    result = AttachmentAnalysisDraftV1.model_validate(raw)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   pydantic_core._pydantic_core.ValidationError: 2 validation errors for AttachmentAnalysisDraftV1
+E   claims.0.record_set
+E     Value error, supplementary cells require an explicit advice prefix and nonempty content [type=value_error, input_value={'title': '视频总结·...。', '补充建议']]}, input_type=dict]
+E       For further information visit https://errors.pydantic.dev/2.11/v/value_error
+E   claims
+E     Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'source_refs': ['att_93...', '补充建议']]}}], input_type=list]
+E       For further information visit https://errors.pydantic.dev/2.11/v/too_short</failure></testcase><testcase classname="app.tests.test_attachment_draft_input_normalization" name="test_actual29_misplaced_source_column_recovers_without_changing_any_cell[1]" time="0.003"><failure message="pydantic_core._pydantic_core.ValidationError: 2 validation errors for AttachmentAnalysisDraftV1&#10;claims.0.record_set&#10;  Value error, supplementary cells require an explicit advice prefix and nonempty content [type=value_error, input_value={'title': '视频总结·...。', '补充建议']]}, input_type=dict]&#10;    For further information visit https://errors.pydantic.dev/2.11/v/value_error&#10;claims&#10;  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'source_refs': ['att_93...', '补充建议']]}}], input_type=list]&#10;    For further information visit https://errors.pydantic.dev/2.11/v/too_short">apps\api\app\tests\test_attachment_draft_input_normalization.py:78: in test_actual29_misplaced_source_column_recovers_without_changing_any_cell
+    result = AttachmentAnalysisDraftV1.model_validate(raw)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   pydantic_core._pydantic_core.ValidationError: 2 validation errors for AttachmentAnalysisDraftV1
+E   claims.0.record_set
+E     Value error, supplementary cells require an explicit advice prefix and nonempty content [type=value_error, input_value={'title': '视频总结·...。', '补充建议']]}, input_type=dict]
+E       For further information visit https://errors.pydantic.dev/2.11/v/value_error
+E   claims
+E     Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'source_refs': ['att_93...', '补充建议']]}}], input_type=list]
+E       For further information visit https://errors.pydantic.dev/2.11/v/too_short</failure></testcase></testsuite></testsuites>

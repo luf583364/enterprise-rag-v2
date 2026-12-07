@@ -1,0 +1,17 @@
+2026-10-27 pre-fix local reproduction (synthetic adjacent stores/provider; real publish service, profile factory and builder seam)
+Command: apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_knowledge_base_profile_model_scope.py -q --tb=short
+Exit code: 1
+
+test_first_publish_crosses_real_profile_factory_without_active_release
+knowledge_base_operations_service.py:1765 build_profile_index -> builder_factory.create
+knowledge_base_profile_model_scope.py:364 create -> raise EgressPolicyDenied("source_version_changed")
+E app.domain.network_policy.errors.EgressPolicyDenied: source_version_changed
+
+The above exception was the direct cause of the following exception:
+test_knowledge_base_profile_model_scope.py:95 -> _publish(service)
+test_knowledge_base_profile_model_scope.py:84 -> service.publish_pending_content
+knowledge_base_operations_service.py:1336 -> self.build_profile_index
+knowledge_base_operations_service.py:1776 -> raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE") from exc
+E app.domain.knowledge_base.errors.KnowledgeBaseOperationsError: KNOWLEDGE_BASE_OPERATION_UNAVAILABLE
+
+This is the observed exception chain before production edits, not a real external-model acceptance pass.

@@ -1,0 +1,39 @@
+{
+  "case": "dsh-comparison-integrated44-maintenance",
+  "run_id": "34a1f7f47ed8792c560cc5afb03750ba04d4549d2a9bd1690b10308901bb718d",
+  "status": "completed",
+  "request_seconds": 61.749359800014645,
+  "timing_note": "Client request wall time.",
+  "first_answer_event_seconds": 49.73538890000782,
+  "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+  "agent_model_calls": 3,
+  "all_captured_model_calls": 11,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 3,
+  "non_tool_model_calls": 8,
+  "prompt_tokens": 89386,
+  "completion_tokens": 5353,
+  "reasoning_token_count": null,
+  "reasoning_usage_records_available": 0,
+  "total_tokens": 94739,
+  "usage_records_available": 11,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "submit_attachment_analysis",
+      "outcome": "submitted"
+    }
+  ],
+  "files": 0,
+  "errors": []
+}

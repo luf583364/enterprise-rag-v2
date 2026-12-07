@@ -1,0 +1,35 @@
+{
+  "case": "dsh-comparison-integrated-missing",
+  "run_id": "facb88a9d53412144a9abd66378bff9da23e584944f8e806a494ac7c12c62c36",
+  "status": "failed",
+  "request_seconds": 26.58307429999695,
+  "first_answer_event_seconds": 26.338367299998936,
+  "first_answer_note": "First answer_delta/view/table; inspect content for usefulness. Progress excluded.",
+  "agent_model_calls": 3,
+  "all_captured_model_calls": 3,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 3,
+  "non_tool_model_calls": 0,
+  "prompt_tokens": 22048,
+  "completion_tokens": 1418,
+  "reasoning_token_count": 393,
+  "total_tokens": 23466,
+  "usage_records_available": 3,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    }
+  ],
+  "files": 0,
+  "errors": [
+    "AGENT_DELIVERY_NOT_COMPLETED"
+  ]
+}

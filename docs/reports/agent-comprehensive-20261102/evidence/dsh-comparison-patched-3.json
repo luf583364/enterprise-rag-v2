@@ -1,0 +1,1104 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。",
+    "session_id": "a6f1310f953c492bb0f53453d6e4ecc6",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "a2d8c0a8-b4ed-496e-b52c-3ebeda6b3344",
+    "expected_session_revision": 3,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 30.432392299997446,
+  "first_result_seconds": 29.679303599998093,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "session_id": "a6f1310f953c492bb0f53453d6e4ecc6",
+      "timestamp": "2026-11-02T08:35:10.225662+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "agent_run_id": "58c5f7406a57829e66fe93d88fb1ac043c77b5610bfcd056123b071c1e484cae",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "agent_run_id": null,
+        "sequence": 1,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "agent_run_id": "2aa45a7b-c154-4942-a925-1ea76d2bc229",
+        "sequence": 3,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-516ba4774e3ed5a3",
+            "ordinal": 1,
+            "status": "running"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "agent_run_id": "2aa45a7b-c154-4942-a925-1ea76d2bc229",
+        "sequence": 4,
+        "plan_revision": 1,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-516ba4774e3ed5a3",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "agent_run_id": "2aa45a7b-c154-4942-a925-1ea76d2bc229",
+        "sequence": 5,
+        "plan_revision": 1,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-516ba4774e3ed5a3",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "agent_run_id": "2aa45a7b-c154-4942-a925-1ea76d2bc229",
+        "sequence": 6,
+        "plan_revision": 1,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-516ba4774e3ed5a3",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "agent_run_id": "2aa45a7b-c154-4942-a925-1ea76d2bc229",
+        "sequence": 7,
+        "plan_revision": 1,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [
+          {
+            "node_id": "step-516ba4774e3ed5a3",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "把上面的行动建议整理成一个 Excel 行动清单。包含主题、行动建议、具体做法、来源类型四列；来源类型区分“原文明确”和“补充建议”。给我可下载的文件。；只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "doc",
+      "reason": "attachment_full_text_primary",
+      "flags": {
+        "attachment_full_text_primary": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "attachment_full_text_primary",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "warning",
+      "code": "attachment_analysis_partial",
+      "message": "附件分析仅完成部分内容，请查看结果中的限制说明。"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 结论\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "—\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 文件概览\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "—\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 核心发现\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. 原文明确的表达能力提升行动：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   原文将嘴笨归因于行为逻辑与思维逻辑缺失，并给出两项具体做法：用第三视角复述自己的经历，以及坚持书写（如给自己或对象写信）。"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   - 复述能力：永远用第三视角讲述自己的经历，想象做梦的感觉。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   - 坚持书写：给自己过去的五年十年写信、给对象写信等，把心里想法表达出来。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. 原文指出的问题成因：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   原文认为嘴笨源于思维逻辑问题：搞不清重点、不知该说什么不该说什么、首先关注情绪和感受，易受网络语言影响，且缺乏系统逻辑与概"
+    },
+    {
+      "type": "answer_delta",
+      "content": "率视角。此部分为原因说明，非行动项。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 行动建议\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "—\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 限制说明\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- 已移除缺少证据支持或不满足证据约束的候选内容。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "agent_run_id": "2aa45a7b-c154-4942-a925-1ea76d2bc229",
+        "sequence": 8,
+        "plan_revision": 1,
+        "phase": "delivery",
+        "status": "limited",
+        "nodes": [
+          {
+            "node_id": "step-516ba4774e3ed5a3",
+            "ordinal": 1,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 1,
+      "payload": {
+        "operation": "begin",
+        "view_schema_version": "answer-view-model.v1",
+        "expected_content_hash": "811e4a4f80281ec37828b97a6ea67cd4707816cd2e68a8e878683dc9fd0a085b",
+        "delivery_plan_ref": {
+          "artifact_id": "delivery-plan-d8c610b2040ae264e90546da",
+          "revision": 1,
+          "artifact_hash": "372ee25fc721148e09b4c6e9691d47d243104fbc989bb99a73394b5f6184c73a"
+        },
+        "view_revision": null,
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "data_as_of": null,
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-a754294d8fb199944aaabe30",
+            "evidence_id": "evidence-d0a90567c67dab26eb6acafc",
+            "source_type": "temporary_attachment",
+            "file_id": "att_13c04fba375646f6a349a7403e37bb4e",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b5 | chars:0-1009",
+            "preview_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，",
+            "score": null
+          }
+        ],
+        "blocks": [
+          {
+            "block_id": "answer-block-d39aff82dc8710c93865f703",
+            "kind": "summary",
+            "order": 0,
+            "total_items": 1
+          },
+          {
+            "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+            "kind": "summary",
+            "order": 1,
+            "total_items": 1
+          },
+          {
+            "block_id": "answer-block-960e17975f42a2585dc0753d",
+            "kind": "key_findings",
+            "order": 2,
+            "total_items": 1
+          },
+          {
+            "block_id": "answer-block-cb6ca840425313209c3e6d58",
+            "kind": "summary",
+            "order": 3,
+            "total_items": 1
+          },
+          {
+            "block_id": "answer-block-51e17972eede6bba37ef40e4",
+            "kind": "limitations",
+            "order": 4,
+            "total_items": 1
+          },
+          {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "kind": "citations",
+            "order": 5,
+            "total_items": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 2,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-d39aff82dc8710c93865f703",
+          "label": "结论",
+          "order": 0,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-413189978f9bad9febcd62d1",
+              "evidence-4db87075a33fa518c2ad7f63",
+              "evidence-532c11948bd68f7fd4df385e",
+              "evidence-5dea87f55c8946ace1326dfb",
+              "evidence-6e61c009ba1086d14c67e5eb",
+              "evidence-70d67d4f73ed79ad5872eb9a",
+              "evidence-77391506da06ac997af7c407",
+              "evidence-8ac85eaa9fd8b09b9eaabc45",
+              "evidence-d0a90567c67dab26eb6acafc",
+              "evidence-edf8849181e56033145104c5"
+            ]
+          },
+          "citation_ids": [],
+          "visibility": "primary",
+          "kind": "summary",
+          "headline": null
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 3,
+      "payload": {
+        "operation": "text",
+        "block_id": "answer-block-d39aff82dc8710c93865f703",
+        "content": "—"
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 4,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-d39aff82dc8710c93865f703",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 5,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+          "label": "文件概览",
+          "order": 1,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-413189978f9bad9febcd62d1",
+              "evidence-4db87075a33fa518c2ad7f63",
+              "evidence-532c11948bd68f7fd4df385e",
+              "evidence-5dea87f55c8946ace1326dfb",
+              "evidence-6e61c009ba1086d14c67e5eb",
+              "evidence-70d67d4f73ed79ad5872eb9a",
+              "evidence-77391506da06ac997af7c407",
+              "evidence-8ac85eaa9fd8b09b9eaabc45",
+              "evidence-d0a90567c67dab26eb6acafc",
+              "evidence-edf8849181e56033145104c5"
+            ]
+          },
+          "citation_ids": [],
+          "visibility": "primary",
+          "kind": "summary",
+          "headline": null
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 6,
+      "payload": {
+        "operation": "text",
+        "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+        "content": "—"
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 7,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 8,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-960e17975f42a2585dc0753d",
+          "label": "核心发现",
+          "order": 2,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-26a209bdbd1528de642d7d9f",
+              "attachment-semantic-claim-112aeed092f1715b02dbb07f"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-d0a90567c67dab26eb6acafc"
+            ]
+          },
+          "citation_ids": [
+            "citation-a754294d8fb199944aaabe30"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 9,
+      "payload": {
+        "operation": "block",
+        "block": {
+          "block_id": "answer-block-960e17975f42a2585dc0753d",
+          "label": "核心发现",
+          "order": 2,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-26a209bdbd1528de642d7d9f",
+              "attachment-semantic-claim-112aeed092f1715b02dbb07f"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-d0a90567c67dab26eb6acafc"
+            ]
+          },
+          "citation_ids": [
+            "citation-a754294d8fb199944aaabe30"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-6df5621acc50645840d0ed57",
+              "text": "原文明确的表达能力提升行动：\n\n原文将嘴笨归因于行为逻辑与思维逻辑缺失，并给出两项具体做法：用第三视角复述自己的经历，以及坚持书写（如给自己或对象写信）。\n\n- 复述能力：永远用第三视角讲述自己的经历，想象做梦的感觉。\n- 坚持书写：给自己过去的五年十年写信、给对象写信等，把心里想法表达出来。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-26a209bdbd1528de642d7d9f",
+              "citation_ids": [
+                "citation-a754294d8fb199944aaabe30"
+              ],
+              "evidence_ids": [
+                "evidence-d0a90567c67dab26eb6acafc"
+              ]
+            },
+            {
+              "finding_id": "finding-2ccdf956d74aa1eb20e2e794",
+              "text": "原文指出的问题成因：\n\n原文认为嘴笨源于思维逻辑问题：搞不清重点、不知该说什么不该说什么、首先关注情绪和感受，易受网络语言影响，且缺乏系统逻辑与概率视角。此部分为原因说明，非行动项。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-112aeed092f1715b02dbb07f",
+              "citation_ids": [
+                "citation-a754294d8fb199944aaabe30"
+              ],
+              "evidence_ids": [
+                "evidence-d0a90567c67dab26eb6acafc"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 10,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-960e17975f42a2585dc0753d",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 11,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-cb6ca840425313209c3e6d58",
+          "label": "行动建议",
+          "order": 3,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-413189978f9bad9febcd62d1",
+              "evidence-4db87075a33fa518c2ad7f63",
+              "evidence-532c11948bd68f7fd4df385e",
+              "evidence-5dea87f55c8946ace1326dfb",
+              "evidence-6e61c009ba1086d14c67e5eb",
+              "evidence-70d67d4f73ed79ad5872eb9a",
+              "evidence-77391506da06ac997af7c407",
+              "evidence-8ac85eaa9fd8b09b9eaabc45",
+              "evidence-d0a90567c67dab26eb6acafc",
+              "evidence-edf8849181e56033145104c5"
+            ]
+          },
+          "citation_ids": [],
+          "visibility": "primary",
+          "kind": "summary",
+          "headline": null
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 12,
+      "payload": {
+        "operation": "text",
+        "block_id": "answer-block-cb6ca840425313209c3e6d58",
+        "content": "—"
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 13,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-cb6ca840425313209c3e6d58",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 14,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-51e17972eede6bba37ef40e4",
+          "label": "限制说明",
+          "order": 4,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [
+              "analysis-limitation-9ea4465e300a90e3bc1461ce"
+            ],
+            "evidence_ids": []
+          },
+          "citation_ids": [],
+          "visibility": "secondary",
+          "kind": "limitations"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 15,
+      "payload": {
+        "operation": "block",
+        "block": {
+          "block_id": "answer-block-51e17972eede6bba37ef40e4",
+          "label": "限制说明",
+          "order": 4,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [
+              "analysis-limitation-9ea4465e300a90e3bc1461ce"
+            ],
+            "evidence_ids": []
+          },
+          "citation_ids": [],
+          "visibility": "secondary",
+          "kind": "limitations",
+          "items": [
+            {
+              "limitation_id": "analysis-limitation-9ea4465e300a90e3bc1461ce",
+              "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+              "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+              "severity": "warning"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 16,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-51e17972eede6bba37ef40e4",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 17,
+      "payload": {
+        "operation": "block_start",
+        "header": {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 5,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-d0a90567c67dab26eb6acafc"
+            ]
+          },
+          "citation_ids": [
+            "citation-a754294d8fb199944aaabe30"
+          ],
+          "visibility": "details",
+          "kind": "citations"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 18,
+      "payload": {
+        "operation": "block",
+        "block": {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 5,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-d0a90567c67dab26eb6acafc"
+            ]
+          },
+          "citation_ids": [
+            "citation-a754294d8fb199944aaabe30"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      }
+    },
+    {
+      "type": "delivery_chunk",
+      "schema_version": "delivery-stream.v1",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+      "sequence": 19,
+      "payload": {
+        "operation": "block_end",
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "received_items": 1,
+        "accessible_summary": null
+      }
+    },
+    {
+      "type": "answer_view",
+      "view_model": {
+        "view_model_id": "answer-view-301eef0d4512fb79303aae6b",
+        "delivery_plan_ref": {
+          "artifact_id": "delivery-plan-d8c610b2040ae264e90546da",
+          "revision": 1,
+          "artifact_hash": "372ee25fc721148e09b4c6e9691d47d243104fbc989bb99a73394b5f6184c73a"
+        },
+        "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "trace_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+        "status": "partial",
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "data_as_of": null,
+        "blocks": [
+          {
+            "block_id": "answer-block-d39aff82dc8710c93865f703",
+            "label": "结论",
+            "order": 0,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-413189978f9bad9febcd62d1",
+                "evidence-4db87075a33fa518c2ad7f63",
+                "evidence-532c11948bd68f7fd4df385e",
+                "evidence-5dea87f55c8946ace1326dfb",
+                "evidence-6e61c009ba1086d14c67e5eb",
+                "evidence-70d67d4f73ed79ad5872eb9a",
+                "evidence-77391506da06ac997af7c407",
+                "evidence-8ac85eaa9fd8b09b9eaabc45",
+                "evidence-d0a90567c67dab26eb6acafc",
+                "evidence-edf8849181e56033145104c5"
+              ]
+            },
+            "citation_ids": [],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "—"
+          },
+          {
+            "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+            "label": "文件概览",
+            "order": 1,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-413189978f9bad9febcd62d1",
+                "evidence-4db87075a33fa518c2ad7f63",
+                "evidence-532c11948bd68f7fd4df385e",
+                "evidence-5dea87f55c8946ace1326dfb",
+                "evidence-6e61c009ba1086d14c67e5eb",
+                "evidence-70d67d4f73ed79ad5872eb9a",
+                "evidence-77391506da06ac997af7c407",
+                "evidence-8ac85eaa9fd8b09b9eaabc45",
+                "evidence-d0a90567c67dab26eb6acafc",
+                "evidence-edf8849181e56033145104c5"
+              ]
+            },
+            "citation_ids": [],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "—"
+          },
+          {
+            "block_id": "answer-block-960e17975f42a2585dc0753d",
+            "label": "核心发现",
+            "order": 2,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-26a209bdbd1528de642d7d9f",
+                "attachment-semantic-claim-112aeed092f1715b02dbb07f"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-d0a90567c67dab26eb6acafc"
+              ]
+            },
+            "citation_ids": [
+              "citation-a754294d8fb199944aaabe30"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-6df5621acc50645840d0ed57",
+                "text": "原文明确的表达能力提升行动：\n\n原文将嘴笨归因于行为逻辑与思维逻辑缺失，并给出两项具体做法：用第三视角复述自己的经历，以及坚持书写（如给自己或对象写信）。\n\n- 复述能力：永远用第三视角讲述自己的经历，想象做梦的感觉。\n- 坚持书写：给自己过去的五年十年写信、给对象写信等，把心里想法表达出来。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-26a209bdbd1528de642d7d9f",
+                "citation_ids": [
+                  "citation-a754294d8fb199944aaabe30"
+                ],
+                "evidence_ids": [
+                  "evidence-d0a90567c67dab26eb6acafc"
+                ]
+              },
+              {
+                "finding_id": "finding-2ccdf956d74aa1eb20e2e794",
+                "text": "原文指出的问题成因：\n\n原文认为嘴笨源于思维逻辑问题：搞不清重点、不知该说什么不该说什么、首先关注情绪和感受，易受网络语言影响，且缺乏系统逻辑与概率视角。此部分为原因说明，非行动项。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-112aeed092f1715b02dbb07f",
+                "citation_ids": [
+                  "citation-a754294d8fb199944aaabe30"
+                ],
+                "evidence_ids": [
+                  "evidence-d0a90567c67dab26eb6acafc"
+                ]
+              }
+            ]
+          },
+          {
+            "block_id": "answer-block-cb6ca840425313209c3e6d58",
+            "label": "行动建议",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-413189978f9bad9febcd62d1",
+                "evidence-4db87075a33fa518c2ad7f63",
+                "evidence-532c11948bd68f7fd4df385e",
+                "evidence-5dea87f55c8946ace1326dfb",
+                "evidence-6e61c009ba1086d14c67e5eb",
+                "evidence-70d67d4f73ed79ad5872eb9a",
+                "evidence-77391506da06ac997af7c407",
+                "evidence-8ac85eaa9fd8b09b9eaabc45",
+                "evidence-d0a90567c67dab26eb6acafc",
+                "evidence-edf8849181e56033145104c5"
+              ]
+            },
+            "citation_ids": [],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "—"
+          },
+          {
+            "block_id": "answer-block-51e17972eede6bba37ef40e4",
+            "label": "限制说明",
+            "order": 4,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [
+                "analysis-limitation-9ea4465e300a90e3bc1461ce"
+              ],
+              "evidence_ids": []
+            },
+            "citation_ids": [],
+            "visibility": "secondary",
+            "kind": "limitations",
+            "items": [
+              {
+                "limitation_id": "analysis-limitation-9ea4465e300a90e3bc1461ce",
+                "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                "severity": "warning"
+              }
+            ]
+          },
+          {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 5,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-d0a90567c67dab26eb6acafc"
+              ]
+            },
+            "citation_ids": [
+              "citation-a754294d8fb199944aaabe30"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        ],
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-a754294d8fb199944aaabe30",
+            "evidence_id": "evidence-d0a90567c67dab26eb6acafc",
+            "source_type": "temporary_attachment",
+            "file_id": "att_13c04fba375646f6a349a7403e37bb4e",
+            "file_name": "视频总结.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b5 | chars:0-1009",
+            "preview_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，",
+            "score": null
+          }
+        ],
+        "artifacts": [],
+        "capabilities": [
+          {
+            "capability_id": "answer_view_v1",
+            "enabled": true,
+            "disabled_reason": null
+          },
+          {
+            "capability_id": "attachment-document.v2",
+            "enabled": true,
+            "disabled_reason": null
+          }
+        ],
+        "reason_codes": [
+          "DELIVERY_PLAN_DEGRADED",
+          "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+        ],
+        "created_at": "2026-11-02T08:35:29.390446Z",
+        "schema_version": "answer-view-model.v1",
+        "content_hash": "811e4a4f80281ec37828b97a6ea67cd4707816cd2e68a8e878683dc9fd0a085b"
+      }
+    },
+    {
+      "type": "done",
+      "request_id": "e1e415b7-33cd-422a-bc44-036ae09da34c",
+      "latency_ms": 25952
+    }
+  ]
+}

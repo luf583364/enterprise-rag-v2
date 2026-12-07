@@ -1,0 +1,41 @@
+{
+  "case_id": "REPORT-03",
+  "layer": "real_http",
+  "session": {
+    "session_id": "acfe2729d20944adbc80343ee90e7a0b",
+    "session_type": "dialogue",
+    "title": "验收他人附件报告",
+    "message_revision": 0,
+    "created_at": "2026-10-26T16:15:06.260263+00:00",
+    "updated_at": "2026-10-26T16:15:06.260263+00:00",
+    "network_binding": {
+      "session_id": "acfe2729d20944adbc80343ee90e7a0b",
+      "actor_id": "7f3ba825-9be9-43af-98c2-e67b0472a737",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T16:15:06.260263Z"
+    }
+  },
+  "request": {
+    "message": "请把附件中的制度整理为Word报告。",
+    "session_id": "acfe2729d20944adbc80343ee90e7a0b",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-774b3d6ce94e4885a2444da791c753aa",
+    "expected_session_revision": 0,
+    "attachment_refs": [
+      "att_614e248b7c9747258060a09ce37edd7d"
+    ],
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "status": 404,
+  "sse": "{\"detail\":{\"code\":\"attachment_delivery_source_unavailable\"}}",
+  "history": []
+}

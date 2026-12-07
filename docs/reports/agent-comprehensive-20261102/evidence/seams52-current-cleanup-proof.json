@@ -1,0 +1,88 @@
+{
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "activation_revision": 38,
+  "draft_unchanged": true,
+  "temporary_manager_absent": true,
+  "all_round_grants_revoked": true,
+  "grants": [
+    {
+      "grant_id": "e9897e8120494bf49d05dc1ca28dc78b",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "33edf303c8214b459c80a4ab20524a6b",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "f4f08389a0ed451dbe8539dcefbbb778",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "84aa0d37a5ae4794aebf0a01c155107e",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "7dfd6d6487f04325a1b75d02ffdc552a",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "0b4b8699e16a4345a6110e4835a248e7",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "816a1261f26a45c5b4c76a3b99dcc079",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "1dd7bba9da3f484b9c4fa6f4755d7458",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "3e20f5ec69184705aa3ff2f845b22606",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "3dd2d8c1db764d5b93a8231af78b37b9",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "91b00f18513643d5ad02cea3ae48ae00",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "03f787734f374c098d010c7c49644d17",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "d73327b2a2264d4e8e43ac7d33f69554",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "ee719119927447a4a415f6c3c2c5d7be",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "3441290d25904e2ebc740b1cfbde2efd",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "546561c6e6564264b28bf39e93de3776",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "71660bd70a56459fb2addd12feecf8f0",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "55d927c7c03f4ee79aadd6626f23f3a6",
+      "status": "REVOKED"
+    }
+  ],
+  "business_requests": 2,
+  "business_user_results_passed": 0,
+  "fixed_and_repair_supplier_calls": 23,
+  "state": "closed_after_recheck_predecessor_content_failure",
+  "checked_at": "2026-11-05T03:50:38.010996+00:00",
+  "draft_sha256": "e60ef8c9bedb1cbbb4e4227b4f2b18285f99b88dea1228d94b62dfc4bf80584a",
+  "stop_proof": "seams52-recheck-stop-proof.json"
+}

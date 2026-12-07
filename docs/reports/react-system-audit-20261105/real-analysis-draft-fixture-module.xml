@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="45" time="36.871" timestamp="2026-11-05T20:57:32.209135+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[supported]" time="2.146" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[wrong_slot]" time="0.963" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[declined]" time="0.758" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_document_returns_to_same_graph_with_original_budget[malformed]" time="0.804" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_draft_review_identity_mismatch_is_not_repairable" time="0.487" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[False]" time="0.924" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[True]" time="0.708" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_revision_can_rebind_only_already_read_source_chunks[targeted]" time="1.138" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel" time="0.997" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_explicitly_requested_content_cannot_be_silently_omitted_from_draft[advice]" time="0.800" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_explicitly_requested_content_cannot_be_silently_omitted_from_draft[current_status_and_confirmation]" time="0.815" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_workbook_with_missing_requested_source_class_returns_to_graph_before_writing" time="0.836" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_workbook_followup_reuses_only_verified_row_sources_and_delivers_prose" time="0.189"><failure message="AttributeError: 'types.SimpleNamespace' object has no attribute 'flags'">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.react-a6-real/coverage-module-tmp/test_workbook_followup_reuses_0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001CAABDDC500&gt;
+
+    @pytest.mark.anyio
+    async def test_workbook_followup_reuses_only_verified_row_sources_and_delivers_prose(tmp_path, monkeypatch):
+        import json
+        from app.api import bounded_agent as api
+        from app.application.bounded_chat_agent import BoundedChatAgent
+        from app.tests.test_bounded_chat_agent import Adapter, request, setup
+    
+        origin = request(attachment_refs=['attachment'])
+        store, previous = setup(tmp_path, origin)
+        previous_agent = BoundedChatAgent(store=store, run_id=previous, guard=lambda:[], query=None,
+            read_sources=lambda:(), bind_sources=lambda _:None)
+        prior_draft = draft().model_dump(mode='json')
+        prior_draft['claims'][0]['source_chunk_ids'] = ['inspection']
+        prior_draft['claims'][0]['record_set']['rows'] = [['检测警报后登记','原文明确']]
+        previous_agent.export('analysis','交接事项',['方法','来源类型'],[['检测警报后登记','原文明确']])
+        workbook = previous_agent.files_event(origin.session_id)
+        store.update(previous, status='completed', analysis_draft=prior_draft, sources={'attachment':{
+            'content_sha256':'a'*64, 'source_version':'1', 'manifest_hash':'b'*64,
+            'read_chunks':{'inspection':'检测警报后登记。','unselected':'其他段落。'},
+            'read_locators':{'inspection':{'source_span':'paragraph:1'},'unselected':{'source_span':'paragraph:2'}},
+        }})
+        chat = origin.model_copy(update={'message':'根据上面的表格写一段给值班员的交接提示。',
+            'client_correlation_id':'prose-after-workbook'})
+        state, _ = store.bind('owner', chat, 300)
+        run_id = state['run_id']
+        bindings, checked = [], []
+        monkeypatch.setattr(api,'guard',lambda store,id,*args:(checked.append(id),store.read(id))[1])
+        monkeypatch.setattr(api,'get_identity_service',lambda settings:NS(authorization=NS(resolve=lambda _:NS(has_capability=lambda capability:False))))
+        sources = NS(latest_generated_files=workbook, bind_agent_attachment=bindings.append)
+&gt;       agent = api.build_agent((store,run_id), chat, NS(), NS(data_query_rule_service=NS(list_rules=lambda **_:[])), NS(), sources)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:435: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+active = (&lt;app.infrastructure.storage.bounded_agent_runs.AgentRunStore object at 0x000001CAABC40530&gt;, '8b43c559f079bba51aed55798ad27581c0d1cc02aadbabb02631c9ebb8851b3a')
+request = ChatRequest(reasoning_effort=None, network_contract_version=None, answer_method=None, expected_network_binding_revisio...very_stream_version=None, verified_section_stream_version=None, expected_session_revision=0, clarification_resume=None)
+principal = namespace()
+container = namespace(data_query_rule_service=namespace(list_rules=&lt;function test_workbook_followup_reuses_only_verified_row_sources_and_delivers_prose.&lt;locals&gt;.&lt;lambda&gt; at 0x000001CAABE24680&gt;))
+settings = namespace()
+sources = namespace(latest_generated_files=AgentFilesEvent(type=&lt;EventType.agent_files: 'agent_files'&gt;, run_id='cceddbfd296619a9...0c054bcb9dcd185b10a27f04fdb0'),)), bind_agent_attachment=&lt;built-in method append of list object at 0x000001CAABDE15C0&gt;)
+
+    def build_agent(active,request,principal,container,settings,sources):
+        from app.application.bounded_chat_agent import BoundedChatAgent
+        from app.api.data_platform import _query
+        store,run_id=active;identities=get_identity_service(settings)
+    
+        def current():
+            guard(store,run_id,principal,container,identities,lambda actor:knowledge_scope(settings,actor))
+            actor=identities.authorization.resolve(principal)
+            if not actor.has_capability('business.analytics.execute'):return []
+            return [{'rule_id':r.rule_id,'display_name':r.display_name} for r in
+                    container.data_query_rule_service.list_rules(actor=actor) if r.can_execute]
+    
+        async def query(rule_id,start,end):
+            current()
+            actor=identities.authorization.resolve(principal)
+            rule=container.data_query_rule_service.require_query(actor=actor,rule_id=rule_id)
+            request_type=LogisticsDataQueryRequestV1 if rule.source_id.startswith('logistics_') else SalesDataQueryRequestV1
+            payload=request_type(rule_id=rule_id,rule_version=rule.rule_version,definition_hash=rule.definition_hash,
+                                 period_start=start,period_end_exclusive=end,granularity='month')
+            store.change(run_id,lambda s:s['rules'].update({rule_id:rule.definition_hash}))
+            result=await _query(payload,actor,principal,container,identities)
+            view=result.answer_view.model_dump(mode='json')
+            tables=[b for b in view['blocks'] if b['kind']=='data_table']
+            rows=[{c['column_id']:c['value'] for c in r['cells']} for r in tables[0]['rows']] if len(tables)==1 else []
+            columns=[c['column_id'] for c in tables[0]['columns']] if len(tables)==1 else []
+            # Preserve the verified view's values and order; never calculate business figures here.
+            values=[[int(Decimal(r[c])) if c.endswith('_count') and r[c] is not None else r[c] for c in columns] for r in rows]
+            return {'columns':columns,'rows':values,'answer_view':view,'request_id':result.request_id,
+                    'definition_hash':rule.definition_hash,'source_id':rule.source_id,
+                    'source_profile':get_app_config().analytics.get('source_profile','smoke'),
+                    'period_start':start,'period_end_exclusive':end}
+    
+        def read_sources():
+            current()
+            return container.office_skill_chat.materialize(identities.authorization.resolve(principal),request,
+                                                           include_current_text=False)
+    
+        def read_manifest(ref):
+            from app.domain.context.attachment_analysis import AttachmentAnalysisManifestV1
+            from app.domain.agent_run.attachment_read import AttachmentReadSource
+            current()
+            if ref not in request.attachment_refs:raise PermissionError('AGENT_ATTACHMENT_OUT_OF_SCOPE')
+            attachments=container.chat_attachment_store
+            actor=identities.authorization.resolve(principal)
+            record,raw=attachments.read_owned_analysis_manifest(ref,actor_id=actor.actor_id,session_id=request.session_id)
+            _,original=attachments.read_owned_original(ref,actor_id=actor.actor_id,session_id=request.session_id)
+            manifest=AttachmentAnalysisManifestV1.model_validate_json(raw)
+            if (manifest.attachment_ref!=ref or sha256('\n'.join(s.text for s in manifest.segments).encode()).hexdigest()!=manifest.content_hash):
+                raise ValueError('AGENT_ATTACHMENT_MANIFEST_CHANGED')
+            return AttachmentReadSource(manifest,record.created_at,sha256(original).hexdigest())
+    
+        def read_generated_tables(ref):
+            from openpyxl import load_workbook
+            from app.application.bounded_agent_table_edit import build_generated_table_base
+            from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1
+    
+            current()
+            if ref not in request.attachment_refs:raise PermissionError('AGENT_ATTACHMENT_OUT_OF_SCOPE')
+            manifest=sources.latest_generated_files
+            if manifest is None:return ()
+            if manifest.session_id!=request.session_id:raise PermissionError('AGENT_GENERATED_TABLE_SESSION_MISMATCH')
+            previous=guard(store,manifest.run_id,principal,container,identities,lambda actor:knowledge_scope(settings,actor))
+            if previous['session_id']!=request.session_id or previous['status']!='completed':
+                raise PermissionError('AGENT_GENERATED_TABLE_UNAVAILABLE')
+            if not previous.get('analysis_draft'):return ()  # Query/extracted files have no bound Analysis rows.
+            draft=AttachmentAnalysisDraftV1.model_validate(previous['analysis_draft'])
+            if not any(claim.record_set is not None and claim.source_refs==(ref,) for claim in draft.claims):
+                return ()  # A legitimate read of another file has no applicable editing base.
+            bases=[];pins=[]
+            for item in manifest.files:
+                artifact,path=artifact_file(store,previous,item.artifact_id,item.sha256)
+                if artifact['filename']!=item.filename:raise ValueError('AGENT_GENERATED_TABLE_FILE_CHANGED')
+                book=load_workbook(path,read_only=True,data_only=False)
+                try:
+                    if not book.sheetnames:raise ValueError('AGENT_GENERATED_TABLE_CONTENT_CHANGED')
+                    sheet=book.worksheets[0]
+                    values=list(sheet.values)
+                    columns=artifact.get('columns');rows=artifact.get('rows')
+                    if (not columns or not rows or sheet.title in {'来源明细','交付说明'}
+                            or values!=[tuple(columns),*map(tuple,rows)]):
+                        raise ValueError('AGENT_GENERATED_TABLE_CONTENT_CHANGED')
+                    base=build_generated_table_base(
+                        base_ref='generated-'+sha256(f'{manifest.run_id}\n{item.artifact_id}\n{item.sha256}'.encode()).hexdigest(),
+                        sheet_name=sheet.title,columns=list(values[0]),rows=[list(row) for row in values[1:]],analysis_draft=draft)
+                finally:book.close()
+                if any(row.source_refs!=(ref,) for row in base.rows):
+                    return ()
+                bases.append(base)
+                pins.append({'run_id':manifest.run_id,'artifact_id':item.artifact_id,'sha256':item.sha256})
+            def retain(state):
+                existing=state.setdefault('base_files',[])
+                for pin in pins:
+                    if pin not in existing:existing.append(pin)
+                # The prior guard checked these exact bytes/version and each row was
+                # bound to the delivered workbook. Reuse only its pinned evidence.
+                prior_source=previous['sources'].get(ref, {})
+                prior_chunks=prior_source.get('read_chunks', {})
+                prior_locators=prior_source.get('read_locators', {})
+                required={chunk for base in bases for row in base.rows for chunk in row.source_chunk_ids or ()}
+                if required and required &lt;= prior_chunks.keys() and required &lt;= prior_locators.keys():
+                    selected={chunk:text for chunk,text in prior_chunks.items() if chunk in required}
+                    current_source=state['sources'].get(ref, {})
+                    if current_source and any(current_source.get(key)!=prior_source.get(key)
+                            for key in ('content_sha256','source_version','manifest_hash')):
+                        raise ValueError('AGENT_ATTACHMENT_MANIFEST_CHANGED')
+                    chunks={**selected,**current_source.get('read_chunks', {})}
+                    locators={**{chunk:prior_locators[chunk] for chunk in selected},**current_source.get('read_locators', {})}
+                    reused=[chunk for chunk in chunks if chunk in current_source.get('reused_chunk_ids', ())
+                            or chunk not in current_source.get('read_chunks', {})]
+                    text='\n'.join(chunks.values())
+                    state['sources'][ref]={**prior_source,**current_source,'read_chunks':chunks,
+                        'read_locators':locators,'reused_chunk_ids':reused,'text':text,'text_sha256':sha256(text.encode()).hexdigest()}
+            if pins:store.change(run_id,retain)
+            return tuple(bases)
+    
+        def pin_citations(items):
+            allowed=(store.read(run_id).get('knowledge_scope') or {}).get('kb_ids',[])
+            targets=[]
+            for item in items:
+                if item.source_type not in {'chunk','table_fact'} or not getattr(item,'file_id',None) or not allowed:continue
+                matches=[kb for kb in allowed if container.knowledge_base_change_store.get_document(kb,item.file_id) is not None]
+                if len(matches)!=1:raise PermissionError('agent_citation_scope_unavailable')
+                targets.append({'kb_id':matches[0],'document_id':item.file_id})
+            def retain(state):
+                pinned=state.setdefault('knowledge_documents',[])
+                for target in targets:
+                    if target not in pinned:pinned.append(target)
+            store.change(run_id,retain)
+    
+        def capabilities():
+            actor=identities.authorization.resolve(principal)
+            return {'knowledge':{'status':'available_on_call' if actor.has_capability('knowledge.query.execute') else 'unavailable'},
+                    'attachments':{'status':'available' if request.attachment_refs else 'missing_input'},
+                    'office':{'status':'explicit_skill_required'},
+                    'reports':{'standard_sales':bool(getattr(getattr(settings,'flags',None),'governed_standard_reports_v1',False)),
+                               'standard_logistics':bool(getattr(getattr(settings,'flags',None),'governed_logistics_reports_v1',False))}}
+    
+        return BoundedChatAgent(store=store,run_id=run_id,guard=current,query=query,capabilities=capabilities,
+&gt;                               knowledge_selection_enabled=getattr(settings.flags,'bounded_goal_selection_v1',False),
+                                                                    ^^^^^^^^^^^^^^
+                                read_sources=read_sources,read_manifest=read_manifest,bind_sources=sources.bind_agent_attachment,
+                                read_generated_tables=read_generated_tables,
+                                pin_citations=pin_citations,
+                                pin_knowledge=lambda:store.update(run_id,knowledge_scope=knowledge_scope(settings,identities.authorization.resolve(principal))))
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'flags'
+
+apps\api\app\api\bounded_agent.py:175: AttributeError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_limitations_without_verified_content_do_not_complete_task" time="0.521" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[supported]" time="0.900" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[supported_after_format_error]" time="1.035" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[source_label]" time="0.957" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[accepted_row]" time="0.955" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[width]" time="0.944" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[duplicate]" time="0.961" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[declined]" time="0.762" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_rejected_table_row_uses_remaining_main_call_before_export[unchanged]" time="0.871" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_of_generated_table_preserves_all_original_cells[False]" time="0.924" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_of_generated_table_preserves_all_original_cells[True]" time="0.953" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[before_checkpoint]" time="0.903" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[after_feedback]" time="0.941" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_repair_resumes_same_checkpoint_and_restrictions[after_submission]" time="1.077" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_reverification_failure_never_exports_a_late_or_unverified_file[provider]" time="0.796" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_reverification_failure_never_exports_a_late_or_unverified_file[cancelled]" time="0.790" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_refuses_missing_or_changed_verified_rows[rows0]" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_refuses_missing_or_changed_verified_rows[rows1]" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_uses_verified_identity_and_preserves_cells" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_partial_export_keeps_only_verified_rows_in_submitted_order" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_export_retains_range_limitations_when_all_candidate_rows_pass" time="0.627" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_projects_old_cells_and_verifies_appended_values[False]" time="0.636" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_projects_old_cells_and_verifies_appended_values[True]" time="0.634" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_parameter_feedback_names_only_missing_fields_and_preserves_zero_index[missing0]" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_parameter_feedback_names_only_missing_fields_and_preserves_zero_index[missing1]" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_record_parameter_feedback_names_only_missing_fields_and_preserves_zero_index[missing2]" time="0.003" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-False]" time="0.584" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-True]" time="0.758" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[False-prose]" time="0.791" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-False]" time="0.634" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-True]" time="0.767" /><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_graph_submits_candidate_once_and_exports_only_verified_result[True-prose]" time="0.744" /></testsuite></testsuites>

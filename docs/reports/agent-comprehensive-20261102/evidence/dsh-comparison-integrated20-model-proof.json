@@ -1,0 +1,52 @@
+[
+  {
+    "case": "dsh-comparison-integrated20-1",
+    "release": "1605f2ff47564b5bad5238ccd4fa210d",
+    "models": {
+      "deepseek-v4-pro": 17
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 17
+    },
+    "source_refs": [
+      "att_62721193d6ed478ca64805398540cfa8"
+    ]
+  },
+  {
+    "case": "dsh-comparison-integrated20-2",
+    "release": "1605f2ff47564b5bad5238ccd4fa210d",
+    "models": {
+      "deepseek-v4-pro": 3
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 3
+    },
+    "source_refs": []
+  },
+  {
+    "case": "dsh-comparison-integrated20-missing-ui",
+    "release": "1605f2ff47564b5bad5238ccd4fa210d",
+    "models": {
+      "deepseek-v4-pro": 4
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 4
+    },
+    "source_refs": [
+      "att_f9f1b9b3d2f54551be45235c940a29e1"
+    ]
+  },
+  {
+    "case": "dsh-comparison-integrated20-holdout-ui",
+    "release": "1605f2ff47564b5bad5238ccd4fa210d",
+    "models": {
+      "deepseek-v4-pro": 7
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 7
+    },
+    "source_refs": [
+      "att_60a1c6b474594e3d95c492189e26cd52"
+    ]
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "status": "stopped_snapshot_preparation_only",
+  "files": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "c764d163f8848c6e95f1881106f682ad14411c041e9a641a65d5e0d8e7fd77b8",
+      "approved_sha256": "c567f04466cc756dd1e155352057fba86ac3f1065bc8c3c63b36f691bfafc175",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated38\\apps\\api\\app\\application\\bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/application/chat_model_sources.py",
+      "before_sha256": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32",
+      "approved_sha256": "0b4a24af9fd5f52e20aa8edaa5ad8049035aa1abf5e6cccc076651adbad21340",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated38\\apps\\api\\app\\application\\chat_model_sources.py"
+    }
+  ],
+  "unchanged_root_and_snapshot": {
+    "apps/api/app/domain/context/resolver.py": "83de40ed764029ad1844ee3eba11c69f2e4f51f13512aaf52cad072889185942",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "908ac74da07b65a61fdcf718801fa9166b194ee871e9f663d14cd1378f6b0d8e"
+  },
+  "prior_imported_snapshot_files_verified_unchanged": 710,
+  "rollback": "Restore only the two backups to their identical relative snapshot paths; verify before_sha256. Keep API stopped. Do not change model configuration or grants."
+}

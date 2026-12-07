@@ -1,0 +1,19 @@
+﻿{
+    "shared_services_touched":  false,
+    "checked_at":  "2026-11-02T16:25:57.4274218+08:00",
+    "isolated_services":  [
+                              {
+                                  "port":  5118,
+                                  "stopped":  true,
+                                  "pid":  34144,
+                                  "owned_script":  "tests/agent_acceptance/serve.py"
+                              },
+                              {
+                                  "port":  5188,
+                                  "stopped":  true,
+                                  "pid":  35344,
+                                  "owned_script":  "tests/agent_acceptance/frontend.mjs"
+                              }
+                          ],
+    "artifacts_preserved":  true
+}

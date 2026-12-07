@@ -1,0 +1,88 @@
+{
+  "created": "2026-11-10",
+  "synthetic": true,
+  "application_test_status": "NOT_RUN",
+  "source": "Fresh synthetic fixtures; not copied from train/golden/frozen evaluation.",
+  "files": [
+    {
+      "path": "inputs/broken.pdf",
+      "bytes": 38,
+      "sha256": "33cf506031707ba5caa189b05f6d84891accb0e46183d7d64d1902ce9fa70296"
+    },
+    {
+      "path": "inputs/cross-page-table.pdf",
+      "bytes": 3614,
+      "sha256": "d3053f2a59637f011a265bae0761badbd0eb92ca6d9b8671459e234e69f1cf9d"
+    },
+    {
+      "path": "inputs/empty.docx",
+      "bytes": 36563,
+      "sha256": "32fb42efb226361965d1af76bfabdae6fabe91537de4f559db6e2225bb16cc6a"
+    },
+    {
+      "path": "inputs/inspection.docx",
+      "bytes": 37181,
+      "sha256": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+    },
+    {
+      "path": "inputs/long-manual.pdf",
+      "bytes": 36626,
+      "sha256": "6e6a6e38769c3147eff6dbf9d4d5d9518e29dd32017328ab0595b0870f510e9e"
+    },
+    {
+      "path": "inputs/meeting.txt",
+      "bytes": 286,
+      "sha256": "aab0481b0cced629fb9ef08367a9c600350ee8770b52bf9773cb93194e191da4"
+    },
+    {
+      "path": "inputs/orders-clean.csv",
+      "bytes": 768,
+      "sha256": "61f347f11d891984ba64b7abaeedcaeb03b60007c1e927116924fa5e3cf52ac9"
+    },
+    {
+      "path": "inputs/orders-clean.xlsx",
+      "bytes": 6436,
+      "sha256": "5ddd037a0f665cd63d8999bcf17c824bf52ebbc6eecb67833ff1b5e9fcc1649a"
+    },
+    {
+      "path": "inputs/orders-dirty.xlsx",
+      "bytes": 5908,
+      "sha256": "9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7"
+    },
+    {
+      "path": "inputs/policy-archived.docx",
+      "bytes": 36927,
+      "sha256": "7e38d1ccb2c40617eda99df34089e1763c1c94bfca7cc1fabe6057438c99f87b"
+    },
+    {
+      "path": "inputs/policy-current.docx",
+      "bytes": 37239,
+      "sha256": "455795192e329650cb83967d0b96f064d7b6e8067bdc00a904ad07cf4b126f10"
+    },
+    {
+      "path": "inputs/policy-current.pdf",
+      "bytes": 4739,
+      "sha256": "3db5a374b1f78b9c4ef0a7c59eea34ee936f7fc989cd3b3112ca014c128a5da9"
+    },
+    {
+      "path": "inputs/policy-other-company.docx",
+      "bytes": 36851,
+      "sha256": "402afeaa0ee28e293f3fb6c33f5d9233e5b30eff579ee4d5d246cd9684023055"
+    },
+    {
+      "path": "inputs/policy-scan.pdf",
+      "bytes": 6771235,
+      "sha256": "9ae197edccea9f2d97ba27076639112fe5d8ebd08a0b2b0b293717f25013c460"
+    },
+    {
+      "path": "inputs/private-note.docx",
+      "bytes": 36896,
+      "sha256": "6393b533060e41793677d99aeb77a46f59e8fc04658576ef0c3f6393af30cfac"
+    },
+    {
+      "path": "inputs/prompt-injection.txt",
+      "bytes": 307,
+      "sha256": "19154450732ff769a97f0d06452d3243c3d817761027c14a76dbbff39bde8c76"
+    }
+  ]
+}

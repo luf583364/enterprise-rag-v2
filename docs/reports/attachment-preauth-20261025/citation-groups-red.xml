@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="3" time="4.887" timestamp="2026-10-26T08:58:01.371099+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_citation_groups" name="test_small_contiguous_rows_offer_explicit_source_group_without_text_loss" time="3.532"><failure message="KeyError: 'citation_groups'">def test_small_contiguous_rows_offer_explicit_source_group_without_text_loss():
+        source = source_input(61)
+        data = prompt_data(_map_prompt("Analyze", source.evidence.items))
+&gt;       assert data["citation_groups"] == [{"group_id": "G1", "evidence_ids": [f"E{i+1}" for i in range(61)]}]
+               ^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'citation_groups'
+
+apps\api\app\tests\test_attachment_citation_groups.py:34: KeyError</failure></testcase><testcase classname="app.tests.test_attachment_citation_groups" name="test_only_explicitly_selected_group_expands_to_original_ids[group]" time="0.014"><failure message="AssertionError: assert 'unsupported' == 'ready'&#10;  &#10;  - ready&#10;  + unsupported">selection = 'group'
+
+    @pytest.mark.parametrize("selection", ["group", "single"])
+    def test_only_explicitly_selected_group_expands_to_original_ids(selection):
+        source = source_input()
+    
+        class Completion:
+            def complete(self, request):
+                data = prompt_data(request.prompt)
+                ids = [data["citation_groups"][0]["group_id"]] if selection == "group" else ["E1"]
+                return json.dumps({"claims":[{"role":"finding", "text":"Synthetic rows are complete.", "evidence_ids":ids}]})
+    
+        result = AttachmentSemanticAnalysisStrategy(Completion()).propose(source)
+&gt;       assert result.outcome == "ready"
+E       AssertionError: assert 'unsupported' == 'ready'
+E         
+E         - ready
+E         + unsupported
+
+apps\api\app\tests\test_attachment_citation_groups.py:50: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_citation_groups" name="test_only_explicitly_selected_group_expands_to_original_ids[single]" time="0.014" /></testsuite></testsuites>

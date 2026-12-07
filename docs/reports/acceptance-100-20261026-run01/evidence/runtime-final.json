@@ -1,0 +1,50 @@
+﻿{
+    "health":  {
+                   "status":  "ok",
+                   "version":  "0.0.0"
+               },
+    "captured_at":  "2026-10-26T20:34:08.7798300+08:00",
+    "processes":  [
+                      {
+                          "ProcessId":  31780,
+                          "ParentProcessId":  58684,
+                          "CreationDate":  "\/Date(1792996116954)\/",
+                          "ExecutablePath":  "E:\\node\\node.exe",
+                          "CommandLine":  "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+                      },
+                      {
+                          "ProcessId":  3308,
+                          "ParentProcessId":  20412,
+                          "CreationDate":  "\/Date(1793010834959)\/",
+                          "ExecutablePath":  "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe",
+                          "CommandLine":  "\"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\.venv\\Scripts\\python.exe\" -m app.main --no-reload"
+                      },
+                      {
+                          "ProcessId":  48952,
+                          "ParentProcessId":  3308,
+                          "CreationDate":  "\/Date(1793010834967)\/",
+                          "ExecutablePath":  "E:\\python3.12.8\\python.exe",
+                          "CommandLine":  "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload"
+                      }
+                  ],
+    "readiness":  {
+                      "status":  "ready",
+                      "version":  "0.0.0",
+                      "checks":  {
+                                     "config":  true,
+                                     "runtime":  true
+                                 }
+                  },
+    "listeners":  [
+                      {
+                          "LocalPort":  5173,
+                          "OwningProcess":  31780,
+                          "LocalAddress":  "127.0.0.1"
+                      },
+                      {
+                          "LocalPort":  5100,
+                          "OwningProcess":  48952,
+                          "LocalAddress":  "127.0.0.1"
+                      }
+                  ]
+}

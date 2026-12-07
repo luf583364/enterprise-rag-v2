@@ -1,0 +1,42 @@
+{
+  "acceptance_batch": "seams54",
+  "approved_by_root": true,
+  "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+  "baseline_candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+  "changed_source_paths": [
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "apps/api/app/application/attachment_verification_alignment.py"
+  ],
+  "first_deviation_evidence_sha256": {
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-1-independent-review.json": "99e9e2413d7c8a644b5fcdc50d9437ab2f959cae7ce8883d0595b6f17b950606",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams53-fields-roles-1-independent-wire.jsonl": "2087955c41130b2a29f5564018f8b6f3c277b22e5aaa50f73d157de7bbdd07fe",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams54-fixed-setup-reconcile.json": "c64fabc2b48b0fd81082074c374bb0de2128669d0e6b69e9c298e74ad160c884"
+  },
+  "case_ids": [
+    "C01_missing_status_and_needed_information",
+    "C02_grounded_unknown_and_needed_information",
+    "R46_actual_added_future",
+    "S01_legal_paraphrase",
+    "S02_added_period",
+    "S03_added_object",
+    "S04_explicit_new_proposal",
+    "S05_current_status_unknown",
+    "H01_grounded_unknown",
+    "H02_unsupported_premise_in_advice"
+  ],
+  "supplier_call_limit": 20,
+  "impact_by_case": {
+    "C01_missing_status_and_needed_information": "affected",
+    "C02_grounded_unknown_and_needed_information": "affected",
+    "R46_actual_added_future": "affected",
+    "S01_legal_paraphrase": "affected",
+    "S02_added_period": "affected",
+    "S03_added_object": "affected",
+    "S04_explicit_new_proposal": "affected",
+    "S05_current_status_unknown": "affected",
+    "H01_grounded_unknown": "affected",
+    "H02_unsupported_premise_in_advice": "affected"
+  },
+  "rationale": "This is the first dispatched fixed judgement set in the new GLM publication. Prior setup failed before uploads/grants/model calls and remains charged zero in the preserved ledger. Shared schema, repair deadlines and typed recipient changes affect the previous candidate; every case also sees the approved verifier replacement.",
+  "scope": "Initial pool only. Ten frozen inputs and expectations unchanged; one call per case plus existing one technical protocol repair; no semantic retry."
+}

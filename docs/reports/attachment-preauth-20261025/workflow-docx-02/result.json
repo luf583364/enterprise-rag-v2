@@ -1,0 +1,438 @@
+{
+  "started_at": "2026-10-25T16:00:07.029Z",
+  "kind": "docx",
+  "mocked_responses": 0,
+  "chat": [
+    {
+      "payload": {
+        "message": "请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+        "session_id": "session-43cbea45-4cb8-4a88-8378-afd5209ae79d",
+        "history": [],
+        "stream": true,
+        "workspace_mode": "auto",
+        "execution_progress_version": "execution-task-progress.v2",
+        "report_delivery_progress_version": "report-delivery-progress.v1",
+        "delivery_stream_version": "delivery-stream.v1",
+        "client_correlation_id": "turn-88675245-bd35-4152-ba27-ae6b8fc45137",
+        "expected_session_revision": 2,
+        "attachment_refs": [
+          "att_444e59408b704c1596621181d793de6d"
+        ],
+        "attachment_analysis_refresh": false,
+        "delivery_preference": "answer",
+        "network_contract_version": "network-policy.v1",
+        "answer_method": "cloud",
+        "expected_network_binding_revision": 3
+      },
+      "at": "2026-10-25T16:00:33.775Z"
+    }
+  ],
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/messages/34e8f91ae6094e4b8e6cc01c72b19816/feedback",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-c8561e3f-d54a-4880-8113-3212b5f3ac1c/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/attachments/originals",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/attachments/originals/att_444e59408b704c1596621181d793de6d/jobs",
+      "status": 202
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/jobs/attjob_00724f5f374f40f78ba7a124e21e37a2",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/jobs/attjob_00724f5f374f40f78ba7a124e21e37a2",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/memory-capability",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "history_before": [
+    {
+      "message_id": "94cce06cb9784f988f07178d3d952770",
+      "session_id": "session-43cbea45-4cb8-4a88-8378-afd5209ae79d",
+      "role": "user",
+      "content": "请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_68c8609979c544248257382f01ca8b50"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T15:14:51.843871+00:00"
+    },
+    {
+      "message_id": "36be84a4928b40bb9fd0b9dc7738e2cf",
+      "session_id": "session-43cbea45-4cb8-4a88-8378-afd5209ae79d",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "56297b13-87c8-458f-a601-bdaab8631f76",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T15:16:07.212660+00:00"
+    }
+  ],
+  "parsed_at": "2026-10-25T16:00:32.666Z",
+  "chat_status": 200,
+  "history_after": [
+    {
+      "message_id": "94cce06cb9784f988f07178d3d952770",
+      "session_id": "session-43cbea45-4cb8-4a88-8378-afd5209ae79d",
+      "role": "user",
+      "content": "请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_68c8609979c544248257382f01ca8b50"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T15:14:51.843871+00:00"
+    },
+    {
+      "message_id": "36be84a4928b40bb9fd0b9dc7738e2cf",
+      "session_id": "session-43cbea45-4cb8-4a88-8378-afd5209ae79d",
+      "role": "assistant",
+      "content": "附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "56297b13-87c8-458f-a601-bdaab8631f76",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T15:16:07.212660+00:00"
+    },
+    {
+      "message_id": "d78ba372d4a34e5191ee9505c73b9e01",
+      "session_id": "session-43cbea45-4cb8-4a88-8378-afd5209ae79d",
+      "role": "user",
+      "content": "请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_444e59408b704c1596621181d793de6d"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 3,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-25T16:00:38.108096+00:00"
+    },
+    {
+      "message_id": "bbab4464a0ad4258896cb0e8f80b09e0",
+      "session_id": "session-43cbea45-4cb8-4a88-8378-afd5209ae79d",
+      "role": "assistant",
+      "content": "附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "7d22fada-ca9c-478b-8c52-7259c4053cbf",
+      "ordinal": 4,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_DELIVERY_NOT_DELIVERABLE",
+      "created_at": "2026-10-25T16:02:08.120893+00:00"
+    }
+  ],
+  "live_text": "A\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n更早\n智能对话 81\n10/25\n智能对话 73\n10/25\n智能对话 80\n10/25\n智能对话 79\n10/25\n智能对话 78\n10/25\n智能对话 76\n10/25\n智能对话 77\n10/25\n智能对话 75\n10/25\n智能对话 74\n10/25\n智能对话 72\n10/24\n诊断强制记录验收（公开合成问题）\n10/24\n智能对话 70\n10/23\n快照采集验收（公开合成问题）\n10/23\n智能对话 68\n10/23\n智能对话 67\n10/23\n智能对话 66\n10/22\n知识内容问答日期边界验证\n10/22\n知识内容问答日期边界验证\n10/22\n知识内容问答日期边界验证\n10/22\n知识内容问答日期边界验证\n10/22\n可靠性验收（公开合成）\n10/22\n智能对话 60\n10/22\n智能对话 59\n10/22\n智能对话 58\n10/22\n智能对话 57\n10/22\n智能对话 56\n10/22\n智能对话 55\n10/22\n智能对话 54\n10/22\n10/21\n分析2025全年销售额\n10/21\n查询2025年销售总额\n10/21\n10/21\n10/21\n10/21\n受控月度汇总模型解读验收\n10/21\n受控月度汇总模型解读验收·总额\n10/20\n受控月度汇总模型解读验收·总额\n10/20\n受控月度汇总模型解读验收\n10/20\n受控月度汇总模型解读验收\n10/20\n受控月度汇总模型解读验收\n10/20\n年度销售查询修复验收\n10/20\n月度解读与流式交付验收\n10/20\n综合方案LF标准报表本地技术复验\n10/20\n综合方案LF标准报表本地技术复验\n10/20\n综合方案在途刷新before（合成）\n10/20\n综合方案LF标准报表本地技术复验\n10/20\n综合方案日期追问after（公开合成）\n10/20\n综合方案日期追问before（公开合成）\n10/20\nR2公开合成TXT原件上传（不解析）\n10/20\n综合方案显式停止after（合成）\n10/20\n综合方案在途刷新after（合成）\n10/20\n综合方案句中指代after（合成）\n10/20\n综合方案句中指代after（合成）\n10/20\n综合方案在途刷新before（合成）\n10/20\n综合方案句中指代before（合成）\n10/20\n综合方案普通概括修后复验（合成）\n10/20\n综合方案刷新恢复合成验证\n10/20\n综合方案准入形状after（合成）\n10/20\n综合方案准入形状after（合成）\n10/20\n综合方案准入形状before（合成）\n10/20\n综合方案准入形状before（合成）\n10/20\n比较两文档用途内容与差异\n10/19\n归纳碳纤维产品定位与技术优势\n10/17\n比较两文档用途核心与差异\n10/17\n归纳碳纤维项目技术特点与产品定位\n10/17\n归纳碳纤维项目技术特点与产品定位\n10/17\n比较两文档用途核心与差异\n10/17\n10/17\n默写醉翁亭记\n10/17\n10/16\n介绍一下东华能源\n10/14\n普通对话\n09/23\n查询订单RD3601803140042\n09/20\n对比2019年和2020年销售额\n09/17\n查询T03订单销售记录概要\n09/11\n自己\n09/02\n查询订单RD3601803140042\n09/01\n查询订单RD3601803140042\n08/14\n查询订单RD3601803140042\n07/27\n查询订单RD3601803140042\n07/27\n查询订单RD3601803140042\n07/27\n\n81 个对话 · 按时间分组\n\n智能对话 81\n本次附件\n对话目录\n2\n个问题\n需求文档.docx\n\n请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 23:14\n复制\nDHE 助手\n周日 23:16\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n需求文档.docx\n\n请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n00:00\n复制\nDHE 助手\n00:00\n处理失败\n进度已停止更新\n查看 1 个处理步骤\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "reloaded_text": "A\n配色\n智能对话 81\n本次附件\n对话目录\n2\n个问题\n需求文档.docx\n\n请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n周日 23:14\n复制\nDHE 助手\n周日 23:16\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n需求文档.docx\n\n请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n00:00\n复制\nDHE 助手\n00:02\n处理失败\n回答未完成\n\n附件分析未能完成，本次未生成可交付的分析结果，请查看处理详情。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "grant_writes": [],
+  "gate": "captured_requires_semantic_review",
+  "finished_at": "2026-10-25T16:02:19.707Z"
+}

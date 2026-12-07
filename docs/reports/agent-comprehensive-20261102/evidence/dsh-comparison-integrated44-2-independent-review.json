@@ -1,0 +1,65 @@
+{
+  "case": "dsh-comparison-integrated44-2",
+  "reviewer": "dsh_entry",
+  "run_id": "b3b268eff02b54fc3f14729539214e1d2630c98353eb44095d18c41813492caa",
+  "session_id": "1d6acda48fab4fb08d9bd4e8fbc82cbd",
+  "source_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "assessment": "FAIL_FULL_CONTENT_ACCEPTANCE",
+  "continue_R3_as_accepted_chain": false,
+  "same_session_as_accepted_R1_recheck": true,
+  "basis": [
+    "Actual downloaded dsh-comparison-integrated44-2-analysis.xlsx opened locally with openpyxl",
+    "dsh-comparison-integrated44-2-downloads.json and state.files",
+    "dsh-comparison-integrated44-2-state.json analysis_draft",
+    "dsh-comparison-integrated44-2-model-wire.json (zero-based indexes)",
+    "Accepted R1 recheck content and unchanged original source"
+  ],
+  "artifact": {
+    "artifact_id": "analysis",
+    "sha256": "1c4a28487395d13edd856eaef9152ad0113cc884f65c939032af9107e9e31f73",
+    "actual_hash_matches_manifest_and_download": true,
+    "download_http_status": 200,
+    "business_sheet": "行动清单",
+    "columns": ["主题", "行动建议", "具体做法", "来源类型"],
+    "data_rows": 1,
+    "rows": [
+      {
+        "physical_row": 2,
+        "values": ["嘴笨、反应慢怎么办", "坚持书写", "每周固定写一篇亲身经历复盘，并用第三视角来叙述，以训练复述能力和逻辑表达", "补充建议"],
+        "content_assessment": "Correctly preserves the new weekly third-perspective experience-review proposal and labels it supplementary.",
+        "coverage_assessment": "Does not separately preserve the original explicit retelling method or original writing method with their original-source classification. Shared wording within a supplementary proposal is not equivalent to retaining both source methods."
+      }
+    ],
+    "source_detail": {
+      "result_sheet": "行动清单",
+      "result_physical_row": 2,
+      "reference": "answer-view-2c703b8dc50d0de35c11609f",
+      "record_sheet": "attachment-records-8f0fa411c6f8805f142c367d",
+      "record_row": 1,
+      "assessment": "Matches the current run's generated record. This records provenance of the existing row, not completeness of the original methods."
+    }
+  },
+  "coverage": {
+    "four_requested_columns": "pass",
+    "supplementary_weekly_practice": "pass",
+    "original_third_perspective_retelling": "missing_as_original_method",
+    "original_writing": "missing_as_original_method",
+    "process_condition_distortion": "not_introduced_in_this_table",
+    "unsupported_media_genre": "not_introduced_in_this_table",
+    "fixed_expected_row_count_used": false
+  },
+  "first_deviation": {
+    "location": "wire[1] submit_attachment_analysis record_set.rows",
+    "finding": "Only one recommendation row is submitted. The state draft and delivered workbook contain the same row. The missing original methods were never submitted and were not removed by verification or export.",
+    "history_available": "wire[0] already contains the complete accepted prior assistant answer, including core finding 3 explicitly naming third-perspective retelling and writing, and the separately labelled supplementary practice. The omission cannot be attributed to those methods being absent from model history.",
+    "boundary": "This locates an observable candidate-coverage failure; it does not claim knowledge of the model's hidden reason for selecting one row."
+  },
+  "prospective_R3_selection": {
+    "frozen_before_any_R3_review": true,
+    "actual_expression_related_physical_rows": [2],
+    "reason": "The only existing data row concerns an expression practice.",
+    "boundary": "The base table has already failed completeness. Selecting its one relevant row would not prove that the accepted first answer's full original-method coverage survived the multi-turn chain. Do not treat this selection as approval to proceed."
+  },
+  "execution": {"status": "completed", "elapsed_seconds": 23.007341599994106},
+  "review_constraints": "Local read-only artifact and evidence inspection. No network, model calls, production edits or changes to frozen expectations."
+}

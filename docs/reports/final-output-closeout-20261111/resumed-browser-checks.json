@@ -1,0 +1,302 @@
+{
+  "checks": [
+    {
+      "case": "03",
+      "kind": "actual_current_model_answer_in_actual_Vue_theme",
+      "copyEqual": true
+    },
+    {
+      "case": "05",
+      "kind": "actual_current_model_answer_in_actual_Vue_theme",
+      "copyEqual": true
+    },
+    {
+      "case": "09",
+      "kind": "real_generated_file_UI_download_and_real_server_memory_replay",
+      "singleLink": true,
+      "downloadBytesEqual": true,
+      "historyDownloadBytesEqual": true
+    },
+    {
+      "case": "07",
+      "kind": "actual_API_partial_history_in_current_theme",
+      "historyBodyEqual": true,
+      "complete": false
+    },
+    {
+      "case": "06",
+      "kind": "actual_governed_delivery_output_rendering",
+      "requestedTableRendered": false
+    }
+  ],
+  "downloadHits": 2,
+  "loaded": [
+    "/src/components/MessageBubble.vue",
+    "/src/components/chat-home/SafeMarkdownContent.vue",
+    "/src/utils/safeMarkdown.ts"
+  ],
+  "errors": [],
+  "external": [],
+  "requests": [
+    [
+      "GET",
+      "/api/sessions"
+    ],
+    [
+      "GET",
+      "/api/report-notifications"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments/capability"
+    ],
+    [
+      "GET",
+      "/api/notifications/capability"
+    ],
+    [
+      "GET",
+      "/api/model-access/v1/availability"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments/capability"
+    ],
+    [
+      "GET",
+      "/api/model-access/v1/availability"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/messages"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/pending-task"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/pending-task"
+    ],
+    [
+      "GET",
+      "/api/chat/agent-runs"
+    ],
+    [
+      "GET",
+      "/api/chat/agent-runs"
+    ],
+    [
+      "GET",
+      "/api/reports/tasks"
+    ],
+    [
+      "GET",
+      "/api/notifications/capability"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/memory-capability"
+    ],
+    [
+      "POST",
+      "/api/chat"
+    ],
+    [
+      "POST",
+      "/api/sessions/example-session-1/messages"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/pending-task"
+    ],
+    [
+      "GET",
+      "/api/notifications/capability"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/messages"
+    ],
+    [
+      "POST",
+      "/api/sessions/example-session-1/messages"
+    ],
+    [
+      "GET",
+      "/api/chat/agent-runs/a9e989b631d931e67df6bdfe5ae807c59218400db627f364f257b4ef8d9c86ba/files/extracted"
+    ],
+    [
+      "GET",
+      "/api/sessions"
+    ],
+    [
+      "GET",
+      "/api/report-notifications"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments/capability"
+    ],
+    [
+      "GET",
+      "/api/notifications/capability"
+    ],
+    [
+      "GET",
+      "/api/model-access/v1/availability"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments/capability"
+    ],
+    [
+      "GET",
+      "/api/model-access/v1/availability"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/messages"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/pending-task"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/messages/19fdfe72ed5041fd81fa77a398798a4b/feedback"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/pending-task"
+    ],
+    [
+      "GET",
+      "/api/chat/agent-runs"
+    ],
+    [
+      "GET",
+      "/api/chat/agent-runs"
+    ],
+    [
+      "GET",
+      "/api/reports/tasks"
+    ],
+    [
+      "GET",
+      "/api/reports/tasks"
+    ],
+    [
+      "GET",
+      "/api/chat/agent-runs/a9e989b631d931e67df6bdfe5ae807c59218400db627f364f257b4ef8d9c86ba/files/extracted"
+    ],
+    [
+      "GET",
+      "/api/sessions"
+    ],
+    [
+      "GET",
+      "/api/report-notifications"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments/capability"
+    ],
+    [
+      "GET",
+      "/api/notifications/capability"
+    ],
+    [
+      "GET",
+      "/api/model-access/v1/availability"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments/capability"
+    ],
+    [
+      "GET",
+      "/api/model-access/v1/availability"
+    ],
+    [
+      "GET",
+      "/api/chat/attachments"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/messages"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/pending-task"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/messages/776dcb06216b4daa96ee819f0e7d3e62/feedback"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/pending-task"
+    ],
+    [
+      "GET",
+      "/api/chat/agent-runs"
+    ],
+    [
+      "GET",
+      "/api/chat/agent-runs"
+    ],
+    [
+      "GET",
+      "/api/reports/tasks"
+    ],
+    [
+      "GET",
+      "/api/reports/tasks"
+    ],
+    [
+      "GET",
+      "/api/notifications/capability"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/memory-capability"
+    ],
+    [
+      "POST",
+      "/api/chat"
+    ],
+    [
+      "POST",
+      "/api/sessions/example-session-1/messages"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/pending-task"
+    ],
+    [
+      "GET",
+      "/api/notifications/capability"
+    ],
+    [
+      "GET",
+      "/api/sessions/example-session-1/messages"
+    ],
+    [
+      "POST",
+      "/api/sessions/example-session-1/messages"
+    ]
+  ],
+  "theme": {
+    "color": "original",
+    "background": "white"
+  }
+}

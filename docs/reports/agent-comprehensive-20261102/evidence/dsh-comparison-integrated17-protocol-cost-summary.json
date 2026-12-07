@@ -1,0 +1,224 @@
+[
+  {
+    "case": "dsh-comparison-integrated17-1",
+    "costs": {
+      "case": "dsh-comparison-integrated17-1",
+      "run_id": "c4d4fa1b759880229c787767ab139f58774432a22a386b7f2c915384555dd974",
+      "status": "failed",
+      "request_seconds": 37.083,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": null,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 2,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 0,
+      "prompt_tokens": 15338,
+      "completion_tokens": 1098,
+      "reasoning_token_count": 0,
+      "total_tokens": 16436,
+      "usage_records_available": 2,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        }
+      ],
+      "files": 0,
+      "errors": [
+        "ValidationError"
+      ]
+    },
+    "main_models": {
+      "deepseek-v4-pro": 2
+    },
+    "other_models": {},
+    "main_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "published_purposes_unchanged": true,
+    "model_selection_scope": "ordinary employee session answer only",
+    "all_main_pro": true,
+    "all_other_flash": true
+  },
+  {
+    "case": "dsh-comparison-integrated17-2",
+    "costs": {
+      "case": "dsh-comparison-integrated17-2",
+      "run_id": "34869155dea758cd18aee98e5b1fd8bc85a008a9932d8ad33fdd4677ca3e968c",
+      "status": "completed",
+      "request_seconds": 70.4439260000072,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 68.72984370000631,
+      "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 13,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 10,
+      "prompt_tokens": 64394,
+      "completion_tokens": 3143,
+      "reasoning_token_count": 0,
+      "total_tokens": 67537,
+      "usage_records_available": 13,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "submit_attachment_analysis",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 1,
+      "errors": []
+    },
+    "main_models": {
+      "deepseek-v4-pro": 3
+    },
+    "other_models": {
+      "deepseek-flash": 10
+    },
+    "main_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "published_purposes_unchanged": true,
+    "model_selection_scope": "ordinary employee session answer only",
+    "all_main_pro": true,
+    "all_other_flash": true
+  },
+  {
+    "case": "dsh-comparison-integrated17-3",
+    "costs": {
+      "case": "dsh-comparison-integrated17-3",
+      "run_id": "f5f241f7a5e4a57121bee79ffc0b5caaec143b4b23f78c32f7755dd705b1f20c",
+      "status": "completed",
+      "request_seconds": 24.554,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 23.466,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 2,
+      "all_captured_model_calls": 5,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 2,
+      "non_tool_model_calls": 3,
+      "prompt_tokens": 27921,
+      "completion_tokens": 387,
+      "reasoning_token_count": 0,
+      "total_tokens": 28308,
+      "usage_records_available": 5,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "revise_generated_table",
+          "outcome": "submitted"
+        }
+      ],
+      "files": 1,
+      "errors": []
+    },
+    "main_models": {
+      "deepseek-v4-pro": 2
+    },
+    "other_models": {
+      "deepseek-flash": 3
+    },
+    "main_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "published_purposes_unchanged": true,
+    "model_selection_scope": "ordinary employee session answer only",
+    "all_main_pro": true,
+    "all_other_flash": true
+  },
+  {
+    "case": "dsh-comparison-integrated17-missing-ui",
+    "costs": {
+      "case": "dsh-comparison-integrated17-missing-ui",
+      "run_id": "dc70084bcfad52d83d02760ef6648d84d68da3d58f336ec817b8618ce9903ba1",
+      "status": "completed",
+      "request_seconds": 42.308,
+      "timing_note": "Client request wall time.",
+      "first_answer_event_seconds": 41.504,
+      "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+      "agent_model_calls": 3,
+      "all_captured_model_calls": 4,
+      "calls_without_run_context": 0,
+      "history_selection_calls": 0,
+      "tool_enabled_model_calls": 3,
+      "non_tool_model_calls": 1,
+      "prompt_tokens": 40027,
+      "completion_tokens": 592,
+      "reasoning_token_count": 0,
+      "total_tokens": 40619,
+      "usage_records_available": 4,
+      "currency_cost": null,
+      "currency_cost_note": "Provider response contains no monetary cost.",
+      "tools": [
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        },
+        {
+          "name": "read_attachment",
+          "outcome": "completed"
+        }
+      ],
+      "files": 0,
+      "errors": []
+    },
+    "main_models": {
+      "deepseek-v4-pro": 3
+    },
+    "other_models": {
+      "deepseek-flash": 1
+    },
+    "main_thinking": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ],
+    "published_purposes_unchanged": true,
+    "model_selection_scope": "ordinary employee session answer only",
+    "all_main_pro": true,
+    "all_other_flash": true
+  }
+]

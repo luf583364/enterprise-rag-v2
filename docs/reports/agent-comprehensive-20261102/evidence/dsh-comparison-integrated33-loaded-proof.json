@@ -1,0 +1,63 @@
+{
+  "status": "loaded_only_no_business_authorization",
+  "checked_at": "2026-11-03T04:55:33.529099+00:00",
+  "pid": 13796,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "health": 200,
+  "modules": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "sha256": "4b7335536ec71d6d5f8ffee48e62327a8418def02fd5f44ce72ac22610a9a536",
+      "actual_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "sha256": "08d715bb36133f083bc0949a84f79c071da71c354dd95465711ba3c9d9be710b",
+      "actual_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_draft_review.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "sha256": "6b3bd6a90de74677f6b96fd9a31a02c36dc6babf191ec658842cdf7cb5fb3939",
+      "actual_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_analysis_draft.py"
+    }
+  ],
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "model_state": {
+    "active_release_id": "0831b378ab604b9f95932ded95cf0bb8",
+    "activation_revision": 33,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T04:29:21.640659Z"
+  },
+  "draft_revision": 56,
+  "draft_unchanged": true,
+  "temporary_capability_absent": true,
+  "env_unchanged": true,
+  "source_grants": [
+    {
+      "grant_id": "4d0d84ea899046f7954cbe81af8cc446",
+      "purpose": "answer",
+      "expires_at": "2026-11-03T04:29:00Z",
+      "expired": true
+    },
+    {
+      "grant_id": "ccccc15f0b2a4359b85fcf15db583154",
+      "purpose": "attachment_analysis",
+      "expires_at": "2026-11-03T04:29:00Z",
+      "expired": true
+    }
+  ],
+  "pending_runs": [],
+  "business_requests": 0,
+  "probes": 0,
+  "publications": 0,
+  "permission_changes": 0,
+  "web_and_shared_services": "not restarted or modified",
+  "diagnostic_note": "First draft comparison mistakenly decoded saved JSON with Windows default codec; explicitUTF8 comparison proves no model/draft change.",
+  "next_run": "Only after explicit new original-file authorization; one completeR1-R2-R3 chain, no repeated batch after dependency failure."
+}

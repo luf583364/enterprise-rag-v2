@@ -1,0 +1,343 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "created_at": "2026-11-12T15:50:58.707680+00:00",
+  "instruction_source": {
+    "path": "C:\\Users\\19161\\Desktop\\enterprise-rag-v2-architecture-audit-codex-instructions-2026-11-12.txt",
+    "sha256": "2f7c8ce00793de8b0fa1b6daee5aed9365fe1c74cd4cfa7dad3b742a385f6313",
+    "interpretation": "User-adopted audit method; incident descriptions are claims to verify, not facts"
+  },
+  "files": [
+    {
+      "path": "evidence/api-route-crosscheck.json",
+      "sha256": "7bfa80b9b0bfc43d123f8dfb4a04cdb455824c735d6fa1d03427348e11e7475e",
+      "bytes": 141290,
+      "kind": "audit_source_analysis",
+      "purpose": "api route crosscheck.json"
+    },
+    {
+      "path": "evidence/chat-artifact-inventory.json",
+      "sha256": "8b7cf869264994f2a859a00ae9296c135d49cf232419ca074ec1f5e03421cbc0",
+      "bytes": 328746,
+      "kind": "audit_source_analysis",
+      "purpose": "chat artifact inventory.json"
+    },
+    {
+      "path": "evidence/chat-artifact-source-hashes.json",
+      "sha256": "445e44262133f658db07d763f328fcd3133c8d5f37c50e03b88285314a514aa7",
+      "bytes": 11393,
+      "kind": "audit_source_analysis",
+      "purpose": "chat artifact source hashes.json"
+    },
+    {
+      "path": "evidence/chat-artifact-tools.json",
+      "sha256": "366ed687ddd6bcb55d32f67523a141034d45bd8ec98deaa1f435863964f70bb7",
+      "bytes": 12736,
+      "kind": "audit_source_analysis",
+      "purpose": "chat artifact tools.json"
+    },
+    {
+      "path": "evidence/database-query-history.json",
+      "sha256": "350b5f9e77e3e68d73876bf74181f90f834c3a76753d175e54647c6321516ea1",
+      "bytes": 3492,
+      "kind": "audit_source_analysis",
+      "purpose": "database query history.json"
+    },
+    {
+      "path": "evidence/database-readonly-state.json",
+      "sha256": "9d500ed2a52fecb7de28cddfdc4bce06cbf387bbeb5c0b5413d38c710c86c008",
+      "bytes": 23313,
+      "kind": "current_readonly_observation",
+      "purpose": "database readonly state.json"
+    },
+    {
+      "path": "evidence/database-schema.json",
+      "sha256": "342db53796bac586b2d41ed9e1509d606178ff1b80c5ea32b02231042d4b2c6e",
+      "bytes": 23222,
+      "kind": "audit_source_analysis",
+      "purpose": "database schema.json"
+    },
+    {
+      "path": "evidence/finalize_audit.py",
+      "sha256": "ae725fd329b49d246a4a25cdded3d05f420c2342372d544da52a270c25dc2376",
+      "bytes": 13735,
+      "kind": "audit_source_analysis",
+      "purpose": "finalize audit.py"
+    },
+    {
+      "path": "evidence/frontend-finalize.py",
+      "sha256": "120e51ed2cb0b581cb427c2d0979eb7c4181f4fcc58968bf6ff97de61a5422ef",
+      "bytes": 2740,
+      "kind": "audit_source_analysis",
+      "purpose": "frontend finalize.py"
+    },
+    {
+      "path": "evidence/frontend-inventory.json",
+      "sha256": "26f6f735acf9d28029cc7f72d1d560c4ce5827810d3aba53283802f146ad7b18",
+      "bytes": 929431,
+      "kind": "audit_source_analysis",
+      "purpose": "frontend inventory.json"
+    },
+    {
+      "path": "evidence/frontend-parser-probe.json",
+      "sha256": "89f9d9b3dc04fc487142589f3c404f9c0ef7f57420d1a64d7bdc5ea85018cd4d",
+      "bytes": 3622,
+      "kind": "controlled_local_execution",
+      "purpose": "frontend parser probe.json"
+    },
+    {
+      "path": "evidence/frontend-parser-probe.mjs",
+      "sha256": "90778d613509870e244cb099a5aed092f94487b94ee0fe0b00514f3a7d4f683c",
+      "bytes": 3093,
+      "kind": "audit_source_analysis",
+      "purpose": "frontend parser probe.mjs"
+    },
+    {
+      "path": "evidence/frontend-relations.json",
+      "sha256": "fc1100551ae0719deeea0d086855689827951f09a3500771dd9366d6d1e47197",
+      "bytes": 216260,
+      "kind": "audit_source_analysis",
+      "purpose": "frontend relations.json"
+    },
+    {
+      "path": "evidence/frontend-review-check.json",
+      "sha256": "5e9ded3e7ecad7f9e1c41f2b2c586a1b8110f7aff726bf2709873a6607fb66b8",
+      "bytes": 7600,
+      "kind": "audit_source_analysis",
+      "purpose": "frontend review check.json"
+    },
+    {
+      "path": "evidence/frontend-route-map.json",
+      "sha256": "f48816896ae663a8ef9a4759986d49849e2e372323c9865bff8c8da8c8f562bd",
+      "bytes": 83401,
+      "kind": "audit_source_analysis",
+      "purpose": "frontend route map.json"
+    },
+    {
+      "path": "evidence/frontend-scan.mjs",
+      "sha256": "ef85d0adb14a026a3f46214fd7d067f8a0c6e942be26ff45cc5237aa84630b6f",
+      "bytes": 8104,
+      "kind": "audit_source_analysis",
+      "purpose": "frontend scan.mjs"
+    },
+    {
+      "path": "evidence/frontend-source-check.json",
+      "sha256": "53aca20e9d9a42026dfb473aef814cb163dfd46dad675ead7a4583639defc1d0",
+      "bytes": 71051,
+      "kind": "audit_source_analysis",
+      "purpose": "frontend source check.json"
+    },
+    {
+      "path": "evidence/git-diff-stat.txt",
+      "sha256": "eea3535d330142e88fcf83581b33591eff6e6ca71f6a123e10b67d767d970459",
+      "bytes": 85563,
+      "kind": "audit_source_analysis",
+      "purpose": "git diff stat.txt"
+    },
+    {
+      "path": "evidence/historical-provider-crosscheck.json",
+      "sha256": "8ebf66a647dc06a8077788bf88a456269219415a97607488d626c752368a1525",
+      "bytes": 2446,
+      "kind": "historical_evidence_crosscheck_not_new_runtime",
+      "purpose": "historical provider crosscheck.json"
+    },
+    {
+      "path": "evidence/http-readonly-probes.json",
+      "sha256": "f21ba9421daddf74553e9e9e66b9a1110af543e6b6ddcf79bd5396743ed9b1b3",
+      "bytes": 1520,
+      "kind": "current_readonly_observation",
+      "purpose": "http readonly probes.json"
+    },
+    {
+      "path": "evidence/listeners.json",
+      "sha256": "45569cb4d81e675757d1faefcabcf7e59f0f45600da3f5cab6009de10342ada0",
+      "bytes": 240,
+      "kind": "current_readonly_observation",
+      "purpose": "listeners.json"
+    },
+    {
+      "path": "evidence/live-openapi.json",
+      "sha256": "09cec9f8383c0b20af40315389b11aa89806ad32760a54192f6784a4f7bbf675",
+      "bytes": 1336675,
+      "kind": "audit_source_analysis",
+      "purpose": "live openapi.json"
+    },
+    {
+      "path": "evidence/mcp-knowledge-bases.json",
+      "sha256": "d5e8ab469a3ba1027460a31630470da6d8c076b6cab8ebf5846b6f28fe9c83b6",
+      "bytes": 3492,
+      "kind": "current_readonly_observation",
+      "purpose": "mcp knowledge bases.json"
+    },
+    {
+      "path": "evidence/mcp-pdf-catalog.json",
+      "sha256": "cd139b3aa686fe379dcea44c997000367be32b7d4fdc1209aad551e79e082b88",
+      "bytes": 6568,
+      "kind": "current_readonly_observation",
+      "purpose": "mcp pdf catalog.json"
+    },
+    {
+      "path": "evidence/mcp-pdf-jobs.json",
+      "sha256": "455d468a8c361857ea806678aae6e2f964b015b8dea2dfcc2e1780b91a8e5d1a",
+      "bytes": 951,
+      "kind": "current_readonly_observation",
+      "purpose": "mcp pdf jobs.json"
+    },
+    {
+      "path": "evidence/method-ANALYSIS_FORMAT.md",
+      "sha256": "029532945776fb0fcbc866f19cd6114fe4152cd3dea1c0f44b266ec13a2cc6e8",
+      "bytes": 2613,
+      "kind": "external_method_reference_not_executed_plugin",
+      "purpose": "method ANALYSIS FORMAT.md"
+    },
+    {
+      "path": "evidence/method-DOMAIN_NOTES.md",
+      "sha256": "ca3090f7f8d18f7145b253b283f5d33c36b314cea231aae8466bf23f122e2ed1",
+      "bytes": 5040,
+      "kind": "external_method_reference_not_executed_plugin",
+      "purpose": "method DOMAIN NOTES.md"
+    },
+    {
+      "path": "evidence/method-SKILL.md",
+      "sha256": "33fa693dc6e166cfa4919e4373cb6578c009d296234c2ae7cb3cd4e79b443765",
+      "bytes": 3991,
+      "kind": "external_method_reference_not_executed_plugin",
+      "purpose": "method SKILL.md"
+    },
+    {
+      "path": "evidence/method-source.json",
+      "sha256": "01ebd37398aaf3b3f0f08ddf4a110eb1b9013a7be2ba0ac0eabcc0246e7af3c2",
+      "bytes": 1273,
+      "kind": "external_method_reference_not_executed_plugin",
+      "purpose": "method source.json"
+    },
+    {
+      "path": "evidence/model-binding-state.json",
+      "sha256": "de34533b3336990b197254a5b7880b0c4a40b8925f65f7ae32c8d855650f8f27",
+      "bytes": 6420,
+      "kind": "current_readonly_observation",
+      "purpose": "model binding state.json"
+    },
+    {
+      "path": "evidence/processes.json",
+      "sha256": "527f71af39b7dcbc825905fc24073425eb90f34270930f8c58e1b7bc25100a94",
+      "bytes": 13189,
+      "kind": "current_readonly_observation",
+      "purpose": "processes.json"
+    },
+    {
+      "path": "evidence/python-runtime-packages.json",
+      "sha256": "b0178d42eca439872318fe8b88a6c9e1ea66644f233786896f7dcd032690ccef",
+      "bytes": 527,
+      "kind": "audit_source_analysis",
+      "purpose": "python runtime packages.json"
+    },
+    {
+      "path": "evidence/python-symbols.json",
+      "sha256": "4f1320868d2c3dc810dc7358b64d50628b9b751a0bf2b3f4e982e171a4c779d3",
+      "bytes": 21406937,
+      "kind": "audit_source_analysis",
+      "purpose": "python symbols.json"
+    },
+    {
+      "path": "evidence/replay_retrieval.py",
+      "sha256": "4d781f267b8fbc161b44659979ed97b77eacf0ee6af1ace0a754f5cf82a9ba49",
+      "bytes": 9550,
+      "kind": "audit_source_analysis",
+      "purpose": "replay retrieval.py"
+    },
+    {
+      "path": "evidence/retrieval-readonly-replay.json",
+      "sha256": "28aae53fec5c3cdc502b097f6d3f2a1a67b2d0fbf3d71163de6e1f68b7e81111",
+      "bytes": 66659,
+      "kind": "controlled_local_execution",
+      "purpose": "retrieval readonly replay.json"
+    },
+    {
+      "path": "evidence/runtime-data-config-projection.json",
+      "sha256": "831b5b4b01396658966e951e87c33d9f3c9f94e77c8896cf1f721c1c057f902f",
+      "bytes": 342686,
+      "kind": "audit_source_analysis",
+      "purpose": "runtime data config projection.json"
+    },
+    {
+      "path": "evidence/runtime-data-coverage.json",
+      "sha256": "785e51e9ecef4e4026ee3b0081c0ed5cf67fe8925bffa6d29177b6312f043f79",
+      "bytes": 8552,
+      "kind": "audit_source_analysis",
+      "purpose": "runtime data coverage.json"
+    },
+    {
+      "path": "evidence/runtime-data-inventory.json",
+      "sha256": "3ea1b21ff32848a888fc9989208a7fc7b080a61df943be615c0ba71ee275fb9a",
+      "bytes": 957375,
+      "kind": "audit_source_analysis",
+      "purpose": "runtime data inventory.json"
+    },
+    {
+      "path": "evidence/runtime-data-symbols.json",
+      "sha256": "c60cc1c11958fd4b1e84265b707f67ef8f6de1b7253a6355c102bb73ef01a2bd",
+      "bytes": 78821,
+      "kind": "audit_source_analysis",
+      "purpose": "runtime data symbols.json"
+    },
+    {
+      "path": "evidence/runtime-data-validation.json",
+      "sha256": "dfc04fd489a9e9bbeafbf3a6317692a33a8b583cb9c0b51b1bf635c34e68cdcd",
+      "bytes": 701,
+      "kind": "audit_source_analysis",
+      "purpose": "runtime data validation.json"
+    },
+    {
+      "path": "evidence/runtime-logs-selected.json",
+      "sha256": "5ca90d3b524fb9c6f7bb2adafee780c3324098214b1b354985f1d8abfa0d34bd",
+      "bytes": 153288,
+      "kind": "existing_runtime_records_projected_no_new_request",
+      "purpose": "runtime logs selected.json"
+    },
+    {
+      "path": "evidence/runtime-logs-subject-crosscheck.json",
+      "sha256": "d4f25211ae0ecd5c0d5c6c3ada1d0b49dd4cd4e58f3b569bab2befe98a757aeb",
+      "bytes": 12678,
+      "kind": "existing_runtime_records_projected_no_new_request",
+      "purpose": "runtime logs subject crosscheck.json"
+    },
+    {
+      "path": "evidence/scan_inventory.py",
+      "sha256": "71610e9666c628da5889609dabf7d09ce48189467434726cfdaaa619286e930a",
+      "bytes": 7615,
+      "kind": "audit_source_analysis",
+      "purpose": "scan inventory.py"
+    },
+    {
+      "path": "evidence/source-drift.json",
+      "sha256": "ab1d337ddd2ac29f4925826c517ec08f652159b6422249474ce7cc90ec7a1d27",
+      "bytes": 6172,
+      "kind": "audit_source_analysis",
+      "purpose": "source drift.json"
+    },
+    {
+      "path": "evidence/validate_report.py",
+      "sha256": "d6e4db2065b227f40059930343647e6241203f33bd836f4b9212d1101ae23a4c",
+      "bytes": 4882,
+      "kind": "audit_source_analysis",
+      "purpose": "validate report.py"
+    },
+    {
+      "path": "evidence/report-validation.json",
+      "kind": "final_audit_validation",
+      "purpose": "report-validation.json",
+      "sha256": "b5383762a30c6554b08ec6abe140da170a1ef252e5794238dfbdb4b1a07952ed",
+      "bytes": 385
+    },
+    {
+      "path": "evidence/source-checkpoint.json",
+      "kind": "final_audit_validation",
+      "purpose": "source-checkpoint.json",
+      "sha256": "1453db792fe799c3c32087efed6e42017d42ad8578895a56583f5b788fb1705e",
+      "bytes": 36593
+    }
+  ],
+  "private_full_passages": ".tmp/verification/architecture-audit-20261112/replay-01/passages.json",
+  "credential_values_collected": false,
+  "note": "Self excluded from hashes. Source checkpoint is the final review snapshot, not original b01 or running process identity."
+}

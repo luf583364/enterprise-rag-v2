@@ -1,0 +1,19 @@
+{
+  "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+  "api_pid": 2476,
+  "api_launcher": 42828,
+  "web_pid": 5700,
+  "actual_imports": "dsh-comparison-seams53-initial-loaded-proof.json",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "published_bindings_checked_via_authenticated_api": true,
+  "initial_coverage_supplier_calls": 3,
+  "initial_coverage": {
+    "C01": "protocol_invalid_fabricated_resolution_quote",
+    "C02": "passed_answered_bounded_unknown"
+  },
+  "coverage_grants_revoked": 2,
+  "temporary_manager_absent_after_coverage": true,
+  "business_requests_started": 1,
+  "new_model_publication": false,
+  "observed_at": "2026-11-05T05:44:36.270022+00:00"
+}

@@ -1,0 +1,19 @@
+{
+  "business_limit": 3,
+  "business_started": 1,
+  "remaining_business_slots": 2,
+  "business_requests": [
+    {
+      "name": "dsh-comparison-integrated39-1",
+      "status": "completed_transport",
+      "run_id": "18de1a3e62cf1b7b82fefe7bdb3c497cb1ef635b9f17a1bd0cbfda117b6dc416"
+    }
+  ],
+  "authorization_until": "2026-11-03T08:46:30Z",
+  "hard_stop": "2026-11-03T08:45:30Z",
+  "main_call_count_limit": null,
+  "request_deadline_seconds": 300,
+  "scope": "original same-byte document only; clean employee session original three prompts",
+  "status": "closed_dependency_failure",
+  "unused_slots_not_executed": true
+}

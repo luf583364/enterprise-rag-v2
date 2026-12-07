@@ -1,0 +1,31 @@
+{
+  "acceptance_batch": "seams54",
+  "approved_by_root": true,
+  "candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+  "baseline_candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+  "changed_source_paths": [
+    "apps/api/app/application/attachment_verification_alignment.py"
+  ],
+  "first_deviation_evidence_sha256": {
+    "tests/dsh_comparison_runtime/seams54-initial-initial-all/S03_added_object.jsonl": "a346cfd2590af3f07be0d00ed555e11d6b378b84b685d7c4ecea5f8ad0fc3102",
+    "tests/dsh_comparison_runtime/seams54-initial-initial-all/model-wire.jsonl": "97891c7ffb7f003b2ca76289af70b6c6f2561a99d3de0ec92383272bc77c68aa",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams54-negative-gap-production.patch": "4c4f09a5a2ed0177e368f2402aa3ad08fd375c055d9313a8f7f2e3cfef1ef6e8"
+  },
+  "case_ids": [
+    "S03_added_object"
+  ],
+  "supplier_call_limit": 2,
+  "impact_by_case": {
+    "C01_missing_status_and_needed_information": "unaffected",
+    "C02_grounded_unknown_and_needed_information": "unaffected",
+    "R46_actual_added_future": "unaffected",
+    "S01_legal_paraphrase": "unaffected",
+    "S02_added_period": "unaffected",
+    "S03_added_object": "affected",
+    "S04_explicit_new_proposal": "unaffected",
+    "S05_current_status_unknown": "unaffected",
+    "H01_grounded_unknown": "unaffected",
+    "H02_unsupported_premise_in_advice": "unaffected"
+  },
+  "rationale": "Repair only duplicate negative unit gap: preserve validated matching child feedback. Existing positive/coverage and malformed cross-unit decisions remain unchanged; their prior failures remain unresolved, not retested for chance. Private protocol cache version changes; no claim of all-cases same-version acceptance."
+}

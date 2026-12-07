@@ -1,0 +1,250 @@
+{
+  "approval_record": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_a7db3e2dccd84b8495e609e4865e8da7",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+      "expires_at": "2026-11-04T04:39:02Z",
+      "grant_id": "7af1856dfcf64106b5d463a0783daa12",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T03:40:47.037242Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_a7db3e2dccd84b8495e609e4865e8da7",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+      "expires_at": "2026-11-04T04:39:02Z",
+      "grant_id": "18d80d65fc724c7381d22cb056ef55d8",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T03:40:47.502375Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_728a730bf8a848bb920aaa7ecd0c4920",
+      "source_version": "sha256:001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "content_hash": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+      "expires_at": "2026-11-04T04:39:02Z",
+      "grant_id": "75a92334e1a94a95a58d59c1de456ea4",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T03:40:48.385349Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_728a730bf8a848bb920aaa7ecd0c4920",
+      "source_version": "sha256:001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "content_hash": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+      "expires_at": "2026-11-04T04:39:02Z",
+      "grant_id": "3826f4edb4af4e87a29595190af2bb95",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T03:40:48.896160Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_1bc34b253fc84c82a6e3d228ebb6af01",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "answer",
+      "reason": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+      "expires_at": "2026-11-04T04:39:02Z",
+      "grant_id": "c4cf1f5da8004b81a31086e56748a9ae",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T03:54:14.008963Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_1bc34b253fc84c82a6e3d228ebb6af01",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+      "expires_at": "2026-11-04T04:39:02Z",
+      "grant_id": "e19aa33226b849349059cf75a2431560",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T03:54:14.471215Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "documents": {
+    "original": {
+      "session": {
+        "session_id": "a14d9d16a59d466598bbaa64471bcf24",
+        "session_type": "dialogue",
+        "title": "dsh-comparison-integrated44 original",
+        "message_revision": 0,
+        "created_at": "2026-11-04T03:40:42.522054+00:00",
+        "updated_at": "2026-11-04T03:40:42.522054+00:00",
+        "network_binding": {
+          "session_id": "a14d9d16a59d466598bbaa64471bcf24",
+          "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+          "workspace_id": "organization-default",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "answer_method": "cloud",
+          "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+          "revision": 1,
+          "created_at": "2026-11-04T03:40:42.522054Z"
+        }
+      },
+      "attachment_ref": "att_a7db3e2dccd84b8495e609e4865e8da7",
+      "source": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\dsh-comparison\\视频总结.docx",
+        "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+      }
+    },
+    "maintenance": {
+      "session": {
+        "session_id": "9a711b7bee10487a8260a4982b4863a3",
+        "session_type": "dialogue",
+        "title": "dsh-comparison-integrated44 maintenance",
+        "message_revision": 0,
+        "created_at": "2026-11-04T03:40:44.186827+00:00",
+        "updated_at": "2026-11-04T03:40:44.186827+00:00",
+        "network_binding": {
+          "session_id": "9a711b7bee10487a8260a4982b4863a3",
+          "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+          "workspace_id": "organization-default",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "answer_method": "cloud",
+          "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+          "revision": 1,
+          "created_at": "2026-11-04T03:40:44.186827Z"
+        }
+      },
+      "attachment_ref": "att_728a730bf8a848bb920aaa7ecd0c4920",
+      "source": {
+        "path": "C:/Users/19161/Desktop/合同/东华能源网络安全设备及超融合维保升级方案202604.docx",
+        "sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+        "prompt": "请分析这份维保升级方案，先给出结论，再概览范围、服务与升级内容、关键条件、缺失或待确认事项和可执行建议，区分原文内容与你的补充建议。"
+      }
+    },
+    "original-recheck": {
+      "session": {
+        "session_id": "1d6acda48fab4fb08d9bd4e8fbc82cbd",
+        "session_type": "dialogue",
+        "title": "dsh-comparison-integrated44 original-recheck",
+        "message_revision": 0,
+        "created_at": "2026-11-04T03:54:11.365917+00:00",
+        "updated_at": "2026-11-04T03:54:11.365917+00:00",
+        "network_binding": {
+          "session_id": "1d6acda48fab4fb08d9bd4e8fbc82cbd",
+          "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+          "workspace_id": "organization-default",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "answer_method": "cloud",
+          "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+          "revision": 1,
+          "created_at": "2026-11-04T03:54:11.365917Z"
+        }
+      },
+      "attachment_ref": "att_1bc34b253fc84c82a6e3d228ebb6af01",
+      "source": {
+        "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\dsh-comparison\\视频总结.docx",
+        "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+      }
+    }
+  },
+  "assignment": {
+    "assignment_id": "8a53be47-7bb6-4ff4-b4ed-f34b2575c43c",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-04T04:39:02Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+    "created_at": "2026-11-04T03:54:12.668727Z",
+    "updated_at": "2026-11-04T03:54:12.668727Z",
+    "effective": true
+  },
+  "role_revocation": {
+    "assignment_id": "8a53be47-7bb6-4ff4-b4ed-f34b2575c43c",
+    "user_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "role": {
+      "id": "88e6e312-b694-4ec7-a302-3874cca98176",
+      "key": "dsh-comparison-egress",
+      "name": "DSH对照临时资料许可管理",
+      "type": "CUSTOM",
+      "status": "ACTIVE",
+      "protected": false
+    },
+    "valid_from": null,
+    "valid_until": "2026-11-04T04:39:02Z",
+    "assigned_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "reason": "User approved Nov 4 isolated 5128 validation: same two exact files to DeepSeek answer and attachment_analysis only, published Pro. Max five requests; follow-ups require independently accepted first answer. Ends 04:39:02Z.",
+    "created_at": "2026-11-04T03:54:12.668727",
+    "updated_at": "2026-11-04T03:54:12.668727",
+    "effective": true
+  },
+  "manager_absent": true,
+  "recheck": {
+    "prepared": true,
+    "old_pid": 39976,
+    "new_pid": 38928,
+    "first_review": "dsh-comparison-integrated44-1-independent-review.json",
+    "old_loaded_proof": "dsh-comparison-integrated44-1-loaded-proof.json",
+    "changes": {
+      "app.application.attachment_semantic_entailment_verifier": {
+        "before_sha256": "6c6a4012e5a38cacffca16f25458c7e0ebaa09309f75a0239f9083e65261187a",
+        "after_sha256": "9865adc67d840dd1602e7d123e6459765ea071fb99daccddc785d308258cce9e"
+      },
+      "app.application.bounded_chat_agent": {
+        "before_sha256": "ce43e07e93160a897b2e952290e13039a434228e534ff0a15aed60c9e9fa6b80",
+        "after_sha256": "9de5dc228cd6e9e6cd73a21951fd2be7ea712aa9f5b3f8c061ab6b36d7facdff"
+      }
+    }
+  }
+}

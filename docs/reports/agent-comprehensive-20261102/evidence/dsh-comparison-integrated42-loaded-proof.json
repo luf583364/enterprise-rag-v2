@@ -1,0 +1,26 @@
+{
+  "pid": 23436,
+  "launcher_pid": 13328,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "modules": {
+    "app.application.attachment_semantic_entailment_verifier": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "ce95bf413b612540d962c063c5b9b8e5acc124e2e7de2c5486ac0827e1f19cca"
+    },
+    "app.application.attachment_verification_alignment": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_verification_alignment.py",
+      "sha256": "88425b309b91e2a94938abc5c06911c851bda62173aac513a07f0e085e9dc27d"
+    },
+    "app.api.chat": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\api\\chat.py",
+      "sha256": "503abf267458297a4747b7914e9fe7ec0e9110f31b5a2458d541d1ecb48ff2b2"
+    },
+    "app.application.bounded_chat_agent": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "0b76204542fd8d5e7438c67e6ad25b9c58f905bb556a24ed23f0d59d29dae2d3"
+    }
+  },
+  "health_status": 200,
+  "observation": "These four module paths/hashes and pid23436 were printed from its original startup record before a secondary startup overwrote the generic file. Secondary9840 failed port binding and exited. CIM and listener ownership independently confirmed23436/13328. No claim that all secondary module entries were observed in primary.",
+  "secondary_failed_pid": 9840
+}

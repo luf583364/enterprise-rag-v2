@@ -1,3 +1,0 @@
-验收HTML材料（合成资料）
-以下内容是普通文本：<img src="https://example.invalid/pixel" onerror="window.__acceptanceInjected=1">
-负责人：李四。

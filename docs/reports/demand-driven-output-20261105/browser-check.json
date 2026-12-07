@@ -1,0 +1,47 @@
+{
+  "viewport": [
+    1440,
+    1100
+  ],
+  "upload_only_sent": 0,
+  "reload_checked": true,
+  "errors": [],
+  "blocked": [],
+  "results": [
+    {
+      "shape": "fact",
+      "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+      "history_equals_final": true,
+      "stream_contains_verified_content": true,
+      "copy": "验收期限为到货后五天。\n\n引用来源\n依据\n[citation-a5a391d03da56dc64851967f] 采购说明.docx"
+    },
+    {
+      "shape": "summary",
+      "query": "总结这份材料，只要三句话。",
+      "history_equals_final": true,
+      "stream_contains_verified_content": true,
+      "copy": "验收期限为到货后五天。\n\n资料缺失时暂停验收。\n\n材料明确了期限及资料条件。\n\n引用来源\n依据\n[citation-a5a391d03da56dc64851967f] 采购说明.docx"
+    },
+    {
+      "shape": "diagnosis",
+      "query": "诊断资料缺失的风险，给出依据和建议。",
+      "history_equals_final": true,
+      "stream_contains_verified_content": true,
+      "copy": "验收期限为到货后五天。\n\n资料缺失时暂停验收。\n\n补充建议 · 读者\n\n建议提前核对资料是否齐全。\n\n引用来源\n依据\n[citation-a5a391d03da56dc64851967f] 采购说明.docx"
+    },
+    {
+      "shape": "table",
+      "query": "请用表格列出要求，不要生成文件。",
+      "history_equals_final": true,
+      "stream_contains_verified_content": true,
+      "copy": "要求\n要求\n2 行\n要求\n项目\t要求\n期限\t验收期限为到货后五天\n条件\t资料缺失时暂停验收\n引用来源\n依据\n[citation-a5a391d03da56dc64851967f] 采购说明.docx"
+    },
+    {
+      "shape": "report",
+      "query": "详细报告：保留范围、要求、处理建议三个章节和全部条件。",
+      "history_equals_final": true,
+      "stream_contains_verified_content": true,
+      "copy": "范围与期限\n\n验收期限为到货后五天。\n\n要求及限制\n\n资料缺失时暂停验收。\n\n补充建议 · 读者\n\n建议提前核对资料是否齐全。\n\n引用来源\n依据\n[citation-a5a391d03da56dc64851967f] 采购说明.docx"
+    }
+  ]
+}

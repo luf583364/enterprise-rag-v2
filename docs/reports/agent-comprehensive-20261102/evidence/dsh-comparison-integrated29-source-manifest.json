@@ -1,0 +1,14 @@
+[
+  {
+    "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "before_sha256": "f8ae0d9c38add62c2c89ff0fe8b0233f2083ee2aa8e8b001cd04ca9b214272e5",
+    "source_sha256": "3196efb2e3812dbe80e5ae7409e5675cbc3eaa59b018edeeb8986fe6f5dedf14",
+    "isolated_sha256": "3196efb2e3812dbe80e5ae7409e5675cbc3eaa59b018edeeb8986fe6f5dedf14"
+  },
+  {
+    "path": "apps/api/app/application/answer_view_projector_v1.py",
+    "before_sha256": "1449ee19460ce0cadb7c1af262388f9afc76f0ef0cb1bb8143d78feed9ebe596",
+    "source_sha256": "282ba2a49aefb12d379e531e34ed4ee0f27fea9e08b35fcb99a9802e053aceb4",
+    "isolated_sha256": "282ba2a49aefb12d379e531e34ed4ee0f27fea9e08b35fcb99a9802e053aceb4"
+  }
+]

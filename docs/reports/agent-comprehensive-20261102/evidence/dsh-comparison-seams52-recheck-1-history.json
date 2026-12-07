@@ -1,0 +1,442 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "8abb51f8538e4d74aac91966def44df9",
+      "session_id": "bb3b507193064bbb9e373b1a8e4dadda",
+      "role": "user",
+      "content": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": null,
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_7970429aa9df493393fe4d5a1bd14074"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-05T03:35:59.159928+00:00"
+    },
+    {
+      "message_id": "1d157932ba64425285c327405ef74039",
+      "session_id": "bb3b507193064bbb9e373b1a8e4dadda",
+      "role": "assistant",
+      "content": "## 结论\n\n—\n\n## 文件概览\n\n已读原文提要：\n\n- 人活着的意义是什么？\n- 嘴笨、反应慢怎么办？\n- 过程和结局哪个更重要？\n- 二狗专访\n\n## 核心发现\n\n1. 原文摘录：\n\n   如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉\n\n## 行动建议\n\n—\n\n## 限制说明\n\n- 本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "40c69419-3e6b-46c5-9dae-3b206710e975",
+          "agent_run_id": "0bd38ad6e3f812f9092302f28427b93ed8b7de6954b986708f6fa95af861f0c1",
+          "sequence": 81,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "limited",
+          "nodes": [],
+          "started_at": "2026-11-05T03:35:57.268478Z",
+          "elapsed_ms": 124868,
+          "operations": [
+            {
+              "operation_id": "op-012768935f82878f",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-05T03:36:01.206174Z",
+              "finished_at": "2026-11-05T03:36:02.825781Z",
+              "elapsed_ms": 1580,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-c2174240be1205cb",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+              "source_ref": "att_7970429aa9df493393fe4d5a1bd14074",
+              "source_name": "视频总结.docx",
+              "started_at": "2026-11-05T03:36:02.842672Z",
+              "finished_at": "2026-11-05T03:36:02.919688Z",
+              "elapsed_ms": 72,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-13b55ef1c4c72e24",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-05T03:36:02.964783Z",
+              "finished_at": "2026-11-05T03:36:14.420754Z",
+              "elapsed_ms": 11429,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-ca9248d95b60379a",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-05T03:36:14.440765Z",
+              "finished_at": "2026-11-05T03:36:14.492697Z",
+              "elapsed_ms": 47,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-4e9a24ef83273d5b",
+              "ordinal": 5,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-05T03:36:14.555881Z",
+              "finished_at": "2026-11-05T03:38:01.561181Z",
+              "elapsed_ms": 107005,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": {
+          "message": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+          "attachment_refs": [
+            "att_7970429aa9df493393fe4d5a1bd14074"
+          ]
+        },
+        "office_skill_run": null,
+        "agent_files": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-a5a222aac088e33866f9a423",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-3fab975acf6e047735247e76",
+            "revision": 1,
+            "artifact_hash": "667de8387dd3f729d6316a7d2f15c32ae1c15ef030e6294c8838be7a68b2dca1"
+          },
+          "request_id": "40c69419-3e6b-46c5-9dae-3b206710e975",
+          "trace_id": "40c69419-3e6b-46c5-9dae-3b206710e975",
+          "status": "partial",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-d39aff82dc8710c93865f703",
+              "label": "结论",
+              "order": 0,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-09b4af26a32d3ffee336f61f",
+                  "evidence-0b0f5ebf3933817472af8f74",
+                  "evidence-2309614bedf790c3ed7092be",
+                  "evidence-2b1dd93454554e2933074a5e",
+                  "evidence-4f8fe853d1afcb8dc6b42bd3",
+                  "evidence-7492e9abf577338bfbaf9d6c",
+                  "evidence-8afea58ea4ab7f9904073885",
+                  "evidence-b445602ede86afd96aabb4da",
+                  "evidence-b9a4a4a3baeb8aefb3c5078c",
+                  "evidence-ceb670ea307ec6f037352ac4"
+                ]
+              },
+              "citation_ids": [],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "—"
+            },
+            {
+              "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+              "label": "文件概览",
+              "order": 1,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-18be200eab2a2da6a957a156"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-4f8fe853d1afcb8dc6b42bd3",
+                  "evidence-7492e9abf577338bfbaf9d6c",
+                  "evidence-8afea58ea4ab7f9904073885",
+                  "evidence-b9a4a4a3baeb8aefb3c5078c"
+                ]
+              },
+              "citation_ids": [
+                "citation-3cc803c1dacd92d1bc73eaf7",
+                "citation-822799d3bb50bef90507326d",
+                "citation-ca936cd0de29f5a05b3105e1",
+                "citation-8c5156232b9c5e9938abb2c9"
+              ],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "已读原文提要：\n\n- 人活着的意义是什么？\n- 嘴笨、反应慢怎么办？\n- 过程和结局哪个更重要？\n- 二狗专访"
+            },
+            {
+              "block_id": "answer-block-960e17975f42a2585dc0753d",
+              "label": "核心发现",
+              "order": 2,
+              "binding": {
+                "claim_ids": [
+                  "attachment-semantic-claim-afb37829ef95c365e5c5e3c9"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-ceb670ea307ec6f037352ac4"
+                ]
+              },
+              "citation_ids": [
+                "citation-d9b708f1c788a7f2e9a3923c"
+              ],
+              "visibility": "primary",
+              "kind": "key_findings",
+              "items": [
+                {
+                  "finding_id": "finding-19f7ddc24003857105429d91",
+                  "text": "原文摘录：\n\n如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉",
+                  "statement_kind": "fact",
+                  "claim_id": "attachment-semantic-claim-afb37829ef95c365e5c5e3c9",
+                  "citation_ids": [
+                    "citation-d9b708f1c788a7f2e9a3923c"
+                  ],
+                  "evidence_ids": [
+                    "evidence-ceb670ea307ec6f037352ac4"
+                  ]
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-cb6ca840425313209c3e6d58",
+              "label": "行动建议",
+              "order": 3,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-09b4af26a32d3ffee336f61f",
+                  "evidence-0b0f5ebf3933817472af8f74",
+                  "evidence-2309614bedf790c3ed7092be",
+                  "evidence-2b1dd93454554e2933074a5e",
+                  "evidence-4f8fe853d1afcb8dc6b42bd3",
+                  "evidence-7492e9abf577338bfbaf9d6c",
+                  "evidence-8afea58ea4ab7f9904073885",
+                  "evidence-b445602ede86afd96aabb4da",
+                  "evidence-b9a4a4a3baeb8aefb3c5078c",
+                  "evidence-ceb670ea307ec6f037352ac4"
+                ]
+              },
+              "citation_ids": [],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "—"
+            },
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 4,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-3c930558c40ae9e80374a36d",
+                  "analysis-limitation-69614dcabc6a1afa7ccfc1bc",
+                  "analysis-limitation-e0bf85674df07b2412203098"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-3c930558c40ae9e80374a36d",
+                  "code": "ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE",
+                  "message": "本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。",
+                  "severity": "warning"
+                },
+                {
+                  "limitation_id": "analysis-limitation-69614dcabc6a1afa7ccfc1bc",
+                  "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                  "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                  "severity": "warning"
+                },
+                {
+                  "limitation_id": "analysis-limitation-e0bf85674df07b2412203098",
+                  "code": "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+                  "message": "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+                  "severity": "warning"
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 5,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-4f8fe853d1afcb8dc6b42bd3",
+                  "evidence-7492e9abf577338bfbaf9d6c",
+                  "evidence-8afea58ea4ab7f9904073885",
+                  "evidence-b9a4a4a3baeb8aefb3c5078c",
+                  "evidence-ceb670ea307ec6f037352ac4"
+                ]
+              },
+              "citation_ids": [
+                "citation-3cc803c1dacd92d1bc73eaf7",
+                "citation-822799d3bb50bef90507326d",
+                "citation-ca936cd0de29f5a05b3105e1",
+                "citation-8c5156232b9c5e9938abb2c9",
+                "citation-d9b708f1c788a7f2e9a3923c"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-3cc803c1dacd92d1bc73eaf7",
+              "evidence_id": "evidence-4f8fe853d1afcb8dc6b42bd3",
+              "source_type": "temporary_attachment",
+              "file_id": "att_7970429aa9df493393fe4d5a1bd14074",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b0 | chars:0-10",
+              "preview_text": "人活着的意义是什么？",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-822799d3bb50bef90507326d",
+              "evidence_id": "evidence-7492e9abf577338bfbaf9d6c",
+              "source_type": "temporary_attachment",
+              "file_id": "att_7970429aa9df493393fe4d5a1bd14074",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b4 | chars:0-10",
+              "preview_text": "嘴笨、反应慢怎么办？",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-ca936cd0de29f5a05b3105e1",
+              "evidence_id": "evidence-8afea58ea4ab7f9904073885",
+              "source_type": "temporary_attachment",
+              "file_id": "att_7970429aa9df493393fe4d5a1bd14074",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b8 | chars:0-4",
+              "preview_text": "二狗专访",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-8c5156232b9c5e9938abb2c9",
+              "evidence_id": "evidence-b9a4a4a3baeb8aefb3c5078c",
+              "source_type": "temporary_attachment",
+              "file_id": "att_7970429aa9df493393fe4d5a1bd14074",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b6 | chars:0-11",
+              "preview_text": "过程和结局哪个更重要？",
+              "score": null
+            },
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-d9b708f1c788a7f2e9a3923c",
+              "evidence_id": "evidence-ceb670ea307ec6f037352ac4",
+              "source_type": "temporary_attachment",
+              "file_id": "att_7970429aa9df493393fe4d5a1bd14074",
+              "file_name": "视频总结.docx",
+              "page": null,
+              "table_id": null,
+              "source_span": "b7 | chars:0-91",
+              "preview_text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_DEGRADED",
+            "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+          ],
+          "created_at": "2026-11-05T03:36:15.269816Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "ddbd9574efb310944fd28c7ae8472d27829983d06ebed917c256dfde3d67875e"
+        }
+      },
+      "request_id": "40c69419-3e6b-46c5-9dae-3b206710e975",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-05T03:38:02.180750+00:00"
+    }
+  ],
+  "diagnostic_only": true,
+  "cannot_release": true
+}

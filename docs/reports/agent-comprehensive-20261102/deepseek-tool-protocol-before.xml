@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="10" time="4.879" timestamp="2026-11-02T21:36:49.497791+08:00" hostname="Shuker"><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_public_tool_protocol_disables_thinking_each_turn[first-deepseek-flash]" time="3.672"><failure message="KeyError: 'thinking'">model_id = 'deepseek-flash', phase = 'first'
+
+    @pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+    @pytest.mark.parametrize("phase", ["first", "continued", "no_more_tools"])
+    def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, phase):
+        value = request() if phase == "first" else continued_request()
+        value["model"] = model_id
+        if phase == "no_more_tools":
+            value["tool_choice"] = "none"
+        response = reply(tool=phase == "first")
+        response["model"] = model_id
+        response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
+        seen = []
+        generator, client = model(adapter_id="openai_compatible", provider_key="deepseek",
+                                  model_id=model_id, response=response, authorize=seen.append)
+        result = generator.complete_tool_turn(value, timeout=1)
+        payload = client.calls[0][1]["payload"]
+&gt;       assert payload["thinking"] == {"type": "disabled"}
+               ^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'thinking'
+
+app\tests\test_office_model_broker.py:104: KeyError</failure></testcase><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_public_tool_protocol_disables_thinking_each_turn[first-deepseek-v4-pro]" time="0.007"><failure message="KeyError: 'thinking'">model_id = 'deepseek-v4-pro', phase = 'first'
+
+    @pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+    @pytest.mark.parametrize("phase", ["first", "continued", "no_more_tools"])
+    def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, phase):
+        value = request() if phase == "first" else continued_request()
+        value["model"] = model_id
+        if phase == "no_more_tools":
+            value["tool_choice"] = "none"
+        response = reply(tool=phase == "first")
+        response["model"] = model_id
+        response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
+        seen = []
+        generator, client = model(adapter_id="openai_compatible", provider_key="deepseek",
+                                  model_id=model_id, response=response, authorize=seen.append)
+        result = generator.complete_tool_turn(value, timeout=1)
+        payload = client.calls[0][1]["payload"]
+&gt;       assert payload["thinking"] == {"type": "disabled"}
+               ^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'thinking'
+
+app\tests\test_office_model_broker.py:104: KeyError</failure></testcase><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_public_tool_protocol_disables_thinking_each_turn[continued-deepseek-flash]" time="0.007"><failure message="KeyError: 'thinking'">model_id = 'deepseek-flash', phase = 'continued'
+
+    @pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+    @pytest.mark.parametrize("phase", ["first", "continued", "no_more_tools"])
+    def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, phase):
+        value = request() if phase == "first" else continued_request()
+        value["model"] = model_id
+        if phase == "no_more_tools":
+            value["tool_choice"] = "none"
+        response = reply(tool=phase == "first")
+        response["model"] = model_id
+        response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
+        seen = []
+        generator, client = model(adapter_id="openai_compatible", provider_key="deepseek",
+                                  model_id=model_id, response=response, authorize=seen.append)
+        result = generator.complete_tool_turn(value, timeout=1)
+        payload = client.calls[0][1]["payload"]
+&gt;       assert payload["thinking"] == {"type": "disabled"}
+               ^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'thinking'
+
+app\tests\test_office_model_broker.py:104: KeyError</failure></testcase><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_public_tool_protocol_disables_thinking_each_turn[continued-deepseek-v4-pro]" time="0.006"><failure message="KeyError: 'thinking'">model_id = 'deepseek-v4-pro', phase = 'continued'
+
+    @pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+    @pytest.mark.parametrize("phase", ["first", "continued", "no_more_tools"])
+    def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, phase):
+        value = request() if phase == "first" else continued_request()
+        value["model"] = model_id
+        if phase == "no_more_tools":
+            value["tool_choice"] = "none"
+        response = reply(tool=phase == "first")
+        response["model"] = model_id
+        response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
+        seen = []
+        generator, client = model(adapter_id="openai_compatible", provider_key="deepseek",
+                                  model_id=model_id, response=response, authorize=seen.append)
+        result = generator.complete_tool_turn(value, timeout=1)
+        payload = client.calls[0][1]["payload"]
+&gt;       assert payload["thinking"] == {"type": "disabled"}
+               ^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'thinking'
+
+app\tests\test_office_model_broker.py:104: KeyError</failure></testcase><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_public_tool_protocol_disables_thinking_each_turn[no_more_tools-deepseek-flash]" time="0.006"><failure message="KeyError: 'thinking'">model_id = 'deepseek-flash', phase = 'no_more_tools'
+
+    @pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+    @pytest.mark.parametrize("phase", ["first", "continued", "no_more_tools"])
+    def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, phase):
+        value = request() if phase == "first" else continued_request()
+        value["model"] = model_id
+        if phase == "no_more_tools":
+            value["tool_choice"] = "none"
+        response = reply(tool=phase == "first")
+        response["model"] = model_id
+        response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
+        seen = []
+        generator, client = model(adapter_id="openai_compatible", provider_key="deepseek",
+                                  model_id=model_id, response=response, authorize=seen.append)
+        result = generator.complete_tool_turn(value, timeout=1)
+        payload = client.calls[0][1]["payload"]
+&gt;       assert payload["thinking"] == {"type": "disabled"}
+               ^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'thinking'
+
+app\tests\test_office_model_broker.py:104: KeyError</failure></testcase><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_public_tool_protocol_disables_thinking_each_turn[no_more_tools-deepseek-v4-pro]" time="0.006"><failure message="KeyError: 'thinking'">model_id = 'deepseek-v4-pro', phase = 'no_more_tools'
+
+    @pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+    @pytest.mark.parametrize("phase", ["first", "continued", "no_more_tools"])
+    def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, phase):
+        value = request() if phase == "first" else continued_request()
+        value["model"] = model_id
+        if phase == "no_more_tools":
+            value["tool_choice"] = "none"
+        response = reply(tool=phase == "first")
+        response["model"] = model_id
+        response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
+        seen = []
+        generator, client = model(adapter_id="openai_compatible", provider_key="deepseek",
+                                  model_id=model_id, response=response, authorize=seen.append)
+        result = generator.complete_tool_turn(value, timeout=1)
+        payload = client.calls[0][1]["payload"]
+&gt;       assert payload["thinking"] == {"type": "disabled"}
+               ^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'thinking'
+
+app\tests\test_office_model_broker.py:104: KeyError</failure></testcase><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_tool_mode_does_not_change_other_protocols[deepseek-deepseek-flash-False]" time="0.006" /><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_tool_mode_does_not_change_other_protocols[deepseek-deepseek-v4-pro-False]" time="0.006" /><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_tool_mode_does_not_change_other_protocols[deepseek-unknown-True]" time="0.006" /><testcase classname="app.tests.test_office_model_broker" name="test_deepseek_tool_mode_does_not_change_other_protocols[openai-deepseek-flash-True]" time="0.006" /></testsuite></testsuites>

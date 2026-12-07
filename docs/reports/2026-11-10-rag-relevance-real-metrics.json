@@ -1,0 +1,2733 @@
+{
+  "schema": "rag-real-diagnostic.v1",
+  "release_id": "release-17784424f9d447e4b5a584732ce29954",
+  "snapshot_id": "a1bdf5a83214469483db5041080c558a",
+  "fingerprint": "model-access-embedding.v1:59dd0fb4298644b25c2b42d611aeee83035cf396297c7fe10af4b3f807153da7",
+  "deadline_utc": "2026-11-10T10:12:16Z",
+  "started_utc": "2026-11-10T10:02:42.427484+00:00",
+  "attempts": [
+    {
+      "query_index": 0,
+      "accounted_tokens": 9,
+      "usage_kind": "actual",
+      "status": "returned",
+      "usage": {
+        "completion_tokens": 0,
+        "prompt_tokens": 9,
+        "total_tokens": 9
+      },
+      "elapsed_ms": 407.0
+    },
+    {
+      "query_index": 1,
+      "accounted_tokens": 9,
+      "usage_kind": "actual",
+      "status": "returned",
+      "usage": {
+        "completion_tokens": 0,
+        "prompt_tokens": 9,
+        "total_tokens": 9
+      },
+      "elapsed_ms": 359.0
+    },
+    {
+      "query_index": 2,
+      "accounted_tokens": 8,
+      "usage_kind": "actual",
+      "status": "returned",
+      "usage": {
+        "completion_tokens": 0,
+        "prompt_tokens": 8,
+        "total_tokens": 8
+      },
+      "elapsed_ms": 312.0
+    },
+    {
+      "query_index": 3,
+      "accounted_tokens": 9,
+      "usage_kind": "actual",
+      "status": "returned",
+      "usage": {
+        "completion_tokens": 0,
+        "prompt_tokens": 9,
+        "total_tokens": 9
+      },
+      "elapsed_ms": 328.0
+    },
+    {
+      "query_index": 4,
+      "accounted_tokens": 11,
+      "usage_kind": "actual",
+      "status": "returned",
+      "usage": {
+        "completion_tokens": 0,
+        "prompt_tokens": 11,
+        "total_tokens": 11
+      },
+      "elapsed_ms": 312.0
+    },
+    {
+      "query_index": 5,
+      "accounted_tokens": 11,
+      "usage_kind": "actual",
+      "status": "returned",
+      "usage": {
+        "completion_tokens": 0,
+        "prompt_tokens": 11,
+        "total_tokens": 11
+      },
+      "elapsed_ms": 297.0
+    }
+  ],
+  "cases": [
+    {
+      "query": "介绍一下东华能源？",
+      "lexical": [
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9461717879154002,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9447949785837503,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9397447095664022,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9396673722256771,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9390511245917768,
+          "text_sha256": "c3105034b733efaccb8759896fe43e756430d76caaf465656cf5a13526f08e2c"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 70,
+          "score": 0.9385989945440442,
+          "text_sha256": "661988b5b7c1dd05d34115f058fd861ff13d558b060468fd29c512ac8507cad1"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9374705719179245,
+          "text_sha256": "571bc283d3be447c135532d5aad5986c346982207ceee929a9b70288603c14a2"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t9:table_text:r6",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9352218469593746,
+          "text_sha256": "7ff1929a86dd92c878f12ac4a5172db29bff4c74830b3357c578011a5f0402f6"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9349004786397183,
+          "text_sha256": "188e62e91c0964e16f3ba5d610a2d07a82c9264640e539448fdb67278394683d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 360,
+          "score": 0.9304914240256403,
+          "text_sha256": "680031cf0dadd4021f064cabc9d1dda9ba89eab6b8de5092796c8c50f0dd77fc"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:294",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9290778752578147,
+          "text_sha256": "a91dec4032944e4542526999f05bc51ff8aa61e374755185b3612dcba2c1caad"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9280979304132065,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.92808210668853,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:10",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9275004534831227,
+          "text_sha256": "300ceb1fac025d858562af20b2caddddae9cd15e2e976facf3d2b36185d6b93f"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9272350140238421,
+          "text_sha256": "e5761fcdf20ee50a3f5b135491794251b479e83402606c4ee4a6cc92a710bf33"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9262001951862497,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9255123186684366,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9249878722586733,
+          "text_sha256": "982baf6f44dbd4b86579a13228723eb60f0725e27470655c2c8aabce792a5de7"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 358,
+          "score": 0.9243147116863937,
+          "text_sha256": "f924b176ef02bfb597f3f0fd08f001469bcfc9a262ecb59d1d7b8f2a67e82d31"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:218",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9241511633210732,
+          "text_sha256": "d327a58ee8d751f5a46a4cfbb53cbca448bf3663699f13dbef3e125c6a2aede6"
+        }
+      ],
+      "embedding_ms": 422.0,
+      "dense_ms": 1093.0,
+      "vector": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5740528875314439,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.557807314597874,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.551857255819673,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:7",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 11,
+          "score": 0.5406689735415573,
+          "text_sha256": "eff07c16f15bdda361c08db1ee7662edf594174f77abfa915a114022f067ae57"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.5329691713515978,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:2",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5265079256713414,
+          "text_sha256": "b9ccbecaf4939f7c0f772776731ce3ea314dcdab485d64e7ffcc942c57ccae91"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.5184759922661347,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.514298754503434,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:8",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.5043739065281614,
+          "text_sha256": "10eb21afebf48aca3c236c592d324b735b8f6824ff9b8a5b25317cf11080b6b8"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 360,
+          "score": 0.5032053641700129,
+          "text_sha256": "680031cf0dadd4021f064cabc9d1dda9ba89eab6b8de5092796c8c50f0dd77fc"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:296",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.498349928840583,
+          "text_sha256": "ca29b61a026bbeb6b36611c289660288b3f4cbcf8633c41bb3571ed187b85d3d"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.49742068900848535,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:3",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.4965923492224137,
+          "text_sha256": "7e6552ca115d2bf145f1bbb2f090051661000c283d8add3cf2fc135d935757ba"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.49578300879060966,
+          "text_sha256": "e5761fcdf20ee50a3f5b135491794251b479e83402606c4ee4a6cc92a710bf33"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:165",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4927129396760752,
+          "text_sha256": "28367c450a24299122083e89fd42452a8b9776f0becc44acbe172778c4ab3cbe"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 358,
+          "score": 0.4905316567863784,
+          "text_sha256": "f924b176ef02bfb597f3f0fd08f001469bcfc9a262ecb59d1d7b8f2a67e82d31"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:23",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4890797125928196,
+          "text_sha256": "596ff28b9950cc42b437677839fd42746cdad06a294265cddeefbfad6b62f5d9"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:293",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4889538999965352,
+          "text_sha256": "7b6c8e13dc648b001401ed174d410ca9f3636fb1cab72a0fb6f29b2d86102bde"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.48727225253660983,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.48685483085678244,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        }
+      ],
+      "hybrid": [
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.551857255819673,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.5184759922661347,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.514298754503434,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.557807314597874,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5740528875314439,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.5329691713515978,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.48685483085678244,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.49578300879060966,
+          "text_sha256": "e5761fcdf20ee50a3f5b135491794251b479e83402606c4ee4a6cc92a710bf33"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:8",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.5043739065281614,
+          "text_sha256": "10eb21afebf48aca3c236c592d324b735b8f6824ff9b8a5b25317cf11080b6b8"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.49742068900848535,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        }
+      ],
+      "rerank": [
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9866191744804382,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.9811980128288269,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9750985503196716,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9598433971405029,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9567008018493652,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9562034010887146,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9523611068725586,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9469048976898193,
+          "text_sha256": "e5761fcdf20ee50a3f5b135491794251b479e83402606c4ee4a6cc92a710bf33"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:8",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.765575110912323,
+          "text_sha256": "10eb21afebf48aca3c236c592d324b735b8f6824ff9b8a5b25317cf11080b6b8"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.6424441337585449,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        }
+      ],
+      "rerank_ms": 2766,
+      "scored_pairs": 10,
+      "rerank_changed": true,
+      "status": "completed",
+      "elapsed_ms": 5063.0
+    },
+    {
+      "query": "我想了解东华能源",
+      "lexical": [
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9461717879154002,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9447949785837503,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9397447095664022,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9396673722256771,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9390511245917768,
+          "text_sha256": "c3105034b733efaccb8759896fe43e756430d76caaf465656cf5a13526f08e2c"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 70,
+          "score": 0.9385989945440442,
+          "text_sha256": "661988b5b7c1dd05d34115f058fd861ff13d558b060468fd29c512ac8507cad1"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9374705719179245,
+          "text_sha256": "571bc283d3be447c135532d5aad5986c346982207ceee929a9b70288603c14a2"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t9:table_text:r6",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9352218469593746,
+          "text_sha256": "7ff1929a86dd92c878f12ac4a5172db29bff4c74830b3357c578011a5f0402f6"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9349004786397183,
+          "text_sha256": "188e62e91c0964e16f3ba5d610a2d07a82c9264640e539448fdb67278394683d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 360,
+          "score": 0.9304914240256403,
+          "text_sha256": "680031cf0dadd4021f064cabc9d1dda9ba89eab6b8de5092796c8c50f0dd77fc"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:294",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9290778752578147,
+          "text_sha256": "a91dec4032944e4542526999f05bc51ff8aa61e374755185b3612dcba2c1caad"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9280979304132065,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.92808210668853,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:10",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9275004534831227,
+          "text_sha256": "300ceb1fac025d858562af20b2caddddae9cd15e2e976facf3d2b36185d6b93f"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9272350140238421,
+          "text_sha256": "e5761fcdf20ee50a3f5b135491794251b479e83402606c4ee4a6cc92a710bf33"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9262001951862497,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9255123186684366,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9249878722586733,
+          "text_sha256": "982baf6f44dbd4b86579a13228723eb60f0725e27470655c2c8aabce792a5de7"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 358,
+          "score": 0.9243147116863937,
+          "text_sha256": "f924b176ef02bfb597f3f0fd08f001469bcfc9a262ecb59d1d7b8f2a67e82d31"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:218",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9241511633210732,
+          "text_sha256": "d327a58ee8d751f5a46a4cfbb53cbca448bf3663699f13dbef3e125c6a2aede6"
+        }
+      ],
+      "embedding_ms": 375.0,
+      "dense_ms": 1047.0,
+      "vector": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5392613434180927,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:7",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 11,
+          "score": 0.5154881886323831,
+          "text_sha256": "eff07c16f15bdda361c08db1ee7662edf594174f77abfa915a114022f067ae57"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5098511204949133,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5070203042317503,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.4949406562117848,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.48540765908877515,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:2",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.4818660450755247,
+          "text_sha256": "b9ccbecaf4939f7c0f772776731ce3ea314dcdab485d64e7ffcc942c57ccae91"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4731821559957659,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.47226875672097746,
+          "text_sha256": "188e62e91c0964e16f3ba5d610a2d07a82c9264640e539448fdb67278394683d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 360,
+          "score": 0.4711645982732521,
+          "text_sha256": "680031cf0dadd4021f064cabc9d1dda9ba89eab6b8de5092796c8c50f0dd77fc"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:23",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4682652656026637,
+          "text_sha256": "596ff28b9950cc42b437677839fd42746cdad06a294265cddeefbfad6b62f5d9"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:27",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 31,
+          "score": 0.46478397127526927,
+          "text_sha256": "c0aea7e2e4f273288e885ec8e3975287f37da0a17a97375dc10e0a36de81d20e"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.46260015877163807,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:165",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4594095894159415,
+          "text_sha256": "28367c450a24299122083e89fd42452a8b9776f0becc44acbe172778c4ab3cbe"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:256",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 270,
+          "score": 0.4586491336759032,
+          "text_sha256": "2c13d4fe4aa560051bb8b5ef30aa7d61c0946d4dbc3021e6035bec7d4adfcb02"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:3",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.45661634407089,
+          "text_sha256": "7e6552ca115d2bf145f1bbb2f090051661000c283d8add3cf2fc135d935757ba"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.45421791425925945,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.4535048876092698,
+          "text_sha256": "e5761fcdf20ee50a3f5b135491794251b479e83402606c4ee4a6cc92a710bf33"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:8",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.4491764638086291,
+          "text_sha256": "10eb21afebf48aca3c236c592d324b735b8f6824ff9b8a5b25317cf11080b6b8"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:296",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4491084272808782,
+          "text_sha256": "ca29b61a026bbeb6b36611c289660288b3f4cbcf8633c41bb3571ed187b85d3d"
+        }
+      ],
+      "hybrid": [
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5070203042317503,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.48540765908877515,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4731821559957659,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5098511204949133,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5392613434180927,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.4949406562117848,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.47226875672097746,
+          "text_sha256": "188e62e91c0964e16f3ba5d610a2d07a82c9264640e539448fdb67278394683d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.4535048876092698,
+          "text_sha256": "e5761fcdf20ee50a3f5b135491794251b479e83402606c4ee4a6cc92a710bf33"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.46260015877163807,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:10",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9275004534831227,
+          "text_sha256": "300ceb1fac025d858562af20b2caddddae9cd15e2e976facf3d2b36185d6b93f"
+        }
+      ],
+      "rerank": [
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.9671623110771179,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9614297151565552,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9497606754302979,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9367284178733826,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9188508987426758,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:10",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9046530723571777,
+          "text_sha256": "300ceb1fac025d858562af20b2caddddae9cd15e2e976facf3d2b36185d6b93f"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.8970555067062378,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.8623379468917847,
+          "text_sha256": "e5761fcdf20ee50a3f5b135491794251b479e83402606c4ee4a6cc92a710bf33"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.7207332849502563,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5014132857322693,
+          "text_sha256": "188e62e91c0964e16f3ba5d610a2d07a82c9264640e539448fdb67278394683d"
+        }
+      ],
+      "rerank_ms": 2561,
+      "scored_pairs": 10,
+      "rerank_changed": true,
+      "status": "completed",
+      "elapsed_ms": 4812.0
+    },
+    {
+      "query": "东华能源公司概况",
+      "lexical": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.958950611754059,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9600228702338087,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9556148652540596,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9537340776172757,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.94847039178171,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9458471733162904,
+          "text_sha256": "188e62e91c0964e16f3ba5d610a2d07a82c9264640e539448fdb67278394683d"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9395575192889039,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.9392567508041713,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.938106446647644,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.936610300144253,
+          "text_sha256": "982baf6f44dbd4b86579a13228723eb60f0725e27470655c2c8aabce792a5de7"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 360,
+          "score": 0.9350626591554059,
+          "text_sha256": "680031cf0dadd4021f064cabc9d1dda9ba89eab6b8de5092796c8c50f0dd77fc"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:218",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9349969215041325,
+          "text_sha256": "d327a58ee8d751f5a46a4cfbb53cbca448bf3663699f13dbef3e125c6a2aede6"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9340416080145107,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:2",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9337877521698557,
+          "text_sha256": "b9ccbecaf4939f7c0f772776731ce3ea314dcdab485d64e7ffcc942c57ccae91"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:294",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9398344972848206,
+          "text_sha256": "a91dec4032944e4542526999f05bc51ff8aa61e374755185b3612dcba2c1caad"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9390511245917768,
+          "text_sha256": "c3105034b733efaccb8759896fe43e756430d76caaf465656cf5a13526f08e2c"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 70,
+          "score": 0.9385989945440442,
+          "text_sha256": "661988b5b7c1dd05d34115f058fd861ff13d558b060468fd29c512ac8507cad1"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9374705719179245,
+          "text_sha256": "571bc283d3be447c135532d5aad5986c346982207ceee929a9b70288603c14a2"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t9:table_text:r6",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9352218469593746,
+          "text_sha256": "7ff1929a86dd92c878f12ac4a5172db29bff4c74830b3357c578011a5f0402f6"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 358,
+          "score": 0.9347896803675467,
+          "text_sha256": "f924b176ef02bfb597f3f0fd08f001469bcfc9a262ecb59d1d7b8f2a67e82d31"
+        }
+      ],
+      "embedding_ms": 328.0,
+      "dense_ms": 1203.0,
+      "vector": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.6348909805837308,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.6000436128428277,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5933068106118256,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.5844964961677845,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5749523414669158,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:7",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 11,
+          "score": 0.5704386709334383,
+          "text_sha256": "eff07c16f15bdda361c08db1ee7662edf594174f77abfa915a114022f067ae57"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:2",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5426765579408641,
+          "text_sha256": "b9ccbecaf4939f7c0f772776731ce3ea314dcdab485d64e7ffcc942c57ccae91"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5415084497769734,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 360,
+          "score": 0.5388487030697844,
+          "text_sha256": "680031cf0dadd4021f064cabc9d1dda9ba89eab6b8de5092796c8c50f0dd77fc"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.537787561921426,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:165",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5299458491386165,
+          "text_sha256": "28367c450a24299122083e89fd42452a8b9776f0becc44acbe172778c4ab3cbe"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5241653855243533,
+          "text_sha256": "188e62e91c0964e16f3ba5d610a2d07a82c9264640e539448fdb67278394683d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 358,
+          "score": 0.5174438228657268,
+          "text_sha256": "f924b176ef02bfb597f3f0fd08f001469bcfc9a262ecb59d1d7b8f2a67e82d31"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:296",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5173754628327738,
+          "text_sha256": "ca29b61a026bbeb6b36611c289660288b3f4cbcf8633c41bb3571ed187b85d3d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.517163117838873,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 17,
+          "score": 0.5121220761309356,
+          "text_sha256": "d11b65a0c8ef312c0a0e88dfd79eebc50738d9de0bee4b32a80a332391e885a7"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:16",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5068497932240588,
+          "text_sha256": "3cbd2a835e1357e9aed4a3826dd01fc175532da1c80939fd7899571feff8ba1d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:1",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5060333352485962,
+          "text_sha256": "1ee035b9032e2d4cec49ac1db984fa7db6a90430a5b690d4149e948b0167b0bf"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:23",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5050667781617914,
+          "text_sha256": "596ff28b9950cc42b437677839fd42746cdad06a294265cddeefbfad6b62f5d9"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:294",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4976175755273723,
+          "text_sha256": "a91dec4032944e4542526999f05bc51ff8aa61e374755185b3612dcba2c1caad"
+        }
+      ],
+      "hybrid": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.6348909805837308,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.6000436128428277,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5933068106118256,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5415084497769734,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.5844964961677845,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5749523414669158,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.537787561921426,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.517163117838873,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9395575192889039,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        }
+      ],
+      "rerank": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9959839582443237,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9953334927558899,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9946671724319458,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.9933115243911743,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.989415168762207,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.984553337097168,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9784775972366333,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9047371745109558,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.8694507479667664,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        }
+      ],
+      "rerank_ms": 2421,
+      "scored_pairs": 9,
+      "rerank_changed": true,
+      "status": "completed",
+      "elapsed_ms": 4766.0
+    },
+    {
+      "query": "东华能源有几个生产基地？",
+      "lexical": [
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9599384890791036,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.9543764258437861,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9525055535772824,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9494746319632733,
+          "text_sha256": "982baf6f44dbd4b86579a13228723eb60f0725e27470655c2c8aabce792a5de7"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:178",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9467680915504608,
+          "text_sha256": "f652079c037203010a75401a272aee6fb9306bdfc20078de49868226c2c0561d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:204",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 214,
+          "score": 0.9427505202217017,
+          "text_sha256": "95306c9bae4d539d33b5e713dacd9362c07779d6bac46d938736d8795266db4d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9549360659798908,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9453270734207363,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9374752404590517,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9447949785837503,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 143,
+          "score": 0.9431532759280535,
+          "text_sha256": "509815d68af8e1daee4b91f7ecee93abfa986ce4f3751bca7d8b2ead54ddb69d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r1",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 143,
+          "score": 0.9430322566423043,
+          "text_sha256": "0522e52e8ee974bdabbb8c55907abecf12e7512df01ac67d8fde8480b7be9845"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r5",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 143,
+          "score": 0.9423672053197186,
+          "text_sha256": "39b4b9409904bfc06ea9b912c0d86dddd17a2476b6d426d7d3c0eeceb64d107e"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r2",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 143,
+          "score": 0.9404980064860806,
+          "text_sha256": "880d71129a8c09a1c61b071e77cf3bc6f8e3f96ca1d0afbf250d552dc812e60c"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r4",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 143,
+          "score": 0.9403973893312835,
+          "text_sha256": "885c06658f2a65688dd3a750d3dc5c3bb9229e6698b532c25e789c91af9ddf50"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9396673722256771,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9390511245917768,
+          "text_sha256": "c3105034b733efaccb8759896fe43e756430d76caaf465656cf5a13526f08e2c"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 70,
+          "score": 0.9385989945440442,
+          "text_sha256": "661988b5b7c1dd05d34115f058fd861ff13d558b060468fd29c512ac8507cad1"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9374705719179245,
+          "text_sha256": "571bc283d3be447c135532d5aad5986c346982207ceee929a9b70288603c14a2"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t34:table_text:r1",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9371347844184605,
+          "text_sha256": "7367cbf81efb7b912430dc8200a4a9ae513cfc79e54a8b7dbaa496f4fe521d5b"
+        }
+      ],
+      "embedding_ms": 328.0,
+      "dense_ms": 1031.0,
+      "vector": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.540115468589259,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:7",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 11,
+          "score": 0.5252695064949541,
+          "text_sha256": "eff07c16f15bdda361c08db1ee7662edf594174f77abfa915a114022f067ae57"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5147946018420174,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:165",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5051578911710412,
+          "text_sha256": "28367c450a24299122083e89fd42452a8b9776f0becc44acbe172778c4ab3cbe"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5019958354684898,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:178",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.501986868696468,
+          "text_sha256": "f652079c037203010a75401a272aee6fb9306bdfc20078de49868226c2c0561d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.5009199862264799,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 360,
+          "score": 0.49597752439901976,
+          "text_sha256": "680031cf0dadd4021f064cabc9d1dda9ba89eab6b8de5092796c8c50f0dd77fc"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:141",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.4941777742463938,
+          "text_sha256": "b708190bb8997f5324b63685234f20eba207257888769f5589e22e71c8c3b0c0"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.489198257485708,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.48456868483389776,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.48388861796695937,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:3",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.48088199443659624,
+          "text_sha256": "7e6552ca115d2bf145f1bbb2f090051661000c283d8add3cf2fc135d935757ba"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:206",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 216,
+          "score": 0.47963736344098173,
+          "text_sha256": "9922c20c34be1fd954a2d6d83cb52e97792bf83199a74f7c21fbc931bf1086d3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 358,
+          "score": 0.47809385210920946,
+          "text_sha256": "f924b176ef02bfb597f3f0fd08f001469bcfc9a262ecb59d1d7b8f2a67e82d31"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:296",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.47684220815850714,
+          "text_sha256": "ca29b61a026bbeb6b36611c289660288b3f4cbcf8633c41bb3571ed187b85d3d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:205",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 215,
+          "score": 0.4767394505588826,
+          "text_sha256": "a980c3ed942eeefd264b95cb89ae9e75f0d5f4dbbacca2a3ef0c9e9f202c350f"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.4755662897657161,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:173",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 178,
+          "score": 0.47041029077833374,
+          "text_sha256": "9758a0ff76b35ccd57721b12dfe22a7c0c908ecd6479c37f417e1221640c8f21"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:172",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 177,
+          "score": 0.46878576632014674,
+          "text_sha256": "8eb6b45e80856eddc2eeb97ec302dfbc178189949d06dc7256f4aafad1cb544c"
+        }
+      ],
+      "hybrid": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.540115468589259,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.5147946018420174,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:178",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.501986868696468,
+          "text_sha256": "f652079c037203010a75401a272aee6fb9306bdfc20078de49868226c2c0561d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5019958354684898,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.48388861796695937,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.48456868483389776,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.5009199862264799,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.489198257485708,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:3",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.48088199443659624,
+          "text_sha256": "7e6552ca115d2bf145f1bbb2f090051661000c283d8add3cf2fc135d935757ba"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.4755662897657161,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        }
+      ],
+      "rerank": [
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.9919161200523376,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.975136399269104,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.8650858998298645,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.838127076625824,
+          "text_sha256": "25d30034292d3c22fc0831ed1a0c5796ce19add0d6a93f3133136377586a6838"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.7861617803573608,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.620976448059082,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:178",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.6088839769363403,
+          "text_sha256": "f652079c037203010a75401a272aee6fb9306bdfc20078de49868226c2c0561d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.5952728986740112,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.2257879078388214,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:3",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.07855501025915146,
+          "text_sha256": "7e6552ca115d2bf145f1bbb2f090051661000c283d8add3cf2fc135d935757ba"
+        }
+      ],
+      "rerank_ms": 2593,
+      "scored_pairs": 10,
+      "rerank_changed": true,
+      "status": "completed",
+      "elapsed_ms": 4766.0
+    },
+    {
+      "query": "茂名碳纤维公司什么时候成立？",
+      "lexical": [
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9501317245000901,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9413177080010028,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9397448719782371,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9388477614975539,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9347000786102646,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9327693523577942,
+          "text_sha256": "0f863f475a93193c8a11147cf7d2f7fcab4030e0f03b625ab4df03af6de22a85"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:210",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 220,
+          "score": 0.9274807032072128,
+          "text_sha256": "f001b1e787e21b0843492a441c3007cc78b9395fb6a67a977f54261e5f13e976"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:182",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9264478258291836,
+          "text_sha256": "74df503dbf0c037173e162316055465c9e0171351d1d1334bcd38e4a79728822"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 360,
+          "score": 0.9182438188124042,
+          "text_sha256": "680031cf0dadd4021f064cabc9d1dda9ba89eab6b8de5092796c8c50f0dd77fc"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9386516180138379,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 361,
+          "score": 0.9255076355403102,
+          "text_sha256": "97e74ec76a4c281ecbd1f465e464f395f0d1d64da5804e91a105e7bbd6b45e61"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9198291468054635,
+          "text_sha256": "188e62e91c0964e16f3ba5d610a2d07a82c9264640e539448fdb67278394683d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9192699794171753,
+          "text_sha256": "982baf6f44dbd4b86579a13228723eb60f0725e27470655c2c8aabce792a5de7"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:55",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.9135360262844839,
+          "text_sha256": "fe6020ccf1b3470e5ede93e94c979cb9630c97eadc60514c2425dadedb7431ef"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:129",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9125817529261784,
+          "text_sha256": "ecff38faefe17a80943831ef4308a5d73ef2086d644ba34ddbe6645d894ea5f5"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:107",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.910550901091692,
+          "text_sha256": "c39f1f3172610f777f21bda1e1e5ce0f650fa83fc49c843dafd836517b5b3c80"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:12",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9266297336254138,
+          "text_sha256": "b930dfcf53107ecd0c8b4c727b6cde910a66afcece75d5e64fdb125691e37e3d"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:75",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.9231404523934316,
+          "text_sha256": "b5f9e37fc806482d5bdeef21cd66d5ff22c6141f5920c5142c96c805888c7ef7"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9201570694039576,
+          "text_sha256": "de9427ff4213c3a2961cf99ce79cd20ff3cf611f1675e70ab684a1329f7ce36c"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:20",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9119747893360681,
+          "text_sha256": "5cb35217251c7d3941a800031cad781d3079a8f233dbdc5ab3c7fb992e8acf1b"
+        }
+      ],
+      "embedding_ms": 312.0,
+      "dense_ms": 1188.0,
+      "vector": [
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.6061407977786228,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5713911565752348,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:21",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 25,
+          "score": 0.5655121686671428,
+          "text_sha256": "428dfc7bb5920bed620d6a03b49ac54c46ef00819dac9be77665b28dc2b71a57"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:10",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5535196741697086,
+          "text_sha256": "7ca1288b89a0a5cacba4dc5b0222d90f53b2b1df1d3ceeffe59cc2542a9abf8b"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 17,
+          "score": 0.5306061439656062,
+          "text_sha256": "d11b65a0c8ef312c0a0e88dfd79eebc50738d9de0bee4b32a80a332391e885a7"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:14",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 18,
+          "score": 0.5235697371894341,
+          "text_sha256": "5cd35e45e4089fd0d866c6a1f2bb6eb711c483aabe9e36e2099faa672ee0b590"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:20",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5151637946869279,
+          "text_sha256": "5cb35217251c7d3941a800031cad781d3079a8f233dbdc5ab3c7fb992e8acf1b"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:9",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5147800849366725,
+          "text_sha256": "df4601c09483142c55fc7189128945254ed28f1c7f87ff4345072e790895acb8"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5144729353707955,
+          "text_sha256": "868821474919ddf3771c1b7f3d2dd400afe9148ecfefbeb2d0d0ac00584a573a"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:22",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.5140682396995299,
+          "text_sha256": "7334c666fd1ce8b2873239a9cd9cd7e65e911a6124f2e819c29e6143e51d8d85"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:22",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 26,
+          "score": 0.5138017209051471,
+          "text_sha256": "f98f38d3bf45745fb58ab9d136826ff32b989387d3fff64e7b96d4471eafe3c7"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:355",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 369,
+          "score": 0.5130560672366353,
+          "text_sha256": "ef8e846aaec5d796fdbc9cf6c0a9c5fc448c97df6da03598d7596580b089b1ca"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:1",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5122373696914511,
+          "text_sha256": "1ee035b9032e2d4cec49ac1db984fa7db6a90430a5b690d4149e948b0167b0bf"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.5120900161797236,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.5114320456321193,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:66",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 70,
+          "score": 0.5099332454816979,
+          "text_sha256": "1f8f634d3342628793c60ec77391f61c30df3dedbea392b0ca945c881177e08e"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:101",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.5090245983877406,
+          "text_sha256": "ce50973f82c86c7fa1f69f93c1b7e8f734716b792fcd809080b03401b6215a38"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:18",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5074386619297344,
+          "text_sha256": "ed94a309dddb89d94731b03f4842f428adda89c018d70f88023e299d348e7b97"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:46",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5051026181032339,
+          "text_sha256": "cd418e93f223807657e8928556b02cc0adb70bb7845d5422d155fc450cef7354"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:7",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 11,
+          "score": 0.5037150055200308,
+          "text_sha256": "eff07c16f15bdda361c08db1ee7662edf594174f77abfa915a114022f067ae57"
+        }
+      ],
+      "hybrid": [
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5713911565752348,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.6061407977786228,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.5120900161797236,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.5114320456321193,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:20",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.5151637946869279,
+          "text_sha256": "5cb35217251c7d3941a800031cad781d3079a8f233dbdc5ab3c7fb992e8acf1b"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:21",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 25,
+          "score": 0.5655121686671428,
+          "text_sha256": "428dfc7bb5920bed620d6a03b49ac54c46ef00819dac9be77665b28dc2b71a57"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9388477614975539,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:10",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.5535196741697086,
+          "text_sha256": "7ca1288b89a0a5cacba4dc5b0222d90f53b2b1df1d3ceeffe59cc2542a9abf8b"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9386516180138379,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:22",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.5140682396995299,
+          "text_sha256": "7334c666fd1ce8b2873239a9cd9cd7e65e911a6124f2e819c29e6143e51d8d85"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:55",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.9135360262844839,
+          "text_sha256": "fe6020ccf1b3470e5ede93e94c979cb9630c97eadc60514c2425dadedb7431ef"
+        }
+      ],
+      "rerank": [
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9934640526771545,
+          "text_sha256": "ebf42e80b0495959753d59e47991a1684fb69a8220be1d97f5279dd36d7737d9"
+        },
+        {
+          "chunk_id": "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "page": null,
+          "score": 0.9930737018585205,
+          "text_sha256": "7f6875fc7cb5caf52800fcd0da3c61f93e977b18d043fa0c22f704626a71cad3"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.9895212650299072,
+          "text_sha256": "43cb8b7b4cfa9362592850942b66fadcbf4a182f96a80623e609dc0ba94aea08"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 10,
+          "score": 0.9821950793266296,
+          "text_sha256": "61caabc9b691a154720e07034cf5aacd48c32cbc3324ce3e4f107546c9ee441d"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:10",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.7152404189109802,
+          "text_sha256": "7ca1288b89a0a5cacba4dc5b0222d90f53b2b1df1d3ceeffe59cc2542a9abf8b"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:21",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 25,
+          "score": 0.35496142506599426,
+          "text_sha256": "428dfc7bb5920bed620d6a03b49ac54c46ef00819dac9be77665b28dc2b71a57"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:20",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.24344030022621155,
+          "text_sha256": "5cb35217251c7d3941a800031cad781d3079a8f233dbdc5ab3c7fb992e8acf1b"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:22",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.03340010717511177,
+          "text_sha256": "7334c666fd1ce8b2873239a9cd9cd7e65e911a6124f2e819c29e6143e51d8d85"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.01841352880001068,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.008080759085714817,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:55",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.003974407911300659,
+          "text_sha256": "fe6020ccf1b3470e5ede93e94c979cb9630c97eadc60514c2425dadedb7431ef"
+        }
+      ],
+      "rerank_ms": 2686,
+      "scored_pairs": 11,
+      "rerank_changed": true,
+      "status": "completed",
+      "elapsed_ms": 4984.0
+    },
+    {
+      "query": "银河航天基地的联系电话是什么？",
+      "lexical": [
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:161",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9319206934483457,
+          "text_sha256": "b91bf5f2d7aa0c7502367e853ca6ab0aa76b48728450d79303c423a52f3b023e"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9176197724377747,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.898184364194925,
+          "text_sha256": "de9427ff4213c3a2961cf99ce79cd20ff3cf611f1675e70ab684a1329f7ce36c"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:184",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 189,
+          "score": 0.8938247294369124,
+          "text_sha256": "f510c08331e98f879c164e72eacdaaa0e6d39e374c7d2afc8b37d8a9f33908f0"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:9",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.8779226714543978,
+          "text_sha256": "b2b4938883ef0d292cad3609c97261265ab967fff47119d37a56cdc96e57c88b"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:57",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.8633579700486541,
+          "text_sha256": "a296bcd814d649279bbc2852debb46e5de34c9c1271be7e727f05d75eb247bb6"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:95",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.8627516453162396,
+          "text_sha256": "2cc0b63ad7c2b1330b7c55b1bb9cf52354f7a71a7307270ac9b571287f008421"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:110",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 114,
+          "score": 0.859434361261444,
+          "text_sha256": "f27247fbb6993df0ffeef7121367fb1f14787f82c1679f5b7288b4d9d9c000bf"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:17",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.8563746862920166,
+          "text_sha256": "868e5862842d1c4ec91a5403fb8de3227f5c0c43c85750a09689bf6ff9d530e5"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:102",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.9004116472466248,
+          "text_sha256": "6368ddcbc33f40c49621c021e6c69589cf48e72f80c612e0861004c266c10f0b"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:12",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.8993880490136706,
+          "text_sha256": "b930dfcf53107ecd0c8b4c727b6cde910a66afcece75d5e64fdb125691e37e3d"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:238",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.8863118669895895,
+          "text_sha256": "ff57fd7ec63e49617683610205eaf55f67c34545b8ad76e3a3aa5e4e5ebf9ce6"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.8828190105627679,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:114",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 118,
+          "score": 0.879268038059676,
+          "text_sha256": "13245add8affa787f55d35526ed9fced687b2323741d9cbc05d4146a0eb4b217"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:85",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.8546245812075631,
+          "text_sha256": "31f5e140ed43c5c5561ffc73ffc913218dbdf81d7381bf343f83e79d8913c356"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:9",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.8429036612482271,
+          "text_sha256": "df4601c09483142c55fc7189128945254ed28f1c7f87ff4345072e790895acb8"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:9",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.8406529147629188,
+          "text_sha256": "41a63ab81706637121e50ed379bcc401815e414516eaca3b46e1000dff1cb84c"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:6",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.8367586067079215,
+          "text_sha256": "21ee51bbd983ba95f1c3151ddf2214eb567417ff5a125954eea19b47efa35567"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:129",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.8329717533265523,
+          "text_sha256": "ecff38faefe17a80943831ef4308a5d73ef2086d644ba34ddbe6645d894ea5f5"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 17,
+          "score": 0.8284062363740796,
+          "text_sha256": "d11b65a0c8ef312c0a0e88dfd79eebc50738d9de0bee4b32a80a332391e885a7"
+        }
+      ],
+      "embedding_ms": 312.0,
+      "dense_ms": 1031.0,
+      "vector": [
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:173",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 178,
+          "score": 0.39567720796859784,
+          "text_sha256": "9758a0ff76b35ccd57721b12dfe22a7c0c908ecd6479c37f417e1221640c8f21"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:172",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 177,
+          "score": 0.38176975956282455,
+          "text_sha256": "8eb6b45e80856eddc2eeb97ec302dfbc178189949d06dc7256f4aafad1cb544c"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:256",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 270,
+          "score": 0.3734125287703693,
+          "text_sha256": "2c13d4fe4aa560051bb8b5ef30aa7d61c0946d4dbc3021e6035bec7d4adfcb02"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:207",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 217,
+          "score": 0.36256362939596004,
+          "text_sha256": "f8fd657a1019dc58afb0acd250377e94472f2c12f697781d104ab55d136a27fc"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:186",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 191,
+          "score": 0.3502678150995171,
+          "text_sha256": "a99378952c8dbda6808f3be920a13a98e4d0a39cb22a8484eb98fcce4a67c647"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-79:table_text:r15",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 215,
+          "score": 0.3460007750496437,
+          "text_sha256": "a66a4cab25125f93faa19fe17e1a58a566de1313030c55247f43559cd56b99d0"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.3441059623768432,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:66",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 70,
+          "score": 0.3404560955102067,
+          "text_sha256": "1f8f634d3342628793c60ec77391f61c30df3dedbea392b0ca945c881177e08e"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r2",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 70,
+          "score": 0.33795725361296325,
+          "text_sha256": "29722037f73f9dee6691d1e5aba730ba45095784acd1d6372f9b8ff29c05a090"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:176",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.3377543232068822,
+          "text_sha256": "cb799f80bf64f85322cdeb148d0a288bbee385b58fa023c1ef1232cca483c3d5"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:161",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.3347211750220731,
+          "text_sha256": "b91bf5f2d7aa0c7502367e853ca6ab0aa76b48728450d79303c423a52f3b023e"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:185",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 190,
+          "score": 0.3336575300423943,
+          "text_sha256": "72a2a79137d521eda97fe16dc5194d4658b01a86670ba6cd0adff733bfb857ed"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:101",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.33316431908477706,
+          "text_sha256": "ce50973f82c86c7fa1f69f93c1b7e8f734716b792fcd809080b03401b6215a38"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:2",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.3328352954099236,
+          "text_sha256": "bcb5d15d2b70bb0c20f5773600f96b1221446f5434bd27176420d7b85b77ce94"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:3",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.3313872550582604,
+          "text_sha256": "7e6552ca115d2bf145f1bbb2f090051661000c283d8add3cf2fc135d935757ba"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:1",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.3300751261941374,
+          "text_sha256": "e1c237e5029bc43598c13e2b9ec76f6f6163ee8d934e2b17a26e55221d29adec"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:206",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 216,
+          "score": 0.32975521714127076,
+          "text_sha256": "9922c20c34be1fd954a2d6d83cb52e97792bf83199a74f7c21fbc931bf1086d3"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:77",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 81,
+          "score": 0.3254160876890492,
+          "text_sha256": "2bc44be31413ae7a8a3499ab022c730d5147db2e2d53a26af2fd38be0bd79ca0"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:328",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 342,
+          "score": 0.3247538802717291,
+          "text_sha256": "ab556da2265908180f7c34c4e8f957214f59a28c166f8a4c6ac6f7c26d7cec57"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:187",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 192,
+          "score": 0.32457199779337836,
+          "text_sha256": "5650aaf324b76127dce2803794460f9d3a93d6736fcc100a3cfe17f8c91bb333"
+        }
+      ],
+      "hybrid": [
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:161",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.3347211750220731,
+          "text_sha256": "b91bf5f2d7aa0c7502367e853ca6ab0aa76b48728450d79303c423a52f3b023e"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.3441059623768432,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:173",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 178,
+          "score": 0.39567720796859784,
+          "text_sha256": "9758a0ff76b35ccd57721b12dfe22a7c0c908ecd6479c37f417e1221640c8f21"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.9176197724377747,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:172",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 177,
+          "score": 0.38176975956282455,
+          "text_sha256": "8eb6b45e80856eddc2eeb97ec302dfbc178189949d06dc7256f4aafad1cb544c"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:57",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.8633579700486541,
+          "text_sha256": "a296bcd814d649279bbc2852debb46e5de34c9c1271be7e727f05d75eb247bb6"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:95",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.8627516453162396,
+          "text_sha256": "2cc0b63ad7c2b1330b7c55b1bb9cf52354f7a71a7307270ac9b571287f008421"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:17",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.8563746862920166,
+          "text_sha256": "868e5862842d1c4ec91a5403fb8de3227f5c0c43c85750a09689bf6ff9d530e5"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:9",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.8429036612482271,
+          "text_sha256": "df4601c09483142c55fc7189128945254ed28f1c7f87ff4345072e790895acb8"
+        }
+      ],
+      "rerank": [
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 0.0012708985013887286,
+          "text_sha256": "85991c19e4a65a1942ac5d1de545580622fafa106617c1662d20c4c42fb77611"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:57",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.0009589608525857329,
+          "text_sha256": "a296bcd814d649279bbc2852debb46e5de34c9c1271be7e727f05d75eb247bb6"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:161",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 0.0009473730460740626,
+          "text_sha256": "b91bf5f2d7aa0c7502367e853ca6ab0aa76b48728450d79303c423a52f3b023e"
+        },
+        {
+          "chunk_id": "39e345dadc484c2bb75de53242081d5c:prose:17",
+          "file_id": "39e345dadc484c2bb75de53242081d5c",
+          "page": null,
+          "score": 0.0006470096413977444,
+          "text_sha256": "868e5862842d1c4ec91a5403fb8de3227f5c0c43c85750a09689bf6ff9d530e5"
+        },
+        {
+          "chunk_id": "e3f2b7844593441d90fd2645b5890e21:prose:9",
+          "file_id": "e3f2b7844593441d90fd2645b5890e21",
+          "page": null,
+          "score": 0.00024939654394984245,
+          "text_sha256": "df4601c09483142c55fc7189128945254ed28f1c7f87ff4345072e790895acb8"
+        },
+        {
+          "chunk_id": "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "file_id": "764aacb42cef45ad8eb1651caa534e02",
+          "page": null,
+          "score": 9.151372069027275e-05,
+          "text_sha256": "7a834596ce14e17a606fde8fbedfc4931ef0e3e4c74b21ed9f4b791d928a7609"
+        },
+        {
+          "chunk_id": "8e22a42e48794b10989b48629a9dadd5:prose:95",
+          "file_id": "8e22a42e48794b10989b48629a9dadd5",
+          "page": null,
+          "score": 8.857287321006879e-05,
+          "text_sha256": "2cc0b63ad7c2b1330b7c55b1bb9cf52354f7a71a7307270ac9b571287f008421"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:172",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 177,
+          "score": 1.623015123186633e-05,
+          "text_sha256": "8eb6b45e80856eddc2eeb97ec302dfbc178189949d06dc7256f4aafad1cb544c"
+        },
+        {
+          "chunk_id": "54a4365eb8d54729aa6e9e1cec612c1d:prose:173",
+          "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "page": 178,
+          "score": 1.6114634490804747e-05,
+          "text_sha256": "9758a0ff76b35ccd57721b12dfe22a7c0c908ecd6479c37f417e1221640c8f21"
+        }
+      ],
+      "rerank_ms": 2218,
+      "scored_pairs": 9,
+      "rerank_changed": true,
+      "status": "completed",
+      "elapsed_ms": 4375.0
+    }
+  ],
+  "local_pairs": 59,
+  "source_read_only": true,
+  "scope": "provider + store + preview fusion + local reranker; not HTTP/chat acceptance",
+  "local_load_ms": 6921.0,
+  "finished_utc": "2026-11-10T10:03:18.128452+00:00",
+  "selector_replay": {
+    "scope": "local selector replay only; preview candidates are not a complete chat execution",
+    "query": "银河航天基地的联系电话是什么？",
+    "budget": {
+      "query_type": "single_fact",
+      "candidate_k": 15,
+      "rerank_top_n": 8,
+      "context_top_n": 4,
+      "max_context_tokens": 6000,
+      "target_source_count": 1,
+      "max_per_source": 4,
+      "selection_mode": "relevance_first"
+    },
+    "min_evidence_score": 0.005,
+    "input_count": 9,
+    "selected_count": 4,
+    "selected_max_bge_score": 0.0012708985013887286,
+    "new_provider_calls": 0,
+    "new_rerank_pairs": 0
+  },
+  "batch_status": "closed",
+  "source_sha256": {
+    "apps/api/app/domain/retrieval/lexical.py": "2c85abb8e3ae3e1dbbbeb09769337abec460dc500a8f1ec3099afc054b6ba216",
+    "apps/api/app/infrastructure/vector/sqlite_store.py": "04295ae85d95ed3761a1e9dfe7924b44efa8190edaf49b6cb56018e6738f2c5a",
+    "apps/api/app/application/knowledge_base/knowledge_base_retrieval_preview.py": "32735e50a562908f7fa98c57fcc81f01b05ed5306a7383bad184d915fddf291e",
+    "apps/api/app/infrastructure/rerank/cross_encoder.py": "e4fbadc1942c001a8a60b5a795bc391140b7e755eb6d4dfbd351523d065b8f36",
+    "apps/api/app/domain/retrieval/selection.py": "10321ded63b20884956d63a103a7d620fea97a97fbb5f8284575c166e47d32ac",
+    "apps/api/app/domain/retrieval/policy.py": "eb8b78d24a180b0a2dc19a8294e4ddd76af752cbd733afc4afa11068f6ea184f",
+    ".tmp/verification/rag-relevance-audit/real_compare.py": "4bb2646ca819d3fa76135345959a6ce768cbb07ed2336448602c5072ebc70ae6"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-10-26T16:58:28.166995+00:00",
+  "main_cases": 87,
+  "capabilities": 29,
+  "case_counts": {
+    "PASS": 35,
+    "FAIL": 28,
+    "BLOCKED": 14,
+    "PARTIAL": 10
+  },
+  "evidence_files": 355,
+  "broken_links": [],
+  "known_credential_hits": [],
+  "credential_scan_scope": "Known secret-valued keys from private environment files, exact match in textual report artifacts. Not a proof that every possible unknown credential or image is absent."
+}

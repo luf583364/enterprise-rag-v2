@@ -1,0 +1,118 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "45fa4cd9d16b46ba81b2353086a6843e",
+      "session_id": "6c0a32ff657345aaae7e64cbe75ada66",
+      "role": "user",
+      "content": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "8d8a5257-366b-4939-8a58-c58e0a2992f2",
+          "agent_run_id": "adef11b8c118fc85fd10f69bda3f9dc5f404e94206136d580132a14f752b6697",
+          "sequence": 89,
+          "plan_revision": 0,
+          "phase": "execution",
+          "status": "failed",
+          "nodes": [],
+          "started_at": "2026-11-02T09:51:17.388196Z",
+          "elapsed_ms": 53256,
+          "operations": [
+            {
+              "operation_id": "op-a89701ed0a5db919",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T09:51:24.939965Z",
+              "finished_at": "2026-11-02T09:51:27.112974Z",
+              "elapsed_ms": 2147,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-7460f1d6f6206d54",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+              "source_ref": "att_1c4dbec448d44c3980a5c896840ae90d",
+              "source_name": "视频总结.docx",
+              "started_at": "2026-11-02T09:51:27.136929Z",
+              "finished_at": "2026-11-02T09:51:27.256544Z",
+              "elapsed_ms": 115,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-27af3f90178f1da2",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T09:51:27.328028Z",
+              "finished_at": "2026-11-02T09:51:45.930666Z",
+              "elapsed_ms": 18341,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-f4b5aa9e8bdb9f77",
+              "ordinal": 4,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "整理分析候选",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T09:51:47.436021Z",
+              "finished_at": "2026-11-02T09:51:47.845568Z",
+              "elapsed_ms": 366,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-ef6a2d4efcb7012d",
+              "ordinal": 5,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T09:51:49.533853Z",
+              "finished_at": "2026-11-02T09:52:10.567797Z",
+              "elapsed_ms": 21034,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_1c4dbec448d44c3980a5c896840ae90d"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": "8d8a5257-366b-4939-8a58-c58e0a2992f2",
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "AGENT_TABLE_COLUMNS_CONFLICT",
+      "created_at": "2026-11-02T09:51:20.945063+00:00"
+    }
+  ]
+}

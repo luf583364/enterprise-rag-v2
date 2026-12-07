@@ -1,0 +1,14 @@
+[
+  {
+    "action": "disable",
+    "status": 200,
+    "response": {
+      "active_release_id": "72d2582b168441fda9ad0193aa96741a",
+      "activation_revision": 9,
+      "disabled_connection_ids": [
+        "80ff548323e547bcab67fd52cff60da0"
+      ],
+      "last_activation_at": "2026-10-26T10:01:44.292906Z"
+    }
+  }
+]

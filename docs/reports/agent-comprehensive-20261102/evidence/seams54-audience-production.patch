@@ -1,0 +1,169 @@
+--- 14e-runtime/apps/api/app/application/attachment_verification_alignment.py
++++ candidate/apps/api/app/application/attachment_verification_alignment.py
+@@ -63,16 +63,26 @@
+                 'inference_with_embedded_facts')
+         # Candidate clauses get separate verdicts, while full canonical content
+         # and row associations remain available. Source Q sentences stay whole.
+-        for start, end, part in segments(text, split_chinese_commas=True):
++        # The typed recipient is one bounded field; separating a qualification
++        # from its target at a comma would lose that relationship. Its existing
++        # parts receipt still covers each designation and factual qualification.
++        field_segments = ((0, len(text), text),) if typed_recommendation and position == 'audience' else segments(text, split_chinese_commas=True)
++        for start, end, part in field_segments:
+             # Only standalone display labels carry no assertion about the source.
+             neutral_label = typed_recommendation and (
+-                position == 'audience' and text.strip().casefold() in {'读者', 'reader', 'readers'}
+-                or path == 'claim.content.body' and end == len(text)
++                path == 'claim.content.body' and end == len(text)
+                 and part.strip().casefold() in {'（补充建议）', '(补充建议)', '(supplementary recommendation)'}
+             )
+             result.append({'id': f'U{len(result)+1}', 'path': path, 'start': start, 'end': end,
+                            'text': part, 'presentation_allowed': presentation or neutral_label, 'position': position,
+-                           'review_role': role, **({'neutral_label': True} if neutral_label else {})})
++                           'review_role': ('proposed_recipient_with_embedded_facts'
++                               if typed_recommendation and position == 'audience' else role),
++                           **({'neutral_label': True} if neutral_label else {})})
++    if typed_recommendation:
++        action_ids = [unit['id'] for unit in result if unit['path'] == 'claim.content.body']
++        for unit in result:
++            if unit['position'] == 'audience':
++                unit['proposed_action_unit_ids'] = action_ids
+     return result
+ 
+ 
+@@ -138,7 +148,7 @@
+     return None
+ 
+ 
+-ALIGNMENT_PROTOCOL_VERSION = 'attachment-alignment.v5.1'
++ALIGNMENT_PROTOCOL_VERSION = 'attachment-alignment.v5.2'
+ RELATION_ASPECTS = frozenset({'action_object', 'time_scope', 'polarity_condition'})
+ 
+ 
+@@ -153,6 +163,7 @@
+ 
+ class _PartDecision(_Assessment):
+     fragment: _Text
++    part_role: Literal['proposed_recipient', 'asserted_fact'] | None = None
+ 
+ 
+ class _RelationDecision(_Assessment):
+@@ -230,12 +241,38 @@
+         unit = expected.get(decision.id)
+         if unit is None:
+             continue
+-        if decision.verdict == 'supported' or decision.parts or decision.relations:
++        recipient = unit.get('review_role') == 'proposed_recipient_with_embedded_facts'
++        if recipient or decision.verdict == 'supported' or decision.parts or decision.relations:
+             if not decision.parts or ''.join(part.fragment for part in decision.parts) != unit['text']:
+                 protocol_errors.append(f"units[{decision.id}].parts must cover its exact text in order without gaps or overlap")
+             if (len(decision.relations) != len(RELATION_ASPECTS)
+                     or {item.relation for item in decision.relations} != RELATION_ASPECTS):
+                 protocol_errors.append(f"units[{decision.id}].relations must assess every relation exactly once")
++        if recipient:
++            # A proposed recipient is not an assertion that the source named
++            # that role. Preserve fact checks within the same existing proof.
++            if not decision.parts or any(part.part_role is None for part in decision.parts):
++                protocol_errors.append(f"units[{decision.id}] ({unit['path']}): recipient parts require part_role "
++                    "proposed_recipient or asserted_fact; evaluate fit to proposed_action_unit_ids, "
++                    "not whether the source names the proposed recipient")
++            if decision.parts and not any(part.part_role == 'proposed_recipient' for part in decision.parts):
++                protocol_errors.append(f"units[{decision.id}].parts: a typed audience needs a proposed_recipient part")
++            negative_facts = [part for part in decision.parts
++                if part.part_role == 'asserted_fact' and part.verdict != 'supported']
++            if decision.verdict == 'supported' and decision.reason != 'proposal':
++                protocol_errors.append(f"units[{decision.id}]: a supported typed audience uses proposal, with any asserted facts checked in parts")
++            if decision.verdict != 'supported' and decision.reason not in {'irrelevant_proposal', 'uncertain'} and not negative_facts:
++                protocol_errors.append(f"units[{decision.id}]: rejecting a recipient as a source fact requires "
++                    "an actual negative asserted_fact part; absence of a proposed role from the source is not a factual gap")
++            for relation in decision.relations:
++                if relation.relation == 'action_object' and not (
++                        (relation.verdict == 'supported' and relation.reason == 'proposal')
++                        or (relation.verdict == 'unsupported' and relation.reason == 'irrelevant_proposal')
++                        or (relation.verdict == 'uncertain' and relation.reason == 'uncertain')):
++                    protocol_errors.append(f"units[{decision.id}].relations[action_object]: assess recipient fit "
++                        "to proposed_action_unit_ids as proposal, irrelevant_proposal or uncertain; not source-name presence")
++        elif any(part.part_role is not None for part in decision.parts):
++            protocol_errors.append(f"units[{decision.id}].parts: recipient part_role is only valid for a typed recommendation audience")
+         assessments.append((decision, unit, None))
+         assessments.extend((part, {**unit, 'text': part.fragment}, f"{decision.id}.parts[{index}]")
+                            for index, part in enumerate(decision.parts))
+@@ -250,6 +287,14 @@
+                 assessments.append((relation, unit, location))
+     for decision, unit, location in assessments:
+         errors = []
++        if isinstance(decision, _PartDecision) and unit.get('review_role') == 'proposed_recipient_with_embedded_facts':
++            if decision.part_role == 'proposed_recipient' and decision.reason not in {
++                    'proposal', 'irrelevant_proposal', 'uncertain'}:
++                errors.append('a proposed_recipient part is checked for applicability, not as a source fact')
++            if decision.part_role == 'asserted_fact' and (
++                    decision.reason in {'proposal', 'presentation', 'irrelevant_proposal'}
++                    or decision.verdict == 'supported' and decision.reason != 'source_support'):
++                errors.append('an asserted_fact part cannot bypass factual verification as a proposed recipient')
+         if len(set(decision.evidence)) != len(decision.evidence):
+             errors.append('duplicate quote references')
+         for quote_id in decision.evidence:
+@@ -290,7 +335,12 @@
+                 errors.append('contradiction requires a selected source quote')
+             if decision.reason == 'irrelevant_proposal' and statement_kind != 'recommendation':
+                 errors.append('only recommendations can be irrelevant proposals')
+-            if statement_kind == 'recommendation' and decision.reason != 'irrelevant_proposal' and not decision.fact_fragment:
++            recipient_designation = unit.get('review_role') == 'proposed_recipient_with_embedded_facts' and (
++                isinstance(decision, _PartDecision) and decision.part_role == 'proposed_recipient'
++                or isinstance(decision, _RelationDecision) and decision.relation == 'action_object'
++                or isinstance(decision, _UnitDecision) and decision.reason == 'uncertain')
++            if (statement_kind == 'recommendation' and decision.reason != 'irrelevant_proposal'
++                    and not recipient_designation and not decision.fact_fragment):
+                 errors.append('rejecting embedded facts in advice requires an exact fact_fragment')
+             if decision.gap:
+                 failures.append(f'{location}: {decision.gap}' if location else decision.gap)
+@@ -313,7 +363,9 @@
+                   'proposal' if statement_kind == 'recommendation' else 'source_support')
+         assessment = {'evidence': ['Q1'], 'reason': reason, 'verdict': 'supported'}
+         values.append({'id': unit['id'], **assessment,
+-            'parts': [{'fragment': unit['text'], **assessment}],
++            'parts': [{'fragment': unit['text'], **assessment,
++                **({'part_role': 'proposed_recipient'}
++                   if unit.get('review_role') == 'proposed_recipient_with_embedded_facts' else {})}],
+             'relations': [{'relation': relation, **assessment} for relation in sorted(RELATION_ASPECTS)]})
+     return json.dumps({'units': values}, separators=(',', ':'))
+ 
+@@ -326,8 +378,19 @@
+     "explicitly proposed column; preserved_content retains its existing fact/advice classification and "
+     "is not automatically factual or pre-approved. Other recommendation and inference units still require "
+     "embedded-fact review. Sentence order does not determine whether a clause proposes an action or "
+-    "asserts an existing fact. Recommendation units retain proposal_with_embedded_facts throughout; "
++    "asserts an existing fact. Recommendation action units retain proposal_with_embedded_facts throughout; "
+     "assess each proposed action and each embedded factual assertion using their actual meaning. "
++    "A typed audience has role proposed_recipient_with_embedded_facts and proposed_action_unit_ids linking "
++    "its existing action units. It designates who is proposed to act, not who the source said existed or acted. "
++    "Always provide complete parts and relations for this audience, including negative decisions. Each audience "
++    "part has part_role proposed_recipient or asserted_fact: separate any claimed existing qualifications, "
++    "events or relationships from the proposed recipient designation. Do not label an actual assertion a recipient "
++    "to avoid checking it. Proposed recipients use proposal/irrelevant_proposal/uncertain; asserted facts use the "
++    "ordinary factual reasons, never proposal or presentation. The action_object relation checks recipient fit "
++    "to the linked action as proposal, irrelevant_proposal or uncertain, not whether the source names this role. "
++    "A supported audience uses proposal; a factual rejection requires a negative asserted_fact part. "
++    "All positive audience parts and applicable relations still need relevant Q; role designation alone does not "
++    "prove relevance. Recipient labels have no keyword-based exemption. Other units must omit part_role. "
+     "Evidence quotes are a lossless segmentation of each supplied E text; "
+     "Q IDs refer only to those exact excerpts. Reading a Q citation proves neither entailment nor truth. "
+     "A paraphrase can use different words when the meaning is preserved. Compare frequency, degree, "
+@@ -340,7 +403,7 @@
+     "establish renewals, implementation, current service status, or information absent from the selected source. "
+     'Return exactly {"units":[...]}: the server derives the overall outcome from all unit decisions. '
+     f"Protocol {ALIGNMENT_PROTOCOL_VERSION}: every supported unit also requires parts and relations. "
+-    "parts is an ordered list of {fragment,evidence,reason,verdict,gap?,fact_fragment?}; concatenate the "
++    "parts is an ordered list of {fragment,evidence,reason,verdict,gap?,fact_fragment?,part_role?}; concatenate the "
+     "exact consecutive fragments to reproduce this unit's text with no omitted or repeated characters. "
+     "Separate independently asserted list members, alternatives and qualifications, checking each one's "
+     "source support. Punctuation remains in the adjacent fragment; legal paraphrase need not copy source wording. "
+@@ -350,7 +413,7 @@
+     "and a gap explaining why it is absent. Dates and restrictive conditions are not absent merely because "
+     "this unit is a noun phrase or list item. Negative/uncertain parts or relations make the entire claim "
+     "unsupported even when the enclosing unit is marked supported. A whole negative/uncertain unit needs "
+-    "only its existing concise rejection, without parts or relations. A new proposal still checks every "
++    "only its existing concise rejection, without parts or relations, except the typed audience role above. A new proposal still checks every "
+     "embedded factual premise; assigning proposal to its parts does not exempt a claimed past event. "
+     "Every unit ID must occur exactly once, including negative "
+     "reviews; do not return checks, evidence_scope, evidence_ids or an unlocated summary. Determine and "

@@ -1,0 +1,11 @@
+{
+  "test_id": "f6f1ce70465e4f939ddd23e5d701df16",
+  "status": "failed",
+  "checked_at": "2026-11-02T08:00:02.468697Z",
+  "expires_at": "2026-11-02T08:15:02.468697Z",
+  "connection_fingerprint": "130f111a3ad346ebbd056ffa0f4e87cf",
+  "model_id": "glm-ocr",
+  "purpose_id": "ocr",
+  "latency_ms": 60094,
+  "error_code": "MODEL_PROVIDER_TIMEOUT"
+}

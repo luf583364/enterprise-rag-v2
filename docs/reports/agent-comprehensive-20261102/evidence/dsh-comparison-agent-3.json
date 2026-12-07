@@ -1,0 +1,106 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "只保留表达能力提升相关内容，增加一列“完成标准”，其余列和格式保留，重新导出。",
+    "session_id": "0ec47cefb0b3447b9cfcbd88c241f43d",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "ddda94a1-9991-4415-8341-6e3909754af4",
+    "expected_session_revision": 3,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 31.083523100001912,
+  "first_result_seconds": 31.08337070000198,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "4ace86e3-f3a7-40ee-a68b-4525dfd26405",
+      "session_id": "0ec47cefb0b3447b9cfcbd88c241f43d",
+      "timestamp": "2026-11-02T07:55:42.045031+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "4ace86e3-f3a7-40ee-a68b-4525dfd26405",
+        "agent_run_id": "0e2f5b4152286454f44dd35ddfbfd35303178e68b0bdfc6455ab2f01efa42714",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "4ace86e3-f3a7-40ee-a68b-4525dfd26405",
+        "agent_run_id": "0e2f5b4152286454f44dd35ddfbfd35303178e68b0bdfc6455ab2f01efa42714",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "需要先重新读取附件原文，才能导出 Excel。由于当前请求未携带附件标识，无法调用 `read_attachment` 获取原文"
+    },
+    {
+      "type": "answer_delta",
+      "content": "。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "**请您重新上传《视频总结.docx》附件**，我将：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. 读取原文并提取表达能力提升相关内容；\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. 保留原有列（主题、核心观点、提升方法、补充建议），新增\"完成标准\"列（原文无此信息，填 null）；\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. 导出 Excel。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "> 说明：\"完成标准\"列原文中无对应内容，按规则不做推测，统一留空（null）。如果您希望填写具体标准，请在上传时一并告知，我将"
+    },
+    {
+      "type": "answer_delta",
+      "content": "按您的要求填入。"
+    },
+    {
+      "type": "done",
+      "request_id": "4ace86e3-f3a7-40ee-a68b-4525dfd26405",
+      "latency_ms": 26655
+    }
+  ]
+}

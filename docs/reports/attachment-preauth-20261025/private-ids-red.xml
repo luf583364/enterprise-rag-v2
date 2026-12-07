@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="3" time="6.700" timestamp="2026-10-25T23:38:58.437687+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_sixty_one_evidence_verdict_fits_existing_budget_and_restores_canonical_ids" time="4.046"><failure message="AssertionError: assert 'unsupported' == 'supported'&#10;  &#10;  - supported&#10;  + unsupported&#10;  ? ++">def test_sixty_one_evidence_verdict_fits_existing_budget_and_restores_canonical_ids() -&gt; None:
+        analysis_input, claim = _claim(evidence_text="One authorized work-plan row.")
+        base = analysis_input.evidence.items[0]
+        items = tuple(
+            base.model_copy(update={"evidence_id": f"evidence-{index:024x}"})
+            for index in range(61)
+        )
+        canonical_ids = tuple(item.evidence_id for item in items)
+        canonical_response = json.dumps({"outcome": "supported", "evidence_ids": canonical_ids})
+        assert estimate_tokens(canonical_response) &gt; 512
+    
+        class CopyVisibleIds:
+            def complete(self, request):
+                data = json.loads(request.prompt.split("VERIFICATION_DATA_START\n")[1].split("\nVERIFICATION_DATA_END")[0])
+                ids = [item["evidence_id"] for item in data["evidence"]]
+                assert ids == [f"E{index + 1}" for index in range(61)]
+                assert not any(value in request.prompt for value in canonical_ids)
+                response = json.dumps({"outcome": "supported", "evidence_ids": ids})
+                assert request.max_output_tokens == 512
+                assert estimate_tokens(response) &lt;= request.max_output_tokens
+                return response
+    
+        result = AttachmentSemanticEntailmentVerifier(CopyVisibleIds()).verify(
+            claim.model_copy(update={"evidence_ids": canonical_ids}),
+            analysis_input.evidence.model_copy(update={"items": items}),
+        )
+&gt;       assert result.outcome == "supported"
+E       AssertionError: assert 'unsupported' == 'supported'
+E         
+E         - supported
+E         + unsupported
+E         ? ++
+
+apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:63: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_private_prompt_ids_restore_canonical_ids_without_changing_evidence_text" time="0.024"><failure message="AssertionError: assert 'unsupported' == 'ready'&#10;  &#10;  - ready&#10;  + unsupported">def test_private_prompt_ids_restore_canonical_ids_without_changing_evidence_text() -&gt; None:
+        analysis_input = multi_attachment_input()
+        canonical_ids = {item.evidence_id for item in analysis_input.evidence.items}
+        original_texts = {item.candidate.content.text for item in analysis_input.evidence.items}
+    
+        class EchoVisibleEvidence:
+            def complete(self, request):
+                data = json.loads(request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
+                assert {item["text"] for item in data["evidence"]} == original_texts
+                assert {item["evidence_id"] for item in data["evidence"]} == {"E1", "E2"}
+                assert not any(value in request.prompt for value in canonical_ids)
+                return _payload(*(
+                    {"role": "finding", "text": item["text"], "evidence_ids": [item["evidence_id"]]}
+                    for item in data["evidence"]
+                ))
+    
+        result = AttachmentSemanticAnalysisStrategy(EchoVisibleEvidence()).propose(analysis_input)
+&gt;       assert result.outcome == "ready"
+E       AssertionError: assert 'unsupported' == 'ready'
+E         
+E         - ready
+E         + unsupported
+
+apps\api\app\tests\test_attachment_semantic_analysis_strategy.py:75: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_analysis_strategy" name="test_private_prompt_repair_keeps_aliases_and_missing_coverage_still_fails" time="0.024"><failure message="AssertionError: assert ('ATTACHMENT_...PE_MISMATCH',) == ('ATTACHMENT_..._INCOMPLETE',)&#10;  &#10;  At index 0 diff: 'ATTACHMENT_SEMANTIC_PROPOSAL_SCOPE_MISMATCH' != 'ATTACHMENT_SEMANTIC_PROPOSAL_EVIDENCE_COVERAGE_INCOMPLETE'&#10;  Use -v to get more diff">def test_private_prompt_repair_keeps_aliases_and_missing_coverage_still_fails() -&gt; None:
+        analysis_input = multi_attachment_input()
+        completion = QueueCompletion(
+            _payload({"role": "incorrect", "text": "Alpha is approved.", "evidence_ids": ["E1"]}),
+            _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": ["E1"]}),
+        )
+        result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+&gt;       assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_EVIDENCE_COVERAGE_INCOMPLETE",)
+E       AssertionError: assert ('ATTACHMENT_...PE_MISMATCH',) == ('ATTACHMENT_..._INCOMPLETE',)
+E         
+E         At index 0 diff: 'ATTACHMENT_SEMANTIC_PROPOSAL_SCOPE_MISMATCH' != 'ATTACHMENT_SEMANTIC_PROPOSAL_EVIDENCE_COVERAGE_INCOMPLETE'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_attachment_semantic_analysis_strategy.py:86: AssertionError</failure></testcase></testsuite></testsuites>

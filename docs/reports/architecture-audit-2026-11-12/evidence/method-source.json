@@ -1,0 +1,23 @@
+[
+  {
+    "url": "https://raw.githubusercontent.com/trailofbits/skills/e4dd0bb5b15535f7c5a0834187dffba6ac37e4ff/plugins/audit-context-building/skills/audit-context-building/SKILL.md",
+    "commit": "e4dd0bb5b15535f7c5a0834187dffba6ac37e4ff",
+    "sha256": "33fa693dc6e166cfa4919e4373cb6578c009d296234c2ae7cb3cd4e79b443765",
+    "bytes": 3991,
+    "usage": "method reference; plugin not installed/run"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/trailofbits/skills/e4dd0bb5b15535f7c5a0834187dffba6ac37e4ff/plugins/audit-context-building/skills/audit-context-building/resources/ANALYSIS_FORMAT.md",
+    "commit": "e4dd0bb5b15535f7c5a0834187dffba6ac37e4ff",
+    "sha256": "029532945776fb0fcbc866f19cd6114fe4152cd3dea1c0f44b266ec13a2cc6e8",
+    "bytes": 2613,
+    "usage": "method reference; plugin not installed/run"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/trailofbits/skills/e4dd0bb5b15535f7c5a0834187dffba6ac37e4ff/plugins/audit-context-building/skills/audit-context-building/resources/DOMAIN_NOTES.md",
+    "commit": "e4dd0bb5b15535f7c5a0834187dffba6ac37e4ff",
+    "sha256": "ca3090f7f8d18f7145b253b283f5d33c36b314cea231aae8466bf23f122e2ed1",
+    "bytes": 5040,
+    "usage": "method reference; plugin not installed/run"
+  }
+]

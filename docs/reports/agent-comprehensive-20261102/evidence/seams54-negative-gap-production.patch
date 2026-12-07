@@ -1,0 +1,37 @@
+--- 150cc/apps/api/app/application/attachment_verification_alignment.py
++++ gap-repair/apps/api/app/application/attachment_verification_alignment.py
+@@ -148,7 +148,7 @@
+     return None
+ 
+ 
+-ALIGNMENT_PROTOCOL_VERSION = 'attachment-alignment.v5.2'
++ALIGNMENT_PROTOCOL_VERSION = 'attachment-alignment.v5.3'
+ RELATION_ASPECTS = frozenset({'action_object', 'time_scope', 'polarity_condition'})
+ 
+ 
+@@ -324,7 +324,13 @@
+             else:
+                 errors.append('positive verdict conflicts with its reason')
+         else:
+-            if decision.gap is None or not decision.gap.strip():
++            # A unit need not repeat a matching child's specific rejection.
++            # Every child still undergoes all structural, scope and gap checks.
++            child_gap = (isinstance(decision, _UnitDecision) and decision.gap is None
++                and any(child.verdict == decision.verdict and child.reason == decision.reason
++                        and child.gap is not None and child.gap.strip()
++                        for child in (*decision.parts, *decision.relations)))
++            if (decision.gap is None or not decision.gap.strip()) and not child_gap:
+                 errors.append('a negative unit requires a specific gap or mismatch')
+             if decision.verdict == 'uncertain':
+                 if decision.reason != 'uncertain':
+@@ -433,7 +439,9 @@
+     "and preserved cells still need checking; no original source label is waived by a new advice column. "
+     "Negative reasons: contradiction (requires Q and gap), insufficient (gap required; Q may be empty), "
+     "irrelevant_proposal (recommendations only, specific gap required), or uncertain (uncertain verdict "
+-    "and gap required). For advice rejected on embedded facts, contradiction/insufficient/uncertain "
++    "and gap required). A negative unit may omit a duplicate gap only when a fully valid negative part or relation "
++    "supplies a nonempty gap with the same verdict and reason; individual negative parts/relations always require gaps. "
++    "For advice rejected on embedded facts, contradiction/insufficient/uncertain "
+     "also requires fact_fragment copied exactly from that unit identifying the existing fact asserted. "
+     "A new proposed practice or frequency is not an existing fact, and its absence from source is not "
+     "grounds for rejection. State the specific missing support or difference in gap; do not invent a quote "

@@ -1,0 +1,402 @@
+{
+  "case": "enrich",
+  "message": "以验收主表为基准，按编号从验收客户来源补充客户名称新列，生成纯值Excel，遇到重复或冲突保留异常，不选择其中一条。",
+  "session_id": "1cc00c2d06d2422bb1e7d9cdef47fd94",
+  "uploads": [
+    {
+      "attachment_ref": "att_bba53bff2ce749ca8f1ea89681cbbaa0",
+      "file_name": "验收主表.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 4909,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false
+    },
+    {
+      "attachment_ref": "att_fde130ce2b854757abd2941dbfa9f355",
+      "file_name": "验收客户来源.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 4943,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false
+    }
+  ],
+  "preparation_request": {
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "35bd7082ee8920977d42572bc9802f4f702ca566c07d6a5a70db8f57035ecd05"
+    },
+    "session_id": "1cc00c2d06d2422bb1e7d9cdef47fd94",
+    "message": "以验收主表为基准，按编号从验收客户来源补充客户名称新列，生成纯值Excel，遇到重复或冲突保留异常，不选择其中一条。",
+    "selections": [
+      {
+        "source_id": "att_bba53bff2ce749ca8f1ea89681cbbaa0",
+        "role": "source",
+        "sheet": "数据",
+        "header_row": 1,
+        "first_row": 2,
+        "last_row": 3,
+        "first_column": 1,
+        "last_column": 2
+      },
+      {
+        "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+        "role": "source",
+        "sheet": "数据",
+        "header_row": 1,
+        "first_row": 2,
+        "last_row": 4,
+        "first_column": 1,
+        "last_column": 2
+      }
+    ]
+  },
+  "preparation_status": 200,
+  "proposal": {
+    "schema_version": "office-workbook-plan-proposal.v1",
+    "proposal_id": "ec81e0b1753d5d54524d1505121f9109e638e3bb53f27b8417bd70cf207d30c5",
+    "revision": 1,
+    "request_id": "9ef69736-e222-40d9-ad25-e74a99874574",
+    "trace_id": "9ef69736-e222-40d9-ad25-e74a99874574",
+    "actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "workspace_id": "organization-default",
+    "session_id": "1cc00c2d06d2422bb1e7d9cdef47fd94",
+    "release_id": "rel-20260721-073257",
+    "runtime_data_profile_id": "validation_snapshot",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "35bd7082ee8920977d42572bc9802f4f702ca566c07d6a5a70db8f57035ecd05"
+    },
+    "instruction_sha256": "23bac81658ca67479d15fac2a340578b1e28285c7ee34d76772bbfc5fb71f7c0",
+    "structures": [
+      {
+        "source_id": "att_bba53bff2ce749ca8f1ea89681cbbaa0",
+        "source_version": "2026-10-26T15:52:51.582439+00:00",
+        "content_sha256": "e7b5b0717de0019d774d952be0646f70989f1b09caade4c0e3787bf9f29a2c80",
+        "selection": {
+          "source_id": "att_bba53bff2ce749ca8f1ea89681cbbaa0",
+          "role": "source",
+          "sheet": "数据",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        "columns": [
+          "编号",
+          "金额"
+        ]
+      },
+      {
+        "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+        "source_version": "2026-10-26T15:52:51.756661+00:00",
+        "content_sha256": "d4d1d7b4629818d44d39ae2bc29177316a56fa21af59c43628f02b894d5968aa",
+        "selection": {
+          "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+          "role": "source",
+          "sheet": "数据",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        "columns": [
+          "编号",
+          "客户名称"
+        ]
+      }
+    ],
+    "plan": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_bba53bff2ce749ca8f1ea89681cbbaa0",
+          "role": "baseline",
+          "sheet": "数据",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+          "role": "source",
+          "sheet": "数据",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "编号",
+          "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+          "source_column": "编号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+          "source_column": "客户名称",
+          "output_column": "客户名称",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "append",
+      "normalization": "none"
+    },
+    "missing_slots": [],
+    "clarifications": [],
+    "elapsed_ms": 11526,
+    "model_calls_used": 1,
+    "expires_at": "2026-10-26T16:08:05.530028Z"
+  },
+  "trial_request": {
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "35bd7082ee8920977d42572bc9802f4f702ca566c07d6a5a70db8f57035ecd05"
+    },
+    "session_id": "1cc00c2d06d2422bb1e7d9cdef47fd94",
+    "message": "以验收主表为基准，按编号从验收客户来源补充客户名称新列，生成纯值Excel，遇到重复或冲突保留异常，不选择其中一条。",
+    "attachment_refs": [
+      "att_bba53bff2ce749ca8f1ea89681cbbaa0",
+      "att_fde130ce2b854757abd2941dbfa9f355"
+    ],
+    "output_formats": [
+      "xlsx"
+    ],
+    "idempotency_key": "a26-ab9cc3f1fdfe4913bf8e90e2fd41ab9f",
+    "workbook_plan": {
+      "schema_version": "office-workbook-plan.v1",
+      "operation": "enrich",
+      "output_mode": "new_values",
+      "inputs": [
+        {
+          "source_id": "att_bba53bff2ce749ca8f1ea89681cbbaa0",
+          "role": "baseline",
+          "sheet": "数据",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 3,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        },
+        {
+          "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+          "role": "source",
+          "sheet": "数据",
+          "header_row": 1,
+          "first_row": 2,
+          "last_row": 4,
+          "first_column": 1,
+          "last_column": 2,
+          "csv_options": null
+        }
+      ],
+      "keys": [
+        {
+          "baseline_column": "编号",
+          "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+          "source_column": "编号"
+        }
+      ],
+      "columns": [
+        {
+          "source_id": "att_fde130ce2b854757abd2941dbfa9f355",
+          "source_column": "客户名称",
+          "output_column": "客户名称",
+          "baseline_column": null
+        }
+      ],
+      "write_mode": "append",
+      "normalization": "none"
+    },
+    "workbook_proposal_ref": "ec81e0b1753d5d54524d1505121f9109e638e3bb53f27b8417bd70cf207d30c5",
+    "workbook_proposal_revision": 1
+  },
+  "trial_status": 200,
+  "trial": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "ae5da726-6e8c-4448-9a17-743af2690487",
+    "actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "workspace_id": "organization-default",
+    "session_id": "1cc00c2d06d2422bb1e7d9cdef47fd94",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "35bd7082ee8920977d42572bc9802f4f702ca566c07d6a5a70db8f57035ecd05"
+    },
+    "idempotency_key": "a26-ab9cc3f1fdfe4913bf8e90e2fd41ab9f",
+    "payload_hash": "103b68f8bdfd61887aafd38a543d35c582f8a49a03fc885a9301fa6132ce0f67",
+    "mode": "trial",
+    "status": "queued",
+    "attempt": 1,
+    "trace_id": "4d09e134-e0d3-403a-aaa1-f7b99a401ea6",
+    "input_ref": "99567296d83f501380286656e660be4fb8d2088cd52d811f6c87342d2391fbbd",
+    "artifacts": [],
+    "workbook_summary": null,
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:53:09.918090Z",
+        "error_code": null
+      }
+    ],
+    "revision": 1,
+    "created_at": "2026-10-26T15:53:09.918090Z",
+    "updated_at": "2026-10-26T15:53:09.918090Z"
+  },
+  "run": {
+    "schema_version": "managed-skill-run.v1",
+    "run_id": "ae5da726-6e8c-4448-9a17-743af2690487",
+    "actor_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+    "workspace_id": "organization-default",
+    "session_id": "1cc00c2d06d2422bb1e7d9cdef47fd94",
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "35bd7082ee8920977d42572bc9802f4f702ca566c07d6a5a70db8f57035ecd05"
+    },
+    "idempotency_key": "a26-ab9cc3f1fdfe4913bf8e90e2fd41ab9f",
+    "payload_hash": "103b68f8bdfd61887aafd38a543d35c582f8a49a03fc885a9301fa6132ce0f67",
+    "mode": "trial",
+    "status": "succeeded",
+    "attempt": 1,
+    "trace_id": "4d09e134-e0d3-403a-aaa1-f7b99a401ea6",
+    "input_ref": "99567296d83f501380286656e660be4fb8d2088cd52d811f6c87342d2391fbbd",
+    "artifacts": [
+      {
+        "artifact_id": "office-2e8eea74575940f38e3b968ddc5435ee7b75fe380f7c9696271f70cc92c03121",
+        "filename": "result.xlsx",
+        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 6346,
+        "sha256": "2e8eea74575940f38e3b968ddc5435ee7b75fe380f7c9696271f70cc92c03121",
+        "verified_content_hash": "75168e4faff79679b73a530da80670215030fad2df70c2667a5b3a0dfa5dabce"
+      }
+    ],
+    "workbook_summary": {
+      "input_rows": 5,
+      "output_rows": 2,
+      "matched_count": 1,
+      "changed_count": 1,
+      "unresolved_count": 2
+    },
+    "error_code": null,
+    "events": [
+      {
+        "status": "queued",
+        "occurred_at": "2026-10-26T15:53:09.918090Z",
+        "error_code": null
+      },
+      {
+        "status": "running",
+        "occurred_at": "2026-10-26T15:53:09.985853Z",
+        "error_code": null
+      },
+      {
+        "status": "verifying",
+        "occurred_at": "2026-10-26T15:54:47.346491Z",
+        "error_code": null
+      },
+      {
+        "status": "succeeded",
+        "occurred_at": "2026-10-26T15:54:49.438695Z",
+        "error_code": null
+      }
+    ],
+    "revision": 4,
+    "created_at": "2026-10-26T15:53:09.918090Z",
+    "updated_at": "2026-10-26T15:54:49.438695Z"
+  },
+  "cells": {
+    "结果": [
+      [
+        "编号",
+        "金额",
+        "客户名称"
+      ],
+      [
+        "A01",
+        100,
+        null
+      ],
+      [
+        "A02",
+        200,
+        "客户丙"
+      ]
+    ],
+    "异常": [
+      [
+        "问题编号",
+        "类型",
+        "位置",
+        "来源",
+        "工作表",
+        "原行",
+        "关联问题",
+        "原因",
+        "影响",
+        "处理建议"
+      ],
+      [
+        "issue-0",
+        "duplicate_key",
+        "source",
+        "att_fde130ce2b854757abd2941dbfa9f355",
+        "数据",
+        2,
+        null,
+        "相同匹配键出现多条记录",
+        "保留原记录；来源重复时不自动选择或展开",
+        "确认重复是否合理；来源重复需明确选择或聚合规则"
+      ],
+      [
+        "issue-0",
+        "duplicate_key",
+        "source",
+        "att_fde130ce2b854757abd2941dbfa9f355",
+        "数据",
+        3,
+        null,
+        "相同匹配键出现多条记录",
+        "保留原记录；来源重复时不自动选择或展开",
+        "确认重复是否合理；来源重复需明确选择或聚合规则"
+      ],
+      [
+        "issue-1",
+        "source_conflict",
+        "base",
+        "att_bba53bff2ce749ca8f1ea89681cbbaa0",
+        "数据",
+        2,
+        "issue-0",
+        "来源中同一匹配键对应多条记录",
+        "未用有歧义的来源覆盖基准数据",
+        "查看关联重复组，明确选取、聚合或展开规则"
+      ]
+    ]
+  }
+}

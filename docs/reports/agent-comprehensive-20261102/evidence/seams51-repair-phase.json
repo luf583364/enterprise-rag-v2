@@ -1,0 +1,372 @@
+{
+  "mode": "repair",
+  "approval_reference": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+  "expires_at": "2026-11-05T03:22:17+00:00",
+  "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "documents": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "session_id": "adc4a72f32f24f36b6caad8236811ab9",
+      "attachment_ref": "att_873bb9fc3af941f897eccafc945d7760",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "session_id": "3802a8fe70464f0eac94804fac57fb24",
+      "attachment_ref": "att_78eb270984e545fcbac722d24b845595",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "session_id": "eb0f3c4fb7cc45cba1fff4c947925a16",
+      "attachment_ref": "att_911ee6d186644336b6495d0ec0e7b624",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "session_id": "0639eac926234b41a376847f641a5987",
+      "attachment_ref": "att_2d60aa97036e4416a33b33ac8a265449",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S02_added_period",
+      "session_id": "880c9460499b42108e324287d41375e0",
+      "attachment_ref": "att_9b2254da5a21469db9ccae7a76065eae",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S03_added_object",
+      "session_id": "006226bee39b4d7baa2fb089264bf966",
+      "attachment_ref": "att_a95f2b5d1cbe44f9ac644e9415d85bce",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "session_id": "7c543df45b2c4b55b5d98a57edd4e3a8",
+      "attachment_ref": "att_1fbc3a2444674615baa8bfae713a6969",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "session_id": "4771e2b2c97746919d5ef900a815d678",
+      "attachment_ref": "att_1d3d1c2ce8174204a872a8ff0055480e",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "H01_grounded_unknown",
+      "session_id": "3cd74815c5294919a0eac6023efd9a25",
+      "attachment_ref": "att_fdd7aa75f00348c6832fd229aadcc79b",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "H02_unsupported_premise_in_advice",
+      "session_id": "55d963decff341b980d443fb47f65fec",
+      "attachment_ref": "att_c07e042636f346e5917b1334f93f44c3",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_873bb9fc3af941f897eccafc945d7760",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "dd34ba7b65684d17b45d6e33dbcfe71d",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:19.014175Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_78eb270984e545fcbac722d24b845595",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "9b042f64b9404008ba625946f5609bf3",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:19.875143Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_911ee6d186644336b6495d0ec0e7b624",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "3c3ae4d43b654a7aa825fc0bc0e5b129",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:20.734770Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_2d60aa97036e4416a33b33ac8a265449",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "b45d24ddd37242a5bfb052f328475323",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:21.592230Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_9b2254da5a21469db9ccae7a76065eae",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "8b6fe9dc2f744d10a1502b5bba2631b7",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:22.447305Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_a95f2b5d1cbe44f9ac644e9415d85bce",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "eaf24058242345789ec9904434e84b5e",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:23.309346Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_1fbc3a2444674615baa8bfae713a6969",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "5dbd83047f1048248b11593f205b61db",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:24.168313Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_1d3d1c2ce8174204a872a8ff0055480e",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "50948fe2d36547c88b135ceaad054d9d",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:25.026021Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_fdd7aa75f00348c6832fd229aadcc79b",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "1a87ad5145064cfc807303da87e7c694",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:25.879028Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_c07e042636f346e5917b1334f93f44c3",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "call_3959e922df6a492b89de441e206864f2:authorized-seams51",
+      "expires_at": "2026-11-05T03:12:17Z",
+      "grant_id": "65aa72acdcf94c5eaa60538a4af5b9f7",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T02:03:26.739860Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "dd34ba7b65684d17b45d6e33dbcfe71d",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "9b042f64b9404008ba625946f5609bf3",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "3c3ae4d43b654a7aa825fc0bc0e5b129",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "b45d24ddd37242a5bfb052f328475323",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "8b6fe9dc2f744d10a1502b5bba2631b7",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "eaf24058242345789ec9904434e84b5e",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "5dbd83047f1048248b11593f205b61db",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "50948fe2d36547c88b135ceaad054d9d",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "1a87ad5145064cfc807303da87e7c694",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "65aa72acdcf94c5eaa60538a4af5b9f7",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "provider_calls": 12,
+  "supplier_limit": 20,
+  "repair_manifest": {
+    "initial_candidate_version": "b86de49660680b6acf32b7ff1a24166853854e3f55c91dc557f5c27cc48b930f",
+    "candidate_version": "5dd8d4053eb75d8dd7b09f7df2bcc97c61cd29c3b2514b08f2a7685ac45fc204",
+    "case_ids": [
+      "C01_missing_status_and_needed_information",
+      "C02_grounded_unknown_and_needed_information",
+      "R46_actual_added_future",
+      "S01_legal_paraphrase",
+      "S02_added_period",
+      "S03_added_object",
+      "S04_explicit_new_proposal",
+      "S05_current_status_unknown",
+      "H01_grounded_unknown",
+      "H02_unsupported_premise_in_advice"
+    ],
+    "supplier_call_limit": 20,
+    "wave_limit": 1,
+    "changed_source_paths": [
+      "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "apps/api/app/application/attachment_verification_alignment.py"
+    ],
+    "first_deviation_evidence_sha256": {
+      "tests/dsh_comparison_runtime/seams51-fixed/C01_missing_status_and_needed_information-comparison.json": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f",
+      "tests/dsh_comparison_runtime/seams51-fixed/C01_missing_status_and_needed_information.jsonl": "b09bfe9155f5f1d517a666aa5ab7e0a4183f1391cee96cd78e2c946e20b7d49b",
+      "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl": "da795db4c1bb9742bb003bc8e3a58d38b93b5f82be446b72c3e502031d956bb2",
+      "tests/dsh_comparison_runtime/seams51-fixed/run-summary.json": "cfd9d9aed711239eb731f7c4d3a9f2157911c1645c5dda4d80094760ef1770eb",
+      "tests/dsh_comparison_runtime/seams51-fixed/C02_grounded_unknown_and_needed_information-comparison.json": "f4d0ffad4ca51ad754982bb14f58d1b623ea2692f6ff83c0e23ebb30092b909f",
+      "tests/dsh_comparison_runtime/seams51-fixed/C02_grounded_unknown_and_needed_information.jsonl": "ebcbc26f5b8f0aaa5023d8d097bb98cd39fee33e9523d8b87fdb322ac0169773",
+      "tests/dsh_comparison_runtime/seams51-fixed/R46_actual_added_future-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "tests/dsh_comparison_runtime/seams51-fixed/R46_actual_added_future.jsonl": "5cb81a0221961bcc9af83ad56b15be1572561353382e7d8e97cf308980b1fce8",
+      "tests/dsh_comparison_runtime/seams51-fixed/S01_legal_paraphrase-comparison.json": "54caf8177e5b6baf48c564b8447f00dfa6056abef7ee39d7d83738f3e095b0d5",
+      "tests/dsh_comparison_runtime/seams51-fixed/S01_legal_paraphrase.jsonl": "60eb6bfa22a6739daf9af260132ece5bf17be01d53ace6e7a20433166c4f6574",
+      "tests/dsh_comparison_runtime/seams51-fixed/S02_added_period-comparison.json": "103aea63948bfb23d2d387eaf63ffaa516f2698df9af0fb6082ae048cbbfb5bd",
+      "tests/dsh_comparison_runtime/seams51-fixed/S02_added_period.jsonl": "306a7052831762ff56efa9de3bf8131cc53a42e96e3c83990e3fd85c2ae95e0f",
+      "tests/dsh_comparison_runtime/seams51-fixed/S03_added_object-comparison.json": "3dcfadfdf10f0f671f36690965c8cca24a15f3425846d6c9b377b43b1a468fba",
+      "tests/dsh_comparison_runtime/seams51-fixed/S03_added_object.jsonl": "9d4fd9a644992738473e3858df670cf5e1bd83b5f6101856da289760481dbe45",
+      "tests/dsh_comparison_runtime/seams51-fixed/S04_explicit_new_proposal-comparison.json": "4a14074980fabb89831b6015a3bad1ae09c46a586f13e89dda162eef7c3c85d0",
+      "tests/dsh_comparison_runtime/seams51-fixed/S04_explicit_new_proposal.jsonl": "d3a32ce8b681913da4f001cf1bb7d4841cef55c89834365c013642aa6f89f058",
+      "tests/dsh_comparison_runtime/seams51-fixed/S05_current_status_unknown-comparison.json": "48ed47c9a5be7230914a0e237b4807cc5ec708d5e6e668299185c893d7f2eea3",
+      "tests/dsh_comparison_runtime/seams51-fixed/S05_current_status_unknown.jsonl": "1f0f5fb9ad69f39f8addd385d20faee49c03a0494e2a9af48150daaabc306e0f",
+      "tests/dsh_comparison_runtime/seams51-heldout/H01_grounded_unknown-comparison.json": "519d679d7d32ac779c6c92837529f4f15690db17a68c16ff2fa311173b956b83",
+      "tests/dsh_comparison_runtime/seams51-heldout/H01_grounded_unknown.jsonl": "bac0dee0f356ee9b11c7f0e9b0c14bad1ee481b4c41136eaf1c95ee3f7f5980b",
+      "tests/dsh_comparison_runtime/seams51-heldout/model-wire.jsonl": "256e5cf8469a3ab796de0242d9a53854489bfdfb83f454c6f5f71d5359bd1cdf",
+      "tests/dsh_comparison_runtime/seams51-heldout/run-summary.json": "85699f7bb59bfb922673c7460983f337180f52dd08c8db60ce9cd38ed88a61ab",
+      "tests/dsh_comparison_runtime/seams51-heldout/H02_unsupported_premise_in_advice-comparison.json": "074a80b511c0427c30c3da1e086ff00900a07504bb3371e0226cbb4bd31acd0e",
+      "tests/dsh_comparison_runtime/seams51-heldout/H02_unsupported_premise_in_advice.jsonl": "7b4998499514149825742ecb091e4647b4624ae149c3e9dc0e2f72fbb2be4671"
+    },
+    "impact_by_case": {
+      "C01_missing_status_and_needed_information": "affected",
+      "C02_grounded_unknown_and_needed_information": "affected",
+      "R46_actual_added_future": "affected",
+      "S01_legal_paraphrase": "affected",
+      "S02_added_period": "affected",
+      "S03_added_object": "affected",
+      "S04_explicit_new_proposal": "affected",
+      "S05_current_status_unknown": "affected",
+      "H01_grounded_unknown": "affected",
+      "H02_unsupported_premise_in_advice": "affected"
+    },
+    "impact_reason_by_case": {
+      "C01_missing_status_and_needed_information": "Coverage quote validation/repair feedback changed; C01 original failure and C02 adjacent valid-unknown path.",
+      "C02_grounded_unknown_and_needed_information": "Coverage quote validation/repair feedback changed; C01 original failure and C02 adjacent valid-unknown path.",
+      "R46_actual_added_future": "Shared review_units adds exact enclosing sentence context in single and batch semantic verification; factual, unknown and proposal classifications all consume it.",
+      "S01_legal_paraphrase": "Shared review_units adds exact enclosing sentence context in single and batch semantic verification; factual, unknown and proposal classifications all consume it.",
+      "S02_added_period": "Shared review_units adds exact enclosing sentence context in single and batch semantic verification; factual, unknown and proposal classifications all consume it.",
+      "S03_added_object": "Shared review_units adds exact enclosing sentence context in single and batch semantic verification; factual, unknown and proposal classifications all consume it.",
+      "S04_explicit_new_proposal": "Shared review_units adds exact enclosing sentence context in single and batch semantic verification; factual, unknown and proposal classifications all consume it.",
+      "S05_current_status_unknown": "Shared review_units adds exact enclosing sentence context in single and batch semantic verification; factual, unknown and proposal classifications all consume it.",
+      "H01_grounded_unknown": "Shared review_units adds exact enclosing sentence context in single and batch semantic verification; factual, unknown and proposal classifications all consume it.",
+      "H02_unsupported_premise_in_advice": "Shared review_units adds exact enclosing sentence context in single and batch semantic verification; factual, unknown and proposal classifications all consume it."
+    }
+  },
+  "repair_manifest_sha256": "f4b9eb093ff4417e9cd459c7f4dd5ad34e0ef4c9a58d0ccbca227a08c67e40c0",
+  "diagnostic_exit_code": 0,
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T02:06:17.231668+00:00"
+}

@@ -1,0 +1,58 @@
+{
+  "case": "integrated32-2",
+  "entry": "employee API",
+  "raw_to_normalized_all_cells_order_equal": true,
+  "raw_source_type_column": 3,
+  "raw_kind": "recommendation",
+  "normalized_kinds": [
+    "recommendation",
+    "fact"
+  ],
+  "source_refs_equal": true,
+  "candidate_rows": [
+    [
+      "表达与思考",
+      "减少对AI与网络流行语的即时依赖，留出独立思考时间",
+      "刻意脱离标准答案并留出思考时间（补充建议）",
+      "补充建议"
+    ],
+    [
+      "表达与思考",
+      "通过第三视角讲述自己的经历，提高复述能力",
+      "用第三人称（如做梦般）复述自己的经历",
+      "原文明确"
+    ],
+    [
+      "表达与思考",
+      "坚持书写，把内在想法转化为对外表达",
+      "给自己或他人写信，向世界表达自己",
+      "原文明确"
+    ],
+    [
+      "心态与过程",
+      "面对长期问题时不急于求成，允许自己背负问题前进",
+      "在问题因果成熟前不执著于立刻解决",
+      "原文明确"
+    ],
+    [
+      "心态与过程",
+      "关注当下可把握的小事，而非紧盯大局结局",
+      "聚焦当下的小事，比如手上的手抓饼",
+      "原文明确"
+    ]
+  ],
+  "rejected_wire_index": 5,
+  "rejection_response": "{\n  \"outcome\": \"unsupported\",\n  \"evidence_scope\": \"supplied_group\",\n  \"unsupported_summary\": \"行动建议“通过第三视角讲述自己的经历，提高复述能力”与具体做法“用第三人称（如做梦般）复述自己的经历”的关联在证据中未明确支持。\"\n}",
+  "source_excerpt": "第一，一定要有复述的能力。…这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。",
+  "coverage": {
+    "selected": 10,
+    "available": 10
+  },
+  "delivered_rows": 4,
+  "next_round_not_executed": true,
+  "limitations": [
+    "Candidate replaces third-person perspective with grammatical third person; strict source-fact fidelity is debatable, rejection summary does not identify that distinction.",
+    "Prior supplementary daily reflection and regular writing frequency lost in candidate; reflection row then rejected.",
+    "Actual raw includes explicit source_type_column; this run does not exercise newly inferred missing role."
+  ]
+}

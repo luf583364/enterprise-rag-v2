@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="6" time="3.702" timestamp="2026-11-02T23:21:58.518652+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_premise_only_delivery" name="test_real_rejected_brief_retains_audit_and_review_but_never_dumps_premises[False]" time="2.145"><failure message="AssertionError: assert 'secondary' == 'primary'&#10;  &#10;  - primary&#10;  + secondary">template = False
+
+    @pytest.mark.parametrize('template', [False, True])
+    def test_real_rejected_brief_retains_audit_and_review_but_never_dumps_premises(template):
+        request, draft = request_and_draft()
+        verifier = ReplayVerdict()
+        result = AttachmentFullTextAnalysisCoordinator(verifier=ClaimVerifierV2(
+            semantic_verifier=verifier)).analyze(request, produced_at=NOW + timedelta(seconds=3),
+                strategy=AttachmentDraftStrategy(draft))
+        assert verifier.calls == 1
+        snapshot = result.artifact.snapshot_result.snapshot
+        assert len(snapshot.verified_claims) == len(FIXTURE['evidence_texts'])
+        assert len(snapshot.rejected_claims) == 1
+        assert ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE in snapshot.limitations
+        review = attachment_draft_review(draft, result.artifact, request.evidence)
+        assert review.rejected_documents[0].candidate_index == 0
+        assert review.rejected_documents[0].unsupported_summary == FIXTURE['verdict']['unsupported_summary']
+        delivery = deliver(request, result.artifact, template)
+        assert delivery.outcome == 'delivered_with_limitations', delivery.reason_codes
+        assert delivery.answer_view.status == 'partial'
+        assert {block.kind for block in delivery.answer_view.blocks} == {'limitations'}
+        # The Analysis decision is the answer, not a collapsed incidental warning.
+        primary = delivery.answer_view.blocks[0]
+&gt;       assert primary.visibility == 'primary'
+E       AssertionError: assert 'secondary' == 'primary'
+E         
+E         - primary
+E         + secondary
+
+apps\api\app\tests\test_attachment_premise_only_delivery.py:92: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_premise_only_delivery" name="test_real_rejected_brief_retains_audit_and_review_but_never_dumps_premises[True]" time="0.050"><failure message="AssertionError: assert 'secondary' == 'primary'&#10;  &#10;  - primary&#10;  + secondary">template = True
+
+    @pytest.mark.parametrize('template', [False, True])
+    def test_real_rejected_brief_retains_audit_and_review_but_never_dumps_premises(template):
+        request, draft = request_and_draft()
+        verifier = ReplayVerdict()
+        result = AttachmentFullTextAnalysisCoordinator(verifier=ClaimVerifierV2(
+            semantic_verifier=verifier)).analyze(request, produced_at=NOW + timedelta(seconds=3),
+                strategy=AttachmentDraftStrategy(draft))
+        assert verifier.calls == 1
+        snapshot = result.artifact.snapshot_result.snapshot
+        assert len(snapshot.verified_claims) == len(FIXTURE['evidence_texts'])
+        assert len(snapshot.rejected_claims) == 1
+        assert ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE in snapshot.limitations
+        review = attachment_draft_review(draft, result.artifact, request.evidence)
+        assert review.rejected_documents[0].candidate_index == 0
+        assert review.rejected_documents[0].unsupported_summary == FIXTURE['verdict']['unsupported_summary']
+        delivery = deliver(request, result.artifact, template)
+        assert delivery.outcome == 'delivered_with_limitations', delivery.reason_codes
+        assert delivery.answer_view.status == 'partial'
+        assert {block.kind for block in delivery.answer_view.blocks} == {'limitations'}
+        # The Analysis decision is the answer, not a collapsed incidental warning.
+        primary = delivery.answer_view.blocks[0]
+&gt;       assert primary.visibility == 'primary'
+E       AssertionError: assert 'secondary' == 'primary'
+E         
+E         - primary
+E         + secondary
+
+apps\api\app\tests\test_attachment_premise_only_delivery.py:92: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_premise_only_delivery" name="test_revised_brief_still_uses_verifier_and_clears_prior_unavailable_status" time="0.073" /><testcase classname="app.tests.test_attachment_premise_only_delivery" name="test_normal_exact_excerpt_analysis_remains_deliverable" time="0.015" /><testcase classname="app.tests.test_attachment_premise_only_delivery" name="test_fact_records_only_or_with_rejected_overview_preserve_only_answer_content[False]" time="0.020" /><testcase classname="app.tests.test_attachment_premise_only_delivery" name="test_fact_records_only_or_with_rejected_overview_preserve_only_answer_content[True]" time="0.020" /></testsuite></testsuites>

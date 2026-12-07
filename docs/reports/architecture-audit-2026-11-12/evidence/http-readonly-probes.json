@@ -1,0 +1,51 @@
+[
+  {
+    "url": "http://127.0.0.1:5100/healthz",
+    "at": "2026-11-12T15:27:44.589475+00:00",
+    "status": 200,
+    "sha256": "d26b5f79191049b819d4a957b7832a9c71bf431fba4240241aaf26e83d41a2a4",
+    "bytes": 33,
+    "body": {
+      "status": "ok",
+      "version": "0.0.0"
+    }
+  },
+  {
+    "url": "http://127.0.0.1:5100/openapi.json",
+    "at": "2026-11-12T15:27:44.655873+00:00",
+    "status": 200,
+    "sha256": "695029ce681df44329ea22b12a1ce0994f7daacc533a227b20f66be130d07737",
+    "bytes": 651012,
+    "paths": 277
+  },
+  {
+    "url": "http://127.0.0.1:5100/api/knowledge-bases/pdf/retrieval-preview",
+    "at": "2026-11-12T15:27:46.471627+00:00",
+    "status": 401,
+    "sha256": "ab8fc6cf92b3c2ec0e49303b46c9c71d50f00f2139868b728f95363d1d5f054c",
+    "bytes": 36,
+    "body": {
+      "detail": "authentication required"
+    }
+  },
+  {
+    "url": "http://127.0.0.1:5173/",
+    "at": "2026-11-12T15:27:46.544657+00:00",
+    "status": 200,
+    "sha256": "4c068baf8f5aa59084dbbe7b4d03b963b6d6fa161b8b2483d78f0cea0367feda",
+    "bytes": 443
+  },
+  {
+    "url": "http://127.0.0.1:5173/src/components/KnowledgeRetrievalPreview.vue",
+    "at": "2026-11-12T15:27:46.546660+00:00",
+    "status": 200,
+    "sha256": "2019ea9a8f7ebb13857b494b3462f9bdb97d9db6de5a0aa17f5f0cc1300390f8",
+    "bytes": 57179,
+    "markers": {
+      "focus_text": true,
+      "rerank_status": true,
+      "comparison_ref": false,
+      "knowledge-retrieval-preview-result.v2": true
+    }
+  }
+]

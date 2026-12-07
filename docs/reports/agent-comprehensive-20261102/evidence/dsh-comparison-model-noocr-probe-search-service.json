@@ -1,0 +1,11 @@
+{
+  "test_id": "d0d2192f998742e28621fe0951a1c67a",
+  "status": "passed",
+  "checked_at": "2026-11-02T08:04:49.470214Z",
+  "expires_at": "2026-11-02T08:19:49.470214Z",
+  "connection_fingerprint": "f94537f70de94cf180dcc88f5dfce1bf",
+  "model_id": null,
+  "purpose_id": null,
+  "latency_ms": 2438,
+  "error_code": null
+}

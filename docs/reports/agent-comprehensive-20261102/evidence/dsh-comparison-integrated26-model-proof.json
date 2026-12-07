@@ -1,0 +1,32 @@
+[
+  {
+    "case": "dsh-comparison-integrated26-1",
+    "release": "60de1905df50441ca683ccf2a2419513",
+    "models": {
+      "deepseek-v4-pro": 9
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 9
+    }
+  },
+  {
+    "case": "dsh-comparison-integrated26-2",
+    "release": "60de1905df50441ca683ccf2a2419513",
+    "models": {
+      "deepseek-v4-pro": 12
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 12
+    }
+  },
+  {
+    "case": "dsh-comparison-integrated26-3",
+    "release": "60de1905df50441ca683ccf2a2419513",
+    "models": {
+      "deepseek-v4-pro": 7
+    },
+    "thinking": {
+      "{'type': 'disabled'}": 7
+    }
+  }
+]

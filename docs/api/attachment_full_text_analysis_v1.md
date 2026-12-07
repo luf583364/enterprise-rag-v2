@@ -1,5 +1,162 @@
 # Attachment Full-Text Analysis v1
 
+## Verification v4: semantic judgment, recovery and delivery
+
+The attachment verifier emits complete evidence-first unit decisions. The server
+derives the verdict. A single legacy aggregate field is accepted only if it
+agrees with all unit decisions; source closure and semantic rejection rules
+still apply. Review receives a trusted verification date to distinguish source
+dates from assertions about current status.
+
+The full-text and targeted production paths use one bounded repair task for a
+malformed, empty, incomplete, or truncated verification response. The repair
+uses the same candidate, Evidence, visible-output limit and remaining task time,
+and is measured separately as `verification_repair`. The prior public JSON
+receipt can be sent back as explicitly untrusted data with exact validation
+feedback; it never becomes evidence. Repair never extends the task deadline,
+expands source scope, retries an authorization
+failure, or replaces a content rejection with a technical one. After valid
+semantic rejection the existing draft revision can correct candidate content.
+Only verified content can reach Delivery or Excel.
+
+An explicitly labeled “原文摘录” finding is verified locally only if its body
+matches the entire text of its single selected admitted Evidence item byte for
+byte and has no additional display fields. The claim must be a canonical fact
+document and pass the same scope and expiry checks. This establishes what the
+source says, not the real-world truth of the source. Partial matches, rewrites,
+extra titles, other selected sources, interpretations and proposals require
+the ordinary semantic path. A technical failure in that path cannot erase an
+already verified quotation, and a quotation cannot turn a partial answer into
+a complete one.
+
+Per the owner's 2026-11-04 approval, governed verification uses effective
+published model and purpose-binding input, output and timeout limits, without
+an extra 4096, 512 or fixed-time ceiling. Real run 43 returned no content in the
+forced thinking mode at either 30 seconds or the published 60 seconds; residual
+semantic checks now use the existing non-thinking JSON transport. This choice
+does not change model selection, model publication, permissions, public DTOs or
+feature flags. It is pending live first-answer accuracy and latency validation.
+
+Dependency-ready claims with exactly the same ordered Evidence IDs share the
+source payload. Each candidate retains its own content, review roles, and
+verdict. Jobs are split before dispatch when the complete input or minimum
+complete output does not fit. Full-text keeps up to four concurrent jobs;
+targeted verification remains serial. Each governed provider call, including
+the existing single protocol repair, uses the published per-call timeout,
+clipped by the actual remaining authorization scope (and any finite upstream
+run deadline). It must not spend the first call's elapsed time a second time by
+treating a purpose-binding transport timeout as a new shared job deadline.
+For example, a 43-second malformed response under a 60-second binding does not
+leave only 17 seconds for the repair unless the upstream task actually has only
+17 seconds remaining. `ModelRequestRuntime.resolve` still governs each call;
+no publication setting, attempt count, permission or cancellation is changed.
+The legacy no-published-model path retains its configured shared verification
+budgets. This follows actual body timeouts at the
+old 30-second limit and repeated identical sources; it does not treat a
+timeout as semantic rejection or infer that source duplication caused it.
+
+The offline full-chain test exercises Evidence admission, protocol repair,
+semantic rejection, scoped draft revision, re-verification, Delivery and actual
+Excel output. It substitutes the two model boundaries, so it does not establish
+semantic accuracy. The two real documents remain the independent acceptance
+gate; historical v3 failures remain unchanged below.
+
+### Protocol delivery repair (2026-11-05)
+
+Single-claim, shared-source batch, and requirement-coverage requests now receive
+their actual response DTO JSON schema on the initial request as well as the
+existing repair. Schema bytes count against the same input limit during packing
+and dispatch; no Evidence, review units or diagnostics are truncated to fit.
+Enum reasons and array/object shapes come from that DTO, not duplicated examples.
+Strict validation still rejects malformed positive receipts; sending a complete
+schema is not proof that a model will comply or judge entailment correctly.
+
+## Private source alignment v3 (2026-11-04 candidate)
+
+The existing independent Analysis verification call now receives complete
+server-selected review units with fixed IDs, display paths and exact character
+offsets. Fields, items, children, headers, cells and audience remain covered;
+delimiter-based segmentation does not claim atomic semantic decomposition.
+Selected Evidence text is losslessly segmented into private `Q` excerpts with
+offsets. These restore through the existing E-to-canonical mapping and never
+create public citations, additional retrieval or another orchestration chain.
+
+The private response contains `units` followed by aggregate `outcome`. Each unit
+has its exact `id`, `verdict`, `reason` and selected `evidence` Q references.
+IDs must cover the server list exactly once, including rejected candidates.
+Every positive unit requires a real, nonempty selected excerpt. Rejections must
+locate a specific `gap`; contradiction also requires a source excerpt. Advice
+rejected for an embedded fact must identify an exact `fact_fragment` in that
+unit. Gaps use the existing bounded public rejection summary, without exposing
+reasoning. Aggregate results must agree with individual verdicts.
+
+Facts, justified interpretations, presentation labels and new relevant proposals
+remain distinct. A proposal or label cites its relevant topic/premise, without
+requiring the new wording or frequency to already exist in the source. Preserved
+table cells and facts embedded in advice retain factual verification. Positive
+presentation reasons are restricted to title/header paths. Strict JSON parsing
+rejects duplicate keys, nonfinite values and malformed responses. Bare verdicts,
+v2 four-bit receipts and old `evidence_scope`/`evidence_ids` response shortcuts
+cannot bypass v3. Historical decisions are not rewritten.
+
+The server can reject a positive factual receipt when its single attested quote
+contains a uniquely aligned clause and the rewrite drops or changes that
+clause's explicit frequency. This uses separate anchors in the subject and
+predicate and does not treat a marker in an unrelated clause as binding. It
+does not prove arbitrary paraphrases, relationships, document origin or current
+contract status. The failure is semantic and can use the existing draft repair.
+A well-formed negative receipt retains each distinct diagnostic for repair,
+including any qualification at its end. The existing completion budget bounds
+the source response. Scope, required units, reason and positive evidence checks
+still apply.
+
+Public decision DTOs, candidate hashes, Evidence identities, permissions,
+versions and group-level citation binding remain unchanged. Input/output limits
+remain 8000/512 with the existing deadline and one verifier call. A minimum
+complete-response precheck fails explicitly when impossible; actual responses
+can still exceed the output budget. No units are silently dropped or retried in
+a new model stage. This is an existing-contract repair with no new feature flag.
+
+Quote existence and complete receipts do **not** prove entailment. The real v2
+run 41 still admitted an unsupported relationship and rejected supported text.
+v3 replaces that private protocol. Real run 42 still admitted an unsupported
+pairing and incorrect historical/service-period assertions; malformed aggregate
+keys and output truncation also removed otherwise reviewable content. **Real
+semantic acceptance failed.** The independent instance is stopped and its grants
+revoked. Current evidence and remaining acceptance are in the
+[handoff](../reports/agent-comprehensive-20261102/integrated38-runtime-handoff.md).
+
+## Superseded v2 receipts (2026-11-04; real run 41 failed)
+
+The previous independent attachment verifier requested `checks` in the same existing
+completion. The server enumerates `review_units` in a stable order from every
+nonempty display field, outline item/child, table header and cell in a canonical
+candidate. Unparsed content remains one complete raw unit. Units reference the
+existing content by path; they do not duplicate or rewrite the candidate, become
+Evidence, or create another retrieval or model stage.
+
+Each unit requires a four-character receipt using `P` (pass), `F` (fail), or `U`
+(uncertain): content support/advice acceptability, relationship associations,
+qualifier strength, and authorized/source coverage. The original distinctions
+between facts, inferences and supplementary advice apply throughout, including
+embedded facts in advice and mixed tables. New proposed frequencies or completion
+criteria do not require verbatim source endorsement.
+
+Fresh positive verdicts require exactly one complete all-pass receipt per unit,
+for both supplied-group and legacy-ID response shapes. Bare positive verdicts,
+missing/extra/invalid receipts and contradictions fail closed; legacy IDs cannot
+bypass this check. Negative responses retain their existing rejection summary
+and revision path. Previously persisted verified claims and historical responses
+are not rewritten or retrospectively declared invalid.
+
+The public decision DTO, canonical claim/hash, Evidence identities, citations,
+permissions and version checks remain unchanged. The 8000-token input, 512-token
+output and existing time limits remain; over-budget coverage must fail explicitly,
+not silently omit units or add another model call. An explicit receipt is not a
+proof that a model's semantic judgement is correct, and a whole-body receipt does
+not establish atomic-claim coverage. Actual improvement on the saved failures and
+the independent synthetic notice still requires authorized real-model validation.
+
 ## Private Analysis map source groups (2026-10-26)
 
 The proposer map prompt presents each continuous context group as one selectable
@@ -31,13 +188,60 @@ Each map owns its exact membership mapping. Group names derive from the stable
 proposal-wide first-member E number and skip canonical-ID collisions. Unknown,
 cross-map, hidden-member, duplicate and overlapping references are rejected; expansion is
 validated against the existing 256-reference bound. Reduce and the independent
-verifier continue to use only the existing one-to-one E/canonical mapping.
+verifier restore references through the existing one-to-one E/canonical mapping.
+The current verifier response is v3 above; the former supplied-group syntax is
+retained below only as history.
 The existing canonical spelling remains accepted only for presented ungrouped
 singletons; both spellings of a hidden grouped member are rejected. Coverage
 remains successful actual map input, not selected groups. A broad group cannot
 authorize unsupported facts or audiences. All complete prompts still pass existing token/time/call budgets.
 No parser/chunk manifest, targeted retrieval, feature flag or formal contract
 changes are introduced by this private representation.
+
+## Historical private verifier supplied-group verdict (2026-11-03)
+
+Its private response syntax is superseded by v3 above. The canonical selected
+group binding remains; the old response shape is no longer an admission path.
+
+The same independent verification call judges the claim against its entire
+actually supplied, already authorized Evidence group. Its requested private
+response uses `evidence_scope: "supplied_group"` and no `evidence_ids`, alongside
+the existing outcome vocabulary and optional negative `unsupported_summary`.
+On a positive verdict, the server binds only the unique original canonical IDs
+of the selected items supplied to that call. Other admitted bundle items are not
+added. This is group-level support, not a claim that each member separately
+supports every sentence. Citation identity remains Evidence-owned; attribution
+may be broader than a verifier-selected minimal subset.
+
+Legacy `evidence_ids` responses still follow the original strict per-reference
+restore checks. The two private shapes are mutually exclusive by field presence,
+including an empty ID array. Unknown/null scope, positive summary, legacy empty
+positive support, and any unknown/altered legacy ID fail closed. A malformed ID
+such as `6` is never repaired to `E6`, discarded, or sent through semantic-content
+revision. Negative group verdicts retain the original semantic rejection summary
+and review path. Formal SemanticVerificationDecisionV1, snapshot, citation,
+permissions, scope/version checks, 8000 input/512 output budgets, time limits and
+call counts remain unchanged. Full-text and targeted attachment callers share
+this verifier; other verification providers are unaffected.
+
+## Private canonical candidate content (2026-11-03)
+
+For every statement kind, a known AttachmentDocumentContentV2 or
+AttachmentRecordSetV1 candidate is represented once as `claim.content`, a direct
+JSON object, only if its typed canonical `claim_text` exactly equals the original
+candidate text. The private prompt then omits the encoded `claim.text` string and
+the former recommendation-only duplicate `candidate_content`. Formal claim text,
+hash, IDs, Evidence body and source binding do not change. Serializing the content
+with the existing canonical formatting reconstructs the original text verbatim.
+
+Unknown, malformed or noncanonical content (including duplicate keys or omitted
+canonical fields) stays entirely in raw `claim.text`; no partial extraction or
+normalization silently removes text. Recommendation coordinate partitions use
+the same parsed object and retain their original semantics; `claim.content` does
+not approve any field. Fact/inference and recommendation review rules, supplied-
+group/legacy-ID output protocols, budgets, deadlines and call count are unchanged.
+This is an input-representation experiment, not evidence that encoded JSON was
+the sole cause of prior semantic false acceptance or rejection.
 
 ## Capability
 
@@ -280,3 +484,75 @@ QueryEnvelope fields, or the frozen SSE event vocabulary. The old path is only
 flag-off rollback: no shadow/full-text double run, hidden preview fallback, KB
 lineage fabrication, or ChatService/API/frontend citation construction is
 permitted.
+
+## Candidate outline structure in semantic verification (2026-11-03)
+
+For an exact canonical document candidate with nonempty `items`, the same private
+verification request includes server-computed `candidate_structure`:
+`top_level_item_count` and `child_counts_by_item`. These values count only the
+submitted candidate arrays; they are not source-document topics, headings, rows
+or completeness statistics. Examples, subsets and grouped steps must not be
+treated as exhaustive source lists. The existing verifier is asked to check
+explicit enumeration claims against the collection they actually describe and
+to continue grounding claimed source totals in source Evidence.
+
+Candidate text, hashes, Evidence selection, shared decisions, output schema,
+call count and budgets remain unchanged. Raw/noncanonical content, records and
+empty outlines do not gain inferred statistics. This input improvement is not a
+deterministic natural-language count validator: a model may still misidentify a
+count's referent or miss a contradiction. Local tests prove the projection and
+scope boundaries, not correction of the actual integrated33 false approval.
+
+## Request coverage and recovery (2026-11-04)
+
+Model-proposed attachment candidates now require the request-coverage receipt
+described in [Analysis verification](analysis_verification_v2.md#附件请求覆盖回执2026-11-04).
+The existing coordinator carries that same immutable receipt into its verified
+artifact. Candidate submission is not completion: substantive request coverage
+is checked before claim verification, then recalculated after rejected claims
+are removed. Generic inability remains incomplete. A source-bounded unknown
+with specific information needed can satisfy a request for current status
+without inventing a renewal, deadline or implementation fact.
+
+The existing draft review additionally carries `missing_requirements`, optional
+`coverage_document_indices`, and the currently admitted `allowed_source_refs`.
+Only reported omissions authorize additional source-bound candidates; existing
+verified documents are editable only at listed coverage coordinates. Rejected
+records retain their existing exact row correction rules. Existing-table edits
+cannot add rows/claims or rewrite original cells. Any needed reading returns
+through the same registered Execution read and Evidence admission, restricted
+to those sources. Revisions pass both original factual verification and request
+coverage again within the existing revision/cancellation limits. A technical
+coverage failure is never itself permission to invent content or expand scope.
+
+Delivery checks that every required verified Claim is actually bound to a
+summary, finding or table block. Citation-only or limitation-only mentions do
+not count. A lost presentation returns `ATTACHMENT_DELIVERY_REQUIREMENT_NOT_PRESENTED`;
+it does not ask the model to change correct facts to compensate for a projection
+defect. Normal rejected content instead returns to the existing draft revision
+loop before final publication. If that loop cannot finish, material limitations
+keep the actual answer partial; a limitation alone cannot be a completed answer.
+
+The reuse key includes the request-coverage contract version, so a new request
+cannot reuse a pre-coverage answer as newly verified. Historical display is
+unchanged. No public SSE, AnswerView, source permission or model release changes
+are required. Coverage and semantic judgments remain model-dependent; local
+scripted checks and old-response replay do not prove their real accuracy.
+
+### Requirement/answer/revision seam repair (2026-11-05)
+
+Current reviews emit the v2 coverage receipt described in Analysis verification.
+An overall positive cannot override a missing object, operation, time, output or
+retention-condition comparison. Completion witnesses are actual candidate text,
+including a bounded unknown and its resolution information. Delivery checks
+their text as well as existing IDs, retaining same-Claim paragraph splits and
+per-finding identity. Old receipts remain readable; their version cannot satisfy
+the current completed-turn reuse key.
+
+Submission and revision additions share the existing authorized-unread source
+check. Before any draft mutation, unread authorized sources return read_required;
+foreign sources or fabricated chunk IDs remain denied. Rejected table rows can
+request the existing bounded read of their original sources. Row correction then
+rebinds that candidate to actually read chunks of those same sources, so a newly
+read corrective passage reaches Analysis. Unchanged rows and other candidates
+are retained. No additional tool, retrieval path, memory or citation map is added.

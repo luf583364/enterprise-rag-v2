@@ -1,0 +1,3087 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "请根据这份培训登记资料，比较去年的实际情况与今年第一期的计划和实际情况，说明哪些数字可以直接比较、差多少。这些记录之间有没有冲突？今年第二期目前能确定多少人？请说明判断依据，以及还缺哪些信息。",
+    "session_id": "51ca8173d54f4e7694c20a99cd029b7b",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "609fc9f4-a6d5-4cc9-86f8-70d34a03fd8b",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [
+      "att_60a1c6b474594e3d95c492189e26cd52"
+    ],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1",
+    "verified_section_stream_version": "verified-section-stream.v1"
+  },
+  "seconds": 31.127654800002347,
+  "first_result_seconds": 26.231915000003937,
+  "first_result_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+      "session_id": "51ca8173d54f4e7694c20a99cd029b7b",
+      "timestamp": "2026-11-02T16:18:50.135264+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 7453,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "running",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 9827,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 9848,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 9869,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "running",
+            "label": "读取附件",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 6,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 9957,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 7,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 10024,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "running",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 8,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 19437,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 9,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 19467,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "running",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 10,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 19539,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 11,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 19620,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 12,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20761,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 12,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20761,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20818,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 14,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20818,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20861,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 16,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20861,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 18,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20909,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 18,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20909,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 20,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20962,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 20,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 20962,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "verified_section",
+      "schema_version": "verified-section-stream.v1",
+      "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+      "trace_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+      "sequence": 1,
+      "section": {
+        "schema_version": "verified-section-view.v1",
+        "section_id": "verified-section-3dfd23f44a3acd6713ce3b0e",
+        "analysis_input_ref": {
+          "artifact_id": "analysis-input-d6337240ca74928922cdcc42",
+          "revision": 1,
+          "artifact_hash": "2ff9b5e36e4edbc95c209bc63742dbdffc47c33cbc6ba1ed466671c6a66eee5b"
+        },
+        "finding": {
+          "finding_id": "section-finding-3dfd23f44a3acd6713ce3b0e",
+          "text": "第二期人数与缺失信息：\n\n2026年第二期人数未提供，登记尚未结束，本文件未附第二期人员明细，也未给出已登记人数或最终人数，因此目前无法确定第二期任何人数的判断依据。仍需补充的信息包括：2025年当年的补签情况（若要与含补签口径比较）、2026年第二期已登记/最终去重人数及人员明细，以及2026年第一期“实际参训总人数”的正式界定（计划目标覆盖全部实际参训员工，但资料未给该“全部”的口径源）。",
+          "statement_kind": "fact",
+          "claim_id": "attachment-semantic-claim-5fdb4e0b60023a3135ceef2a",
+          "citation_ids": [
+            "citation-8a7317a207ab2acae34aec00",
+            "citation-4cf33c0f5372b47474b02e28"
+          ],
+          "evidence_ids": [
+            "evidence-5b3c752b46622b18ef595dcb",
+            "evidence-8753dee89257fc1474f162a2"
+          ]
+        },
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8a7317a207ab2acae34aec00",
+            "evidence_id": "evidence-5b3c752b46622b18ef595dcb",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:6 | rows:6-6 | chars:0-37",
+            "preview_text": "2026年第二期 | 实际：本期参训去重人数 | 未提供 | 登记尚未结束",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-4cf33c0f5372b47474b02e28",
+            "evidence_id": "evidence-8753dee89257fc1474f162a2",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b4 | chars:0-105",
+            "preview_text": "2026年第一期计划目标覆盖该期所有实际参训员工，不限于正式签到方式。2026年第二期尚未完成登记，本文件未附第二期人员明细，也未给出已登记人数或最终人数；第一期与第二期没有人数相等、固定差额或名额结转的约定。",
+            "score": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "verified_section",
+      "schema_version": "verified-section-stream.v1",
+      "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+      "trace_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+      "sequence": 2,
+      "section": {
+        "schema_version": "verified-section-view.v1",
+        "section_id": "verified-section-143f8aa250471864c3d75e61",
+        "analysis_input_ref": {
+          "artifact_id": "analysis-input-d6337240ca74928922cdcc42",
+          "revision": 1,
+          "artifact_hash": "2ff9b5e36e4edbc95c209bc63742dbdffc47c33cbc6ba1ed466671c6a66eee5b"
+        },
+        "finding": {
+          "finding_id": "section-finding-143f8aa250471864c3d75e61",
+          "text": "记录冲突情况：\n\n各记录之间没有数值冲突。2026年第一期的三种数字（计划50、正式42、含补签47）性质不同、口径不同，属于互补说明而非矛盾。42与47的差5人与正文“另有5名补签”一致。2025年仅列正式签到36人，正文亦说明未提供当年补签情况，故不构成冲突。",
+          "statement_kind": "fact",
+          "claim_id": "attachment-semantic-claim-12c5ccffccbcbeed56d6c709",
+          "citation_ids": [
+            "citation-6fb88f59a418ed5e46341f00",
+            "citation-58c19f3417db23df46a5d437",
+            "citation-b73ba638dfed482975d9a344",
+            "citation-8a7317a207ab2acae34aec00",
+            "citation-62c2c8936e618ddba3e2ae5a",
+            "citation-2807e4ca6a6878fb8de5db2d"
+          ],
+          "evidence_ids": [
+            "evidence-0c5e5248fa0676433948452b",
+            "evidence-1584073c495b4755c5923f17",
+            "evidence-2a1e64bf1eb854ec898c8139",
+            "evidence-5b3c752b46622b18ef595dcb",
+            "evidence-5fbcf9515016cab866344b5c",
+            "evidence-7ffd8a9430ce4ca7e3bef51c"
+          ]
+        },
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-6fb88f59a418ed5e46341f00",
+            "evidence_id": "evidence-0c5e5248fa0676433948452b",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:2 | rows:2-2 | chars:0-33",
+            "preview_text": "2025年第一期 | 实际：正式签到去重人数 | 36 | 已结项",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-58c19f3417db23df46a5d437",
+            "evidence_id": "evidence-1584073c495b4755c5923f17",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:4 | rows:4-4 | chars:0-38",
+            "preview_text": "2026年第一期 | 实际：正式签到去重人数，不含补签 | 42 | 已汇总",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b73ba638dfed482975d9a344",
+            "evidence_id": "evidence-2a1e64bf1eb854ec898c8139",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:5 | rows:5-5 | chars:0-37",
+            "preview_text": "2026年第一期 | 实际：含已审核补签的去重总人数 | 47 | 已汇总",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8a7317a207ab2acae34aec00",
+            "evidence_id": "evidence-5b3c752b46622b18ef595dcb",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:6 | rows:6-6 | chars:0-37",
+            "preview_text": "2026年第二期 | 实际：本期参训去重人数 | 未提供 | 登记尚未结束",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-62c2c8936e618ddba3e2ae5a",
+            "evidence_id": "evidence-5fbcf9515016cab866344b5c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:3 | rows:3-3 | chars:0-31",
+            "preview_text": "2026年第一期 | 计划：参训人数目标 | 50 | 计划数",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-2807e4ca6a6878fb8de5db2d",
+            "evidence_id": "evidence-7ffd8a9430ce4ca7e3bef51c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-140",
+            "preview_text": "2026年第一期已于10月15日结束。正式签到汇总不包含之后审核完成的补签；另有5名实际参加本期培训的员工完成补签审核，这5人此前不在正式签到汇总中。下表的含补签总数使用同一期人员范围，在正式签到基础上计入这批补签人员。2025年的登记资料只列正式签到人数，未提供当年的补签情况。",
+            "score": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "verified_section",
+      "schema_version": "verified-section-stream.v1",
+      "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+      "trace_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+      "sequence": 3,
+      "section": {
+        "schema_version": "verified-section-view.v1",
+        "section_id": "verified-section-12ab22950fcf5cd55b4a7693",
+        "analysis_input_ref": {
+          "artifact_id": "analysis-input-d6337240ca74928922cdcc42",
+          "revision": 1,
+          "artifact_hash": "2ff9b5e36e4edbc95c209bc63742dbdffc47c33cbc6ba1ed466671c6a66eee5b"
+        },
+        "finding": {
+          "finding_id": "section-finding-12ab22950fcf5cd55b4a7693",
+          "text": "可直接比较的数字：\n\n同口径可比较的是“实际·正式签到去重人数”：2025年第一期36人，2026年第一期42人，2026年比2025年多6人。计划数50人与实际数不是同一性质，不宜作为“差多少”直接相减；补签相关数字与2025年口径不一致，也不能直接比较。",
+          "statement_kind": "fact",
+          "claim_id": "attachment-semantic-claim-d043b03f53b855c6de02b6b2",
+          "citation_ids": [
+            "citation-6fb88f59a418ed5e46341f00",
+            "citation-58c19f3417db23df46a5d437",
+            "citation-b73ba638dfed482975d9a344",
+            "citation-62c2c8936e618ddba3e2ae5a",
+            "citation-2807e4ca6a6878fb8de5db2d"
+          ],
+          "evidence_ids": [
+            "evidence-0c5e5248fa0676433948452b",
+            "evidence-1584073c495b4755c5923f17",
+            "evidence-2a1e64bf1eb854ec898c8139",
+            "evidence-5fbcf9515016cab866344b5c",
+            "evidence-7ffd8a9430ce4ca7e3bef51c"
+          ]
+        },
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-6fb88f59a418ed5e46341f00",
+            "evidence_id": "evidence-0c5e5248fa0676433948452b",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:2 | rows:2-2 | chars:0-33",
+            "preview_text": "2025年第一期 | 实际：正式签到去重人数 | 36 | 已结项",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-58c19f3417db23df46a5d437",
+            "evidence_id": "evidence-1584073c495b4755c5923f17",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:4 | rows:4-4 | chars:0-38",
+            "preview_text": "2026年第一期 | 实际：正式签到去重人数，不含补签 | 42 | 已汇总",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b73ba638dfed482975d9a344",
+            "evidence_id": "evidence-2a1e64bf1eb854ec898c8139",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:5 | rows:5-5 | chars:0-37",
+            "preview_text": "2026年第一期 | 实际：含已审核补签的去重总人数 | 47 | 已汇总",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-62c2c8936e618ddba3e2ae5a",
+            "evidence_id": "evidence-5fbcf9515016cab866344b5c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:3 | rows:3-3 | chars:0-31",
+            "preview_text": "2026年第一期 | 计划：参训人数目标 | 50 | 计划数",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-2807e4ca6a6878fb8de5db2d",
+            "evidence_id": "evidence-7ffd8a9430ce4ca7e3bef51c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-140",
+            "preview_text": "2026年第一期已于10月15日结束。正式签到汇总不包含之后审核完成的补签；另有5名实际参加本期培训的员工完成补签审核，这5人此前不在正式签到汇总中。下表的含补签总数使用同一期人员范围，在正式签到基础上计入这批补签人员。2025年的登记资料只列正式签到人数，未提供当年的补签情况。",
+            "score": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 25,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 29223,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 25,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 29223,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 27,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 29268,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 27,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 29268,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "running",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": null,
+            "elapsed_ms": null,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 29,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 29319,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": "2026-11-02T16:19:12.157962Z",
+            "elapsed_ms": 9698,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 29,
+        "plan_revision": 0,
+        "phase": "analysis",
+        "status": "running",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 29319,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": "2026-11-02T16:19:12.157962Z",
+            "elapsed_ms": 9698,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "请根据这份培训登记资料，比较去年的实际情况与今年第一期的计划和实际情况，说明哪些数字可以直接比较、差多少。这些记录之间有没有冲突？今年第二期目前能确定多少人？请说明判断依据，以及还缺哪些信息。",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "doc",
+      "reason": "attachment_full_text_primary",
+      "flags": {
+        "attachment_full_text_primary": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "attachment_full_text_primary",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 结论\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "本资料可比较的核心是同口径的“实际·正式签到去重人数”：2025年第一期36人，2026年第一期42人，相差6人。其余数字因口径"
+    },
+    {
+      "type": "answer_delta",
+      "content": "或性质不同不宜直接比较。2025年未提供补签数据，无法与2026年的补签或含补签总数直接比较。2026年第二期人数未提供，目前无"
+    },
+    {
+      "type": "answer_delta",
+      "content": "法确定任何人数。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 文件概览\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "资料为培训登记摘录，含一段口径说明和一张登记表。表格列出各期次的记录性质与口径、人数和记录状态：2025年第一期、2026年第一"
+    },
+    {
+      "type": "answer_delta",
+      "content": "期（计划与两种实际口径）、2026年第二期。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 核心发现\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. 可直接比较的数字：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   同口径可比较的是“实际·正式签到去重人数”：2025年第一期36人，2026年第一期42人，2026年比2025年多6人。"
+    },
+    {
+      "type": "answer_delta",
+      "content": "计划数50人与实际数不是同一性质，不宜作为“差多少”直接相减；补签相关数字与2025年口径不一致，也不能直接比较。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. 记录冲突情况：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   各记录之间没有数值冲突。2026年第一期的三种数字（计划50、正式42、含补签47）性质不同、口径不同，属于互补说明而非矛"
+    },
+    {
+      "type": "answer_delta",
+      "content": "盾。42与47的差5人与正文“另有5名补签”一致。2025年仅列正式签到36人，正文亦说明未提供当年补签情况，故不构成冲突。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "3. 第二期人数与缺失信息：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "   2026年第二期人数未提供，登记尚未结束，本文件未附第二期人员明细，也未给出已登记人数或最终人数，因此目前无法确定第二期任"
+    },
+    {
+      "type": "answer_delta",
+      "content": "何人数的判断依据。仍需补充的信息包括：2025年当年的补签情况（若要与含补签口径比较）、2026年第二期已登记/最终去重人数及人"
+    },
+    {
+      "type": "answer_delta",
+      "content": "员明细，以及2026年第一期“实际参训总人数”的正式界定（计划目标覆盖全部实际参训员工，但资料未给该“全部”的口径源）。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "## 行动建议\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "—"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 67,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 30095,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": "2026-11-02T16:19:12.157962Z",
+            "elapsed_ms": 9698,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "agent_run_id": "f63f0531191a3b294e715ccf3120d4ee09cd84148ce193b07bb97b5f9dccfe03",
+        "sequence": 67,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": [],
+        "started_at": "2026-11-02T16:18:42.840264Z",
+        "elapsed_ms": 30095,
+        "operations": [
+          {
+            "operation_id": "op-203a8754e534842a",
+            "ordinal": 1,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "理解请求与选择操作",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:50.293145Z",
+            "finished_at": "2026-11-02T16:18:52.667848Z",
+            "elapsed_ms": 2345,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-b7288fe515d61807",
+            "ordinal": 2,
+            "kind": "read",
+            "status": "completed",
+            "label": "读取附件",
+            "detail": "本次读取 11 个片段，共 11 个；新增 11 个",
+            "source_ref": "att_60a1c6b474594e3d95c492189e26cd52",
+            "source_name": "合成培训登记_跨期口径对照.docx",
+            "started_at": "2026-11-02T16:18:52.687463Z",
+            "finished_at": "2026-11-02T16:18:52.797683Z",
+            "elapsed_ms": 105,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-50b851cdb7ec8751",
+            "ordinal": 3,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "分析已读取内容",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:18:52.863518Z",
+            "finished_at": "2026-11-02T16:19:02.277613Z",
+            "elapsed_ms": 9377,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-2c6e2660bca1914d",
+            "ordinal": 4,
+            "kind": "analyze",
+            "status": "completed",
+            "label": "整理分析候选",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.306643Z",
+            "finished_at": "2026-11-02T16:19:02.379643Z",
+            "elapsed_ms": 66,
+            "reason_code": null
+          },
+          {
+            "operation_id": "op-e80d5954ec283717",
+            "ordinal": 5,
+            "kind": "verify",
+            "status": "completed",
+            "label": "核对原文与分析结果",
+            "detail": null,
+            "source_ref": null,
+            "source_name": null,
+            "started_at": "2026-11-02T16:19:02.459792Z",
+            "finished_at": "2026-11-02T16:19:12.157962Z",
+            "elapsed_ms": 9698,
+            "reason_code": null
+          }
+        ]
+      }
+    },
+    {
+      "type": "answer_view",
+      "view_model": {
+        "view_model_id": "answer-view-7f30cac7a75c94f52dd8e0ca",
+        "delivery_plan_ref": {
+          "artifact_id": "delivery-plan-d36fcbd098223d94f6700237",
+          "revision": 1,
+          "artifact_hash": "56fe1281fd38263f7989792ca1a2eebe2308cbab6185c5e5560628d3599d5e84"
+        },
+        "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "trace_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+        "status": "ready",
+        "locale": "zh-CN",
+        "timezone": "Asia/Shanghai",
+        "data_as_of": null,
+        "blocks": [
+          {
+            "block_id": "answer-block-d39aff82dc8710c93865f703",
+            "label": "结论",
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-d6ded8f500dedfe1cdaa7131"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-0c5e5248fa0676433948452b",
+                "evidence-1584073c495b4755c5923f17",
+                "evidence-2a1e64bf1eb854ec898c8139",
+                "evidence-5b3c752b46622b18ef595dcb",
+                "evidence-7ffd8a9430ce4ca7e3bef51c",
+                "evidence-8753dee89257fc1474f162a2"
+              ]
+            },
+            "citation_ids": [
+              "citation-6fb88f59a418ed5e46341f00",
+              "citation-58c19f3417db23df46a5d437",
+              "citation-b73ba638dfed482975d9a344",
+              "citation-8a7317a207ab2acae34aec00",
+              "citation-2807e4ca6a6878fb8de5db2d",
+              "citation-4cf33c0f5372b47474b02e28"
+            ],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "本资料可比较的核心是同口径的“实际·正式签到去重人数”：2025年第一期36人，2026年第一期42人，相差6人。其余数字因口径或性质不同不宜直接比较。2025年未提供补签数据，无法与2026年的补签或含补签总数直接比较。2026年第二期人数未提供，目前无法确定任何人数。"
+          },
+          {
+            "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+            "label": "文件概览",
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-88d46cd13ac95a50bd39f522"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-0c5e5248fa0676433948452b",
+                "evidence-1584073c495b4755c5923f17",
+                "evidence-2a1e64bf1eb854ec898c8139",
+                "evidence-5b3c752b46622b18ef595dcb",
+                "evidence-5fbcf9515016cab866344b5c",
+                "evidence-620a7872508de016b2eaee7e",
+                "evidence-6e6f1da0462edcc20180216d",
+                "evidence-7ffd8a9430ce4ca7e3bef51c",
+                "evidence-8753dee89257fc1474f162a2",
+                "evidence-9806b2f1f27efa9fe786446b",
+                "evidence-ebdbc37dd9d12d946f725bca"
+              ]
+            },
+            "citation_ids": [
+              "citation-6fb88f59a418ed5e46341f00",
+              "citation-58c19f3417db23df46a5d437",
+              "citation-b73ba638dfed482975d9a344",
+              "citation-8a7317a207ab2acae34aec00",
+              "citation-62c2c8936e618ddba3e2ae5a",
+              "citation-48a9453ffa953d4d89a05b9c",
+              "citation-cedfb228914a189312d8496d",
+              "citation-2807e4ca6a6878fb8de5db2d",
+              "citation-4cf33c0f5372b47474b02e28",
+              "citation-dfb99f6718f8e73425ef9428",
+              "citation-a06a6617aef07ed3ce3adc29"
+            ],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "资料为培训登记摘录，含一段口径说明和一张登记表。表格列出各期次的记录性质与口径、人数和记录状态：2025年第一期、2026年第一期（计划与两种实际口径）、2026年第二期。"
+          },
+          {
+            "block_id": "answer-block-960e17975f42a2585dc0753d",
+            "label": "核心发现",
+            "order": 2,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-d043b03f53b855c6de02b6b2",
+                "attachment-semantic-claim-12c5ccffccbcbeed56d6c709",
+                "attachment-semantic-claim-5fdb4e0b60023a3135ceef2a"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-0c5e5248fa0676433948452b",
+                "evidence-1584073c495b4755c5923f17",
+                "evidence-2a1e64bf1eb854ec898c8139",
+                "evidence-5b3c752b46622b18ef595dcb",
+                "evidence-5fbcf9515016cab866344b5c",
+                "evidence-7ffd8a9430ce4ca7e3bef51c",
+                "evidence-8753dee89257fc1474f162a2"
+              ]
+            },
+            "citation_ids": [
+              "citation-6fb88f59a418ed5e46341f00",
+              "citation-58c19f3417db23df46a5d437",
+              "citation-b73ba638dfed482975d9a344",
+              "citation-8a7317a207ab2acae34aec00",
+              "citation-62c2c8936e618ddba3e2ae5a",
+              "citation-2807e4ca6a6878fb8de5db2d",
+              "citation-4cf33c0f5372b47474b02e28"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-c327bbb67a736af6238a3da9",
+                "text": "可直接比较的数字：\n\n同口径可比较的是“实际·正式签到去重人数”：2025年第一期36人，2026年第一期42人，2026年比2025年多6人。计划数50人与实际数不是同一性质，不宜作为“差多少”直接相减；补签相关数字与2025年口径不一致，也不能直接比较。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-d043b03f53b855c6de02b6b2",
+                "citation_ids": [
+                  "citation-6fb88f59a418ed5e46341f00",
+                  "citation-58c19f3417db23df46a5d437",
+                  "citation-b73ba638dfed482975d9a344",
+                  "citation-62c2c8936e618ddba3e2ae5a",
+                  "citation-2807e4ca6a6878fb8de5db2d"
+                ],
+                "evidence_ids": [
+                  "evidence-0c5e5248fa0676433948452b",
+                  "evidence-1584073c495b4755c5923f17",
+                  "evidence-2a1e64bf1eb854ec898c8139",
+                  "evidence-5fbcf9515016cab866344b5c",
+                  "evidence-7ffd8a9430ce4ca7e3bef51c"
+                ]
+              },
+              {
+                "finding_id": "finding-1053a4b323e8ecb840c2ea2e",
+                "text": "记录冲突情况：\n\n各记录之间没有数值冲突。2026年第一期的三种数字（计划50、正式42、含补签47）性质不同、口径不同，属于互补说明而非矛盾。42与47的差5人与正文“另有5名补签”一致。2025年仅列正式签到36人，正文亦说明未提供当年补签情况，故不构成冲突。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-12c5ccffccbcbeed56d6c709",
+                "citation_ids": [
+                  "citation-6fb88f59a418ed5e46341f00",
+                  "citation-58c19f3417db23df46a5d437",
+                  "citation-b73ba638dfed482975d9a344",
+                  "citation-8a7317a207ab2acae34aec00",
+                  "citation-62c2c8936e618ddba3e2ae5a",
+                  "citation-2807e4ca6a6878fb8de5db2d"
+                ],
+                "evidence_ids": [
+                  "evidence-0c5e5248fa0676433948452b",
+                  "evidence-1584073c495b4755c5923f17",
+                  "evidence-2a1e64bf1eb854ec898c8139",
+                  "evidence-5b3c752b46622b18ef595dcb",
+                  "evidence-5fbcf9515016cab866344b5c",
+                  "evidence-7ffd8a9430ce4ca7e3bef51c"
+                ]
+              },
+              {
+                "finding_id": "finding-d3ccb4f3202dc9c2a71858b1",
+                "text": "第二期人数与缺失信息：\n\n2026年第二期人数未提供，登记尚未结束，本文件未附第二期人员明细，也未给出已登记人数或最终人数，因此目前无法确定第二期任何人数的判断依据。仍需补充的信息包括：2025年当年的补签情况（若要与含补签口径比较）、2026年第二期已登记/最终去重人数及人员明细，以及2026年第一期“实际参训总人数”的正式界定（计划目标覆盖全部实际参训员工，但资料未给该“全部”的口径源）。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-5fdb4e0b60023a3135ceef2a",
+                "citation_ids": [
+                  "citation-8a7317a207ab2acae34aec00",
+                  "citation-4cf33c0f5372b47474b02e28"
+                ],
+                "evidence_ids": [
+                  "evidence-5b3c752b46622b18ef595dcb",
+                  "evidence-8753dee89257fc1474f162a2"
+                ]
+              }
+            ]
+          },
+          {
+            "block_id": "answer-block-cb6ca840425313209c3e6d58",
+            "label": "行动建议",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-0c5e5248fa0676433948452b",
+                "evidence-1584073c495b4755c5923f17",
+                "evidence-2a1e64bf1eb854ec898c8139",
+                "evidence-5b3c752b46622b18ef595dcb",
+                "evidence-5fbcf9515016cab866344b5c",
+                "evidence-620a7872508de016b2eaee7e",
+                "evidence-6e6f1da0462edcc20180216d",
+                "evidence-7ffd8a9430ce4ca7e3bef51c",
+                "evidence-8753dee89257fc1474f162a2",
+                "evidence-9806b2f1f27efa9fe786446b",
+                "evidence-ebdbc37dd9d12d946f725bca"
+              ]
+            },
+            "citation_ids": [],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null,
+            "body": "—"
+          },
+          {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 4,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-0c5e5248fa0676433948452b",
+                "evidence-1584073c495b4755c5923f17",
+                "evidence-2a1e64bf1eb854ec898c8139",
+                "evidence-5b3c752b46622b18ef595dcb",
+                "evidence-5fbcf9515016cab866344b5c",
+                "evidence-620a7872508de016b2eaee7e",
+                "evidence-6e6f1da0462edcc20180216d",
+                "evidence-7ffd8a9430ce4ca7e3bef51c",
+                "evidence-8753dee89257fc1474f162a2",
+                "evidence-9806b2f1f27efa9fe786446b",
+                "evidence-ebdbc37dd9d12d946f725bca"
+              ]
+            },
+            "citation_ids": [
+              "citation-6fb88f59a418ed5e46341f00",
+              "citation-58c19f3417db23df46a5d437",
+              "citation-b73ba638dfed482975d9a344",
+              "citation-8a7317a207ab2acae34aec00",
+              "citation-62c2c8936e618ddba3e2ae5a",
+              "citation-48a9453ffa953d4d89a05b9c",
+              "citation-cedfb228914a189312d8496d",
+              "citation-2807e4ca6a6878fb8de5db2d",
+              "citation-4cf33c0f5372b47474b02e28",
+              "citation-dfb99f6718f8e73425ef9428",
+              "citation-a06a6617aef07ed3ce3adc29"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        ],
+        "citations": [
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-6fb88f59a418ed5e46341f00",
+            "evidence_id": "evidence-0c5e5248fa0676433948452b",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:2 | rows:2-2 | chars:0-33",
+            "preview_text": "2025年第一期 | 实际：正式签到去重人数 | 36 | 已结项",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-58c19f3417db23df46a5d437",
+            "evidence_id": "evidence-1584073c495b4755c5923f17",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:4 | rows:4-4 | chars:0-38",
+            "preview_text": "2026年第一期 | 实际：正式签到去重人数，不含补签 | 42 | 已汇总",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-b73ba638dfed482975d9a344",
+            "evidence_id": "evidence-2a1e64bf1eb854ec898c8139",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:5 | rows:5-5 | chars:0-37",
+            "preview_text": "2026年第一期 | 实际：含已审核补签的去重总人数 | 47 | 已汇总",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-8a7317a207ab2acae34aec00",
+            "evidence_id": "evidence-5b3c752b46622b18ef595dcb",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:6 | rows:6-6 | chars:0-37",
+            "preview_text": "2026年第二期 | 实际：本期参训去重人数 | 未提供 | 登记尚未结束",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-62c2c8936e618ddba3e2ae5a",
+            "evidence_id": "evidence-5fbcf9515016cab866344b5c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:3 | rows:3-3 | chars:0-31",
+            "preview_text": "2026年第一期 | 计划：参训人数目标 | 50 | 计划数",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-48a9453ffa953d4d89a05b9c",
+            "evidence_id": "evidence-620a7872508de016b2eaee7e",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b0 | chars:0-8",
+            "preview_text": "培训登记资料摘录",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-cedfb228914a189312d8496d",
+            "evidence_id": "evidence-6e6f1da0462edcc20180216d",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b1 | chars:0-27",
+            "preview_text": "本文件为合成测试材料，不对应真实企业、人员或业务记录。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-2807e4ca6a6878fb8de5db2d",
+            "evidence_id": "evidence-7ffd8a9430ce4ca7e3bef51c",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b3 | chars:0-140",
+            "preview_text": "2026年第一期已于10月15日结束。正式签到汇总不包含之后审核完成的补签；另有5名实际参加本期培训的员工完成补签审核，这5人此前不在正式签到汇总中。下表的含补签总数使用同一期人员范围，在正式签到基础上计入这批补签人员。2025年的登记资料只列正式签到人数，未提供当年的补签情况。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-4cf33c0f5372b47474b02e28",
+            "evidence_id": "evidence-8753dee89257fc1474f162a2",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b4 | chars:0-105",
+            "preview_text": "2026年第一期计划目标覆盖该期所有实际参训员工，不限于正式签到方式。2026年第二期尚未完成登记，本文件未附第二期人员明细，也未给出已登记人数或最终人数；第一期与第二期没有人数相等、固定差额或名额结转的约定。",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-dfb99f6718f8e73425ef9428",
+            "evidence_id": "evidence-9806b2f1f27efa9fe786446b",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": "att_60a1c6b474594e3d95c492189e26cd52:t0",
+            "source_span": "table:att_60a1c6b474594e3d95c492189e26cd52:t0:row:1 | rows:1-1 | chars:0-27",
+            "preview_text": "年份与期次 | 记录性质与口径 | 人数 | 记录状态",
+            "score": null
+          },
+          {
+            "schema_version": "citation-item.v2",
+            "citation_id": "citation-a06a6617aef07ed3ce3adc29",
+            "evidence_id": "evidence-ebdbc37dd9d12d946f725bca",
+            "source_type": "temporary_attachment",
+            "file_id": "att_60a1c6b474594e3d95c492189e26cd52",
+            "file_name": "合成培训登记_跨期口径对照.docx",
+            "page": null,
+            "table_id": null,
+            "source_span": "b2 | chars:0-60",
+            "preview_text": "同一培训项目按期登记参训员工，每期按不同人员去重，同一员工在一期内重复参加只计一人，单位为人。各期独立统计，不跨期合并。",
+            "score": null
+          }
+        ],
+        "artifacts": [],
+        "capabilities": [
+          {
+            "capability_id": "answer_view_v1",
+            "enabled": true,
+            "disabled_reason": null
+          },
+          {
+            "capability_id": "attachment-document.v2",
+            "enabled": true,
+            "disabled_reason": null
+          }
+        ],
+        "reason_codes": [
+          "DELIVERY_PLAN_READY"
+        ],
+        "created_at": "2026-11-02T16:19:03.621837Z",
+        "schema_version": "answer-view-model.v1",
+        "content_hash": "d15265a2666ab41a494a685afb7fc59267c32051b233fe83b0e39f800165635d"
+      }
+    },
+    {
+      "type": "done",
+      "request_id": "2122df4a-5964-4eda-9dd6-27edd28fdb44",
+      "latency_ms": 30119
+    }
+  ],
+  "event_timings_seconds": [
+    8.209665499998664,
+    8.58934489999956,
+    10.77334780000092,
+    10.773795300003258,
+    10.773837799999455,
+    11.186539400005131,
+    11.18720200000098,
+    20.937489399999322,
+    20.937807400005113,
+    20.93786199999886,
+    20.937910900000134,
+    21.673556200003077,
+    21.68737030000193,
+    22.705525000004855,
+    22.70651050000015,
+    22.706563300002017,
+    22.706610300003376,
+    22.706656300004397,
+    22.706698699999833,
+    22.7067406999995,
+    22.706787100003567,
+    26.231915000003937,
+    26.23213229999965,
+    27.062559700003476,
+    30.461692400000175,
+    30.471819600003073,
+    30.47187600000325,
+    30.47192730000097,
+    30.471973799998523,
+    30.47202069999912,
+    30.472049800002424,
+    30.472074500001327,
+    30.472096299999976,
+    30.472117500001332,
+    30.472136299998965,
+    30.472156800002267,
+    30.646888399998716,
+    30.656739500002004,
+    30.656769900000654,
+    30.656794000002265,
+    30.656815400005144,
+    30.656839800001762,
+    30.65686100000312,
+    30.656879900001513,
+    30.656898699999147,
+    30.65691670000524,
+    30.656934899998305,
+    30.83398319999833,
+    30.843773300002795,
+    30.843851700003142,
+    30.843901000000187,
+    30.843928800000867,
+    30.843950700000278,
+    30.843981400001212,
+    30.844003500002145,
+    30.84402350000164,
+    30.844042199998512,
+    30.844061100004183,
+    31.126513300005172,
+    31.127161600001273,
+    31.127189400001953,
+    31.12721220000094,
+    31.12723410000035,
+    31.127253899998323,
+    31.127273500002048,
+    31.12729330000002,
+    31.127346900000703,
+    31.127390500005276,
+    31.127516500004276,
+    31.127539500004787
+  ]
+}

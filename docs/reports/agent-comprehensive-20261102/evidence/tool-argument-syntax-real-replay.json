@@ -1,0 +1,28 @@
+[
+  {
+    "case": "integrated14-1",
+    "wire_index": 12,
+    "tool": "revise_attachment_analysis",
+    "argument_chars": 2515,
+    "raw_preserved": true,
+    "error": "Expecting ',' delimiter; line 1, column 963, position 962",
+    "public_error": "MODEL_PROVIDER_REJECTED",
+    "result": "bounded_syntax_diagnostic",
+    "external_calls": 0,
+    "output_limit": 32768,
+    "envelope_note": "Sanitized wire omits id/object/created/index; fixed synthetic envelope identities used, original request/messages/tools/arguments/finish/usage preserved."
+  },
+  {
+    "case": "integrated14-2",
+    "wire_index": 1,
+    "tool": "submit_attachment_analysis",
+    "argument_chars": 4274,
+    "raw_preserved": true,
+    "error": "Expecting property name enclosed in double quotes; line 1, column 474, position 473",
+    "public_error": "MODEL_PROVIDER_REJECTED",
+    "result": "bounded_syntax_diagnostic",
+    "external_calls": 0,
+    "output_limit": 32768,
+    "envelope_note": "Sanitized wire omits id/object/created/index; fixed synthetic envelope identities used, original request/messages/tools/arguments/finish/usage preserved."
+  }
+]

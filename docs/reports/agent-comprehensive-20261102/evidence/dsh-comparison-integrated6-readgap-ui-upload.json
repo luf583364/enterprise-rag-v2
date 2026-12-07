@@ -1,0 +1,21 @@
+{
+  "status": 201,
+  "body": {
+    "schema_version": "chat-attachment-original.v1",
+    "attachment_ref": "att_dc7ebe9c9ba34a0d81e7a85c8722ce1d",
+    "session_id": "1e7f0a9b71bd461f9f1f22900bb1b8f9",
+    "file_name": "年度点检核对测试.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 37994,
+    "source_type": "document",
+    "status": "uploaded",
+    "content_truncated": false,
+    "created_at": "2026-11-02T10:49:48.860190Z",
+    "source_version": {
+      "kind": "attachment",
+      "source_id": "original:att_dc7ebe9c9ba34a0d81e7a85c8722ce1d",
+      "version": "sha256:62fd10eebe0ebea7eb4c2733aec8d4b4ca7fe17f1f988a695715de6d389289ec",
+      "content_hash": "62fd10eebe0ebea7eb4c2733aec8d4b4ca7fe17f1f988a695715de6d389289ec"
+    }
+  }
+}

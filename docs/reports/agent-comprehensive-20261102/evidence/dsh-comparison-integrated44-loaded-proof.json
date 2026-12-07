@@ -1,0 +1,29 @@
+{
+    "parent_pid":  3680,
+    "listener":  5128,
+    "health_status":  200,
+    "pid":  38928,
+    "modules":  [
+                    {
+                        "module":  "app.application.attachment_semantic_entailment_verifier",
+                        "path":  "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+                        "sha256":  "9865adc67d840dd1602e7d123e6459765ea071fb99daccddc785d308258cce9e"
+                    },
+                    {
+                        "module":  "app.application.attachment_verification_alignment",
+                        "path":  "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_verification_alignment.py",
+                        "sha256":  "a2e221b815d67dbad2a375421b2d9c1ba741a81ad8cb721a76bfb09a222921c8"
+                    },
+                    {
+                        "module":  "app.application.bounded_chat_agent",
+                        "path":  "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+                        "sha256":  "9de5dc228cd6e9e6cd73a21951fd2be7ea712aa9f5b3f8c061ab6b36d7facdff"
+                    },
+                    {
+                        "module":  "app.domain.agent_run.attachment_document_template",
+                        "path":  "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_document_template.py",
+                        "sha256":  "e316a64c03963c267da0aa19b2dc5b64f31e0215a85b866683f11715eba1cda5"
+                    }
+                ],
+    "cwd":  "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws"
+}

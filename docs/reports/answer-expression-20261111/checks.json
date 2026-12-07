@@ -1,0 +1,137 @@
+{
+  "usage": [
+    {
+      "run": ".tmp\\verification\\ae\\1\\live",
+      "calls": 13,
+      "tokens": 76718,
+      "estimated_tokens": 0,
+      "settled": true,
+      "local_stops": 7
+    },
+    {
+      "run": ".tmp\\verification\\ae\\1\\live2",
+      "calls": 4,
+      "tokens": 24450,
+      "estimated_tokens": 0,
+      "settled": true,
+      "local_stops": 18
+    },
+    {
+      "run": ".tmp\\verification\\ae\\1\\live3",
+      "calls": 18,
+      "tokens": 12918,
+      "estimated_tokens": 0,
+      "settled": true,
+      "local_stops": 0
+    },
+    {
+      "run": ".tmp\\verification\\ae\\1\\live4",
+      "calls": 3,
+      "tokens": 3233,
+      "estimated_tokens": 0,
+      "settled": true,
+      "local_stops": 0
+    },
+    {
+      "run": ".tmp\\verification\\ae\\a\\after-run\\result",
+      "calls": 4,
+      "tokens": 56407,
+      "estimated_tokens": 0,
+      "settled": true,
+      "local_stops": 1
+    },
+    {
+      "run": ".tmp\\verification\\ae\\b\\after-run\\result",
+      "calls": 0,
+      "tokens": 0,
+      "estimated_tokens": 0,
+      "settled": true,
+      "local_stops": 0
+    },
+    {
+      "run": ".tmp\\verification\\ae\\c\\after-run\\result",
+      "calls": 0,
+      "tokens": 0,
+      "estimated_tokens": 0,
+      "settled": true,
+      "local_stops": 0
+    }
+  ],
+  "page_replay": {
+    "checks": [
+      "steps-before",
+      "steps-after",
+      "branch-before",
+      "branch-after",
+      "metric-before",
+      "metric-after",
+      "formula-before",
+      "formula-after",
+      "intro-before",
+      "intro-after",
+      "compare-before",
+      "compare-after",
+      "summary-before",
+      "summary-after",
+      "file-before",
+      "file-after",
+      "fact-before",
+      "fact-after",
+      "advice-before",
+      "advice-after",
+      "orders: three historic turns retain 12 months each and two exact workbooks after reload"
+    ],
+    "downloadHits": 4,
+    "loaded": [
+      "/src/components/MessageBubble.vue",
+      "/src/components/chat-home/SafeMarkdownContent.vue",
+      "/src/utils/safeMarkdown.ts"
+    ],
+    "errors": [],
+    "external": []
+  },
+  "order_replay": {
+    "source": "2026-11-02 independent counts, local replay",
+    "source_sha256": "ef0940c6babd0318b9cecc20901872fd2b0972102165d0fc0616c100c6108636",
+    "rows_per_turn": [
+      12,
+      12,
+      12
+    ],
+    "file_digests": [
+      "0fb05e19791c8c47342adacae7bb7252c8baa7b47a7726fbd2f707e6344e1b80",
+      "195d0279a3dcffc073e5d72f1d42e7f5b99efa141b9714eea540a916bef9ea61"
+    ]
+  },
+  "loaded_modules": {
+    "before_graph": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\.tmp\\verification\\answer-expression\\20261111\\before\\apps\\api\\app\\application\\orchestration\\bounded_chat_agent.py",
+      "sha256": "3fd5c57b6c0c90f422ad3f22a83a745fb4616ec24cac9f7a71d7e881904bfb48"
+    },
+    "after_graph": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\app\\application\\orchestration\\bounded_chat_agent.py",
+      "sha256": "9aff8683cf31243aec1e6ea7b126fdfb0c1616bb42243e697587dafe0141849e"
+    },
+    "before_plain": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\.tmp\\verification\\answer-expression\\20261111\\before\\apps\\api\\app\\application\\conversation\\chat_service.py",
+      "sha256": "9a2b38ad6b276d011cd0e09a1e7a70db775d1f7e42ff3d8e4fc2684f5c8a926b"
+    },
+    "after_plain": {
+      "file": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\app\\application\\conversation\\chat_service.py",
+      "sha256": "1055e5bce0fd680a6540acc6adf7d1f31871a5579400864a7173fbc51c88b969"
+    }
+  },
+  "final_isolated_api_source_sha256": {
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "9aff8683cf31243aec1e6ea7b126fdfb0c1616bb42243e697587dafe0141849e",
+    "apps/api/app/application/conversation/chat_service.py": "1055e5bce0fd680a6540acc6adf7d1f31871a5579400864a7173fbc51c88b969",
+    "apps/api/app/domain/generation/answer_presentation.py": "389d5df862d0b1177db59dbb79c530da9138cc56f614f8f567832fbe07f4c33e",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "3fcba2785f17af3b103d646dedc05a2d0ecfb79b3c199986e3fe5f729f9e69e0",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "f73e80bea3015a40ccdd0fd63a155c33779e0522f3e2ce9a38943de165f139e7",
+    "apps/api/app/application/delivery/answer_view_projector_v1.py": "300c510791b23b48ac6059093706d901f5560a63bcc382dc747ca5cfcd4c5961"
+  },
+  "browser_source_sha256": {
+    "/src/components/MessageBubble.vue": "a6562c58494723fff952b97796ce09630ec6427c71cdbb0edc049017950bf68e",
+    "/src/components/chat-home/SafeMarkdownContent.vue": "34031aaa33af4a8690f8c11f996957525009f4719c9fcef7ee349150b191f41a",
+    "/src/utils/safeMarkdown.ts": "556e909431b5b21c3d41aad17e896b1b69b0000f91a4eabc8366088cae0b04cf"
+  }
+}

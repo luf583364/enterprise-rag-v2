@@ -1,0 +1,42 @@
+{
+  "approved_by_root": false,
+  "reviewer": "coverage_v3_runtime_tests",
+  "reviewed_at": "2026-11-05T08:33:26.125006+00:00",
+  "reviewer_external_calls": 0,
+  "candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+  "case_id": "C01_missing_status_and_needed_information",
+  "calls": [
+    {
+      "ordinal": 1,
+      "operation": "verification_reduce",
+      "timeout_ms": 60000,
+      "returned_seconds": 32.53099999995902,
+      "returned_normally": true,
+      "within_per_call_timeout": true
+    },
+    {
+      "ordinal": 2,
+      "operation": "verification_repair",
+      "timeout_ms": 60000,
+      "returned_seconds": 43.375,
+      "returned_normally": true,
+      "within_per_call_timeout": true
+    }
+  ],
+  "sum_call_returned_seconds": 75.90599999995902,
+  "sum_exceeds_60_seconds": true,
+  "formal_program_result": {
+    "schema_version": "attachment-request-coverage.v3",
+    "analysis_input_hash": "6a2e7f4fc722494580fdbe5f20d5556d76a3b6451b612141e204ad038af8362e",
+    "candidate_set_hash": "8bbe2066d6ca6c9314a087d11f5079d87cead5cd9f0ed4c301fc2fd28267a49b",
+    "items": [],
+    "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+  },
+  "finding": "Both the initial verification and its existing single protocol-repair call received timeout_ms=60000 and returned normally. Their observed durations sum to more than 60 seconds. This is live evidence that this published per-call timeout path no longer imposes an incorrect shared 60-second task deadline on these two calls.",
+  "limitation": "The repair response remained invalid. Timing recovery worked for these calls; content/protocol recovery did not succeed. This does not prove an unbounded timeout or override an upstream task deadline, cancellation, supplier capacity, or authorization expiry.",
+  "evidence_sha256": {
+    "tests\\dsh_comparison_runtime\\seams55-initial-qualification\\C01_missing_status_and_needed_information.jsonl": "61fdbdd2079de02c9162813232d58b8e2f915b24dbd0a5d8e45ec9ae5eaa3e32",
+    "tests\\dsh_comparison_runtime\\seams55-initial-qualification\\model-wire.jsonl": "a0c26c70d73cf44f8db2efab22e3e18b97ca3993faecc12b6c7a86e4cb1dbeb7",
+    "tests\\dsh_comparison_runtime\\seams55-initial-qualification\\C01_missing_status_and_needed_information-comparison.json": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f"
+  }
+}

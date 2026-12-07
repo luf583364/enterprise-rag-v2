@@ -1,0 +1,23 @@
+[
+  {
+    "output": "original",
+    "status": 200,
+    "sha256": "4cb614db7d47401472937f31397d30aec51ea7ebdecd0272678e0436518ecff0",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  },
+  {
+    "output": "png",
+    "status": 200,
+    "sha256": "2df251798f6142b94e85d0fd2b2f702c1ddf7ed8cee0bbf186a28487cfe3a29d",
+    "content_type": "image/png"
+  },
+  {
+    "actor": "viewer",
+    "status": 404,
+    "response": {
+      "detail": {
+        "code": "skill_run_not_found"
+      }
+    }
+  }
+]

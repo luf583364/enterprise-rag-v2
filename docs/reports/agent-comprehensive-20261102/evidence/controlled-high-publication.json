@@ -1,0 +1,152 @@
+{
+  "status": "published_single_attachment_binding",
+  "probes": [
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "connection_revision": 1,
+        "model_id": "deepseek-flash",
+        "purpose_id": "answer"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "8e7ff10d68014656ba2930ccbfffa610",
+        "status": "passed",
+        "checked_at": "2026-11-04T10:59:39.113244Z",
+        "expires_at": "2026-11-04T11:14:39.113244Z",
+        "connection_fingerprint": "3f8b54beed684665b1296420a1960c74",
+        "model_id": "deepseek-flash",
+        "purpose_id": "answer",
+        "latency_ms": 875,
+        "error_code": null
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "connection_revision": 1,
+        "model_id": "deepseek-v4-pro",
+        "purpose_id": "conversation_title"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "108d567a73d745978b62d64ea7333063",
+        "status": "passed",
+        "checked_at": "2026-11-04T10:59:40.457178Z",
+        "expires_at": "2026-11-04T11:14:40.457178Z",
+        "connection_fingerprint": "16b081f16c964985872a46b3c008dd61",
+        "model_id": "deepseek-v4-pro",
+        "purpose_id": "conversation_title",
+        "latency_ms": 1062,
+        "error_code": null
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "connection_revision": 1,
+        "model_id": "deepseek-flash",
+        "purpose_id": "attachment_analysis"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "cdab845cdef640d8a9c4f1eb58a8beda",
+        "status": "passed",
+        "checked_at": "2026-11-04T10:59:41.980266Z",
+        "expires_at": "2026-11-04T11:14:41.980266Z",
+        "connection_fingerprint": "c2d49a489f1a420989ced621527423fc",
+        "model_id": "deepseek-flash",
+        "purpose_id": "attachment_analysis",
+        "latency_ms": 610,
+        "error_code": null
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "connection_revision": 1,
+        "model_id": "glm-5.1",
+        "purpose_id": "knowledge_analysis"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "ff1d7941dd234991b66c1ce20b607c41",
+        "status": "passed",
+        "checked_at": "2026-11-04T10:59:43.041303Z",
+        "expires_at": "2026-11-04T11:14:43.041303Z",
+        "connection_fingerprint": "7db077e7dfa34ca7b56a303d96dd6787",
+        "model_id": "glm-5.1",
+        "purpose_id": "knowledge_analysis",
+        "latency_ms": 1734,
+        "error_code": null
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "connection_revision": 1,
+        "model_id": "embedding-3",
+        "purpose_id": "embedding"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "0d3427c68af5444cabf794ba993f7b0e",
+        "status": "passed",
+        "checked_at": "2026-11-04T10:59:45.215712Z",
+        "expires_at": "2026-11-04T11:14:45.215712Z",
+        "connection_fingerprint": "ed8051bd03e64792aec1ac1246eb9cc5",
+        "model_id": "embedding-3",
+        "purpose_id": "embedding",
+        "latency_ms": 312,
+        "error_code": null
+      }
+    },
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "connection_revision": 3
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "55d9664d839c4fba8d633bcd6e7ccea6",
+        "status": "passed",
+        "checked_at": "2026-11-04T10:59:45.969466Z",
+        "expires_at": "2026-11-04T11:14:45.969466Z",
+        "connection_fingerprint": "06cd7292fa3b43dda39c2a69512fbee5",
+        "model_id": null,
+        "purpose_id": null,
+        "latency_ms": 2562,
+        "error_code": null
+      }
+    }
+  ],
+  "published": true,
+  "draft_restored": false,
+  "before_state": {
+    "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "activation_revision": 36,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T06:08:28.124174Z"
+  },
+  "before_draft_revision": 64,
+  "added_model_entry_id": "8ad09ae43a87415e8de3ef8bddffa39f",
+  "saved_draft_revision": 66,
+  "validation": {
+    "draft_revision": 66,
+    "status": "ready",
+    "issues": []
+  },
+  "state": {
+    "active_release_id": "9e39063412434d33a3ec69be208883cf",
+    "activation_revision": 37,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-04T10:59:49.406802Z"
+  },
+  "ended_at": "2026-11-04T10:59:49.422802+00:00"
+}

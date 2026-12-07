@@ -1,0 +1,87 @@
+{
+  "source_version": "df53083de6ba542d63f68050d0c8c6f09a152fe1bc82f2ac567101669e7d8509",
+  "changed": [
+    {
+      "path": "apps/api/app/api/chat_model_runtime.py",
+      "before_sha256": "179623b5115ae6f888e5eb70b71a55a8fc2d2bc1fba880ffc3f33870a02d768d",
+      "after_sha256": "6e4751dbea50b6cbd9b6e5c003feac38e078c28801a5b64f67d1acc2864ecdbf"
+    },
+    {
+      "path": "apps/api/app/application/model_access_service.py",
+      "before_sha256": "fc269f307b55e45a13b0d30eeef9b7540f4451c711b440f444b54ef845e08d97",
+      "after_sha256": "60f38cc8919534f4eae98c108c61d305c78b2097b1125c0a005dc286d1869792"
+    },
+    {
+      "path": "apps/api/app/application/model_request_runtime.py",
+      "before_sha256": "1f5e6e8456457407433b887c51bba9bdc58cf226005bd4dc24f37be0122a90a2",
+      "after_sha256": "ba7b0f19ffc7aa136e4fdeb687dea11efc57f02e7451c56a83b714855a6c26ec"
+    },
+    {
+      "path": "apps/api/app/application/network_policy_service.py",
+      "before_sha256": "5979ac04081ad1d450925b50fe87c3071d54a1b5dac56d68c754971e49f4fb43",
+      "after_sha256": "7f920784fcedfaa837f7e8e2e04e1374a8aa964e403dc5bb3859e07d0647f3e7"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/contracts.py",
+      "before_sha256": "caad4292278afc0fced136e66be3f61073c9571cd8a4643d4c771caf16fbb123",
+      "after_sha256": "1546835f15afabb604e353eeaa1d097815254948cf0bd7a1b3cdb818be519132"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/reasoning.py",
+      "before_sha256": null,
+      "after_sha256": "3824ae388352a1e4d3004ff938d200fd67a4008ab701cf650103071ac3c88a7f"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/tool_turn.py",
+      "before_sha256": "1983d4b9ce48254842c0db2d5728285d1dab8c668bc84621d912fcc50bd02ea6",
+      "after_sha256": "7ed2a54442e941419505e2bd3d655cb57767d8f72e05d9736bfdd66255229203"
+    },
+    {
+      "path": "apps/api/app/domain/network_policy/contracts.py",
+      "before_sha256": "ea3fbdc0881b21aee8ea80c6fee7bd947c4aa39139e0d4609f6dfe54c9b1b8be",
+      "after_sha256": "55f021a5334796697c4a296ace86160797ff5a9d0ad0aa1984c4fabd6131c02a"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "before_sha256": "70da5eccaf307f4e0a53b860e56aa7fa8315c3eb570222f8e2c6b2f7a725390d",
+      "after_sha256": "077598e1de03344db2323947c9e639fa1f9960b4483391f990c9c4f16ac93e90"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/generator.py",
+      "before_sha256": "f409191b6a78bf3783b30bc1be42844f0bb5347c5ed68a95d285d86b523d895b",
+      "after_sha256": "7450627552080be228bfe7ae5f68637fb3bc038c8cdb3591ab5c9cf2b1d99aeb"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "before_sha256": "e5f94f3c2596e8a3e1d7a6a77ec27e0ec3472f10e789b5b3792068630c24ab12",
+      "after_sha256": "4e12a7999507b269b63127c7f390263aecdda1131ac76b63e72057523b553ea1"
+    },
+    {
+      "path": "apps/api/app/schemas/chat.py",
+      "before_sha256": "dc6d644122cd06cfe4e696ea6cb9018207e1347be18bf5a3feddc226b6d2270b",
+      "after_sha256": "5fa53d12fc1160cd8d6fb3170d162c72c83e4ded364035e2bb7b7ed8a656cf13"
+    },
+    {
+      "path": "apps/api/app/tests/test_model_access_api.py",
+      "before_sha256": null,
+      "after_sha256": "260fc6d80c972b9b4e6db92340b835eed3a4f4b285d44e2821d386f72a4e3ded"
+    },
+    {
+      "path": "apps/api/app/tests/test_reasoning_selection.py",
+      "before_sha256": null,
+      "after_sha256": "14efefdf49a0b49a1ff2d74ddf8740f1e730b3f65111130114cd86e48a94a800"
+    },
+    {
+      "path": "tests/agent_acceptance/dsh_comparison_verifier_binding34aux.py",
+      "before_sha256": null,
+      "after_sha256": "75e4c7ed490381d3cadffbf2073e567098466fea0f4a24bf89e546bda7542901"
+    },
+    {
+      "path": "tests/agent_acceptance/test_model_draft_projection.py",
+      "before_sha256": null,
+      "after_sha256": "aee71e5cd901f6c7a848dc2020cc6ff012f7f3926bacc88c2e9a343d77745468"
+    }
+  ],
+  "checked_at": "2026-11-04T10:57:39.119165+00:00",
+  "shared_service_changed": false
+}

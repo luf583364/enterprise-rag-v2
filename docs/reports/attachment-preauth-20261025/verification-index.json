@@ -1,0 +1,1777 @@
+{
+  "note": "Independent saved batches; do not sum overlapping nodes as a single run. No real model requests.",
+  "batches": [
+    {
+      "file": "backend-red.xml",
+      "count": 1,
+      "unique_nodes": 1,
+      "passed": 0,
+      "nodes": [
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_employee_uses_owned_attachment_without_grant_administration",
+          "status": "failed"
+        }
+      ]
+    },
+    {
+      "file": "backend-final.xml",
+      "count": 204,
+      "unique_nodes": 204,
+      "passed": 204,
+      "nodes": [
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_employee_uses_owned_attachment_without_grant_administration",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_scope_and_recipient_must_match_exactly[workspace_id-another-workspace]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_scope_and_recipient_must_match_exactly[data_profile_version-other-profile]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_scope_and_recipient_must_match_exactly[destination_id-other-recipient]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_scope_and_recipient_must_match_exactly[destination_revision-2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_scope_and_recipient_must_match_exactly[purposes-value4]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_preauthorization_requires_fresh_resolver_facts[currently_readable]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_preauthorization_requires_fresh_resolver_facts[in_request_scope]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_preauthorization_requires_fresh_resolver_facts[lineage_resolved]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_mixed_restricted_parent_is_not_laundered_by_attachment_policy[document]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_mixed_restricted_parent_is_not_laundered_by_attachment_policy[database_record]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_derived_attachment_and_summary_inherit_original_policy",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_existing_common_gates_are_not_bypassed[no_capability-network_permission_denied]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_existing_common_gates_are_not_bypassed[disabled_recipient-egress_destination_denied]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_existing_common_gates_are_not_bypassed[no_audit-required_audit_unavailable]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_existing_common_gates_are_not_bypassed[budget-egress_budget_exceeded]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_existing_common_gates_are_not_bypassed[credential-sensitive_input_detected]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_existing_common_gates_are_not_bypassed[source_changed-source_version_changed]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_existing_common_gates_are_not_bypassed[untrusted_original-egress_source_denied]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_existing_common_gates_are_not_bypassed[rollback-egress_source_denied]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_embedding_requires_its_own_exact_policy_destination_and_purpose",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_deployment_rule_rejects_unapproved_or_ambiguous_purposes[purposes0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_deployment_rule_rejects_unapproved_or_ambiguous_purposes[purposes1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_deployment_rule_rejects_unapproved_or_ambiguous_purposes[purposes2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_deployment_rule_rejects_unapproved_or_ambiguous_purposes[purposes3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_deployment_rule_rejects_unapproved_or_ambiguous_purposes[purposes4]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_deployment_rule_rejects_unapproved_or_ambiguous_purposes[purposes5]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_preauthorization::test_default_off_and_configuration_mirrors",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[answer-True-intranet]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[answer-True-cloud]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[answer-True-web_search]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[answer-False-intranet]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[answer-False-cloud]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[answer-False-web_search]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[web_search-True-intranet]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[web_search-True-cloud]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[web_search-True-web_search]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[web_search-False-intranet]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[web_search-False-cloud]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_answer_mode_destination_and_search_matrix[web_search-False-web_search]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_model_admin_and_grant_approval_do_not_imply_usage[network.external_model.use]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_model_admin_and_grant_approval_do_not_imply_usage[network.web_search.use]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[workspace_id-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[data_profile_version-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[source_version-v2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[content_hash-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[destination_id-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[destination_revision-2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[purpose-query_rewrite]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[status-REVOKED]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[expires_at-value8]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[approved_at-value9]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_grant_matches_every_source_destination_purpose_and_current_status[revoked_at-value10]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_new_policy_revision_rechecks_revocation_instead_of_replaying_old_allow",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_egress_grant_does_not_replace_source_read_scope_or_known_lineage[in_request_scope]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_egress_grant_does_not_replace_source_read_scope_or_known_lineage[currently_readable]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_egress_grant_does_not_replace_source_read_scope_or_known_lineage[lineage_resolved]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_current_source_version_and_original_purpose_are_still_required",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_derived_summary_inherits_every_parent_and_database_never_exports",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_missing_and_cyclic_lineage_fail_closed",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_original_turn_admission_allows_later_request_only_in_the_same_approved_context",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_mixed_user_input_and_unapproved_attachment_rejects_entire_call",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_old_release_is_pinned_but_current_disable_and_session_changes_win",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_authentication_revocation_and_capability_revision_are_current",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_shared_obvious_credential_check_applies_to_actual_external_payload[api_key=\"synthetic-secret-123\"]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_shared_obvious_credential_check_applies_to_actual_external_payload[Authorization: Bearer synthetic-token]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_shared_obvious_credential_check_applies_to_actual_external_payload[sk-1234567890abcdefghijklmnop]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_shared_obvious_credential_check_applies_to_actual_external_payload[-----BEGIN PRIVATE KEY-----]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_shared_obvious_credential_check_applies_to_actual_external_payload[{\"password\": \"synthetic-password\"}]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_budget_and_audit_gate_prevent_egress_without_changing_sources",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy::test_client_preference_and_grant_input_cannot_forge_authority_or_database_permission",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_reader_model_use_does_not_grant_document_egress[viewer]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_reader_model_use_does_not_grant_document_egress[analyst]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_availability_discloses_auxiliary_recipients_and_uses_physical_model_profile",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_bound_availability_revision_can_create_another_controlled_session",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_session_create_context_preserves_system_runtime_ids_and_no_old_history",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_session_creation_has_transactional_availability_cas[model_publication]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_session_creation_has_transactional_availability_cas[network_policy]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_legacy_cutover_and_flag_rollback_remain_closed_across_profile_versions",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_new_model_release_keeps_recipient_context_but_changed_destination_requires_new_session",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_actual_call_rechecks_identity_before_resolving_sources[login]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_actual_call_rechecks_identity_before_resolving_sources[capability_revision]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_actual_call_rechecks_identity_before_resolving_sources[original_scope]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_grants_are_exact_and_rechecked_after_revocation_and_source_changes",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_original_turn_admission_can_be_reused_but_not_for_a_different_purpose",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_old_unadmitted_display_text_and_changed_source_never_gain_admission",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_admitted_history_rechecks_readability_and_cannot_cross_owned_sessions",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_audit_failure_blocks_send_and_disabled_connection_blocks_pinned_call",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_local_model_with_external_search_requires_search_permission_only",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_revocation_between_fact_read_and_decision_audit_overrides_allow",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_attachment_policy_preparation_and_live_revocation",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_attachment_policy_hint_is_scope_filtered_and_order_stable",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_file_identity_uses_governed_file_hash_and_rejects_chunk_hash",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_document_source_needs_original_scope_and_current_access_every_call",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_document_current_changes_invalidate_source[disabled]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_document_current_changes_invalidate_source[version]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_document_current_changes_invalidate_source[hash]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_document_current_changes_invalidate_source[kb]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_attachment_reuses_owned_manifest_and_detects_replacement",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_explicit_grant_required_and_derived_database_stays_nonexportable",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_grant_rejects_unknown_ambiguous_or_stale_identity_and_destination",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_grant_lists_filter_current_read_scope_and_revoke_survives_lost_read",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_management_capability_is_rechecked_and_audit_failure_rolls_back",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_source_service::test_attachment_grants_require_current_owned_manifest_and_exact_version",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_uploaded_original_grant_api_works_without_manifest_or_chat_message",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_ready_text_inherits_exact_original_grant_and_revocation",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_original_and_derived_reads_revalidate_current_file_and_scope[scope-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_original_and_derived_reads_revalidate_current_file_and_scope[scope-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_original_and_derived_reads_revalidate_current_file_and_scope[tamper-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_original_and_derived_reads_revalidate_current_file_and_scope[tamper-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_original_and_derived_reads_revalidate_current_file_and_scope[missing-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_original_and_derived_reads_revalidate_current_file_and_scope[missing-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_original_and_derived_reads_revalidate_current_file_and_scope[deleted-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_original_and_derived_reads_revalidate_current_file_and_scope[deleted-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_admin_grant_management_does_not_read_another_actors_original",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_original_sources::test_raw_identity_is_exact_and_original_reader_is_required",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_exact_file_version_media_with_measured_wire_budget_is_allowed[document-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_exact_file_version_media_with_measured_wire_budget_is_allowed[document-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_exact_file_version_media_with_measured_wire_budget_is_allowed[attachment-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_exact_file_version_media_with_measured_wire_budget_is_allowed[attachment-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_cannot_claim_a_different_root_or_version[change0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_cannot_claim_a_different_root_or_version[change1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_cannot_claim_a_different_root_or_version[change2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_cannot_claim_a_different_root_or_version[change3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_file_cannot_be_only_an_indirect_parent",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_never_bypasses_existing_purpose_or_file_authority[missing_media]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_never_bypasses_existing_purpose_or_file_authority[wrong_purpose]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_never_bypasses_existing_purpose_or_file_authority[revoked]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_never_bypasses_existing_purpose_or_file_authority[unreadable]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_never_bypasses_existing_purpose_or_file_authority[missing_lineage]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_budget_denial_precedes_synthetic_transport[pixels]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_budget_denial_precedes_synthetic_transport[wire_budget]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_budget_denial_precedes_synthetic_transport[underreported_wire]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_media_budget_denial_precedes_synthetic_transport[text_tokens]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change4]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change5]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change6]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change7]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change8]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change9]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_invalid_or_unbounded_media_is_rejected_at_dto_boundary[change10]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_ocr_media::test_plain_text_calls_remain_compatible_and_media_is_frozen",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_runtime::test_actual_original_job_ocr_rechecks_permission_before_transport[allowed]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_runtime::test_actual_original_job_ocr_rechecks_permission_before_transport[no_grant]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_runtime::test_actual_original_job_ocr_rechecks_permission_before_transport[cancel_at_send]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_model_runtime::test_actual_original_job_ocr_rechecks_permission_before_transport[logout_at_send]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_store::test_bound_session_uses_existing_store_and_never_copies_history",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_store::test_cutover_is_persistent_monotonic_and_not_erasable",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_store::test_scoped_grant_status_cas_preserves_identity_and_advances_policy",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_store::test_concurrent_revoke_has_one_cas_winner",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_store::test_admission_matches_owned_binding_request_hash_and_never_stores_text",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_store::test_audit_failure_rolls_back_bound_session_grant_cutover_and_revoke",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_policy_store::test_migration_preserves_existing_sessions_roles_and_refuses_cutover_loss",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_second_authorization_denial_survives_transport_and_opens_no_socket[False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_second_authorization_denial_survives_transport_and_opens_no_socket[True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[127.0.0.1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[::1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[10.1.2.3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[192.168.1.1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[172.16.0.1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[198.18.0.110]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[169.254.169.254]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[100.100.100.200]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[168.63.129.16]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[fd00:ec2::254]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[::ffff:127.0.0.1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[::ffff:10.1.2.3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[0.0.0.0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[224.0.0.1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_external_destinations_never_accept_local_or_platform_addresses[::]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_local_ollama_requires_exact_ip_and_explicit_port",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://other.example.test/v1/models]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[http://models.example.test/v1/models]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://secret@models.example.test/v1/models]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://models.example.test:0/v1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://models.example.test/v1/../admin]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://models.example.test/v1/%2e%2e/admin]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://models.example.test/v1/%252e%252e/admin]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://models.example.test/v1evil]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://models.example.test/v1#]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_origin_port_and_path_prefix_are_exact[https://models.example.test./v1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_all_dns_answers_are_checked_before_connecting",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_revoked_authority_is_rechecked_after_dns_before_connect",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_pinned_tls_uses_original_hostname_without_second_dns_lookup",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_dns_timeout_has_no_unbounded_workers_or_waiting_queue",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_actual_http_ignores_ambient_proxy_and_resolves_only_once",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_redirect_errors_encoding_and_byte_overflow_are_sanitized[HTTP/1.1 302 Found\\r\\nLocation: http://169.254.169.254/\\r\\n\\r\\n-MODEL_PROVIDER_REJECTED]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_redirect_errors_encoding_and_byte_overflow_are_sanitized[HTTP/1.1 401 Unauthorized\\r\\n\\r\\nupstream-secret-and-private-diagnostics-MODEL_PROVIDER_REJECTED]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_redirect_errors_encoding_and_byte_overflow_are_sanitized[HTTP/1.1 200 OK\\r\\nContent-Encoding: gzip\\r\\n\\r\\n-MODEL_PROVIDER_REJECTED]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_redirect_errors_encoding_and_byte_overflow_are_sanitized[HTTP/1.1 200 OK\\r\\nContent-Length: 40\\r\\n\\r\\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-MODEL_RESPONSE_TOO_LARGE]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_redirect_errors_encoding_and_byte_overflow_are_sanitized[HTTP/1.1 200 OK\\r\\nContent-Length: 8\\r\\n\\r\\n{}-MODEL_PROVIDER_REJECTED]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_redirect_errors_encoding_and_byte_overflow_are_sanitized[HTTP/1.1 200 OK\\r\\nContent-Length: 11\\r\\n\\r\\nsecret-body-MODEL_PROVIDER_REJECTED]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_total_deadline_interrupts_slow_headers_and_close_delimited_body[headers]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_total_deadline_interrupts_slow_headers_and_close_delimited_body[body]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_total_deadline_interrupts_slow_headers_and_close_delimited_body[fixed_body]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_ndjson_stream_handles_utf8_split_across_socket_reads",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_stream_protocol_errors_and_size_limits_are_controlled[data: {\"choices\":[]}\\n\\n-sse-MODEL_STREAM_INCOMPLETE]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_stream_protocol_errors_and_size_limits_are_controlled[data: secret-invalid-json\\n\\n-sse-MODEL_PROVIDER_REJECTED]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_stream_protocol_errors_and_size_limits_are_controlled[secret-invalid-json\\n-ndjson-MODEL_PROVIDER_REJECTED]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_governed_http::test_stream_protocol_errors_and_size_limits_are_controlled[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-ndjson-MODEL_RESPONSE_TOO_LARGE]",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "file": "backend-bound-hint-red.xml",
+      "count": 1,
+      "unique_nodes": 1,
+      "passed": 0,
+      "nodes": [
+        {
+          "node": "app.tests.test_network_mode_context::test_attachment_policy_hint_does_not_relabel_a_retained_session_recipient",
+          "status": "failed"
+        }
+      ]
+    },
+    {
+      "file": "backend-bound-hint-green.xml",
+      "count": 4,
+      "unique_nodes": 4,
+      "passed": 4,
+      "nodes": [
+        {
+          "node": "app.tests.test_network_mode_context::test_new_model_release_keeps_recipient_context_but_changed_destination_requires_new_session",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_attachment_policy_preparation_and_live_revocation",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_attachment_policy_hint_is_scope_filtered_and_order_stable",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_mode_context::test_attachment_policy_hint_does_not_relabel_a_retained_session_recipient",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "file": "independent-after.xml",
+      "count": 16,
+      "unique_nodes": 16,
+      "passed": 16,
+      "nodes": [
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_employee_without_grant_uses_real_owned_source_and_captured_transport[original]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_employee_without_grant_uses_real_owned_source_and_captured_transport[extracted]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[policy_off]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[workspace]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[profile]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[recipient]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[purpose]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[no_model_permission]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[wrong_original_ref]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[file_tampered]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[file_revoked]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[out_of_scope]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_denial_reaches_no_transport[credentials]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_login_preparation_cannot_override_current_revocation",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_attachment_policy_does_not_launder_database_parent",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_grant_lookup_cost_is_removed_without_skipping_source_and_identity_checks",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "file": "independent-time.xml",
+      "count": 1,
+      "unique_nodes": 1,
+      "passed": 1,
+      "nodes": [
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_preauthorization_outlives_fifteen_minutes_without_extending_call_budget",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "file": "independent-audit.xml",
+      "count": 1,
+      "unique_nodes": 1,
+      "passed": 1,
+      "nodes": [
+        {
+          "node": "app.tests.test_attachment_preauth_acceptance::test_preauthorization_metadata_audit_failure_blocks_transport",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "file": "compatibility.xml",
+      "count": 192,
+      "unique_nodes": 192,
+      "passed": 190,
+      "nodes": [
+        {
+          "node": "app.tests.test_model_request_runtime::test_exact_prompt_and_source_roots_are_separate_and_audited_each_time",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_authority_changes_between_prepare_and_send_block_all_provider_io[auth_revoked]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_authority_changes_between_prepare_and_send_block_all_provider_io[source_unreadable]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_authority_changes_between_prepare_and_send_block_all_provider_io[source_version]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_authority_changes_between_prepare_and_send_block_all_provider_io[destination]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_database_content_cannot_be_reclassified_as_the_current_user_query",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_summary_actual_transport_and_mandatory_hash_audit",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_summary_audit_failure_prevents_provider_io_and_rolls_back_decision",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_binding_change_blocks_old_admission_with_context_reason_and_no_provider_io[prepare]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_binding_change_blocks_old_admission_with_context_reason_and_no_provider_io[transport]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_binding_change_blocks_old_admission_with_context_reason_and_no_provider_io[source_read]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_unknown_source_facts_are_not_promoted_to_current_query_authority",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_missing_purpose_is_policy_denial_and_never_uses_legacy",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_request_runtime::test_request_release_stays_pinned_when_active_publication_changes",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_pinned_document_lineage_uses_source_file_version_and_rechecks_access[answer]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_pinned_document_lineage_uses_source_file_version_and_rechecks_access[document_rerank]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_legacy_evidence_without_lineage_is_explicitly_denied[answer]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_legacy_evidence_without_lineage_is_explicitly_denied[document_rerank]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_requested_attachment_is_not_a_query_model_source_before_evidence[query_rewrite]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_requested_attachment_is_not_a_query_model_source_before_evidence[query_understanding]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_explicit_attachment_request_isolates_attachment_derived_history",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[32]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[33]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[61]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_repeated_attachment_evidence_still_checks_the_last_chunk_manifest",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_distinct_attachment_binding_limit_is_not_relaxed",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_stored_assistant_keeps_document_parents_in_the_next_owned_turn",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_independent_input_excludes_old_text_and_revoked_sources_together[\\u4f60\\u597d\\uff0c\\u4f60\\u662f\\u8c01\\u554a\\uff1f]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_independent_input_excludes_old_text_and_revoked_sources_together[\\u89e3\\u91ca\\u725b\\u987f\\u7b2c\\u4e00\\u5b9a\\u5f8b]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_independent_input_excludes_old_text_and_revoked_sources_together[\\u516c\\u53f8\\u7684\\u62a5\\u9500\\u6d41\\u7a0b\\u662f\\u4ec0\\u4e48\\uff1f]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_independent_input_excludes_old_text_and_revoked_sources_together[\\u4ecb\\u7ecd\\u516c\\u53f8\\u5236\\u5ea6\\u5e76\\u67e5\\u8be2\\u8ba2\\u5355 RD1234567890]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependent_input_keeps_revoked_history_denied",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy[True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy[False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[record-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[analysis-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[identifier-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[record-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[semantic-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[not json]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":false,\"confidence\":0.7}]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[```json\\n{\"needs_history\": true, \"confidence\": 0.8}\\n```]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":\"false\",\"confidence\":0.99}]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":false,\"confidence\":true}]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":false,\"confidence\":NaN}]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":false,\"confidence\":0.99,\"router_required\":false}]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_selection_policy_denial_restores_sources_and_never_retries",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-{}]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-```json\\n{}\\n```]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-```\\r\\n{}\\r\\n```]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-{}]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-```json\\n{}\\n```]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-```\\r\\n{}\\r\\n```]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_saved_assistant_context_cannot_be_replayed_across_bindings[workspace_id-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_saved_assistant_context_cannot_be_replayed_across_bindings[conversation_session_id-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_saved_assistant_context_cannot_be_replayed_across_bindings[data_profile_version-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_missing_or_invalid_assistant_provenance_is_isolated_not_guessed[metadata0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_missing_or_invalid_assistant_provenance_is_isolated_not_guessed[metadata1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_refused_completed_turn_does_not_reuse_its_text_or_document_lineage",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_network_binding_history_is_isolated[recipient_set_hash-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_network_binding_history_is_isolated[network_binding_revision-2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_changed_assistant_text_hash_is_rejected",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change4]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[request_id-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[actor_id-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[release_id-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[data_profile_version-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[source_binding_version-other]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_typed_metric_evidence_and_multiple_tables_retain_distinct_database_roots",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_table_without_source_does_not_become_admitted_user_input",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_same_request_id_foreign_actor_bundle_is_rejected",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage[knowledge_base_rerank]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage[knowledge_base_profile]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_request_bound_summary_is_not_replayed_as_next_turn_model_input",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_actual_chat_scope_and_same_context_followup_preserve_server_provenance[False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_actual_chat_scope_and_same_context_followup_preserve_server_provenance[True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_current_only_selection_runs_in_scope_before_http_chat_pipeline[False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_current_only_selection_runs_in_scope_before_http_chat_pipeline[True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_subject_reply_override_reaches_http_pipeline_without_old_history[{\"kind\":\"subject\"}-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_subject_reply_override_reaches_http_pipeline_without_old_history[{\"kind\":\"subject\"}-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_subject_reply_override_reaches_http_pipeline_without_old_history[\"subject\"-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_subject_reply_override_reaches_http_pipeline_without_old_history[\"subject\"-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_subject_reply_override_reaches_http_pipeline_without_old_history[subject-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_subject_reply_override_reaches_http_pipeline_without_old_history[subject-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_selection_denial_is_error_done_and_failed_memory_turn[egress_source_denied-403-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_selection_denial_is_error_done_and_failed_memory_turn[egress_source_denied-403-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_selection_denial_is_error_done_and_failed_memory_turn[egress_destination_denied-403-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_selection_denial_is_error_done_and_failed_memory_turn[egress_destination_denied-403-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_selection_denial_is_error_done_and_failed_memory_turn[network_context_changed-409-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_selection_denial_is_error_done_and_failed_memory_turn[network_context_changed-409-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_selection_denial_is_error_done_and_failed_memory_turn[purpose_model_unavailable-503-False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_selection_denial_is_error_done_and_failed_memory_turn[purpose_model_unavailable-503-True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_invalid_selection_never_invokes_old_history_and_logs_routing_failure[False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_invalid_selection_never_invokes_old_history_and_logs_routing_failure[True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_revocation_before_transport_is_zero_io_and_failed_turn_can_retry",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_missing_model_key_returns_safe_unavailable_without_starting_turn",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_stream_scope_is_removed_between_yields_and_restored_for_close",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_early_model_policy_denial_preserves_reason_and_actual_elapsed_time[denial0-\\u8d44\\u6599\\u6743\\u9650\\u4e0e\\u7528\\u9014\\u8bb8\\u53ef]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_early_model_policy_denial_preserves_reason_and_actual_elapsed_time[denial1-\\u7f51\\u7edc\\u53ca\\u670d\\u52a1\\u5730\\u5740\\u914d\\u7f6e]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_chat_network_runtime::test_success_latency_includes_history_selection_before_main_pipeline",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_v3_requires_server_network_context_and_preserves_system_release",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_web_search_envelope_does_not_carry_internal_resource_scope",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_context_mismatch_cannot_cross_the_envelope_boundary[actor_id]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_context_mismatch_cannot_cross_the_envelope_boundary[auth_session_id]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_context_mismatch_cannot_cross_the_envelope_boundary[request_id]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_context_mismatch_cannot_cross_the_envelope_boundary[release_id]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_context_mismatch_cannot_cross_the_envelope_boundary[data_profile_version]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_context_mismatch_cannot_cross_the_envelope_boundary[source_binding_version]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_v3_preserves_exact_historical_analysis_selection",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_http_network_preferences_reject_unknown_authority_and_types[forged0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_http_network_preferences_reject_unknown_authority_and_types[forged1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_http_network_preferences_reject_unknown_authority_and_types[forged2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_http_network_preferences_reject_unknown_authority_and_types[forged3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_http_network_preferences_reject_unknown_authority_and_types[forged4]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_http_network_preferences_reject_unknown_authority_and_types[forged5]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_http_network_preferences_reject_unknown_authority_and_types[forged6]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_mode_requests_fail_before_touching_any_legacy_provider[fields0-409-network_context_required]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_ingress::test_mode_requests_fail_before_touching_any_legacy_provider[fields1-503-network_modes_unavailable]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_availability_is_user_read_without_administration_or_provider_call",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_knowledge_reader_can_start_cloud_dialogue_without_administration[viewer]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_knowledge_reader_can_start_cloud_dialogue_without_administration[analyst]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_answer_model_selection_is_stored_on_the_same_controlled_session",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_chat_branding_only_exposes_authorized_published_logo",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_model_selection_flag_off_hides_options_and_rejects_client_selection",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_controlled_create_persists_binding_and_rejects_stale_duplicate_or_disabled",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_historical_session_gets_its_first_binding_in_place",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_switching_answer_method_updates_the_same_session",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_controlled_session_rejects_incomplete_or_forged_fields[extra0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_controlled_session_rejects_incomplete_or_forged_fields[extra1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_controlled_session_rejects_incomplete_or_forged_fields[extra2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_controlled_session_rejects_incomplete_or_forged_fields[extra3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_controlled_session_rejects_incomplete_or_forged_fields[extra4]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_cutover_survives_flag_rollback_and_prevents_unbound_create",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_session_api::test_legacy_create_before_cutover_keeps_existing_behavior",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_grant_routes_create_page_revoke_and_conflict_without_internal_scope",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_current_resource_authorization_and_live_document_guard_both_apply",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_grant_management_is_independent_and_rechecked",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_session_only_feature_off_and_safe_bounded_validation",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_attachment_session_is_resolved_from_owned_catalog",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_runtime_scope_changes_do_not_leak_or_modify_other_profile",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_stale_version_destination_and_disabled_model_cannot_create_grant",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_audit_failure_rolls_back_grant_and_returns_safe_error",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_read_operation_records_audit_and_page_limit",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grants_api::test_shared_builder_preserves_pinned_publication_and_original_request_scope",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_readable_published_document_choices_need_no_kb_maintenance_permission",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_current_document_visibility_is_rechecked_for_list_and_exact_selection[read_revoked]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_current_document_visibility_is_rechecked_for_list_and_exact_selection[unpublished]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_current_document_visibility_is_rechecked_for_list_and_exact_selection[disabled]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_current_document_visibility_is_rechecked_for_list_and_exact_selection[content_building]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_selected_version_changes_are_visible_and_old_grant_payload_is_rejected",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_owned_original_choices_are_metadata_only_and_exact_selection_reads_bytes",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_original_pagination_uses_owned_catalog_and_detects_filter_mismatch",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_private_original_and_session_are_never_visible_to_other_admin",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_raw_replacement_invalidates_selection_instead_of_trusting_catalog_hash",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_recipients_are_published_connected_safe_projection_and_current_destination_is_checked",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_every_read_requires_independent_manage_permission_and_current_actor[sources-params0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_every_read_requires_independent_manage_permission_and_current_actor[source-params1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_every_read_requires_independent_manage_permission_and_current_actor[recipients-params2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_choice_filters_are_bounded_and_unambiguous[params0]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_choice_filters_are_bounded_and_unambiguous[params1]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_choice_filters_are_bounded_and_unambiguous[params2]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_choice_filters_are_bounded_and_unambiguous[params3]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_choice_filters_are_bounded_and_unambiguous[params4]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_choice_filters_are_bounded_and_unambiguous[params5]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_network_grant_selection::test_choice_filters_are_bounded_and_unambiguous[params6]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_access_config::test_model_flags_are_default_off_and_mirrors_match",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_access_config::test_model_capabilities_do_not_implicitly_grant_existing_roles",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_model_access_config::test_model_master_key_is_not_in_settings_serialization",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_configuration_surface_fixtures::test_enabled_configuration_surface_never_reads_private_runtime_files",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_configuration_surface_fixtures::test_runtime_fixture_stays_default_off_and_uses_controlled_configuration",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_configuration_surface_fixtures::test_subject_configuration_checks_without_private_files[test_configuration_default_off_and_mirrors]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_configuration_surface_fixtures::test_subject_configuration_checks_without_private_files[test_fact_partial_configuration]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_app_config::test_example_config_has_two_database_slots_and_catalog",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_app_config::test_runtime_config_merges_example_and_expands_env",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_app_config::test_runtime_config_expands_dotenv_values",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_app_config::test_local_empty_query_catalog_replaces_example_without_db_service_fallback",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_app_config::test_answer_budget_config_blocks_are_directly_readable",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_app_config::test_example_and_local_query_policy_keys_match",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_app_config::test_resource_authorization_v2_flag_defaults_off_and_configuration_surfaces_match",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_real_trial_entry_links_receipt_background_and_snapshot[True]",
+          "status": "failed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_real_trial_entry_links_receipt_background_and_snapshot[False]",
+          "status": "failed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_trial_registration_failure_stops_before_task",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_trial_without_real_owned_session_never_invents_context",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_trial_admission_failure_retains_known_failure",
+          "status": "passed"
+        },
+        {
+          "node": "::test_catalogue_schema_guard_bindings_and_safe_content",
+          "status": "passed"
+        },
+        {
+          "node": "::test_strategy_and_ranker_meet_v1_thresholds",
+          "status": "passed"
+        },
+        {
+          "node": "::test_catalogue_is_isolated_from_training_candidates",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "file": "compatibility-short-path.xml",
+      "count": 5,
+      "unique_nodes": 5,
+      "passed": 5,
+      "nodes": [
+        {
+          "node": "app.tests.test_office_trial_recording::test_real_trial_entry_links_receipt_background_and_snapshot[True]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_real_trial_entry_links_receipt_background_and_snapshot[False]",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_trial_registration_failure_stops_before_task",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_trial_without_real_owned_session_never_invents_context",
+          "status": "passed"
+        },
+        {
+          "node": "app.tests.test_office_trial_recording::test_trial_admission_failure_retains_known_failure",
+          "status": "passed"
+        }
+      ]
+    }
+  ]
+}

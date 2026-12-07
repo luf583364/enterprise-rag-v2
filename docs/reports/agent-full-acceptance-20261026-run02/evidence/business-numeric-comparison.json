@@ -1,0 +1,422 @@
+[
+  {
+    "metric": "sales_order_count",
+    "month": "2025-01",
+    "actual": "2049",
+    "expected": "2049",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-02",
+    "actual": "1498",
+    "expected": "1498",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-03",
+    "actual": "1661",
+    "expected": "1661",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-04",
+    "actual": "1675",
+    "expected": "1675",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-05",
+    "actual": "2069",
+    "expected": "2069",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-06",
+    "actual": "2107",
+    "expected": "2107",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-07",
+    "actual": "2687",
+    "expected": "2687",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-08",
+    "actual": "2252",
+    "expected": "2252",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-09",
+    "actual": "2331",
+    "expected": "2331",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-10",
+    "actual": "1796",
+    "expected": "1796",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-11",
+    "actual": "2052",
+    "expected": "2052",
+    "equal": true
+  },
+  {
+    "metric": "sales_order_count",
+    "month": "2025-12",
+    "actual": "2201",
+    "expected": "2201",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-01",
+    "actual": "1418332346",
+    "expected": "1418332346",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-02",
+    "actual": "914421936",
+    "expected": "914421936",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-03",
+    "actual": "994068490",
+    "expected": "994068490.00",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-04",
+    "actual": "967212548.25",
+    "expected": "967212548.25",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-05",
+    "actual": "1239708177",
+    "expected": "1239708177",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-06",
+    "actual": "1133068677.5",
+    "expected": "1133068677.5",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-07",
+    "actual": "1585355492.25",
+    "expected": "1585355492.25",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-08",
+    "actual": "1330971801.5",
+    "expected": "1330971801.50",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-09",
+    "actual": "1431684817",
+    "expected": "1431684817.0",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-10",
+    "actual": "921304711",
+    "expected": "921304711",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-11",
+    "actual": "1110489140",
+    "expected": "1110489140",
+    "equal": true
+  },
+  {
+    "metric": "sales_amount_total",
+    "month": "2025-12",
+    "actual": "1158161307.25",
+    "expected": "1158161307.25",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-01",
+    "actual": "1418332346",
+    "expected": "1418332346",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-02",
+    "actual": "914421936",
+    "expected": "914421936",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-03",
+    "actual": "994068490",
+    "expected": "994068490.00",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-04",
+    "actual": "967212548.25",
+    "expected": "967212548.25",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-05",
+    "actual": "1239708177",
+    "expected": "1239708177",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-06",
+    "actual": "1133068677.5",
+    "expected": "1133068677.5",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-07",
+    "actual": "1585355492.25",
+    "expected": "1585355492.25",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-08",
+    "actual": "1330971801.5",
+    "expected": "1330971801.50",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-09",
+    "actual": "1431684817",
+    "expected": "1431684817.0",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-10",
+    "actual": "921304711",
+    "expected": "921304711",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-11",
+    "actual": "1110489140",
+    "expected": "1110489140",
+    "equal": true
+  },
+  {
+    "metric": "sales_actual_payable_total",
+    "month": "2025-12",
+    "actual": "1158161307.25",
+    "expected": "1158161307.25",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-01",
+    "actual": "5167",
+    "expected": "5167",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-02",
+    "actual": "5371",
+    "expected": "5371",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-03",
+    "actual": "4627",
+    "expected": "4627",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-04",
+    "actual": "4011",
+    "expected": "4011",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-05",
+    "actual": "4887",
+    "expected": "4887",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-06",
+    "actual": "5667",
+    "expected": "5667",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-07",
+    "actual": "6001",
+    "expected": "6001",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-08",
+    "actual": "6465",
+    "expected": "6465",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-09",
+    "actual": "6044",
+    "expected": "6044",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-10",
+    "actual": "5730",
+    "expected": "5730",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-11",
+    "actual": "5437",
+    "expected": "5437",
+    "equal": true
+  },
+  {
+    "metric": "shipment_count",
+    "month": "2025-12",
+    "actual": "6115",
+    "expected": "6115",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-01",
+    "actual": "150017",
+    "expected": "150017.0",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-02",
+    "actual": "154999.6",
+    "expected": "154999.600",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-03",
+    "actual": "132336.975",
+    "expected": "132336.975",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-04",
+    "actual": "116374",
+    "expected": "116374.000",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-05",
+    "actual": "141402.6",
+    "expected": "141402.60",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-06",
+    "actual": "164209.05",
+    "expected": "164209.05",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-07",
+    "actual": "172396.225",
+    "expected": "172396.225",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-08",
+    "actual": "183898.25",
+    "expected": "183898.250",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-09",
+    "actual": "174441",
+    "expected": "174441.00",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-10",
+    "actual": "166159.85",
+    "expected": "166159.85",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-11",
+    "actual": "157191.4",
+    "expected": "157191.4",
+    "equal": true
+  },
+  {
+    "metric": "delivery_quantity_total",
+    "month": "2025-12",
+    "actual": "177490.175",
+    "expected": "177490.175",
+    "equal": true
+  }
+]

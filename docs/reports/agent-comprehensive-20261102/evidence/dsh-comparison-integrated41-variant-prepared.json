@@ -1,0 +1,27 @@
+{
+  "session": {
+    "session_id": "681cfba686c64b59a405c1c7b4500410",
+    "session_type": "dialogue",
+    "title": "DSH integrated41 variant fresh acceptance",
+    "message_revision": 0,
+    "created_at": "2026-11-04T01:01:07.960370+00:00",
+    "updated_at": "2026-11-04T01:01:07.960370+00:00",
+    "network_binding": {
+      "session_id": "681cfba686c64b59a405c1c7b4500410",
+      "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+      "revision": 1,
+      "created_at": "2026-11-04T01:01:07.960370Z"
+    }
+  },
+  "attachment_ref": "att_0572677767ee4659b0797b8174a34b9c",
+  "source": {
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_acceptance\\fixtures\\inspection_notice_20261104\\inspection_notice.docx",
+    "sha256": "ebd854a68413187bc99a32bd9c5c8ca7a07eba0a5f3cb4baa0af8ceebfe8f8b7",
+    "prompt": "请把这份通知整理成给接班同事的执行摘要：措施与效果是什么关系，标签怎么使用，复检时间和重新启动有什么要求？再算清一期完成情况，并说明现在能否确定二期已完成多少台。需要补充操作建议的话，请注明是你的建议。"
+  }
+}

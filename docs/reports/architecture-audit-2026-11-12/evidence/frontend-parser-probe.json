@@ -1,0 +1,102 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "observed_at": "2026-11-12T15:27:24.955Z",
+  "kind": "isolated pure source parser reproduction",
+  "live_business_requests": 0,
+  "backend_started": false,
+  "esbuild_version": "0.21.5",
+  "source_files": [
+    {
+      "file": "apps/web/src/utils/citationSources.ts",
+      "sha256": "07e11b487c4e581301d0a8c15ac62e41a781a859ca1fdfc40df2f47875c71fac"
+    },
+    {
+      "file": "apps/web/src/utils/deliveryStream.ts",
+      "sha256": "2766207f79fbc445882e0758365ef1e1cf3d1905d7906b8ecfa0c5b4cdcd9225"
+    },
+    {
+      "file": "apps/web/src/utils/verifiedSections.ts",
+      "sha256": "9cb09207a8a1418af3f13832dbcc81cd762b35735dd1053b6f5d5c20165b5797"
+    },
+    {
+      "file": "apps/web/src/utils/sseParser.ts",
+      "sha256": "e0fc637f029170ec8ad42025e9eb8dc9fd098c201af063e2ec273e7ec05196c2"
+    },
+    {
+      "file": "apps/api/app/application/orchestration/bounded_agent_online.py",
+      "sha256": "538d317843925563644564fbabb4d06cdc8385a8c47644fac10d0c8de5f8547e"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "FE-PROBE-01",
+      "name": "ordinary start/done",
+      "chunks": [
+        "event: start\ndata: {\"type\":\"start\",\"request_id\":\"audit-parser\",\"session_id\":\"audit-session\",\"timestamp\":\"2026-11-12T00:00:00Z\"}\n\n",
+        "event: done\ndata: {\"type\":\"done\",\"request_id\":\"audit-parser\",\"latency_ms\":15000}\n\n"
+      ],
+      "events": [
+        "start",
+        "done"
+      ],
+      "status": "passed",
+      "last_chunk": 1
+    },
+    {
+      "id": "FE-PROBE-02",
+      "name": "blank keepalive control (existing frontend test shape)",
+      "chunks": [
+        "event: start\ndata: {\"type\":\"start\",\"request_id\":\"audit-parser\",\"session_id\":\"audit-session\",\"timestamp\":\"2026-11-12T00:00:00Z\"}\n\n",
+        "\n\n",
+        "event: done\ndata: {\"type\":\"done\",\"request_id\":\"audit-parser\",\"latency_ms\":15000}\n\n"
+      ],
+      "events": [
+        "start",
+        "done"
+      ],
+      "status": "passed",
+      "last_chunk": 2
+    },
+    {
+      "id": "FE-PROBE-03",
+      "name": "exact bounded_agent_online.observe comment heartbeat",
+      "chunks": [
+        "event: start\ndata: {\"type\":\"start\",\"request_id\":\"audit-parser\",\"session_id\":\"audit-session\",\"timestamp\":\"2026-11-12T00:00:00Z\"}\n\n",
+        ": keep-alive\n\n",
+        "event: done\ndata: {\"type\":\"done\",\"request_id\":\"audit-parser\",\"latency_ms\":15000}\n\n"
+      ],
+      "events": [
+        "start"
+      ],
+      "status": "rejected",
+      "last_chunk": 1,
+      "error": {
+        "name": "SseContractError",
+        "code": "sse_contract_invalid",
+        "message": "SSE block missing event field"
+      }
+    },
+    {
+      "id": "FE-PROBE-04",
+      "name": "comment heartbeat split across chunks",
+      "chunks": [
+        "event: start\ndata: {\"type\":\"start\",\"request_id\":\"audit-parser\",\"session_id\":\"audit-session\",\"timestamp\":\"2026-11-12T00:00:00Z\"}\n\n",
+        ": keep-",
+        "alive\n",
+        "\n",
+        "event: done\ndata: {\"type\":\"done\",\"request_id\":\"audit-parser\",\"latency_ms\":15000}\n\n"
+      ],
+      "events": [
+        "start"
+      ],
+      "status": "rejected",
+      "last_chunk": 3,
+      "error": {
+        "name": "SseContractError",
+        "code": "sse_contract_invalid",
+        "message": "SSE block missing event field"
+      }
+    }
+  ],
+  "conclusion": "Exact backend comment heartbeat is rejected by current frontend parser. This proves contract mismatch in isolated execution, not that a particular live user request reached this branch."
+}

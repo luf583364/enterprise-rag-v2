@@ -1,0 +1,61 @@
+{
+  "case": "07",
+  "score": 90,
+  "policy_revision": 15,
+  "changed_runtime_hashes": {
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "baad2fafd57837cad26f174855bc80559dfa2b6adf6a5b98cfd848bd610bc32b",
+    "apps/api/app/application/analysis/attachment_verification_alignment.py": "05708a5389a52d6ce23c8bd6d65a93f21b4653808b7d2b177239a7968e35c79f",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "f8333a5c1dff8690082fe0f2d43d6498e420cd1e089f9e55db2ace5b89f7bbda"
+  },
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "local_regression": {
+    "tests": 322,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "unchanged_wire_replay": {
+    "unchanged_failed_A_submission_replay": "refused with precise corrective choice",
+    "corrected_A_submission_passes_exact_binding": true,
+    "no_attachment_state_changes_during_A_replay": true,
+    "unchanged_B_final_receipt_sha256": "f7b6c7c3fe1b5cf5e667d3dfd56dbab38f3a5b23d6f3faba38e6f594983d6694",
+    "B_unsupported_absence_claims_rejected_in_replay": [
+      {
+        "candidate_id": "C1",
+        "path": "claim.content.rows[0][5]",
+        "statement": "快照中该批次未列待处理事项",
+        "quoted_source": [
+          "| DEMO-A01 | 甲型 | 2 | 24 | 已验收 |",
+          "| DEMO-B02 | 乙型 | 1 | 18 | 缺批次单，暂停验收 |",
+          "| DEMO-C03 | 丙型 | 3 | 17 | 清单应为18件，1件差异待核对 |"
+        ],
+        "alignment_outcome": "claim.content.rows[0][5] (C1.U14): 所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。"
+      },
+      {
+        "candidate_id": "C2",
+        "path": "claim.content.title",
+        "statement": "DEMO-A01：快照中无待处理事项登记",
+        "quoted_source": [
+          "| DEMO-A01 | 甲型 | 2 | 24 | 已验收 |",
+          "本表是截至2026-10-20的登记快照，不代表当前实时状态。"
+        ],
+        "alignment_outcome": "claim.content.title (C2.U1): 所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。\nclaim.content.body (C2.U6): 所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。"
+      },
+      {
+        "candidate_id": "C2",
+        "path": "claim.content.body",
+        "statement": "没有为该批次另列待处理事项，",
+        "quoted_source": [
+          "| DEMO-A01 | 甲型 | 2 | 24 | 已验收 |",
+          "| DEMO-B02 | 乙型 | 1 | 18 | 缺批次单，暂停验收 |",
+          "| DEMO-C03 | 丙型 | 3 | 17 | 清单应为18件，1件差异待核对 |"
+        ],
+        "alignment_outcome": "claim.content.title (C2.U1): 所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。\nclaim.content.body (C2.U6): 所选引文不能证明这一缺项断言。请删除该断言，保留已核验的事实和时点，明确说明依据所读材料无法确认用户所问的哪个字段及其时点。"
+      }
+    ]
+  },
+  "fresh_provider_calls": 0,
+  "fresh_complete_delivery_runs": 0
+}

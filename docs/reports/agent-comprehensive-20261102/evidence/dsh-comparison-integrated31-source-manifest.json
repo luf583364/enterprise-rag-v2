@@ -1,0 +1,43 @@
+{
+  "changed": [
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "b7908b51749c59b2a5d9a787d71d4cad5cd3afdf101b180ac856f194f985d479",
+      "source_sha256": "dd48c051396a21cdb61bc4e261e5fcb12f31e48f669098a616fa8e32eeda119c",
+      "isolated_sha256": "dd48c051396a21cdb61bc4e261e5fcb12f31e48f669098a616fa8e32eeda119c"
+    }
+  ],
+  "unchanged": [
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "root_sha256": "3196efb2e3812dbe80e5ae7409e5675cbc3eaa59b018edeeb8986fe6f5dedf14",
+      "loaded_sha256": "3196efb2e3812dbe80e5ae7409e5675cbc3eaa59b018edeeb8986fe6f5dedf14",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py"
+    },
+    {
+      "path": "apps/api/app/application/answer_view_projector_v1.py",
+      "root_sha256": "282ba2a49aefb12d379e531e34ed4ee0f27fea9e08b35fcb99a9802e053aceb4",
+      "loaded_sha256": "282ba2a49aefb12d379e531e34ed4ee0f27fea9e08b35fcb99a9802e053aceb4",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\answer_view_projector_v1.py"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "root_sha256": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f",
+      "loaded_sha256": "1bef7ae8ba84395e5cd0901a17f68ec593cb8d86049f7394b1970598e5adde1f",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/generated_table_edit.py",
+      "root_sha256": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01",
+      "loaded_sha256": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\generated_table_edit.py"
+    },
+    {
+      "path": "apps/api/app/application/chat_model_sources.py",
+      "root_sha256": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32",
+      "loaded_sha256": "68b53e52d0e14b80be361309a374d3f9debc6bdae32e805853a0a9013591dc32",
+      "loaded_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\chat_model_sources.py"
+    }
+  ],
+  "reuse_first": "integrated29-1; approved document-only normalization equivalence proof"
+}

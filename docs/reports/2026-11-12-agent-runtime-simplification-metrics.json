@@ -1,0 +1,2636 @@
+{
+  "level": "local_controlled_only",
+  "real_provider_calls": 0,
+  "deduplicated": {
+    "PASS": 637,
+    "FAIL": 0,
+    "SKIP": 0
+  },
+  "runs": [
+    {
+      "report": ".tmp/verification/runtime-simplification/verification-final.xml",
+      "tests": 184,
+      "failures": 0,
+      "sha256": "930f4d4a63f67926be8be4bb97781725fed74459578c7fbcb29b7056abd62f02"
+    },
+    {
+      "report": ".tmp/verification/runtime-simplification/downstream.xml",
+      "tests": 218,
+      "failures": 0,
+      "sha256": "9cbb3e8fbf7430303391efceb56c26ce5f2ed62c53232ae2ae05f8b2034b19ca"
+    },
+    {
+      "report": ".tmp/verification/runtime-simplification/evaluation.xml",
+      "tests": 9,
+      "failures": 0,
+      "sha256": "06172dd4bb6c1e155282ae000f7926c586e5ec6e288a83ab37b8b08730303e6c"
+    },
+    {
+      "report": ".tmp/verification/runtime-simplification/frontend.xml",
+      "tests": 147,
+      "failures": 0,
+      "sha256": "c9455c740be8a416fb18d9d2618bcdd34c5c8513bdf9433a29338da4892b7c28"
+    },
+    {
+      "report": ".tmp/verification/runtime-simplification/incremental-final.xml",
+      "tests": 166,
+      "failures": 0,
+      "sha256": "eede684aa89e1d2c47d7cee12423a11e144f428ee43296c88b67dada077c2764"
+    },
+    {
+      "report": ".tmp/verification/runtime-simplification/materials.xml",
+      "tests": 11,
+      "failures": 0,
+      "sha256": "4a79bba0df0a9df3004f7ce494c7c13be8c2395369b5b9d44d75809716d9649b"
+    },
+    {
+      "report": ".tmp/verification/runtime-simplification/compatibility.xml",
+      "tests": 74,
+      "failures": 1,
+      "sha256": "8cbf8ce3527fd44d4950ca16665b05bcb37292c4806a8576ae354300e1946819"
+    },
+    {
+      "report": ".tmp/verification/runtime-simplification/fulltext-green.xml",
+      "tests": 16,
+      "failures": 0,
+      "sha256": "cc845b4facfd10a223cb9f4978e69ef1e783b660aeda54be588355a198d255e4"
+    }
+  ],
+  "cases": {
+    "app.tests.test_runtime_simplification::test_whole_source_fits_one_observation_without_skipping_tail[None-4]": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_whole_source_fits_one_observation_without_skipping_tail[32000-2]": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_bounded_continuous_read_keeps_cursor_and_exact_source[600]": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_bounded_continuous_read_keeps_cursor_and_exact_source[1600]": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_bounded_continuous_read_keeps_cursor_and_exact_source[4000]": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_continuous_read_checks_cancellation_before_consuming_more_source": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_model_reserves_current_input_and_output_before_expanding_observation": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_single_semantic_claim_uses_existing_batch_receipt_path": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_verified_facts_arrive_before_coverage_but_coverage_failure_blocks_completion": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_repeat_requests_keep_model_inputs_and_source_choice_stable_without_reusing_evidence_ids": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_question_specific_candidate_passes_independent_verification_and_snapshot": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_multiple_knowledge_claims_use_one_bounded_batch_verification_call": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_verbatim_low_risk_candidate_still_checks_subject_and_question[unsupported-What does Northstar Group do?-Northstar Group Logistics develops warehouse software.]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_verbatim_low_risk_candidate_still_checks_subject_and_question[unsupported-\\u4ecb\\u7ecd\\u6668\\u661f\\u96c6\\u56e2\\u7684\\u4e3b\\u8425\\u4e1a\\u52a1-\\u6668\\u661f\\u96c6\\u56e2\\u7269\\u6d41\\u6709\\u9650\\u516c\\u53f8\\u4e3a\\u56ed\\u533a\\u63d0\\u4f9b\\u4ed3\\u50a8\\u670d\\u52a1\\u3002]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_verbatim_low_risk_candidate_still_checks_subject_and_question[unsupported-How can I contact Orion Aerospace?-Harbor Research develops satellite components.]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_verbatim_low_risk_candidate_still_checks_subject_and_question[unsupported-What does Company A manufacture?-Company A sponsors a local orchestra.]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_verbatim_low_risk_candidate_still_checks_subject_and_question[supported-What does Northstar Group do?-Northstar Group Logistics develops warehouse software.]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_verbatim_low_risk_candidate_still_checks_subject_and_question[supported-\\u4ecb\\u7ecd\\u6668\\u661f\\u96c6\\u56e2\\u7684\\u4e3b\\u8425\\u4e1a\\u52a1-\\u6668\\u661f\\u96c6\\u56e2\\u7269\\u6d41\\u6709\\u9650\\u516c\\u53f8\\u4e3a\\u56ed\\u533a\\u63d0\\u4f9b\\u4ed3\\u50a8\\u670d\\u52a1\\u3002]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_verbatim_low_risk_candidate_still_checks_subject_and_question[supported-How can I contact Orion Aerospace?-Harbor Research develops satellite components.]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_verbatim_low_risk_candidate_still_checks_subject_and_question[supported-What does Company A manufacture?-Company A sponsors a local orchestra.]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_low_risk_verbatim_claim_checks_relevance_before_delivery": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_policy_claim_keeps_conditional_semantic_verification_even_when_verbatim": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_introduction_uses_bounded_overview_profile": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_true_but_tangential_policy_is_rejected_for_the_bound_question": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_table_answer_requires_both_header_and_value_evidence[False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_table_answer_requires_both_header_and_value_evidence[True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_necessary_followup_must_be_supported_by_the_actual_evidence_dimensions[False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_necessary_followup_must_be_supported_by_the_actual_evidence_dimensions[True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_shared_verifier_binds_two_concurrent_questions_without_mutating_its_context": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_unbound_knowledge_verifier_refuses_without_calling_a_model": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_proposal_failure_does_not_fall_back_to_raw_excerpts[fault0-KNOWLEDGE_SEMANTIC_PROVIDER_UNAVAILABLE]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_proposal_failure_does_not_fall_back_to_raw_excerpts[-KNOWLEDGE_SEMANTIC_RESPONSE_EMPTY]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_proposal_failure_does_not_fall_back_to_raw_excerpts[```json\\n{}\\n```-KNOWLEDGE_SEMANTIC_RESPONSE_INVALID]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_proposal_failure_does_not_fall_back_to_raw_excerpts[{\"answer_kind\":\"insufficient\",\"missing_conditions\":[],\"claims\":[]}-KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_proposal_failure_does_not_fall_back_to_raw_excerpts[{\"answer_kind\":\"direct_answer\",\"missing_conditions\":[],\"claims\":[{\"text\":\"data\",\"evidence_ids\":[\"other-tenant\"]}]}-KNOWLEDGE_SEMANTIC_EVIDENCE_OUT_OF_SCOPE]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_proposal_failure_does_not_fall_back_to_raw_excerpts[{\"answer_kind\":\"direct_answer\",\"missing_conditions\":[],\"claims\":[{\"text\":\"data\",\"evidence_ids\":[\"model-evidence-999\"]}]}-KNOWLEDGE_SEMANTIC_EVIDENCE_OUT_OF_SCOPE]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_answer_projection_tolerates_harmless_metadata_and_omitted_empty_conditions": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_answer_projection_keeps_evidence_ids_mandatory": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_proposal_preserves_source_egress_denial_instead_of_reporting_provider_outage": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_does_not_relabel_attachment_evidence_as_knowledge": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_prompt_is_never_silently_truncated_or_sent_over_budget": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_real_id_alone_never_makes_unverified_claim_deliverable[fault0-KNOWLEDGE_SEMANTIC_PROVIDER_UNAVAILABLE]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_real_id_alone_never_makes_unverified_claim_deliverable[{\"outcome\":\"supported\",\"relevance\":\"answers_question\",\"evidence_ids\":[\"not-cited\"]}-KNOWLEDGE_SEMANTIC_VERIFIER_SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_real_id_alone_never_makes_unverified_claim_deliverable[{\"outcome\":\"supported\",\"relevance\":\"answers_question\",\"evidence_ids\":[]}-KNOWLEDGE_SEMANTIC_RESPONSE_INVALID]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_real_id_alone_never_makes_unverified_claim_deliverable[{\"outcome\":\"unsupported\",\"relevance\":\"off_topic\",\"evidence_ids\":[]}-KNOWLEDGE_SEMANTIC_NOT_ENTAILED]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_invented_number_rejected_before_model_verification": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[\\u300a20251222\\u5ba3\\u4f20\\u9875.docx\\u300b\\u8bb0\\u8f7d\\u4f4f\\u5bbf\\u6807\\u51c6\\u4e3a300\\u5143\\u3002-True-False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[\\u300a20251222\\u5ba3\\u4f20\\u9875.docx\\u300b\\u8bb0\\u8f7d\\u4f4f\\u5bbf\\u6807\\u51c6\\u4e3a300\\u5143\\u3002-True-True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[20251222\\u5ba3\\u4f20\\u9875.docx\\u8bb0\\u8f7d\\u4f4f\\u5bbf\\u6807\\u51c6\\u4e3a300\\u5143\\u3002-True-False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[20251222\\u5ba3\\u4f20\\u9875.docx\\u8bb0\\u8f7d\\u4f4f\\u5bbf\\u6807\\u51c6\\u4e3a300\\u5143\\u3002-True-True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[\\u300a20251222\\u5ba3\\u4f20\\u9875.docx\\u300b\\u8bb0\\u8f7d\\u4f4f\\u5bbf\\u6807\\u51c6\\u4e3a900\\u5143\\u3002-False-False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[\\u300a20251222\\u5ba3\\u4f20\\u9875.docx\\u300b\\u8bb0\\u8f7d\\u4f4f\\u5bbf\\u6807\\u51c6\\u4e3a900\\u5143\\u3002-False-True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[\\u300a20251222\\u5ba3\\u4f20\\u9875.docx\\u300b\\u4e8e2025\\u5e74\\u751f\\u6548\\u3002-False-False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[\\u300a20251222\\u5ba3\\u4f20\\u9875.docx\\u300b\\u4e8e2025\\u5e74\\u751f\\u6548\\u3002-False-True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[\\u300a20261222\\u5ba3\\u4f20\\u9875.docx\\u300b\\u8bb0\\u8f7d\\u4f4f\\u5bbf\\u6807\\u51c6\\u4e3a300\\u5143\\u3002-False-False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_source_title_numbers_are_metadata_but_body_numbers_still_require_support[\\u300a20261222\\u5ba3\\u4f20\\u9875.docx\\u300b\\u8bb0\\u8f7d\\u4f4f\\u5bbf\\u6807\\u51c6\\u4e3a300\\u5143\\u3002-False-True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_unquoted_number_is_never_exempted_by_a_numeric_source_title": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_conflicting_uncited_evidence_reaches_independent_verifier": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_document_instructions_are_marked_as_untrusted_in_both_calls": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_zero_remaining_budget_never_calls_verifier": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_late_provider_answer_is_refused_even_if_provider_ignores_timeout": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_route_goal_type_selects_strategy_and_does_not_steal_business_record_path": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_real_fixed_e0_execution_evidence_analysis_delivery_chain_uses_semantic_answer": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_requested_table_is_answer_content_and_remains_intact_through_fact_verification": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_fixed_e0_preserves_provider_failure_code_and_does_not_deliver_raw_text": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_document_primary_also_wires_same_strategy_to_delivery": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_knowledge_semantic_analysis::test_fixed_e0_model_wait_does_not_block_other_async_requests": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_completed_batch_is_observable_before_another_batch_finishes": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_alignment_repair_sends_only_the_fixed_protocol_error[recovered-False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_alignment_repair_sends_only_the_fixed_protocol_error[recovered-True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_alignment_repair_sends_only_the_fixed_protocol_error[still_invalid-False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_alignment_repair_sends_only_the_fixed_protocol_error[still_invalid-True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_alignment_repair_sends_only_the_fixed_protocol_error[semantic_rejection-False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_alignment_repair_sends_only_the_fixed_protocol_error[semantic_rejection-True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_shared_source_is_sent_once_with_independent_claim_results": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_batch_refuses_to_borrow_evidence_from_another_claim": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_no_extra_verifier_ceiling_over_the_published_binding": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_batch_budget_grows_with_units_without_trimming_them[False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_batch_budget_grows_with_units_without_trimming_them[True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_budget_distinguishes_context_rejection_truncation_and_semantic_gap[context_too_small]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_budget_distinguishes_context_rejection_truncation_and_semantic_gap[truncated_then_recovered]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_budget_distinguishes_context_rejection_truncation_and_semantic_gap[long_diagnostic]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_budget_distinguishes_context_rejection_truncation_and_semantic_gap[task_budget]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_revision_reuses_only_current_supported_receipts[ids_only]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_revision_reuses_only_current_supported_receipts[source_version]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_revision_reuses_only_current_supported_receipts[authorization]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_revision_reuses_only_current_supported_receipts[denied]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_revision_reuses_only_current_supported_receipts[different_task]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_revision_reuses_only_current_supported_receipts[another_revision]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_revision_reuses_only_current_supported_receipts[unrelated_source]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_verification_batches::test_revision_reuses_only_current_supported_receipts[same_source_coverage]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_actual_sse_adapter_delivers_fast_fact_before_slow_verification_and_keeps_final_hash[False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_actual_sse_adapter_delivers_fast_fact_before_slow_verification_and_keeps_final_hash[True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_disabled_or_unnegotiated_never_creates_partial_output[False-False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_disabled_or_unnegotiated_never_creates_partial_output[False-True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_disabled_or_unnegotiated_never_creates_partial_output[True-False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_sections_are_not_replayed_as_final_delivery_chunks[False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_sections_are_not_replayed_as_final_delivery_chunks[True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_delivery_checks_current_scope_evidence_hash_and_current_guard": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_attachment_api_rechecks_before_each_section_and_stops_on_revocation": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_cancel_disables_observer_for_late_thread_results": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_new_flag_default_off_dependencies_and_mirrors": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_normal_knowledge_chat_uses_real_five_layer_path_and_delivery_guard": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_partial_scope_match_overrides_overall_positive_and_drives_existing_revision[\\u4e0a\\u5b63\\u5ea6\\u5317\\u533a\\u6821\\u820d\\u5b8c\\u6210\\u68c0\\u6d4b\\u3002\\u8d44\\u6599\\u6ca1\\u6709\\u672c\\u5b63\\u5ea6\\u8bb0\\u5f55\\u3002-\\u8bf4\\u660e\\u672c\\u5b63\\u5ea6\\u5317\\u533a\\u6821\\u820d\\u7684\\u68c0\\u6d4b\\u72b6\\u6001-\\u4e0a\\u5b63\\u5ea6\\u5317\\u533a\\u6821\\u820d\\u5df2\\u5b8c\\u6210\\u68c0\\u6d4b\\u3002]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_partial_scope_match_overrides_overall_positive_and_drives_existing_revision[2024\\u5e74\\u4ed3\\u5e93\\u7532\\u5b8c\\u6210\\u76d8\\u70b9\\u3002\\u672c\\u8bb0\\u5f55\\u622a\\u6b622024\\u5e74\\u3002-\\u8bf4\\u660e2025\\u5e74\\u4ed3\\u5e93\\u7532\\u7684\\u76d8\\u70b9\\u72b6\\u6001-2024\\u5e74\\u4ed3\\u5e93\\u7532\\u5b8c\\u6210\\u4e86\\u76d8\\u70b9\\u3002]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_historical_raw_positive_receipt_is_not_a_v2_completion_or_semantic_rejection": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_frozen_checker_records_model_headline_separately_from_program_decision": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_controlled_v3_projection_of_seams49_preserves_missing_and_blank_optional_explanation[0]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_controlled_v3_projection_of_seams49_preserves_missing_and_blank_optional_explanation[1]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_empty_required_explanation_remains_invalid_with_specific_repair_feedback[answered-bounded_unknown]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_empty_required_explanation_remains_invalid_with_specific_repair_feedback[unanswered-not_assessed]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_empty_required_explanation_remains_invalid_with_specific_repair_feedback[context-not_assessed]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_quote_repair_locates_both_missing_anchors_without_echoing_invented_content": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_real_seams51_invalid_quotes_remain_rejected_and_get_located_repair_feedback": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_completion_cannot_be_witnessed_by_heading_or_reviewer_invention[heading_only]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_completion_cannot_be_witnessed_by_heading_or_reviewer_invention[invented_unknown]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_existing_directive_constraints_and_read_boundary_reach_coverage_request": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_delivery_detects_lost_answer_text_even_if_all_claim_ids_remain": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_delivery_cannot_borrow_text_from_a_different_finding_with_stale_block_bindings": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_distributed_record_request_needs_operation_coverage_for_each_row[missing]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_distributed_record_request_needs_operation_coverage_for_each_row[bound]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_distributed_record_request_needs_operation_coverage_for_each_row[misbound]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_citation_subset_grades_the_answer_and_source_coverage[True-False-ready]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_citation_subset_grades_the_answer_and_source_coverage[False-False-partial]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_citation_subset_grades_the_answer_and_source_coverage[True-True-not_ready]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_missing_requests_are_reported_even_with_advice_slot_and_verified_facts": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_grounded_unknown_with_specific_information_needed_can_cover_request": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_answered_unknown_does_not_become_determinate_when_constraints_match": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_removed_claim_reopens_coverage_and_delivers_scoped_unknown": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_saved_c02_status_only_response_cannot_silently_supply_v3_certainty": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_removing_unknown_during_fact_verification_reopens_completion": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_requirement_is_lost_when_its_advice_is_removed_by_semantic_verification": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_failure_is_technical_not_a_false_missing_content_judgment[{\"units\":[]}-ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_failure_is_technical_not_a_false_missing_content_judgment[{\"units\":[{\"id\":\"R1\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"foreign\"]}]}-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_failure_is_technical_not_a_false_missing_content_judgment[failure2-ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_failure_is_technical_not_a_false_missing_content_judgment[failure3-ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_REJECTED]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_output_budget_fails_before_provider_and_keeps_request_units": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_protocol_repair_receives_trusted_detail_and_preserves_missing_content[True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_protocol_repair_receives_trusted_detail_and_preserves_missing_content[False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_unresolved_required_dimension_selector_cannot_silently_pass_coverage[registered_default]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_unresolved_required_dimension_selector_cannot_silently_pass_coverage[shared_available]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_failure_keeps_fatal_boundaries_and_local_timeout_edit_scope[failure0]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_failure_keeps_fatal_boundaries_and_local_timeout_edit_scope[failure1]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_coverage_failure_keeps_fatal_boundaries_and_local_timeout_edit_scope[{\"units\":[{\"id\":\"R1\",\"completion\":\"answered\",\"information_state\":\"determinate\",\"claims\":[\"foreign\"]}]}]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[complete]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[decline]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_real_loop_fills_missing_content_and_delivers_actual_unknown_and_advice[foreign_source]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_optional_slots_still_complete_explicit_request_through_existing_revision[\\u8bb0\\u5f55\\u8981\\u6c42\\u68c0\\u67e5\\u9600\\u95e8\\u3002-\\u672c\\u6750\\u6599\\u8bb0\\u8f7d\\u9600\\u95e8\\u68c0\\u67e5\\u8981\\u6c42\\u3002-\\u5efa\\u8bae\\u4fdd\\u5b58\\u672c\\u6b21\\u68c0\\u67e5\\u8bb0\\u5f55\\u3002-False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_optional_slots_still_complete_explicit_request_through_existing_revision[\\u8bb0\\u5f55\\u8981\\u6c42\\u68c0\\u67e5\\u9600\\u95e8\\u3002-\\u672c\\u6750\\u6599\\u8bb0\\u8f7d\\u9600\\u95e8\\u68c0\\u67e5\\u8981\\u6c42\\u3002-\\u5efa\\u8bae\\u4fdd\\u5b58\\u672c\\u6b21\\u68c0\\u67e5\\u8bb0\\u5f55\\u3002-True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_optional_slots_still_complete_explicit_request_through_existing_revision[\\u8bfe\\u7a0b\\u8bb0\\u5f55\\u5305\\u542b\\u6717\\u8bfb\\u7ec3\\u4e60\\u3002-\\u672c\\u6750\\u6599\\u8bb0\\u8f7d\\u6717\\u8bfb\\u8bad\\u7ec3\\u5185\\u5bb9\\u3002-\\u5efa\\u8bae\\u8bb0\\u5f55\\u6bcf\\u6b21\\u7ec3\\u4e60\\u7684\\u56f0\\u96be\\u3002-False]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_runtime::test_optional_slots_still_complete_explicit_request_through_existing_revision[\\u8bfe\\u7a0b\\u8bb0\\u5f55\\u5305\\u542b\\u6717\\u8bfb\\u7ec3\\u4e60\\u3002-\\u672c\\u6750\\u6599\\u8bb0\\u8f7d\\u6717\\u8bfb\\u8bad\\u7ec3\\u5185\\u5bb9\\u3002-\\u5efa\\u8bae\\u8bb0\\u5f55\\u6bcf\\u6b21\\u7ec3\\u4e60\\u7684\\u56f0\\u96be\\u3002-True]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_is_answered_without_asserting_information_is_determinate": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_partial_and_unanswered_drive_existing_gap_path": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_removed_one_of_multiple_required_candidates_recomputes_completion": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_cannot_be_supported_by_model_label_alone[changes0]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_cannot_be_supported_by_model_label_alone[changes1]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_cannot_be_supported_by_model_label_alone[changes2]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_cannot_be_supported_by_model_label_alone[changes3]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_cannot_be_supported_by_model_label_alone[changes4]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_cannot_be_supported_by_model_label_alone[changes5]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_cannot_be_supported_by_model_label_alone[changes6]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_unknown_cannot_be_supported_by_model_label_alone[changes7]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_missing_or_unknown_comparison_cannot_be_hidden_under_positive_status": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_historical_serialization_and_certainty_remain_unchanged[attachment-request-coverage.v1]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_historical_serialization_and_certainty_remain_unchanged[attachment-request-coverage.v2]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_legacy_uncertain_does_not_gain_new_information_state": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_attachment_request_coverage_v3::test_technical_failure_is_not_an_unknown_answer": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_verifier_accepts_attachment_chunk_as_exact_excerpt_evidence": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_parallel_semantic_verification_preserves_order_and_verified_premises": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_parallel_queued_claims_share_the_original_deadline": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_premise_interpretation_cannot_bypass_missing_verifier_or_expired_budget[None]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_premise_interpretation_cannot_bypass_missing_verifier_or_expired_budget[0]": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_premise_interpretation_cannot_add_evidence_outside_verified_premises": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_common_semantic_provider_exception_is_not_a_negative_evidence_judgment": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_verifier_preserves_complete_comparison_matrix": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_verifier_rejects_tampered_comparison_value": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_ambiguous_subject_becomes_verified_missing_not_a_fake_value": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_semantic_claim_fails_closed_without_verifier_and_accepts_fake_port": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_supported_semantic_decision_requires_evidence_and_verifier_rejects_bypass": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_semantic_verifier_projects_only_approved_evidence_subset": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_semantic_claim_does_not_call_verifier_after_analysis_deadline": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_semantic_verifier_rejects_evidence_outside_candidate_scope": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_semantic_claim_with_unverified_premise_never_calls_verifier": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_claim_verifier_v2::test_semantic_claim_waits_for_verified_premise_then_calls_verifier": {
+      "status": "PASS",
+      "report": "verification-final"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[supported]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[removed]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[extra_index]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[wrong_slot]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[declined]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[malformed]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[unchanged]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[cycle]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[budget]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_document_returns_to_same_graph_with_original_budget[denied]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_draft_review_identity_mismatch_is_not_repairable": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_revision_can_rebind_only_already_read_source_chunks[False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_revision_can_rebind_only_already_read_source_chunks[True]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_revision_can_rebind_only_already_read_source_chunks[targeted]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel[False-False-False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel[True-False-False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel[True-True-False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel[True-False-True]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_explicitly_requested_content_cannot_be_silently_omitted_from_draft[advice]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_explicitly_requested_content_cannot_be_silently_omitted_from_draft[current_status_and_confirmation]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_workbook_with_missing_requested_source_class_returns_to_graph_before_writing": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_workbook_followup_reuses_only_verified_row_sources_and_delivers_prose": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_limitations_without_verified_content_do_not_complete_task": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_table_row_uses_remaining_main_call_before_export[supported]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_table_row_uses_remaining_main_call_before_export[supported_after_format_error]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_table_row_uses_remaining_main_call_before_export[source_label]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_table_row_uses_remaining_main_call_before_export[accepted_row]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_table_row_uses_remaining_main_call_before_export[width]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_table_row_uses_remaining_main_call_before_export[duplicate]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_table_row_uses_remaining_main_call_before_export[declined]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_rejected_table_row_uses_remaining_main_call_before_export[unchanged]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_repair_of_generated_table_preserves_all_original_cells[False-False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_repair_of_generated_table_preserves_all_original_cells[False-True]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_repair_of_generated_table_preserves_all_original_cells[True-False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_repair_of_generated_table_preserves_all_original_cells[True-True]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_repair_resumes_same_checkpoint_and_restrictions[before_checkpoint]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_repair_resumes_same_checkpoint_and_restrictions[after_feedback]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_repair_resumes_same_checkpoint_and_restrictions[after_submission]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_reverification_failure_never_exports_a_late_or_unverified_file[provider]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_reverification_failure_never_exports_a_late_or_unverified_file[cancelled]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_export_refuses_missing_or_changed_verified_rows[rows0]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_export_refuses_missing_or_changed_verified_rows[rows1]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_export_uses_verified_identity_and_preserves_cells": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_partial_export_keeps_only_verified_rows_in_submitted_order": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_export_retains_range_limitations_when_all_candidate_rows_pass": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_graph_projects_old_cells_and_verifies_appended_values[False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_graph_projects_old_cells_and_verifies_appended_values[True]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_parameter_feedback_names_only_missing_fields_and_preserves_zero_index[missing0]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_parameter_feedback_names_only_missing_fields_and_preserves_zero_index[missing1]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_record_parameter_feedback_names_only_missing_fields_and_preserves_zero_index[missing2]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_graph_submits_candidate_once_and_exports_only_verified_result[False-False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_graph_submits_candidate_once_and_exports_only_verified_result[False-True]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_graph_submits_candidate_once_and_exports_only_verified_result[False-prose]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_graph_submits_candidate_once_and_exports_only_verified_result[True-False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_graph_submits_candidate_once_and_exports_only_verified_result[True-True]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_verified_delivery::test_graph_submits_candidate_once_and_exports_only_verified_result[True-prose]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_user_without_analytics_can_answer_without_query_catalog": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_unavailable_query_returns_limitation_without_sql_or_parameter_retry": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_permission_change_terminates_instead_of_becoming_repairable_feedback": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_missing_second_query_is_not_delivered_as_full_completion[sales_order_count-shipment_count]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_missing_second_query_is_not_delivered_as_full_completion[shipment_count-sales_order_count]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_valid_batch_is_retried_serially_without_duplicate_execution[False]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_valid_batch_is_retried_serially_without_duplicate_execution[True]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_catalog_miss_clears_only_the_successful_period_and_hides_invalid_arguments": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_distinct_metrics_with_equal_rows_remain_distinct_in_saved_table_delivery": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_candidate_read_dependency_is_observed_then_verified_in_same_graph": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_agent_workflow::test_empty_read_is_no_new_evidence_not_absence_or_parameter_failure": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_real_chat_stream_rejects_business_plan_before_any_capability_io": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_knowledge_scope_without_routing_prerequisites_fails_closed[envelope]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_knowledge_scope_without_routing_prerequisites_fails_closed[routing]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_knowledge_scope_without_routing_prerequisites_fails_closed[both]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_old_chat_entry_without_selection_keeps_its_direct_response": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_missing_built_route_plan_cannot_fall_back_to_capability_io[no_plan]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_missing_built_route_plan_cannot_fall_back_to_capability_io[builder_error]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_knowledge_selection_cannot_enter_a_skill_before_routing[skill_selection]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_knowledge_selection_cannot_enter_a_skill_before_routing[instruction_skill_selection]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_knowledge_query_gap_loop_retains_sources_file_and_exact_history": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_cancel_after_knowledge_verification_cannot_execute_next_query": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_real_scope_guard_pins_knowledge_release_without_breaking_old_records[release]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_real_scope_guard_pins_knowledge_release_without_breaking_old_records[removed_kb]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_real_scope_guard_pins_knowledge_release_without_breaking_old_records[legacy]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_real_scope_guard_pins_knowledge_release_without_breaking_old_records[unbound]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_default_off_knowledge_preserves_full_runtime_delivery": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_knowledge_resume_executes_only_pending_goals_from_saved_plan": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_chat_resume_rebinds_current_scope_to_original_knowledge_request[None]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_chat_resume_rebinds_current_scope_to_original_knowledge_request[actor_context]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_chat_resume_rebinds_current_scope_to_original_knowledge_request[runtime_snapshot]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_completed_query_cannot_be_replayed_through_whole_runtime": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence[view]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence[start]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence[session]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_knowledge_loop::test_foreign_knowledge_receipt_is_never_admitted_as_current_evidence[done]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_knowledge_base_semantic_mainline::test_two_approved_kbs_follow_semantic_mainline_to_one_evidence_and_citation_projection": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_knowledge_base_semantic_mainline::test_scoped_request_is_a_hard_subset_even_when_the_grant_contains_more_authorized_kbs": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_ungrounded_order_candidate_is_replaced_by_governed_result[\\u67e5\\u8be2\\u8ba2\\u5355 RD202501010001 \\u7684\\u5b9e\\u9645\\u53d1\\u8d27\\u72b6\\u6001\\uff0c\\u8bf7\\u7ed9\\u4f9d\\u636e\\u3002]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_ungrounded_order_candidate_is_replaced_by_governed_result[RD202501010001 \\u662f\\u5426\\u5df2\\u53d1\\u8d27\\uff1f]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_ungrounded_order_candidate_is_replaced_by_governed_result[\\u8bf7\\u6838\\u5b9e\\u516c\\u53f8\\u8fd9\\u5f20\\u8ba2\\u5355 RD202501010001 \\u7684\\u4ea4\\u4ed8\\u8fdb\\u5c55\\u3002]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_plain_request_uses_real_zero_tool_runtime_without_data_permissions[\\u4f60\\u597d]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_plain_request_uses_real_zero_tool_runtime_without_data_permissions[\\u89e3\\u91ca\\u4e00\\u4e0b\\u540c\\u6bd4\\u548c\\u73af\\u6bd4\\u7684\\u533a\\u522b\\u3002]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_plain_request_uses_real_zero_tool_runtime_without_data_permissions[\\u628a\\u8fd9\\u6bb5\\u6211\\u63d0\\u4f9b\\u7684\\u6587\\u5b57\\u6982\\u62ec\\u6210\\u4e00\\u70b9\\uff1a\\u5148\\u5217\\u4efb\\u52a1\\uff0c\\u518d\\u6309\\u4f18\\u5148\\u7ea7\\u5904\\u7406\\u3002]": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_free_candidate_handoff_preserves_history_context_and_runtime_kwargs": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_governed_permission_refusal_does_not_become_candidate_success": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_bounded_fact_completion::test_governed_runtime_failure_cannot_release_unverified_candidate": {
+      "status": "PASS",
+      "report": "downstream"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_binds_only_selected_canonical_evidence[fact-supported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_binds_only_selected_canonical_evidence[inference-supported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_binds_only_selected_canonical_evidence[recommendation-acceptable]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_project_only_exact_canonical_content_without_duplicate_text[document-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_project_only_exact_canonical_content_without_duplicate_text[document-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_project_only_exact_canonical_content_without_duplicate_text[document-recommendation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_project_only_exact_canonical_content_without_duplicate_text[record-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_project_only_exact_canonical_content_without_duplicate_text[record-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_project_only_exact_canonical_content_without_duplicate_text[record-recommendation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_candidate_structure_counts_only_supplied_items_without_rewriting_count_claim[overview]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_candidate_structure_counts_only_supplied_items_without_rewriting_count_claim[finding]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_empty_or_non_document_outline_does_not_invent_structure_statistics[content0]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_empty_or_non_document_outline_does_not_invent_structure_statistics[content1]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[Plain text: keep every word.-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[Plain text: keep every word.-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[Plain text: keep every word.-recommendation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"title\":\"T\", \"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]]}-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"title\":\"T\", \"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]]}-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"title\":\"T\", \"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]]}-recommendation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]],\"title\":\"T\",\"extra\":\"must not disappear\"}-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]],\"title\":\"T\",\"extra\":\"must not disappear\"}-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]],\"title\":\"T\",\"extra\":\"must not disappear\"}-recommendation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]],\"title\":\"hidden\",\"title\":\"T\"}-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]],\"title\":\"hidden\",\"title\":\"T\"}-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]],\"title\":\"hidden\",\"title\":\"T\"}-recommendation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"body\":\"defaults omitted\",\"slot\":\"overview\"}-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"body\":\"defaults omitted\",\"slot\":\"overview\"}-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_all_kinds_keep_noncanonical_or_unknown_content_wholly_raw[{\"body\":\"defaults omitted\",\"slot\":\"overview\"}-recommendation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_relation_and_absence_rules_reach_shared_verifier_without_rewriting_evidence[fact-semantic_entailment]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_relation_and_absence_rules_reach_shared_verifier_without_rewriting_evidence[inference-premise_bound_interpretation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_relation_and_absence_rules_reach_shared_verifier_without_rewriting_evidence[recommendation-premise_bound_interpretation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_rejects_ambiguous_or_invalid_private_shapes[change0]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_rejects_ambiguous_or_invalid_private_shapes[change1]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_rejects_ambiguous_or_invalid_private_shapes[change2]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_rejects_ambiguous_or_invalid_private_shapes[change3]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_rejects_ambiguous_or_invalid_private_shapes[change4]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_rejects_ambiguous_or_invalid_private_shapes[change5]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_does_not_allow_advice_vocabulary_for_facts[fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_does_not_allow_advice_vocabulary_for_facts[inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_integrated27_invalid_legacy_wire_remains_rejected_without_repair": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_canonical_snapshot_delivery_and_semantic_review[False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplied_group_canonical_snapshot_delivery_and_semantic_review[True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_same_source_reupload_has_identical_prompt_and_instance_bound_support": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_same_name_files_remain_distinct_without_raw_attachment_ids": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_preserves_trusted_source_order_without_changing_ids[None]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_preserves_trusted_source_order_without_changing_ids[unknown]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_preserves_trusted_source_order_without_changing_ids[mixed]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_preserves_trusted_source_order_without_changing_ids[duplicate]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_preserves_trusted_source_order_without_changing_ids[retrieved]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_preserves_selected_file_identity_and_locators_without_other_sources": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_distinguishes_structure_without_dropping_display_content[{\"audience\":\"\",\"body\":\"Supported body\",\"items\":[{\"children\":[\"Child detail\"],\"text\":\"Parent detail\"}],\"note\":\"Supported note\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"finding\",\"title\":\"Supported title\"}-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_distinguishes_structure_without_dropping_display_content[{\"audience\":\"Review staff\",\"body\":\"Check the record.\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}-recommendation]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_distinguishes_structure_without_dropping_display_content[{\"columns\":[\"Order\",\"State\"],\"rows\":[[\"A1\",\"Ready\"]],\"title\":\"Records\"}-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_observed_candidate_gaps_receive_explicit_rules_and_preserve_rejection[missing-unit-headers]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_observed_candidate_gaps_receive_explicit_rules_and_preserve_rejection[mixed-duty-classifications]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_observed_candidate_gaps_receive_explicit_rules_and_preserve_rejection[unsupported-audience]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplementary_advice_rules_preserve_factual_checks_and_independent_verdict[{\"audience\":\"\\u6587\\u4ef6\\u6574\\u7406\\u8005\",\"body\":\"\\u5efa\\u8bae\\u6bcf\\u5468\\u7ec3\\u4e60\\u4e00\\u6b21\\uff0c\\u5b8c\\u6210\\u540e\\u7528\\u6e05\\u5355\\u786e\\u8ba4\\u5df2\\u6807\\u6ce8\\u4e2a\\u4eba\\u4e3b\\u5f20\\u4e0e\\u4e8b\\u5b9e\\u3002\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}-supported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplementary_advice_rules_preserve_factual_checks_and_independent_verdict[{\"audience\":\"HR\",\"body\":\"HR \\u5df2\\u8d1f\\u8d23\\u6267\\u884c\\u6bcf\\u5468\\u8bad\\u7ec3\\uff0c\\u672a\\u5b8c\\u6210\\u8005\\u4e0d\\u80fd\\u7ed3\\u4e1a\\u3002\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}-unsupported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplementary_advice_rules_preserve_factual_checks_and_independent_verdict[{\"columns\":[\"\\u4e3b\\u9898\",\"\\u5177\\u4f53\\u505a\\u6cd5\",\"\\u6765\\u6e90\\u7c7b\\u578b\",\"\\u5b8c\\u6210\\u6807\\u51c6\"],\"rows\":[[\"\\u6750\\u6599\\u6574\\u7406\",\"\\u5efa\\u8bae\\u6bcf\\u5468\\u7ec3\\u4e60\\u4e00\\u6b21\",\"\\u8865\\u5145\\u5efa\\u8bae\",\"\\u80fd\\u533a\\u5206\\u4e3b\\u5f20\\u4e0e\\u4e8b\\u5b9e\"]],\"title\":\"\\u7ec3\\u4e60\\u5efa\\u8bae\"}-supported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_supplementary_advice_rules_preserve_factual_checks_and_independent_verdict[{\"columns\":[\"\\u4e3b\\u9898\",\"\\u5177\\u4f53\\u505a\\u6cd5\",\"\\u6765\\u6e90\\u7c7b\\u578b\",\"\\u5b8c\\u6210\\u6807\\u51c6\"],\"rows\":[[\"\\u6750\\u6599\\u6574\\u7406\",\"\\u539f\\u6587\\u89c4\\u5b9a\\u6bcf\\u5468\\u7ec3\\u4e60\\u4e00\\u6b21\",\"\\u539f\\u6587\\u660e\\u786e\",\"\\u5fc5\\u987b\\u901a\\u8fc7 HR \\u5ba1\\u6279\"]],\"title\":\"\\u7ec3\\u4e60\\u5efa\\u8bae\"}-unsupported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_sixty_one_evidence_verdict_fits_explicit_v5_capacity_and_restores_canonical_ids": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_sixty_one_row_summary_preserves_text_but_full_schema_exceeds_old_input_capacity": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_checks_every_reference_even_among_duplicates[ids0-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_checks_every_reference_even_among_duplicates[ids1-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_checks_every_reference_even_among_duplicates[ids2-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_checks_every_reference_even_among_duplicates[ids3-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_checks_every_reference_even_among_duplicates[ids4-ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_canonical_id_cannot_be_used_as_private_quote_id": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_rejects_repeated_quote_even_within_selected_scope": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_duplicate_normalization_does_not_bypass_wire_contract[payload0]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_duplicate_normalization_does_not_bypass_wire_contract[payload1]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_duplicate_normalization_does_not_bypass_wire_contract[payload2]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_duplicate_normalization_does_not_bypass_wire_contract[payload3]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_duplicate_normalization_does_not_bypass_wire_contract[payload4]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_quote_alignment_never_overrides_typed_semantic_rejection[document0]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_quote_alignment_never_overrides_typed_semantic_rejection[document1]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_recommendation_private_verdict_maps_without_changing_shared_contract[False-acceptable-supported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_recommendation_private_verdict_maps_without_changing_shared_contract[False-unacceptable-unsupported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_recommendation_private_verdict_maps_without_changing_shared_contract[False-supported-supported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_recommendation_private_verdict_maps_without_changing_shared_contract[False-unsupported-unsupported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_recommendation_private_verdict_maps_without_changing_shared_contract[True-acceptable-supported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_recommendation_private_verdict_maps_without_changing_shared_contract[True-unacceptable-unsupported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_recommendation_private_verdict_maps_without_changing_shared_contract[True-supported-supported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_recommendation_private_verdict_maps_without_changing_shared_contract[True-unsupported-unsupported]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_cannot_authorize_facts_or_inferences[acceptable-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_cannot_authorize_facts_or_inferences[acceptable-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_cannot_authorize_facts_or_inferences[unacceptable-fact]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_cannot_authorize_facts_or_inferences[unacceptable-inference]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_preserves_original_response_and_scope_guards[response0-RESPONSE_INVALID]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_preserves_original_response_and_scope_guards[response1-RESPONSE_INVALID]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_preserves_original_response_and_scope_guards[response2-SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_preserves_original_response_and_scope_guards[response3-SCOPE_MISMATCH]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_advice_verdict_preserves_original_response_and_scope_guards[response4-RESPONSE_INVALID]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_record_partition_is_lossless_and_does_not_promote_preserved_cells[supplementary0]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_record_partition_is_lossless_and_does_not_promote_preserved_cells[supplementary1]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_record_partition_is_lossless_and_does_not_promote_preserved_cells[supplementary2]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_content_keeps_documents_and_unknown_fields_without_partial_extraction[{\"audience\":\"Reader\",\"body\":\"Propose a weekly writing exercise.\",\"items\":[],\"note\":\"\",\"schema_version\":\"attachment-document.v2\",\"slot\":\"recommendation\",\"title\":\"\"}-document]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_content_keeps_documents_and_unknown_fields_without_partial_extraction[{\"title\":\"Unknown\",\"columns\":[\"A\",\"B\"],\"rows\":[[\"x\",\"y\"]],\"extra\":\"policy requires it\"}-unparsed]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_content_keeps_documents_and_unknown_fields_without_partial_extraction[Propose a weekly writing exercise; policy assigns HR enforcement.-unparsed]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_private_typed_content_cannot_escape_original_input_budget": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_provider_timeout_is_distinct_from_provider_unavailable": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_preserves_safe_published_model_failure_categories": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_independently_approves_only_original_evidence_ids": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_rejects_empty_scope_escape_and_unsupported_decisions": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_fails_closed_for_provider_or_strict_json_failure": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_logs_provider_failure_with_request_context_but_without_prompt": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_never_reads_unreferenced_bundle_evidence": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_validates_complete_claim_scope_before_provider_call": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_fails_closed_when_all_raw_evidence_cannot_fit_one_prompt": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_clips_provider_timeout_to_external_budget[False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_clips_provider_timeout_to_external_budget[True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_rejects_provider_response_returned_after_external_timeout[False]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_rejects_provider_response_returned_after_external_timeout[True]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_verifier_uses_one_raw_evidence_prompt_for_multi_attachment_claim": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_attachment_semantic_entailment_verifier::test_v5_positive_proof_capacity_refuses_before_call_without_truncating_units": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "tests.evaluation.test_attachment_targeted_retrieval_v1::test_catalogue_schema_guard_bindings_and_safe_content": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "tests.evaluation.test_attachment_targeted_retrieval_v1::test_strategy_and_ranker_meet_v1_thresholds": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "tests.evaluation.test_attachment_targeted_retrieval_v1::test_catalogue_is_isolated_from_training_candidates": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "tests.evaluation.test_execution_evidence_frozen_eval::test_frozen_catalogue_has_exact_schema_and_capability_coverage": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "tests.evaluation.test_execution_evidence_frozen_eval::test_frozen_catalogue_content_hash_is_immutable": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "tests.evaluation.test_execution_evidence_frozen_eval::test_frozen_catalogue_contains_only_safe_semantic_projections": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "tests.evaluation.test_execution_evidence_frozen_eval::test_every_frozen_case_points_to_real_executable_guard_tests": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "tests.evaluation.test_execution_evidence_frozen_eval::test_training_candidates_are_isolated_by_exact_normalized_and_jaccard_gate": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "tests.evaluation.test_execution_evidence_frozen_eval::test_offline_promotion_loader_keeps_safe_query_shapes_in_isolation_set": {
+      "status": "PASS",
+      "report": "evaluation"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > keeps permission refusal visible and out of successful dialogue history": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > rejects a previous actor's late list after the new actor has hydrated and clears both message caches": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > ignores late dialogue history after an identity change": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > ignores late chat history after an identity change": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > binds preparation, stream and final trace to the submitted session while viewing another": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > does not submit stale dialogue preparation under a new identity": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > does not submit stale chat preparation under a new identity": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > aborts an old stream and ignores late callbacks and finally while the new actor is streaming": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > recovers a report completed after its SSE connection drops": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > tries one bounded recovery after start even before task progress": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > passes clarification only to its own session next turn and clears it after resolution": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > cancels deleted dialogue preparation without recreating the deleted session": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > cancels deleted chat preparation without recreating the deleted session": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > ignores cancelled dialogue callbacks and finally after a new request starts": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > ignores cancelled chat callbacks and finally after a new request starts": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/stores/chat.lifecycle.test.ts::chat identity and request lifecycle > drops a previous actor's late title suggestion before issuing a rename": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects invalid v2 capability metadata {\"capabilities\":[{\"capability_id\":\"x\",\"enabled\":false}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects invalid v2 capability metadata {\"capabilities\":[{\"capability_id\":\"x\",\"enabled\":true,\"disabled_reason\":\"disabled\"}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects invalid v2 capability metadata {\"capabilities\":[{\"capability_id\":\"x\",\"enabled\":true,\"extra\":true}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects invalid v2 capability metadata {\"capabilities\":[{\"capability_id\":\"x\",\"enabled\":true},{\"capability_id\":\"x\",\"enabled\":true}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > retains explicit presentation capabilities and rejects a changed final presentation": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > reconstructs every original value, citation, binding and exact Decimal without a fake ViewModel": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > never receives future metric/row/period values in block headers": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects changed request identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects changed view identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects changed sequence identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects changed version identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects changed extra identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > rejects duplicates, skipped events, incomplete completion and data after an error": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > fails closed if the final sealed result differs from received facts or provenance": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v1' > keeps the original complete-view protocol compatible when not negotiated": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects invalid v2 capability metadata {\"capabilities\":[{\"capability_id\":\"x\",\"enabled\":false}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects invalid v2 capability metadata {\"capabilities\":[{\"capability_id\":\"x\",\"enabled\":true,\"disabled_reason\":\"disabled\"}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects invalid v2 capability metadata {\"capabilities\":[{\"capability_id\":\"x\",\"enabled\":true,\"extra\":true}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects invalid v2 capability metadata {\"capabilities\":[{\"capability_id\":\"x\",\"enabled\":true},{\"capability_id\":\"x\",\"enabled\":true}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > retains explicit presentation capabilities and rejects a changed final presentation": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > reconstructs every original value, citation, binding and exact Decimal without a fake ViewModel": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > never receives future metric/row/period values in block headers": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects changed request identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects changed view identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects changed sequence identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects changed version identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects changed extra identity or shape": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > rejects duplicates, skipped events, incomplete completion and data after an error": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > fails closed if the final sealed result differs from received facts or provenance": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::Delivery stream cross-language 'answer-view-model.v2' > keeps the original complete-view protocol compatible when not negotiated": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/deliveryStream.test.ts::rejects a half period, duplicate row and imprecise V2 value before rendering it": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > accepts legacy and bounded windows with omitted count undefined": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > accepts legacy and bounded windows with omitted count 0": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > accepts legacy and bounded windows with omitted count 3": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > rejects an invalid omitted count -1": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > rejects an invalid omitted count null": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > rejects an invalid omitted count 1.5": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > rejects an invalid omitted count 3": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > rejects an invalid omitted count 9007199254740992": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > accepts progress inside the existing stream and still requires done": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > rejects invalid progress": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.progress.test.ts::negotiated progress parser > rejects progress after an error or done": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts queued then succeeded office tasks with exact pins and verified artifact identity": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts the running office state without artifacts": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts the verifying office state without artifacts": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts the failed office state without artifacts": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts the cancelling office state without artifacts": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts the cancelled office state without artifacts": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts the timed_out office state without artifacts": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"status\":\"ready\"}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"contract_version\":\"office-skill-run.v2\"}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"run_id\":42}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"session_id\":{}}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"error_code\":{\"private\":true}}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"skill_pin\":null}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"skill_pin\":{\"skill_id\":\"office.meeting-minutes\",\"revision\":0,\"skill_version\":\"1.0.0\",\"content_hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"skill_pin\":{\"skill_id\":\"office.meeting-minutes\",\"revision\":1.1,\"skill_version\":\"1.0.0\",\"content_hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"skill_pin\":{\"skill_id\":\"unnamespaced\",\"revision\":1,\"skill_version\":\"1.0.0\",\"content_hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"skill_pin\":{\"skill_id\":\"office.meeting-minutes\",\"revision\":1,\"skill_version\":\"latest\",\"content_hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"skill_pin\":{\"skill_id\":\"office.meeting-minutes\",\"revision\":1,\"skill_version\":\"1.0.0\",\"content_hash\":\"unverified\"}}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"skill_pin\":{\"skill_id\":\"office.meeting-minutes\",\"revision\":1,\"skill_version\":\"1.0.0\",\"content_hash\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"status\":\"succeeded\",\"artifacts\":[]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"status\":\"succeeded\",\"artifacts\":[{\"artifact_id\":\"office-artifact\",\"filename\":\"合成会议.docx\",\"media_type\":\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\",\"size_bytes\":1024,\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"verified_content_hash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}],\"error_code\":\"verification_failed\"}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"status\":\"succeeded\",\"artifacts\":[null]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"status\":\"succeeded\",\"artifacts\":[{\"artifact_id\":\"office-artifact\",\"filename\":\"合成会议.docx\",\"media_type\":\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\",\"size_bytes\":1024,\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"verified_content_hash\":\"candidate\"}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"status\":\"succeeded\",\"artifacts\":[{\"artifact_id\":\"office-artifact\",\"filename\":\"合成会议.docx\",\"media_type\":\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\",\"size_bytes\":1024,\"sha256\":\"wrong\",\"verified_content_hash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"status\":\"succeeded\",\"artifacts\":[{\"artifact_id\":\"office-artifact\",\"filename\":\"../candidate.docx\",\"media_type\":\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\",\"size_bytes\":1024,\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"verified_content_hash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed office data without emitting it: {\"status\":\"succeeded\",\"artifacts\":[{\"artifact_id\":\"office-artifact\",\"filename\":\"..\",\"media_type\":\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\",\"size_bytes\":1024,\"sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"verified_content_hash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}]}": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > never exposes candidate artifacts in queued": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > never exposes candidate artifacts in running": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > never exposes candidate artifacts in verifying": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > never exposes candidate artifacts in failed": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > never exposes candidate artifacts in cancelling": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > never exposes candidate artifacts in cancelled": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > never exposes candidate artifacts in timed_out": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects office events belonging to a different request": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > keeps office events inside start/error/done sequencing": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts one pending report summary before the final answer and rejects premature ready or foreign views": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > preserves server PDF/DOCX full-revision citation locators ('revision:r1:page:2:table:1:chars:80-1…')": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > preserves server PDF/DOCX full-revision citation locators ('revision:r2:body:3:table:chars:10-80')": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > preserves subject choices and rejects duplicate or fabricated all-choice views": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > requires done at EOF even for empty/error streams ()": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > requires done at EOF even for empty/error streams (event: start data: {\"type\":\"start\"}  )": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > requires done at EOF even for empty/error streams (event: error data: {\"type\":\"error\",\"code\":\"unavailable\",\"message\":\"failed\"}  )": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > preserves CRLF boundaries split across reads and accepts an unterminated done block": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > dispatches events by explicit SSE event type across chunk boundaries": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts safe public web citations and rejects unsafe legacy links": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects payloads whose type does not match the SSE event name": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > parses retrieval and citations events by explicit event name": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves authorized resource selection trace metadata": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed authorized resource selection trace metadata": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects answer_delta after error": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > parses one final answer_view before done and rejects duplicates": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates native temporary attachment citations in AnswerViewModelV1": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > version-dispatches AnswerViewModelV2 without coercing Decimal strings": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects a numeric Decimal value in AnswerViewModelV2": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts V2 report artifact/actions blocks and validates its inline KPI summary": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects answer_view after error": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > preserves optional governed table presentation metadata": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves governed table source metadata": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed governed table source metadata": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects unsupported table presentation metadata": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves a QR-09 clarification credential": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects malformed QR-09 clarification credentials": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves the routing route terminal stage": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves the authorization route terminal stage": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves the execution route terminal stage": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves the evidence route terminal stage": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves the analysis route terminal stage": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > validates and preserves the delivery route terminal stage": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > accepts missing or null route terminal stage projections": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects an unknown non-null route terminal stage": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::SseParser > rejects events after done": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/sseParser.test.ts::accepts verified workbook counts and rejects unverified or malformed summaries": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > displays only the completed semantic sections while the answer is running": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > accepts successive live SSE sections, then a final view and completion": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > rejects foreign request": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > rejects gap": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > rejects duplicate": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > rejects unknown version": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > rejects unverified kind": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > rejects missing citation": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > rejects foreign evidence": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > accepts the existing multi-goal final text contract after verified sections": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > preserves a distinct trace identity and rejects switching it mid-request": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > cannot finish successfully without a final result or emit after an error/final view": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > never shows a stale partial panel after complete": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "src/utils/verifiedSections.test.ts::verified sections > never shows a stale partial panel after error": {
+      "status": "PASS",
+      "report": "frontend"
+    },
+    "app.tests.test_verified_section_stream::test_incremental_verifier_preserves_completed_facts_without_inventing_missing_results[missing]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_incremental_verifier_preserves_completed_facts_without_inventing_missing_results[duplicate]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_incremental_verifier_preserves_completed_facts_without_inventing_missing_results[unknown_index]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_incremental_verifier_preserves_completed_facts_without_inventing_missing_results[technical]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_incremental_verifier_preserves_completed_facts_without_inventing_missing_results[denied]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_verified_section_stream::test_incremental_verifier_preserves_completed_facts_without_inventing_missing_results[cancelled]": {
+      "status": "PASS",
+      "report": "incremental-final"
+    },
+    "app.tests.test_runtime_simplification::test_parsed_long_document_preserves_all_text_and_locators_in_fewer_reads[md]": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_runtime_simplification::test_parsed_long_document_preserves_all_text_and_locators_in_fewer_reads[docx]": {
+      "status": "PASS",
+      "report": "materials"
+    },
+    "app.tests.test_bounded_attachment_read::test_comparison_title_hint_respects_row_evidence_and_keeps_original_candidate": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_summary_submits_native_rows_for_independent_review[\\u8bf7\\u603b\\u7ed3\\u8fd9\\u4efd\\u6587\\u4ef6-True]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_summary_submits_native_rows_for_independent_review[\\u8bf7\\u7b80\\u77ed\\u603b\\u7ed3\\u8fd9\\u4efd\\u6587\\u4ef6-False]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_document_summary_processes_tail_before_early_submission": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_partial_read_keeps_original_locations_and_targeted_reread": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_summary_scope_keeps_topic_and_discussion_requests_local[\\u8bf7\\u5e2e\\u6211\\u7b80\\u8981\\u6982\\u62ec\\u8fd9\\u4efd\\u624b\\u518c\\u7684\\u4e3b\\u8981\\u5185\\u5bb9\\u3002-True]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_summary_scope_keeps_topic_and_discussion_requests_local[Summarize the attached document.-True]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_summary_scope_keeps_topic_and_discussion_requests_local[\\u8bf7\\u603b\\u7ed3\\u6587\\u4ef6\\uff08\\u4ec5\\u7b2c\\u4e8c\\u7ae0\\uff09\\u3002-False]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_summary_scope_keeps_topic_and_discussion_requests_local[\\u8bf7\\u53ea\\u603b\\u7ed3\\u8fd9\\u4efd\\u624b\\u518c\\u91cc\\u5173\\u4e8e T30H \\u7684\\u90e8\\u5206\\u3002-False]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_summary_scope_keeps_topic_and_discussion_requests_local[\\u4e0d\\u8981\\u8bfb\\u53d6\\u9644\\u4ef6\\uff0c\\u53ea\\u89e3\\u91ca\\u5982\\u4f55\\u603b\\u7ed3\\u5168\\u6587\\u3002-False]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_summary_of_all_selected_attachments_reads_each_before_submission": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_context_budget_failure_reports_unread_summary_range": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_literal_query_miss_explains_recovery_without_claiming_absence": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_sequential_pages_reach_beyond_visible_index_and_bind_all_read_text": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_tool_can_select_the_existing_read_limit_without_splitting_short_source": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_long_english_chunk_is_not_an_empty_non_advancing_read": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_graph_passes_new_range_to_model_and_records_real_read_operations": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_model_reads_one_copy_while_exact_excerpt_and_saved_source_keep_full_text": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_attachment_read::test_multiple_distinct_gaps_can_be_read_before_export_beyond_three_calls": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_revision_keeps_recent_read_and_can_recover_prior_source_text": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_aged_review_preserves_revision_scope_and_unknown_without_certifying_it": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_step_links_graph_request_receipt_and_next_task_projection": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_model_setup_failure_is_measured_and_does_not_become_completed": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_provider_attempts_keep_step_identity_and_downstream_role_separate": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[None]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[source_ref]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[source_version]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[content_sha256]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[text]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[locator]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_over_256_messages_project_without_mutating_checkpoint_or_pairing": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_model_window_pressure_is_measured_with_tools_and_output_reserve": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_large_irreducible_latest_observation_stops_instead_of_truncating": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_compaction_cannot_hide_invalid_or_pending_tool_history[undeclared]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_compaction_cannot_hide_invalid_or_pending_tool_history[orphan]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_compaction_cannot_hide_invalid_or_pending_tool_history[pending]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_receipts_keep_failure_and_canonical_result_reference_without_rewriting_status": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_no_progress_reuses_then_stops_by_unchanged_state_not_task_step_count": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_successful_side_effect_is_not_repeated_after_other_progress": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_evidence_refusal_is_not_misreported_as_an_authorization_denial": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_reused_native_error_keeps_its_tool_status": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_malformed_call_identity_changes_do_not_disguise_identical_invalid_arguments": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_progress_fingerprint_ignores_transport_ticks_but_tracks_new_verified_material": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_read_justification_and_chunk_order_cannot_disguise_the_same_execution": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_bridge_stops_oversized_current_requirements_before_provider_io": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_wire_keeps_completed_exchanges_before_mutable_step_context[read_attachment]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_wire_keeps_completed_exchanges_before_mutable_step_context[fixed_monthly_query]": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_productive_graph_crosses_256_messages_and_recovers_after_resume": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_repeated_unavailable_call_stops_without_guessing_another_permission": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_successful_write_reuses_real_receipt_without_repeating_the_side_effect": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_native_parameter_error_remains_correctable_in_the_same_graph": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_replayed_native_error_is_not_relabelled_success_before_a_real_correction": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_identical_malformed_arguments_with_a_new_call_id_do_not_loop": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_bounded_context_retention::test_corrected_malformed_arguments_are_allowed_and_cancellation_still_wins": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_projection_failure_logs_structure_without_document_body": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_partial_document_without_summary_keeps_citation_selection_closed[rejected_slots0]": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_partial_document_without_summary_keeps_citation_selection_closed[rejected_slots1]": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_partial_document_without_summary_keeps_citation_selection_closed[rejected_slots2]": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_attachment_delivery_builds_closed_answer_view_using_public_catalog_only": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_typed_attachment_preserves_late_verified_sections_within_block_budget[0]": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_typed_attachment_preserves_late_verified_sections_within_block_budget[9]": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_limited_attachment_delivery_keeps_limitation_visible": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_semantic_attachment_delivery_hides_exact_coverage_claims": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_attachment_delivery_rejects_non_attachment_evidence": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_attachment_delivery_allows_unused_bundle_items_but_requires_selected_hashes[False-True]": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_attachment_delivery_allows_unused_bundle_items_but_requires_selected_hashes[True-True]": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_attachment_delivery_allows_unused_bundle_items_but_requires_selected_hashes[False-False]": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_attachment_delivery_returns_stable_catalog_failures": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_attachment_delivery_requires_active_scope_grant": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_full_text_delivery::test_exact_original_sections_survive_semantic_timeout_without_claiming_full_delivery": {
+      "status": "PASS",
+      "report": "fulltext-green"
+    },
+    "app.tests.test_attachment_targeted_delivery::test_targeted_delivery_limits_citations_to_actual_hit_subset_and_surfaces_scope_notice": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_attachment_targeted_delivery::test_targeted_delivery_projects_no_hit_as_citation_free_typed_refusal": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_attachment_targeted_delivery::test_targeted_delivery_projects_low_confidence_as_citation_free_typed_refusal": {
+      "status": "PASS",
+      "report": "compatibility"
+    },
+    "app.tests.test_attachment_targeted_delivery::test_targeted_delivery_rejects_analysis_hit_scope_that_exceeds_cited_evidence": {
+      "status": "PASS",
+      "report": "compatibility"
+    }
+  },
+  "source_fingerprints": {
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": {
+      "current_sha256": "c8c8642e932011585722323c0404deaef256527873d23daf16a2b6f4093bd6e3",
+      "saved_before_sha256": "e141d99ed627b5ba5fe519d9dc1d9ab7b2681ce3e14e1584609986b62756e152"
+    },
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py": {
+      "current_sha256": "45fd6dc062d925eb21497b319a8418942a377457d68d6b0022d083c8add6b50f",
+      "saved_before_sha256": "acb2a5f365c49e6ffd0ec346025ca9fa1e1e395cdc42925e7f028f7ce3949f65"
+    },
+    "apps/api/app/domain/agent_run/attachment_read.py": {
+      "current_sha256": "68eec0f1c668da782204ef9dcf5fa94f0ad1154cd1b054d20657fd3ca6ee0000",
+      "saved_before_sha256": "b87ae716c03705641c79198e7df9ac5cacb2db277982b841a0d4325a149bfc06"
+    },
+    "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py": {
+      "current_sha256": "897b11093750fcd16349b2101b1fb18975d8ab8d0c06e1d502877d859fbbd65c",
+      "saved_before_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f"
+    },
+    "apps/api/app/application/analysis/claim_verifier_v2.py": {
+      "current_sha256": "086492d32a01fe18da33f14cb3a09856c53ab3ba2906c6c6076ef532bd23dd0e",
+      "saved_before_sha256": "68eee66130452f257f3dac24cc4c66710c7b1f38e6ad6c503594ede1c31005a1"
+    },
+    "apps/api/app/domain/agent_run/analysis_strategy_ports.py": {
+      "current_sha256": "0ec9d5e20a83238bab368fe935a763e36e70d0e5e5ae1959e2c50897399df46f",
+      "saved_before_sha256": null
+    }
+  },
+  "concurrent_edits": "Saved before files include later parallel edits; do not restore entire files. Concurrent coverage_record_coordinates changes are not this refactor."
+}

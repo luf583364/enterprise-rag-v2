@@ -1,0 +1,64 @@
+{
+  "rollback_state": {
+    "active_release_id": "e417044a02a94a41a803c4ee017d99bf",
+    "activation_revision": 13,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-02T16:32:28.227964Z"
+  },
+  "draft_semantically_restored": true,
+  "release_semantically_matches_original": true,
+  "artifact_checks": [
+    {
+      "case": "dsh-comparison-integrated19-2",
+      "status": 200,
+      "sha256": "df98012f1a5b2a460ef91d14019e8966b3132a9ec060d406b947470c35c4ebde",
+      "expected_sha256": "df98012f1a5b2a460ef91d14019e8966b3132a9ec060d406b947470c35c4ebde",
+      "local_sha256": "df98012f1a5b2a460ef91d14019e8966b3132a9ec060d406b947470c35c4ebde",
+      "local_mtime_ns": 1793634601488046300,
+      "mtime_precedes_rollback": true,
+      "matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated19-3",
+      "status": 200,
+      "sha256": "f1c41e6b4142a20c9a98111e91f5dc0320f24b20104d6b0a7fcea931cb1abf0b",
+      "expected_sha256": "f1c41e6b4142a20c9a98111e91f5dc0320f24b20104d6b0a7fcea931cb1abf0b",
+      "local_sha256": "f1c41e6b4142a20c9a98111e91f5dc0320f24b20104d6b0a7fcea931cb1abf0b",
+      "local_mtime_ns": 1793634736793923700,
+      "mtime_precedes_rollback": true,
+      "matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated21-2",
+      "status": 200,
+      "sha256": "aea41785b7229532dee60a5afaf50781189dea3cd34ce1baf9a1ab1631a8df21",
+      "expected_sha256": "aea41785b7229532dee60a5afaf50781189dea3cd34ce1baf9a1ab1631a8df21",
+      "local_sha256": "aea41785b7229532dee60a5afaf50781189dea3cd34ce1baf9a1ab1631a8df21",
+      "local_mtime_ns": 1793636997726201000,
+      "mtime_precedes_rollback": true,
+      "matches": true
+    },
+    {
+      "case": "dsh-comparison-integrated21-3",
+      "status": 200,
+      "sha256": "bf4c5ff99f2326a225697367480679c203b1aaa854cbf384190da529fed31fb4",
+      "expected_sha256": "bf4c5ff99f2326a225697367480679c203b1aaa854cbf384190da529fed31fb4",
+      "local_sha256": "bf4c5ff99f2326a225697367480679c203b1aaa854cbf384190da529fed31fb4",
+      "local_mtime_ns": 1793637071109787000,
+      "mtime_precedes_rollback": true,
+      "matches": true
+    }
+  ],
+  "history_checks": [
+    {
+      "version": "19",
+      "status": 200
+    },
+    {
+      "version": "21",
+      "status": 200
+    }
+  ],
+  "role_extended": false,
+  "prior19_mtimes_unchanged": true
+}

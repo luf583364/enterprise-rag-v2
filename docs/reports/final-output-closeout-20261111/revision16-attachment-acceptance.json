@@ -1,0 +1,166 @@
+{
+  "case": "07",
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "approved_limits": {
+    "calls": 88,
+    "tokens": 1200000,
+    "seconds": 3600,
+    "deadline_epoch": 1794456379.0
+  },
+  "actual_usage": {
+    "charged_calls": 52,
+    "actual_tokens": 475296
+  },
+  "runs": [
+    {
+      "instance": "a",
+      "source_manifest_sha256": "ae6a5df2951bce72843c40804b16b42430d0e1c6f526496a6ea487b3e65aa69d",
+      "loaded_alignment_sha256": "0963aca4d5dee6e9fc022b4e0b451eaebe3eb7d8302952ad4ef47a0fc16206fd",
+      "charged_calls": 28,
+      "actual_tokens": 238490,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 44,
+        "tokens": 600000,
+        "seconds": 1200,
+        "authorized_deadline": 1794456379.0
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 28,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 127.048,
+      "done": true,
+      "sse_body_sha256": "9c426c1a0de19b474aa0db5ecd121ad0f7a3b226738ebebb938cfd30e485fd00",
+      "history_body_sha256": "9c426c1a0de19b474aa0db5ecd121ad0f7a3b226738ebebb938cfd30e485fd00",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "ready",
+      "last_progress": "completed",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 4661,
+      "runtime_pid": 26868,
+      "loaded_policy_sha256": "58f223696be91dd6025115bbdc1d7d486d715bcbc9373758bc2f0c9a87e8098a",
+      "loaded_verifier_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "factual_delivery_passed": true,
+      "failing_frozen_item": null,
+      "final_answer_file": "revision16-attachment-a-answer.md"
+    },
+    {
+      "instance": "b",
+      "source_manifest_sha256": "ae6a5df2951bce72843c40804b16b42430d0e1c6f526496a6ea487b3e65aa69d",
+      "loaded_alignment_sha256": "0963aca4d5dee6e9fc022b4e0b451eaebe3eb7d8302952ad4ef47a0fc16206fd",
+      "charged_calls": 24,
+      "actual_tokens": 236806,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 60,
+        "tokens": 961510,
+        "seconds": 1200,
+        "authorized_deadline": 1794456379.0
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 24,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 86.884,
+      "done": true,
+      "sse_body_sha256": "e68d0980792c813370008997a573f42efa329e778c4f481e5dc09b7c6f499a36",
+      "history_body_sha256": "e68d0980792c813370008997a573f42efa329e778c4f481e5dc09b7c6f499a36",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "partial",
+      "last_progress": "limited",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 4498,
+      "runtime_pid": 33788,
+      "loaded_policy_sha256": "58f223696be91dd6025115bbdc1d7d486d715bcbc9373758bc2f0c9a87e8098a",
+      "loaded_verifier_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "factual_delivery_passed": false,
+      "failing_frozen_item": "A01 row absent; 3 malformed repair calls, stopped on repeated invalid arguments without budget exhaustion",
+      "final_answer_file": "revision16-attachment-b-answer.md"
+    }
+  ],
+  "attachment_output_policy_revision": 16,
+  "score": 90,
+  "phase_status": "not_passed",
+  "browser_history_copy_checks": [
+    {
+      "case": "07",
+      "instance": "a",
+      "kind": "actual_API_final_history_in_current_theme",
+      "historyBodyEqual": true,
+      "status": "ready",
+      "copyWitnesses": [
+        "DEMO-A01",
+        "DEMO-B02",
+        "DEMO-C03",
+        "保修",
+        "负责人"
+      ],
+      "metrics": {
+        "viewportFits": true,
+        "tables": [
+          {
+            "rows": 4,
+            "reachable": true
+          },
+          {
+            "rows": 4,
+            "reachable": true
+          }
+        ]
+      },
+      "historyBodySha256": "9c426c1a0de19b474aa0db5ecd121ad0f7a3b226738ebebb938cfd30e485fd00"
+    },
+    {
+      "case": "07",
+      "instance": "b",
+      "kind": "actual_API_final_history_in_current_theme",
+      "historyBodyEqual": true,
+      "status": "partial",
+      "copyWitnesses": [
+        "DEMO-B02",
+        "DEMO-C03",
+        "保修",
+        "负责人"
+      ],
+      "metrics": {
+        "viewportFits": true,
+        "tables": [
+          {
+            "rows": 4,
+            "reachable": true
+          },
+          {
+            "rows": 4,
+            "reachable": true
+          },
+          {
+            "rows": 3,
+            "reachable": true
+          }
+        ]
+      },
+      "historyBodySha256": "e68d0980792c813370008997a573f42efa329e778c4f481e5dc09b7c6f499a36"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "status": 200,
+  "body": {
+    "contractVersion": "available-managed-skills.v1",
+    "entries": []
+  }
+}

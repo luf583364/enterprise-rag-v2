@@ -1,0 +1,86 @@
+[
+  {
+    "path": "apps/api/app/api/chat.py",
+    "sha256": "47a617f305f0b1961097c701e166a7194322b913b3e31df3764b01b09348076c"
+  },
+  {
+    "path": "apps/api/app/api/bounded_agent.py",
+    "sha256": "c188f749446424be3721c0529e9db499ffa6a14156c208d8f600592512f276c4"
+  },
+  {
+    "path": "apps/api/app/core/config.py",
+    "sha256": "ea0b7c15407acef1a7ec45964af61b8c84ef842e09536f858236bc39d0ad7cf6"
+  },
+  {
+    "path": "apps/api/app/main.py",
+    "sha256": "431bb8ae1f8950913c4893f2603356104e5f4bab1a2834207b0c97ccc8aad1ef"
+  },
+  {
+    "path": "apps/api/app/application/chat_model_sources.py",
+    "sha256": "8f4881d1c3bce9c206fa46b2fd76c181271837c756da8a41e01f3292ee597239"
+  },
+  {
+    "path": "apps/api/app/application/bounded_chat_agent.py",
+    "sha256": "d222f73dea9187bff39ff679a416f613f32a4532563c9bdc9a4f616752dd13ce"
+  },
+  {
+    "path": "apps/api/app/application/bounded_agent_online.py",
+    "sha256": "a53363edbe89e926707289f97c73e932ba5529ea28629ec71353a655e017d2b0"
+  },
+  {
+    "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+    "sha256": "87df93df80e581954df1238e3d52e8b1f0dcea1ef5f6986669bfac40cfc041c2"
+  },
+  {
+    "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+    "sha256": "9caaecc063cb7867da6bed0babd5bf092ad198eec2c6ffe0404e8da93d33a1a7"
+  },
+  {
+    "path": "apps/api/app/infrastructure/storage/bounded_agent_runs.py",
+    "sha256": "4441df0ab900a9ad9dd68fa8225f38abe0027a1f793ec3edef289ae6714e5da1"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/extracted_table.py",
+    "sha256": "d55887e4be7e12840aad7fb826f8d3e4bdfbe395aa5903e88ece39485fc1d274"
+  },
+  {
+    "path": "apps/api/pyproject.toml",
+    "sha256": "f0f1b53fef2752af76ae4055f4ab6c5df7d12e5a2f8b6753b09b71726904a6e2"
+  },
+  {
+    "path": "apps/api/app/schemas/bounded_agent.py",
+    "sha256": "ea1d2540664b36587f8d96771b1d8a7f26b7af41c80a538e864d3d63a762f2f8"
+  },
+  {
+    "path": "apps/api/app/application/goal_routing_service.py",
+    "sha256": "3695e545f434466406bb4803992288540c6aca9425b8c8e15b3e12164ada2802"
+  },
+  {
+    "path": "apps/api/app/application/route_plan_service.py",
+    "sha256": "ef96ade95b3d60822d26b3fa7cb741ab59431ae784f4439d6663314ed680ddbd"
+  },
+  {
+    "path": "apps/api/app/application/chat_service.py",
+    "sha256": "91dc9fd2b6682c57da9a89715770df848388fdc39ff83819b7dcf8e5322bf458"
+  },
+  {
+    "path": "apps/api/app/domain/context/attachment_query_strategy.py",
+    "sha256": "51a912892c174d3f827d2c7708f497e174bfe4e201b090238587b6c565516bbc"
+  },
+  {
+    "path": "apps/api/app/domain/context/chat_request_binding.py",
+    "sha256": "b89107810f1a489c31c0fa57ce96bb7e644a7dce249b6b4ff5f5a3e8d3d6811b"
+  },
+  {
+    "path": "apps/api/app/application/server_memory_service.py",
+    "sha256": "976f39f765d15d80b46a729b5467ec6a43e5a78b328a3d354c02f24f8fa947ab"
+  },
+  {
+    "path": "apps/api/app/domain/context/attachment_analysis.py",
+    "sha256": "8483992133be7496213d26a8bdd744374f18954042bfec38866bada11b6e65b7"
+  },
+  {
+    "path": "apps/api/app/application/knowledge_semantic_analysis.py",
+    "sha256": "daf2f3f298ef106005bd3e35d199a3fd7e83d99d819b483322e231937db88123"
+  }
+]

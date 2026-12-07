@@ -1,0 +1,60 @@
+{
+  "case": "integrated34-1",
+  "entry": "employee API",
+  "assessment": "Four sections and four source topics delivered; actionable baseline usable for downstream conversion, but not entirely accurate due unsupported assertions of improvisation and no unified theme. Parent decides continuation.",
+  "advice_baseline_before_r2": [
+    "每天为目标做具体推进，减少追问终极答案",
+    "每天一次第三视角复述",
+    "坚持书写",
+    "投入前分辨过程与结局的取舍",
+    "线下轻松活动或可靠中间人拓展陌生社交"
+  ],
+  "fixed_expected_row_count": null,
+  "read_top_level_text_absent": true,
+  "read_chunk_count": 10,
+  "read_chunk_text_chars": 3246,
+  "source_truncated": false,
+  "all_model_ids": [
+    "deepseek-v4-pro"
+  ],
+  "all_requests_non_thinking": true,
+  "draft_all_items_empty": true,
+  "structural_count_mismatch_correction_exercised": false,
+  "record_repair_exercised": false,
+  "last_history_contains_unified_improvisation_assertion": true,
+  "last_history_contains_supplementary_label": true,
+  "costs": {
+    "case": "dsh-comparison-integrated34-1",
+    "run_id": "cc7566e3067d9631909ccce194646fdf9efedd6fe63453f7b524a72af4bc305a",
+    "status": "completed",
+    "request_seconds": 47.347942699998384,
+    "timing_note": "Client request wall time.",
+    "first_answer_event_seconds": 42.3472943000088,
+    "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+    "agent_model_calls": 3,
+    "all_captured_model_calls": 10,
+    "calls_without_run_context": 0,
+    "history_selection_calls": 0,
+    "tool_enabled_model_calls": 3,
+    "non_tool_model_calls": 7,
+    "prompt_tokens": 50236,
+    "completion_tokens": 2261,
+    "reasoning_token_count": 0,
+    "total_tokens": 52497,
+    "usage_records_available": 10,
+    "currency_cost": null,
+    "currency_cost_note": "Provider response contains no monetary cost.",
+    "tools": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      },
+      {
+        "name": "submit_attachment_analysis",
+        "outcome": "submitted"
+      }
+    ],
+    "files": 0,
+    "errors": []
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "source": "logs\\query_log\\queries.jsonl",
+  "source_sha256": "a7fbd446ff4edbf6477485e8b27633034203c6107330fd0c6ba2feada6132380",
+  "selection": "last 5 stored db/hybrid log entries with db_query_id; not this audit requests",
+  "records": [
+    {
+      "request_id": "7e19cb1c-e956-4127-b25c-4b7ef5602dbc",
+      "ts": "2026-07-27T08:26:34.545982+00:00",
+      "route": "db",
+      "query_type": "sales_order",
+      "db_query_id": "sales_order_detail",
+      "latency_ms": 93,
+      "release_id": "rel-20260721-073257",
+      "refused": false,
+      "reason_codes": [
+        "ROUTE_PLAN_EXECUTION_ADAPTED",
+        "LEGACY_ROUTE_DB"
+      ],
+      "execution_invoked": true,
+      "authorization_outcome": "full",
+      "terminal_stage": "delivery",
+      "query_sha256": "8b202029b77dc92d9e3ab045b30b0a22fe3e441c6e2deb0fb19e7c19f9d4db16"
+    },
+    {
+      "request_id": "d0f32cfa-980f-4709-b41a-15b032e20c0e",
+      "ts": "2026-07-27T08:26:41.451558+00:00",
+      "route": "db",
+      "query_type": "sales_order",
+      "db_query_id": "sales_order_detail",
+      "latency_ms": 94,
+      "release_id": "rel-20260721-073257",
+      "refused": false,
+      "reason_codes": [
+        "ROUTE_PLAN_EXECUTION_ADAPTED",
+        "LEGACY_ROUTE_DB"
+      ],
+      "execution_invoked": true,
+      "authorization_outcome": "full",
+      "terminal_stage": "delivery",
+      "query_sha256": "8b202029b77dc92d9e3ab045b30b0a22fe3e441c6e2deb0fb19e7c19f9d4db16"
+    },
+    {
+      "request_id": "60c9208c-1d81-456f-9b9d-f87f69733d2a",
+      "ts": "2026-07-27T08:27:02.251592+00:00",
+      "route": "db",
+      "query_type": "sales_order",
+      "db_query_id": "sales_order_detail",
+      "latency_ms": 63,
+      "release_id": "rel-20260721-073257",
+      "refused": false,
+      "reason_codes": [
+        "ROUTE_PLAN_EXECUTION_ADAPTED",
+        "LEGACY_ROUTE_DB"
+      ],
+      "execution_invoked": true,
+      "authorization_outcome": "full",
+      "terminal_stage": "delivery",
+      "query_sha256": "8b202029b77dc92d9e3ab045b30b0a22fe3e441c6e2deb0fb19e7c19f9d4db16"
+    },
+    {
+      "request_id": "2ca76730-834e-4e43-bee9-bd9a1afaa2e4",
+      "ts": "2026-08-14T03:24:19.103223+00:00",
+      "route": "db",
+      "query_type": "sales_order",
+      "db_query_id": "sales_order_detail",
+      "latency_ms": 13500,
+      "release_id": "rel-20260721-073257",
+      "refused": false,
+      "reason_codes": [
+        "ROUTE_PLAN_EXECUTION_ADAPTED",
+        "LEGACY_ROUTE_DB"
+      ],
+      "execution_invoked": true,
+      "authorization_outcome": "full",
+      "terminal_stage": "delivery",
+      "query_sha256": "8b202029b77dc92d9e3ab045b30b0a22fe3e441c6e2deb0fb19e7c19f9d4db16"
+    },
+    {
+      "request_id": "9cef9b5f-7f99-4c33-a022-1d82e4ecca01",
+      "ts": "2026-08-24T06:58:55.988897+00:00",
+      "route": "db",
+      "query_type": "sales_order",
+      "db_query_id": "sales_order_detail",
+      "latency_ms": 13047,
+      "release_id": "rel-20260721-073257",
+      "refused": true,
+      "reason_codes": [
+        "DB_INTENT_MISSING_SLOT"
+      ],
+      "execution_invoked": true,
+      "authorization_outcome": "full",
+      "terminal_stage": "delivery",
+      "query_sha256": "7df7172181008f5aaaafaefbdf52580bbdbc934babf5c8325fe902107c42a250"
+    }
+  ],
+  "limitation": "Stored projection lacks original SQL result/row lineage and cannot prove current DB connectivity or numeric correctness"
+}

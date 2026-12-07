@@ -1,0 +1,10 @@
+[
+  {
+    "path": "apps/api/app/application/goal_verified_section_delivery.py",
+    "required_by": "apps/api/app/application/chat_service.py",
+    "reason": "missing module",
+    "category": "parallel-source import dependency",
+    "before_sha256": null,
+    "after_sha256": "3b4977bf725007091a3ef24e59131839d720725f275236b2a59fce6a90f818a2"
+  }
+]

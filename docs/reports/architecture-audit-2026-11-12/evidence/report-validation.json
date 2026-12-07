@@ -1,0 +1,9 @@
+{
+  "checked_at": "2026-11-12T15:51:00.149810+00:00",
+  "broken_links": [],
+  "out_of_bounds_source_lines": [],
+  "source_checkpoint_files": 82,
+  "encoding_checked": true,
+  "tests": "3 current read-only planner queries plus 4 pure parser cases; no whole test suite",
+  "limits": "Line-range validity is not semantic correctness; runtime source identity remains unconfirmed"
+}

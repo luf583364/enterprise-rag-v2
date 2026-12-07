@@ -1,0 +1,88 @@
+{
+  "started_at": "2026-10-25T15:54:58.926Z",
+  "kind": "docx",
+  "mocked_responses": 0,
+  "chat": [],
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/access-context",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/messages",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/report-notifications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/attachments/capability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions/session-43cbea45-4cb8-4a88-8378-afd5209ae79d/pending-task",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/tasks",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/availability",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/model-access/v1/chat-logo-assets/dece08699c594a07a5a9fcf9cc0465ee",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "gate": "failed",
+  "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('智能对话 73', { exact: true }).first()\u001b[22m\n\u001b[2m    - locator resolved to <span data-v-ca604cf1=\"\" class=\"session-title\">智能对话 73</span>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    56 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n",
+  "live_text": "A\n配色\n智能对话 81\n本次附件\n对话目录\n1\n个问题\n需求文档.docx\n\n请分析文件（需求文档.docx）。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。\n\n23:14\n复制\nDHE 助手\n23:16\n处理失败\n回答未完成\n\n附件分析模型响应超时，本次未生成可交付的分析结果。请稍后重试。\n\n这次回答没有完成\n\n你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。\n\n查看处理详情\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "finished_at": "2026-10-25T15:55:30.993Z"
+}

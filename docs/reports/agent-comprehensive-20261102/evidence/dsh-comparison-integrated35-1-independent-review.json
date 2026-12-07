@@ -1,0 +1,60 @@
+{
+  "case": "integrated35-1",
+  "entry": "employee API",
+  "actual_advice_baseline_before_r2": [
+    "用于工作/写作时区分观点与事实，将个人主张作为立场引述而不直接当依据",
+    "引用或评估车房钱相关社交做法时结合具体场景与价值观，不直接套用"
+  ],
+  "fixed_expected_rows": null,
+  "independent_quality": "Four sections and four topics complete; useful advice can support subsequent conversion, but embedded assertions that views have not been validated and that source describes screening rather than getting acquainted are stronger than source support.",
+  "actual_semantic_revision": {
+    "rejected_wire": 9,
+    "revision_wire": 10,
+    "candidate_indices": [
+      0
+    ],
+    "other_documents_unchanged": true,
+    "all_following_verdicts_positive": true,
+    "removed_unverified_production_claim": true
+  },
+  "record_repair_triggered": false,
+  "costs": {
+    "case": "dsh-comparison-integrated35-1",
+    "run_id": "21a6cd0077c3497ee0051ae74e96ebcedd9549d0b71e95c5601705fc616ee71e",
+    "status": "completed",
+    "request_seconds": 46.724626700000954,
+    "timing_note": "Client request wall time.",
+    "first_answer_event_seconds": 28.590133700010483,
+    "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+    "agent_model_calls": 3,
+    "all_captured_model_calls": 19,
+    "calls_without_run_context": 0,
+    "history_selection_calls": 0,
+    "tool_enabled_model_calls": 3,
+    "non_tool_model_calls": 16,
+    "prompt_tokens": 84081,
+    "completion_tokens": 1526,
+    "reasoning_token_count": 0,
+    "total_tokens": 85607,
+    "usage_records_available": 19,
+    "currency_cost": null,
+    "currency_cost_note": "Provider response contains no monetary cost.",
+    "tools": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      },
+      {
+        "name": "submit_attachment_analysis",
+        "outcome": "submitted"
+      },
+      {
+        "name": "revise_attachment_analysis",
+        "outcome": "submitted"
+      }
+    ],
+    "files": 0,
+    "errors": []
+  },
+  "graded_content_acceptance": "Pass for four-topic analysis and usable current advice; proceed to conversion. Two wording precision risks are nonblocking in their explicitly source-reading/recommendation context, not independent claims of external validation history or changed policy."
+}

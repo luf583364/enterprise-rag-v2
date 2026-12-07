@@ -1,0 +1,18 @@
+{
+  "status": "not_executed_window_expired",
+  "first_clock_after_start_instruction": "2026-11-03T12:09:27.5546375+08:00",
+  "latest_new_request_start": "2026-11-03T12:09:00+08:00",
+  "watchdog_hard_stop": "2026-11-03T12:09:30+08:00",
+  "user_permission_expiry": "2026-11-03T12:10:00+08:00",
+  "business_requests": 0,
+  "probes": 0,
+  "publications": 0,
+  "permission_changes": 0,
+  "runtime_sync": false,
+  "root_approved_domain_hash": "dd48c051396a21cdb61bc4e261e5fcb12f31e48f669098a616fa8e32eeda119c",
+  "actor_matches_actual29state": true,
+  "run_hash_algorithm_matches_actual29run": true,
+  "active_release_unchanged_from_last_verified": "bead626ffe0947208d5162d963965415",
+  "temporary_management_role": "remains revoked; no restoration attempted",
+  "recorded_at": "2026-11-03T04:10:06.648826+00:00"
+}

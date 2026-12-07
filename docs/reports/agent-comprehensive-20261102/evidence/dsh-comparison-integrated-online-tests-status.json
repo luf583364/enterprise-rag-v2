@@ -1,0 +1,7 @@
+{
+  "first_attempt": "pytest startup failed writing test.env to restricted OS temp; no tests ran",
+  "second_attempt": "interrupted before result after coordinator confirmed equivalent integrated regressions already passed",
+  "reused_evidence": "dsh-integrated-05.xml",
+  "reused_test_count": 27,
+  "claim": "No additional passing tests claimed by runtime subtask"
+}

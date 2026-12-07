@@ -1,0 +1,11 @@
+{
+  "status": "prepared_only",
+  "reuses_first": "dsh-comparison-integrated29-1",
+  "session": "c15fff501e994238a581644587ac0cd3",
+  "ref": "att_9336fe5fda934037b92138d03fe8c1e2",
+  "rollback_base": "58f496bc164645f2a0083fe5b92b1ec1",
+  "expiry": "2026-11-03T04:29:00Z",
+  "requests": 0,
+  "permission_changes": 0,
+  "pending": "Finalhash, regressiongreen and explicit parent start"
+}

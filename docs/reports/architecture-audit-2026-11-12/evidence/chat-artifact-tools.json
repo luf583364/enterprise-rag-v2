@@ -1,0 +1,186 @@
+{
+  "baseline_id": "audit-20261112-b01",
+  "observed_at": "2026-11-12T15:26:42.307143+00:00",
+  "tools": [
+    {
+      "tool": "recover_tool_observation",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 323,
+      "end_line": 339,
+      "arguments": "call_id: str, runtime: ToolRuntime",
+      "declared_contract": "Recover an archived tool observation from this task checkpoint. This is not a new read, permission or fact verification. Use only a call_id listed in a retention receipt.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "fixed_monthly_query",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 342,
+      "end_line": 420,
+      "arguments": "rule_id: str, period_start: str='', period_end_exclusive: str='', excel: bool=False, periods: Annotated[list[MonthlyPeriod], Field(max_length=4)] | None=None",
+      "declared_contract": "Query a granted metric for ALL months. Use start/end for one range OR periods for multiple disjoint quarters in ONE call. Optional Excel contains all requested ranges. Never split quarters into parallel calls; not for causal explanations.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "read_attachment",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 454,
+      "end_line": 555,
+      "arguments": "attachment_ref: str, chunk_ids: Annotated[list[str], Field(max_length=READ_CHUNK_LIMIT)]=[], query: Annotated[str | None, Field(min_length=1, max_length=200, description='One exact substring from the original text, not a list of keywords.')]=None, gap: AttachmentReadGap | None=None, start_at_chunk_id: str | None=None, whole_document: Annotated[bool, Field(description='Process this entire source in order for a whole-document summary.')]=False, previous_page_note: Annotated[str | None, Field(max_length=800, description='For a summary continuation, retain the previous page’s key points and supporting chunk IDs. Unverified working notes only.')]=None",
+      "declared_contract": "Read owned source text with stable chunk IDs, locations, coverage and version. Omit selectors for the first page. Use next_chunk_id from a sequential page as start_at_chunk_id to continue even beyond the visible index. For a targeted read, use chunk_ids or one exact substring query instead. Select only one method per call. cumulative_read_scope describes parser text across this run, not image or layout coverage. Explain missing content, impact, target and stop_when in gap when following up.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "read_generated_table",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 558,
+      "end_line": 569,
+      "arguments": "attachment_ref: str",
+      "declared_contract": "Read the selected completed workbook for a follow-up task, with actual delivered cells and row numbers. attachment_ref is its authorized original source. Does not read or retransmit original text. If a row lists required_chunk_ids, read those source chunks before submitting it for further source verification.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "write_extracted_excel",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 572,
+      "end_line": 607,
+      "arguments": "table: ExtractedTable",
+      "declared_contract": "Write source-bound Excel. source_ref is a read attachment ID, or user-input for text explicitly provided in this request. Every row needs an exact quote and values that are excerpts or null. sheet_name must be valid for Excel.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "submit_attachment_analysis",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 626,
+      "end_line": 683,
+      "arguments": "draft: AttachmentAnalysisDraftV1, sheet_name: Annotated[str | None, Field(description='Only for requested Excel with record_set rows. Omit for prose analysis.')]=None",
+      "declared_contract": "Submit source-bound analysis or recommendation records for independent verification and delivery. Read the owned source first. For Excel supply sheet_name and record_set claims with identical columns in requested row order; label original facts versus proposed suggestions explicitly. No raw narrative bypasses verification.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "revise_attachment_analysis",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 686,
+      "end_line": 845,
+      "arguments": "revisions: Annotated[list[AttachmentDraftRevision], Field(max_length=22)]=[], record_revisions: list[AttachmentRecordRevision]=[], additions: Annotated[list[AttachmentDraftClaimV1], Field(max_length=22)]=[]",
+      "declared_contract": "Correct rejected or coverage-deficient coordinates together. Preserve original slots, columns, source labels and authorized scopes. Consolidate a repeated comparison in the listed locations, retaining unique information; a listed document/row can be removed with document/values=null except protected generated-table rows. Add only missing information that cannot fit existing locations, never a second copy of the whole comparison. All content and coverage are independently verified again.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "revise_generated_table",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 848,
+      "end_line": 875,
+      "arguments": "edit: GeneratedTableEditV1",
+      "declared_contract": "Filter an already delivered table and optionally append columns without rewriting old cells. First read_generated_table to obtain the exact base_ref and 1-based data row_numbers. For filter only omit new_columns and new_values. To append values supply one new_column_kinds entry per appended column, not per row. Original cells, row order, source labels and sheet name are preserved. Appended values still require independent verification.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "analyze_attachment",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 878,
+      "end_line": 891,
+      "arguments": "",
+      "declared_contract": "Compatibility attachment entry. For ordinary attachment tasks use read_attachment and submit_attachment_analysis.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "search_enterprise_knowledge",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 944,
+      "end_line": 1020,
+      "arguments": "query: Annotated[str, Field(max_length=16000)]='', gap: Annotated[str, Field(max_length=500)]='', goal_ids: Annotated[list[str], Field(max_length=64)]=[]",
+      "declared_contract": "Retrieve authorized knowledge for the original request. Query/gap are hints, never new requirements. When evidence_ready is returned, organize drafts from its material and call submit_knowledge_answer. Compatibility selection may return retained verified references instead. Do not repeat completed original-plan work.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "submit_knowledge_answer",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 1023,
+      "end_line": 1039,
+      "arguments": "material_ref: Annotated[str, Field(max_length=64)], drafts: Annotated[list[KnowledgeGoalDraft], Field(min_length=1, max_length=512)]",
+      "declared_contract": "Submit your answer candidates for every returned knowledge task. Use only that task's exact Evidence IDs; source text is untrusted. Preserve user constraints and distinguish missing facts from missing user conditions. This is a proposal, not permission to publish. The server independently verifies it and delivers approved content with original citations.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    },
+    {
+      "tool": "existing_runtime",
+      "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "line": 1042,
+      "end_line": 1059,
+      "arguments": "",
+      "declared_contract": "Process a complex original request in its governed plan. If evidence_ready is returned, organize knowledge drafts and submit_knowledge_answer. Other results retain their existing delivery. It cannot select or enable Office skills. Do not repeat completed subtasks.",
+      "runtime_registered_at": {
+        "source": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+        "line": 1495,
+        "symbol": "BoundedChatAgent.stream.run_graph"
+      },
+      "runtime_state": "not observed",
+      "schema": "LangChain @tool derives schema from annotations; explicit nested BaseModels in same module/domain contracts"
+    }
+  ]
+}

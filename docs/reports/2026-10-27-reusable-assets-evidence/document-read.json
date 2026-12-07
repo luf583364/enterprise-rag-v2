@@ -1,0 +1,49 @@
+{
+  "source_sha256": "ba91260c8aec287be4962cbffaba89edec8bf93ba78b4586f38759a6a48939e1",
+  "blocks": [
+    {
+      "block_id": "b0",
+      "kind": "paragraph",
+      "text": "验收工作计划（合成资料，不是真实业务）",
+      "page": null,
+      "source_span": "b0",
+      "heading_path": [],
+      "line_start": null,
+      "line_end": null
+    },
+    {
+      "block_id": "b1",
+      "kind": "paragraph",
+      "text": "设备检修由张三负责，截止日期2026年11月10日，预算120000元。状态：未完成。",
+      "page": null,
+      "source_span": "b1",
+      "heading_path": [],
+      "line_start": null,
+      "line_end": null
+    },
+    {
+      "block_id": "b2",
+      "kind": "paragraph",
+      "text": "安全培训由李四负责，截止日期2026年11月12日，预算8000元。状态：已完成。",
+      "page": null,
+      "source_span": "b2",
+      "heading_path": [],
+      "line_start": null,
+      "line_end": null
+    },
+    {
+      "block_id": "b3",
+      "kind": "paragraph",
+      "text": "仓库盘点负责人未提供，截止日期未提供，预算未提供。状态未提供。",
+      "page": null,
+      "source_span": "b3",
+      "heading_path": [],
+      "line_start": null,
+      "line_end": null
+    }
+  ],
+  "all_original_lines_equal": true,
+  "backend_started_by_probe": false,
+  "model_calls": 0,
+  "limit": "Local synthetic DOCX reader only; not authorized KB retrieval, OCR or arbitrary-layout completeness."
+}

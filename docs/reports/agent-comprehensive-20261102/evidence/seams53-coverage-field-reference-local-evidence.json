@@ -1,0 +1,44 @@
+{
+  "kind": "private_coverage_answer_field_reference",
+  "root_source_sha256": "dd98e0f129cc43ac4ccfc4f6ad4401fb71d3896089e8d7a592d6ff1ff6f87da2",
+  "parallel_numeric_prompt_present_in_root": true,
+  "parallel_numeric_prompt_changed_by_this_patch": false,
+  "runtime_snapshot_modified_by_this_agent": false,
+  "external_calls": 0,
+  "private_input_change": "Each existing candidate C exposes C-scoped F IDs and exact substantive fields from _coverage_answer_texts.",
+  "private_output_change": "comparison.answer_quotes accepts either the historical claim_id+text or claim_id+field_id, never both; field references reconstruct complete original text into existing CoverageComparisonV1/CoverageAnswerQuoteV1.",
+  "unchanged": [
+    "Public coverage.v3 DTO and serialization",
+    "Factual and semantic verdict requirements",
+    "Declared candidate completeness checks",
+    "Strict exact text uncertainty/resolution anchors",
+    "Authorization/cancel/budget and existing one protocol repair",
+    "Historical captured responses and frozen business expectations"
+  ],
+  "checks": {
+    "initial": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "2",
+      "skipped": "0",
+      "tests": "86",
+      "time": "16.017",
+      "timestamp": "2026-11-05T14:24:39.933225+08:00",
+      "hostname": "Shuker"
+    },
+    "focused_final": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "0",
+      "tests": "12",
+      "time": "4.034",
+      "timestamp": "2026-11-05T14:26:59.892580+08:00",
+      "hostname": "Shuker"
+    }
+  },
+  "initial_failures": "Two historical replay identity signatures included newly derived answer_fields; fixed fixture explicitly validates exact field derivation before excluding metadata from identity. Full original content/kind/source selection and private alias mapping remain asserted.",
+  "unique_local_cases_passed": 87,
+  "current_snapshot_same_version_validation": "Parent will test exact snapshot excluding unrelated numeric prompt before real use. These root checks are not claimed to be that snapshot.",
+  "scope": "Local private-protocol and recovery behavior only; no evidence that models will choose correct fields or make correct semantic judgments."
+}

@@ -1,0 +1,923 @@
+{
+  "status": "prepared_only_owner_authorization_pending",
+  "created_at": "2026-11-03T01:22:52.656699+00:00",
+  "state_before": {
+    "active_release_id": "eb4091d481af41139b755b18e6055e32",
+    "activation_revision": 19,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T01:14:24.816704Z"
+  },
+  "draft_before_safe": {
+    "revision": 42,
+    "base_release_id": "eb4091d481af41139b755b18e6055e32",
+    "purpose_bindings": [
+      {
+        "purpose_id": "answer",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "question_decompose",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "query_rewrite",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "conversation_title",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "query_understanding",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "workspace_intent",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_base_rerank",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "knowledge_base_profile",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      },
+      {
+        "purpose_id": "embedding",
+        "network_mode": "connected",
+        "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": []
+      },
+      {
+        "purpose_id": "analysis_planning",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "model_revision": 2,
+        "required_capabilities": [
+          "structured_output"
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "display_name": "智谱 AI",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "provider_key": "glm",
+        "adapter_id": "glm"
+      },
+      {
+        "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "display_name": "360 ??????",
+        "base_url": "https://www.so.com",
+        "provider_key": "so",
+        "adapter_id": "so_browser"
+      },
+      {
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "display_name": "DeepSeek",
+        "base_url": "https://api.deepseek.com",
+        "provider_key": "deepseek",
+        "adapter_id": "openai_compatible"
+      },
+      {
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "display_name": "Kimi · Moonshot",
+        "base_url": "https://api.moonshot.cn/v1",
+        "provider_key": "moonshot",
+        "adapter_id": "openai_compatible"
+      }
+    ],
+    "models": [
+      {
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "model_id": "glm-5.1",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 2
+      },
+      {
+        "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+        "model_id": "glm-ocr",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 1
+      },
+      {
+        "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+        "model_id": "embedding-3",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 2
+      },
+      {
+        "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+        "model_id": "glm-5.3",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 2
+      },
+      {
+        "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+        "model_id": "glm-5.2",
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "revision": 1
+      },
+      {
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "model_id": "deepseek-flash",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "revision": 2
+      },
+      {
+        "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "model_id": "deepseek-v4-pro",
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "revision": 3
+      },
+      {
+        "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+        "model_id": "kimi-k2.6",
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "revision": 3
+      }
+    ]
+  },
+  "before_write": {
+    "schema_version": "model-access.v1",
+    "expected_revision": 42,
+    "connections": [
+      {
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "input": {
+          "display_name": "智谱 AI",
+          "provider_key": "glm",
+          "adapter_id": "glm",
+          "service_kind": "model",
+          "base_url": "https://open.bigmodel.cn/api/paas/v4",
+          "destination_id": "glm-current",
+          "destination_revision": 1,
+          "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+        },
+        "credential": {
+          "action": "retain"
+        },
+        "models": [
+          {
+            "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+            "model_id": "glm-5.1",
+            "display_name": "glm-5.1",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 204800,
+              "max_output_tokens": 131072,
+              "streaming": true,
+              "vision": false,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "official",
+              "source_ref": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.1"
+            }
+          },
+          {
+            "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+            "model_id": "glm-ocr",
+            "display_name": "GLM OCR",
+            "model_kind": "ocr",
+            "capabilities": {
+              "context_tokens": null,
+              "max_output_tokens": null,
+              "streaming": null,
+              "vision": null,
+              "structured_output": null,
+              "tool_calls": null,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "GLM layout_parsing"
+            }
+          },
+          {
+            "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+            "model_id": "embedding-3",
+            "display_name": "Embedding-3",
+            "model_kind": "embedding",
+            "capabilities": {
+              "context_tokens": 8192,
+              "max_output_tokens": null,
+              "streaming": null,
+              "vision": null,
+              "structured_output": null,
+              "tool_calls": null,
+              "embedding_dimensions": 2048,
+              "embedding_space_id": "zhipu-embedding-3-2048-v1"
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://docs.bigmodel.cn/cn/guide/models/embedding/embedding-3"
+            }
+          },
+          {
+            "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+            "model_id": "glm-5.3",
+            "display_name": "GLM-5.3",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 1000000,
+              "max_output_tokens": 128000,
+              "streaming": true,
+              "vision": true,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"
+            }
+          },
+          {
+            "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+            "model_id": "glm-5.2",
+            "display_name": "GLM-5.2",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 1000000,
+              "max_output_tokens": 128000,
+              "streaming": null,
+              "vision": null,
+              "structured_output": null,
+              "tool_calls": null,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"
+            }
+          }
+        ]
+      },
+      {
+        "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "input": {
+          "display_name": "360 ??????",
+          "provider_key": "so",
+          "adapter_id": "so_browser",
+          "service_kind": "search",
+          "base_url": "https://www.so.com",
+          "destination_id": "so-public-web",
+          "destination_revision": 1,
+          "logo_asset_id": null
+        },
+        "credential": {
+          "action": "retain"
+        },
+        "models": []
+      },
+      {
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "input": {
+          "display_name": "DeepSeek",
+          "provider_key": "deepseek",
+          "adapter_id": "openai_compatible",
+          "service_kind": "model",
+          "base_url": "https://api.deepseek.com",
+          "destination_id": "deepseek-official",
+          "destination_revision": 1,
+          "logo_asset_id": null
+        },
+        "credential": {
+          "action": "retain"
+        },
+        "models": [
+          {
+            "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+            "model_id": "deepseek-flash",
+            "display_name": "DeepSeek V4.1 Flash · 1017",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 1048576,
+              "max_output_tokens": 393216,
+              "streaming": true,
+              "vision": true,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+            }
+          },
+          {
+            "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+            "model_id": "deepseek-v4-pro",
+            "display_name": "DeepSeek V4 Pro · 0813",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 1048576,
+              "max_output_tokens": 393216,
+              "streaming": true,
+              "vision": false,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://api.deepseek.com/models; https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+            }
+          }
+        ]
+      },
+      {
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "input": {
+          "display_name": "Kimi · Moonshot",
+          "provider_key": "moonshot",
+          "adapter_id": "openai_compatible",
+          "service_kind": "model",
+          "base_url": "https://api.moonshot.cn/v1",
+          "destination_id": "moonshot-cn-official",
+          "destination_revision": 1,
+          "logo_asset_id": null
+        },
+        "credential": {
+          "action": "retain"
+        },
+        "models": [
+          {
+            "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+            "model_id": "kimi-k2.6",
+            "display_name": "kimi-k2.6",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 204800,
+              "max_output_tokens": 131072,
+              "streaming": true,
+              "vision": true,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": null
+            }
+          }
+        ]
+      }
+    ],
+    "purpose_bindings": [
+      {
+        "purpose_id": "answer",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "question_decompose",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "query_rewrite",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "conversation_title",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "query_understanding",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "workspace_intent",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "knowledge_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "knowledge_base_rerank",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "knowledge_base_profile",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "embedding",
+        "network_mode": "connected",
+        "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "analysis_planning",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      }
+    ],
+    "search_service": {
+      "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+      "adapter_id": "so_browser",
+      "timeout_seconds": 10,
+      "max_results": 5,
+      "max_page_bytes": 1048576,
+      "max_total_bytes": 5242880,
+      "max_pages": 0
+    }
+  },
+  "proposed_write": {
+    "schema_version": "model-access.v1",
+    "expected_revision": 42,
+    "connections": [
+      {
+        "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+        "input": {
+          "display_name": "智谱 AI",
+          "provider_key": "glm",
+          "adapter_id": "glm",
+          "service_kind": "model",
+          "base_url": "https://open.bigmodel.cn/api/paas/v4",
+          "destination_id": "glm-current",
+          "destination_revision": 1,
+          "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+        },
+        "credential": {
+          "action": "retain"
+        },
+        "models": [
+          {
+            "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+            "model_id": "glm-5.1",
+            "display_name": "glm-5.1",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 204800,
+              "max_output_tokens": 131072,
+              "streaming": true,
+              "vision": false,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "official",
+              "source_ref": "https://docs.bigmodel.cn/cn/guide/models/text/glm-5.1"
+            }
+          },
+          {
+            "model_entry_id": "33ad8c638b384b8cb14336286180d913",
+            "model_id": "glm-ocr",
+            "display_name": "GLM OCR",
+            "model_kind": "ocr",
+            "capabilities": {
+              "context_tokens": null,
+              "max_output_tokens": null,
+              "streaming": null,
+              "vision": null,
+              "structured_output": null,
+              "tool_calls": null,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "GLM layout_parsing"
+            }
+          },
+          {
+            "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+            "model_id": "embedding-3",
+            "display_name": "Embedding-3",
+            "model_kind": "embedding",
+            "capabilities": {
+              "context_tokens": 8192,
+              "max_output_tokens": null,
+              "streaming": null,
+              "vision": null,
+              "structured_output": null,
+              "tool_calls": null,
+              "embedding_dimensions": 2048,
+              "embedding_space_id": "zhipu-embedding-3-2048-v1"
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://docs.bigmodel.cn/cn/guide/models/embedding/embedding-3"
+            }
+          },
+          {
+            "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+            "model_id": "glm-5.3",
+            "display_name": "GLM-5.3",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 1000000,
+              "max_output_tokens": 128000,
+              "streaming": true,
+              "vision": true,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"
+            }
+          },
+          {
+            "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+            "model_id": "glm-5.2",
+            "display_name": "GLM-5.2",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 1000000,
+              "max_output_tokens": 128000,
+              "streaming": null,
+              "vision": null,
+              "structured_output": null,
+              "tool_calls": null,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"
+            }
+          }
+        ]
+      },
+      {
+        "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "input": {
+          "display_name": "360 ??????",
+          "provider_key": "so",
+          "adapter_id": "so_browser",
+          "service_kind": "search",
+          "base_url": "https://www.so.com",
+          "destination_id": "so-public-web",
+          "destination_revision": 1,
+          "logo_asset_id": null
+        },
+        "credential": {
+          "action": "retain"
+        },
+        "models": []
+      },
+      {
+        "connection_id": "80ff548323e547bcab67fd52cff60da0",
+        "input": {
+          "display_name": "DeepSeek",
+          "provider_key": "deepseek",
+          "adapter_id": "openai_compatible",
+          "service_kind": "model",
+          "base_url": "https://api.deepseek.com",
+          "destination_id": "deepseek-official",
+          "destination_revision": 1,
+          "logo_asset_id": null
+        },
+        "credential": {
+          "action": "retain"
+        },
+        "models": [
+          {
+            "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+            "model_id": "deepseek-flash",
+            "display_name": "DeepSeek V4.1 Flash · 1017",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 1048576,
+              "max_output_tokens": 393216,
+              "streaming": true,
+              "vision": true,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+            }
+          },
+          {
+            "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+            "model_id": "deepseek-v4-pro",
+            "display_name": "DeepSeek V4 Pro · 0813",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 1048576,
+              "max_output_tokens": 393216,
+              "streaming": true,
+              "vision": false,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": "https://api.deepseek.com/models; https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"
+            }
+          }
+        ]
+      },
+      {
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "input": {
+          "display_name": "Kimi · Moonshot",
+          "provider_key": "moonshot",
+          "adapter_id": "openai_compatible",
+          "service_kind": "model",
+          "base_url": "https://api.moonshot.cn/v1",
+          "destination_id": "moonshot-cn-official",
+          "destination_revision": 1,
+          "logo_asset_id": null
+        },
+        "credential": {
+          "action": "retain"
+        },
+        "models": [
+          {
+            "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+            "model_id": "kimi-k2.6",
+            "display_name": "kimi-k2.6",
+            "model_kind": "chat",
+            "capabilities": {
+              "context_tokens": 204800,
+              "max_output_tokens": 131072,
+              "streaming": true,
+              "vision": true,
+              "structured_output": true,
+              "tool_calls": true,
+              "embedding_dimensions": null,
+              "embedding_space_id": null
+            },
+            "metadata_provenance": {
+              "source": "admin_confirmed",
+              "source_ref": null
+            }
+          }
+        ]
+      }
+    ],
+    "purpose_bindings": [
+      {
+        "purpose_id": "answer",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "question_decompose",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "query_rewrite",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "conversation_title",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "query_understanding",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "workspace_intent",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "attachment_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "knowledge_analysis",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "knowledge_base_rerank",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "knowledge_base_profile",
+        "network_mode": "connected",
+        "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "embedding",
+        "network_mode": "connected",
+        "model_entry_id": "b19eea966caf4a059e6122414f1ef3d4",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      },
+      {
+        "purpose_id": "analysis_planning",
+        "network_mode": "connected",
+        "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+        "timeout_seconds": 60,
+        "max_output_tokens": null
+      }
+    ],
+    "search_service": {
+      "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+      "adapter_id": "so_browser",
+      "timeout_seconds": 10,
+      "max_results": 5,
+      "max_page_bytes": 1048576,
+      "max_total_bytes": 5242880,
+      "max_pages": 0
+    }
+  },
+  "expected_draft_revision": 42,
+  "diff": {
+    "purpose_id": "attachment_analysis",
+    "network_mode": "connected",
+    "old_model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+    "new_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4"
+  },
+  "target": {
+    "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+    "model_id": "deepseek-v4-pro",
+    "revision": 3,
+    "connection_id": "80ff548323e547bcab67fd52cff60da0",
+    "capabilities": {
+      "context_tokens": 1048576,
+      "max_output_tokens": 393216,
+      "streaming": true,
+      "vision": false,
+      "structured_output": true,
+      "tool_calls": true,
+      "embedding_dimensions": null,
+      "embedding_space_id": null
+    }
+  },
+  "connection": {
+    "connection_id": "80ff548323e547bcab67fd52cff60da0",
+    "revision": 1,
+    "base_url": "https://api.deepseek.com",
+    "provider_key": "deepseek",
+    "adapter_id": "openai_compatible"
+  },
+  "validation_plan": "Normal draft validate; only target attachment_analysis MODEL_TEST_REQUIRED may trigger one target probe. Any other issue stops without publication.",
+  "rollback": {
+    "target_release_id": "eb4091d481af41139b755b18e6055e32",
+    "expected_activation_revision": "read current state and require the exact newly published release",
+    "draft_restore": "before_write retained; use current expected_revision and normal PUT after explicit rollback authorization"
+  },
+  "executed_mutations": 0,
+  "probes": 0,
+  "model_requests": 0
+}

@@ -1,0 +1,12 @@
+{
+  "authorized": true,
+  "status": "authorized_new_window",
+  "approval_reference": "call_3abf95a916184aac90033b32a5d46cbe: approved fresh 90-minute seams52 diagnostic window",
+  "approved_at": "2026-11-05T02:44:56+00:00",
+  "last_new_task_at": "2026-11-05T04:04:56+00:00",
+  "expires_at": "2026-11-05T04:14:56+00:00",
+  "verification_calls_limit": 20,
+  "repair_verification_calls_limit": 20,
+  "business_requests_limit": 4,
+  "business_diagnostic_only": true
+}

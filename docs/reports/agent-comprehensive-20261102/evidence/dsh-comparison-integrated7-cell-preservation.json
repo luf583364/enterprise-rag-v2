@@ -1,0 +1,37 @@
+{
+  "selected_original_data_rows": [
+    4,
+    5,
+    6,
+    11
+  ],
+  "expected_expression_rows": [
+    4,
+    5,
+    6,
+    11
+  ],
+  "filter_complete": true,
+  "old_four_columns_and_cells_preserved": true,
+  "cell_differences": [],
+  "old_cell_styles_preserved": true,
+  "style_differences": [],
+  "old_column_widths_preserved": true,
+  "original_sheet_name_preserved": true,
+  "new_column_is_last": true,
+  "completion_values": [
+    [
+      "原文未给完成标准；原文只提出复述时“永远用第三视角来讲述自己的经历”，以求讲得生动、有身临其境之感"
+    ],
+    [
+      "原文未给完成标准；原文只提出没事儿给自己写信、给过去的五年十年写信、给对象写信"
+    ],
+    [
+      "原文未给完成标准；原文只提出用概率的视角看世界、系统性地学逻辑，不把个体经历推广到整类人"
+    ],
+    [
+      "补充建议（非原文要求）：每次复述能全程用第三人称、只讲事实与因果不评价情绪，并回听后指出1处下次要改的地方；书写每周完成一次“发生了什么—我怎么理解—下次怎么做”三段；频率与检验方式可按个人时间调整"
+    ]
+  ],
+  "completion_quality_limit": "First three rows only state original completion standards are missing; measurable suggested standards are supplied only for the existing recommendation row. Full per-row actionable-criteria requirement not met."
+}

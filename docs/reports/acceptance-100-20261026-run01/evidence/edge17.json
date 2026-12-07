@@ -1,0 +1,32 @@
+{
+  "layer": "isolated real lifecycle/store with adjacent primary fake",
+  "K_run_ids": [
+    "run-1",
+    "run-1"
+  ],
+  "K2_run_id": "edge17-new-run",
+  "primary_dispatches": 2,
+  "artifacts": [
+    [
+      {
+        "artifact_id": "office-1457832a9782321895d4cae62a15cff11258c3e816b7cd455cd914cd908927a6",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36630,
+        "sha256": "1457832a9782321895d4cae62a15cff11258c3e816b7cd455cd914cd908927a6",
+        "verified_content_hash": "da1e176670e8977606b55b77922a2e7b61fa461d8baeb21344f0117e4345cab8"
+      }
+    ],
+    [
+      {
+        "artifact_id": "office-b7dd1b3d14e12da3cc81193ac41babd3872e3b7982644044dd1ec405eafe48e4",
+        "filename": "result.docx",
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size_bytes": 36630,
+        "sha256": "b7dd1b3d14e12da3cc81193ac41babd3872e3b7982644044dd1ec405eafe48e4",
+        "verified_content_hash": "da1e176670e8977606b55b77922a2e7b61fa461d8baeb21344f0117e4345cab8"
+      }
+    ]
+  ],
+  "real_model_calls": 0
+}

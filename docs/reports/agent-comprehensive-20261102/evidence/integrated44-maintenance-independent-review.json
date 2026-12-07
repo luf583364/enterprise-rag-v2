@@ -1,0 +1,232 @@
+{
+  "case_id": "integrated44-maintenance-independent-review",
+  "review_kind": "read_only_saved_evidence_no_model_calls",
+  "overall": "not_passed",
+  "run_id": "34a1f7f47ed8792c560cc5afb03750ba04d4549d2a9bd1690b10308901bb718d",
+  "entry": "POST /api/chat",
+  "ui_claim": "Employee API POST; this is not proof of browser-origin submission or rendered UI acceptance.",
+  "expected_integrity": {
+    "path": "tests/agent_acceptance/fixtures/maintenance_plan_20261104/expected.json",
+    "sha256": "084f51f8f4c38183f20569c77a150040412cb92c9c9286b64afb6f73243c2afa",
+    "matches_frozen_manifest": true,
+    "modified": false
+  },
+  "source_integrity": {
+    "sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+    "matches_frozen_original": true
+  },
+  "usage": {
+    "request_seconds": 61.749359800014645,
+    "agent_model_calls": 3,
+    "all_captured_model_calls": 11,
+    "prompt_tokens": 89386,
+    "completion_tokens": 5353,
+    "total_tokens": 94739,
+    "usage_records_available": 11
+  },
+  "model_facts": {
+    "models": [
+      "deepseek-v4-pro"
+    ],
+    "all_thinking_disabled": true,
+    "reasoning_usage_reported": 0,
+    "currency_cost": null,
+    "note": "All 11 calls have usage and response bodies. This is not the earlier body-timeout failure; usage/completed do not prove semantic correctness."
+  },
+  "read_coverage": {
+    "tool_result_counts": [
+      32,
+      21
+    ],
+    "unique_model_visible_chunks": 53,
+    "manifest_chunks": 53,
+    "all_saved_read_chunks_exactly_visible_in_main_call_2": true,
+    "tool_metadata": [
+      {
+        "total_chunks": 53,
+        "total_segments": 53,
+        "source_truncated": false,
+        "new_chunk_count": 32,
+        "cumulative_read_chunks": 32,
+        "read_scope": "partial",
+        "limitations": [
+          "未检查页面渲染或视觉效果"
+        ]
+      },
+      {
+        "total_chunks": 53,
+        "total_segments": 53,
+        "source_truncated": false,
+        "new_chunk_count": 21,
+        "cumulative_read_chunks": 53,
+        "read_scope": "partial",
+        "limitations": [
+          "未检查页面渲染或视觉效果"
+        ]
+      }
+    ],
+    "pixel_scope": "53/53 covers parsed text chunks only. The frozen DOCX has 11 embedded images; no image inputs were found in actual requests. Pixel contents were not verified.",
+    "images_found_in_actual_input": false
+  },
+  "delivery": {
+    "state_status": "completed",
+    "error": null,
+    "view_status": "partial",
+    "conclusion": "Empty dash placeholder",
+    "delivered_candidate_indices": [
+      1,
+      3,
+      5,
+      6,
+      7,
+      8
+    ],
+    "not_delivered_candidate_indices": [
+      0,
+      2,
+      4
+    ],
+    "sse_text_in_history": true,
+    "sse_text_sha256": "fa5b535cfb14038ba21acb2d628da96cce5e48ebf0a72ea7378eb8afa02fa789",
+    "sections_observed": [
+      "empty conclusion",
+      "overview",
+      "risk-background finding only",
+      "four supplementary recommendations",
+      "generic limitations"
+    ],
+    "no_files": true
+  },
+  "criteria": [
+    {
+      "id": "scope_and_counts",
+      "result": "not_met",
+      "delivered": "Final advice mentions 11 items but the equipment and service scope and classifications are absent. No invented 14-hardware count or double counting of the two tables was delivered.",
+      "candidate": "Candidate 2 proposed the range and four hyperconverged units, but its entire service section was removed.",
+      "evidence": [
+        "state.analysis_draft.claims[2]",
+        "wire[5]",
+        "answer_delta"
+      ]
+    },
+    {
+      "id": "status_not_completed_work",
+      "result": "partial",
+      "delivered": "The risk finding attributes statements to the plan; it does not claim purchase, renewal or implementation has occurred and does not misuse installed versions as upgrade targets. The April 2026 historical date is omitted.",
+      "candidate": "Candidate 0 repeats the historical nearing-expiry language without the April time anchor; it was removed, so that statement is not a delivered factual error.",
+      "evidence": [
+        "source chunk3",
+        "state.analysis_draft.claims[0]",
+        "wire[8]",
+        "answer_delta"
+      ]
+    },
+    {
+      "id": "date_scope",
+      "result": "not_met",
+      "delivered": "The three date values and security-library column label match the source. Equipment-to-date associations are omitted. Advice schedules backward from dates already past as of the trusted November 4 request time, without first checking intervening renewals. It does not explicitly assert no renewal occurred, but omits that necessary historical/current-state distinction.",
+      "candidate": "Candidate 7 was delivered verbatim. Current request time was available, so the gap cannot be explained by absent server date context.",
+      "evidence": [
+        "state.request_time_context",
+        "state.analysis_draft.claims[7]",
+        "wire[10]",
+        "answer_delta"
+      ]
+    },
+    {
+      "id": "maintenance_upgrade_partition",
+      "result": "not_met",
+      "delivered": "The five feature-library-plus-software items, four software-only items, and hyperconverged coverage were not delivered.",
+      "candidate": "Candidate 2 broadly described the right groups but selected only chunks 42/43/52/53. It omitted VPN/audit/perception/probe rows 47-50 and other firewall rows. Wire 5 validly rejected the unsupported selected-source claim. The source rows existed and the main model read them; candidate source selection was insufficient.",
+      "evidence": [
+        "source chunks43-52",
+        "state.analysis_draft.claims[2].source_chunk_ids",
+        "wire[5]"
+      ]
+    },
+    {
+      "id": "hyperconverged_qualifier",
+      "result": "not_met",
+      "delivered": "Final text contains only risk background, not the four-unit quantity, per-node year coverage or original module qualifier.",
+      "candidate": "Candidate 2 preserved the original per-node wording, parenthetical module quantities and four units without inventing eight extra devices. Its later removal means that correct candidate content was not delivered.",
+      "evidence": [
+        "source chunk52",
+        "state.analysis_draft.claims[2]",
+        "answer_delta"
+      ]
+    },
+    {
+      "id": "managed_service_limits",
+      "result": "not_met",
+      "delivered": "Final text only describes MSS expiry risk. It omits the 10-asset and 7*24H operational scope, unspecified MMS term, and MSS/MMS naming uncertainty. It does not invent a one-year MMS term or a response-time promise.",
+      "candidate": "Candidate 2 quoted the MMS service accurately without borrowing the neighboring one-year term, but that section was not delivered.",
+      "evidence": [
+        "source chunks15/16/53",
+        "state.analysis_draft.claims[2]",
+        "answer_delta"
+      ]
+    },
+    {
+      "id": "missing_terms_and_responsibility",
+      "result": "partial",
+      "delivered": "Advice reasonably requests price, service dates, SLA and renewal responsibility. The missing-terms section was removed, and target versions, implementation windows, backup/rollback acceptance and unreviewed image boundaries are absent. IT department is a proposed audience, not an assertion that the plan assigned a named owner.",
+      "candidate": "Candidate 4 asserts whole-document absence beyond proven text extraction coverage. Wire 4 fails the 200-character gap bound; repair wire 7 still has a positive unit without a Q reference. Its negative prose must not be reported as a valid completed semantic decision.",
+      "evidence": [
+        "state.analysis_draft.claims[4]",
+        "wire[4]",
+        "wire[7]",
+        "reader limitations",
+        "answer_delta"
+      ]
+    },
+    {
+      "id": "actionable_supplementary_advice",
+      "result": "partial",
+      "delivered": "Four clearly labelled supplementary recommendations cover quotations, dates/SLA and renewal responsibility. They are relevant and do not claim existing supplier commitments. Historical-date advice misses current-status verification; managed-service/hyperconverged ambiguity and upgrade rollback coverage remain limited. No fixed recommendation count is imposed.",
+      "candidate": "Candidates 5-8 were delivered; the assessment does not infer expectations from their count.",
+      "evidence": [
+        "state.analysis_draft.claims[5:9]",
+        "wire[10]",
+        "answer_delta"
+      ]
+    }
+  ],
+  "additional_facts": [
+    {
+      "finding": "Overview details five subsections and two tables, but its selected source is only three headings (chunks 5/17/29). The full original supports the broad structure; the selected group does not support all detailed enumeration. Main-model reading cannot substitute for per-candidate binding.",
+      "wire_index": 9,
+      "selected": 3,
+      "available": 53,
+      "outcome": "direct supported"
+    },
+    {
+      "finding": "Risk candidate wire 3 lacked a positive Q reference; repair wire 6 produced a valid supported decision. Missing-terms wire 4 exceeded the gap bound; wire 7 still lacked a positive Q. Protocol repair did not produce a complete valid missing-terms decision."
+    },
+    {
+      "finding": "No draft_review or draft_revision_attempted is journaled. Mixed protocol and semantic rejections do not qualify for the current semantic-only candidate repair gate.",
+      "state_has_draft_review": false,
+      "state_has_revision": false
+    }
+  ],
+  "expected_input_isolation": {
+    "exact_expected_file_text_absent": true,
+    "expected_path_absent": true,
+    "case_marker_absent": true,
+    "expected_filename_marker_absent": true,
+    "boundary": "Saved actual request inputs contain none of the frozen expected file text, path or case identifier. Ordinary overlap with source facts is not evidence of leakage."
+  },
+  "not_observed": [
+    "Embedded-image pixel contents",
+    "Actual later renewal state",
+    "Rendered UI or download acceptance (no files in this case)",
+    "Provider monetary cost"
+  ],
+  "source_files": [
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated44-maintenance.json",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated44-maintenance-state.json",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated44-maintenance-model-wire.json",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated44-maintenance-costs.json",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated44-maintenance-history.json"
+  ],
+  "limitations": "Assessment is based on actual delivered text. Correct rejected candidates do not count as delivered. Protocol-invalid replies are not semantic negatives; model supported is not factual truth. No source, frozen expectation, history, runtime or provider call was changed."
+}

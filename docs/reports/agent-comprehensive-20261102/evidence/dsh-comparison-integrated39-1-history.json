@@ -1,0 +1,90 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "576f666336e3434aba6c0e821bf4b219",
+      "session_id": "4dc8f2f999694e0fa43a824fb6f92fc5",
+      "role": "user",
+      "content": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "5206a6cd-24ca-406a-9b8d-ff1f2ac38788",
+          "agent_run_id": "18de1a3e62cf1b7b82fefe7bdb3c497cb1ef635b9f17a1bd0cbfda117b6dc416",
+          "sequence": 9,
+          "plan_revision": 0,
+          "phase": "execution",
+          "status": "failed",
+          "nodes": [],
+          "started_at": "2026-11-03T08:21:45.364157Z",
+          "elapsed_ms": 20920,
+          "operations": [
+            {
+              "operation_id": "op-5de4800e6b93f86e",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-03T08:21:49.449216Z",
+              "finished_at": "2026-11-03T08:21:51.674310Z",
+              "elapsed_ms": 2200,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-425ebd101eb99523",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 10 个片段，共 10 个；新增 10 个",
+              "source_ref": "att_ab859a24d6404b51b688383b00746c57",
+              "source_name": "视频总结.docx",
+              "started_at": "2026-11-03T08:21:51.693452Z",
+              "finished_at": "2026-11-03T08:21:51.773778Z",
+              "elapsed_ms": 75,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-3d552a699828efda",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "failed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-03T08:21:51.825019Z",
+              "finished_at": "2026-11-03T08:22:06.252650Z",
+              "elapsed_ms": 14399,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_ab859a24d6404b51b688383b00746c57"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": "5206a6cd-24ca-406a-9b8d-ff1f2ac38788",
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "MODEL_PROVIDER_REJECTED",
+      "created_at": "2026-11-03T08:21:47.218342+00:00"
+    }
+  ]
+}

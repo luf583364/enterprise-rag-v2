@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="11" skipped="0" tests="19" time="21.825" timestamp="2026-11-02T17:40:38.856533+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_followup" name="test_failed_initial_attachment_selection_remains_available_to_same_task[False]" time="0.046"><failure message="AssertionError: assert () == ('att_example',)&#10;  &#10;  Right contains one more item: 'att_example'&#10;  Use -v to get more diff">extra_failed = False
+
+    @pytest.mark.parametrize("extra_failed", [False, True])
+    def test_failed_initial_attachment_selection_remains_available_to_same_task(extra_failed):
+        p = prepared("把上面的行动建议整理成 Excel，列为任务、负责人、期限、来源。")
+        failed = replace(message("user", "请分析这份工作计划，并给出行动建议"), delivery_status="failed",
+                         structured_result={"version": "message-structured-result.v1", "blocks": [
+                             {"kind": "attachments", "payload": {"attachment_refs": ["att_example"]}}]})
+        history = (failed,)
+        if extra_failed:
+            history += (replace(message("user", p.request.message), delivery_status="failed"),)
+            p = replace(p, request=p.request.model_copy(update={"message": "增加完成标准，其余列和格式保留。"}))
+&gt;       assert inherited_attachment_refs(replace(p, history_messages=history)) == ("att_example",)
+E       AssertionError: assert () == ('att_example',)
+E         
+E         Right contains one more item: 'att_example'
+E         Use -v to get more diff
+
+app\tests\test_attachment_followup.py:75: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_followup" name="test_failed_initial_attachment_selection_remains_available_to_same_task[True]" time="0.006"><failure message="AssertionError: assert () == ('att_example',)&#10;  &#10;  Right contains one more item: 'att_example'&#10;  Use -v to get more diff">extra_failed = True
+
+    @pytest.mark.parametrize("extra_failed", [False, True])
+    def test_failed_initial_attachment_selection_remains_available_to_same_task(extra_failed):
+        p = prepared("把上面的行动建议整理成 Excel，列为任务、负责人、期限、来源。")
+        failed = replace(message("user", "请分析这份工作计划，并给出行动建议"), delivery_status="failed",
+                         structured_result={"version": "message-structured-result.v1", "blocks": [
+                             {"kind": "attachments", "payload": {"attachment_refs": ["att_example"]}}]})
+        history = (failed,)
+        if extra_failed:
+            history += (replace(message("user", p.request.message), delivery_status="failed"),)
+            p = replace(p, request=p.request.model_copy(update={"message": "增加完成标准，其余列和格式保留。"}))
+&gt;       assert inherited_attachment_refs(replace(p, history_messages=history)) == ("att_example",)
+E       AssertionError: assert () == ('att_example',)
+E         
+E         Right contains one more item: 'att_example'
+E         Use -v to get more diff
+
+app\tests\test_attachment_followup.py:75: AssertionError</failure></testcase><testcase classname="app.tests.test_chat_model_sources" name="test_user_condition_edits_exclude_answer_text_and_provenance_together[\u6539\u62102024\u5e74\uff0c\u6708\u4efd\u4e0d\u53d8-\u770b\u770b2025\u5e747\u6708\u9500\u552e\u989d]" time="3.355" /><testcase classname="app.tests.test_chat_model_sources" name="test_user_condition_edits_exclude_answer_text_and_provenance_together[\u4e0d\u8981\u67e5\u8be2\uff0c\u53ea\u544a\u8bc9\u6211\u4f60\u7406\u89e3\u7684\u9700\u6c42-\u770b\u770b2025\u5e747\u6708\u9500\u552e\u989d]" time="3.055" /><testcase classname="app.tests.test_chat_model_sources" name="test_user_condition_edits_exclude_answer_text_and_provenance_together[\u5148\u4e0d\u8981\u8bfb\u53d6\u6587\u4ef6\uff0c\u4e0d\u751f\u6210\u6587\u4ef6\uff0c\u4e5f\u4e0d\u8981\u67e5\u8be2\u6570\u636e\uff1b\u53ea\u89e3\u91ca\u63a5\u4e0b\u6765\u600e\u6837\u6838\u5bf9\u8868\u683c\u5185\u5bb9\uff0c\u7b80\u77ed\u8bf4\u660e\u5373\u53ef\u3002-\u770b\u770b2025\u5e747\u6708\u9500\u552e\u989d]" time="3.003"><failure message="AssertionError: assert [('user', '看看...etic answer')] == [('user', '看看2025年7月销售额')]&#10;  &#10;  Left contains one more item: ('assistant', 'A grounded synthetic answer')&#10;  Use -v to get more diff">chat = namespace(actor=AuthorizationContext(actor_id='test-admin', actor_username='test-admin', user_status=&lt;UserStatus.ACTIV...', error_code=None, created_at='2026-11-02T09:40:53.540849+00:00'), history_messages=(), inherited_attachment_refs=()))
+query = '先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。'
+
+    @pytest.mark.parametrize("chat", ["看看2025年7月销售额"], indirect=True)
+    @pytest.mark.parametrize("query", ["改成2024年，月份不变", "不要查询，只告诉我你理解的需求",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。"])
+    def test_user_condition_edits_exclude_answer_text_and_provenance_together(chat, query):
+        h = chat
+        first = collector(h)
+        first.for_model("answer", document_pack(h))
+        prepared = complete(h, first, text=query)
+        second = collector(h, prepared)
+        h.readable = False
+        history = second.select_history(SimpleNamespace(requires_history=lambda _: True))
+&gt;       assert [(turn.role, turn.content) for turn in history] == [("user", "看看2025年7月销售额")]
+E       AssertionError: assert [('user', '看看...etic answer')] == [('user', '看看2025年7月销售额')]
+E         
+E         Left contains one more item: ('assistant', 'A grounded synthetic answer')
+E         Use -v to get more diff
+
+app\tests\test_chat_model_sources.py:465: AssertionError</failure></testcase><testcase classname="app.tests.test_chat_model_sources" name="test_user_condition_edits_exclude_answer_text_and_provenance_together[\u65e0\u9700\u68c0\u7d22\uff0c\u53ea\u8bf4\u660e\u5904\u7406\u65b9\u6848\u3002-\u770b\u770b2025\u5e747\u6708\u9500\u552e\u989d]" time="3.001"><failure message="AssertionError: assert [('user', '看看...etic answer')] == [('user', '看看2025年7月销售额')]&#10;  &#10;  Left contains one more item: ('assistant', 'A grounded synthetic answer')&#10;  Use -v to get more diff">chat = namespace(actor=AuthorizationContext(actor_id='test-admin', actor_username='test-admin', user_status=&lt;UserStatus.ACTIV...', error_code=None, created_at='2026-11-02T09:40:56.558440+00:00'), history_messages=(), inherited_attachment_refs=()))
+query = '无需检索，只说明处理方案。'
+
+    @pytest.mark.parametrize("chat", ["看看2025年7月销售额"], indirect=True)
+    @pytest.mark.parametrize("query", ["改成2024年，月份不变", "不要查询，只告诉我你理解的需求",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。"])
+    def test_user_condition_edits_exclude_answer_text_and_provenance_together(chat, query):
+        h = chat
+        first = collector(h)
+        first.for_model("answer", document_pack(h))
+        prepared = complete(h, first, text=query)
+        second = collector(h, prepared)
+        h.readable = False
+        history = second.select_history(SimpleNamespace(requires_history=lambda _: True))
+&gt;       assert [(turn.role, turn.content) for turn in history] == [("user", "看看2025年7月销售额")]
+E       AssertionError: assert [('user', '看看...etic answer')] == [('user', '看看2025年7月销售额')]
+E         
+E         Left contains one more item: ('assistant', 'A grounded synthetic answer')
+E         Use -v to get more diff
+
+app\tests\test_chat_model_sources.py:465: AssertionError</failure></testcase><testcase classname="app.tests.test_chat_model_sources" name="test_user_condition_edits_exclude_answer_text_and_provenance_together[\u6682\u65f6\u522b\u6267\u884c\uff0c\u4ec5\u544a\u8bc9\u6211\u6838\u5bf9\u7684\u65b9\u6cd5\u3002-\u770b\u770b2025\u5e747\u6708\u9500\u552e\u989d]" time="3.024"><failure message="AssertionError: assert [('user', '看看...etic answer')] == [('user', '看看2025年7月销售额')]&#10;  &#10;  Left contains one more item: ('assistant', 'A grounded synthetic answer')&#10;  Use -v to get more diff">chat = namespace(actor=AuthorizationContext(actor_id='test-admin', actor_username='test-admin', user_status=&lt;UserStatus.ACTIV...', error_code=None, created_at='2026-11-02T09:40:59.596774+00:00'), history_messages=(), inherited_attachment_refs=()))
+query = '暂时别执行，仅告诉我核对的方法。'
+
+    @pytest.mark.parametrize("chat", ["看看2025年7月销售额"], indirect=True)
+    @pytest.mark.parametrize("query", ["改成2024年，月份不变", "不要查询，只告诉我你理解的需求",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。"])
+    def test_user_condition_edits_exclude_answer_text_and_provenance_together(chat, query):
+        h = chat
+        first = collector(h)
+        first.for_model("answer", document_pack(h))
+        prepared = complete(h, first, text=query)
+        second = collector(h, prepared)
+        h.readable = False
+        history = second.select_history(SimpleNamespace(requires_history=lambda _: True))
+&gt;       assert [(turn.role, turn.content) for turn in history] == [("user", "看看2025年7月销售额")]
+E       AssertionError: assert [('user', '看看...etic answer')] == [('user', '看看2025年7月销售额')]
+E         
+E         Left contains one more item: ('assistant', 'A grounded synthetic answer')
+E         Use -v to get more diff
+
+app\tests\test_chat_model_sources.py:465: AssertionError</failure></testcase><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[False-\u6211\u51c6\u5907\u770b2025\u5e74\u7b2c\u4e8c\u5b63\u5ea6PP\u9500\u91cf\uff0c\u5148\u4e0d\u8981\u67e5\u8be2\uff0c\u53ea\u544a\u8bc9\u6211\u4f60\u7406\u89e3\u7684\u9700\u6c42\u3002]" time="0.084" /><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[False-\u5148\u4e0d\u8981\u67e5\u8be2\u8ba2\u5355RD00000000\uff0c\u53ea\u590d\u8ff0\u4f60\u7406\u89e3\u7684\u9700\u6c42\u3002]" time="0.076" /><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[False-\u5148\u4e0d\u8981\u68c0\u7d22\u62a5\u9500\u5236\u5ea6\uff0c\u53ea\u89e3\u91ca\u4f60\u5bf9\u67e5\u627e\u5dee\u65c5\u62a5\u9500\u6750\u6599\u8fd9\u4e2a\u9700\u6c42\u7684\u7406\u89e3\u3002]" time="0.082" /><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[False-\u5148\u4e0d\u8981\u8bfb\u53d6\u6587\u4ef6\uff0c\u4e0d\u751f\u6210\u6587\u4ef6\uff0c\u4e5f\u4e0d\u8981\u67e5\u8be2\u6570\u636e\uff1b\u53ea\u89e3\u91ca\u63a5\u4e0b\u6765\u600e\u6837\u6838\u5bf9\u8868\u683c\u5185\u5bb9\uff0c\u7b80\u77ed\u8bf4\u660e\u5373\u53ef\u3002]" time="0.094"><failure message="AssertionError: ()&#10;assert None is not None&#10; +  where None = RoutePlanningResult(status='clarify', plan=None, clarification=ClarificationRequest(clarification_id='clarification:43...ective=None, analysis_directive_decision_v2=None, analysis_directive_v2=None, reason_codes=(), multi_goal_handoff=None).plan">query = '先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。', operational = False
+
+    @pytest.mark.parametrize("query", [
+        "我准备看2025年第二季度PP销量，先不要查询，只告诉我你理解的需求。",
+        "先不要查询订单RD00000000，只复述你理解的需求。",
+        "先不要检索报销制度，只解释你对查找差旅报销材料这个需求的理解。",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。",
+    ])
+    @pytest.mark.parametrize("operational", [False, True])
+    def test_explanation_is_zero_business_goal_even_with_available_capability(query, operational):
+        service, generator, _, _, envelope, packet = runtime(query, operational=operational)
+        result = service.plan(packet=packet, envelope=envelope)
+&gt;       assert result.plan is not None, result.reason_codes
+E       AssertionError: ()
+E       assert None is not None
+E        +  where None = RoutePlanningResult(status='clarify', plan=None, clarification=ClarificationRequest(clarification_id='clarification:43...ective=None, analysis_directive_decision_v2=None, analysis_directive_v2=None, reason_codes=(), multi_goal_handoff=None).plan
+
+app\tests\test_routing_intent_handoff_regression.py:25: AssertionError</failure></testcase><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[False-\u65e0\u9700\u68c0\u7d22\uff0c\u53ea\u8bf4\u660e\u5904\u7406\u65b9\u6848\u3002]" time="0.090"><failure message="AssertionError: ()&#10;assert None is not None&#10; +  where None = RoutePlanningResult(status='clarify', plan=None, clarification=ClarificationRequest(clarification_id='clarification:2e...ective=None, analysis_directive_decision_v2=None, analysis_directive_v2=None, reason_codes=(), multi_goal_handoff=None).plan">query = '无需检索，只说明处理方案。', operational = False
+
+    @pytest.mark.parametrize("query", [
+        "我准备看2025年第二季度PP销量，先不要查询，只告诉我你理解的需求。",
+        "先不要查询订单RD00000000，只复述你理解的需求。",
+        "先不要检索报销制度，只解释你对查找差旅报销材料这个需求的理解。",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。",
+    ])
+    @pytest.mark.parametrize("operational", [False, True])
+    def test_explanation_is_zero_business_goal_even_with_available_capability(query, operational):
+        service, generator, _, _, envelope, packet = runtime(query, operational=operational)
+        result = service.plan(packet=packet, envelope=envelope)
+&gt;       assert result.plan is not None, result.reason_codes
+E       AssertionError: ()
+E       assert None is not None
+E        +  where None = RoutePlanningResult(status='clarify', plan=None, clarification=ClarificationRequest(clarification_id='clarification:2e...ective=None, analysis_directive_decision_v2=None, analysis_directive_v2=None, reason_codes=(), multi_goal_handoff=None).plan
+
+app\tests\test_routing_intent_handoff_regression.py:25: AssertionError</failure></testcase><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[False-\u6682\u65f6\u522b\u6267\u884c\uff0c\u4ec5\u544a\u8bc9\u6211\u6838\u5bf9\u7684\u65b9\u6cd5\u3002]" time="0.091"><failure message="AssertionError: ()&#10;assert None is not None&#10; +  where None = RoutePlanningResult(status='clarify', plan=None, clarification=ClarificationRequest(clarification_id='clarification:34...ective=None, analysis_directive_decision_v2=None, analysis_directive_v2=None, reason_codes=(), multi_goal_handoff=None).plan">query = '暂时别执行，仅告诉我核对的方法。', operational = False
+
+    @pytest.mark.parametrize("query", [
+        "我准备看2025年第二季度PP销量，先不要查询，只告诉我你理解的需求。",
+        "先不要查询订单RD00000000，只复述你理解的需求。",
+        "先不要检索报销制度，只解释你对查找差旅报销材料这个需求的理解。",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。",
+    ])
+    @pytest.mark.parametrize("operational", [False, True])
+    def test_explanation_is_zero_business_goal_even_with_available_capability(query, operational):
+        service, generator, _, _, envelope, packet = runtime(query, operational=operational)
+        result = service.plan(packet=packet, envelope=envelope)
+&gt;       assert result.plan is not None, result.reason_codes
+E       AssertionError: ()
+E       assert None is not None
+E        +  where None = RoutePlanningResult(status='clarify', plan=None, clarification=ClarificationRequest(clarification_id='clarification:34...ective=None, analysis_directive_decision_v2=None, analysis_directive_v2=None, reason_codes=(), multi_goal_handoff=None).plan
+
+app\tests\test_routing_intent_handoff_regression.py:25: AssertionError</failure></testcase><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[True-\u6211\u51c6\u5907\u770b2025\u5e74\u7b2c\u4e8c\u5b63\u5ea6PP\u9500\u91cf\uff0c\u5148\u4e0d\u8981\u67e5\u8be2\uff0c\u53ea\u544a\u8bc9\u6211\u4f60\u7406\u89e3\u7684\u9700\u6c42\u3002]" time="0.076" /><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[True-\u5148\u4e0d\u8981\u67e5\u8be2\u8ba2\u5355RD00000000\uff0c\u53ea\u590d\u8ff0\u4f60\u7406\u89e3\u7684\u9700\u6c42\u3002]" time="0.075" /><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[True-\u5148\u4e0d\u8981\u68c0\u7d22\u62a5\u9500\u5236\u5ea6\uff0c\u53ea\u89e3\u91ca\u4f60\u5bf9\u67e5\u627e\u5dee\u65c5\u62a5\u9500\u6750\u6599\u8fd9\u4e2a\u9700\u6c42\u7684\u7406\u89e3\u3002]" time="0.079" /><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[True-\u5148\u4e0d\u8981\u8bfb\u53d6\u6587\u4ef6\uff0c\u4e0d\u751f\u6210\u6587\u4ef6\uff0c\u4e5f\u4e0d\u8981\u67e5\u8be2\u6570\u636e\uff1b\u53ea\u89e3\u91ca\u63a5\u4e0b\u6765\u600e\u6837\u6838\u5bf9\u8868\u683c\u5185\u5bb9\uff0c\u7b80\u77ed\u8bf4\u660e\u5373\u53ef\u3002]" time="0.082"><failure message="AssertionError: ('MULTI_GOAL_AUTHORIZATION_DENIED',)&#10;assert None is not None&#10; +  where None = RoutePlanningResult(status='failed', plan=None, clarification=None, authorization_outcome='denied', grant=None, pendin...cision_v2=None, analysis_directive_v2=None, reason_codes=('MULTI_GOAL_AUTHORIZATION_DENIED',), multi_goal_handoff=None).plan">query = '先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。', operational = True
+
+    @pytest.mark.parametrize("query", [
+        "我准备看2025年第二季度PP销量，先不要查询，只告诉我你理解的需求。",
+        "先不要查询订单RD00000000，只复述你理解的需求。",
+        "先不要检索报销制度，只解释你对查找差旅报销材料这个需求的理解。",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。",
+    ])
+    @pytest.mark.parametrize("operational", [False, True])
+    def test_explanation_is_zero_business_goal_even_with_available_capability(query, operational):
+        service, generator, _, _, envelope, packet = runtime(query, operational=operational)
+        result = service.plan(packet=packet, envelope=envelope)
+&gt;       assert result.plan is not None, result.reason_codes
+E       AssertionError: ('MULTI_GOAL_AUTHORIZATION_DENIED',)
+E       assert None is not None
+E        +  where None = RoutePlanningResult(status='failed', plan=None, clarification=None, authorization_outcome='denied', grant=None, pendin...cision_v2=None, analysis_directive_v2=None, reason_codes=('MULTI_GOAL_AUTHORIZATION_DENIED',), multi_goal_handoff=None).plan
+
+app\tests\test_routing_intent_handoff_regression.py:25: AssertionError</failure></testcase><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[True-\u65e0\u9700\u68c0\u7d22\uff0c\u53ea\u8bf4\u660e\u5904\u7406\u65b9\u6848\u3002]" time="0.083"><failure message="AssertionError: ('MULTI_GOAL_AUTHORIZATION_DENIED',)&#10;assert None is not None&#10; +  where None = RoutePlanningResult(status='failed', plan=None, clarification=None, authorization_outcome='denied', grant=None, pendin...cision_v2=None, analysis_directive_v2=None, reason_codes=('MULTI_GOAL_AUTHORIZATION_DENIED',), multi_goal_handoff=None).plan">query = '无需检索，只说明处理方案。', operational = True
+
+    @pytest.mark.parametrize("query", [
+        "我准备看2025年第二季度PP销量，先不要查询，只告诉我你理解的需求。",
+        "先不要查询订单RD00000000，只复述你理解的需求。",
+        "先不要检索报销制度，只解释你对查找差旅报销材料这个需求的理解。",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。",
+    ])
+    @pytest.mark.parametrize("operational", [False, True])
+    def test_explanation_is_zero_business_goal_even_with_available_capability(query, operational):
+        service, generator, _, _, envelope, packet = runtime(query, operational=operational)
+        result = service.plan(packet=packet, envelope=envelope)
+&gt;       assert result.plan is not None, result.reason_codes
+E       AssertionError: ('MULTI_GOAL_AUTHORIZATION_DENIED',)
+E       assert None is not None
+E        +  where None = RoutePlanningResult(status='failed', plan=None, clarification=None, authorization_outcome='denied', grant=None, pendin...cision_v2=None, analysis_directive_v2=None, reason_codes=('MULTI_GOAL_AUTHORIZATION_DENIED',), multi_goal_handoff=None).plan
+
+app\tests\test_routing_intent_handoff_regression.py:25: AssertionError</failure></testcase><testcase classname="app.tests.test_routing_intent_handoff_regression" name="test_explanation_is_zero_business_goal_even_with_available_capability[True-\u6682\u65f6\u522b\u6267\u884c\uff0c\u4ec5\u544a\u8bc9\u6211\u6838\u5bf9\u7684\u65b9\u6cd5\u3002]" time="0.087"><failure message="AssertionError: ('MULTI_GOAL_AUTHORIZATION_DENIED',)&#10;assert None is not None&#10; +  where None = RoutePlanningResult(status='failed', plan=None, clarification=None, authorization_outcome='denied', grant=None, pendin...cision_v2=None, analysis_directive_v2=None, reason_codes=('MULTI_GOAL_AUTHORIZATION_DENIED',), multi_goal_handoff=None).plan">query = '暂时别执行，仅告诉我核对的方法。', operational = True
+
+    @pytest.mark.parametrize("query", [
+        "我准备看2025年第二季度PP销量，先不要查询，只告诉我你理解的需求。",
+        "先不要查询订单RD00000000，只复述你理解的需求。",
+        "先不要检索报销制度，只解释你对查找差旅报销材料这个需求的理解。",
+        "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+        "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。",
+    ])
+    @pytest.mark.parametrize("operational", [False, True])
+    def test_explanation_is_zero_business_goal_even_with_available_capability(query, operational):
+        service, generator, _, _, envelope, packet = runtime(query, operational=operational)
+        result = service.plan(packet=packet, envelope=envelope)
+&gt;       assert result.plan is not None, result.reason_codes
+E       AssertionError: ('MULTI_GOAL_AUTHORIZATION_DENIED',)
+E       assert None is not None
+E        +  where None = RoutePlanningResult(status='failed', plan=None, clarification=None, authorization_outcome='denied', grant=None, pendin...cision_v2=None, analysis_directive_v2=None, reason_codes=('MULTI_GOAL_AUTHORIZATION_DENIED',), multi_goal_handoff=None).plan
+
+app\tests\test_routing_intent_handoff_regression.py:25: AssertionError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,33 @@
+{
+  "kind": "offline_recheck_preparation_not_authorization",
+  "external_calls": 0,
+  "service_started": false,
+  "original_ledger_unchanged_sha256": "9197847d686127500e590a793a1f5ae6a3a3650058585be1a17cbde30dbb4253",
+  "checks": [
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/test_seams52_business_recheck.py",
+      "result": "2 tests passed",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/seams52_business_recheck.py check",
+      "result": "Offline entry ready; no authority inferred and no HTTP performed",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/api/.venv/Scripts/python.exe tests/agent_acceptance/test_seams52_driver.py",
+      "result": "4 tests passed",
+      "exit_code": 0
+    }
+  ],
+  "scripts_sha256": {
+    "seams52_business_recheck.py": "ade91056755b766d6bf2dbee9069d81cfbb3a65b5326bd2ed7a2da39503cd645",
+    "test_seams52_business_recheck.py": "10de26b39d3bef8adc14f410c79e2135339b9eddc9199dc50b5c4bca2b275a03",
+    "dsh_comparison_acceptance.py": "0b190d4b267b47d8b979b276a0979a363e92e6def8d8bbaaa4ff1408913ebb5c"
+  },
+  "pending": [
+    "Final source plan and actual loaded proof",
+    "Root diagnostic source-impact review over original frozen case evidence",
+    "Explicit additional one-request authorization: original 1 plus new at most 4 equals at most 5"
+  ]
+}

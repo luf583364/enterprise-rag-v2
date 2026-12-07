@@ -1,0 +1,237 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "56bbb4d8fbce44168d861cdbc56ae387",
+      "session_id": "93953ec5283946aabdc993cb2214400b",
+      "role": "user",
+      "content": "这份材料能确认2025年实际完成了多少次设备点检吗？请按已有材料核对；如果没有对应实际记录，就明确说明不能确认及缺少什么，不要把其他年份或计划值当成答案，也不要反复查找没有新增信息的内容。",
+      "citations": null,
+      "structured_result": {
+        "execution_progress": null,
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_5e7bb777b73748dc8fc3b50b9a805164"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null,
+        "agent_files": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T15:11:04.462387+00:00"
+    },
+    {
+      "message_id": "7e92f8c4c35f4493a5615bb88d876b08",
+      "session_id": "93953ec5283946aabdc993cb2214400b",
+      "role": "assistant",
+      "content": "## 限制说明\n\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 无法确定本次分析所依据数据的截至时间。\n- 当前已核验材料不足以回答该问题。\n- 仅核对已选择的原文范围，未覆盖其余部分。",
+      "citations": [],
+      "structured_result": {
+        "execution_progress": {
+          "schema_version": "execution-task-progress.v2",
+          "request_id": "d091b195-dc37-4108-9713-5f19549b9981",
+          "agent_run_id": "becb5c5fa12969e39a8ca823cd72dd72df1b9b16105fe00fed5a239fa8b21cbe",
+          "sequence": 42,
+          "plan_revision": 0,
+          "phase": "delivery",
+          "status": "limited",
+          "nodes": [],
+          "started_at": "2026-11-02T15:11:00.867429Z",
+          "elapsed_ms": 27579,
+          "operations": [
+            {
+              "operation_id": "op-7d4cd7a7cac2752a",
+              "ordinal": 1,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "理解请求与选择操作",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:11:08.303781Z",
+              "finished_at": "2026-11-02T15:11:11.184787Z",
+              "elapsed_ms": 2861,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-d369de683ee465af",
+              "ordinal": 2,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 7 个片段，共 25 个；新增 7 个",
+              "source_ref": "att_5e7bb777b73748dc8fc3b50b9a805164",
+              "source_name": "年度点检核对测试.docx",
+              "started_at": "2026-11-02T15:11:11.211607Z",
+              "finished_at": "2026-11-02T15:11:11.353200Z",
+              "elapsed_ms": 136,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-1ec90c85838a9cdc",
+              "ordinal": 3,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:11:11.438339Z",
+              "finished_at": "2026-11-02T15:11:16.614657Z",
+              "elapsed_ms": 5149,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-a278a7ea6486b201",
+              "ordinal": 4,
+              "kind": "read",
+              "status": "completed",
+              "label": "读取附件",
+              "detail": "本次读取 1 个片段，共 25 个；新增 1 个；文末年度台账核对记录中的实际完成值（尤其2025年）；无法确认2025年实际完成设备点检次数；读取台账核对记录，确认是否存在2025年实际点检完成次数；读到台账数据段，确认有无2025年实际完成值",
+              "source_ref": "att_5e7bb777b73748dc8fc3b50b9a805164",
+              "source_name": "年度点检核对测试.docx",
+              "started_at": "2026-11-02T15:11:16.648769Z",
+              "finished_at": "2026-11-02T15:11:16.821272Z",
+              "elapsed_ms": 166,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-fae4dbc0888d91e4",
+              "ordinal": 5,
+              "kind": "analyze",
+              "status": "completed",
+              "label": "分析已读取内容",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:11:16.892036Z",
+              "finished_at": "2026-11-02T15:11:24.201307Z",
+              "elapsed_ms": 7278,
+              "reason_code": null
+            },
+            {
+              "operation_id": "op-32f4c01de68c28c4",
+              "ordinal": 6,
+              "kind": "verify",
+              "status": "completed",
+              "label": "核对原文与分析结果",
+              "detail": null,
+              "source_ref": null,
+              "source_name": null,
+              "started_at": "2026-11-02T15:11:24.308512Z",
+              "finished_at": "2026-11-02T15:11:28.085152Z",
+              "elapsed_ms": 3775,
+              "reason_code": null
+            }
+          ]
+        },
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": {
+          "message": "这份材料能确认2025年实际完成了多少次设备点检吗？请按已有材料核对；如果没有对应实际记录，就明确说明不能确认及缺少什么，不要把其他年份或计划值当成答案，也不要反复查找没有新增信息的内容。",
+          "attachment_refs": [
+            "att_5e7bb777b73748dc8fc3b50b9a805164"
+          ]
+        },
+        "office_skill_run": null,
+        "agent_files": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-8f4f7e2d47dd3ac6d1db1f9b",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-3ea9b978612276096c3c4502",
+            "revision": 1,
+            "artifact_hash": "3c3fce1383b4a1b56aacaca79f7ed08e0e8d8dcd645373bede929c350e50ddd0"
+          },
+          "request_id": "d091b195-dc37-4108-9713-5f19549b9981",
+          "trace_id": "d091b195-dc37-4108-9713-5f19549b9981",
+          "status": "partial",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "blocks": [
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 0,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-30b71ca59cb3dd598e287ba2",
+                  "analysis-limitation-54847a416bb54176182b764c",
+                  "analysis-limitation-c5456345eb550a17e6fe43ad",
+                  "analysis-limitation-e62b4d6895279ea768dcaac6"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-30b71ca59cb3dd598e287ba2",
+                  "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                  "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                  "severity": "warning"
+                },
+                {
+                  "limitation_id": "analysis-limitation-54847a416bb54176182b764c",
+                  "code": "ANALYSIS_DATA_AS_OF_UNKNOWN",
+                  "message": "无法确定本次分析所依据数据的截至时间。",
+                  "severity": "warning"
+                },
+                {
+                  "limitation_id": "analysis-limitation-c5456345eb550a17e6fe43ad",
+                  "code": "ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE",
+                  "message": "当前已核验材料不足以回答该问题。",
+                  "severity": "warning"
+                },
+                {
+                  "limitation_id": "analysis-limitation-e62b4d6895279ea768dcaac6",
+                  "code": "ATTACHMENT_SELECTED_RANGE_ONLY",
+                  "message": "仅核对已选择的原文范围，未覆盖其余部分。",
+                  "severity": "warning"
+                }
+              ]
+            }
+          ],
+          "citations": [],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_DEGRADED",
+            "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+          ],
+          "created_at": "2026-11-02T15:11:25.510797Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "74f66c40de56eb31eb94a48975ba4871dc414d974a0da61fae3a948db9fd4f7c"
+        }
+      },
+      "request_id": "d091b195-dc37-4108-9713-5f19549b9981",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T15:11:28.568851+00:00"
+    }
+  ]
+}

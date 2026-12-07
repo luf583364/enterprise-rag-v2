@@ -1,0 +1,64 @@
+{
+  "task_complete": false,
+  "last_loaded_candidate": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+  "initial_cases": {
+    "candidate": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+    "passed": [
+      "C02",
+      "S01",
+      "S04",
+      "H01"
+    ],
+    "failed": [
+      "C01",
+      "R46",
+      "S02",
+      "S03",
+      "S05",
+      "H02"
+    ]
+  },
+  "repair_cases": {
+    "candidate": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+    "passed": [
+      "S03"
+    ],
+    "supplier_calls": 1,
+    "fresh_response_supplied_parent_gap": true
+  },
+  "remaining": [
+    "C01 missing answer misclassified as bounded unknown",
+    "R46 factual expansion supported",
+    "S02 insufficient vs contradiction",
+    "S05 uncertain vs contradiction",
+    "H02 invalid cross-unit proof after protocol repair"
+  ],
+  "four_turn_business_completed": 0,
+  "new_business_artifacts": [],
+  "supplier_calls_total": 14,
+  "supplier_usage_total": 64842,
+  "probe_operations_total": 10,
+  "cleanup_complete": true,
+  "rollback_release_id": "8410e5176261474cae9be3848069ca46",
+  "rollback_activation_revision": 40,
+  "closed_at": "2026-11-05T08:08:46.637334+00:00",
+  "verification_limits": [
+    "Initial cases and repair use different source versions; not all-ten same-version pass.",
+    "Missing parent gap exercised in local raw replay; fresh repair output supplied parent gap.",
+    "No business, browser delivery, download or daily-environment acceptance in this window."
+  ],
+  "evidence_sha256": {
+    "seams54-results-independent-review.json": "3cedaccd6ee445889a94c05d548aa3c1656a4b9e445179e9fe481353d4cf472b",
+    "seams54-negative-gap-independent-review.json": "a3024598d35ff89311d6c36d3b38815134898ce7e2295ae49e3e5c17c11dffe5",
+    "dsh-comparison-seams54-negative-gap-loaded-proof.json": "e46c7fecac02a961272d4cf71e8d0f6ee18ef258681eb96cec18557610a728a1",
+    "seams54-gap-isolated.xml": "f4ab1fe04bf19627b8dc7994e3c36bb9292a8b2cb9d43fecd51f28db43c9e1d6",
+    "seams54-permission-cleanup-proof.json": "39cc0c4123f49b01a19ac9874b8c7e8fa295b06b2772b637271ee6c8d791c503",
+    "seams54-process-stop-proof.json": "d1fb38c907778a4212558dcb3f8535297b7ad13fe20a04fc0b98a876659b2a96",
+    "seams54-rollback.json": "131360e661644b3bd853013ac5dcdecc11dec294b054d683c1a70e3161f6877f",
+    "seams54-rollback-readonly-review.json": "2572a0f92bada48975bb63b86b9f606af4c742000c9fbc645b0ed36754702f97",
+    "seams54-gap-shared-fixture-callees.xml": "7210ec66f973c173f91e8fd34f800bb91734cf4c705e0c7ce5ca021cb9bc4cc6",
+    "seams54-gap-historical-fixture.xml": "993d313663f0f254b770ced06955c57695e78cab889f60d6429997d985816373",
+    "seams54-model-limit-and-replacement.json": "5a056868a2dd9b9bf77de3817f1df1c442c75e503770ee4a75b4f65434bd2eaa"
+  },
+  "final_local_fixture_validation": "After non-frozen Completion fixture compatibility update, same snapshot file callers: 93 passed; one could not read an uncopied historical response file. Copied the existing unchanged fixture, that remaining case passed. No production or frozen business input/expectation change."
+}

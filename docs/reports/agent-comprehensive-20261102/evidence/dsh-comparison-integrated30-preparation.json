@@ -1,0 +1,13 @@
+{
+  "stage": "preparation_only",
+  "original_first_turn": "dsh-comparison-integrated29-1",
+  "session_id": "c15fff501e994238a581644587ac0cd3",
+  "attachment_ref": "att_9336fe5fda934037b92138d03fe8c1e2",
+  "rollback_base": "bead626ffe0947208d5162d963965415",
+  "pending_required_evidence": "Document-only29R1 draft normalization must be unchanged; approved final source hash and parent start required.",
+  "execution": "Only originalR2 then R3 if correct usable file. No R1/new source/grant/role changes.",
+  "deadline": "2026-11-03T04:10:00Z",
+  "latest_stage_start": "2026-11-03T04:05:00Z",
+  "requests": 0,
+  "publications": 0
+}

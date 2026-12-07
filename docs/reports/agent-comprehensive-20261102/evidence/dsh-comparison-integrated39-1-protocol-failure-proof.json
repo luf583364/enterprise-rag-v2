@@ -1,0 +1,62 @@
+{
+  "wire_sha256": "08f5d028ffc7eecec2037c6d8daf72c3f4bd2c9a73f030b2b1f9d29237781097",
+  "response_index": 1,
+  "tool_name": "submit_attachment_analysis",
+  "tool_call_id": "call_00_cjzIJZJxVVvy6KXGIPES7261",
+  "finish_reason": "tool_calls",
+  "raw_arguments_sha256": "e2186091dc20d71d4ac1383d124a3d604656535781b8a42c8ff6924e09e61e04",
+  "syntax_is_parseable": true,
+  "duplicate_keys": [
+    "document",
+    "document",
+    "document",
+    "document",
+    "document",
+    "document",
+    "document"
+  ],
+  "strict_parser_diagnostic": {
+    "type": "ValueError",
+    "message": "duplicate JSON key"
+  },
+  "policy": "Duplicate-key policy rejection before tool execution, not provider HTTP refusal or length truncation.",
+  "repaired_or_executed": false,
+  "additional_model_calls": 0,
+  "duplicate_paths": [
+    {
+      "path": "$.draft.claims[0].document",
+      "first_value_type": "Pairs",
+      "duplicate_value_type": "NoneType"
+    },
+    {
+      "path": "$.draft.claims[1].document",
+      "first_value_type": "Pairs",
+      "duplicate_value_type": "NoneType"
+    },
+    {
+      "path": "$.draft.claims[2].document",
+      "first_value_type": "Pairs",
+      "duplicate_value_type": "NoneType"
+    },
+    {
+      "path": "$.draft.claims[3].document",
+      "first_value_type": "Pairs",
+      "duplicate_value_type": "NoneType"
+    },
+    {
+      "path": "$.draft.claims[4].document",
+      "first_value_type": "Pairs",
+      "duplicate_value_type": "NoneType"
+    },
+    {
+      "path": "$.draft.claims[5].document",
+      "first_value_type": "Pairs",
+      "duplicate_value_type": "NoneType"
+    },
+    {
+      "path": "$.draft.claims[6].document",
+      "first_value_type": "Pairs",
+      "duplicate_value_type": "NoneType"
+    }
+  ]
+}

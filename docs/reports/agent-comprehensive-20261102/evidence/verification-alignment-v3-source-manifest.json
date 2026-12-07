@@ -1,0 +1,27 @@
+{
+  "status": "stopped_v3_candidate_not_runtime_loaded_or_business_accepted",
+  "files": [
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_existed": true,
+      "before_sha256": "d4e81653ad08e1bb957128f61e7c94021db37c9951c43265dcd3331e65ea9222",
+      "approved_sha256": "ce95bf413b612540d962c063c5b9b8e5acc124e2e7de2c5486ac0827e1f19cca",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\verification-alignment-v3\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "before_existed": false,
+      "before_sha256": null,
+      "approved_sha256": "88425b309b91e2a94938abc5c06911c851bda62173aac513a07f0e085e9dc27d",
+      "backup_path": null
+    }
+  ],
+  "previous_stopped_integration_preserved": {
+    "apps/api/app/api/chat.py": "503abf267458297a4747b7914e9fe7ec0e9110f31b5a2458d541d1ecb48ff2b2",
+    "apps/api/app/application/bounded_chat_agent.py": "0b76204542fd8d5e7438c67e6ad25b9c58f905bb556a24ed23f0d59d29dae2d3",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "efd412ae40d39e36f38f1aadadf5720db974caa279632cb1faee9cb2e5c9f3e4",
+    "apps/web/src/stores/dialogue.ts": "04fd2df68001adafc5e018d60593ca1b05a0c686e9afd67237b4ce43898a1f9b"
+  },
+  "rollback": "Restore only the verifier backup to its identical snapshot path and verify before_sha256. For the newly added helper, confirm its resolved absolute path is under the owned ws and its hash matches approved_sha256 before removing that single file. Keep API stopped and grants revoked.",
+  "previous_evidence": "41 business and summary-only read verification retain their actual versions; no result is regraded."
+}

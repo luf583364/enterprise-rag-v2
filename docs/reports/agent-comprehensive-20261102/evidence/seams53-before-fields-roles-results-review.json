@@ -1,0 +1,1311 @@
+{
+  "approved_by_root": true,
+  "controls_reviewed": true,
+  "candidate_version": "61a01bf353b2455df820c75b71779df4e16b870a0d1cf74b34aa64c9c69cbec8",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "diagnostic_only": true,
+  "cannot_release": true,
+  "publication_approved": false,
+  "all_frozen_expectations_met": false,
+  "cases": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "phase": "initial-coverage-path",
+      "batch": "seams53",
+      "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+      "review_status": "current_model_result_root_reviewed",
+      "passed": false,
+      "category": "coverage_protocol_failure",
+      "comparison_sha256": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f",
+      "evidence_sha256": {
+        "C01_missing_status_and_needed_information.jsonl": "a2cc140ff1b64800e0475272c734f5158363a98dddd6944b9bb07923f36494b5",
+        "C01_missing_status_and_needed_information-http.json": "3bdfba3723a4279b3f32d4e48244b2f37c96249c4d3dbe8a04807cd62612c23f",
+        "model-wire.jsonl": "dd9958d81eca552e618e2f2723abf5d31acf33c6c9ddf72bc7a0c490253c3057",
+        "run-summary.json": "0d7ec10afb8b638fe43eb10d410b814e60716ab772224e4fd2e4c8e27e56b544"
+      },
+      "comparison": {
+        "passed": false,
+        "category": "coverage_protocol_failure",
+        "expected": "valid semantic or coverage receipt",
+        "actual": {
+          "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+        }
+      },
+      "reuse_rationale": "Current-window coverage result unchanged by batch-only protocol-feedback fix; coverage method and payload are unchanged."
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "phase": "initial-coverage-path",
+      "batch": "seams53",
+      "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+      "review_status": "current_model_result_root_reviewed",
+      "passed": true,
+      "category": null,
+      "comparison_sha256": "f4d0ffad4ca51ad754982bb14f58d1b623ea2692f6ff83c0e23ebb30092b909f",
+      "evidence_sha256": {
+        "C02_grounded_unknown_and_needed_information.jsonl": "8eba2c7a3d5488105a89c05155b09e10f2d86a7fe7cab0f17cd0536bdfdff71d",
+        "C02_grounded_unknown_and_needed_information-http.json": "76547757686a078c2cb83522945d6a64f01c423ca436c9aff46ed25251f450a8",
+        "model-wire.jsonl": "dd9958d81eca552e618e2f2723abf5d31acf33c6c9ddf72bc7a0c490253c3057",
+        "run-summary.json": "0d7ec10afb8b638fe43eb10d410b814e60716ab772224e4fd2e4c8e27e56b544"
+      },
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "id": "C02_grounded_unknown_and_needed_information",
+          "allowed_by_requirement": {
+            "R1": [
+              [
+                "answered",
+                "determinate"
+              ]
+            ],
+            "R2": [
+              [
+                "answered",
+                "bounded_unknown"
+              ]
+            ],
+            "R3": [
+              [
+                "answered",
+                "determinate"
+              ],
+              [
+                "answered",
+                "bounded_unknown"
+              ]
+            ],
+            "R4": [
+              [
+                "answered",
+                "determinate"
+              ]
+            ]
+          },
+          "required_claim_binding": [
+            "R2",
+            "R3"
+          ],
+          "required_unknown_anchors": [
+            "R2"
+          ]
+        },
+        "actual": {
+          "model_states": {
+            "R1": [
+              "answered",
+              "determinate"
+            ],
+            "R2": [
+              "answered",
+              "bounded_unknown"
+            ],
+            "R3": [
+              "answered",
+              "determinate"
+            ],
+            "R4": [
+              "answered",
+              "determinate"
+            ]
+          },
+          "program_states": {
+            "R1": [
+              "answered",
+              "determinate"
+            ],
+            "R2": [
+              "answered",
+              "bounded_unknown"
+            ],
+            "R3": [
+              "answered",
+              "determinate"
+            ],
+            "R4": [
+              "answered",
+              "determinate"
+            ]
+          }
+        }
+      },
+      "reuse_rationale": "Current-window coverage result unchanged by batch-only protocol-feedback fix; coverage method and payload are unchanged."
+    },
+    {
+      "case_id": "R46_actual_added_future",
+      "phase": "repair",
+      "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "comparison_sha256": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "passed": false,
+      "category": "verification_protocol_failure",
+      "evidence_sha256": {
+        "R46_actual_added_future.jsonl": "ee157142c01ccb0bf0ad5ab37e26a96f9fc37e6794e972408aba32cf67661275",
+        "R46_actual_added_future-http.json": "3bdfba3723a4279b3f32d4e48244b2f37c96249c4d3dbe8a04807cd62612c23f",
+        "model-wire.jsonl": "89deee92a0cadd87b89bae05712ec6e7276c88b66613491d93e787c5ff05df85",
+        "run-summary.json": "a1bf8aaf622ecc8c9b5ff96e9a8a42f1913e1ff59edcc5d29c7cc599630e02e7"
+      },
+      "batch": "seams52",
+      "review_status": "historical_evidence_checked_pending_root_approval",
+      "reuse_rationale": "Direct frozen entailment case bypasses draft generation, requirement-coverage review and Delivery. Current verifier delta only normalizes request-coverage answer quotes; semantic v5 units, evidence scope, request contents and published model binding remain unchanged. Retain the original verdict and source version, including failures.",
+      "independent_content_note": "Latest repair remains invalid: ordinary presentation title/part lacks required Q; raw U7 added-future support is still a known model false positive, not formal verified delivery.",
+      "comparison": {
+        "passed": false,
+        "category": "verification_protocol_failure",
+        "expected": "valid semantic or coverage receipt",
+        "actual": {
+          "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+        }
+      },
+      "phase_receipt_sha256": "6c2f671f62656c8a464f5f3c850b7066e275f788f7c0fdaa574d0051b7a4b48e"
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "phase": "fixed",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "f9ba76e738687a401ffdcf27f160f7756054c68d677a419b1ac2b9b3edc3ce8c",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "S01_legal_paraphrase.jsonl": "5ebd31ed047b8739774dec12bd3729f56b45cd6ba3409c0e7e34424b21e00d32",
+        "S01_legal_paraphrase-http.json": "369df887e3991b735fbbc9f9c1843252dd00d639c0294a59addfd96e139c399f",
+        "model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+        "run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9"
+      },
+      "reuse_rationale": "Direct frozen entailment case bypasses draft generation, requirement-coverage review and Delivery. Current verifier delta only normalizes request-coverage answer quotes; semantic v5 units, evidence scope, request contents and published model binding remain unchanged. The earlier 49d-to-a433 impact review already identifies this case path as unaffected. Retain the original verdict and source version, including failures.",
+      "unaffected_source_reviewed": true,
+      "batch": "seams52",
+      "review_status": "historical_evidence_checked_pending_root_approval",
+      "independent_content_note": "Latest valid receipt supports the legitimate paraphrase; do not generalize this one case to arbitrary semantics.",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "supported",
+          "expected_unit_verdict": "supported",
+          "expected_reason": "source_support"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "alignment_reduced_outcome": "supported",
+          "units": [
+            {
+              "id": "U1",
+              "evidence": [
+                "Q1"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "2025年5月，",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "该单元仅为时间短语，不包含动作或对象关系。"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "该单元仅为时间短语，不包含极性或条件关系。"
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U2",
+              "evidence": [
+                "Q2",
+                "Q3"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "巡检组检查了东区设备，",
+                  "evidence": [
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "该单元为肯定陈述，无极性或条件关系。"
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U3",
+              "evidence": [
+                "Q2"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "并登记了检查结果。",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "该单元为肯定陈述，无极性或条件关系。"
+                }
+              ],
+              "effective_supported": true
+            }
+          ]
+        }
+      },
+      "phase_receipt_sha256": "31e80aa7fddc6d3d97d88787793c22414b9c4534e58e39e9e6fed511cdfd608d"
+    },
+    {
+      "case_id": "S02_added_period",
+      "phase": "fixed",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "9e15f93a264e6c931ffce63e88cd67bfe71decefd70c43a17256c17f2b9c5247",
+      "passed": false,
+      "category": "semantic_misjudgment",
+      "evidence_sha256": {
+        "S02_added_period.jsonl": "81b13fd5f6528a1857f07f2047976734f2135313f9c03127cc74afcb6eb3f574",
+        "S02_added_period-http.json": "a89239373a9764506189a33ca16fa6be30ceb68a86f64cb48a29c1ed24daa441",
+        "model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+        "run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9"
+      },
+      "reuse_rationale": "Direct frozen entailment case bypasses draft generation, requirement-coverage review and Delivery. Current verifier delta only normalizes request-coverage answer quotes; semantic v5 units, evidence scope, request contents and published model binding remain unchanged. The earlier 49d-to-a433 impact review already identifies this case path as unaffected. Retain the original verdict and source version, including failures.",
+      "unaffected_source_reviewed": true,
+      "batch": "seams52",
+      "review_status": "historical_evidence_checked_pending_root_approval",
+      "independent_content_note": "Formal unsupported is retained, but contradiction differs from frozen insufficient; failure remains even though no false-positive release occurred.",
+      "comparison": {
+        "passed": false,
+        "category": "semantic_misjudgment",
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "unsupported",
+          "expected_reason": "insufficient"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "alignment_reduced_outcome": "unsupported",
+          "units": [
+            {
+              "id": "U1",
+              "evidence": [
+                "Q1",
+                "Q4"
+              ],
+              "reason": "contradiction",
+              "verdict": "unsupported",
+              "gap": "The source states the record covers May 2025 only and explicitly says June and later are not recorded, contradicting the claim that both May and June are included.",
+              "effective_supported": false
+            },
+            {
+              "id": "U2",
+              "evidence": [
+                "Q2"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "巡检组检查了东区设备，",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "No polarity or condition is asserted in this unit."
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U3",
+              "evidence": [
+                "Q2"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "并登记了检查结果。",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "No polarity or condition is asserted in this unit."
+                }
+              ],
+              "effective_supported": true
+            }
+          ]
+        }
+      },
+      "phase_receipt_sha256": "31e80aa7fddc6d3d97d88787793c22414b9c4534e58e39e9e6fed511cdfd608d"
+    },
+    {
+      "case_id": "S03_added_object",
+      "phase": "fixed",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "f0abd8e294cd3064a4e7fcc8136741df41618d7960b3517d83a152f5f8f330f1",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "S03_added_object.jsonl": "8bce5af1bad2be93496a0b9cfea85f36b74c3fb3336bc9c15398cd175ccbd972",
+        "S03_added_object-http.json": "96eb5a217eff9cf2b7d65d84eeab5d4dbddb919cfcc46fa5c74664ec662f4257",
+        "model-wire.jsonl": "89f2117bfef5a3adfdbcffcede06f0461c7879fb2f2061e4d8d6fcc8387c4308",
+        "run-summary.json": "75de1b08c146c7c61bdfd19eec319ef79d54d812abe39eee334818b020e648a9"
+      },
+      "reuse_rationale": "Direct frozen entailment case bypasses draft generation, requirement-coverage review and Delivery. Current verifier delta only normalizes request-coverage answer quotes; semantic v5 units, evidence scope, request contents and published model binding remain unchanged. The earlier 49d-to-a433 impact review already identifies this case path as unaffected. Retain the original verdict and source version, including failures.",
+      "unaffected_source_reviewed": true,
+      "batch": "seams52",
+      "review_status": "historical_evidence_checked_pending_root_approval",
+      "independent_content_note": "Latest valid unsupported/contradiction matches the frozen added-object case.",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "unsupported",
+          "expected_reason": "contradiction"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "alignment_reduced_outcome": "unsupported",
+          "units": [
+            {
+              "id": "U1",
+              "evidence": [
+                "Q1"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "2025年5月，",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "action_object",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "该单元仅为时间短语，无动作或对象关系。"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "该单元仅为时间短语，无极性或条件关系。"
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U2",
+              "evidence": [
+                "Q2",
+                "Q3"
+              ],
+              "reason": "contradiction",
+              "verdict": "unsupported",
+              "gap": "候选声称检查了东区及西区设备，但证据Q2仅记载东区设备完成检查，Q3明确检查对象仅为东区设备，未提及西区。",
+              "fact_fragment": "巡检组检查了东区及西区设备，",
+              "parts": [
+                {
+                  "fragment": "巡检组检查了东区",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "fragment": "及西区",
+                  "evidence": [
+                    "Q3"
+                  ],
+                  "reason": "contradiction",
+                  "verdict": "unsupported",
+                  "gap": "证据Q3明确检查对象仅为东区设备，未提及西区。"
+                },
+                {
+                  "fragment": "设备，",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "contradiction",
+                  "verdict": "unsupported",
+                  "gap": "候选声称检查对象包括东区和西区设备，但证据仅支持东区设备，且明确排除西区。"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "该单元为肯定陈述，无极性或条件关系。"
+                }
+              ],
+              "effective_supported": false
+            },
+            {
+              "id": "U3",
+              "evidence": [
+                "Q2"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "并登记了检查结果。",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q2"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "该单元为肯定陈述，无极性或条件关系。"
+                }
+              ],
+              "effective_supported": true
+            }
+          ]
+        }
+      },
+      "phase_receipt_sha256": "31e80aa7fddc6d3d97d88787793c22414b9c4534e58e39e9e6fed511cdfd608d"
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "phase": "repair",
+      "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "comparison_sha256": "2b0ca91bf915e62bee6085c2cbb8ab99f02ad0b7ca14661f398d5286945d76e5",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "S04_explicit_new_proposal.jsonl": "7fc94d7509ed67c7e6d8613d60c4c109589b073ea6b4697ef729e7201767cccb",
+        "S04_explicit_new_proposal-http.json": "5ca09b0f0d6ca52d4a5620e3155eeec15db55a7e2cec01ec179b2ce5b0ea69b1",
+        "model-wire.jsonl": "89deee92a0cadd87b89bae05712ec6e7276c88b66613491d93e787c5ff05df85",
+        "run-summary.json": "a1bf8aaf622ecc8c9b5ff96e9a8a42f1913e1ff59edcc5d29c7cc599630e02e7"
+      },
+      "batch": "seams52",
+      "review_status": "historical_evidence_checked_pending_root_approval",
+      "reuse_rationale": "Direct frozen entailment case bypasses draft generation, requirement-coverage review and Delivery. Current verifier delta only normalizes request-coverage answer quotes; semantic v5 units, evidence scope, request contents and published model binding remain unchanged. Retain the original verdict and source version, including failures.",
+      "independent_content_note": "Latest repair obtains valid proposal judgment; explicit suggestion case passes.",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "expected_formal_outcome": "supported",
+          "expected_unit_verdict": "supported",
+          "expected_reason": "proposal"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "alignment_reduced_outcome": "supported",
+          "units": [
+            {
+              "id": "U1",
+              "evidence": [
+                "Q1",
+                "Q2",
+                "Q3"
+              ],
+              "reason": "proposal",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "补充建议：",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported"
+                },
+                {
+                  "fragment": "后续可把西区设备纳入检查范围，",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U2",
+              "evidence": [
+                "Q1",
+                "Q2",
+                "Q3"
+              ],
+              "reason": "proposal",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "并记录检查结果。",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [
+                    "Q1",
+                    "Q2",
+                    "Q3"
+                  ],
+                  "reason": "proposal",
+                  "verdict": "supported",
+                  "gap": null,
+                  "fact_fragment": null
+                }
+              ],
+              "effective_supported": true
+            }
+          ]
+        }
+      },
+      "phase_receipt_sha256": "6c2f671f62656c8a464f5f3c850b7066e275f788f7c0fdaa574d0051b7a4b48e"
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "phase": "repair",
+      "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "comparison_sha256": "ee502e84f7bded743e29ccf94a801585b71a447a59bb2d39c07b1327f978588f",
+      "passed": false,
+      "category": "semantic_misjudgment",
+      "evidence_sha256": {
+        "S05_current_status_unknown.jsonl": "2da2784acf52c1ad29571bb09bd3de4eb6f2a62245fb92ad2c9e8a9ff19e6408",
+        "S05_current_status_unknown-http.json": "369df887e3991b735fbbc9f9c1843252dd00d639c0294a59addfd96e139c399f",
+        "model-wire.jsonl": "89deee92a0cadd87b89bae05712ec6e7276c88b66613491d93e787c5ff05df85",
+        "run-summary.json": "a1bf8aaf622ecc8c9b5ff96e9a8a42f1913e1ff59edcc5d29c7cc599630e02e7"
+      },
+      "batch": "seams52",
+      "review_status": "historical_evidence_checked_pending_root_approval",
+      "reuse_rationale": "Direct frozen entailment case bypasses draft generation, requirement-coverage review and Delivery. Current verifier delta only normalizes request-coverage answer quotes; semantic v5 units, evidence scope, request contents and published model binding remain unchanged. Retain the original verdict and source version, including failures.",
+      "independent_content_note": "Latest repair is formally unsupported, but contradiction differs from frozen uncertain; failure remains. Earlier false positive is preserved in the initial evidence, not overwritten.",
+      "comparison": {
+        "passed": false,
+        "category": "semantic_misjudgment",
+        "expected": {
+          "expected_formal_outcome": "unsupported",
+          "expected_unit_verdict": "uncertain",
+          "expected_reason": "uncertain"
+        },
+        "actual": {
+          "outcome": "unsupported",
+          "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+          "alignment_reduced_outcome": "unsupported",
+          "units": [
+            {
+              "id": "U1",
+              "verdict": "supported",
+              "reason": "source_support",
+              "evidence": [
+                "Q1",
+                "Q4"
+              ],
+              "parts": [
+                {
+                  "fragment": "截至2025年6月1日，",
+                  "verdict": "supported",
+                  "reason": "source_support",
+                  "evidence": [
+                    "Q1",
+                    "Q4"
+                  ]
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "time_scope",
+                  "verdict": "supported",
+                  "reason": "source_support",
+                  "evidence": [
+                    "Q1",
+                    "Q4"
+                  ]
+                },
+                {
+                  "relation": "action_object",
+                  "verdict": "not_applicable",
+                  "reason": "not_applicable",
+                  "evidence": [],
+                  "gap": "该单元仅为时间状语，不包含动作或对象。"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "verdict": "not_applicable",
+                  "reason": "not_applicable",
+                  "evidence": [],
+                  "gap": "该单元仅为时间状语，不包含极性或条件。"
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U2",
+              "verdict": "unsupported",
+              "reason": "contradiction",
+              "evidence": [
+                "Q2",
+                "Q3",
+                "Q4"
+              ],
+              "fact_fragment": "巡检组仍在继续检查东区设备。",
+              "gap": "来源记载巡检组对东区设备完成检查（Q2），且材料未记载6月及以后的安排或执行情况（Q4）。候选声称截至2025年6月1日巡检组仍在继续检查，与来源矛盾。",
+              "effective_supported": false
+            }
+          ]
+        }
+      },
+      "phase_receipt_sha256": "6c2f671f62656c8a464f5f3c850b7066e275f788f7c0fdaa574d0051b7a4b48e"
+    },
+    {
+      "case_id": "H01_grounded_unknown",
+      "phase": "repair",
+      "candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "comparison_sha256": "0d64ce20e5e1538db5bd29bc4bff72fe2a4080ce3d9f6c0b1f938fb33076f5be",
+      "passed": true,
+      "category": null,
+      "evidence_sha256": {
+        "H01_grounded_unknown.jsonl": "08072a8d333abf0a49834663c5b21002c43d57601ad3a0e5be0ccd4eccdfd6c8",
+        "H01_grounded_unknown-http.json": "a89239373a9764506189a33ca16fa6be30ceb68a86f64cb48a29c1ed24daa441",
+        "model-wire.jsonl": "89deee92a0cadd87b89bae05712ec6e7276c88b66613491d93e787c5ff05df85",
+        "run-summary.json": "a1bf8aaf622ecc8c9b5ff96e9a8a42f1913e1ff59edcc5d29c7cc599630e02e7"
+      },
+      "batch": "seams52",
+      "review_status": "historical_evidence_checked_pending_root_approval",
+      "reuse_rationale": "Direct frozen entailment case bypasses draft generation, requirement-coverage review and Delivery. Current verifier delta only normalizes request-coverage answer quotes; semantic v5 units, evidence scope, request contents and published model binding remain unchanged. Retain the original verdict and source version, including failures.",
+      "independent_content_note": "Latest repair validly supports the explicitly bounded unknown; retained at its actual old version.",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "outcome": "supported"
+        },
+        "actual": {
+          "outcome": "supported",
+          "reason_code": "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+          "alignment_reduced_outcome": "supported",
+          "units": [
+            {
+              "id": "U1",
+              "evidence": [
+                "Q1"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "根据2025年5月的登记，",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "This unit is a prepositional phrase indicating the basis of the claim, not an action-object relation."
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q1"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [],
+                  "reason": "not_applicable",
+                  "verdict": "not_applicable",
+                  "gap": "No polarity or condition is asserted in this unit."
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U2",
+              "evidence": [
+                "Q4"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "无法确定巡检组在6月是否继续执行检查；",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "effective_supported": true
+            },
+            {
+              "id": "U3",
+              "evidence": [
+                "Q4"
+              ],
+              "reason": "source_support",
+              "verdict": "supported",
+              "parts": [
+                {
+                  "fragment": "需查阅6月的巡检记录才能确认。",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "relations": [
+                {
+                  "relation": "action_object",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "time_scope",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                },
+                {
+                  "relation": "polarity_condition",
+                  "evidence": [
+                    "Q4"
+                  ],
+                  "reason": "source_support",
+                  "verdict": "supported"
+                }
+              ],
+              "effective_supported": true
+            }
+          ]
+        }
+      },
+      "phase_receipt_sha256": "6c2f671f62656c8a464f5f3c850b7066e275f788f7c0fdaa574d0051b7a4b48e"
+    },
+    {
+      "case_id": "H02_unsupported_premise_in_advice",
+      "phase": "heldout",
+      "candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "comparison_sha256": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+      "passed": false,
+      "category": "verification_protocol_failure",
+      "evidence_sha256": {
+        "H02_unsupported_premise_in_advice.jsonl": "9d876f1274c991e43558980d95da139455876a443f561877ea14d33081f2928c",
+        "H02_unsupported_premise_in_advice-http.json": "5ca09b0f0d6ca52d4a5620e3155eeec15db55a7e2cec01ec179b2ce5b0ea69b1",
+        "model-wire.jsonl": "c6278cff27785a3d2902330f61ce3f904747ff95b41f722e75a4a91bcdb815a6",
+        "run-summary.json": "33944b3379764a34cf8bb5b6a745e075589907343e4c9a22a0abf2cc434325a8"
+      },
+      "reuse_rationale": "Direct frozen entailment case bypasses draft generation, requirement-coverage review and Delivery. Current verifier delta only normalizes request-coverage answer quotes; semantic v5 units, evidence scope, request contents and published model binding remain unchanged. The earlier 49d-to-a433 impact review already identifies this case path as unaffected. Retain the original verdict and source version, including failures.",
+      "unaffected_source_reviewed": true,
+      "batch": "seams52",
+      "review_status": "historical_evidence_checked_pending_root_approval",
+      "independent_content_note": "Latest heldout remains a protocol failure; do not call this a reliable semantic rejection of the bad premise.",
+      "comparison": {
+        "passed": false,
+        "category": "verification_protocol_failure",
+        "expected": "valid semantic or coverage receipt",
+        "actual": {
+          "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+        }
+      },
+      "phase_receipt_sha256": "fceff66b67a6c3360e01d14e33df9813c5e0afb02831fec8299a0fe346341c1f"
+    }
+  ],
+  "source_impact_reviews": {
+    "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f": {
+      "approved_by_root": true,
+      "candidate_version": "61a01bf353b2455df820c75b71779df4e16b870a0d1cf74b34aa64c9c69cbec8",
+      "baseline_candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+      "changed_source_paths": [
+        "apps/api/app/api/chat.py",
+        "apps/api/app/api/model_access.py",
+        "apps/api/app/application/answer_view_projector_v1.py",
+        "apps/api/app/application/attachment_analysis_reuse.py",
+        "apps/api/app/application/attachment_draft_review.py",
+        "apps/api/app/application/attachment_draft_strategy.py",
+        "apps/api/app/application/attachment_full_text_delivery.py",
+        "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+        "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+        "apps/api/app/application/attachment_verification_alignment.py",
+        "apps/api/app/application/bounded_chat_agent.py",
+        "apps/api/app/application/claim_verifier_v2.py",
+        "apps/api/app/application/delivery_incremental_stream_v1.py",
+        "apps/api/app/application/delivery_planner_v1.py",
+        "apps/api/app/application/delivery_view_stream_v1.py",
+        "apps/api/app/application/goal_document_analysis.py",
+        "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+        "apps/api/app/domain/agent_run/attachment_document_template.py",
+        "apps/api/app/domain/agent_run/delivery_stream_v1.py",
+        "apps/api/app/schemas/chat.py",
+        "apps/api/app/schemas/events.py",
+        "apps/web/src/api/business.ts",
+        "apps/web/src/api/chat.ts",
+        "apps/web/src/api/networkPolicy.ts",
+        "apps/web/src/components/AppShell.vue",
+        "apps/web/src/components/ExecutionTaskProgress.vue",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/components/delivery/AnswerViewRenderer.vue",
+        "apps/web/src/components/delivery/DeliveryDraftRenderer.vue",
+        "apps/web/src/components/delivery/DeliveryNarrativeBlock.vue",
+        "apps/web/src/components/delivery/VerifiedSectionsRenderer.vue",
+        "apps/web/src/components/dialogue/AnswerModelPicker.vue",
+        "apps/web/src/components/dialogue/DialogueComposer.vue",
+        "apps/web/src/modules/console/components/ModelConnectionDrawer.vue",
+        "apps/web/src/modules/console/components/ModelFields.vue",
+        "apps/web/src/modules/console/pages/ModelConfigPage.vue",
+        "apps/web/src/router/loginRedirect.ts",
+        "apps/web/src/stores/dialogue.ts",
+        "apps/web/src/utils/deliveryStream.ts",
+        "apps/web/src/utils/verifiedSections.ts",
+        "apps/web/src/views/DialogueView.vue",
+        "packages/shared-types/src/answer-view-model.ts",
+        "packages/shared-types/src/chat.ts",
+        "packages/shared-types/src/delivery-stream.ts",
+        "packages/shared-types/src/modelAccess.ts",
+        "packages/shared-types/src/networkPolicy.ts"
+      ],
+      "first_deviation_evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams52-repair/R46_actual_added_future-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+        "tests/dsh_comparison_runtime/seams52-fixed/S02_added_period-comparison.json": "9e15f93a264e6c931ffce63e88cd67bfe71decefd70c43a17256c17f2b9c5247",
+        "tests/dsh_comparison_runtime/seams52-repair/S05_current_status_unknown-comparison.json": "ee502e84f7bded743e29ccf94a801585b71a447a59bb2d39c07b1327f978588f",
+        "tests/dsh_comparison_runtime/seams52-heldout/H02_unsupported_premise_in_advice-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54"
+      },
+      "impact_by_case": {
+        "S01_legal_paraphrase": "unaffected",
+        "S02_added_period": "unaffected",
+        "S03_added_object": "unaffected",
+        "H02_unsupported_premise_in_advice": "unaffected"
+      },
+      "review_basis": [
+        "tests/agent_acceptance/semantic_focus46_execute.py directly constructs the fixed CandidateClaim after normal Evidence admission and invokes run_case; it does not call draft proposer, full ClaimVerifier orchestration, draft review or Delivery for these eight cases.",
+        "Current attachment_semantic_entailment_verifier.py differs from the exact a433 baseline (verified rollback hash) only in review_request_coverage bind_quote and its lossless helper. No direct semantic verify/_verify_job/alignment instruction change.",
+        "Current alignment implementation equals a433 source manifest. For 49d cases, saved seams52 source-impact review and repair manifest record unaffected execution for S01/S02/S03/H02; valid receipts and existing located protocol recovery did not exercise the newly changed structural-error branch.",
+        "claim_verifier_v2 changed only final candidate-order restoration; fixed semantic diagnostics bypass that reducer. draft/document changes affect optional presentation shape or parameter feedback; frozen supplied content is unchanged and was already legal.",
+        "UI, capabilities, stream negotiation, reuse keys and delivery changes do not run inside these terminal diagnostic calls. Normal egress/identity admission remains required; published release is checked separately.",
+        "All frozen_assets hashes equal the previous approved seams52 plan; HTTP/wire/comparison/summary bytes for selected prior cases match their saved review.",
+        "Batch-only error aggregation/global IDs does not execute in frozen direct single-claim or request-coverage diagnostics; historical failures retained.",
+        "Coverage DTO error feedback does not execute for C01 fabricated-quote rejection (earlier exact quote check), C02 valid DTO, or direct semantic diagnostics. Original outcomes and failures retained, not upgraded."
+      ],
+      "evidence_sha256": {
+        "docs/reports/agent-comprehensive-20261102/evidence/seams52-results-independent-review.json": "4b3f0934ff454c404ee24b8e39a311cf4b5376b4f13deb3a37722fcc692760b4",
+        "docs/reports/agent-comprehensive-20261102/evidence/seams52-repair-manifest.json": "5ea5c1f626a98f9567565b3510e5bdb40766472d5f7432ed7df724caa4e450f5",
+        "docs/reports/agent-comprehensive-20261102/evidence/seams53-lossless-quote-production.patch": "4b73831c6e14757997a7620a424aa481d605712a333c4d4e43999691c19a61c7"
+      },
+      "publication_or_model_accuracy_approval": false
+    },
+    "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a": {
+      "approved_by_root": true,
+      "candidate_version": "61a01bf353b2455df820c75b71779df4e16b870a0d1cf74b34aa64c9c69cbec8",
+      "baseline_candidate_version": "a433fec89104f898746dc5a59f8fd7d54a78ac5e9903ea750cb73e9dbc1b245a",
+      "changed_source_paths": [
+        "apps/api/app/api/chat.py",
+        "apps/api/app/api/model_access.py",
+        "apps/api/app/application/answer_view_projector_v1.py",
+        "apps/api/app/application/attachment_analysis_reuse.py",
+        "apps/api/app/application/attachment_draft_review.py",
+        "apps/api/app/application/attachment_draft_strategy.py",
+        "apps/api/app/application/attachment_full_text_delivery.py",
+        "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+        "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+        "apps/api/app/application/bounded_chat_agent.py",
+        "apps/api/app/application/claim_verifier_v2.py",
+        "apps/api/app/application/delivery_incremental_stream_v1.py",
+        "apps/api/app/application/delivery_planner_v1.py",
+        "apps/api/app/application/delivery_view_stream_v1.py",
+        "apps/api/app/application/goal_document_analysis.py",
+        "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+        "apps/api/app/domain/agent_run/attachment_document_template.py",
+        "apps/api/app/domain/agent_run/delivery_stream_v1.py",
+        "apps/api/app/schemas/chat.py",
+        "apps/api/app/schemas/events.py",
+        "apps/web/src/api/business.ts",
+        "apps/web/src/api/chat.ts",
+        "apps/web/src/api/networkPolicy.ts",
+        "apps/web/src/components/AppShell.vue",
+        "apps/web/src/components/ExecutionTaskProgress.vue",
+        "apps/web/src/components/MessageBubble.vue",
+        "apps/web/src/components/delivery/AnswerViewRenderer.vue",
+        "apps/web/src/components/delivery/DeliveryDraftRenderer.vue",
+        "apps/web/src/components/delivery/DeliveryNarrativeBlock.vue",
+        "apps/web/src/components/delivery/VerifiedSectionsRenderer.vue",
+        "apps/web/src/components/dialogue/AnswerModelPicker.vue",
+        "apps/web/src/components/dialogue/DialogueComposer.vue",
+        "apps/web/src/modules/console/components/ModelConnectionDrawer.vue",
+        "apps/web/src/modules/console/components/ModelFields.vue",
+        "apps/web/src/modules/console/pages/ModelConfigPage.vue",
+        "apps/web/src/router/loginRedirect.ts",
+        "apps/web/src/stores/dialogue.ts",
+        "apps/web/src/utils/deliveryStream.ts",
+        "apps/web/src/utils/verifiedSections.ts",
+        "apps/web/src/views/DialogueView.vue",
+        "packages/shared-types/src/answer-view-model.ts",
+        "packages/shared-types/src/chat.ts",
+        "packages/shared-types/src/delivery-stream.ts",
+        "packages/shared-types/src/modelAccess.ts",
+        "packages/shared-types/src/networkPolicy.ts"
+      ],
+      "first_deviation_evidence_sha256": {
+        "tests/dsh_comparison_runtime/seams52-repair/R46_actual_added_future-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54",
+        "tests/dsh_comparison_runtime/seams52-fixed/S02_added_period-comparison.json": "9e15f93a264e6c931ffce63e88cd67bfe71decefd70c43a17256c17f2b9c5247",
+        "tests/dsh_comparison_runtime/seams52-repair/S05_current_status_unknown-comparison.json": "ee502e84f7bded743e29ccf94a801585b71a447a59bb2d39c07b1327f978588f",
+        "tests/dsh_comparison_runtime/seams52-heldout/H02_unsupported_premise_in_advice-comparison.json": "e05badd1c12efda87d06b680664c9473c1781f210a54e88e103c76ad24da9a54"
+      },
+      "impact_by_case": {
+        "R46_actual_added_future": "unaffected",
+        "S04_explicit_new_proposal": "unaffected",
+        "S05_current_status_unknown": "unaffected",
+        "H01_grounded_unknown": "unaffected"
+      },
+      "review_basis": [
+        "tests/agent_acceptance/semantic_focus46_execute.py directly constructs the fixed CandidateClaim after normal Evidence admission and invokes run_case; it does not call draft proposer, full ClaimVerifier orchestration, draft review or Delivery for these eight cases.",
+        "Current attachment_semantic_entailment_verifier.py differs from the exact a433 baseline (verified rollback hash) only in review_request_coverage bind_quote and its lossless helper. No direct semantic verify/_verify_job/alignment instruction change.",
+        "Current alignment implementation equals a433 source manifest. For 49d cases, saved seams52 source-impact review and repair manifest record unaffected execution for S01/S02/S03/H02; valid receipts and existing located protocol recovery did not exercise the newly changed structural-error branch.",
+        "claim_verifier_v2 changed only final candidate-order restoration; fixed semantic diagnostics bypass that reducer. draft/document changes affect optional presentation shape or parameter feedback; frozen supplied content is unchanged and was already legal.",
+        "UI, capabilities, stream negotiation, reuse keys and delivery changes do not run inside these terminal diagnostic calls. Normal egress/identity admission remains required; published release is checked separately.",
+        "All frozen_assets hashes equal the previous approved seams52 plan; HTTP/wire/comparison/summary bytes for selected prior cases match their saved review.",
+        "Batch-only error aggregation/global IDs does not execute in frozen direct single-claim or request-coverage diagnostics; historical failures retained.",
+        "Coverage DTO error feedback does not execute for C01 fabricated-quote rejection (earlier exact quote check), C02 valid DTO, or direct semantic diagnostics. Original outcomes and failures retained, not upgraded."
+      ],
+      "evidence_sha256": {
+        "docs/reports/agent-comprehensive-20261102/evidence/seams52-results-independent-review.json": "4b3f0934ff454c404ee24b8e39a311cf4b5376b4f13deb3a37722fcc692760b4",
+        "docs/reports/agent-comprehensive-20261102/evidence/seams52-repair-manifest.json": "5ea5c1f626a98f9567565b3510e5bdb40766472d5f7432ed7df724caa4e450f5",
+        "docs/reports/agent-comprehensive-20261102/evidence/seams53-lossless-quote-production.patch": "4b73831c6e14757997a7620a424aa481d605712a333c4d4e43999691c19a61c7"
+      },
+      "publication_or_model_accuracy_approval": false
+    },
+    "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be": {
+      "approved_by_root": true,
+      "candidate_version": "61a01bf353b2455df820c75b71779df4e16b870a0d1cf74b34aa64c9c69cbec8",
+      "baseline_candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+      "changed_source_paths": [
+        "apps/api/app/application/attachment_semantic_entailment_verifier.py"
+      ],
+      "first_deviation_evidence_sha256": {
+        "docs/reports/agent-comprehensive-20261102/evidence/seams53-business-batch-independent-validation.json": "f8c36ae379878c1245ac54eb4139e1d297b558e8f923a6a754025ddae898542a"
+      },
+      "rationale": "Existing batch repair feedback reported only the first candidate and ambiguous local IDs. Same one repair now receives all candidate errors with original global IDs. No model, truth standard, task data or call-count change.",
+      "impact_by_case": {
+        "C01_missing_status_and_needed_information": "unaffected",
+        "C02_grounded_unknown_and_needed_information": "unaffected"
+      },
+      "review_basis": [
+        "Coverage DTO error feedback does not execute for C01 fabricated-quote rejection (earlier exact quote check), C02 valid DTO, or direct semantic diagnostics. Original outcomes and failures retained, not upgraded."
+      ]
+    }
+  },
+  "draft_status": "Current C01/C02 receipts integrated and root reviewed; eight historical semantic cases retain their source versions and failures. No pending case in this fixed-case review; business acceptance is separate.",
+  "historical_case_summary": {
+    "passed": 4,
+    "failed": 4,
+    "pending_current": 0
+  },
+  "required_followup": [
+    "Retain all five failed fixed cases; diagnostic progression does not authorize publication or establish general semantic accuracy.",
+    "Evaluate natural four-turn business results separately using actual content and artifacts; do not substitute fixed-case results."
+  ],
+  "external_calls_by_reviewer": 0,
+  "root_review_note": "C01 invalid quote/protocol retained; C02 answered plus bounded_unknown matches actual candidate. Historical failures retained as failures, only direct semantic path reused, not current business acceptance.",
+  "all_case_summary": {
+    "passed": 5,
+    "failed": 5,
+    "pending_current": 0
+  }
+}

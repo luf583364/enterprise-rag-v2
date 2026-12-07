@@ -1,0 +1,62 @@
+[
+  {
+    "url": "/api/chat/agent-runs/0d84135e8fb71d079a27d5187960670c943abeccd989e4c4b0f4c0bd22301ffe/files/extracted",
+    "status": 200,
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\agent-comprehensive-20261102\\evidence\\dsh-comparison-final-controls-variant-extracted.xlsx",
+    "sha256": "eb177724574f74cb3da63fe8f8597d126b048a0ea89c03c041e6d6ac7ad5e9b3",
+    "sheets": {
+      "交接记录摘录": [
+        [
+          "任务",
+          "负责人",
+          "截止日期"
+        ],
+        [
+          "复核序号",
+          "甲组",
+          "2026年11月4日"
+        ],
+        [
+          "清点资料",
+          "乙组",
+          "2026年11月6日"
+        ],
+        [
+          "更新手册",
+          "待确认",
+          "待确认"
+        ]
+      ],
+      "来源明细": [
+        [
+          "结果工作表",
+          "结果行",
+          "基准或原记录引用",
+          "原记录工作表",
+          "原记录行"
+        ],
+        [
+          "交接记录摘录",
+          2,
+          "att_cf327fff6d6e4983aa8ecc28459f6bb5",
+          "原文摘录",
+          2
+        ],
+        [
+          "交接记录摘录",
+          3,
+          "att_cf327fff6d6e4983aa8ecc28459f6bb5",
+          "原文摘录",
+          3
+        ],
+        [
+          "交接记录摘录",
+          4,
+          "att_cf327fff6d6e4983aa8ecc28459f6bb5",
+          "原文摘录",
+          4
+        ]
+      ]
+    }
+  }
+]

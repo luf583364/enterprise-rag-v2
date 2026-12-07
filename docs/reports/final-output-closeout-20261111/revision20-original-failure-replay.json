@@ -1,0 +1,31 @@
+{
+  "source_wire_sha256": "0fe6ebaa1483c97cef06ee00cc859ec9c4879aaa063bdcc3537a06d9995756f2",
+  "original_failure_calls": [
+    2,
+    17
+  ],
+  "original_misclassifying_title": "文档建议（本文清单，非已完成记录）",
+  "original_misclassifying_parent": "建议的停用与记录做法",
+  "affected_children_have_exact_title_and_parent_context": true,
+  "batch_context_references_are_candidate_scoped": true,
+  "original_comparison_columns": [
+    "样品",
+    "包装规格",
+    "建议试用温度（环境温度）",
+    "连续试用上限",
+    "专属试用条件",
+    "接收窗口",
+    "来源性质"
+  ],
+  "later_comparison_columns": [
+    "样品",
+    "适用任务",
+    "建议试用温度",
+    "连续试用上限",
+    "专属试用条件",
+    "来源性质"
+  ],
+  "later_comparison_rows": 3,
+  "external_requests": 0,
+  "boundary": "Original saved model output proves the failure and new context wiring only; no repaired model answer was generated."
+}

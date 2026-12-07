@@ -1,0 +1,50 @@
+[
+  {
+    "path": "apps/api/app/application/bounded_chat_agent.py",
+    "old_sha256": "f3c85e2dc1b71efa62a2a299ced5c47f31fb07bc9ddadcafd4ee51b0a49b2776",
+    "source_sha256": "ef77fb0960153ea70f72c690ea98d0450009c441ebfe9a6ff2dd99b0351a8b0b",
+    "isolated_sha256": "ef77fb0960153ea70f72c690ea98d0450009c441ebfe9a6ff2dd99b0351a8b0b"
+  },
+  {
+    "path": "apps/api/app/application/bounded_agent_progress.py",
+    "old_sha256": "3a3f9ab546f41f781ac1015ccebc314daa577c566466ebc740452e0f8323b796",
+    "source_sha256": "87458524c6370e189582b0eb8d3bcc23a975c032ccd54e8c9cb2b2aad2593afb",
+    "isolated_sha256": "87458524c6370e189582b0eb8d3bcc23a975c032ccd54e8c9cb2b2aad2593afb"
+  },
+  {
+    "path": "apps/api/app/application/bounded_agent_online.py",
+    "old_sha256": "0b26af2e11144553d13684d3e74bd45c23222af560ee66a10526cfb0f472e218",
+    "source_sha256": "d02e644fe5857addda689973b4a7bc086e607f170a2ffa30c19d24eb8580c496",
+    "isolated_sha256": "d02e644fe5857addda689973b4a7bc086e607f170a2ffa30c19d24eb8580c496"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/task_progress_v2.py",
+    "old_sha256": "39f8c38e8fc73691163270cf3004d8ec2e72564a7fbb631cd5326f388335b1bd",
+    "source_sha256": "be5208ceb32dbb6c243c2a2fc7a8340ba48fad7466db334d4216a8e8a7e1ee33",
+    "isolated_sha256": "be5208ceb32dbb6c243c2a2fc7a8340ba48fad7466db334d4216a8e8a7e1ee33"
+  },
+  {
+    "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+    "old_sha256": "060d48bf3785aa47a0f6be1226d212562258bdc08a9b0f2fd3d877bea8e3e562",
+    "source_sha256": "5b9609a703f15a7ebc0504f1c3f31f56f2fdc16fd2762bfba19b0961e4628a6f",
+    "isolated_sha256": "5b9609a703f15a7ebc0504f1c3f31f56f2fdc16fd2762bfba19b0961e4628a6f"
+  },
+  {
+    "path": "apps/api/app/application/delivery_planner_v1.py",
+    "old_sha256": "7c776e4732a90e5e7597e71b266277048f24b8e0c91682a01ad477c778069f8f",
+    "source_sha256": "4c763fd07ee70c2ce4be13d69396feb10358e1d982e8c0c9d0eccda07432d77d",
+    "isolated_sha256": "4c763fd07ee70c2ce4be13d69396feb10358e1d982e8c0c9d0eccda07432d77d"
+  },
+  {
+    "path": "apps/api/app/application/attachment_followup.py",
+    "old_sha256": "b8928d112aa8b01ca3793484fde71c882ba99fba81d4351f047c2c388c83cb4e",
+    "source_sha256": "634ad8e55e5bb8063f05c36a8440202a7208eaf99e3fcbe17c067861d48188a9",
+    "isolated_sha256": "634ad8e55e5bb8063f05c36a8440202a7208eaf99e3fcbe17c067861d48188a9"
+  },
+  {
+    "path": "apps/api/app/domain/query_routing/intent_taxonomy.py",
+    "old_sha256": "2b81b1f7f0ac50e84fd9d16792ac402c75b52f5a9f7f83626b12ebb29fee6e47",
+    "source_sha256": "d51a51bb4020e9c73a167f01f49d6953923b1baae59e28bfe37c7e746bc6af91",
+    "isolated_sha256": "d51a51bb4020e9c73a167f01f49d6953923b1baae59e28bfe37c7e746bc6af91"
+  }
+]

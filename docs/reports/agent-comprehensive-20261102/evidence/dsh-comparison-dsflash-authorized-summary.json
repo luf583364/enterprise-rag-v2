@@ -1,0 +1,141 @@
+[
+  {
+    "round": 1,
+    "run_id": "d7e30b4b60dc989b3fac1a85fbc4f35b75e7949de32025b69269f295c4f08394",
+    "status": "completed",
+    "candidate_model_calls": 1,
+    "observed_model_requests": 9,
+    "files": 0,
+    "models": [
+      "deepseek-flash"
+    ],
+    "request_parameters": [
+      {
+        "model": "deepseek-flash",
+        "max_tokens": 32768
+      },
+      {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 4096
+      },
+      {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 512
+      },
+      {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 512
+      },
+      {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 512
+      },
+      {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 512
+      },
+      {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 512
+      },
+      {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 512
+      },
+      {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "max_tokens": 512
+      }
+    ]
+  },
+  {
+    "round": 2,
+    "run_id": "684ef0f69653e3f6116814275dc7dfd8b6c5eaa13abc0f9f5907087b5c94bc15",
+    "status": "completed",
+    "candidate_model_calls": 1,
+    "observed_model_requests": 2,
+    "files": 0,
+    "models": [
+      "deepseek-flash"
+    ],
+    "request_parameters": [
+      {
+        "model": "deepseek-flash",
+        "max_tokens": 128
+      },
+      {
+        "model": "deepseek-flash",
+        "max_tokens": 32768
+      }
+    ]
+  },
+  {
+    "round": 3,
+    "run_id": "d73dca7984af430874b5fd0266f33a70283fb4e3bf178359e9d78d73d9b95e59",
+    "status": "completed",
+    "candidate_model_calls": 1,
+    "observed_model_requests": 2,
+    "files": 0,
+    "models": [
+      "deepseek-flash"
+    ],
+    "request_parameters": [
+      {
+        "model": "deepseek-flash",
+        "max_tokens": 128
+      },
+      {
+        "model": "deepseek-flash",
+        "max_tokens": 32768
+      }
+    ]
+  }
+]

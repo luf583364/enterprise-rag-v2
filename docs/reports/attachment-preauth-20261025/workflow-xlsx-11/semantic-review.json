@@ -1,0 +1,67 @@
+{
+  "reviewed_at": "2026-10-26T05:44:22.800095+00:00",
+  "request_id": "d9b8c268-124e-4c22-896e-d5ebbfbafeb3",
+  "message_id": "922b193e030345a48db5eb1e6016ee8a",
+  "answer_view_content_hash": "a1dd6d062b5b031a18d3e31d2a7cc53e9f48e0b39d2af3ad2ff42462eff5fa93",
+  "gate": "display_restored_content_accuracy_not_fully_passed",
+  "chat_requests": 1,
+  "additional_model_requests": 0,
+  "delivery_status": "partial",
+  "display": {
+    "conclusion_nonempty": true,
+    "overview_nonempty": true,
+    "findings_count": 3,
+    "actions_count": 2,
+    "refresh_partial_label": true,
+    "overview_default_disclosure_not_data_loss": true
+  },
+  "source_checks": {
+    "actual_error_cells": [
+      "M45",
+      "L49"
+    ],
+    "empty_notes_cells": [
+      "K45",
+      "K49"
+    ],
+    "unlabelled_calculation_cells": [
+      "L29",
+      "L30",
+      "M29"
+    ],
+    "cached_values": [
+      273960,
+      273960,
+      548142
+    ],
+    "daily_ai_primary_duty": "是",
+    "project_additional_duties": [
+      "否",
+      "否",
+      "否"
+    ],
+    "desktop_and_reception_hours": 20.0,
+    "all_additional_duty_hours": 80,
+    "source_cells_for_manual_sum": [
+      "L51",
+      "L52",
+      "L53"
+    ],
+    "source_total_cell": "M51"
+  },
+  "remaining_findings": [
+    {
+      "code": "OUTPUT_COLUMN_ATTRIBUTION_INACCURATE",
+      "detail": "Displayed finding and action attribute errors to the notes column; actual cached errors are in M45/L49, while notes cells K45/K49 are empty."
+    },
+    {
+      "code": "OUTPUT_DOMINANCE_NOT_SUPPORTED",
+      "detail": "Displayed claim calls desktop/reception the main additional duties; those rows total 20 of the source total 80 hours and omit the project duties."
+    },
+    {
+      "code": "INTERPRETATION_NOT_MEASURED_FACT",
+      "detail": "Workload evaluation and AI primary/additional classification require qualification; semantic supported is not independent content acceptance."
+    }
+  ],
+  "scope": "One authorized normal browser request only; no raw model diagnostic or retry; previous failures remain unchanged."
+}

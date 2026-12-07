@@ -1,0 +1,15 @@
+{
+  "validated_at": "2026-10-26T12:43:19.508423+00:00",
+  "cases": 100,
+  "counts": {
+    "PASS": 25,
+    "BLOCKED": 75
+  },
+  "original_ids_order_classifications_inputs_preserved": true,
+  "all_result_and_report_links_resolve": true,
+  "real_business_acceptance_passes": 0,
+  "new_real_model_calls": 0,
+  "manifest_files": 146,
+  "manifest_bytes": 223964665,
+  "scope": "Report/scripts and retained evidence; scratch/r/f temporary test stores excluded."
+}

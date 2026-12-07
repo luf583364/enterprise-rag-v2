@@ -1,0 +1,576 @@
+{
+  "case_id": "WEB-01",
+  "question": "请联网查询Anthropic官方关于AI Agent评测的方法文章，给出标题、发布日期和原文链接。",
+  "layer": "real_employee_http",
+  "availability": {
+    "contract_version": "model-access.v1",
+    "availability_revision": "8544d30f9efd62a800b999bd146289180a1c3cd8ccd6b820797ef7bd01757f1b",
+    "default_answer_method": "cloud",
+    "methods": [
+      {
+        "answer_method": "intranet",
+        "available": false,
+        "reason_code": "purpose_model_unavailable",
+        "recipients": [],
+        "model_summary": [],
+        "answer_model_options": []
+      },
+      {
+        "answer_method": "cloud",
+        "available": true,
+        "reason_code": null,
+        "recipients": [
+          {
+            "destination_id": "glm-current",
+            "destination_revision": 1,
+            "display_name": "智谱 AI（当前服务）",
+            "service_host": "open.bigmodel.cn",
+            "purposes": [
+              "answer",
+              "question_decompose",
+              "query_rewrite",
+              "conversation_title",
+              "query_understanding",
+              "workspace_intent",
+              "attachment_analysis",
+              "knowledge_analysis",
+              "knowledge_base_rerank",
+              "knowledge_base_profile",
+              "ocr",
+              "embedding",
+              "analysis_planning"
+            ]
+          }
+        ],
+        "model_summary": [
+          {
+            "purpose_id": "answer",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "question_decompose",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_rewrite",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "conversation_title",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_understanding",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "workspace_intent",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "attachment_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_rerank",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_profile",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "ocr",
+            "display_name": "GLM OCR",
+            "model_id": "glm-ocr",
+            "model_kind": "ocr"
+          },
+          {
+            "purpose_id": "embedding",
+            "display_name": "Embedding-3",
+            "model_id": "embedding-3",
+            "model_kind": "embedding"
+          },
+          {
+            "purpose_id": "analysis_planning",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          }
+        ],
+        "answer_model_options": [
+          {
+            "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "is_default": true,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+            "display_name": "GLM-5.3",
+            "model_id": "glm-5.3",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+            "display_name": "GLM-5.2",
+            "model_id": "glm-5.2",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+            "display_name": "DeepSeek V4.1 Flash · 1017",
+            "model_id": "deepseek-flash",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+            "display_name": "DeepSeek V4 Pro · 0813",
+            "model_id": "deepseek-v4-pro",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+            "display_name": "kimi-k2.6",
+            "model_id": "kimi-k2.6",
+            "is_default": false,
+            "provider_key": "moonshot",
+            "provider_display_name": "Kimi · Moonshot",
+            "logo_asset_id": null
+          }
+        ]
+      },
+      {
+        "answer_method": "web_search",
+        "available": true,
+        "reason_code": null,
+        "recipients": [
+          {
+            "destination_id": "glm-current",
+            "destination_revision": 1,
+            "display_name": "智谱 AI（当前服务）",
+            "service_host": "open.bigmodel.cn",
+            "purposes": [
+              "answer",
+              "question_decompose",
+              "query_rewrite",
+              "conversation_title",
+              "query_understanding",
+              "workspace_intent",
+              "attachment_analysis",
+              "knowledge_analysis",
+              "knowledge_base_rerank",
+              "knowledge_base_profile",
+              "ocr",
+              "embedding",
+              "analysis_planning"
+            ]
+          },
+          {
+            "destination_id": "so-public-web",
+            "destination_revision": 1,
+            "display_name": "360 公开网页搜索",
+            "service_host": "www.so.com",
+            "purposes": [
+              "web_search"
+            ]
+          }
+        ],
+        "model_summary": [
+          {
+            "purpose_id": "answer",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "question_decompose",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_rewrite",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "conversation_title",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_understanding",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "workspace_intent",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "attachment_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_rerank",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_profile",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "ocr",
+            "display_name": "GLM OCR",
+            "model_id": "glm-ocr",
+            "model_kind": "ocr"
+          },
+          {
+            "purpose_id": "embedding",
+            "display_name": "Embedding-3",
+            "model_id": "embedding-3",
+            "model_kind": "embedding"
+          },
+          {
+            "purpose_id": "analysis_planning",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          }
+        ],
+        "answer_model_options": [
+          {
+            "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "is_default": true,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+            "display_name": "GLM-5.3",
+            "model_id": "glm-5.3",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+            "display_name": "GLM-5.2",
+            "model_id": "glm-5.2",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+            "display_name": "DeepSeek V4.1 Flash · 1017",
+            "model_id": "deepseek-flash",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+            "display_name": "DeepSeek V4 Pro · 0813",
+            "model_id": "deepseek-v4-pro",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+            "display_name": "kimi-k2.6",
+            "model_id": "kimi-k2.6",
+            "is_default": false,
+            "provider_key": "moonshot",
+            "provider_display_name": "Kimi · Moonshot",
+            "logo_asset_id": null
+          }
+        ]
+      }
+    ],
+    "network_binding_revision": null,
+    "attachment_preauthorization": {
+      "schema_version": "attachment-model-preauthorization.v1",
+      "policy_hash": "6af57900773f9a879126abb4db2db85169a725859473eba2ccd7dad12058cd8d",
+      "recipients": [
+        {
+          "destination_id": "glm-current",
+          "destination_revision": 1,
+          "purposes": [
+            "answer",
+            "attachment_analysis",
+            "embedding",
+            "ocr",
+            "query_rewrite",
+            "query_understanding",
+            "question_decompose"
+          ]
+        }
+      ]
+    }
+  },
+  "session_status": 201,
+  "session": {
+    "session_id": "94b847aca0d842d9bf97105fd8f9489d",
+    "session_type": "dialogue",
+    "title": "验收 WEB-01",
+    "message_revision": 0,
+    "created_at": "2026-10-26T16:12:38.484041+00:00",
+    "updated_at": "2026-10-26T16:12:38.484041+00:00",
+    "network_binding": {
+      "session_id": "94b847aca0d842d9bf97105fd8f9489d",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "web_search",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "9d87668b342b2e9658f546a35c40c3bac0680b44cda2d2bea61ce9f21192072d",
+      "revision": 1,
+      "created_at": "2026-10-26T16:12:38.484041Z"
+    }
+  },
+  "request": {
+    "message": "请联网查询Anthropic官方关于AI Agent评测的方法文章，给出标题、发布日期和原文链接。",
+    "session_id": "94b847aca0d842d9bf97105fd8f9489d",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-3ff4f4f394fd4e2fb5226ad0f6e4bc66",
+    "expected_session_revision": 0,
+    "attachment_refs": [],
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "web_search",
+    "expected_network_binding_revision": 1
+  },
+  "status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"5072756d-f339-4de4-b50a-105a6cc03833\", \"session_id\": \"94b847aca0d842d9bf97105fd8f9489d\", \"timestamp\": \"2026-10-26T16:12:42.443381+00:00\"}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"请联网查询Anthropic官方关于AI Agent评测的方法文章，给出标题、发布日期和原文链接。\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_WEB_SEARCH\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_WEB_SEARCH\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": false, \"router_required\": true, \"execution_target\": \"web_search\"}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"金 记录(也称为trace或trajectory)是一次试验的完整记录,包括输出、工具调用、推理、中间结果以及任何其他交互。对于\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \" Anthropic API,这是评估运行结束时的完整 messages... 可以取得令人惊讶的进展.\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"证据限制：\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 当前回答依据搜索结果摘要，打开引用来源可查看网页原文。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": [{\"citation_id\": \"citation-868b9fa6dfe6846cd6debe4e\", \"source_type\": \"public_web\", \"file_id\": null, \"file_name\": \"【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金\", \"page\": null, \"table_id\": null, \"score\": null, \"source_span\": \"https://www.so.com/link?m=zK3Kj%2BgFaNITt0G1fRqWs%2BduKx%2BW4sK%2BOh%2FKrx%2B7tfLFrpNRoDwPEqb5ZHnMFTUtxZs8MkU3WpYWTOQt2Fzkk9Ao6Ma5rLRT4DRZArHX5DzFEOU9u9dqjIFvru2kYxy1%2BLSsFFIl5uEFbSpyKmVrgb42dU%2F8fqOk9RDqcKttFKcmHX%2BCaUF9kMmIirxPoerZ%2FkkJeMPxoSd9Sqs8ugXw0%2F3Xvu3S%2FVm%2BGsXJNQP6BG5WPxBfYtYxNRYumX9KrH3CvJsbN4lqxxT3EEdZ3DJo2c3EpVgSdilIYH93qfQqn%2BVlCs7uXLx%2Bbb5GksUqy%2BtrXahgmijznjwtw7HOIWMzXCCRnVSmndkNQaNrNZzMYSlUd3ssoWV1Fb7N1ywXUxAOEOlbMsnwWdZRxlH%2FG0CfNHQsh5Y%2BzeApPjEQJcvQDBMjI%2BfMkuvGGzLPQT%2B5h6gsxM5bsa7%2F7Lf2crqzDBT%2Fp81xjYltvsJsEsM7uQeIqpHeas9OdvmF%2BmYxsXiCTk8tqO2C5vpPHzJOEtQzu9VPv9Q%3D%3D\", \"preview_text\": \"【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金 记录(也称为trace或trajectory)是一次试验的完整记录,包括输出、工具调用、推理、中间结果以及任何其他交互。对于 Anthropic API,这是评估运行结束时的完整 messages... 可以取得令人惊讶的进展... juejin.cn反馈\"}]}\n\nevent: answer_view\ndata: {\"type\": \"answer_view\", \"view_model\": {\"view_model_id\": \"answer-view-765e4774d98b4f8f893c01c0\", \"delivery_plan_ref\": {\"artifact_id\": \"delivery-plan-fa3ee52224dd0acf270aa05b\", \"revision\": 1, \"artifact_hash\": \"ed8c3294556c08a1c62fb9e61724382b97474936be3fe32df65c0eca4e19b0ec\"}, \"request_id\": \"5072756d-f339-4de4-b50a-105a6cc03833\", \"trace_id\": \"5072756d-f339-4de4-b50a-105a6cc03833\", \"status\": \"ready\", \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": \"2026-10-26T16:12:47.330889Z\", \"blocks\": [{\"block_id\": \"answer-block-509b890fe9cd78f73268d44a\", \"label\": \"摘要\", \"order\": 0, \"binding\": {\"claim_ids\": [\"analysis-claim-00c8d96fc5ab7be552d2db5d\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-cad2d31387427c8dae4620ac\"]}, \"citation_ids\": [\"citation-868b9fa6dfe6846cd6debe4e\"], \"visibility\": \"primary\", \"kind\": \"summary\", \"headline\": null, \"body\": \"【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金 记录(也称为trace或trajectory)是一次试验的完整记录,包括输出、工具调用、推理、中间结果以及任何其他交互。对于 Anthropic API,这是评估运行结束时的完整 messages... 可以取得令人惊讶的进展.\"}, {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-e12290c178a32674be9878ab\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-e12290c178a32674be9878ab\", \"code\": \"PUBLIC_WEB_SNIPPET_ONLY\", \"message\": \"当前回答依据搜索结果摘要，打开引用来源可查看网页原文。\", \"severity\": \"warning\"}]}, {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-cad2d31387427c8dae4620ac\"]}, \"citation_ids\": [\"citation-868b9fa6dfe6846cd6debe4e\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}], \"citations\": [{\"schema_version\": \"citation-item.v2\", \"citation_id\": \"citation-868b9fa6dfe6846cd6debe4e\", \"evidence_id\": \"evidence-cad2d31387427c8dae4620ac\", \"source_type\": \"public_web\", \"file_id\": null, \"file_name\": \"【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金\", \"page\": null, \"table_id\": null, \"source_span\": \"https://www.so.com/link?m=zK3Kj%2BgFaNITt0G1fRqWs%2BduKx%2BW4sK%2BOh%2FKrx%2B7tfLFrpNRoDwPEqb5ZHnMFTUtxZs8MkU3WpYWTOQt2Fzkk9Ao6Ma5rLRT4DRZArHX5DzFEOU9u9dqjIFvru2kYxy1%2BLSsFFIl5uEFbSpyKmVrgb42dU%2F8fqOk9RDqcKttFKcmHX%2BCaUF9kMmIirxPoerZ%2FkkJeMPxoSd9Sqs8ugXw0%2F3Xvu3S%2FVm%2BGsXJNQP6BG5WPxBfYtYxNRYumX9KrH3CvJsbN4lqxxT3EEdZ3DJo2c3EpVgSdilIYH93qfQqn%2BVlCs7uXLx%2Bbb5GksUqy%2BtrXahgmijznjwtw7HOIWMzXCCRnVSmndkNQaNrNZzMYSlUd3ssoWV1Fb7N1ywXUxAOEOlbMsnwWdZRxlH%2FG0CfNHQsh5Y%2BzeApPjEQJcvQDBMjI%2BfMkuvGGzLPQT%2B5h6gsxM5bsa7%2F7Lf2crqzDBT%2Fp81xjYltvsJsEsM7uQeIqpHeas9OdvmF%2BmYxsXiCTk8tqO2C5vpPHzJOEtQzu9VPv9Q%3D%3D\", \"preview_text\": \"【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金 记录(也称为trace或trajectory)是一次试验的完整记录,包括输出、工具调用、推理、中间结果以及任何其他交互。对于 Anthropic API,这是评估运行结束时的完整 messages... 可以取得令人惊讶的进展... juejin.cn反馈\", \"score\": null}], \"artifacts\": [], \"capabilities\": [{\"capability_id\": \"answer_view_v1\", \"enabled\": true, \"disabled_reason\": null}], \"reason_codes\": [\"DELIVERY_PLAN_READY\"], \"created_at\": \"2026-10-26T16:12:43.116884Z\", \"schema_version\": \"answer-view-model.v1\", \"content_hash\": \"3e0d06e664bf7ffd37729a58bf89486227815411122dae25a2329eef897ee226\"}}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"5072756d-f339-4de4-b50a-105a6cc03833\", \"latency_ms\": 4983}\n\n",
+  "history": [
+    {
+      "message_id": "33fce5c48ae14eb9bf7f9903a0998910",
+      "session_id": "94b847aca0d842d9bf97105fd8f9489d",
+      "role": "user",
+      "content": "请联网查询Anthropic官方关于AI Agent评测的方法文章，给出标题、发布日期和原文链接。",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:12:40.639510+00:00"
+    },
+    {
+      "message_id": "89af1045830945f69a914ac26f116071",
+      "session_id": "94b847aca0d842d9bf97105fd8f9489d",
+      "role": "assistant",
+      "content": "【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金 记录(也称为trace或trajectory)是一次试验的完整记录,包括输出、工具调用、推理、中间结果以及任何其他交互。对于 Anthropic API,这是评估运行结束时的完整 messages... 可以取得令人惊讶的进展.\n\n证据限制：\n- 当前回答依据搜索结果摘要，打开引用来源可查看网页原文。",
+      "citations": [
+        {
+          "citation_id": "citation-868b9fa6dfe6846cd6debe4e",
+          "source_type": "public_web",
+          "file_id": null,
+          "file_name": "【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金",
+          "page": null,
+          "table_id": null,
+          "score": null,
+          "source_span": "https://www.so.com/link?m=zK3Kj%2BgFaNITt0G1fRqWs%2BduKx%2BW4sK%2BOh%2FKrx%2B7tfLFrpNRoDwPEqb5ZHnMFTUtxZs8MkU3WpYWTOQt2Fzkk9Ao6Ma5rLRT4DRZArHX5DzFEOU9u9dqjIFvru2kYxy1%2BLSsFFIl5uEFbSpyKmVrgb42dU%2F8fqOk9RDqcKttFKcmHX%2BCaUF9kMmIirxPoerZ%2FkkJeMPxoSd9Sqs8ugXw0%2F3Xvu3S%2FVm%2BGsXJNQP6BG5WPxBfYtYxNRYumX9KrH3CvJsbN4lqxxT3EEdZ3DJo2c3EpVgSdilIYH93qfQqn%2BVlCs7uXLx%2Bbb5GksUqy%2BtrXahgmijznjwtw7HOIWMzXCCRnVSmndkNQaNrNZzMYSlUd3ssoWV1Fb7N1ywXUxAOEOlbMsnwWdZRxlH%2FG0CfNHQsh5Y%2BzeApPjEQJcvQDBMjI%2BfMkuvGGzLPQT%2B5h6gsxM5bsa7%2F7Lf2crqzDBT%2Fp81xjYltvsJsEsM7uQeIqpHeas9OdvmF%2BmYxsXiCTk8tqO2C5vpPHzJOEtQzu9VPv9Q%3D%3D",
+          "preview_text": "【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金 记录(也称为trace或trajectory)是一次试验的完整记录,包括输出、工具调用、推理、中间结果以及任何其他交互。对于 Anthropic API,这是评估运行结束时的完整 messages... 可以取得令人惊讶的进展... juejin.cn反馈"
+        }
+      ],
+      "structured_result": {
+        "version": "message-structured-result.v2",
+        "attachment_analysis_request": null,
+        "office_skill_run": null,
+        "answer_view_model": {
+          "view_model_id": "answer-view-765e4774d98b4f8f893c01c0",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-fa3ee52224dd0acf270aa05b",
+            "revision": 1,
+            "artifact_hash": "ed8c3294556c08a1c62fb9e61724382b97474936be3fe32df65c0eca4e19b0ec"
+          },
+          "request_id": "5072756d-f339-4de4-b50a-105a6cc03833",
+          "trace_id": "5072756d-f339-4de4-b50a-105a6cc03833",
+          "status": "ready",
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": "2026-10-26T16:12:47.330889Z",
+          "blocks": [
+            {
+              "block_id": "answer-block-509b890fe9cd78f73268d44a",
+              "label": "摘要",
+              "order": 0,
+              "binding": {
+                "claim_ids": [
+                  "analysis-claim-00c8d96fc5ab7be552d2db5d"
+                ],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-cad2d31387427c8dae4620ac"
+                ]
+              },
+              "citation_ids": [
+                "citation-868b9fa6dfe6846cd6debe4e"
+              ],
+              "visibility": "primary",
+              "kind": "summary",
+              "headline": null,
+              "body": "【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金 记录(也称为trace或trajectory)是一次试验的完整记录,包括输出、工具调用、推理、中间结果以及任何其他交互。对于 Anthropic API,这是评估运行结束时的完整 messages... 可以取得令人惊讶的进展."
+            },
+            {
+              "block_id": "answer-block-51e17972eede6bba37ef40e4",
+              "label": "限制说明",
+              "order": 1,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [
+                  "analysis-limitation-e12290c178a32674be9878ab"
+                ],
+                "evidence_ids": []
+              },
+              "citation_ids": [],
+              "visibility": "secondary",
+              "kind": "limitations",
+              "items": [
+                {
+                  "limitation_id": "analysis-limitation-e12290c178a32674be9878ab",
+                  "code": "PUBLIC_WEB_SNIPPET_ONLY",
+                  "message": "当前回答依据搜索结果摘要，打开引用来源可查看网页原文。",
+                  "severity": "warning"
+                }
+              ]
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "label": "引用来源",
+              "order": 2,
+              "binding": {
+                "claim_ids": [],
+                "data_view_ids": [],
+                "comparison_matrix_ids": [],
+                "calculation_ids": [],
+                "limitation_ids": [],
+                "evidence_ids": [
+                  "evidence-cad2d31387427c8dae4620ac"
+                ]
+              },
+              "citation_ids": [
+                "citation-868b9fa6dfe6846cd6debe4e"
+              ],
+              "visibility": "details",
+              "kind": "citations",
+              "display": "capsules"
+            }
+          ],
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-868b9fa6dfe6846cd6debe4e",
+              "evidence_id": "evidence-cad2d31387427c8dae4620ac",
+              "source_type": "public_web",
+              "file_id": null,
+              "file_name": "【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金",
+              "page": null,
+              "table_id": null,
+              "source_span": "https://www.so.com/link?m=zK3Kj%2BgFaNITt0G1fRqWs%2BduKx%2BW4sK%2BOh%2FKrx%2B7tfLFrpNRoDwPEqb5ZHnMFTUtxZs8MkU3WpYWTOQt2Fzkk9Ao6Ma5rLRT4DRZArHX5DzFEOU9u9dqjIFvru2kYxy1%2BLSsFFIl5uEFbSpyKmVrgb42dU%2F8fqOk9RDqcKttFKcmHX%2BCaUF9kMmIirxPoerZ%2FkkJeMPxoSd9Sqs8ugXw0%2F3Xvu3S%2FVm%2BGsXJNQP6BG5WPxBfYtYxNRYumX9KrH3CvJsbN4lqxxT3EEdZ3DJo2c3EpVgSdilIYH93qfQqn%2BVlCs7uXLx%2Bbb5GksUqy%2BtrXahgmijznjwtw7HOIWMzXCCRnVSmndkNQaNrNZzMYSlUd3ssoWV1Fb7N1ywXUxAOEOlbMsnwWdZRxlH%2FG0CfNHQsh5Y%2BzeApPjEQJcvQDBMjI%2BfMkuvGGzLPQT%2B5h6gsxM5bsa7%2F7Lf2crqzDBT%2Fp81xjYltvsJsEsM7uQeIqpHeas9OdvmF%2BmYxsXiCTk8tqO2C5vpPHzJOEtQzu9VPv9Q%3D%3D",
+              "preview_text": "【anthropic官方文章】揭秘 AI Agents 的评估方法转载 发布于 2026年1月9日 使 agents 变 - 掘金 记录(也称为trace或trajectory)是一次试验的完整记录,包括输出、工具调用、推理、中间结果以及任何其他交互。对于 Anthropic API,这是评估运行结束时的完整 messages... 可以取得令人惊讶的进展... juejin.cn反馈",
+              "score": null
+            }
+          ],
+          "artifacts": [],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ],
+          "reason_codes": [
+            "DELIVERY_PLAN_READY"
+          ],
+          "created_at": "2026-10-26T16:12:43.116884Z",
+          "schema_version": "answer-view-model.v1",
+          "content_hash": "3e0d06e664bf7ffd37729a58bf89486227815411122dae25a2329eef897ee226"
+        }
+      },
+      "request_id": "5072756d-f339-4de4-b50a-105a6cc03833",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:12:47.438997+00:00"
+    }
+  ]
+}

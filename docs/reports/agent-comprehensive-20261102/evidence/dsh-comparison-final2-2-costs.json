@@ -1,0 +1,35 @@
+{
+  "case": "dsh-comparison-final2-2",
+  "run_id": "4e99f9cbafc9b9112abf9ac0a6a4d968a990e446be1d83da6d6a91b1c1f00cf1",
+  "status": "failed",
+  "request_seconds": 29.853253099998255,
+  "first_answer_event_seconds": 29.853137599999172,
+  "first_answer_note": "First answer_delta/view/table; inspect content for usefulness. Progress excluded.",
+  "agent_model_calls": 2,
+  "all_captured_model_calls": 4,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 2,
+  "non_tool_model_calls": 2,
+  "prompt_tokens": 16657,
+  "completion_tokens": 2607,
+  "reasoning_token_count": 1563,
+  "total_tokens": 19264,
+  "usage_records_available": 4,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "submit_attachment_analysis",
+      "outcome": "submitted"
+    }
+  ],
+  "files": 0,
+  "errors": [
+    "AGENT_VERIFIED_TABLE_UNAVAILABLE"
+  ]
+}

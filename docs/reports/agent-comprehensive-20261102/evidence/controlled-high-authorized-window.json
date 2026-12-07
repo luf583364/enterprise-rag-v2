@@ -1,0 +1,14 @@
+{
+  "approval_reference": "call_c20f20d58d4b4cd8a900512de8e25603 / owner approved 90 minute continuous high acceptance",
+  "approved_at": "2026-11-04T10:56:44Z",
+  "last_new_task_at": "2026-11-04T12:16:44Z",
+  "expires_at": "2026-11-04T12:26:44Z",
+  "probe_operations": 11,
+  "probe_limit": 12,
+  "verification_calls_used": 1,
+  "verification_calls_limit": 20,
+  "business_requests_used": 0,
+  "business_requests_limit": 4,
+  "status": "closed_after_first_coverage_failure",
+  "closed_at": "2026-11-04T11:08:16.856429+00:00"
+}

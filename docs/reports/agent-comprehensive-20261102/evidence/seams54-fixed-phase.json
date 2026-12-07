@@ -1,0 +1,18 @@
+{
+  "mode": "fixed",
+  "approval_reference": "User reply call_b8d73d8d5e12441d8f8128ad4cd79f28: authorized 90-minute GLM single-verifier replacement plan",
+  "expires_at": "2026-11-05T08:53:11+00:00",
+  "candidate_version": "150cc1f6157c5a14a17e00b6a18b692359d8c647f36167b22d6e6b34c37b93c3",
+  "active_release_id": "e09b7217a98d4731b711fda674df44cb",
+  "documents": [],
+  "grants": [],
+  "revoked": [],
+  "manager_active": false,
+  "provider_calls": 0,
+  "supplier_limit": 16,
+  "repair_manifest": null,
+  "repair_manifest_sha256": null,
+  "failure_class": "RuntimeError",
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T07:32:54.228325+00:00"
+}

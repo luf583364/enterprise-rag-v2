@@ -1,0 +1,64 @@
+﻿url=http://127.0.0.1:5178/admin/profile
+title=enterprise-rag-v2
+
+[1]<button type=button title=首页 invalid=false />
+[2]<button type=button title=展开侧边栏 aria-label=展开侧边栏 aria-expanded=false invalid=false expanded=false />
+[3]<a title=工作台 aria-label=工作台 />
+[4]<a title=智能对话 aria-label=智能对话 />
+[5]<section aria-label=知识与数据 />
+	[6]<a title=企业知识库 aria-label=企业知识库 />
+[7]<a title=个人中心：未登录 />
+	未
+[8]<button type=button aria-expanded=false aria-label=选择配色，当前：原始配色 invalid=false expanded=false />
+	配色
+|SCROLL|[9]<div class=route-stage /> (1.1 pages above, 0.0 pages below,scroll_directions=vertical,left=64,top=56,width=1834,height=926)
+	[10]<section id=profile-panel-security role=tabpanel />
+		会话 20c400f6
+		登录于 2026-10-27 00:05:30 · 最近活跃 2026-10-27 00:05:30 · 过期于 2026-10-27 12:05:30
+		[11]<button type=button invalid=false />
+			注销
+		会话 31276781
+		登录于 2026-10-27 00:03:49 · 最近活跃 2026-10-27 00:03:49 · 过期于 2026-10-27 12:03:49
+		[12]<button type=button invalid=false />
+			注销
+		会话 42703e20
+		登录于 2026-10-26 23:59:24 · 最近活跃 2026-10-26 23:59:24 · 过期于 2026-10-27 11:59:24
+		[13]<button type=button invalid=false />
+			注销
+		会话 328e1062
+		登录于 2026-10-26 23:56:30 · 最近活跃 2026-10-26 23:56:30 · 过期于 2026-10-27 11:56:30
+		[14]<button type=button invalid=false />
+			注销
+		会话 2d9af023
+		登录于 2026-10-26 23:50:41 · 最近活跃 2026-10-26 23:50:41 · 过期于 2026-10-27 11:50:41
+		[15]<button type=button invalid=false />
+			注销
+		会话 349e0c7d
+		登录于 2026-10-26 23:29:02 · 最近活跃 2026-10-26 23:29:02 · 过期于 2026-10-27 11:29:02
+		[16]<button type=button invalid=false />
+			注销
+		会话 e3530886
+		登录于 2026-10-26 23:25:17 · 最近活跃 2026-10-26 23:25:17 · 过期于 2026-10-27 11:25:17
+		[17]<button type=button invalid=false />
+			注销
+		会话 bc39b135
+		登录于 2026-10-26 23:19:06 · 最近活跃 2026-10-26 23:19:06 · 过期于 2026-10-27 11:19:06
+		[18]<button type=button invalid=false />
+			注销
+		会话 abd92227
+		登录于 2026-10-26 23:01:53 · 最近活跃 2026-10-26 23:01:53 · 过期于 2026-10-27 11:01:53
+		[19]<button type=button invalid=false />
+			注销
+		会话 65cc69fe
+		登录于 2026-10-26 23:01:52 · 最近活跃 2026-10-26 23:01:52 · 过期于 2026-10-27 11:01:52
+		[20]<button type=button invalid=false />
+			注销
+		会话 fa4fef62
+		登录于 2026-10-26 22:58:31 · 最近活跃 2026-10-26 22:58:31 · 过期于 2026-10-27 10:58:31
+		[21]<button type=button invalid=false />
+			注销
+		当前会话
+		本机
+		登录于 2026-10-26 22:04:08 · 最近活跃 2026-10-26 22:04:08 · 过期于 2026-10-27 10:04:08
+		[22]<button type=button invalid=false />
+			退出登录

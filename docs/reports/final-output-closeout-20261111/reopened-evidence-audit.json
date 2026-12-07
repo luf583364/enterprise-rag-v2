@@ -1,0 +1,221 @@
+{
+  "audited_at": "2026-11-11T08:29:11.218453+00:00",
+  "source_version": "98a227eadbe6af89fd76cf3195425827a122137d94a497b82a19014ecb5e5bc3",
+  "runtime_candidate_version": "708d3dadf145b81a74dd2f525279f672ff3e955674903d8a6853dbe224a9ecde",
+  "production_unchanged_after_model_runs": true,
+  "frozen_inputs_unchanged": true,
+  "shared_environment_unchanged": true,
+  "usage": {
+    "general-final": {
+      "calls": 1,
+      "tokens": 698,
+      "stops": []
+    },
+    "knowledge": {
+      "calls": 7,
+      "tokens": 7040,
+      "stops": []
+    },
+    "knowledge-final": {
+      "calls": 16,
+      "tokens": 15940,
+      "stops": []
+    },
+    "attachment-1\\after-run\\result": {
+      "calls": 40,
+      "tokens": 429566,
+      "stops": [
+        {
+          "reason": "CALL_LIMIT",
+          "reserve": 34059,
+          "at": 1794383393.552566,
+          "waited_seconds": 0.003857300034724176
+        }
+      ]
+    },
+    "attachment-2\\after-run\\result": {
+      "calls": 22,
+      "tokens": 171336,
+      "stops": []
+    },
+    "attachment-final-2\\after-run\\result": {
+      "calls": 21,
+      "tokens": 172345,
+      "stops": []
+    }
+  },
+  "total_calls": 107,
+  "total_tokens": 796925,
+  "remaining_calls": 5,
+  "remaining_tokens": 703075,
+  "tests": {
+    "adjacent-tests.xml": {
+      "tests": 231,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    "candidate-tests.xml": {
+      "tests": 117,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "focused-tests.xml": {
+      "tests": 238,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0
+    },
+    "online-check.xml": {
+      "tests": 58,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    "routing-check.xml": {
+      "tests": 46,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "runtime-tests.xml": {
+      "tests": 204,
+      "failures": 0,
+      "errors": 180,
+      "skipped": 0
+    },
+    "targeted-runtime-tests.xml": {
+      "tests": 56,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "knowledge": [
+    {
+      "run": 1,
+      "turn": 1,
+      "body_sha256": "78809acc46d26a381f90cf523b222482022776761bd1d1598d4599f2b6cf06e9",
+      "citation_file_ids": [
+        "f1",
+        "f1"
+      ],
+      "current_and_retrieval_context": {
+        "current_query": "新创碳谷生产什么型号",
+        "retrieval_query": "新创碳谷生产什么型号",
+        "analysis_query": "新创碳谷生产什么型号"
+      }
+    },
+    {
+      "run": 1,
+      "turn": 2,
+      "body_sha256": "4f28015bb42e2cad80dec87e3fd3aa1d87b1bce2d90eafbdc2fd9da991a17c09",
+      "citation_file_ids": [
+        "f1",
+        "f1"
+      ],
+      "current_and_retrieval_context": {
+        "current_query": "再简短一点，只用文字。",
+        "retrieval_query": "新创碳谷生产什么型号，再简短一点，只用文字。",
+        "analysis_query": "新创碳谷生产什么型号，再简短一点，只用文字。"
+      }
+    },
+    {
+      "run": 1,
+      "turn": 3,
+      "body_sha256": "972aac443474e0b35b7b290ab1b106719889670d9da0645fa1509e696a71b818",
+      "citation_file_ids": [
+        "f1"
+      ],
+      "current_and_retrieval_context": {
+        "current_query": "改成表格，保留型号、规格和引用。",
+        "retrieval_query": "新创碳谷生产什么型号，改成表格，保留型号、规格和引用。",
+        "analysis_query": "新创碳谷生产什么型号，改成表格，保留型号、规格和引用。"
+      }
+    },
+    {
+      "run": 2,
+      "turn": 1,
+      "body_sha256": "a678e57b35fc5554a868c8e737690962100c44130121f788fb09b4a0cf69d295",
+      "citation_file_ids": [
+        "f1",
+        "f1"
+      ],
+      "current_and_retrieval_context": {
+        "current_query": "新创碳谷生产什么型号",
+        "retrieval_query": "新创碳谷生产什么型号",
+        "analysis_query": "新创碳谷生产什么型号"
+      }
+    },
+    {
+      "run": 2,
+      "turn": 2,
+      "body_sha256": "72c55a583ac94b0b7a7564ca6708437ac1212903dece3792f3b3fa1d99a57501",
+      "citation_file_ids": [
+        "f1",
+        "f1"
+      ],
+      "current_and_retrieval_context": {
+        "current_query": "再简短一点，只用文字。",
+        "retrieval_query": "新创碳谷生产什么型号，再简短一点，只用文字。",
+        "analysis_query": "新创碳谷生产什么型号，再简短一点，只用文字。"
+      }
+    },
+    {
+      "run": 2,
+      "turn": 3,
+      "body_sha256": "972aac443474e0b35b7b290ab1b106719889670d9da0645fa1509e696a71b818",
+      "citation_file_ids": [
+        "f1"
+      ],
+      "current_and_retrieval_context": {
+        "current_query": "改成表格，保留型号、规格和引用。",
+        "retrieval_query": "新创碳谷生产什么型号，改成表格，保留型号、规格和引用。",
+        "analysis_query": "新创碳谷生产什么型号，改成表格，保留型号、规格和引用。"
+      }
+    }
+  ],
+  "attachments": [
+    {
+      "folder": "attachment-1",
+      "accepted": false,
+      "runtime_view_status": null,
+      "history_status": "failed",
+      "sse_equals_api_history": true,
+      "body_sha256": "f0d3aa6a15da0e99d8c21cbc47e12727437b033efadf54453a4e76be526d4b9d",
+      "seconds": 208.97937239997555,
+      "loaded_differences_from_final_candidate": [
+        "apps/api/app/application/analysis/knowledge_semantic_analysis.py",
+        "apps/api/app/application/orchestration/bounded_chat_agent.py"
+      ]
+    },
+    {
+      "folder": "attachment-2",
+      "accepted": false,
+      "runtime_view_status": "ready",
+      "history_status": "complete",
+      "sse_equals_api_history": true,
+      "body_sha256": "4108afbe5aa98d83041e6e9d37a7e55a6312d4001078b65510d7404c0be4cd9b",
+      "seconds": 90.4475796999759,
+      "loaded_differences_from_final_candidate": []
+    },
+    {
+      "folder": "attachment-final-2",
+      "accepted": true,
+      "runtime_view_status": "ready",
+      "history_status": "complete",
+      "sse_equals_api_history": true,
+      "body_sha256": "8adf491aff453a2ceccb2aebe64a6b239c7fab78250ed2a470f2dbfd09fb1b2f",
+      "seconds": 81.57729879999533,
+      "loaded_differences_from_final_candidate": []
+    }
+  ],
+  "remaining_blockers": [
+    "07 first independent final omits bounded unknown for A01, yet coverage accepts",
+    "08 export follow-up replaces business antecedent; year change returns unresolved_context_replacement"
+  ],
+  "state": "C_NOT_ACCEPTED",
+  "deployed": false,
+  "new_public_artifacts": []
+}

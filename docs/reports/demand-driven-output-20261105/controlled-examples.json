@@ -1,0 +1,2660 @@
+[
+  {
+    "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+    "shape": "fact",
+    "view": {
+      "view_model_id": "answer-view-9ed5356ab413054f39a7fa4c",
+      "delivery_plan_ref": {
+        "artifact_id": "delivery-plan-c7c26fb35331470c3afbec31",
+        "revision": 1,
+        "artifact_hash": "706c5488888ade27f2183139ff007c9902b10401f543ed6c392bd259fdfd822c"
+      },
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "status": "ready",
+      "locale": "zh-CN",
+      "timezone": "Asia/Shanghai",
+      "data_as_of": null,
+      "blocks": [
+        {
+          "block_id": "answer-block-a2aa17daf861ca082a07cc55",
+          "label": null,
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-7ef219f149966ddc1f1d811b"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-d1d76d0ad1bec5d9ece5362b",
+              "text": "验收期限为到货后五天。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-7ef219f149966ddc1f1d811b",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 1,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      ],
+      "citations": [
+        {
+          "schema_version": "citation-item.v2",
+          "citation_id": "citation-a5a391d03da56dc64851967f",
+          "evidence_id": "evidence-20cf45d2db95adb788fec048",
+          "source_type": "temporary_attachment",
+          "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_name": "采购说明.docx",
+          "page": 7,
+          "table_id": null,
+          "source_span": "paragraph:12 | chars:0-21",
+          "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+          "score": null
+        }
+      ],
+      "artifacts": [],
+      "capabilities": [
+        {
+          "capability_id": "answer_view_v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-demand-output.v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-document.v2",
+          "enabled": true,
+          "disabled_reason": null
+        }
+      ],
+      "reason_codes": [
+        "DELIVERY_PLAN_READY"
+      ],
+      "created_at": "2026-07-22T09:00:03Z",
+      "schema_version": "answer-view-model.v1",
+      "content_hash": "929def23f4a35c6dbd890cbeb5b2fa44959cdae9e5b5b6f0bc0df9b31c95307f"
+    },
+    "text": "验收期限为到货后五天。",
+    "chunks": [
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-9ed5356ab413054f39a7fa4c",
+        "sequence": 1,
+        "payload": {
+          "operation": "begin",
+          "view_schema_version": "answer-view-model.v1",
+          "expected_content_hash": "929def23f4a35c6dbd890cbeb5b2fa44959cdae9e5b5b6f0bc0df9b31c95307f",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-c7c26fb35331470c3afbec31",
+            "revision": 1,
+            "artifact_hash": "706c5488888ade27f2183139ff007c9902b10401f543ed6c392bd259fdfd822c"
+          },
+          "view_revision": null,
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-a5a391d03da56dc64851967f",
+              "evidence_id": "evidence-20cf45d2db95adb788fec048",
+              "source_type": "temporary_attachment",
+              "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "file_name": "采购说明.docx",
+              "page": 7,
+              "table_id": null,
+              "source_span": "paragraph:12 | chars:0-21",
+              "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+              "score": null
+            }
+          ],
+          "blocks": [
+            {
+              "block_id": "answer-block-a2aa17daf861ca082a07cc55",
+              "kind": "key_findings",
+              "order": 0,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "kind": "citations",
+              "order": 1,
+              "total_items": 1
+            }
+          ],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-demand-output.v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-9ed5356ab413054f39a7fa4c",
+        "sequence": 2,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-a2aa17daf861ca082a07cc55",
+            "label": null,
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-7ef219f149966ddc1f1d811b"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-9ed5356ab413054f39a7fa4c",
+        "sequence": 3,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-a2aa17daf861ca082a07cc55",
+            "label": null,
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-7ef219f149966ddc1f1d811b"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-d1d76d0ad1bec5d9ece5362b",
+                "text": "验收期限为到货后五天。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-7ef219f149966ddc1f1d811b",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-9ed5356ab413054f39a7fa4c",
+        "sequence": 4,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-a2aa17daf861ca082a07cc55",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-9ed5356ab413054f39a7fa4c",
+        "sequence": 5,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 1,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-9ed5356ab413054f39a7fa4c",
+        "sequence": 6,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 1,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-9ed5356ab413054f39a7fa4c",
+        "sequence": 7,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      }
+    ]
+  },
+  {
+    "query": "总结这份材料，只要三句话。",
+    "shape": "summary",
+    "view": {
+      "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+      "delivery_plan_ref": {
+        "artifact_id": "delivery-plan-aec3d93671cd7b2c3a4e455a",
+        "revision": 1,
+        "artifact_hash": "224141ee01228a6d1f3a304109defbab0fecd78cbca844208febede3445edf56"
+      },
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "status": "ready",
+      "locale": "zh-CN",
+      "timezone": "Asia/Shanghai",
+      "data_as_of": null,
+      "blocks": [
+        {
+          "block_id": "answer-block-6da96f85647cff153378faf1",
+          "label": null,
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-aadbe606e8dd0fa4e938c472"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-25091e705628a71f5010b24f",
+              "text": "验收期限为到货后五天。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-aadbe606e8dd0fa4e938c472",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-227b4f65d8be34a1f552c42a",
+          "label": null,
+          "order": 1,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-3883c586fa959c8620dd2eda"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-1b3c743d82c9e8ecf14a1fff",
+              "text": "资料缺失时暂停验收。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-3883c586fa959c8620dd2eda",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-fabf46dd7be337a108218aab",
+          "label": null,
+          "order": 2,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-3097bbf1509f70ea065a91b4"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "summary",
+          "headline": null,
+          "body": "材料明确了期限及资料条件。"
+        },
+        {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 3,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      ],
+      "citations": [
+        {
+          "schema_version": "citation-item.v2",
+          "citation_id": "citation-a5a391d03da56dc64851967f",
+          "evidence_id": "evidence-20cf45d2db95adb788fec048",
+          "source_type": "temporary_attachment",
+          "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_name": "采购说明.docx",
+          "page": 7,
+          "table_id": null,
+          "source_span": "paragraph:12 | chars:0-21",
+          "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+          "score": null
+        }
+      ],
+      "artifacts": [],
+      "capabilities": [
+        {
+          "capability_id": "answer_view_v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-demand-output.v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-document.v2",
+          "enabled": true,
+          "disabled_reason": null
+        }
+      ],
+      "reason_codes": [
+        "DELIVERY_PLAN_READY"
+      ],
+      "created_at": "2026-07-22T09:00:03Z",
+      "schema_version": "answer-view-model.v1",
+      "content_hash": "59d6032f041221094db1f7484f9485896ca068e81125e58b97982d8e7800a756"
+    },
+    "text": "验收期限为到货后五天。\n\n资料缺失时暂停验收。\n\n材料明确了期限及资料条件。",
+    "chunks": [
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 1,
+        "payload": {
+          "operation": "begin",
+          "view_schema_version": "answer-view-model.v1",
+          "expected_content_hash": "59d6032f041221094db1f7484f9485896ca068e81125e58b97982d8e7800a756",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-aec3d93671cd7b2c3a4e455a",
+            "revision": 1,
+            "artifact_hash": "224141ee01228a6d1f3a304109defbab0fecd78cbca844208febede3445edf56"
+          },
+          "view_revision": null,
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-a5a391d03da56dc64851967f",
+              "evidence_id": "evidence-20cf45d2db95adb788fec048",
+              "source_type": "temporary_attachment",
+              "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "file_name": "采购说明.docx",
+              "page": 7,
+              "table_id": null,
+              "source_span": "paragraph:12 | chars:0-21",
+              "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+              "score": null
+            }
+          ],
+          "blocks": [
+            {
+              "block_id": "answer-block-6da96f85647cff153378faf1",
+              "kind": "key_findings",
+              "order": 0,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-227b4f65d8be34a1f552c42a",
+              "kind": "key_findings",
+              "order": 1,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-fabf46dd7be337a108218aab",
+              "kind": "summary",
+              "order": 2,
+              "total_items": 13
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "kind": "citations",
+              "order": 3,
+              "total_items": 1
+            }
+          ],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-demand-output.v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 2,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-6da96f85647cff153378faf1",
+            "label": null,
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-aadbe606e8dd0fa4e938c472"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 3,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-6da96f85647cff153378faf1",
+            "label": null,
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-aadbe606e8dd0fa4e938c472"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-25091e705628a71f5010b24f",
+                "text": "验收期限为到货后五天。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-aadbe606e8dd0fa4e938c472",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 4,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-6da96f85647cff153378faf1",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 5,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-227b4f65d8be34a1f552c42a",
+            "label": null,
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-3883c586fa959c8620dd2eda"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 6,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-227b4f65d8be34a1f552c42a",
+            "label": null,
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-3883c586fa959c8620dd2eda"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-1b3c743d82c9e8ecf14a1fff",
+                "text": "资料缺失时暂停验收。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-3883c586fa959c8620dd2eda",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 7,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-227b4f65d8be34a1f552c42a",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 8,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-fabf46dd7be337a108218aab",
+            "label": null,
+            "order": 2,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-3097bbf1509f70ea065a91b4"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "summary",
+            "headline": null
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 9,
+        "payload": {
+          "operation": "text",
+          "block_id": "answer-block-fabf46dd7be337a108218aab",
+          "content": "材料明确了期限及资料条件。"
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 10,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-fabf46dd7be337a108218aab",
+          "received_items": 13,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 11,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 12,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-d8626779c951a0e33ef206a1",
+        "sequence": 13,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      }
+    ]
+  },
+  {
+    "query": "诊断资料缺失的风险，给出依据和建议。",
+    "shape": "diagnosis",
+    "view": {
+      "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+      "delivery_plan_ref": {
+        "artifact_id": "delivery-plan-b15638be9371f93f2d5c0f95",
+        "revision": 1,
+        "artifact_hash": "36002ff7ebf1307f703beff58e7a0ee0e8bcfc185e036fb9fe7a7e159b024c34"
+      },
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "status": "ready",
+      "locale": "zh-CN",
+      "timezone": "Asia/Shanghai",
+      "data_as_of": null,
+      "blocks": [
+        {
+          "block_id": "answer-block-a1781be5f1ef5d0c660a3799",
+          "label": null,
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-4d450a90d8daed97010afbcc"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-61876124e51631251e700c20",
+              "text": "验收期限为到货后五天。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-4d450a90d8daed97010afbcc",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-9e1e5d938c5f92a5d567832e",
+          "label": null,
+          "order": 1,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-a57d2193e5d166da2b752e9c"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-e5b100f7d973d8fe140de5f5",
+              "text": "资料缺失时暂停验收。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-a57d2193e5d166da2b752e9c",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-ec0d940e957a598e5d231bf1",
+          "label": "补充建议 · 读者",
+          "order": 2,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-d7bfeac3613ce21c29ac9ff4"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-5b6430e7cd4c11723662da27",
+              "text": "建议提前核对资料是否齐全。",
+              "statement_kind": "recommendation",
+              "claim_id": "attachment-semantic-claim-d7bfeac3613ce21c29ac9ff4",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 3,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      ],
+      "citations": [
+        {
+          "schema_version": "citation-item.v2",
+          "citation_id": "citation-a5a391d03da56dc64851967f",
+          "evidence_id": "evidence-20cf45d2db95adb788fec048",
+          "source_type": "temporary_attachment",
+          "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_name": "采购说明.docx",
+          "page": 7,
+          "table_id": null,
+          "source_span": "paragraph:12 | chars:0-21",
+          "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+          "score": null
+        }
+      ],
+      "artifacts": [],
+      "capabilities": [
+        {
+          "capability_id": "answer_view_v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-demand-output.v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-document.v2",
+          "enabled": true,
+          "disabled_reason": null
+        }
+      ],
+      "reason_codes": [
+        "DELIVERY_PLAN_READY"
+      ],
+      "created_at": "2026-07-22T09:00:03Z",
+      "schema_version": "answer-view-model.v1",
+      "content_hash": "242053c13ae9afdab281934decd037118d45192dd2f651be9af02a7eb08262ef"
+    },
+    "text": "验收期限为到货后五天。\n\n资料缺失时暂停验收。\n\n## 补充建议 · 读者\n\n建议提前核对资料是否齐全。",
+    "chunks": [
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 1,
+        "payload": {
+          "operation": "begin",
+          "view_schema_version": "answer-view-model.v1",
+          "expected_content_hash": "242053c13ae9afdab281934decd037118d45192dd2f651be9af02a7eb08262ef",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-b15638be9371f93f2d5c0f95",
+            "revision": 1,
+            "artifact_hash": "36002ff7ebf1307f703beff58e7a0ee0e8bcfc185e036fb9fe7a7e159b024c34"
+          },
+          "view_revision": null,
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-a5a391d03da56dc64851967f",
+              "evidence_id": "evidence-20cf45d2db95adb788fec048",
+              "source_type": "temporary_attachment",
+              "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "file_name": "采购说明.docx",
+              "page": 7,
+              "table_id": null,
+              "source_span": "paragraph:12 | chars:0-21",
+              "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+              "score": null
+            }
+          ],
+          "blocks": [
+            {
+              "block_id": "answer-block-a1781be5f1ef5d0c660a3799",
+              "kind": "key_findings",
+              "order": 0,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-9e1e5d938c5f92a5d567832e",
+              "kind": "key_findings",
+              "order": 1,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-ec0d940e957a598e5d231bf1",
+              "kind": "key_findings",
+              "order": 2,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "kind": "citations",
+              "order": 3,
+              "total_items": 1
+            }
+          ],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-demand-output.v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 2,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-a1781be5f1ef5d0c660a3799",
+            "label": null,
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-4d450a90d8daed97010afbcc"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 3,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-a1781be5f1ef5d0c660a3799",
+            "label": null,
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-4d450a90d8daed97010afbcc"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-61876124e51631251e700c20",
+                "text": "验收期限为到货后五天。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-4d450a90d8daed97010afbcc",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 4,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-a1781be5f1ef5d0c660a3799",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 5,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-9e1e5d938c5f92a5d567832e",
+            "label": null,
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-a57d2193e5d166da2b752e9c"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 6,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-9e1e5d938c5f92a5d567832e",
+            "label": null,
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-a57d2193e5d166da2b752e9c"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-e5b100f7d973d8fe140de5f5",
+                "text": "资料缺失时暂停验收。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-a57d2193e5d166da2b752e9c",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 7,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-9e1e5d938c5f92a5d567832e",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 8,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-ec0d940e957a598e5d231bf1",
+            "label": "补充建议 · 读者",
+            "order": 2,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-d7bfeac3613ce21c29ac9ff4"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 9,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-ec0d940e957a598e5d231bf1",
+            "label": "补充建议 · 读者",
+            "order": 2,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-d7bfeac3613ce21c29ac9ff4"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-5b6430e7cd4c11723662da27",
+                "text": "建议提前核对资料是否齐全。",
+                "statement_kind": "recommendation",
+                "claim_id": "attachment-semantic-claim-d7bfeac3613ce21c29ac9ff4",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 10,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-ec0d940e957a598e5d231bf1",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 11,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 12,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-e83c59a6cae66ee839e47532",
+        "sequence": 13,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      }
+    ]
+  },
+  {
+    "query": "请用表格列出要求，不要生成文件。",
+    "shape": "table",
+    "view": {
+      "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+      "delivery_plan_ref": {
+        "artifact_id": "delivery-plan-7a4d74990b556f70ec61a6ac",
+        "revision": 1,
+        "artifact_hash": "669b9555ca2eb455dc40711d03435391431b052911cea85e725e27520d642ddd"
+      },
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "status": "ready",
+      "locale": "zh-CN",
+      "timezone": "Asia/Shanghai",
+      "data_as_of": null,
+      "blocks": [
+        {
+          "block_id": "answer-block-4850c15c7f067d9da643e167",
+          "label": "要求",
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-97dbe3be8a235e5b189e4b9b"
+            ],
+            "data_view_ids": [
+              "attachment-records-89c29a6c83b1b7dbe8da1b90"
+            ],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "data_table",
+          "data_view_id": "attachment-records-89c29a6c83b1b7dbe8da1b90",
+          "columns": [
+            {
+              "column_id": "column-0",
+              "label": "项目",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            },
+            {
+              "column_id": "column-1",
+              "label": "要求",
+              "value_type": "string",
+              "unit": null,
+              "width_hint": "wide"
+            }
+          ],
+          "rows": [
+            {
+              "row_id": "row-0",
+              "cells": [
+                {
+                  "column_id": "column-0",
+                  "value": "期限",
+                  "formatted_value": "期限",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-a5a391d03da56dc64851967f"
+                  ]
+                },
+                {
+                  "column_id": "column-1",
+                  "value": "验收期限为到货后五天",
+                  "formatted_value": "验收期限为到货后五天",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-a5a391d03da56dc64851967f"
+                  ]
+                }
+              ]
+            },
+            {
+              "row_id": "row-1",
+              "cells": [
+                {
+                  "column_id": "column-0",
+                  "value": "条件",
+                  "formatted_value": "条件",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-a5a391d03da56dc64851967f"
+                  ]
+                },
+                {
+                  "column_id": "column-1",
+                  "value": "资料缺失时暂停验收",
+                  "formatted_value": "资料缺失时暂停验收",
+                  "status": "supported",
+                  "citation_ids": [
+                    "citation-a5a391d03da56dc64851967f"
+                  ]
+                }
+              ]
+            }
+          ],
+          "row_count": 2,
+          "preview_row_count": 2,
+          "overflow": "horizontal_scroll",
+          "wrap_cells": true,
+          "sticky_header": true,
+          "artifact_id": null
+        },
+        {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 1,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      ],
+      "citations": [
+        {
+          "schema_version": "citation-item.v2",
+          "citation_id": "citation-a5a391d03da56dc64851967f",
+          "evidence_id": "evidence-20cf45d2db95adb788fec048",
+          "source_type": "temporary_attachment",
+          "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_name": "采购说明.docx",
+          "page": 7,
+          "table_id": null,
+          "source_span": "paragraph:12 | chars:0-21",
+          "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+          "score": null
+        }
+      ],
+      "artifacts": [],
+      "capabilities": [
+        {
+          "capability_id": "answer_view_v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-demand-output.v1",
+          "enabled": true,
+          "disabled_reason": null
+        }
+      ],
+      "reason_codes": [
+        "DELIVERY_PLAN_READY"
+      ],
+      "created_at": "2026-07-22T09:00:03Z",
+      "schema_version": "answer-view-model.v1",
+      "content_hash": "49e918bf2182c8054362c7106f45c079e3046f55a155ac07c362d9fd9932ee28"
+    },
+    "text": "### 要求\n\n| 项目 | 要求 |\n| --- | --- |\n| 期限 | 验收期限为到货后五天 |\n| 条件 | 资料缺失时暂停验收 |",
+    "chunks": [
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+        "sequence": 1,
+        "payload": {
+          "operation": "begin",
+          "view_schema_version": "answer-view-model.v1",
+          "expected_content_hash": "49e918bf2182c8054362c7106f45c079e3046f55a155ac07c362d9fd9932ee28",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-7a4d74990b556f70ec61a6ac",
+            "revision": 1,
+            "artifact_hash": "669b9555ca2eb455dc40711d03435391431b052911cea85e725e27520d642ddd"
+          },
+          "view_revision": null,
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-a5a391d03da56dc64851967f",
+              "evidence_id": "evidence-20cf45d2db95adb788fec048",
+              "source_type": "temporary_attachment",
+              "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "file_name": "采购说明.docx",
+              "page": 7,
+              "table_id": null,
+              "source_span": "paragraph:12 | chars:0-21",
+              "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+              "score": null
+            }
+          ],
+          "blocks": [
+            {
+              "block_id": "answer-block-4850c15c7f067d9da643e167",
+              "kind": "data_table",
+              "order": 0,
+              "total_items": 2
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "kind": "citations",
+              "order": 1,
+              "total_items": 1
+            }
+          ],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-demand-output.v1",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+        "sequence": 2,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-4850c15c7f067d9da643e167",
+            "label": "要求",
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-97dbe3be8a235e5b189e4b9b"
+              ],
+              "data_view_ids": [
+                "attachment-records-89c29a6c83b1b7dbe8da1b90"
+              ],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "data_table",
+            "data_view_id": "attachment-records-89c29a6c83b1b7dbe8da1b90",
+            "columns": [
+              {
+                "column_id": "column-0",
+                "label": "项目",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              },
+              {
+                "column_id": "column-1",
+                "label": "要求",
+                "value_type": "string",
+                "unit": null,
+                "width_hint": "wide"
+              }
+            ],
+            "row_count": 2,
+            "preview_row_count": 2,
+            "overflow": "horizontal_scroll",
+            "wrap_cells": true,
+            "sticky_header": true,
+            "artifact_id": null
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+        "sequence": 3,
+        "payload": {
+          "operation": "row",
+          "block_id": "answer-block-4850c15c7f067d9da643e167",
+          "row": {
+            "row_id": "row-0",
+            "cells": [
+              {
+                "column_id": "column-0",
+                "value": "期限",
+                "formatted_value": "期限",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ]
+              },
+              {
+                "column_id": "column-1",
+                "value": "验收期限为到货后五天",
+                "formatted_value": "验收期限为到货后五天",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+        "sequence": 4,
+        "payload": {
+          "operation": "row",
+          "block_id": "answer-block-4850c15c7f067d9da643e167",
+          "row": {
+            "row_id": "row-1",
+            "cells": [
+              {
+                "column_id": "column-0",
+                "value": "条件",
+                "formatted_value": "条件",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ]
+              },
+              {
+                "column_id": "column-1",
+                "value": "资料缺失时暂停验收",
+                "formatted_value": "资料缺失时暂停验收",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+        "sequence": 5,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-4850c15c7f067d9da643e167",
+          "received_items": 2,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+        "sequence": 6,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 1,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+        "sequence": 7,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 1,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-ec3b9212462f49350dc415a2",
+        "sequence": 8,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      }
+    ]
+  },
+  {
+    "query": "详细报告：保留范围、要求、处理建议三个章节和全部条件。",
+    "shape": "report",
+    "view": {
+      "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+      "delivery_plan_ref": {
+        "artifact_id": "delivery-plan-2d0b77fed40a983756721bf3",
+        "revision": 1,
+        "artifact_hash": "0c6d8fd8c1209d18423281940e9f988333f5ad24753bc0e750767cf4ee50a2de"
+      },
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "status": "ready",
+      "locale": "zh-CN",
+      "timezone": "Asia/Shanghai",
+      "data_as_of": null,
+      "blocks": [
+        {
+          "block_id": "answer-block-c3b7c0f82b5b0bb8bf8f5c70",
+          "label": null,
+          "order": 0,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-5680b0ce7806ce8f1e345c13"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-8b51f678b809514fd29ba74c",
+              "text": "### 范围与期限\n\n验收期限为到货后五天。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-5680b0ce7806ce8f1e345c13",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-449895c4363917ca4251ca49",
+          "label": null,
+          "order": 1,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-32cd2a518b2c57d32e446f30"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-eb3ca12df788422d03b65cb4",
+              "text": "### 要求及限制\n\n资料缺失时暂停验收。",
+              "statement_kind": "fact",
+              "claim_id": "attachment-semantic-claim-32cd2a518b2c57d32e446f30",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-b83d49891530989a4404a736",
+          "label": "补充建议 · 读者",
+          "order": 2,
+          "binding": {
+            "claim_ids": [
+              "attachment-semantic-claim-94ec2bb54e0e219bb541aee6"
+            ],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "primary",
+          "kind": "key_findings",
+          "items": [
+            {
+              "finding_id": "finding-e25bee6764bb0da2334ffeb2",
+              "text": "建议提前核对资料是否齐全。",
+              "statement_kind": "recommendation",
+              "claim_id": "attachment-semantic-claim-94ec2bb54e0e219bb541aee6",
+              "citation_ids": [
+                "citation-a5a391d03da56dc64851967f"
+              ],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            }
+          ]
+        },
+        {
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "label": "引用来源",
+          "order": 3,
+          "binding": {
+            "claim_ids": [],
+            "data_view_ids": [],
+            "comparison_matrix_ids": [],
+            "calculation_ids": [],
+            "limitation_ids": [],
+            "evidence_ids": [
+              "evidence-20cf45d2db95adb788fec048"
+            ]
+          },
+          "citation_ids": [
+            "citation-a5a391d03da56dc64851967f"
+          ],
+          "visibility": "details",
+          "kind": "citations",
+          "display": "capsules"
+        }
+      ],
+      "citations": [
+        {
+          "schema_version": "citation-item.v2",
+          "citation_id": "citation-a5a391d03da56dc64851967f",
+          "evidence_id": "evidence-20cf45d2db95adb788fec048",
+          "source_type": "temporary_attachment",
+          "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_name": "采购说明.docx",
+          "page": 7,
+          "table_id": null,
+          "source_span": "paragraph:12 | chars:0-21",
+          "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+          "score": null
+        }
+      ],
+      "artifacts": [],
+      "capabilities": [
+        {
+          "capability_id": "answer_view_v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-demand-output.v1",
+          "enabled": true,
+          "disabled_reason": null
+        },
+        {
+          "capability_id": "attachment-document.v2",
+          "enabled": true,
+          "disabled_reason": null
+        }
+      ],
+      "reason_codes": [
+        "DELIVERY_PLAN_READY"
+      ],
+      "created_at": "2026-07-22T09:00:03Z",
+      "schema_version": "answer-view-model.v1",
+      "content_hash": "41c77747e023d3b1bfabf08763c9d3fa5229282d24ae5c414b75677d34df0731"
+    },
+    "text": "### 范围与期限\n\n验收期限为到货后五天。\n\n### 要求及限制\n\n资料缺失时暂停验收。\n\n## 补充建议 · 读者\n\n建议提前核对资料是否齐全。",
+    "chunks": [
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 1,
+        "payload": {
+          "operation": "begin",
+          "view_schema_version": "answer-view-model.v1",
+          "expected_content_hash": "41c77747e023d3b1bfabf08763c9d3fa5229282d24ae5c414b75677d34df0731",
+          "delivery_plan_ref": {
+            "artifact_id": "delivery-plan-2d0b77fed40a983756721bf3",
+            "revision": 1,
+            "artifact_hash": "0c6d8fd8c1209d18423281940e9f988333f5ad24753bc0e750767cf4ee50a2de"
+          },
+          "view_revision": null,
+          "locale": "zh-CN",
+          "timezone": "Asia/Shanghai",
+          "data_as_of": null,
+          "citations": [
+            {
+              "schema_version": "citation-item.v2",
+              "citation_id": "citation-a5a391d03da56dc64851967f",
+              "evidence_id": "evidence-20cf45d2db95adb788fec048",
+              "source_type": "temporary_attachment",
+              "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "file_name": "采购说明.docx",
+              "page": 7,
+              "table_id": null,
+              "source_span": "paragraph:12 | chars:0-21",
+              "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+              "score": null
+            }
+          ],
+          "blocks": [
+            {
+              "block_id": "answer-block-c3b7c0f82b5b0bb8bf8f5c70",
+              "kind": "key_findings",
+              "order": 0,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-449895c4363917ca4251ca49",
+              "kind": "key_findings",
+              "order": 1,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-b83d49891530989a4404a736",
+              "kind": "key_findings",
+              "order": 2,
+              "total_items": 1
+            },
+            {
+              "block_id": "answer-block-68d9c332e334d8730415203d",
+              "kind": "citations",
+              "order": 3,
+              "total_items": 1
+            }
+          ],
+          "capabilities": [
+            {
+              "capability_id": "answer_view_v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-demand-output.v1",
+              "enabled": true,
+              "disabled_reason": null
+            },
+            {
+              "capability_id": "attachment-document.v2",
+              "enabled": true,
+              "disabled_reason": null
+            }
+          ]
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 2,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-c3b7c0f82b5b0bb8bf8f5c70",
+            "label": null,
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-5680b0ce7806ce8f1e345c13"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 3,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-c3b7c0f82b5b0bb8bf8f5c70",
+            "label": null,
+            "order": 0,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-5680b0ce7806ce8f1e345c13"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-8b51f678b809514fd29ba74c",
+                "text": "### 范围与期限\n\n验收期限为到货后五天。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-5680b0ce7806ce8f1e345c13",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 4,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-c3b7c0f82b5b0bb8bf8f5c70",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 5,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-449895c4363917ca4251ca49",
+            "label": null,
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-32cd2a518b2c57d32e446f30"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 6,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-449895c4363917ca4251ca49",
+            "label": null,
+            "order": 1,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-32cd2a518b2c57d32e446f30"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-eb3ca12df788422d03b65cb4",
+                "text": "### 要求及限制\n\n资料缺失时暂停验收。",
+                "statement_kind": "fact",
+                "claim_id": "attachment-semantic-claim-32cd2a518b2c57d32e446f30",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 7,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-449895c4363917ca4251ca49",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 8,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-b83d49891530989a4404a736",
+            "label": "补充建议 · 读者",
+            "order": 2,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-94ec2bb54e0e219bb541aee6"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 9,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-b83d49891530989a4404a736",
+            "label": "补充建议 · 读者",
+            "order": 2,
+            "binding": {
+              "claim_ids": [
+                "attachment-semantic-claim-94ec2bb54e0e219bb541aee6"
+              ],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "primary",
+            "kind": "key_findings",
+            "items": [
+              {
+                "finding_id": "finding-e25bee6764bb0da2334ffeb2",
+                "text": "建议提前核对资料是否齐全。",
+                "statement_kind": "recommendation",
+                "claim_id": "attachment-semantic-claim-94ec2bb54e0e219bb541aee6",
+                "citation_ids": [
+                  "citation-a5a391d03da56dc64851967f"
+                ],
+                "evidence_ids": [
+                  "evidence-20cf45d2db95adb788fec048"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 10,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-b83d49891530989a4404a736",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 11,
+        "payload": {
+          "operation": "block_start",
+          "header": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 12,
+        "payload": {
+          "operation": "block",
+          "block": {
+            "block_id": "answer-block-68d9c332e334d8730415203d",
+            "label": "引用来源",
+            "order": 3,
+            "binding": {
+              "claim_ids": [],
+              "data_view_ids": [],
+              "comparison_matrix_ids": [],
+              "calculation_ids": [],
+              "limitation_ids": [],
+              "evidence_ids": [
+                "evidence-20cf45d2db95adb788fec048"
+              ]
+            },
+            "citation_ids": [
+              "citation-a5a391d03da56dc64851967f"
+            ],
+            "visibility": "details",
+            "kind": "citations",
+            "display": "capsules"
+          }
+        }
+      },
+      {
+        "type": "delivery_chunk",
+        "schema_version": "delivery-stream.v2",
+        "request_id": "req-1",
+        "trace_id": "req-1",
+        "view_model_id": "answer-view-7303d81b55f0048c58b66285",
+        "sequence": 13,
+        "payload": {
+          "operation": "block_end",
+          "block_id": "answer-block-68d9c332e334d8730415203d",
+          "received_items": 1,
+          "accessible_summary": null
+        }
+      }
+    ]
+  }
+]

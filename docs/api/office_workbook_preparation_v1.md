@@ -1,5 +1,8 @@
 # Office 表格计划准备与试运行验收
 
+> 2026-11-16 已从当前源码移除本入口。本文保留为历史合同；旧记录及数据库迁移不在本次删除范围。
+
+
 批准来源：2026-10-26 [自然语言具体接线 ADR](../decisions/2026-10-26-office-natural-language-plan-proposal-v1.md)，负责人回复“批准该具体接线范围”；[管理员效果验收 ADR](../decisions/2026-10-26-office-trial-business-acceptance-v1.md)。实现合同位于 `domain/skill_runtime/workbook_preparation.py`、`managed.py`、`schemas/managed_skills.py`、`schemas/chat.py` 与 `packages/shared-types/src/{chat,managed-skills}.ts`。
 
 ## 准备请求
@@ -13,6 +16,8 @@ Query Routing仅将本次要求交给原 `query_understanding` 用途；不发�
 响应 snake_case `office-workbook-plan-proposal.v1` 包含 `proposal_id/revision`、request/trace、actor/workspace/session、release/profile、skill pin、instruction hash、structures、plan|null、missing_slots/clarifications、累计elapsed_ms/model_calls_used、expires_at。proposal_id为完整候选（除自身ID外）的canonical SHA256；按本人workspace/session保存不可变blob，15分钟过期。
 
 含糊“合并”返回plan=null，不默认拼接。文件重名、列名无法精确对应、覆盖规则缺失或仍有语义问题时返回澄清；不自动相似匹配。只支持已有 integration/copy 合同，未声明含义不靠样例特判填入。
+
+2026-10-27 修复：模型的 keys/columns/clarifications 必须为数组，缺失时为空数组；普通同类纵向拼接不创建虚假的来源映射。完整单 JSON 对象允许一个可选 Markdown 围栏；多对象、额外正文、重复键、非有限值和无效 DTO 仍拒绝，不做宽松抽取或自动补字段。结构检查与数据运算分离，表头检查不因数据行中的公式失败；执行前仍按 [copy 适用范围](../decisions/2026-10-23-office-copy-and-semantic-verification-increments.md) 检查公式是否仅原样保留，不允许公式充当未经核验的匹配/写入值。
 
 ## 确认与预算
 

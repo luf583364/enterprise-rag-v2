@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="125" failures="0" errors="0" time="0.71">
+    <testsuite name="src/components/CitationBadges.test.ts" timestamp="2026-11-05T10:39:45.583Z" hostname="Shuker" tests="10" failures="0" errors="0" skipped="0" time="0.014">
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; folds sources to the available limit 0 without changing the originals" time="0.007">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; folds sources to the available limit 1 without changing the originals" time="0.001">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; folds sources to the available limit 2 without changing the originals" time="0.001">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; renders no empty source or concept region" time="0.001">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; keeps the original filename and all page identities without rendering excerpts" time="0">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; shows two sources and a +N control by default" time="0.001">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; links only actual safe web citations, with the real hostname" time="0.002">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; never turns business storage metadata into filenames or tooltip content" time="0">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; keeps concepts as optional next-question buttons, separate from citations" time="0.001">
+        </testcase>
+        <testcase classname="src/components/CitationBadges.test.ts" name="compact answer sources &gt; also validates direct capsule URLs and escapes untrusted labels" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/components/ExecutionTaskProgress.test.ts" timestamp="2026-11-05T10:39:45.586Z" hostname="Shuker" tests="20" failures="0" errors="0" skipped="0" time="0.017">
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; makes a bounded history window explicit without inventing an operation" time="0.008">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; uses finalized Delivery ready instead of a stale progress state" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; uses finalized Delivery partial instead of a stale progress state" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; uses finalized Delivery failed instead of a stale progress state" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; uses finalized Delivery refused instead of a stale progress state" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; shows only the actual current action, measured time and expansion control by default" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; restores manual expansion and preserves failed attempts alongside a running follow-up" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps completed duration fixed and defaults to collapsed history" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps failed duration fixed and defaults to collapsed history" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps cancelled duration fixed and defaults to collapsed history" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; does not invent operations or elapsed time for old snapshots" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; renders an unavailable operation separately from the final answer status" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; marks a disconnected live snapshot as interrupted" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; shows a source link beside the completed operation while its details remain collapsed" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; never links an unbound or malformed source ../../other" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; never links an unbound or malformed source https://example.com" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; never links an unbound or malformed source att_a" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; never links an unbound or malformed source null" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps a manually expanded operation open after completion" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; requires a current session before offering the original-file endpoint" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/analyticsCitationTransport.test.ts" timestamp="2026-11-05T10:39:45.588Z" hostname="Shuker" tests="9" failures="0" errors="0" skipped="0" time="0.009">
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; retains original mixed citation objects in parsing and business-turn results" time="0.007">
+        </testcase>
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; rejects malformed versioned attachment references instead of accepting them as legacy: {&quot;schema_version&quot;:&quot;citation-item.v3&quot;}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; rejects malformed versioned attachment references instead of accepting them as legacy: {&quot;evidence_id&quot;:&quot;&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; rejects malformed versioned attachment references instead of accepting them as legacy: {&quot;file_id&quot;:null}" time="0">
+        </testcase>
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; rejects malformed versioned attachment references instead of accepting them as legacy: {&quot;private_source_path&quot;:&quot;/private&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; rejects malformed or unrestricted analytics references: {&quot;schema_version&quot;:&quot;evidence-safe-citation.v3&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; rejects malformed or unrestricted analytics references: {&quot;evidence_id&quot;:&quot;&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; rejects malformed or unrestricted analytics references: {&quot;source_label_key&quot;:&quot;private_table&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/analyticsCitationTransport.test.ts" name="canonical analytics citation transport &gt; rejects malformed or unrestricted analytics references: {&quot;source_span&quot;:&quot;/private/database&quot;}" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/sseParser.progress.test.ts" timestamp="2026-11-05T10:39:45.589Z" hostname="Shuker" tests="14" failures="0" errors="0" skipped="0" time="0.003">
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; accepts legacy and bounded windows with omitted count undefined" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; accepts legacy and bounded windows with omitted count 0" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; accepts legacy and bounded windows with omitted count 3" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects an invalid omitted count -1" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects an invalid omitted count null" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects an invalid omitted count 1.5" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects an invalid omitted count 3" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects an invalid omitted count 9007199254740992" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; accepts progress inside the existing stream and still requires done" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects invalid progress" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects invalid progress" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects invalid progress" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects invalid progress" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.progress.test.ts" name="negotiated progress parser &gt; rejects progress after an error or done" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/sseParser.test.ts" timestamp="2026-11-05T10:39:45.591Z" hostname="Shuker" tests="72" failures="0" errors="0" skipped="0" time="0.011">
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts queued then succeeded office tasks with exact pins and verified artifact identity" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the running office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the verifying office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the failed office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the cancelling office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the cancelled office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the timed_out office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;ready&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;contract_version&quot;:&quot;office-skill-run.v2&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;run_id&quot;:42}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;session_id&quot;:{}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;error_code&quot;:{&quot;private&quot;:true}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:null}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:0,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1.1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;unnamespaced&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;latest&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;unverified&quot;}}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}],&quot;error_code&quot;:&quot;verification_failed&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[null]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;candidate&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;wrong&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;../candidate.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;..&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in queued" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in running" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in verifying" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in failed" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in cancelling" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in cancelled" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in timed_out" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects office events belonging to a different request" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; keeps office events inside start/error/done sequencing" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts one pending report summary before the final answer and rejects premature ready or foreign views" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves server PDF/DOCX full-revision citation locators (&apos;revision:r1:page:2:table:1:chars:80-1…&apos;)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves server PDF/DOCX full-revision citation locators (&apos;revision:r2:body:3:table:chars:10-80&apos;)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves subject choices and rejects duplicate or fabricated all-choice views" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams ()" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams (event: start
+data: {&quot;type&quot;:&quot;start&quot;}
+
+)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams (event: error
+data: {&quot;type&quot;:&quot;error&quot;,&quot;code&quot;:&quot;unavailable&quot;,&quot;message&quot;:&quot;failed&quot;}
+
+)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves CRLF boundaries split across reads and accepts an unterminated done block" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; dispatches events by explicit SSE event type across chunk boundaries" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts safe public web citations and rejects unsafe legacy links" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects payloads whose type does not match the SSE event name" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; parses retrieval and citations events by explicit event name" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves authorized resource selection trace metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed authorized resource selection trace metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects answer_delta after error" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; parses one final answer_view before done and rejects duplicates" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates native temporary attachment citations in AnswerViewModelV1" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; version-dispatches AnswerViewModelV2 without coercing Decimal strings" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects a numeric Decimal value in AnswerViewModelV2" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts V2 report artifact/actions blocks and validates its inline KPI summary" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects answer_view after error" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves optional governed table presentation metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves governed table source metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed governed table source metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects unsupported table presentation metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves a QR-09 clarification credential" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed QR-09 clarification credentials" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the routing route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the authorization route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the execution route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the evidence route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the analysis route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the delivery route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts missing or null route terminal stage projections" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects an unknown non-null route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects events after done" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="accepts verified workbook counts and rejects unverified or malformed summaries" time="0">
+        </testcase>
+    </testsuite>
+</testsuites>

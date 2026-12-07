@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="61" failures="5" errors="0" time="2.412">
+    <testsuite name="src/views/DialogueView.lifecycle.test.ts" timestamp="2026-11-02T10:42:31.003Z" hostname="Shuker" tests="61" failures="5" errors="0" skipped="55" time="0.014">
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves sidebar state while switching and restoring history (collapsed=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves sidebar state while switching and restoring history (collapsed=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps prompt shortcuts working while surfacing a disabled office catalog, and clears the error on retry" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; collapses for a successful new conversation only (accepted=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; collapses for a successful new conversation only (accepted=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; fills a welcome prompt without submitting or replacing an existing draft" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps welcome prompts blocked by permission" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps welcome prompts blocked by network" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps welcome prompts blocked by upload" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=false, title=)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=true, title=)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=false, title=智能对话 1)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=true, title=智能对话 1)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=false, title=普通对话)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=true, title=普通对话)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a custom title or a later turn (attachments=false, title=我手动设置的标题, hasHistory=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a custom title or a later turn (attachments=true, title=我手动设置的标题, hasHistory=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a custom title or a later turn (attachments=false, title=, hasHistory=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a custom title or a later turn (attachments=true, title=, hasHistory=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not title a rejected or failed bound turn (accepted=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not title a rejected or failed bound turn (accepted=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps text but clears attachments and historical references after mode creation succeeds" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps new conversation available when the selected legacy history failed to load" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; can create a new conversation while the current one is processing" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a newly edited draft when the previous submit is rejected (attachments=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a newly edited draft when the previous submit is rejected (attachments=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; recovers when a superseding availability request becomes ready after mount" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; waits for history restoration before default-mode recovery (restored binding=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; waits for history restoration before default-mode recovery (restored binding=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; opens a usable default conversation when the selected legacy session has no network binding" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reanalyzes the full persisted input even when only one attachment has visible citations" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reanalyzes a failed persisted attachment request without requiring an AnswerView" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore another session&apos;s rejected draft (attachments=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore another session&apos;s rejected draft (attachments=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore a signed-out actor&apos;s rejected draft (attachments=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore a signed-out actor&apos;s rejected draft (attachments=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; still restores a rejected attachment turn in the original identity and session" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore drafts after the component was unmounted" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; drops late attachment lists even when a new actor has the same active session ID" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not create sessions or restore private filenames after identity changes during upload preparation" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reuses only the available owned network session for uploads (A, blocked=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reuses only the available owned network session for uploads (other-session, blocked=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reuses only the available owned network session for uploads (A, blocked=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps rejected files in the composer without creating a session or uploading" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; saves the original once and explicitly reprocesses after permission denial with the frozen binding" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: local" time="0.009">
+            <failure message="expected [] to deeply equal [ &apos;attachment_analysis&apos; ]" type="AssertionError">
+AssertionError: expected [] to deeply equal [ &apos;attachment_analysis&apos; ]
+
+- Expected
++ Received
+
+- Array [
+-   &quot;attachment_analysis&quot;,
+- ]
++ Array []
+
+ ❯ src/views/DialogueView.lifecycle.test.ts:684:91
+            </failure>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: ocr" time="0.002">
+            <failure message="expected [ &apos;ocr&apos; ] to deeply equal [ &apos;ocr&apos;, &apos;attachment_analysis&apos; ]" type="AssertionError">
+AssertionError: expected [ &apos;ocr&apos; ] to deeply equal [ &apos;ocr&apos;, &apos;attachment_analysis&apos; ]
+
+- Expected
++ Received
+
+  Array [
+    &quot;ocr&quot;,
+-   &quot;attachment_analysis&quot;,
+  ]
+
+ ❯ src/views/DialogueView.lifecycle.test.ts:684:91
+            </failure>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: still-denied" time="0.001">
+            <failure message="expected &quot;spy&quot; to be called 2 times, but got 1 times" type="AssertionError">
+AssertionError: expected &quot;spy&quot; to be called 2 times, but got 1 times
+ ❯ src/views/DialogueView.lifecycle.test.ts:685:43
+            </failure>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: cancelled" time="0">
+            <failure message="expected &quot;spy&quot; to be called 1 times, but got 0 times" type="AssertionError">
+AssertionError: expected &quot;spy&quot; to be called 1 times, but got 0 times
+ ❯ src/views/DialogueView.lifecycle.test.ts:685:43
+            </failure>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: non-manager" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: other-failure" time="0.001">
+            <failure message="expected [ &apos;ocr&apos; ] to deeply equal []" type="AssertionError">
+AssertionError: expected [ &apos;ocr&apos; ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   &quot;ocr&quot;,
++ ]
+
+ ❯ src/views/DialogueView.lifecycle.test.ts:684:91
+            </failure>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; uses enterprise attachment preparation without grant requests (grant manager=false)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; uses enterprise attachment preparation without grant requests (grant manager=true)" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; renews an expired attachment-analysis grant before sending" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not start processing after the identity changes during original upload" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not start processing after the session changes during original upload" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; refreshes an existing original job without starting another processing request" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps a rejected original processing request for manual retry without resending on conflict" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; stops polling after three network failures and keeps a manual refresh path" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; best-effort cancels a manually removed processing job" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; only stops local polling when the view unmounts" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+</testsuites>

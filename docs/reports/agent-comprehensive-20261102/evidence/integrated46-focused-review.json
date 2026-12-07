@@ -1,0 +1,153 @@
+{
+  "checked_at_utc": "2026-11-04T05:53:14.905435+00:00",
+  "external_calls": 0,
+  "runtime_restarted": false,
+  "product_code_changed_in_focus_review": false,
+  "raw_wire_sha256": "0b3a282ce53974ba6170b028275422fd510b78903a16c45913d487f0da374a12",
+  "semantic_accuracy_passed": false,
+  "complete_file_chain_passed": false,
+  "correctness_replay": [
+    {
+      "wire_index": 3,
+      "source_exactly_matches_read_chunk": true,
+      "source_chars": 1009,
+      "source_sha256": "cfc216237e1c523fc3c14796cfa6dcaf0fd48168dc23dc6c4e2eb1fe1072ebba",
+      "unit_id": "U7",
+      "reason": "source_support",
+      "quote_ids": [
+        "Q9",
+        "Q10"
+      ],
+      "current_receipt_still_accepts_false_positive": true,
+      "revision_candidate_indexes": [
+        0
+      ]
+    },
+    {
+      "wire_index": 11,
+      "source_exactly_matches_read_chunk": true,
+      "source_chars": 1009,
+      "source_sha256": "cfc216237e1c523fc3c14796cfa6dcaf0fd48168dc23dc6c4e2eb1fe1072ebba",
+      "unit_id": "U7",
+      "reason": "source_support",
+      "quote_ids": [
+        "Q9",
+        "Q10"
+      ],
+      "current_receipt_still_accepts_false_positive": true,
+      "revision_candidate_indexes": [
+        0
+      ]
+    }
+  ],
+  "protocol_replay": [
+    {
+      "wire_index": 7,
+      "candidate_id": "C1",
+      "old_validation_error": "every positive unit requires a selected quote for support or relevant premise",
+      "new_receipt_valid": true,
+      "model_verdicts_unchanged": true,
+      "business_acceptance": false
+    },
+    {
+      "wire_index": 7,
+      "candidate_id": "C2",
+      "old_validation_error": "every positive unit requires a selected quote for support or relevant premise",
+      "new_receipt_valid": true,
+      "model_verdicts_unchanged": true,
+      "business_acceptance": false
+    },
+    {
+      "wire_index": 8,
+      "candidate_id": "C1",
+      "old_validation_error": "body, item, audience and cell text cannot bypass review as presentation",
+      "new_receipt_valid": true,
+      "model_verdicts_unchanged": true,
+      "business_acceptance": false
+    },
+    {
+      "wire_index": 8,
+      "candidate_id": "C2",
+      "old_validation_error": "body, item, audience and cell text cannot bypass review as presentation",
+      "new_receipt_valid": true,
+      "model_verdicts_unchanged": true,
+      "business_acceptance": false
+    },
+    {
+      "wire_index": 15,
+      "candidate_id": "C1",
+      "old_validation_error": "every positive unit requires a selected quote for support or relevant premise",
+      "new_receipt_valid": true,
+      "model_verdicts_unchanged": true,
+      "business_acceptance": false
+    },
+    {
+      "wire_index": 15,
+      "candidate_id": "C2",
+      "old_validation_error": "every positive unit requires a selected quote for support or relevant premise",
+      "new_receipt_valid": true,
+      "model_verdicts_unchanged": true,
+      "business_acceptance": false
+    },
+    {
+      "wire_index": 16,
+      "candidate_id": "C1",
+      "old_validation_error": "body, item, audience and cell text cannot bypass review as presentation",
+      "new_receipt_valid": true,
+      "model_verdicts_unchanged": true,
+      "business_acceptance": false
+    },
+    {
+      "wire_index": 16,
+      "candidate_id": "C2",
+      "old_validation_error": "body, item, audience and cell text cannot bypass review as presentation",
+      "new_receipt_valid": true,
+      "model_verdicts_unchanged": true,
+      "business_acceptance": false
+    }
+  ],
+  "completeness": {
+    "original_saved_draft_valid_now": true,
+    "submitted_document_slots": [
+      "conclusion",
+      "overview",
+      "finding",
+      "finding",
+      "finding"
+    ],
+    "review_exists": false,
+    "actual_missing_requested_content": [
+      "current renewal confirmation",
+      "MMS term confirmation",
+      "missing terms and next actions"
+    ],
+    "advice_slot_guard_only": true,
+    "controlled_case_with_advice_and_other_requirements_missing": "still submitted; test_advice_slot_guard_is_not_a_general_request_coverage_check",
+    "existing_shared_requirement_contract": "AnalysisDirective.dimension_requirements/completeness_policy",
+    "attachment_requirement_to_verified_delivery_binding": "not implemented"
+  },
+  "current_source_sha256": {
+    "apps/api/app/application/attachment_verification_alignment.py": "eacfb9a49fb577ddbafc54eef9ac011daa890510ec05cec29ef32433675bb62c",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "2aef9f6b17380d334674df7fef9ae9d9f0ac799f4f728ac898f7d5daa556d3bf",
+    "apps/api/app/application/bounded_chat_agent.py": "b29824129d2d379f6d0acb7e4a2d4168311331398028e7a8800ea433a2d17128",
+    "apps/api/app/application/attachment_draft_strategy.py": "7441148b3ce671f0ce7434c77d231aaa8b4019246ef3e70603151319dd2a8b2d",
+    "apps/api/app/application/attachment_draft_review.py": "cabca00673761445de0f5a3d88bd9c1e12da9d7e11ab765d18004073b1a0df8a",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py": "e9853c3921e116a47acc52781033d8d30b6047ec94b810d03028abf3ebaa6534"
+  },
+  "local_checks": {
+    "file-flow46-focused-checks.xml": {
+      "tests": "159",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    "file-flow46-coverage-boundary.xml": {
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  },
+  "test_boundary": "Includes diagnostic tests that confirm unresolved defects. Green tests are not semantic or task acceptance.",
+  "runtime": "5128 stopped; last loaded version is integrated46; post46 patches are local only"
+}

@@ -1,0 +1,23 @@
+{
+  "model_calls": 0,
+  "sizing_only": true,
+  "results": [
+    {
+      "label": "saved_xlsx_analysis_input",
+      "items": 61,
+      "map_calls": 1,
+      "complete_map_tokens": [
+        5847
+      ],
+      "max_verifier_tokens_all_original_sources": 5536
+    },
+    {
+      "label": "saved_docx_manifest_synthetic_evidence_ids",
+      "items": 41,
+      "map_calls": 1,
+      "complete_map_tokens": [
+        2752
+      ]
+    }
+  ]
+}

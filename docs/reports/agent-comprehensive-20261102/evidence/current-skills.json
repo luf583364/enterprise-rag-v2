@@ -1,0 +1,16 @@
+{
+  "status": 200,
+  "body": {
+    "contractVersion": "chat-skill-shortcuts.v1",
+    "entries": [
+      {
+        "skillId": "knowledge.answer-policy",
+        "displayName": "授权知识问答",
+        "safeDescription": "在已授权的知识范围内检索并回答问题。",
+        "prompt": "请根据我有权限访问的知识库回答：",
+        "available": true,
+        "reasonCode": null
+      }
+    ]
+  }
+}

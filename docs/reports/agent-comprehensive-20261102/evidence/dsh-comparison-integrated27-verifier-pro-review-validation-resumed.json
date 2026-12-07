@@ -1,0 +1,46 @@
+{
+  "draft_revision": 47,
+  "status": "validation_failed",
+  "issues": [
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.3"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.4"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.5"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.6"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.7"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.8"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.9"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.10"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "purpose_bindings.11"
+    },
+    {
+      "code": "MODEL_TEST_REQUIRED",
+      "field_path": "search_service"
+    }
+  ]
+}

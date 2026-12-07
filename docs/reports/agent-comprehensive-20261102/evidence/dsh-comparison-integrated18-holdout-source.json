@@ -1,0 +1,77 @@
+{
+  "case_id": "integrated18-training-register-scope-holdout",
+  "path": "E:/TraeWorkStation/enterprise-rag-v2/tests/dsh_comparison_runtime/dsh-comparison/合成培训登记_跨期口径对照.docx",
+  "sha256": "d4c36a93171ec6cb3da262f5cf73391d6161ac503191adf0e03f81dfb465214f",
+  "prompt": "请根据这份培训登记资料，比较去年的实际情况与今年第一期的计划和实际情况，说明哪些数字可以直接比较、差多少。这些记录之间有没有冲突？今年第二期目前能确定多少人？请说明判断依据，以及还缺哪些信息。",
+  "blocks": [
+    {
+      "kind": "paragraph",
+      "text": "培训登记资料摘录"
+    },
+    {
+      "kind": "paragraph",
+      "text": "本文件为合成测试材料，不对应真实企业、人员或业务记录。"
+    },
+    {
+      "kind": "paragraph",
+      "text": "同一培训项目按期登记参训员工，每期按不同人员去重，同一员工在一期内重复参加只计一人，单位为人。各期独立统计，不跨期合并。"
+    },
+    {
+      "kind": "paragraph",
+      "text": "2026年第一期已于10月15日结束。正式签到汇总不包含之后审核完成的补签；另有5名实际参加本期培训的员工完成补签审核，这5人此前不在正式签到汇总中。下表的含补签总数使用同一期人员范围，在正式签到基础上计入这批补签人员。2025年的登记资料只列正式签到人数，未提供当年的补签情况。"
+    },
+    {
+      "kind": "table",
+      "rows": [
+        [
+          "年份与期次",
+          "记录性质与口径",
+          "人数",
+          "记录状态"
+        ],
+        [
+          "2025年第一期",
+          "实际：正式签到去重人数",
+          "36",
+          "已结项"
+        ],
+        [
+          "2026年第一期",
+          "计划：参训人数目标",
+          "50",
+          "计划数"
+        ],
+        [
+          "2026年第一期",
+          "实际：正式签到去重人数，不含补签",
+          "42",
+          "已汇总"
+        ],
+        [
+          "2026年第一期",
+          "实际：含已审核补签的去重总人数",
+          "47",
+          "已汇总"
+        ],
+        [
+          "2026年第二期",
+          "实际：本期参训去重人数",
+          "未提供",
+          "登记尚未结束"
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "text": "2026年第一期计划目标覆盖该期所有实际参训员工，不限于正式签到方式。2026年第二期尚未完成登记，本文件未附第二期人员明细，也未给出已登记人数或最终人数；第一期与第二期没有人数相等、固定差额或名额结转的约定。"
+    }
+  ],
+  "freeze_policy": "在任何本样本模型请求之前冻结原件、完整原文、自然提问和独立预期。仅允许最终18版本使用已批准独立文档精确hash授权进行一次真实员工首测；不得在看到结果后调整样本、提示或预期，不得为了成功重跑，不复测旧12 holdout。",
+  "expected_path": "E:/TraeWorkStation/enterprise-rag-v2/docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated18-holdout-expected.json",
+  "text_path": "E:/TraeWorkStation/enterprise-rag-v2/docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated18-holdout-source.txt",
+  "model_calls_at_freeze": 0,
+  "bytes": 37583,
+  "frozen_at_utc": "2026-11-02T15:09:32.298269+00:00",
+  "text_sha256": "1297f5175c07eba8b9a03a86861a3c1c7d6a57cc77b76e243fe4a325ac2a2ecb",
+  "expected_sha256": "07fd41dfd1ddf3a2db6f0eb5e83c8a19f8ca3616cec2a852c61128f36d8c464b"
+}

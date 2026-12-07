@@ -1,0 +1,34 @@
+{
+  "case": "dsh-comparison-integrated7-missing-ui",
+  "run_id": "51a64d77efe8e4d8bbf700a3f5e0823c74ada84e6ccec89e8128944ad97ade1e",
+  "status": "completed",
+  "request_seconds": 27.926,
+  "timing_note": "Client request wall time.",
+  "first_answer_event_seconds": 27.051,
+  "first_answer_note": "First answer/table/view/verified section; excludes task_progress.",
+  "agent_model_calls": 3,
+  "all_captured_model_calls": 4,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 3,
+  "non_tool_model_calls": 1,
+  "prompt_tokens": 26274,
+  "completion_tokens": 1146,
+  "reasoning_token_count": 367,
+  "total_tokens": 27420,
+  "usage_records_available": 4,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    }
+  ],
+  "files": 0,
+  "errors": []
+}

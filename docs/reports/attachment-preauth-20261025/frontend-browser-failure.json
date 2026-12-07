@@ -1,0 +1,72 @@
+{
+  "error": "AssertionError [ERR_ASSERTION]: {\"noticeBox\":{\"x\":409.78125,\"y\":677.984375,\"width\":800,\"height\":22.09375},\"composerBox\":{\"x\":398.28125,\"y\":400.17510986328125,\"width\":800,\"height\":257.5625}}",
+  "requests": [
+    {
+      "path": "/api/sessions",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/model-access/v1/availability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/messages",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/pending-task",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/sessions/synthetic-session/pending-task",
+      "query": "",
+      "method": "GET"
+    },
+    {
+      "path": "/api/reports/tasks",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/capability",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/attachments/originals",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/attachments/originals/synthetic-attachment/jobs",
+      "query": "",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/attachments",
+      "query": "?session_id=synthetic-session",
+      "method": "GET"
+    }
+  ],
+  "errors": [],
+  "blocked": []
+}

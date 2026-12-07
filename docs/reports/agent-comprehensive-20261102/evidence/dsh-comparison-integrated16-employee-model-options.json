@@ -1,0 +1,81 @@
+{
+  "contract_version": "model-access.v1",
+  "availability_revision": "490090dc377994f9fa4c686e309baae427d058e00178feaade3d37ca04e2a2c6",
+  "network_binding_revision": 1,
+  "methods": [
+    {
+      "answer_method": "intranet",
+      "available": false,
+      "unavailable_reason": null,
+      "answer_model_options": []
+    },
+    {
+      "answer_method": "cloud",
+      "available": true,
+      "unavailable_reason": null,
+      "answer_model_options": [
+        {
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "display_name": "glm-5.1",
+          "model_id": "glm-5.1",
+          "is_default": false,
+          "provider_key": "glm",
+          "provider_display_name": "智谱 AI",
+          "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+        },
+        {
+          "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+          "display_name": "GLM-5.3",
+          "model_id": "glm-5.3",
+          "is_default": false,
+          "provider_key": "glm",
+          "provider_display_name": "智谱 AI",
+          "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+        },
+        {
+          "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+          "display_name": "GLM-5.2",
+          "model_id": "glm-5.2",
+          "is_default": false,
+          "provider_key": "glm",
+          "provider_display_name": "智谱 AI",
+          "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+        },
+        {
+          "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+          "display_name": "DeepSeek V4.1 Flash · 1017",
+          "model_id": "deepseek-flash",
+          "is_default": true,
+          "provider_key": "deepseek",
+          "provider_display_name": "DeepSeek",
+          "logo_asset_id": null
+        },
+        {
+          "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "display_name": "DeepSeek V4 Pro · 0813",
+          "model_id": "deepseek-v4-pro",
+          "is_default": false,
+          "provider_key": "deepseek",
+          "provider_display_name": "DeepSeek",
+          "logo_asset_id": null
+        },
+        {
+          "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+          "display_name": "kimi-k2.6",
+          "model_id": "kimi-k2.6",
+          "is_default": false,
+          "provider_key": "moonshot",
+          "provider_display_name": "Kimi · Moonshot",
+          "logo_asset_id": null
+        }
+      ]
+    },
+    {
+      "answer_method": "web_search",
+      "available": false,
+      "unavailable_reason": null,
+      "answer_model_options": []
+    }
+  ],
+  "read_only": true
+}

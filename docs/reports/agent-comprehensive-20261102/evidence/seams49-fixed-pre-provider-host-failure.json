@@ -1,0 +1,16 @@
+{
+  "mode": "fixed",
+  "approval_reference": "call_a35021adcf7f4a66aba0186b1dea4e5e:authorized-seams49",
+  "expires_at": "2026-11-05T01:51:13Z",
+  "candidate_version": "8cec0a55865c6cff1ba8143f45f5e9aef4e77cf4e09132a75728a570328f1ecd",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "documents": [],
+  "grants": [],
+  "revoked": [],
+  "manager_active": false,
+  "provider_calls": 0,
+  "supplier_limit": 16,
+  "failure_class": "RuntimeError",
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T00:53:07.215170+00:00"
+}

@@ -1,0 +1,8 @@
+{
+  "modified_production_file": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+  "stopped_sha256": "5e445f289d9065b99a06c346178907d72726f156b421f49d9765e3f775d15e35",
+  "workspace_sha256": "00811589ff1912cf1f1f56b0967785e8579dda6869fcd0ad39fa86780532f687",
+  "loaded": false,
+  "diff": "seams53-lossless-quote-production.patch",
+  "alignment_file_modified": false
+}

@@ -1,0 +1,8 @@
+{
+  "same_run": true,
+  "no_new_model": true,
+  "no_new_tools": true,
+  "same_files": true,
+  "same_file_mtimes": true,
+  "changed_input_same_key_rejected": true
+}

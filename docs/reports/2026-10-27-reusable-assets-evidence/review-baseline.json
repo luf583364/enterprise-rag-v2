@@ -1,0 +1,409 @@
+{
+  "captured_at": "2026-10-27T11:28:04.127684+08:00",
+  "branch": "codex/enterprise-rag-v2-snapshot-20261026",
+  "head": "266cb23bdbdde639aa4ca3643e7a3854909d46f2",
+  "tracked_changes": [
+    " M AGENTS.md",
+    " M apps/api/app/api/chat.py",
+    " M apps/api/app/application/chat_service.py",
+    " M apps/api/app/application/container.py",
+    " M apps/api/app/application/goal_routing_service.py",
+    " M apps/api/app/application/knowledge_base_operations_service.py",
+    " M apps/api/app/application/knowledge_base_profile_model_scope.py",
+    " M apps/api/app/application/office_skill_chat.py",
+    " M apps/api/app/application/office_workbook_planning.py",
+    " M apps/api/app/application/office_workbook_verification.py",
+    " M apps/api/app/application/web_search_primary.py",
+    " M apps/api/app/domain/agent_run/resolver.py",
+    " M apps/api/app/domain/knowledge_base/releases.py",
+    " M apps/api/app/domain/model_access/tool_turn.py",
+    " M apps/api/app/domain/query_routing/lf_metric_intent.py",
+    " M apps/api/app/domain/query_routing/semantic_task_context.py",
+    " M apps/api/app/domain/skill_runtime/office.py",
+    " M apps/api/app/domain/skill_runtime/workbook.py",
+    " M apps/api/app/infrastructure/ocr/glm_ocr_engine.py",
+    " M apps/api/app/infrastructure/office_dsh_executor.py",
+    " M apps/api/app/infrastructure/office_meeting_execution.py",
+    " M apps/api/app/infrastructure/office_table_files.py",
+    " M apps/api/app/infrastructure/office_workbook_execution.py",
+    " M apps/api/app/infrastructure/office_workbook_structure.py",
+    " M apps/api/app/tests/test_analytics_explanation.py",
+    " M apps/api/app/tests/test_glm_ocr_engine.py",
+    " M apps/api/app/tests/test_multi_goal_understanding_contract.py",
+    " M apps/api/app/tests/test_office_meeting_execution.py",
+    " M apps/api/app/tests/test_office_pptx_authoring.py",
+    " M apps/api/app/tests/test_office_workbook_preparation.py",
+    " M apps/api/app/tests/test_semantic_task_context.py",
+    " M apps/api/app/tests/test_v2_lf_sales_projection.py",
+    " M apps/api/app/tests/test_web_search_primary_runtime.py",
+    " M apps/web/src/components/AppShell.vue",
+    " M apps/web/src/components/delivery/AnswerViewRenderer.test.ts",
+    " M apps/web/src/components/delivery/DeliveryNarrativeBlock.vue",
+    " M apps/web/src/modules/console/pages/ProfileCenterPage.vue",
+    " M apps/web/src/types/managedSkills.ts",
+    " M docs/api/answer_view_model_v1.md",
+    " M docs/api/chat_attachments_v1.md",
+    " M docs/api/knowledge_base_profile_routing_v1.md",
+    " M docs/api/network_policy_v1.md",
+    " M docs/api/office_workbook_preparation_v1.md",
+    " M docs/architecture/system_operating_guide.md",
+    " M docs/decisions/2026-10-22-managed-skills-office-agent-v1.md",
+    " M docs/decisions/2026-10-23-office-copy-and-semantic-verification-increments.md",
+    " M docs/learning/engineering-memory.md",
+    " M docs/learning/troubleshooting-playbook.md",
+    " M docs/plans/2026-10-22-enterprise-skills-v1/task_plan.md",
+    " M docs/reports/agent-full-acceptance-20261026-run02/CAPABILITIES.md",
+    " M docs/reports/agent-full-acceptance-20261026-run02/case-design.json",
+    " M docs/reports/agent-full-acceptance-20261026-run02/case-results.jsonl",
+    " M docs/reports/agent-full-acceptance-20261026-run02/evidence/WRITE-03.json",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收HTML材料.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收HTML材料.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收主表.csv",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收主表.xlsx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收会议A.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收会议A.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收会议B.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收会议B.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收会议C.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收会议C.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收公式副本.xlsx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收公式文本.csv",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收公式文本.xlsx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收制度V1.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收制度V1.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收制度V2.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收制度V2.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收右表.csv",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收右表.xlsx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收客户来源.csv",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收客户来源.xlsx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收工作计划.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收工作计划.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收左表.csv",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收左表.xlsx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收材料A.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收材料A.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收材料B.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收材料B.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收材料C.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收材料C.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收模糊图片.png",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收注入材料.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收注入材料.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收清晰图片.png",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收物流材料.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收物流材料.txt",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收表A.csv",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收表A.xlsx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收表B.csv",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收表B.xlsx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收表格图片.png",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收通知.docx",
+    " D docs/reports/agent-full-acceptance-20261026-run02/fixtures/验收通知.txt",
+    " M docs/reports/agent-full-acceptance-20261026-run02/progress.md",
+    " M docs/reports/agent-full-acceptance-20261026-run02/task_plan.md"
+  ],
+  "untracked_product_files": [
+    "apps/api/app/application/attachment_followup.py",
+    "apps/api/app/application/web_search_answer_analysis.py",
+    "apps/api/app/infrastructure/web_search/answer_completion.py",
+    "apps/api/app/tests/test_attachment_followup.py",
+    "apps/api/app/tests/test_knowledge_base_profile_model_scope.py",
+    "apps/api/app/tests/test_office_requested_fields.py",
+    "apps/api/app/tests/test_office_workbook_formula_preservation.py",
+    "apps/api/app/tests/test_web_search_answer_analysis.py",
+    "apps/api/app/tests/test_web_search_answer_completion.py",
+    "apps/web/src/components/AppShell.identity.test.ts",
+    "apps/web/src/modules/console/pages/ProfileCenterPage.lifecycle.test.ts"
+  ],
+  "candidate_files": [
+    {
+      "path": "apps/api/app/api/data_platform.py",
+      "sha256": "e3f2c1aa9d34fe497eba72045c3f41c8f583a00f670e5db8e9c6cd4cf4f5c8f2",
+      "bytes": 10249,
+      "isolated_copy_sha256": "e3f2c1aa9d34fe497eba72045c3f41c8f583a00f670e5db8e9c6cd4cf4f5c8f2",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/controlled_data_query_service.py",
+      "sha256": "348e71a8fae5755ae9d268ab165843dde9df6346c9b9eeecd5d7c69e0d45685d",
+      "bytes": 9746,
+      "isolated_copy_sha256": "348e71a8fae5755ae9d268ab165843dde9df6346c9b9eeecd5d7c69e0d45685d",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/data_platform_runtime.py",
+      "sha256": "4448586a704d4d6f04a39f3f7f7fc520267301c5b6125d9be3e0266a8c1f5eb1",
+      "bytes": 14672,
+      "isolated_copy_sha256": "4448586a704d4d6f04a39f3f7f7fc520267301c5b6125d9be3e0266a8c1f5eb1",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/lf_runtime_closure.py",
+      "sha256": "24586c5506821bc3e0c7cec0048ff665c30cfc80a362ea20a0a07af19ea75ea4",
+      "bytes": 28387,
+      "isolated_copy_sha256": "24586c5506821bc3e0c7cec0048ff665c30cfc80a362ea20a0a07af19ea75ea4",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/governed_analytics_chat_primary.py",
+      "sha256": "8d91afcdbaef879ae2d85f91264d3087b48ebf7f61ef83296368241ae0c0bdd2",
+      "bytes": 54907,
+      "isolated_copy_sha256": "8d91afcdbaef879ae2d85f91264d3087b48ebf7f61ef83296368241ae0c0bdd2",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/governed_analytics_tool_v2.py",
+      "sha256": "04b1783df364cb33a22dc4f1dca0d50da3e00b0d0205962634ebc3e09fe70295",
+      "bytes": 26919,
+      "isolated_copy_sha256": "04b1783df364cb33a22dc4f1dca0d50da3e00b0d0205962634ebc3e09fe70295",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/analytics/metric_registry.py",
+      "sha256": "4f12348154acaa9efa166870ad4c8648ddbc2a794a9b7ce28e3366b24813871e",
+      "bytes": 61762,
+      "isolated_copy_sha256": "4f12348154acaa9efa166870ad4c8648ddbc2a794a9b7ce28e3366b24813871e",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/analytics/source_binding.py",
+      "sha256": "7959a6e187c721f81055358f9e0d1f27378264972419426b2f84a4c9c451e5eb",
+      "bytes": 30141,
+      "isolated_copy_sha256": "7959a6e187c721f81055358f9e0d1f27378264972419426b2f84a4c9c451e5eb",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/analytics/time_model.py",
+      "sha256": "d5f02ee3d94b96ec1dad91a7f3b1e380992e5db4ccdb05afdcfc1716abe5633c",
+      "bytes": 27448,
+      "isolated_copy_sha256": "d5f02ee3d94b96ec1dad91a7f3b1e380992e5db4ccdb05afdcfc1716abe5633c",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/db/catalog.py",
+      "sha256": "b590e8858a501f62b6807cd84db7174048f8208a4d64cf8e9b1385df43cd1ce7",
+      "bytes": 85792,
+      "isolated_copy_sha256": "b590e8858a501f62b6807cd84db7174048f8208a4d64cf8e9b1385df43cd1ce7",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/db/oracle_executor.py",
+      "sha256": "49aae29a75f298b9faf629f5891a6c2d88766aa541125bef33b4b4ed97168edd",
+      "bytes": 17817,
+      "isolated_copy_sha256": "49aae29a75f298b9faf629f5891a6c2d88766aa541125bef33b4b4ed97168edd",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/retrieval_service.py",
+      "sha256": "82e90c79584d9e604b186434805c46dd416b51404a1a2c6a0786acf699791e6f",
+      "bytes": 42287,
+      "isolated_copy_sha256": "82e90c79584d9e604b186434805c46dd416b51404a1a2c6a0786acf699791e6f",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/agent_tools.py",
+      "sha256": "dc1f4c3965d4b24e3321b7ab4ef8d5b97af96583ca011e767b20f24479e33cf7",
+      "bytes": 43592,
+      "isolated_copy_sha256": "dc1f4c3965d4b24e3321b7ab4ef8d5b97af96583ca011e767b20f24479e33cf7",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/goal_knowledge_search_tool.py",
+      "sha256": "8e0c4b16ff83e77412fc5ce8d1e6e450d6a2d6075e7c31ec868c2083dcf1f83f",
+      "bytes": 27822,
+      "isolated_copy_sha256": "8e0c4b16ff83e77412fc5ce8d1e6e450d6a2d6075e7c31ec868c2083dcf1f83f",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_revision_full_text.py",
+      "sha256": "53f204da7980a43266e7dd4f8081821823d463974fac19b8486b7ad6cb9c963e",
+      "bytes": 13058,
+      "isolated_copy_sha256": "53f204da7980a43266e7dd4f8081821823d463974fac19b8486b7ad6cb9c963e",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/goal_knowledge_full_text_tool.py",
+      "sha256": "9d3a3fa020ae3bdcffb0db18059b39218f0e9b2e92fb21628f3cab803a0a0611",
+      "bytes": 8150,
+      "isolated_copy_sha256": "9d3a3fa020ae3bdcffb0db18059b39218f0e9b2e92fb21628f3cab803a0a0611",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/authorized_knowledge_base_snapshot_service.py",
+      "sha256": "3bf1c315ae909a5f2d08b7b412d15340ebb3f0690196741b914a12854d286c4c",
+      "bytes": 11799,
+      "isolated_copy_sha256": "3bf1c315ae909a5f2d08b7b412d15340ebb3f0690196741b914a12854d286c4c",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base_access_guard.py",
+      "sha256": "dabe02d56cf52ea3ddb249426c1c727f03870c3c904076936fbd269e71543b86",
+      "bytes": 26840,
+      "isolated_copy_sha256": "dabe02d56cf52ea3ddb249426c1c727f03870c3c904076936fbd269e71543b86",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base_operations_service.py",
+      "sha256": "ce4a58d097fa6a732cb5155fba2119830b1ca5f020d2aaf83c7d12250df1eb6e",
+      "bytes": 85871,
+      "isolated_copy_sha256": "ce4a58d097fa6a732cb5155fba2119830b1ca5f020d2aaf83c7d12250df1eb6e",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base_profile_model_scope.py",
+      "sha256": "9bfe6104e6a5aba59b5c6890551844f3345f23f62be40506e683c2eba06f60a0",
+      "bytes": 19602,
+      "isolated_copy_sha256": "9bfe6104e6a5aba59b5c6890551844f3345f23f62be40506e683c2eba06f60a0",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/mcp_readonly.py",
+      "sha256": "95d114e00c53fa7063a357e19160040c3c6f5226f9bf84fc35739ff7f1c263af",
+      "bytes": 9923,
+      "isolated_copy_sha256": "95d114e00c53fa7063a357e19160040c3c6f5226f9bf84fc35739ff7f1c263af",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/ingestion/parsers/docx_parser.py",
+      "sha256": "43be6fe0ecc43245b65eb04be54ef7a4e1f62265bd786615d3147edfbaba3495",
+      "bytes": 4298,
+      "isolated_copy_sha256": "43be6fe0ecc43245b65eb04be54ef7a4e1f62265bd786615d3147edfbaba3495",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/ingestion/parsers/full_revision.py",
+      "sha256": "c48b25632a7f97c612fa73933b273437428c32af1c7a46879a65464825b61e52",
+      "bytes": 12519,
+      "isolated_copy_sha256": "c48b25632a7f97c612fa73933b273437428c32af1c7a46879a65464825b61e52",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/domain/ingestion/parsers/xlsx_parser.py",
+      "sha256": "b80cd4f6a51e84ae5172b21e6bcccb2bda3cf4f79583284bf15ac336f5809711",
+      "bytes": 3680,
+      "isolated_copy_sha256": "b80cd4f6a51e84ae5172b21e6bcccb2bda3cf4f79583284bf15ac336f5809711",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/ocr/glm_ocr_engine.py",
+      "sha256": "78ef798e6276bcc3f69a7e5693d447bc62cb739d20957d0d636a7b188c5d6061",
+      "bytes": 16124,
+      "isolated_copy_sha256": "78ef798e6276bcc3f69a7e5693d447bc62cb739d20957d0d636a7b188c5d6061",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/office_table_files.py",
+      "sha256": "f84595ebac5651e5b26d1373054d3ea9aef8ef0cf8b5dc17ff9b4cd8148e0949",
+      "bytes": 12589,
+      "isolated_copy_sha256": "f84595ebac5651e5b26d1373054d3ea9aef8ef0cf8b5dc17ff9b4cd8148e0949",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/office_table_operations.py",
+      "sha256": "f8568bd592aebaabddd583625149d3a963c5ce58acf42da015f6b3db04bbc635",
+      "bytes": 9941,
+      "isolated_copy_sha256": "f8568bd592aebaabddd583625149d3a963c5ce58acf42da015f6b3db04bbc635",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/office_dsh_executor.py",
+      "sha256": "7ab11048b4d353743edebb6ad539c23c2be9e009c385dfbbf7161b64a0aaee77",
+      "bytes": 39820,
+      "isolated_copy_sha256": "7ab11048b4d353743edebb6ad539c23c2be9e009c385dfbbf7161b64a0aaee77",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/office_skill_chat.py",
+      "sha256": "9f4b9299b308401d801443954fe6c81893dfefda7f921e16f35d5104a976791f",
+      "bytes": 26413,
+      "isolated_copy_sha256": "9f4b9299b308401d801443954fe6c81893dfefda7f921e16f35d5104a976791f",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/storage/office_artifacts.py",
+      "sha256": "53600be7da5816c844d5723a4a09933bc92a7a404d3c464c96052e7139b819f4",
+      "bytes": 10932,
+      "isolated_copy_sha256": "53600be7da5816c844d5723a4a09933bc92a7a404d3c464c96052e7139b819f4",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/storage/file_store.py",
+      "sha256": "276273469c8d72d80ff8bf757f39c9e593a3cc809dbdeac41159022f6cdd5e99",
+      "bytes": 25148,
+      "isolated_copy_sha256": "276273469c8d72d80ff8bf757f39c9e593a3cc809dbdeac41159022f6cdd5e99",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/api/auth.py",
+      "sha256": "ec2d137a8909a7e214ee3152425f36a7c3962bbc5994e97d40b56042628b8c58",
+      "bytes": 16260,
+      "isolated_copy_sha256": "ec2d137a8909a7e214ee3152425f36a7c3962bbc5994e97d40b56042628b8c58",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/effective_capability_service.py",
+      "sha256": "64c9fd51d9f6c520134734a6458594b0b7ee8ed56594d29e2077950844defcf5",
+      "bytes": 7817,
+      "isolated_copy_sha256": "64c9fd51d9f6c520134734a6458594b0b7ee8ed56594d29e2077950844defcf5",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/chat_model_sources.py",
+      "sha256": "c4e4432f76b33edc6ada33324bc447a569b181606363669c8276df9151a0a636",
+      "bytes": 26524,
+      "isolated_copy_sha256": "c4e4432f76b33edc6ada33324bc447a569b181606363669c8276df9151a0a636",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/application/container.py",
+      "sha256": "527d3e95aad792c5a03e2391fa1385d3c872d9f965f02dce97f271ac56676fb9",
+      "bytes": 165948,
+      "isolated_copy_sha256": "527d3e95aad792c5a03e2391fa1385d3c872d9f965f02dce97f271ac56676fb9",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/app/core/config.py",
+      "sha256": "b40390b01d3661f87a495961c0b8096f46f780e8c459b3586e01ea946e888e86",
+      "bytes": 51465,
+      "isolated_copy_sha256": "b40390b01d3661f87a495961c0b8096f46f780e8c459b3586e01ea946e888e86",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "apps/api/config/application.local.yaml",
+      "sha256": "a547f5da3dd6c22474338d0f786a8d3914c31747e4c8befd90f9ea92427acb1a",
+      "bytes": 37218,
+      "isolated_copy_sha256": "a547f5da3dd6c22474338d0f786a8d3914c31747e4c8befd90f9ea92427acb1a",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "docs/analytics/sales_logistics_business_semantics_p0.md",
+      "sha256": "d77376efaed9a15b3875f24a2c876d95b745bb76cb6c6484af90725cb0e32ff2",
+      "bytes": 14336,
+      "isolated_copy_sha256": null,
+      "isolated_copy_matches": false
+    },
+    {
+      "path": "docs/api/controlled_data_query_v1.md",
+      "sha256": "3cc5204f1ca80a42b8f3aca87c21010776bd344a62e67db22f3cdf924dc89762",
+      "bytes": 12561,
+      "isolated_copy_sha256": "3cc5204f1ca80a42b8f3aca87c21010776bd344a62e67db22f3cdf924dc89762",
+      "isolated_copy_matches": true
+    },
+    {
+      "path": "docs/reports/agent-full-acceptance-20261026-run02/evidence/independent-business-aggregates.json",
+      "sha256": "f5ced4ac70cb32b49779476d3623387ce461c1de6f1be7383b259ff1c8d6656f",
+      "bytes": 6830,
+      "isolated_copy_sha256": null,
+      "isolated_copy_matches": false
+    },
+    {
+      "path": "docs/reports/agent-full-acceptance-20261026-run02/evidence/business-numeric-comparison.json",
+      "sha256": "06816fe6388d1f9a9bf2ddbb62556c1540b68ecacc599fe70a1e6199778fc980",
+      "bytes": 8950,
+      "isolated_copy_sha256": null,
+      "isolated_copy_matches": false
+    }
+  ],
+  "scope": "selected assets only, not full release freeze; secrets and environment contents excluded"
+}

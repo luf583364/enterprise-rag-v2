@@ -1,0 +1,119 @@
+{
+  "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+  "raw_audit": {
+    "event_id": "42caaf6fc9514dc7ad6a71bdeeaa8051",
+    "workspace_id": "organization-default",
+    "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+    "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+    "request_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "trace_id": "e4067723-9cdc-4239-b2f8-398785b28da2",
+    "operation": "egress_decision",
+    "object_id": "d3b1f984b55942ea96ebb92ae34538ba",
+    "policy_revision": 434,
+    "outcome": "egress_source_denied",
+    "created_at": "2026-11-03T06:33:49.668411+00:00"
+  },
+  "runtime_log_fact": {
+    "purpose": "query_rewrite",
+    "sources": 41,
+    "history_turns": 39,
+    "outcome": "egress_source_denied"
+  },
+  "model_binding": {
+    "purpose_id": "query_rewrite",
+    "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+    "model_revision": 2,
+    "network_mode": "connected"
+  },
+  "model": {
+    "model_id": "deepseek-flash",
+    "revision": 2,
+    "connection_id": "80ff548323e547bcab67fd52cff60da0"
+  },
+  "recipient": {
+    "destination_id": "deepseek-official",
+    "destination_revision": 1,
+    "base_url": "https://api.deepseek.com",
+    "revision": 1
+  },
+  "source_closure_observation": {
+    "persisted_prior_messages": 39,
+    "nonconversation_roots": [
+      {
+        "kind": "attachment",
+        "source_id": "att_9336fe5fda934037b92138d03fe8c1e2",
+        "version": "58ed9c82f5faafa20b11784343fce54f971493b94e8473b3bf1ad24af94ca0db",
+        "content_hash": "8613a839552d68b8450a1a34261b9e5c12488734ff1f2cb0e14b6af394047cca"
+      }
+    ],
+    "attachment_refs": [
+      "att_9336fe5fda934037b92138d03fe8c1e2"
+    ],
+    "all_message_actor_matches": true
+  },
+  "as_granted_before_cleanup": [
+    {
+      "grant_id": "cdd8f737cddc458f96c987865cbd078d",
+      "workspace_id": null,
+      "data_profile_version": null,
+      "source_kind": "attachment",
+      "source_id": "original:att_9336fe5fda934037b92138d03fe8c1e2",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "purpose": "answer",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "status": "ACTIVE",
+      "approved_at": "2026-11-03T06:09:25.573928Z",
+      "expires_at": "2026-11-03T06:43:30Z"
+    },
+    {
+      "grant_id": "614d94b00df44e3b88250b9767a864f7",
+      "workspace_id": null,
+      "data_profile_version": null,
+      "source_kind": "attachment",
+      "source_id": "original:att_9336fe5fda934037b92138d03fe8c1e2",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "purpose": "attachment_analysis",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "status": "ACTIVE",
+      "approved_at": "2026-11-03T06:09:26.045212Z",
+      "expires_at": "2026-11-03T06:43:30Z"
+    },
+    {
+      "grant_id": "02275017127149c7a54ce1dd782829d3",
+      "workspace_id": null,
+      "data_profile_version": null,
+      "source_kind": "attachment",
+      "source_id": "original:att_fbcb52f45086461b9f75932e3876c53c",
+      "source_version": "sha256:420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "content_hash": "420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "purpose": "answer",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "status": "ACTIVE",
+      "approved_at": "2026-11-03T06:09:26.904882Z",
+      "expires_at": "2026-11-03T06:43:30Z"
+    },
+    {
+      "grant_id": "5de73d3923e247e785de0c84c070bbcb",
+      "workspace_id": null,
+      "data_profile_version": null,
+      "source_kind": "attachment",
+      "source_id": "original:att_fbcb52f45086461b9f75932e3876c53c",
+      "source_version": "sha256:420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "content_hash": "420d98ba030c32dccac12459cd512c18da4817fe4ddabeb55b03c683f7579f57",
+      "purpose": "attachment_analysis",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "status": "ACTIVE",
+      "approved_at": "2026-11-03T06:09:27.354491Z",
+      "expires_at": "2026-11-03T06:43:30Z"
+    }
+  ],
+  "original_query_rewrite_grant_count": 0,
+  "conclusion": "Denied purpose is query_rewrite, not attachment_analysis. No query_rewrite grant exists for the only saved attachment root. Same original file is inherited by prior assistant sources; no evidence of another attachment, database source or business source in this conversation closure. Denial happened before query_rewrite HTTP call.",
+  "precision_limit": "Audit stores decision reason/call ID but not full EgressCall or per-source denial detail. The41-source count is consistent with39 prior messages + current user + one attachment, supported by construction code; exact original in-memory call was not persisted. Cannot claim which early policy return fired solely from audit. No permission expansion or runtime replay performed."
+}

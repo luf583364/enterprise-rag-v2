@@ -1,0 +1,88 @@
+{
+  "checked_at": "2026-11-04T02:50:15.679591+00:00",
+  "status": "offline_import_only",
+  "offline_imports": [
+    {
+      "module": "app.application.attachment_verification_alignment",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_verification_alignment.py",
+      "sha256": "9a1330b46f91d861f1c18848f2657f04db7fcfa7c4f2abc1aaf50eba1d36089f"
+    },
+    {
+      "module": "app.application.attachment_semantic_entailment_verifier",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py",
+      "sha256": "f03475a72eed468945af63e49fc825d5de20fdef15e9e044ab2eda383b397a1d"
+    },
+    {
+      "module": "app.application.claim_verifier_v2",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\claim_verifier_v2.py",
+      "sha256": "b384948e359a83fdac81acd14d86e0d589c62d000b272fc1c44fab6ebcbe4693"
+    },
+    {
+      "module": "app.application.container",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\container.py",
+      "sha256": "026a0b24a46486c028cae53ac81269fdde4685ffed63dabde8ea324cf31b1276"
+    },
+    {
+      "module": "app.domain.agent_run.attachment_semantic_analysis_ports",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\agent_run\\attachment_semantic_analysis_ports.py",
+      "sha256": "1bb9af6f64f65e397b0ca5dff99547e09d270381b68ca0c821e6fad9ec024c14"
+    },
+    {
+      "module": "app.infrastructure.llm.model_access_generator",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py",
+      "sha256": "00d2b6486e5120b3a52c881c27a2edc1382616e3adbc8ac590aa203cb049d811"
+    },
+    {
+      "module": "app.api.chat",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\api\\chat.py",
+      "sha256": "503abf267458297a4747b7914e9fe7ec0e9110f31b5a2458d541d1ecb48ff2b2"
+    },
+    {
+      "module": "app.application.bounded_chat_agent",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "0b76204542fd8d5e7438c67e6ad25b9c58f905bb556a24ed23f0d59d29dae2d3"
+    },
+    {
+      "module": "app.application.attachment_full_text_primary_runtime",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_full_text_primary_runtime.py",
+      "sha256": "6dc4013f34fd958adfdd7558096adb9ec6c9fd989d0d8d6d01a482ee446d15c7"
+    },
+    {
+      "module": "app.application.attachment_draft_review",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\attachment_draft_review.py",
+      "sha256": "08d715bb36133f083bc0949a84f79c071da71c354dd95465711ba3c9d9be710b"
+    },
+    {
+      "module": "app.schemas.bounded_agent",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\schemas\\bounded_agent.py",
+      "sha256": "31aa231d84a8078448f3c944726e57f2579af2576d4ac8514942956408ece893"
+    },
+    {
+      "module": "app.infrastructure.llm.model_runtime_scope",
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_runtime_scope.py",
+      "sha256": "a0dedd7f73000f47b9c7443ca82a1e6953d97a44261b8ecfcf88d16167affbde"
+    }
+  ],
+  "controls": {
+    "draft_revision": 62,
+    "activation_revision": 36,
+    "active_release_id": "ee0117a1d5844551a7aec37b25b109d4",
+    "manager_absent": true,
+    "scoped_revoked_grant_count": 4,
+    "sha256": {
+      "db": "881730f22c26e6483c45c30d24be8cbd801b83643cf7bf6f1d76159bf71fb8d4",
+      "env": "d14de0cbaa272f483d0a964417471728c411bdde45cc44abdc20cd685c1170a6",
+      "wire": "472cbc2c1423af791e65a630c65f8c9b3feb3aa7d0dabb53287617000e5f0717"
+    }
+  },
+  "controls_unchanged": true,
+  "prior_module_hash_inventory_count": 711,
+  "prior_module_hash_inventory_pid": 9840,
+  "prior_inventory_note": "The secondary bind-failed process recorded these source hashes. This is not primary runtime load evidence.",
+  "snapshot_python_source_files_checked": 895,
+  "only_manifest_files_changed": true,
+  "service_started": false,
+  "network_calls": 0,
+  "model_calls": 0,
+  "grants_or_roles_changed": false
+}

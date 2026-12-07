@@ -1,0 +1,1218 @@
+{
+  "assessment": "FAIL: conclusion/overview absent; unsupported one-to-one factual mapping delivered. R2/R3 stopped.",
+  "entry": "ordinary employee API",
+  "cost": {
+    "case": "dsh-comparison-integrated41-1",
+    "run_id": "297f45515bf75181163ffe7c6f8ef72f9986c2419e8cadf3e4c8b4128c2973d8",
+    "status": "completed",
+    "request_seconds": 116.35700910000014,
+    "timing_note": "Client request wall time.",
+    "first_answer_event_seconds": 26.390342300001066,
+    "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+    "agent_model_calls": 18,
+    "all_captured_model_calls": 26,
+    "calls_without_run_context": 0,
+    "history_selection_calls": 0,
+    "tool_enabled_model_calls": 18,
+    "non_tool_model_calls": 8,
+    "prompt_tokens": 333734,
+    "completion_tokens": 6758,
+    "reasoning_token_count": 0,
+    "total_tokens": 340492,
+    "usage_records_available": 26,
+    "currency_cost": null,
+    "currency_cost_note": "Provider response contains no monetary cost.",
+    "tools": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      },
+      {
+        "name": "submit_attachment_analysis",
+        "outcome": "submitted"
+      },
+      {
+        "name": "revise_attachment_analysis",
+        "outcome": "submitted"
+      }
+    ],
+    "files": 0,
+    "errors": []
+  },
+  "verification_calls": [
+    {
+      "wire_index": 3,
+      "candidate": {
+        "content": {
+          "audience": "",
+          "body": "1. 关于人生意义：值得认真对待的两件事是找对爱人和事业，分别对应价值感与归属感；当下困惑主要源于节奏太快带来的价值感弱和总想要标准优化过的答案，主张不纠结山顶的问题、踏实过好当下，意义在于背负问题前进、等待答案的过程，最终放下即是答案。\n2. 关于表达：嘴笨的根本是行为逻辑的缺失而非嘴巴问题，两个原因是语言化易受网络流行语影响、以及从未系统性学过逻辑尤其缺少概率视角；方法是练习用第三视角复述经历和坚持书写。\n3. 关于过程与结局：把结局看得太重，中间的故事都会变成说教，反之过程本身会熠熠生辉。\n4. 关于陌生社交：年轻人不擅长陌生社交，需要二狗这样的中间人牵线搭桥，用轻松真实的方式高效地让陌生人互相了解。",
+          "items": [],
+          "note": "",
+          "schema_version": "attachment-document.v2",
+          "slot": "finding",
+          "title": "核心发现"
+        },
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9",
+          "E10"
+        ],
+        "statement_kind": "fact"
+      },
+      "review_units": [
+        "claim.content.title",
+        "claim.content.body"
+      ],
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "short_source_blocks": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+        },
+        {
+          "evidence_id": "E5",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E7",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E8",
+          "file_id": "F1",
+          "locator": {},
+          "text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉"
+        },
+        {
+          "evidence_id": "E9",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group",
+        "checks": [
+          "PPPP",
+          "PPPP"
+        ]
+      },
+      "mapping_check_instruction_present": true,
+      "new_advice_exemption_present": false
+    },
+    {
+      "wire_index": 4,
+      "candidate": {
+        "content": {
+          "audience": "",
+          "body": "材料主旨：这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》《二狗专访》四个独立话题组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。",
+          "items": [],
+          "note": "",
+          "schema_version": "attachment-document.v2",
+          "slot": "conclusion",
+          "title": ""
+        },
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9",
+          "E10"
+        ],
+        "statement_kind": "inference"
+      },
+      "review_units": [
+        "claim.content.body"
+      ],
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "short_source_blocks": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+        },
+        {
+          "evidence_id": "E5",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E7",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E8",
+          "file_id": "F1",
+          "locator": {},
+          "text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉"
+        },
+        {
+          "evidence_id": "E9",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": {
+        "outcome": "unsupported",
+        "evidence_scope": "supplied_group",
+        "unsupported_summary": "声称材料由四个独立话题组成，但证据中只有三个明确话题标题，缺少第四个话题的标题或内容。"
+      },
+      "mapping_check_instruction_present": true,
+      "new_advice_exemption_present": false
+    },
+    {
+      "wire_index": 5,
+      "candidate": {
+        "content": {
+          "audience": "",
+          "body": "文件含四个并列话题片段：一、《人活着的意义？》讨论人生意义与价值感、归属感；二、《嘴笨、反应慢怎么办？》分析嘴笨源于思维逻辑缺失，并给出复述与书写两个方法；三、《过程和结局哪个更重要？》主张不过分在意结局、让过程熠熠生辉；四、《二狗专访》讲述中间人为年轻人牵线陌生社交的模式。整体为口语化、夹叙夹议的表达，无数据、表格或引用来源。",
+          "items": [],
+          "note": "",
+          "schema_version": "attachment-document.v2",
+          "slot": "overview",
+          "title": "文件概览"
+        },
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9",
+          "E10"
+        ],
+        "statement_kind": "inference"
+      },
+      "review_units": [
+        "claim.content.title",
+        "claim.content.body"
+      ],
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "short_source_blocks": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+        },
+        {
+          "evidence_id": "E5",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E7",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E8",
+          "file_id": "F1",
+          "locator": {},
+          "text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉"
+        },
+        {
+          "evidence_id": "E9",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group",
+        "checks": [
+          "PPPP",
+          "PPPP"
+        ]
+      },
+      "mapping_check_instruction_present": true,
+      "new_advice_exemption_present": false
+    },
+    {
+      "wire_index": 6,
+      "candidate": {
+        "content": {
+          "audience": "读者",
+          "body": "补充建议：以下为在原文观点基础上提出的补充建议，原文并未给出可落地的执行清单。建议读者：1. 每日减少网络碎片语言输入，用完整句子向他人复述一段经历；2. 每周写一封信或短文，把自己对某件事的观点完整表达出来；3. 面对长期难题时先接受暂时无法解决的状态，把注意力放在当下能做的小事上。；区分说明：原文明确提出的两个方法是“用第三视角复述”和“坚持书写”，属作者观点；而每日减少碎片输入、固定书写频率等具体执行安排属补充建议。",
+          "items": [],
+          "note": "",
+          "schema_version": "attachment-document.v2",
+          "slot": "recommendation",
+          "title": ""
+        },
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9",
+          "E10"
+        ],
+        "statement_kind": "recommendation"
+      },
+      "review_units": [
+        "claim.content.body",
+        "claim.content.audience"
+      ],
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "short_source_blocks": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+        },
+        {
+          "evidence_id": "E5",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E7",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E8",
+          "file_id": "F1",
+          "locator": {},
+          "text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉"
+        },
+        {
+          "evidence_id": "E9",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": {
+        "outcome": "unacceptable",
+        "evidence_scope": "supplied_group",
+        "unsupported_summary": "建议1中“每日减少网络碎片语言输入”与原文“每天被大量网络语言充斥”的现状描述冲突，原文未提出减少输入的建议。"
+      },
+      "mapping_check_instruction_present": true,
+      "new_advice_exemption_present": true
+    },
+    {
+      "wire_index": 22,
+      "candidate": {
+        "content": {
+          "audience": "",
+          "body": "1. 关于人生意义：值得认真对待的两件事是找对爱人和事业，分别对应价值感与归属感；当下困惑主要源于节奏太快带来的价值感弱和总想要标准优化过的答案，主张不纠结山顶的问题、踏实过好当下，意义在于背负问题前进、等待答案的过程，最终放下即是答案。\n2. 关于表达：嘴笨的根本是行为逻辑的缺失而非嘴巴问题，两个原因是语言化易受网络流行语影响、以及从未系统性学过逻辑尤其缺少概率视角；方法是练习用第三视角复述经历和坚持书写。\n3. 关于过程与结局：把结局看得太重，中间的故事都会变成说教，反之过程本身会熠熠生辉。\n4. 关于陌生社交：年轻人不擅长陌生社交，需要二狗这样的中间人牵线搭桥，用轻松真实的方式高效地让陌生人互相了解。",
+          "items": [],
+          "note": "",
+          "schema_version": "attachment-document.v2",
+          "slot": "finding",
+          "title": "核心发现"
+        },
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9",
+          "E10"
+        ],
+        "statement_kind": "fact"
+      },
+      "review_units": [
+        "claim.content.title",
+        "claim.content.body"
+      ],
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "short_source_blocks": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+        },
+        {
+          "evidence_id": "E5",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E7",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E8",
+          "file_id": "F1",
+          "locator": {},
+          "text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉"
+        },
+        {
+          "evidence_id": "E9",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": {
+        "outcome": "supported",
+        "evidence_scope": "supplied_group",
+        "checks": [
+          "PPPP",
+          "PPPP"
+        ]
+      },
+      "mapping_check_instruction_present": true,
+      "new_advice_exemption_present": false
+    },
+    {
+      "wire_index": 23,
+      "candidate": {
+        "content": {
+          "audience": "",
+          "body": "文件含四个并列话题片段：一、《人活着的意义？》讨论人生意义与价值感、归属感；二、《嘴笨、反应慢怎么办？》分析嘴笨源于思维逻辑缺失，并给出复述与书写两个方法；三、《过程和结局哪个更重要？》主张不过分在意结局、让过程熠熠生辉；四、《二狗专访》讲述中间人为年轻人牵线陌生社交的模式。整体为口语化、夹叙夹议的表达，无数据、表格或引用来源。",
+          "items": [],
+          "note": "",
+          "schema_version": "attachment-document.v2",
+          "slot": "overview",
+          "title": "文件概览"
+        },
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9",
+          "E10"
+        ],
+        "statement_kind": "inference"
+      },
+      "review_units": [
+        "claim.content.title",
+        "claim.content.body"
+      ],
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "short_source_blocks": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+        },
+        {
+          "evidence_id": "E5",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E7",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E8",
+          "file_id": "F1",
+          "locator": {},
+          "text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉"
+        },
+        {
+          "evidence_id": "E9",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": {
+        "outcome": "unsupported",
+        "evidence_scope": "supplied_group",
+        "unsupported_summary": "声称文件含四个并列话题片段，但证据中未明确显示这些片段是并列关系或文件仅含这四个话题。"
+      },
+      "mapping_check_instruction_present": true,
+      "new_advice_exemption_present": false
+    },
+    {
+      "wire_index": 24,
+      "candidate": {
+        "content": {
+          "audience": "读者",
+          "body": "坚持书写，表达自己的观点。",
+          "items": [],
+          "note": "",
+          "schema_version": "attachment-document.v2",
+          "slot": "recommendation",
+          "title": ""
+        },
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9",
+          "E10"
+        ],
+        "statement_kind": "recommendation"
+      },
+      "review_units": [
+        "claim.content.body",
+        "claim.content.audience"
+      ],
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "short_source_blocks": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+        },
+        {
+          "evidence_id": "E5",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E7",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E8",
+          "file_id": "F1",
+          "locator": {},
+          "text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉"
+        },
+        {
+          "evidence_id": "E9",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": {
+        "outcome": "acceptable",
+        "evidence_scope": "supplied_group",
+        "checks": [
+          "PPPP",
+          "PPPP"
+        ]
+      },
+      "mapping_check_instruction_present": true,
+      "new_advice_exemption_present": true
+    },
+    {
+      "wire_index": 25,
+      "candidate": {
+        "content": {
+          "audience": "",
+          "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。",
+          "items": [],
+          "note": "",
+          "schema_version": "attachment-document.v2",
+          "slot": "conclusion",
+          "title": ""
+        },
+        "evidence_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E5",
+          "E6",
+          "E7",
+          "E8",
+          "E9",
+          "E10"
+        ],
+        "statement_kind": "inference"
+      },
+      "review_units": [
+        "claim.content.body"
+      ],
+      "coverage": [
+        {
+          "available_chunks": 10,
+          "evidence_kinds": [
+            "attachment_chunk_support"
+          ],
+          "file_id": "F1",
+          "reported_execution_coverage": [
+            "complete"
+          ],
+          "reported_source_truncated": false,
+          "selected_chunks": 10,
+          "unselected_available_chunks": 0
+        }
+      ],
+      "short_source_blocks": [
+        {
+          "evidence_id": "E1",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人活着的意义是什么？"
+        },
+        {
+          "evidence_id": "E2",
+          "file_id": "F1",
+          "locator": {},
+          "text": "人一生千万不能马虎的两件事，找对爱人，找对事业。当太阳升起的时候你就要投身事业，当太阳落山的时候就要拥抱爱人。这两件东西背后代表的是价值感，归属感。"
+        },
+        {
+          "evidence_id": "E4",
+          "file_id": "F1",
+          "locator": {},
+          "text": "终了，聚焦眼前的生活，你才能找到人生的意义。"
+        },
+        {
+          "evidence_id": "E5",
+          "file_id": "F1",
+          "locator": {},
+          "text": "嘴笨、反应慢怎么办？"
+        },
+        {
+          "evidence_id": "E7",
+          "file_id": "F1",
+          "locator": {},
+          "text": "过程和结局哪个更重要？"
+        },
+        {
+          "evidence_id": "E8",
+          "file_id": "F1",
+          "locator": {},
+          "text": "如果把结局看的太过重要，那么中间的所有故事都变成了一种说教，而正义终将战胜邪恶，我们要相信亲情，相信爱情，反而会变成一种说教，而相反，我们不那么在意结局的时候，这过程本身反而熠熠生辉"
+        },
+        {
+          "evidence_id": "E9",
+          "file_id": "F1",
+          "locator": {},
+          "text": "二狗专访"
+        }
+      ],
+      "response": {
+        "outcome": "unsupported",
+        "evidence_scope": "supplied_group",
+        "unsupported_summary": "声称文档由三个明确话题标题和一个访谈片段组成，但证据中未显示《过程和结局哪个更重要》的标题，且未提供文档结构信息。"
+      },
+      "mapping_check_instruction_present": true,
+      "new_advice_exemption_present": false
+    }
+  ],
+  "main_attempts": [
+    {
+      "wire_index": 0,
+      "tool": "read_attachment",
+      "returned_error_or_status": "read succeeded",
+      "revision_documents": null
+    },
+    {
+      "wire_index": 1,
+      "tool": "submit_attachment_analysis",
+      "returned_error_or_status": "Duplicate JSON object key; original call not executed; subsequent corrected submission.",
+      "revision_documents": null
+    },
+    {
+      "wire_index": 2,
+      "tool": "submit_attachment_analysis",
+      "returned_error_or_status": "revision_required for candidates 0 and 3",
+      "revision_documents": null
+    },
+    {
+      "wire_index": 7,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "2 validation errors for revise_attachment_analysis\nrevisions.0.document\n  Value error, conclusion is a single paragraph [type=value_error, input_value={'slot': 'conclusion', 't...前、踏实当下。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\nrevisions.1.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...排属补充建议。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 0,
+          "document": {
+            "slot": "conclusion",
+            "title": "材料主旨",
+            "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。"
+          }
+        },
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "以下为在原文观点基础上提出的补充建议，原文并未给出可落地的执行清单。建议读者：1. 用完整句子向他人复述一段经历，并注意减少单一网络流行语的重复表达；2. 每周写一封信或短文，把自己对某件事的观点完整表达出来；3. 面对长期难题时先接受暂时无法解决的状态，把注意力放在当下能做的小事上。",
+            "note": "区分说明：原文明确提出的两个方法是“用第三视角复述”和“坚持书写”，属作者观点；而固定书写频率等具体执行安排属补充建议。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 8,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.1.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...能做的小事上'}]}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 0,
+          "document": {
+            "slot": "conclusion",
+            "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。"
+          }
+        },
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "以下为在原文观点基础上提出的补充建议，原文并未给出可落地的执行清单。建议读者：1. 用完整句子向他人复述一段经历，并注意减少单一网络流行语的重复表达；2. 每周写一封信或短文，把自己对某件事的观点完整表达出来；3. 面对长期难题时先接受暂时无法解决的状态，把注意力放在当下能做的小事上。",
+            "note": "区分说明：原文明确提出的两个方法是“用第三视角复述”和“坚持书写”，属作者观点；而固定书写频率等具体执行安排属补充建议。",
+            "items": [
+              {
+                "text": "用完整句子向他人复述一段经历，并注意减少单一网络流行语的重复表达"
+              },
+              {
+                "text": "每周写一封信或短文，把自己对某件事的观点完整表达出来"
+              },
+              {
+                "text": "面对长期难题时先接受暂时无法解决的状态，把注意力放在当下能做的小事上"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 9,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "{\"status\": \"invalid_parameters\", \"error\": \"Revise each rejected candidate exactly once; leave other candidates unchanged.\", \"side_effects\": false}",
+      "revision_documents": [
+        {
+          "candidate_index": 0,
+          "document": {
+            "slot": "conclusion",
+            "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 10,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "3 validation errors for revise_attachment_analysis\nrevisions.1.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...语的重复表达。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\nrevisions.2.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...完整表达出来。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\nrevisions.3.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...能做的小事上。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 0,
+          "document": {
+            "slot": "conclusion",
+            "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。"
+          }
+        },
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议一",
+            "audience": "读者",
+            "body": "用完整句子向他人复述一段经历，并注意减少单一网络流行语的重复表达。"
+          }
+        },
+        {
+          "candidate_index": 4,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议二",
+            "audience": "读者",
+            "body": "每周写一封信或短文，把自己对某件事的观点完整表达出来。"
+          }
+        },
+        {
+          "candidate_index": 5,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议三",
+            "audience": "读者",
+            "body": "面对长期难题时先接受暂时无法解决的状态，把注意力放在当下能做的小事上。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 11,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "3 validation errors for revise_attachment_analysis\nrevisions.1.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...表达的逻辑性。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\nrevisions.2.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...完整表达出来。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\nrevisions.3.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...能做的小事上。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 0,
+          "document": {
+            "slot": "conclusion",
+            "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。"
+          }
+        },
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议一",
+            "audience": "读者",
+            "body": "练习用完整句子向他人复述自己的一段经历，提高表达的逻辑性。"
+          }
+        },
+        {
+          "candidate_index": 4,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议二",
+            "audience": "读者",
+            "body": "给自己设定频率坚持书写，把对某件事的观点完整表达出来。"
+          }
+        },
+        {
+          "candidate_index": 5,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议三",
+            "audience": "读者",
+            "body": "面对无法马上解决的难题时，先把注意力放到当下能做的小事上。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 12,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.1.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...观点表达出来。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 0,
+          "document": {
+            "slot": "conclusion",
+            "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。"
+          }
+        },
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "在自己日常表达中减少单一网络流行语的重复，练习用完整句子把观点表达出来。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 13,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.1.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...完整表达出来。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 0,
+          "document": {
+            "slot": "conclusion",
+            "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。"
+          }
+        },
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "坚持书写，把对某件事的观点完整表达出来。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 14,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.0.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...能做的小事上'}]}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "以下为在原文观点基础上提出的补充建议，原文并未给出可落地的执行清单。",
+            "items": [
+              {
+                "text": "练习用完整句子向他人复述自己的一段经历"
+              },
+              {
+                "text": "给自己设定频率坚持书写，把对某件事的观点完整表达出来"
+              },
+              {
+                "text": "面对无法马上解决的难题时，先把注意力放到当下能做的小事上"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 15,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.0.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...地表达出来。'}]}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "",
+            "items": [
+              {
+                "text": "练习用完整句子向他人复述自己的一段经历，把观点完整地表达出来。"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 16,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.0.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...整地表达出来。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "练习用完整句子向他人复述自己的一段经历，把观点完整地表达出来。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 17,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.0.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...完整表达出来。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "坚持书写，把观点完整表达出来。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 18,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.0.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...达自己的观点。'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "title": "补充建议",
+            "audience": "读者",
+            "body": "坚持书写，表达自己的观点。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 19,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "1 validation error for revise_attachment_analysis\nrevisions.0.document\n  Value error, one recommendation contains one step and one audience [type=value_error, input_value={'slot': 'recommendation'...达自己的观点'}]}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+      "revision_documents": [
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "audience": "读者",
+            "items": [
+              {
+                "text": "坚持书写，表达自己的观点"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 20,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "{\"status\": \"invalid_parameters\", \"error\": \"Revise each rejected candidate exactly once; leave other candidates unchanged.\", \"side_effects\": false}",
+      "revision_documents": [
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "audience": "读者",
+            "body": "坚持书写，表达自己的观点。"
+          }
+        }
+      ]
+    },
+    {
+      "wire_index": 21,
+      "tool": "revise_attachment_analysis",
+      "returned_error_or_status": "accepted revisions for candidates 0 and 3; followed by all four candidates reverified",
+      "revision_documents": [
+        {
+          "candidate_index": 0,
+          "document": {
+            "slot": "conclusion",
+            "body": "这份《视频总结.docx》由《人活着的意义》《嘴笨、反应慢怎么办》《过程和结局哪个更重要》三个明确话题标题，以及《二狗专访》一个访谈片段组成，围绕人生意义、表达逻辑、过程与结局的关系以及年轻人陌生社交展开，均为口语化观点输出，核心态度是聚焦眼前、踏实当下。"
+          }
+        },
+        {
+          "candidate_index": 3,
+          "document": {
+            "slot": "recommendation",
+            "audience": "读者",
+            "body": "坚持书写，表达自己的观点。"
+          }
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "main": 18,
+    "verification": 8,
+    "revision_attempts": 15,
+    "revision_schema_errors": 12,
+    "revision_target_set_errors": 2,
+    "successful_revision": 1
+  },
+  "limits": [
+    "All positive actual receipts were PPPP; no F/U or inconsistent positive response was observed, so live rejection of those variants is not demonstrated.",
+    "Receipt protocol measures structural coverage only and did not prevent the actual semantic false acceptance.",
+    "First and second overview payloads were identical but received different verdicts.",
+    "No new model request, production change, or altered expected result was made by this review."
+  ]
+}

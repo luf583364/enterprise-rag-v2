@@ -1,0 +1,296 @@
+{
+  "checked_at": "2026-11-02T15:34:56.060678+00:00",
+  "active_release": "9c4375e8790e4adfaef8981bed3a52b9",
+  "before_draft_revision": 32,
+  "current_draft_revision": 33,
+  "all_connection_and_model_fields": {
+    "connections": [
+      {
+        "id": "7f0d6449a0a341789d331c479e5d3f91",
+        "before_revision": 1,
+        "after_revision": 1,
+        "all_connection_fields_equal": false
+      },
+      {
+        "id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+        "before_revision": 3,
+        "after_revision": 3,
+        "all_connection_fields_equal": false
+      },
+      {
+        "id": "80ff548323e547bcab67fd52cff60da0",
+        "before_revision": 1,
+        "after_revision": 1,
+        "all_connection_fields_equal": false
+      },
+      {
+        "id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "before_revision": 1,
+        "after_revision": 1,
+        "all_connection_fields_equal": false
+      }
+    ],
+    "models": [
+      {
+        "model_id": "glm-5.1",
+        "before_revision": 2,
+        "after_revision": 2,
+        "metadata_provenance_equal": true,
+        "all_model_fields_equal": true
+      },
+      {
+        "model_id": "glm-ocr",
+        "before_revision": 1,
+        "after_revision": 1,
+        "metadata_provenance_equal": true,
+        "all_model_fields_equal": true
+      },
+      {
+        "model_id": "embedding-3",
+        "before_revision": 2,
+        "after_revision": 2,
+        "metadata_provenance_equal": true,
+        "all_model_fields_equal": true
+      },
+      {
+        "model_id": "glm-5.3",
+        "before_revision": 2,
+        "after_revision": 2,
+        "metadata_provenance_equal": true,
+        "all_model_fields_equal": true
+      },
+      {
+        "model_id": "glm-5.2",
+        "before_revision": 1,
+        "after_revision": 1,
+        "metadata_provenance_equal": true,
+        "all_model_fields_equal": true
+      },
+      {
+        "model_id": "deepseek-flash",
+        "before_revision": 2,
+        "after_revision": 2,
+        "metadata_provenance_equal": true,
+        "all_model_fields_equal": true
+      },
+      {
+        "model_id": "deepseek-v4-pro",
+        "before_revision": 3,
+        "after_revision": 3,
+        "metadata_provenance_equal": true,
+        "all_model_fields_equal": true
+      },
+      {
+        "model_id": "kimi-k2.6",
+        "before_revision": 3,
+        "after_revision": 3,
+        "metadata_provenance_equal": true,
+        "all_model_fields_equal": true
+      }
+    ]
+  },
+  "binding_diff": [
+    {
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "changes": {
+        "model_revision": {
+          "before": 2,
+          "after": 3
+        },
+        "model_entry_id": {
+          "before": "1d0dc86f81a945d68b192061378e651e",
+          "after": "7e30b3fba8364b5e8eee9f87d3858af4"
+        }
+      }
+    }
+  ],
+  "search_service_unchanged": true,
+  "test_receipts": [
+    {
+      "test_id": "6bbdd3a69773474bb830cabfbdb7cf60",
+      "model_id": "glm-5.1",
+      "purpose_id": "answer",
+      "status": "passed",
+      "checked_at": "2026-10-26T10:01:29.339933+00:00",
+      "expires_at": "2026-10-26T10:16:29.339933+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "fa7dcd1632a24d0bbd4bf73a58bb1197",
+      "model_id": "glm-5.1",
+      "purpose_id": "knowledge_base_profile",
+      "status": "passed",
+      "checked_at": "2026-11-02T08:00:00.655201+00:00",
+      "expires_at": "2026-11-02T08:15:00.655201+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "cde4416c8d3e4e5db5232bf5b6661f44",
+      "model_id": null,
+      "purpose_id": null,
+      "status": "passed",
+      "checked_at": "2026-09-18T03:29:00.579070+00:00",
+      "expires_at": "2026-09-18T03:44:00.579070+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "f6f1ce70465e4f939ddd23e5d701df16",
+      "model_id": "glm-ocr",
+      "purpose_id": "ocr",
+      "status": "failed",
+      "checked_at": "2026-11-02T08:00:02.468697+00:00",
+      "expires_at": "2026-11-02T08:15:02.468697+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "d5c85058ddf24a2fa0da8f4b1ea1086d",
+      "model_id": "embedding-3",
+      "purpose_id": "embedding",
+      "status": "passed",
+      "checked_at": "2026-11-02T08:04:13.428522+00:00",
+      "expires_at": "2026-11-02T08:19:13.428522+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "d0d2192f998742e28621fe0951a1c67a",
+      "model_id": null,
+      "purpose_id": null,
+      "status": "passed",
+      "checked_at": "2026-11-02T08:04:49.470214+00:00",
+      "expires_at": "2026-11-02T08:19:49.470214+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "1789e265c5ab40f4bed1289cfcfccdc6",
+      "model_id": "deepseek-flash",
+      "purpose_id": "query_rewrite",
+      "status": "passed",
+      "checked_at": "2026-11-02T07:59:47.368933+00:00",
+      "expires_at": "2026-11-02T08:14:47.368933+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "73a49697b0f440b1ac0985d32be4458f",
+      "model_id": "deepseek-v4-pro",
+      "purpose_id": "answer",
+      "status": "passed",
+      "checked_at": "2026-10-25T13:30:45.324792+00:00",
+      "expires_at": "2026-10-25T13:45:45.324792+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "5921e9bd5e2644e8a948f057542931c0",
+      "model_id": "glm-5.3",
+      "purpose_id": "answer",
+      "status": "passed",
+      "checked_at": "2026-10-26T08:47:13.999998+00:00",
+      "expires_at": "2026-10-26T09:02:13.999998+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "c9cded7726c94f7e95e695145b99e755",
+      "model_id": "glm-5.2",
+      "purpose_id": "answer",
+      "status": "passed",
+      "checked_at": "2026-10-26T08:46:53.862380+00:00",
+      "expires_at": "2026-10-26T09:01:53.862380+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "de9f23c2a24c4064b041ba1cd847f8ed",
+      "model_id": "glm-5.3",
+      "purpose_id": "query_understanding",
+      "status": "passed",
+      "checked_at": "2026-10-26T08:10:24.775334+00:00",
+      "expires_at": "2026-10-26T08:25:24.775334+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "363fb8ebc5994d8cb1d23ff17927c206",
+      "model_id": "glm-5.2",
+      "purpose_id": "query_understanding",
+      "status": "passed",
+      "checked_at": "2026-10-26T08:10:26.264090+00:00",
+      "expires_at": "2026-10-26T08:25:26.264090+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "8da05efc0948404ab5ccebe8133b4bdb",
+      "model_id": "kimi-k2.6",
+      "purpose_id": "answer",
+      "status": "passed",
+      "checked_at": "2026-10-26T10:01:24.716318+00:00",
+      "expires_at": "2026-10-26T10:16:24.716318+00:00",
+      "expired": true
+    },
+    {
+      "test_id": "92bd28e64e054df19a9ae264441acdce",
+      "model_id": "deepseek-flash",
+      "purpose_id": "attachment_analysis",
+      "status": "passed",
+      "checked_at": "2026-11-02T07:59:51.817480+00:00",
+      "expires_at": "2026-11-02T08:14:51.817480+00:00",
+      "expired": true
+    }
+  ],
+  "all_stored_receipts_expired": true,
+  "ttl_minutes_from_source": 15,
+  "fingerprint_assessment": "Connection diff only updated_at, excluded from ConnectionInput fingerprint. All connection revisions and credential fields unchanged; all models incl revision and metadata unchanged. Only target binding changes entry/revision. Existing non-target fingerprint material therefore unchanged; no secret decrypted or output.",
+  "first_deviation": "Draft validate sees expired 15-minute probe receipts for unchanged bindings as well as target; no unrelated probes or publication performed.",
+  "connection_differences": [
+    {
+      "connection_id": "7f0d6449a0a341789d331c479e5d3f91",
+      "changed_keys": [
+        "updated_at"
+      ],
+      "noncredential_changes": {
+        "updated_at": {
+          "before": "2026-11-02T08:04:49.005366+00:00",
+          "after": "2026-11-02T15:30:36.558336+00:00"
+        }
+      },
+      "credential_fields_unchanged": true
+    },
+    {
+      "connection_id": "c7ff95fffa9840d5b9c652a1c6b5848d",
+      "changed_keys": [
+        "updated_at"
+      ],
+      "noncredential_changes": {
+        "updated_at": {
+          "before": "2026-11-02T08:04:49.005366+00:00",
+          "after": "2026-11-02T15:30:36.558336+00:00"
+        }
+      },
+      "credential_fields_unchanged": true
+    },
+    {
+      "connection_id": "80ff548323e547bcab67fd52cff60da0",
+      "changed_keys": [
+        "updated_at"
+      ],
+      "noncredential_changes": {
+        "updated_at": {
+          "before": "2026-11-02T08:04:49.005366+00:00",
+          "after": "2026-11-02T15:30:36.558336+00:00"
+        }
+      },
+      "credential_fields_unchanged": true
+    },
+    {
+      "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+      "changed_keys": [
+        "updated_at"
+      ],
+      "noncredential_changes": {
+        "updated_at": {
+          "before": "2026-11-02T08:04:49.005366+00:00",
+          "after": "2026-11-02T15:30:36.558336+00:00"
+        }
+      },
+      "credential_fields_unchanged": true
+    }
+  ],
+  "connection_semantics_equal_except_updated_at": true
+}

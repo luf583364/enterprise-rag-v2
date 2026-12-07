@@ -1,0 +1,75 @@
+{
+  "attachment_output_policy_revision": 17,
+  "changed_runtime_hashes": {
+    "apps/api/app/application/analysis/attachment_verification_alignment.py": "7c07365f81ea67ff63816dc54b06dd18bc29a3678328a38f94d4ec8a86dc93cd",
+    "apps/api/app/application/orchestration/bounded_chat_agent.py": "e141d99ed627b5ba5fe519d9dc1d9ab7b2681ce3e14e1584609986b62756e152",
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py": "acb2a5f365c49e6ffd0ec346025ca9fa1e1e395cdc42925e7f028f7ce3949f65",
+    "apps/api/app/domain/agent_run/attachment_document_template.py": "b6050a94745c25326ce9866a821a44dbfda5e032f6d31c5ed2ba8f30cafc6f6e"
+  },
+  "checks": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "470",
+    "time": "117.514",
+    "timestamp": "2026-11-12T11:20:27.251721+08:00",
+    "hostname": "Shuker"
+  },
+  "actual_replay": {
+    "syntax": [
+      {
+        "provider_call": 22,
+        "raw_sha256": "6ee3067c43de7cf94dfd0f226fb41ac4ef6fb9726b76fc51187706b7ae130070",
+        "parsed_prefix_equal": true,
+        "tool_schema_valid": true,
+        "cell_updates": [
+          {
+            "column_index": 5,
+            "value": "该行只登记为“已验收”，本文未记录其他待处理事项"
+          }
+        ]
+      },
+      {
+        "provider_call": 23,
+        "raw_sha256": "8eec55e29d5de014f83040e603950ba3075d20f811eb3b277a2712e1075bf11b",
+        "parsed_prefix_equal": true,
+        "tool_schema_valid": true,
+        "cell_updates": [
+          {
+            "column_index": 5,
+            "value": "已登记状态为“已验收”；按已读资料无法确认该批在2026-11-12是否仍有待处理事项"
+          }
+        ]
+      },
+      {
+        "provider_call": 24,
+        "raw_sha256": "8eec55e29d5de014f83040e603950ba3075d20f811eb3b277a2712e1075bf11b",
+        "parsed_prefix_equal": true,
+        "tool_schema_valid": true,
+        "cell_updates": [
+          {
+            "column_index": 5,
+            "value": "已登记状态为“已验收”；按已读资料无法确认该批在2026-11-12是否仍有待处理事项"
+          }
+        ]
+      }
+    ],
+    "prohibited_inference": [
+      {
+        "provider_call": 18,
+        "raw_response_sha256": "d895fd9166a5059a205115d082f0bd985ca3e4fe701e8e27e3cf49fdca2ade7b",
+        "target": "文档同时提醒不得把试用条件写成产品保证指标、不得由温升直接推断电路故障、不得把没有异常记录等同于通过安全认证、不得用连续试用上限解释使用寿命。",
+        "model_original_decision": "supported",
+        "false_rejection_removed_without_changing_receipt": true
+      }
+    ]
+  },
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "live_acceptance": {
+    "status": "two_runs_completed_failed_acceptance",
+    "evidence": "revision17-attachment-acceptance.json"
+  }
+}

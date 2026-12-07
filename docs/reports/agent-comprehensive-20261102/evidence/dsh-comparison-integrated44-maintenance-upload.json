@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_728a730bf8a848bb920aaa7ecd0c4920",
+    "file_name": "东华能源网络安全设备及超融合维保升级方案202604.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 1745262,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "查询2025年每个月的销售订单数，完整展示并生成Excel。",
+    "session_id": "e8409f5e73e740bab59aba49c734310d",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "b09faff4-3c4a-4024-ad33-59722f5a60ed",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 12.43976499999917,
+  "first_result_seconds": 12.413436700000602,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "a5c64686-4e84-40e0-891b-9116e7c1821f",
+      "session_id": "e8409f5e73e740bab59aba49c734310d",
+      "timestamp": "2026-11-02T05:51:42.423992+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a5c64686-4e84-40e0-891b-9116e7c1821f",
+        "agent_run_id": null,
+        "sequence": 1,
+        "plan_revision": 0,
+        "phase": "planning",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a5c64686-4e84-40e0-891b-9116e7c1821f",
+        "agent_run_id": null,
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "a5c64686-4e84-40e0-891b-9116e7c1821f",
+        "agent_run_id": null,
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "route",
+      "route": "clarify",
+      "reason": "MULTI_GOAL_NO_EXECUTABLE_GOALS",
+      "flags": {
+        "route_plan_disposition": "reject",
+        "retrieval_skipped": true,
+        "execution_skipped": true,
+        "reason_codes": [
+          "MULTI_GOAL_NO_EXECUTABLE_GOALS"
+        ]
+      },
+      "clarification": null,
+      "terminal_stage": "execution"
+    },
+    {
+      "type": "retrieval",
+      "planner": "route_plan_guard",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "本次请求尚未执行，逐项目标状态如下：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. 当前没有已批准的执行能力。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "已保留交付要求：xlsx；本次未生成文件。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "done",
+      "request_id": "a5c64686-4e84-40e0-891b-9116e7c1821f",
+      "latency_ms": 8219
+    }
+  ]
+}

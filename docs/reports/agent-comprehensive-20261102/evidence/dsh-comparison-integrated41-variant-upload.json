@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_0572677767ee4659b0797b8174a34b9c",
+    "file_name": "inspection_notice.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 37440,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

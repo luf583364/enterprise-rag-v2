@@ -1,0 +1,97 @@
+{
+  "captured_at": "2026-11-12T15:27:16.639Z",
+  "tool": "knowledge-bases",
+  "result": {
+    "schema_version": "mcp-knowledge-bases.v1",
+    "knowledge_bases": [
+      {
+        "kb_id": "pdf",
+        "name": "测试",
+        "active_release_id": "release-17784424f9d447e4b5a584732ce29954",
+        "emergency_disabled": false,
+        "created_at": "2026-07-06T07:39:52.745191Z",
+        "updated_at": "2026-09-21T08:29:22.416135Z"
+      },
+      {
+        "kb_id": "知识库",
+        "name": "知识库",
+        "active_release_id": "release-5ee5bc561e564373baa327c8224f2cb4",
+        "emergency_disabled": false,
+        "created_at": "2026-07-22T11:26:13.910924Z",
+        "updated_at": "2026-09-21T08:29:22.637084Z"
+      },
+      {
+        "kb_id": "PP",
+        "name": "数据相关",
+        "active_release_id": "release-eef8846a1b2c412aa9b64057d4b0f2de",
+        "emergency_disabled": false,
+        "created_at": "2026-07-28T03:39:39.481632Z",
+        "updated_at": "2026-09-21T08:29:21.673467Z"
+      },
+      {
+        "kb_id": "xls和xlsx",
+        "name": "PP发货",
+        "active_release_id": null,
+        "emergency_disabled": false,
+        "created_at": "2026-07-28T07:45:39.479047Z",
+        "updated_at": "2026-07-28T07:45:39.479047Z"
+      },
+      {
+        "kb_id": "xlsx",
+        "name": "采购款",
+        "active_release_id": "release-db4183d042da46bcbaa015950fb1168e",
+        "emergency_disabled": false,
+        "created_at": "2026-07-28T08:00:25.316226Z",
+        "updated_at": "2026-09-21T08:29:22.539171Z"
+      },
+      {
+        "kb_id": "procurement-v2",
+        "name": "采购款知识库 V2",
+        "active_release_id": null,
+        "emergency_disabled": false,
+        "created_at": "2026-08-18T02:29:02.828057Z",
+        "updated_at": "2026-08-18T02:29:02.828057Z"
+      },
+      {
+        "kb_id": "policy-v2",
+        "name": "企业制度知识库 V2",
+        "active_release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+        "emergency_disabled": false,
+        "created_at": "2026-08-18T02:29:20.421039Z",
+        "updated_at": "2026-09-21T08:29:22.485792Z"
+      },
+      {
+        "kb_id": "xlsx-check-review-eedfc52d",
+        "name": "表区修复验收 · 模糊表区 · eedfc52d",
+        "active_release_id": null,
+        "emergency_disabled": false,
+        "created_at": "2026-11-12T08:54:11.370974Z",
+        "updated_at": "2026-11-12T08:54:11.370974Z"
+      },
+      {
+        "kb_id": "xlsx-check-clear-eedfc52d",
+        "name": "表区修复验收 · 明确表区 · eedfc52d",
+        "active_release_id": "release-9c14414927c0479b95c9cfbeea5f1362",
+        "emergency_disabled": false,
+        "created_at": "2026-11-12T08:54:11.644110Z",
+        "updated_at": "2026-11-12T09:17:44.149823Z"
+      },
+      {
+        "kb_id": "xlsx-check-carbon-eedfc52d",
+        "name": "表区修复验收 · 碳纤维文件 · eedfc52d",
+        "active_release_id": "release-8964932178c0412f8cdc24a9b221a4d4",
+        "emergency_disabled": false,
+        "created_at": "2026-11-12T08:55:35.105947Z",
+        "updated_at": "2026-11-12T09:18:36.652443Z"
+      },
+      {
+        "kb_id": "xlsx-check-clear-e7192af7",
+        "name": "表区修复验收 · 明确表区 · e7192af7",
+        "active_release_id": "release-b8b2431191c64bfbb7943d794824bc4a",
+        "emergency_disabled": false,
+        "created_at": "2026-11-12T11:06:05.511396Z",
+        "updated_at": "2026-11-12T11:06:06.285699Z"
+      }
+    ]
+  }
+}

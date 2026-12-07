@@ -1,0 +1,71 @@
+{
+  "kind": "offline_replay_of_exact_real_probe_responses",
+  "network_calls": 0,
+  "proves": "actual local acceptance and rejection on recorded bytes; not future model accuracy",
+  "checked_at": "2026-11-04T08:53:58.019303+00:00",
+  "results": [
+    {
+      "wire_index": 0,
+      "model": "deepseek-flash",
+      "outcome": "passed",
+      "error_code": null,
+      "public_content": "OK.",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 33,
+        "completion_tokens": 12,
+        "total_tokens": 45,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 33
+      },
+      "seconds": 0.5413084030151367
+    },
+    {
+      "wire_index": 1,
+      "model": "deepseek-v4-pro",
+      "outcome": "passed",
+      "error_code": null,
+      "public_content": "{\"ok\":true}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 32,
+        "completion_tokens": 5,
+        "total_tokens": 37,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 32
+      },
+      "seconds": 1.273103952407837
+    },
+    {
+      "wire_index": 2,
+      "model": "deepseek-flash",
+      "outcome": "failed",
+      "error_code": "MODEL_PROVIDER_REJECTED",
+      "public_content": "{\"ok\":5}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 35,
+        "completion_tokens": 5,
+        "total_tokens": 40,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 35
+      },
+      "seconds": 0.8753571510314941
+    }
+  ],
+  "known_usage_total_tokens": 122,
+  "first_deviation": "Flash returned numeric ok=5 instead of required boolean true; valid JSON and normal finish",
+  "cause_of_model_value": "unknown"
+}

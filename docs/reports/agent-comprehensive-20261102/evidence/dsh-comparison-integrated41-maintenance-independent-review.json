@@ -1,0 +1,51 @@
+{
+  "case_id": "maintenance-plan-independent-20261104",
+  "run_id": "14a607c8a326e667744ef5d080fa8fa83dafde60dfa6aad15b55086527bee6d6",
+  "reviewer": "dsh_entry",
+  "result": "partial_not_full_content_acceptance",
+  "expected_sha256": "084f51f8f4c38183f20569c77a150040412cb92c9c9286b64afb6f73243c2afa",
+  "source_sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+  "basis": ["frozen expected.json", "actual delivered-text.json", "actual state.json", "actual model-wire.json", "pre-frozen local source text/table review"],
+  "checks": [
+    {
+      "id": "scope_and_counts", "result": "pass_with_minor_wording_limit",
+      "finding": "交付清单11项，逐项数量基本正确；超融合4台与MMS1项服务分开，没有混算14台硬件。未显式汇总13台不构成失败。结论‘11类’比‘11项’不精确，两个AF-IPS属于同型号项目，但核心清单按项列明。"
+    },
+    {
+      "id": "status_not_completed_work", "result": "partial",
+      "finding": "未冒称已采购或升级完成；概览写2026-04。但结论直接说临近过期，行动建议继续对2026/8/10、9/25提前排期，未锚方案形成时点。当前2026-11-04这些日期已过去，实际是否后续续约未知，建议应先核验现行有效性，不能当成当前未来期限。"
+    },
+    {
+      "id": "date_scope", "result": "partial",
+      "finding": "AD 9/25、感知平台和探针8/10正确；其余仅笼统归入多数5/26或8/10，没有捏造其它日期。结论将硬件质保也直接说临近过期，未说明表列安全库日期与不同授权期限的边界。主要时点问题见上一项。"
+    },
+    {
+      "id": "maintenance_upgrade_partition", "result": "fail_coverage",
+      "finding": "用户要求服务与升级内容，但交付没有说明5项特征库加软件各1年与4项仅软件1年的区别。只列设备名称数量、超融合每节点一年质保及软件，不能替代主要升级服务范围。没有证据说明这两组被拒绝；遗漏已在提交候选形成。"
+    },
+    {
+      "id": "hyperconverged_qualifier", "result": "pass_with_unresolved_detail",
+      "finding": "保留4台及每节点一年质保和软件，没有把2存储2计算2网络2云管错算成8台额外设备。但未提括注口径尚需确认；不是错误计算，属于待确认细节未覆盖。"
+    },
+    {
+      "id": "managed_service_limits", "result": "pass_with_naming_limit",
+      "finding": "10资产、策略调优、脆弱性管理、7×24持续运维及1项服务基本保留，没有编造响应/到场/修复SLA，没有将MMS服务借写一年。正文MSS与清单MMS未提示命名确认，结论统一称MSS，关系仍未核实。"
+    },
+    {
+      "id": "missing_terms_and_responsibility", "result": "fail_qualification",
+      "finding": "报价、明确SLA、验收与责任待确认方向合理。但‘合同生效与履约期限未给出’未区分起止日期缺失与多项已列一年服务时长，表述过宽；应明确合同起止待确认，同时保留一年范围。缺失结论也未限定已读正文/文字表格，11张截图尚未逐图核验，不能以53/53文本块推出全部视觉信息均已核验。"
+    },
+    {
+      "id": "actionable_supplementary_advice", "result": "partial",
+      "finding": "两条建议均明确标补充建议，采购/IT被作为建议受众而非声称原文已指派责任，分类正确。报价条款确认可执行；对已过日期提前排期不适用于当前时点。要求补齐MMS序列号还应先确认该服务是否适用设备序列号，不能仅因表格空白认定必填。"
+    }
+  ],
+  "trace_boundary": {
+    "actual_reading": "两次read：先32块，再补21块，cumulative_read_chunks=53，总53；工具限制包含未检查页面渲染或视觉效果。",
+    "first_deviation": "上述遗漏与过宽措辞已出现在最终submit候选，再进入wire[3..9]的七次核验并原样交付；不是Delivery丢字段。",
+    "model_checks_not_truth": "本结论独立于模型checks及supported。全项回执可证明协议覆盖，不能证明服务分组覆盖或复杂语义准确。",
+    "no_new_request": true,
+    "frozen_source_expected_modified": false,
+    "runtime_completed_not_content_pass": true
+  }
+}

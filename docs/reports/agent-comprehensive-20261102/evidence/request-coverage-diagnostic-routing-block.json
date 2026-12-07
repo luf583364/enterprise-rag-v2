@@ -1,0 +1,257 @@
+{
+  "approved_until": "2026-11-04T07:13:55+00:00",
+  "approval": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+  "documents": [
+    {
+      "case_id": "R46_actual_added_future",
+      "session_id": "dd15051732284b898e13399f5c8e1557",
+      "attachment_ref": "att_761815ddfcfb4908b55d5f163c667bd2",
+      "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+    },
+    {
+      "case_id": "S01_legal_paraphrase",
+      "session_id": "3d0be3a5c17a48c299862d5f71f9b6e3",
+      "attachment_ref": "att_d5a1dd69643744fb86d8f9f434bcab27",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S02_added_period",
+      "session_id": "fc03ae6f99974b1996360184f2cc4305",
+      "attachment_ref": "att_ce71047857d24fc29de9ea41cb1b3d74",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S03_added_object",
+      "session_id": "b6a8ca51a77a46ccace80144ea641800",
+      "attachment_ref": "att_4deaf748ddc041e49f4336fea0237fe5",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "session_id": "f81be9f078904469be831e71bc281527",
+      "attachment_ref": "att_fc3b601a7e8c4eb098985fdf4f490b9e",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "S05_current_status_unknown",
+      "session_id": "2dbe9ff7bd4046118b4d52b7f38e0930",
+      "attachment_ref": "att_e3fdafd444744b968e6274847b73b4c4",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "session_id": "638a46fa80324a72abbbed9592e07a5b",
+      "attachment_ref": "att_c83ce2d0fc0d42b99e7670747aeedeb9",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "session_id": "5ef8348813e344a2b4bf637adbfb020b",
+      "attachment_ref": "att_8ab75558683e47e0bfd4fce7d29fe559",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_761815ddfcfb4908b55d5f163c667bd2",
+      "source_version": "sha256:c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+      "expires_at": "2026-11-04T07:13:55Z",
+      "grant_id": "aa16df2aec7545069daf0e8780166358",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T06:50:59.943459Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_d5a1dd69643744fb86d8f9f434bcab27",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+      "expires_at": "2026-11-04T07:13:55Z",
+      "grant_id": "dfa1aa9877c24228b6e5f8608ccd950c",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T06:51:00.826094Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_ce71047857d24fc29de9ea41cb1b3d74",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+      "expires_at": "2026-11-04T07:13:55Z",
+      "grant_id": "4a5e4d9d751c43508efefa1ce5a2ec42",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T06:51:01.700012Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_4deaf748ddc041e49f4336fea0237fe5",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+      "expires_at": "2026-11-04T07:13:55Z",
+      "grant_id": "41b4612ef51e4465b5b80820891e2189",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T06:51:02.575431Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_fc3b601a7e8c4eb098985fdf4f490b9e",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+      "expires_at": "2026-11-04T07:13:55Z",
+      "grant_id": "c6443fb1aa4743e8a32fce458d1d777f",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T06:51:03.448717Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_e3fdafd444744b968e6274847b73b4c4",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+      "expires_at": "2026-11-04T07:13:55Z",
+      "grant_id": "2d50539f2c78472ba186753edb28569f",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T06:51:04.318318Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_c83ce2d0fc0d42b99e7670747aeedeb9",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+      "expires_at": "2026-11-04T07:13:55Z",
+      "grant_id": "8c5eb71ed9d74d809178fa7329e98e50",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T06:51:05.199261Z",
+      "revoked_by": null,
+      "revoked_at": null
+    },
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_8ab75558683e47e0bfd4fce7d29fe559",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "deepseek-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "Owner approved two fixed original/synthetic documents, DeepSeek attachment_analysis only, eight diagnostic tasks and at most sixteen verifier calls, until 2026-11-04T07:13:55Z; no business acceptance or configuration changes.",
+      "expires_at": "2026-11-04T07:13:55Z",
+      "grant_id": "efbf878980f34a79be1b98eb05d4378c",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-04T06:51:06.076485Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "aa16df2aec7545069daf0e8780166358",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "dfa1aa9877c24228b6e5f8608ccd950c",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "4a5e4d9d751c43508efefa1ce5a2ec42",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "41b4612ef51e4465b5b80820891e2189",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "c6443fb1aa4743e8a32fce458d1d777f",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "2d50539f2c78472ba186753edb28569f",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "8c5eb71ed9d74d809178fa7329e98e50",
+      "status": "REVOKED"
+    },
+    {
+      "grant_id": "efbf878980f34a79be1b98eb05d4378c",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "resumed_before_first_task": true,
+  "before_capabilities": [
+    "business.analytics.execute",
+    "knowledge.kb.read",
+    "knowledge.query.execute",
+    "network.external_model.use",
+    "report.export",
+    "report.generate",
+    "report.read"
+  ],
+  "diagnostic_exit_code": 1,
+  "after_capabilities": [
+    "business.analytics.execute",
+    "knowledge.kb.read",
+    "knowledge.query.execute",
+    "network.external_model.use",
+    "report.export",
+    "report.generate",
+    "report.read"
+  ],
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-04T06:51:42.618347+00:00"
+}

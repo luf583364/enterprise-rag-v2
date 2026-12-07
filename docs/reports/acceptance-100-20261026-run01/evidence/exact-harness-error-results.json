@@ -1,0 +1,255 @@
+[
+  {
+    "case_id": "SHEET-01",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 31,
+    "real_model_calls": 0,
+    "detail": {
+      "output": {
+        "path": "evidence\\exact-fixtures\\concat.xlsx",
+        "bytes": 6085,
+        "sha256": "03ed8b295844cddc548b64772d57d7e2febb8843e96cc7016ad84d19c62ed5c0"
+      },
+      "rows": [
+        [
+          "订单号",
+          "金额"
+        ],
+        [
+          "001",
+          "10"
+        ],
+        [
+          "002",
+          "20"
+        ],
+        [
+          "003",
+          "30"
+        ],
+        [
+          "004",
+          "40"
+        ]
+      ]
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-08",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 32,
+    "real_model_calls": 0,
+    "detail": {
+      "output": {
+        "path": "evidence\\exact-fixtures\\quoted-result.xlsx",
+        "bytes": 6126,
+        "sha256": "d2da8e4413fbb49363124441263e69f2ff55333689eb5f49ea50e53ecdeeaecc"
+      },
+      "rows": [
+        [
+          "订单号",
+          "备注"
+        ],
+        [
+          "A01",
+          "北京,上海"
+        ],
+        [
+          "A02",
+          "第一行\r\n第二行，含\"引号\""
+        ],
+        [
+          "A03",
+          "普通备注"
+        ]
+      ]
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-09",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 31,
+    "real_model_calls": 0,
+    "detail": {
+      "output": {
+        "path": "evidence\\exact-fixtures\\conflict-result.xlsx",
+        "bytes": 6043,
+        "sha256": "7e1f17c7e75b55f98f935e4dbe914d03f7d672284e8823bc8731f7998821d071"
+      },
+      "rows": [
+        [
+          "订单号",
+          "备注",
+          "客户"
+        ],
+        [
+          "A01",
+          null,
+          null
+        ],
+        [
+          "A02",
+          null,
+          "客户丙"
+        ]
+      ],
+      "issues": [
+        "duplicate_key",
+        "source_conflict"
+      ]
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-25",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 31,
+    "real_model_calls": 0,
+    "detail": {
+      "output": {
+        "path": "evidence\\exact-fixtures\\formula-text.xlsx",
+        "bytes": 6060,
+        "sha256": "498c2424f4108e4ce8a40826b8b1ce9f9ff0ef24a522b9fbbd908459a717b62e"
+      },
+      "rows": [
+        [
+          "编号",
+          "备注"
+        ],
+        [
+          "A01",
+          "=1+1"
+        ],
+        [
+          "A02",
+          "+2+3"
+        ],
+        [
+          "A03",
+          "@SUM(1)"
+        ]
+      ],
+      "formula_nodes": 0
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-27",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 47,
+    "real_model_calls": 0,
+    "detail": {
+      "input": {
+        "path": "evidence\\exact-fixtures\\range-input.xlsx",
+        "bytes": 5460,
+        "sha256": "22903702231dfc8cfe7ac9f084da6e0590948ff76a03934bfb95dd5754fc857a"
+      },
+      "output": {
+        "path": "evidence\\exact-fixtures\\range-result.xlsx",
+        "bytes": 6073,
+        "sha256": "01d7d51389465afe41f8d775cea8e262b78d883ea0d59dd827637828865e8f77"
+      },
+      "rows": [
+        [
+          "订单号",
+          "金额"
+        ],
+        [
+          "A01",
+          100
+        ],
+        [
+          "A02",
+          200
+        ],
+        [
+          "A03",
+          "300"
+        ]
+      ],
+      "selection": "Sheet1!A1:B3",
+      "history_not_exercised": true
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-06",
+    "status": "FAIL",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 46,
+    "real_model_calls": 0,
+    "detail": {
+      "exception_type": "AssertionError",
+      "error": ""
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-07",
+    "status": "FAIL",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 47,
+    "real_model_calls": 0,
+    "detail": {
+      "exception_type": "AssertionError",
+      "error": ""
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-18",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 547,
+    "real_model_calls": 0,
+    "detail": {
+      "limit_bytes": 52428800,
+      "boundary": [
+        {
+          "bytes": 52428799,
+          "sha256": "3c5ceb11e7287766fcf88ec0e43852c97878cf9b02bd219f35d0950d6d589d8d",
+          "valid_utf8": true,
+          "accepted": true,
+          "attachment_ref": "att_622172ebffe94eb6b236eaa08263b19d"
+        },
+        {
+          "bytes": 52428800,
+          "sha256": "6eee962a15474b85f96e44010237459674066331478598e41059addf96bda3a8",
+          "valid_utf8": true,
+          "accepted": true,
+          "attachment_ref": "att_e54a8f76f7cf48ad933506524680cfbe"
+        },
+        {
+          "bytes": 52428801,
+          "sha256": "799176a6d23e498412cae00009fc1eff28ebff36eb405bdee8423c47b7c62687",
+          "valid_utf8": true,
+          "accepted": false,
+          "error": "ATTACHMENT_TOO_LARGE"
+        }
+      ],
+      "entry": "real upload service and TextParser; no browser/HTTP"
+    },
+    "formal_employee_flow": false
+  },
+  {
+    "case_id": "EDGE-19",
+    "status": "PASS",
+    "layer": "isolated-file-or-service",
+    "duration_ms": 0,
+    "real_model_calls": 0,
+    "detail": {
+      "maximum": 32,
+      "accepted": 32,
+      "rejected": 33,
+      "layer": "request validation only; refs intentionally synthetic"
+    },
+    "formal_employee_flow": false
+  }
+]

@@ -1,0 +1,87 @@
+{
+  "before-retest": {
+    "run_id": "61717f17b706e3f2fa083c7662f8a3683b5dd2e53d64b13353221786d25f0fc7",
+    "seconds": 140.4267159,
+    "provider_requests": 38,
+    "usage": {
+      "main_loop": {
+        "calls": 5,
+        "prompt_tokens": 68093,
+        "completion_tokens": 4054,
+        "total_tokens": 72147
+      },
+      "downstream": {
+        "calls": 33,
+        "prompt_tokens": 164296,
+        "completion_tokens": 53141,
+        "total_tokens": 217437
+      }
+    },
+    "application_attempts": 38,
+    "local_rejections": 0,
+    "status": "completed",
+    "delivery_status": "limited",
+    "tools": {
+      "read_attachment": 1,
+      "submit_attachment_analysis": 1,
+      "revise_attachment_analysis": 1
+    },
+    "first_verified_body_seconds": 78.24384930000001,
+    "journal_matches": true,
+    "sample": {
+      "filename": "attachment_round_20261109.md",
+      "sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+      "size": 3463,
+      "prompt": "请总结这份文件，重点对比三类样品的包装、试用条件和交接要求；逐批说明当前待处理事项；说明保修期限和负责人是谁。区分已登记事实、文档建议和无法确认的信息。",
+      "classification": "synthetic-only"
+    },
+    "model_release_id": "e3578b4a24df420c88859b92e95814ca",
+    "provider_settings": [
+      "{\"max_tokens\": 8192, \"model\": \"deepseek-flash\", \"reasoning_effort\": null, \"temperature\": 0, \"thinking\": {\"type\": \"disabled\"}}",
+      "{\"max_tokens\": 8192, \"model\": \"deepseek-flash\", \"reasoning_effort\": null, \"temperature\": null, \"thinking\": {\"type\": \"disabled\"}}"
+    ],
+    "view_status": "ready"
+  },
+  "after-retest": {
+    "run_id": "cfd76be130829c6e439c7e860e7903aa645a77c76f722beccb3fed79949cb96d",
+    "seconds": 93.3245404,
+    "provider_requests": 14,
+    "usage": {
+      "main_loop": {
+        "calls": 5,
+        "prompt_tokens": 65045,
+        "completion_tokens": 9759,
+        "total_tokens": 74804
+      },
+      "downstream": {
+        "calls": 9,
+        "prompt_tokens": 47647,
+        "completion_tokens": 20680,
+        "total_tokens": 68327
+      }
+    },
+    "application_attempts": 20,
+    "local_rejections": 6,
+    "status": "completed",
+    "delivery_status": "limited",
+    "tools": {
+      "read_attachment": 1,
+      "submit_attachment_analysis": 1
+    },
+    "first_verified_body_seconds": 90.5329109,
+    "journal_matches": true,
+    "sample": {
+      "filename": "attachment_round_20261109.md",
+      "sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+      "size": 3463,
+      "prompt": "请总结这份文件，重点对比三类样品的包装、试用条件和交接要求；逐批说明当前待处理事项；说明保修期限和负责人是谁。区分已登记事实、文档建议和无法确认的信息。",
+      "classification": "synthetic-only"
+    },
+    "model_release_id": "e3578b4a24df420c88859b92e95814ca",
+    "provider_settings": [
+      "{\"max_tokens\": 8192, \"model\": \"deepseek-flash\", \"reasoning_effort\": null, \"temperature\": 0, \"thinking\": {\"type\": \"disabled\"}}",
+      "{\"max_tokens\": 8192, \"model\": \"deepseek-flash\", \"reasoning_effort\": null, \"temperature\": null, \"thinking\": {\"type\": \"disabled\"}}"
+    ],
+    "view_status": "partial"
+  }
+}

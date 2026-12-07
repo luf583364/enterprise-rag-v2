@@ -1,0 +1,92 @@
+{
+  "scope": "Real configuration API and publication in temporary SQLite; fake provider transport",
+  "source_junit": "reasoning-wiring-publication-final.xml",
+  "requests": [
+    {
+      "phase": "strict_probe_rejected",
+      "payload": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Return JSON {\"ok\":true}."
+          }
+        ],
+        "stream": false,
+        "max_tokens": 64,
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "disabled"
+        }
+      },
+      "timeout_seconds": null
+    },
+    {
+      "phase": "basic_probe_passed",
+      "payload": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Return JSON {\"ok\":true}."
+          }
+        ],
+        "stream": false,
+        "max_tokens": 64,
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "disabled"
+        }
+      },
+      "timeout_seconds": null
+    },
+    {
+      "phase": "verification_reduce",
+      "payload": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Verify the same source and return JSON."
+          }
+        ],
+        "stream": false,
+        "max_tokens": 97,
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "timeout_seconds": 2.0
+    },
+    {
+      "phase": "verification_repair",
+      "payload": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Verify the same source and return JSON."
+          }
+        ],
+        "stream": false,
+        "max_tokens": 97,
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "timeout_seconds": 2.0
+    }
+  ]
+}

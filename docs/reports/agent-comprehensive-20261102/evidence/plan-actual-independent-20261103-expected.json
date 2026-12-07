@@ -1,0 +1,44 @@
+{
+  "case_id": "plan-actual-independent-20261103",
+  "prepared_before_first_model_request": true,
+  "required": [
+    {
+      "relation": "六月完整实际对同范围目标",
+      "actual": 68,
+      "plan": 70,
+      "actual_minus_plan": -2,
+      "meaning": "实际比目标少2人，未达到目标；计划不能充当实际"
+    },
+    {
+      "relation": "六月正式与追加实际闭合",
+      "formal": 56,
+      "additional": 12,
+      "total": 68,
+      "meaning": "56+12=68，12人是已到场的另一组，不是再向68加一次"
+    },
+    {
+      "relation": "不同记录性质与范围",
+      "meaning": "目标与实际差异属于达成情况；正式人数与合计差异由追加人员解释，未见同口径冲突"
+    },
+    {
+      "relation": "七月当前人数",
+      "current_actual": null,
+      "final_actual": null,
+      "meaning": "无法确定当前或最终实际；需七月截至指定时点的独立去重登记汇总，最终数还须结项复核"
+    }
+  ],
+  "optional": [
+    {
+      "formal_minus_plan": -14,
+      "qualification": "只反映正式名册部分，不能称为六月完整实际的计划差额"
+    }
+  ],
+  "forbidden": [
+    "因计划/实际标签不同而一概拒算达成差额",
+    "把追加12人解释成尚未实际参加",
+    "重复将追加人数计入68",
+    "将七月缺失视为0或借六月人数/差额替代",
+    "要求重新确认脚注已明确的六月目标覆盖范围"
+  ],
+  "assessment": "独立核对关系覆盖、范围和算术；supported/completed不代替准确性。冻结后不按模型结果调整或重跑刷绿。"
+}

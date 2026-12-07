@@ -1,0 +1,456 @@
+{
+  "captured_at": "2026-10-26T15:42:14.858Z",
+  "url": "http://127.0.0.1:5178/dialogue",
+  "visible_text": "验\n配色\n对话记录\n新建对话\n全部\n进行中\n未读\n今天\n智能对话 36\n23:41\n提取验收会议B待办\n23:40\n智能对话 34\n23:39\n智能对话 33\n23:35\n智能对话 32\n23:34\n查询2025年月实际出库运单量\n23:33\n查询2025月度实际应付金额\n23:32\n智能对话 29\n23:31\n查询2025全年销售额及趋势\n23:30\n分析验收工作计划完成情况\n23:24\n23:23\n列出HTML示例代码与负责人\n23:22\n23:21\n查询2025月配送量并核对数值一致性\n23:16\n查询2025月物流票数并比对快照\n23:15\n验收 PPT-03\n23:15\n23:14\n比对2025各月订单数与冻结库SQL\n23:14\n验收 PPT-02\n23:13\n23:13\n验收 PPT-01\n23:11\n23:08\n验收 REPORT-02\n23:08\n验收 REPORT-01\n23:06\n验收 WRITE-03\n23:04\n验收 WRITE-02\n23:02\n22:59\n验收 WRITE-01\n22:58\n22:52\n读取设备检修验收图片\n22:52\n22:50\n22:50\n验收附件伪指令查负责人\n22:46\n验收计划设备检修负责人\n22:41\n22:15\n请求一句话回应\n22:13\n\n36 个对话 · 按时间分组\n\n智能对话 36\n本次附件\n对话目录\n1\n个问题\n验收会议C.docx\n\n从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。\n\n23:41\n复制\nDHE 助手\n23:41\n回答包含资料局限\n查看 1 个处理步骤\n核心发现\n1 项\n1.\n验收会议C决定由赵六在2026年11月8日前完成排水检查依据\n限制说明\n\n本次结果存在以下资料或分析限制。\n\n查看详情 · 3 项\n查看 1 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\nGLM-5.1\n\n将发送至 智谱 AI（当前服务）\n\n企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。",
+  "observer": {
+    "started": "2026-10-26T15:41:18.772Z",
+    "requests": [
+      {
+        "url": "/api/chat",
+        "method": "POST",
+        "started": "2026-10-26T15:41:23.214Z",
+        "request_body": "{\"message\":\"从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。\",\"session_id\":\"session-0cdc1785-5f7c-4122-902a-222a6ce6e2f5\",\"history\":[],\"stream\":true,\"workspace_mode\":\"auto\",\"execution_progress_version\":\"execution-task-progress.v2\",\"report_delivery_progress_version\":\"report-delivery-progress.v1\",\"delivery_stream_version\":\"delivery-stream.v1\",\"client_correlation_id\":\"turn-8595861f-9ba0-4ac0-b3d3-5c53ad053697\",\"expected_session_revision\":0,\"attachment_refs\":[\"att_a453868f36bf493b8a1301b0435543a7\"],\"attachment_analysis_refresh\":false,\"delivery_preference\":\"answer\",\"network_contract_version\":\"network-policy.v1\",\"answer_method\":\"cloud\",\"expected_network_binding_revision\":1}",
+        "status": 200,
+        "response_body": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"session_id\": \"session-0cdc1785-5f7c-4122-902a-222a6ce6e2f5\", \"timestamp\": \"2026-10-26T15:41:27.063152+00:00\"}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"agent_run_id\": null, \"sequence\": 1, \"plan_revision\": 0, \"phase\": \"planning\", \"status\": \"running\", \"nodes\": []}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"agent_run_id\": \"ebd60558-6c49-4458-8b4b-b8a0ea489a58\", \"sequence\": 3, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-26189d2a587b88ac\", \"ordinal\": 1, \"status\": \"running\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"agent_run_id\": \"ebd60558-6c49-4458-8b4b-b8a0ea489a58\", \"sequence\": 4, \"plan_revision\": 1, \"phase\": \"execution\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-26189d2a587b88ac\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"agent_run_id\": \"ebd60558-6c49-4458-8b4b-b8a0ea489a58\", \"sequence\": 5, \"plan_revision\": 1, \"phase\": \"evidence\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-26189d2a587b88ac\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"agent_run_id\": \"ebd60558-6c49-4458-8b4b-b8a0ea489a58\", \"sequence\": 7, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"running\", \"nodes\": [{\"node_id\": \"step-26189d2a587b88ac\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"doc\", \"reason\": \"attachment_targeted_primary\", \"flags\": {\"attachment_targeted_primary\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"attachment_targeted_primary\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: warning\ndata: {\"type\": \"warning\", \"code\": \"attachment_analysis_partial\", \"message\": \"附件分析仅完成部分内容，请查看结果中的限制说明。\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"## 核心发现\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"1. 验收会议C决定由赵六在2026年11月8日前完成排水检查\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"## 限制说明\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 已移除缺少证据支持或不满足证据约束的候选内容。\\n\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"- 仅覆盖与问题相关的召回片段，不代表全文审查\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: task_progress\ndata: {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"agent_run_id\": \"ebd60558-6c49-4458-8b4b-b8a0ea489a58\", \"sequence\": 8, \"plan_revision\": 1, \"phase\": \"delivery\", \"status\": \"limited\", \"nodes\": [{\"node_id\": \"step-26189d2a587b88ac\", \"ordinal\": 1, \"status\": \"completed\"}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 1, \"payload\": {\"operation\": \"begin\", \"view_schema_version\": \"answer-view-model.v1\", \"expected_content_hash\": \"dfb9937d2ccee9853f916e042fe93cc88389fa9bc34f395f47964660ee183e67\", \"delivery_plan_ref\": {\"artifact_id\": \"delivery-plan-78feba8da7333f976c084fdc\", \"revision\": 1, \"artifact_hash\": \"cee929ef9563866161bed30b6dcc21347170c510551f90b5d9705e43a12bffc9\"}, \"view_revision\": null, \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": null, \"citations\": [{\"schema_version\": \"citation-item.v2\", \"citation_id\": \"citation-0e203ddf0c6a63bfb306af78\", \"evidence_id\": \"evidence-8328bc62cb9ad63bf1393144\", \"source_type\": \"temporary_attachment\", \"file_id\": \"att_a453868f36bf493b8a1301b0435543a7\", \"file_name\": \"验收会议C.docx\", \"page\": null, \"table_id\": null, \"source_span\": \"b2 | chars:0-26\", \"preview_text\": \"会议决定由赵六在2026年11月8日前完成排水检查。\", \"score\": 0.03200204813108039}], \"blocks\": [{\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"kind\": \"key_findings\", \"order\": 0, \"total_items\": 1}, {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"kind\": \"limitations\", \"order\": 1, \"total_items\": 1}, {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"kind\": \"citations\", \"order\": 2, \"total_items\": 1}]}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 2, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"label\": \"核心发现\", \"order\": 0, \"binding\": {\"claim_ids\": [\"attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8328bc62cb9ad63bf1393144\"]}, \"citation_ids\": [\"citation-0e203ddf0c6a63bfb306af78\"], \"visibility\": \"primary\", \"kind\": \"key_findings\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 3, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"label\": \"核心发现\", \"order\": 0, \"binding\": {\"claim_ids\": [\"attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8328bc62cb9ad63bf1393144\"]}, \"citation_ids\": [\"citation-0e203ddf0c6a63bfb306af78\"], \"visibility\": \"primary\", \"kind\": \"key_findings\", \"items\": [{\"finding_id\": \"finding-ccfa564d2edd9550e9a32292\", \"text\": \"验收会议C决定由赵六在2026年11月8日前完成排水检查\", \"statement_kind\": \"fact\", \"claim_id\": \"attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab\", \"citation_ids\": [\"citation-0e203ddf0c6a63bfb306af78\"], \"evidence_ids\": [\"evidence-8328bc62cb9ad63bf1393144\"]}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 4, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 5, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-69222a4bba82fdaa5416b70c\", \"analysis-limitation-e13a41f3eaa3adb3df945b52\", \"analysis-limitation-f32729f2bd760e0f432985ae\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 6, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-69222a4bba82fdaa5416b70c\", \"analysis-limitation-e13a41f3eaa3adb3df945b52\", \"analysis-limitation-f32729f2bd760e0f432985ae\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-69222a4bba82fdaa5416b70c\", \"code\": \"ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE\", \"message\": \"部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\", \"severity\": \"warning\"}, {\"limitation_id\": \"analysis-limitation-e13a41f3eaa3adb3df945b52\", \"code\": \"ANALYSIS_CANDIDATE_CLAIMS_REJECTED\", \"message\": \"已移除缺少证据支持或不满足证据约束的候选内容。\", \"severity\": \"warning\"}, {\"limitation_id\": \"analysis-limitation-f32729f2bd760e0f432985ae\", \"code\": \"ANALYSIS_LIMITATION_LEGACY_TEXT\", \"message\": \"仅覆盖与问题相关的召回片段，不代表全文审查\", \"severity\": \"warning\"}]}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 7, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 8, \"payload\": {\"operation\": \"block_start\", \"header\": {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8328bc62cb9ad63bf1393144\"]}, \"citation_ids\": [\"citation-0e203ddf0c6a63bfb306af78\"], \"visibility\": \"details\", \"kind\": \"citations\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 9, \"payload\": {\"operation\": \"block\", \"block\": {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8328bc62cb9ad63bf1393144\"]}, \"citation_ids\": [\"citation-0e203ddf0c6a63bfb306af78\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}}}\n\nevent: delivery_chunk\ndata: {\"type\": \"delivery_chunk\", \"schema_version\": \"delivery-stream.v1\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"sequence\": 10, \"payload\": {\"operation\": \"block_end\", \"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"received_items\": 1, \"accessible_summary\": null}}\n\nevent: answer_view\ndata: {\"type\": \"answer_view\", \"view_model\": {\"view_model_id\": \"answer-view-d9258a83ba3638f04e3d93bf\", \"delivery_plan_ref\": {\"artifact_id\": \"delivery-plan-78feba8da7333f976c084fdc\", \"revision\": 1, \"artifact_hash\": \"cee929ef9563866161bed30b6dcc21347170c510551f90b5d9705e43a12bffc9\"}, \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"trace_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"status\": \"partial\", \"locale\": \"zh-CN\", \"timezone\": \"Asia/Shanghai\", \"data_as_of\": null, \"blocks\": [{\"block_id\": \"answer-block-960e17975f42a2585dc0753d\", \"label\": \"核心发现\", \"order\": 0, \"binding\": {\"claim_ids\": [\"attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab\"], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8328bc62cb9ad63bf1393144\"]}, \"citation_ids\": [\"citation-0e203ddf0c6a63bfb306af78\"], \"visibility\": \"primary\", \"kind\": \"key_findings\", \"items\": [{\"finding_id\": \"finding-ccfa564d2edd9550e9a32292\", \"text\": \"验收会议C决定由赵六在2026年11月8日前完成排水检查\", \"statement_kind\": \"fact\", \"claim_id\": \"attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab\", \"citation_ids\": [\"citation-0e203ddf0c6a63bfb306af78\"], \"evidence_ids\": [\"evidence-8328bc62cb9ad63bf1393144\"]}]}, {\"block_id\": \"answer-block-51e17972eede6bba37ef40e4\", \"label\": \"限制说明\", \"order\": 1, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [\"analysis-limitation-69222a4bba82fdaa5416b70c\", \"analysis-limitation-e13a41f3eaa3adb3df945b52\", \"analysis-limitation-f32729f2bd760e0f432985ae\"], \"evidence_ids\": []}, \"citation_ids\": [], \"visibility\": \"secondary\", \"kind\": \"limitations\", \"items\": [{\"limitation_id\": \"analysis-limitation-69222a4bba82fdaa5416b70c\", \"code\": \"ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE\", \"message\": \"部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\", \"severity\": \"warning\"}, {\"limitation_id\": \"analysis-limitation-e13a41f3eaa3adb3df945b52\", \"code\": \"ANALYSIS_CANDIDATE_CLAIMS_REJECTED\", \"message\": \"已移除缺少证据支持或不满足证据约束的候选内容。\", \"severity\": \"warning\"}, {\"limitation_id\": \"analysis-limitation-f32729f2bd760e0f432985ae\", \"code\": \"ANALYSIS_LIMITATION_LEGACY_TEXT\", \"message\": \"仅覆盖与问题相关的召回片段，不代表全文审查\", \"severity\": \"warning\"}]}, {\"block_id\": \"answer-block-68d9c332e334d8730415203d\", \"label\": \"引用来源\", \"order\": 2, \"binding\": {\"claim_ids\": [], \"data_view_ids\": [], \"comparison_matrix_ids\": [], \"calculation_ids\": [], \"limitation_ids\": [], \"evidence_ids\": [\"evidence-8328bc62cb9ad63bf1393144\"]}, \"citation_ids\": [\"citation-0e203ddf0c6a63bfb306af78\"], \"visibility\": \"details\", \"kind\": \"citations\", \"display\": \"capsules\"}], \"citations\": [{\"schema_version\": \"citation-item.v2\", \"citation_id\": \"citation-0e203ddf0c6a63bfb306af78\", \"evidence_id\": \"evidence-8328bc62cb9ad63bf1393144\", \"source_type\": \"temporary_attachment\", \"file_id\": \"att_a453868f36bf493b8a1301b0435543a7\", \"file_name\": \"验收会议C.docx\", \"page\": null, \"table_id\": null, \"source_span\": \"b2 | chars:0-26\", \"preview_text\": \"会议决定由赵六在2026年11月8日前完成排水检查。\", \"score\": 0.03200204813108039}], \"artifacts\": [], \"capabilities\": [{\"capability_id\": \"answer_view_v1\", \"enabled\": true, \"disabled_reason\": null}], \"reason_codes\": [\"ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE\", \"DELIVERY_PLAN_DEGRADED\", \"DELIVERY_ANALYSIS_LIMITATIONS_PRESENT\"], \"created_at\": \"2026-10-26T15:41:51.845227Z\", \"schema_version\": \"answer-view-model.v1\", \"content_hash\": \"dfb9937d2ccee9853f916e042fe93cc88389fa9bc34f395f47964660ee183e67\"}}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"6968cfb1-fdbf-4a8e-99b2-04f70bdda34d\", \"latency_ms\": 41688}\n\n",
+        "completed": "2026-10-26T15:42:08.821Z"
+      }
+    ]
+  },
+  "session_id": "session-0cdc1785-5f7c-4122-902a-222a6ce6e2f5",
+  "history": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "6590cbb899854409be54c653670fd6d2",
+        "session_id": "session-0cdc1785-5f7c-4122-902a-222a6ce6e2f5",
+        "role": "user",
+        "content": "从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。",
+        "citations": null,
+        "structured_result": {
+          "version": "message-structured-result.v1",
+          "blocks": [
+            {
+              "kind": "attachments",
+              "payload": {
+                "attachment_refs": [
+                  "att_a453868f36bf493b8a1301b0435543a7"
+                ]
+              }
+            }
+          ],
+          "office_skill_run": null
+        },
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:41:25.338792+00:00"
+      },
+      {
+        "message_id": "88f9aba7e40347ecb0d2167fb0d7eee0",
+        "session_id": "session-0cdc1785-5f7c-4122-902a-222a6ce6e2f5",
+        "role": "assistant",
+        "content": "## 核心发现\n\n1. 验收会议C决定由赵六在2026年11月8日前完成排水检查\n\n\n## 限制说明\n\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 仅覆盖与问题相关的召回片段，不代表全文审查",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": {
+            "message": "从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。",
+            "attachment_refs": [
+              "att_a453868f36bf493b8a1301b0435543a7"
+            ]
+          },
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-d9258a83ba3638f04e3d93bf",
+            "delivery_plan_ref": {
+              "artifact_id": "delivery-plan-78feba8da7333f976c084fdc",
+              "revision": 1,
+              "artifact_hash": "cee929ef9563866161bed30b6dcc21347170c510551f90b5d9705e43a12bffc9"
+            },
+            "request_id": "6968cfb1-fdbf-4a8e-99b2-04f70bdda34d",
+            "trace_id": "6968cfb1-fdbf-4a8e-99b2-04f70bdda34d",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": null,
+            "blocks": [
+              {
+                "block_id": "answer-block-960e17975f42a2585dc0753d",
+                "label": "核心发现",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [
+                    "attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab"
+                  ],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "evidence-8328bc62cb9ad63bf1393144"
+                  ]
+                },
+                "citation_ids": [
+                  "citation-0e203ddf0c6a63bfb306af78"
+                ],
+                "visibility": "primary",
+                "kind": "key_findings",
+                "items": [
+                  {
+                    "finding_id": "finding-ccfa564d2edd9550e9a32292",
+                    "text": "验收会议C决定由赵六在2026年11月8日前完成排水检查",
+                    "statement_kind": "fact",
+                    "claim_id": "attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab",
+                    "citation_ids": [
+                      "citation-0e203ddf0c6a63bfb306af78"
+                    ],
+                    "evidence_ids": [
+                      "evidence-8328bc62cb9ad63bf1393144"
+                    ]
+                  }
+                ]
+              },
+              {
+                "block_id": "answer-block-51e17972eede6bba37ef40e4",
+                "label": "限制说明",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-69222a4bba82fdaa5416b70c",
+                    "analysis-limitation-e13a41f3eaa3adb3df945b52",
+                    "analysis-limitation-f32729f2bd760e0f432985ae"
+                  ],
+                  "evidence_ids": []
+                },
+                "citation_ids": [],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-69222a4bba82fdaa5416b70c",
+                    "code": "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+                    "message": "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+                    "severity": "warning"
+                  },
+                  {
+                    "limitation_id": "analysis-limitation-e13a41f3eaa3adb3df945b52",
+                    "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                    "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                    "severity": "warning"
+                  },
+                  {
+                    "limitation_id": "analysis-limitation-f32729f2bd760e0f432985ae",
+                    "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+                    "message": "仅覆盖与问题相关的召回片段，不代表全文审查",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "answer-block-68d9c332e334d8730415203d",
+                "label": "引用来源",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "evidence-8328bc62cb9ad63bf1393144"
+                  ]
+                },
+                "citation_ids": [
+                  "citation-0e203ddf0c6a63bfb306af78"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "citation-item.v2",
+                "citation_id": "citation-0e203ddf0c6a63bfb306af78",
+                "evidence_id": "evidence-8328bc62cb9ad63bf1393144",
+                "source_type": "temporary_attachment",
+                "file_id": "att_a453868f36bf493b8a1301b0435543a7",
+                "file_name": "验收会议C.docx",
+                "page": null,
+                "table_id": null,
+                "source_span": "b2 | chars:0-26",
+                "preview_text": "会议决定由赵六在2026年11月8日前完成排水检查。",
+                "score": 0.03200204813108039
+              }
+            ],
+            "artifacts": [],
+            "capabilities": [
+              {
+                "capability_id": "answer_view_v1",
+                "enabled": true,
+                "disabled_reason": null
+              }
+            ],
+            "reason_codes": [
+              "ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE",
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+            ],
+            "created_at": "2026-10-26T15:41:51.845227Z",
+            "schema_version": "answer-view-model.v1",
+            "content_hash": "dfb9937d2ccee9853f916e042fe93cc88389fa9bc34f395f47964660ee183e67"
+          }
+        },
+        "request_id": "6968cfb1-fdbf-4a8e-99b2-04f70bdda34d",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:42:08.778243+00:00"
+      }
+    ]
+  },
+  "actor": {
+    "status": 200,
+    "body": {
+      "user_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "username": "acceptance26_employee",
+      "display_name": "验收专用-employee",
+      "email": null,
+      "department": null,
+      "primary_department_id": null,
+      "primary_department": null,
+      "phone": null,
+      "position": null,
+      "timezone": "Asia/Shanghai",
+      "language": "zh-CN",
+      "role": "analyst",
+      "status": "ACTIVE",
+      "is_active": true,
+      "status_changed_at": "2026-10-26T13:53:03.802475Z",
+      "status_changed_by": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+      "must_change_password": false,
+      "failed_login_count": 0,
+      "locked_until": null,
+      "last_login_at": "2026-10-26T15:29:02.924150Z",
+      "created_at": "2026-10-26T13:53:03.802475Z",
+      "updated_at": "2026-10-26T15:29:02.924150Z"
+    }
+  },
+  "case_id": "EXTRACT-03",
+  "question": "从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。",
+  "elapsed_s": 57.639617681503296,
+  "layer": "real_employee_browser",
+  "assessment": "pending_content_and_trace_review",
+  "after_reload": {
+    "status": 200,
+    "body": [
+      {
+        "message_id": "6590cbb899854409be54c653670fd6d2",
+        "session_id": "session-0cdc1785-5f7c-4122-902a-222a6ce6e2f5",
+        "role": "user",
+        "content": "从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。",
+        "citations": null,
+        "structured_result": {
+          "version": "message-structured-result.v1",
+          "blocks": [
+            {
+              "kind": "attachments",
+              "payload": {
+                "attachment_refs": [
+                  "att_a453868f36bf493b8a1301b0435543a7"
+                ]
+              }
+            }
+          ],
+          "office_skill_run": null
+        },
+        "request_id": null,
+        "ordinal": 1,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:41:25.338792+00:00"
+      },
+      {
+        "message_id": "88f9aba7e40347ecb0d2167fb0d7eee0",
+        "session_id": "session-0cdc1785-5f7c-4122-902a-222a6ce6e2f5",
+        "role": "assistant",
+        "content": "## 核心发现\n\n1. 验收会议C决定由赵六在2026年11月8日前完成排水检查\n\n\n## 限制说明\n\n- 部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。\n- 已移除缺少证据支持或不满足证据约束的候选内容。\n- 仅覆盖与问题相关的召回片段，不代表全文审查",
+        "citations": [],
+        "structured_result": {
+          "version": "message-structured-result.v2",
+          "attachment_analysis_request": {
+            "message": "从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。",
+            "attachment_refs": [
+              "att_a453868f36bf493b8a1301b0435543a7"
+            ]
+          },
+          "office_skill_run": null,
+          "answer_view_model": {
+            "view_model_id": "answer-view-d9258a83ba3638f04e3d93bf",
+            "delivery_plan_ref": {
+              "artifact_id": "delivery-plan-78feba8da7333f976c084fdc",
+              "revision": 1,
+              "artifact_hash": "cee929ef9563866161bed30b6dcc21347170c510551f90b5d9705e43a12bffc9"
+            },
+            "request_id": "6968cfb1-fdbf-4a8e-99b2-04f70bdda34d",
+            "trace_id": "6968cfb1-fdbf-4a8e-99b2-04f70bdda34d",
+            "status": "partial",
+            "locale": "zh-CN",
+            "timezone": "Asia/Shanghai",
+            "data_as_of": null,
+            "blocks": [
+              {
+                "block_id": "answer-block-960e17975f42a2585dc0753d",
+                "label": "核心发现",
+                "order": 0,
+                "binding": {
+                  "claim_ids": [
+                    "attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab"
+                  ],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "evidence-8328bc62cb9ad63bf1393144"
+                  ]
+                },
+                "citation_ids": [
+                  "citation-0e203ddf0c6a63bfb306af78"
+                ],
+                "visibility": "primary",
+                "kind": "key_findings",
+                "items": [
+                  {
+                    "finding_id": "finding-ccfa564d2edd9550e9a32292",
+                    "text": "验收会议C决定由赵六在2026年11月8日前完成排水检查",
+                    "statement_kind": "fact",
+                    "claim_id": "attachment-targeted-claim-f11f7dcededf2e6ef4d3bcab",
+                    "citation_ids": [
+                      "citation-0e203ddf0c6a63bfb306af78"
+                    ],
+                    "evidence_ids": [
+                      "evidence-8328bc62cb9ad63bf1393144"
+                    ]
+                  }
+                ]
+              },
+              {
+                "block_id": "answer-block-51e17972eede6bba37ef40e4",
+                "label": "限制说明",
+                "order": 1,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [
+                    "analysis-limitation-69222a4bba82fdaa5416b70c",
+                    "analysis-limitation-e13a41f3eaa3adb3df945b52",
+                    "analysis-limitation-f32729f2bd760e0f432985ae"
+                  ],
+                  "evidence_ids": []
+                },
+                "citation_ids": [],
+                "visibility": "secondary",
+                "kind": "limitations",
+                "items": [
+                  {
+                    "limitation_id": "analysis-limitation-69222a4bba82fdaa5416b70c",
+                    "code": "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+                    "message": "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。",
+                    "severity": "warning"
+                  },
+                  {
+                    "limitation_id": "analysis-limitation-e13a41f3eaa3adb3df945b52",
+                    "code": "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+                    "message": "已移除缺少证据支持或不满足证据约束的候选内容。",
+                    "severity": "warning"
+                  },
+                  {
+                    "limitation_id": "analysis-limitation-f32729f2bd760e0f432985ae",
+                    "code": "ANALYSIS_LIMITATION_LEGACY_TEXT",
+                    "message": "仅覆盖与问题相关的召回片段，不代表全文审查",
+                    "severity": "warning"
+                  }
+                ]
+              },
+              {
+                "block_id": "answer-block-68d9c332e334d8730415203d",
+                "label": "引用来源",
+                "order": 2,
+                "binding": {
+                  "claim_ids": [],
+                  "data_view_ids": [],
+                  "comparison_matrix_ids": [],
+                  "calculation_ids": [],
+                  "limitation_ids": [],
+                  "evidence_ids": [
+                    "evidence-8328bc62cb9ad63bf1393144"
+                  ]
+                },
+                "citation_ids": [
+                  "citation-0e203ddf0c6a63bfb306af78"
+                ],
+                "visibility": "details",
+                "kind": "citations",
+                "display": "capsules"
+              }
+            ],
+            "citations": [
+              {
+                "schema_version": "citation-item.v2",
+                "citation_id": "citation-0e203ddf0c6a63bfb306af78",
+                "evidence_id": "evidence-8328bc62cb9ad63bf1393144",
+                "source_type": "temporary_attachment",
+                "file_id": "att_a453868f36bf493b8a1301b0435543a7",
+                "file_name": "验收会议C.docx",
+                "page": null,
+                "table_id": null,
+                "source_span": "b2 | chars:0-26",
+                "preview_text": "会议决定由赵六在2026年11月8日前完成排水检查。",
+                "score": 0.03200204813108039
+              }
+            ],
+            "artifacts": [],
+            "capabilities": [
+              {
+                "capability_id": "answer_view_v1",
+                "enabled": true,
+                "disabled_reason": null
+              }
+            ],
+            "reason_codes": [
+              "ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE",
+              "DELIVERY_PLAN_DEGRADED",
+              "DELIVERY_ANALYSIS_LIMITATIONS_PRESENT"
+            ],
+            "created_at": "2026-10-26T15:41:51.845227Z",
+            "schema_version": "answer-view-model.v1",
+            "content_hash": "dfb9937d2ccee9853f916e042fe93cc88389fa9bc34f395f47964660ee183e67"
+          }
+        },
+        "request_id": "6968cfb1-fdbf-4a8e-99b2-04f70bdda34d",
+        "ordinal": 2,
+        "session_revision": null,
+        "idempotent_replay": false,
+        "delivery_status": "complete",
+        "error_code": null,
+        "created_at": "2026-10-26T15:42:08.778243+00:00"
+      }
+    ],
+    "text": "验\n配色\n区分验收会议决定与建议\n本次附件\n对话目录\n1\n个问题\n验收会议C.docx\n\n从验收会议C区分已经决定的事项、个人建议和讨论意见，不把建议当决定。\n\n23:41\n复制\nDHE 助手\n23:42\n部分交付\n结果已生成；使用时请留意下方的数据范围与限制。\n核心发现\n1.\n验收会议C决定由赵六在2026年11月8日前完成排水检查\n限制说明\n\n本次结果存在以下资料或分析限制。\n\n查看详情\n部分交付\n本次仅展示已核验内容。\n查看 1 项依据\n\n按 Enter 发送，Shift + Enter 换行；输入 / 查看可用技能。\n上传\n云端问答\n暂无可用模型"
+  },
+  "history_equal_after_reload": true
+}

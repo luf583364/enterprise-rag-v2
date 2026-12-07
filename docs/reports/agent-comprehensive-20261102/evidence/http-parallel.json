@@ -1,0 +1,17 @@
+{
+  "fixture": true,
+  "results": [
+    {
+      "owner": "Alice",
+      "session": "966916f656ff4b0ca03f560cb42948c2",
+      "run_id": "112aaf71a180754a5c3fb8bcb7dbb26bf299773981a9c31e389317c4fd871422",
+      "download_matches": true
+    },
+    {
+      "owner": "Bob",
+      "session": "21789048811b4584a12d76cc87b3d2fe",
+      "run_id": "d464a4330bd8096ad11faf2c201fad91def6fe39690eb3ccab4bd666f50628c0",
+      "download_matches": true
+    }
+  ]
+}

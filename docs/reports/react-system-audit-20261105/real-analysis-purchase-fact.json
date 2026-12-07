@@ -1,0 +1,188 @@
+{
+  "task": "purchase-fact",
+  "query": "期限是什么？直接回答，不要表格，不要生成文件。",
+  "analysis_status": "verified",
+  "reason_codes": [
+    "ANALYSIS_OUTPUT_VERIFIED_LIMITED"
+  ],
+  "text": "验收期限为到货后五天；资料缺失时暂停验收。",
+  "view": {
+    "view_model_id": "answer-view-898f56e5a217d8474cda4e6a",
+    "delivery_plan_ref": {
+      "artifact_id": "delivery-plan-a90e697912dd2ee1dbf1e672",
+      "revision": 1,
+      "artifact_hash": "b268410d9d7a2e18825a481f18333d76a673f32f28a1a5b4745e76bfa2c0a39c"
+    },
+    "request_id": "req-1",
+    "trace_id": "req-1",
+    "status": "ready",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai",
+    "data_as_of": null,
+    "blocks": [
+      {
+        "block_id": "answer-block-61f5431154d038a127dc588d",
+        "label": null,
+        "order": 0,
+        "binding": {
+          "claim_ids": [
+            "attachment-semantic-claim-79ece57028d737198fb6f18b"
+          ],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-d0503d038765b3b5f5a46fcb"
+          ]
+        },
+        "citation_ids": [
+          "citation-f6c8b608064315282c6c1515"
+        ],
+        "visibility": "primary",
+        "kind": "key_findings",
+        "items": [
+          {
+            "finding_id": "finding-bf036f58a27c3ccb7a947085",
+            "text": "验收期限为到货后五天；资料缺失时暂停验收。",
+            "statement_kind": "fact",
+            "claim_id": "attachment-semantic-claim-79ece57028d737198fb6f18b",
+            "citation_ids": [
+              "citation-f6c8b608064315282c6c1515"
+            ],
+            "evidence_ids": [
+              "evidence-d0503d038765b3b5f5a46fcb"
+            ]
+          }
+        ]
+      },
+      {
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "label": "引用来源",
+        "order": 1,
+        "binding": {
+          "claim_ids": [],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-d0503d038765b3b5f5a46fcb"
+          ]
+        },
+        "citation_ids": [
+          "citation-f6c8b608064315282c6c1515"
+        ],
+        "visibility": "details",
+        "kind": "citations",
+        "display": "capsules"
+      }
+    ],
+    "citations": [
+      {
+        "schema_version": "citation-item.v2",
+        "citation_id": "citation-f6c8b608064315282c6c1515",
+        "evidence_id": "evidence-d0503d038765b3b5f5a46fcb",
+        "source_type": "temporary_attachment",
+        "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "file_name": "采购说明.txt",
+        "page": 7,
+        "table_id": null,
+        "source_span": "paragraph:12 | chars:0-21",
+        "preview_text": "验收期限为到货后五天。资料缺失时暂停验收。",
+        "score": null
+      }
+    ],
+    "artifacts": [],
+    "capabilities": [
+      {
+        "capability_id": "answer_view_v1",
+        "enabled": true,
+        "disabled_reason": null
+      },
+      {
+        "capability_id": "attachment-demand-output.v1",
+        "enabled": true,
+        "disabled_reason": null
+      },
+      {
+        "capability_id": "attachment-document.v2",
+        "enabled": true,
+        "disabled_reason": null
+      }
+    ],
+    "reason_codes": [
+      "DELIVERY_PLAN_READY"
+    ],
+    "created_at": "2026-07-22T09:00:03Z",
+    "schema_version": "answer-view-model.v1",
+    "content_hash": "ec20101a8754f25c9d507043a804e682090ddbed484acf6eb58a76a6b665d761"
+  },
+  "analysis_output": {
+    "analysis_output_id": "analysis-output-e9775dc6bec7fff43a82f6da",
+    "request_ref": {
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "agent_run_id": "run-1",
+      "actor_id": "user-1",
+      "workspace": "hybrid",
+      "query_envelope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "context_packet_id": "packet-1",
+      "context_packet_revision": 1
+    },
+    "plan_ref": {
+      "route_plan_id": "route-1",
+      "route_plan_revision": 1,
+      "route_plan_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "execution_plan_id": "exec-1",
+      "execution_plan_revision": 1,
+      "execution_plan_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "scope_grant_ref": {
+      "grant_id": "grant-1",
+      "grant_version": "authorized-scope-grant.v1",
+      "grant_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "scope_outcome": "full",
+      "issued_at": "2026-07-22T09:00:00Z",
+      "expires_at": "2026-07-22T09:05:00Z",
+      "authorization_revision": 0,
+      "authorization_revalidate_at": null
+    },
+    "runtime_ref": {
+      "release_id": "rel-1",
+      "runtime_data_profile_id": "smoke",
+      "runtime_data_profile_version": "smoke-v1",
+      "capability_registry_version": "cap-v1",
+      "source_binding_version": "binding-v1",
+      "policy_snapshot_version": "policy-v1",
+      "contract_version": "tool-result.v1"
+    },
+    "verified_snapshot_ref": {
+      "artifact_id": "verified-analysis-d9df1ebcf497c8685b60176a",
+      "revision": 1,
+      "artifact_hash": "33df91ad0d7febed5de117c6ca35f9e43ddef793d0d68cc4f8c264e4c81e048f"
+    },
+    "verified_snapshot_hash": "33df91ad0d7febed5de117c6ca35f9e43ddef793d0d68cc4f8c264e4c81e048f",
+    "outcome": "deliverable_with_limitations",
+    "verified_data_views": [],
+    "limitations": [
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-21658de605bced0096fbcc34",
+        "code": "ANALYSIS_DATA_AS_OF_UNKNOWN",
+        "message": "无法确定本次分析所依据数据的截至时间。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      }
+    ],
+    "reason_codes": [
+      "ANALYSIS_OUTPUT_VERIFIED_LIMITED"
+    ],
+    "data_as_of": null,
+    "produced_at": "2026-07-22T09:00:03Z",
+    "schema_version": "analysis-output-envelope.v1",
+    "content_hash": "211200aa5264afb3b8d6be03c01c56380951dc19b0b7027752528f0b113961c2"
+  }
+}

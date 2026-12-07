@@ -1,0 +1,32 @@
+{
+  "status": "stopped_snapshot_preparation_only",
+  "files": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "46dbc1a73ab2b3190657c0491c91b25f431801c94f1c6925f84544150ea02fa5",
+      "approved_sha256": "46c045aaa8d295b7c892ae6c742237fe565d62f0e84516180966775fe3d1072e",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated40\\apps\\api\\app\\application\\bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/domain/model_access/tool_turn.py",
+      "before_sha256": "118039659e83bd73745189ba1c924d35796609cc361df74eaea7550f4669d473",
+      "approved_sha256": "1983d4b9ce48254842c0db2d5728285d1dab8c668bc84621d912fcc50bd02ea6",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated40\\apps\\api\\app\\domain\\model_access\\tool_turn.py"
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/model_access_generator.py",
+      "before_sha256": "756e540bf1473377c98317e54411dc20d41167ee3598410d35cfc5af9c6b6d9c",
+      "approved_sha256": "317b85b77dec3b11777cddafe45af97890e7bcc6f3315f6b35b5c5a52ce65801",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated40\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py"
+    }
+  ],
+  "unchanged_root_and_snapshot": {
+    "apps/api/app/application/chat_model_sources.py": "0b4a24af9fd5f52e20aa8edaa5ad8049035aa1abf5e6cccc076651adbad21340",
+    "apps/api/app/domain/context/resolver.py": "83de40ed764029ad1844ee3eba11c69f2e4f51f13512aaf52cad072889185942",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py": "908ac74da07b65a61fdcf718801fa9166b194ee871e9f663d14cd1378f6b0d8e",
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py": "7b03267fe37c5f21ef8b11d6fc9087f8f2bc508d88c897589dd13bcdbcef4c96",
+    "apps/api/app/infrastructure/storage/bounded_agent_runs.py": "cc3caf7705b4d0fded53731857345f59b8d37e3dabdbd58f2bd26182cdc15c16"
+  },
+  "prior_imported_snapshot_files_verified_unchanged": 710,
+  "rollback": "Restore only the three backups to their identical relative snapshot paths; verify before_sha256. Keep API stopped. Do not change model configuration or grants."
+}

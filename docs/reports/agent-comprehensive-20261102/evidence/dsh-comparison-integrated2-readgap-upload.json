@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_5863ee33a76743e6b48bb28694617c49",
+    "file_name": "年度点检核对测试.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 37994,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "case": "dsh-comparison-integrated43-maintenance",
+  "reviewer": "dsh_entry",
+  "run_id": "70f2aeaeadc839786ddc08c234cf8867cd00d40ed8c8a6e4106fc9c38a1f86d5",
+  "assessment": "FAIL_NO_SUBSTANTIVE_DELIVERY",
+  "runtime_status": "completed",
+  "expected_sha256": "084f51f8f4c38183f20569c77a150040412cb92c9c9286b64afb6f73243c2afa",
+  "source_sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+  "basis": [
+    "Frozen tests/agent_acceptance/fixtures/maintenance_plan_20261104/expected.json and prior independent local original-text/table review",
+    "dsh-comparison-integrated43-maintenance.json final answer_view",
+    "dsh-comparison-integrated43-maintenance-state.json candidate draft and read coverage",
+    "dsh-comparison-integrated43-maintenance-model-wire.json actual requests and failures",
+    "dsh-comparison-integrated43-maintenance-costs.json"
+  ],
+  "delivery": {
+    "substantive_blocks": 0,
+    "limitations": 5,
+    "primary": "The verified material is insufficient to answer this question.",
+    "secondary": [
+      "Data cutoff cannot be determined",
+      "Candidates without sufficient evidence or satisfying evidence constraints were removed",
+      "Some content could not be verified within this service or budget; only verified content is delivered",
+      "Only selected original ranges were reviewed; the remaining ranges were not covered"
+    ],
+    "files": 0,
+    "semantic_revision_executed": false,
+    "acceptance": "A completed runtime and explicit limitations do not satisfy the requested conclusion, overview, service analysis and recommendations."
+  },
+  "checks": [
+    {"id": "scope_and_counts", "result": "not_delivered"},
+    {"id": "status_not_completed_work", "result": "not_delivered"},
+    {"id": "date_scope", "result": "not_delivered"},
+    {"id": "maintenance_upgrade_partition", "result": "not_delivered"},
+    {"id": "hyperconverged_qualifier", "result": "not_delivered"},
+    {"id": "managed_service_limits", "result": "not_delivered"},
+    {"id": "missing_terms_and_responsibility", "result": "not_delivered"},
+    {"id": "actionable_supplementary_advice", "result": "not_delivered"}
+  ],
+  "candidate_only_review": {
+    "not_user_delivery": true,
+    "improvements": [
+      "Explicit five-item feature-library plus software renewal group and four-item software-only renewal group, each one year as specified.",
+      "Four hyperconverged nodes, per-node warranty/software year and original module-count parenthesis retained without counting it as eight extra devices.",
+      "MMS ten-asset scope, strategy/vulnerability work and 7x24 operations retained without fabricating a response SLA.",
+      "Expiry finding is explicitly titled as of proposal preparation; exact missing start/end dates are distinguished from stated one-year durations."
+    ],
+    "remaining_issues": [
+      "Conclusion still describes existing equipment as nearing expiry without anchoring that statement to April 2026. The listed dates have passed by the review date; current renewal state is unknown.",
+      "The expiry table heading is broadened from security-library expiry to library/service expiry; it does not establish all warranty or contract expiration dates.",
+      "Missing-information assertions cover the whole document even though twenty chunks and eleven embedded images were not substantively reviewed.",
+      "A supplementary recommendation assumes an MMS service needs a device serial number and version; applicability should first be confirmed.",
+      "Historical expiry-priority advice does not first establish current renewal status."
+    ],
+    "boundary": "No semantic verifier response exists for these candidates. Their removal cannot be credited as detecting these substantive issues."
+  },
+  "execution": {
+    "elapsed_seconds": 153.31104940001387,
+    "deadline": null,
+    "main_model_calls": 3,
+    "tools": ["read_attachment default selection", "read_attachment chunk42", "submit_attachment_analysis"],
+    "selected_chunks": 33,
+    "available_chunks": 53,
+    "unselected_chunks": 20,
+    "main_max_tokens": 32768,
+    "main_thinking": "disabled",
+    "verification_requests": [
+      {"wire_index_zero_based": 3, "candidate_count": 3, "review_units": 14, "evidence_items": 33, "duration_seconds_approx": 59.8407, "result": "ProviderRequestFailed", "response_present": false, "usage_present": false},
+      {"wire_index_zero_based": 4, "candidate_count": 5, "review_units": 12, "evidence_items": 33, "duration_seconds_approx": 59.8293, "result": "ProviderRequestFailed", "response_present": false, "usage_present": false}
+    ],
+    "verification_max_tokens": 393216,
+    "verification_thinking": "enabled",
+    "verification_boundary": "Two distinct dependency batches (three findings, then conclusion/overview/three recommendations), not two attempts at the same batch. No semantic decision and no semantic revision occurred.",
+    "coverage_boundary": "A complete execution manifest is not proof that all original chunks were selected or read.",
+    "captured_tokens": {"prompt": 49610, "completion": 1291, "total": 50901, "usage_bearing_calls": 3},
+    "cost_boundary": "Token counts cover the three main requests only; both failed verification requests have no usage, so complete token/currency cost is unknown."
+  },
+  "comparison": "Compared with 41 and 42, candidate coverage improves on service grouping and qualifiers, but final substantive delivery regresses to limitations only. No full-content acceptance is established.",
+  "review_constraints": "Local read-only evidence review; no model requests, network, service actions, source changes or changes to frozen expectations."
+}

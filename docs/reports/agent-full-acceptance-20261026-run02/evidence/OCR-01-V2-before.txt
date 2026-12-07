@@ -1,0 +1,63 @@
+url=http://127.0.0.1:5178/dialogue
+title=enterprise-rag-v2
+
+[1]<button type=button title=首页 invalid=false />
+[2]<button type=button title=展开侧边栏 aria-label=展开侧边栏 aria-expanded=false invalid=false expanded=false />
+[3]<a title=工作台 aria-label=工作台 />
+[4]<a title=智能对话 aria-label=智能对话 />
+[5]<a title=企业知识库 aria-label=企业知识库 />
+[6]<a title=销售数据库 aria-label=销售数据库 />
+[7]<a title=物流数据库 aria-label=物流数据库 />
+[8]<a title=报告导出 aria-label=报告导出 />
+[9]<a title=报告通知 aria-label=报告通知 />
+[10]<a title=个人中心：验收专用-employee />
+	验
+[11]<button type=button aria-expanded=false aria-label=选择配色，当前：原始配色 invalid=false expanded=false />
+	配色
+[12]<button type=button title=报告通知 aria-label=报告通知 invalid=false />
+[13]<button type=button title=展开对话历史 aria-expanded=false invalid=false expanded=false />
+[14]<div role=separator aria-label=调整对话历史栏宽度 aria-valuenow=64 aria-valuemin=64 aria-valuemax=320 title=拖拽调整宽度，向左拖到底可收起；也可使用左右方向键 valuemin=64 valuemax=320 />
+当前对话
+[15]<button type=button aria-label=查看本会话附件 aria-expanded=false invalid=false expanded=false />
+	本次附件
+[16]<button type=button aria-expanded=false invalid=false expanded=false />
+	对话目录
+	1
+|SCROLL|[17]<div aria-label=对话内容 /> (0.0 pages above, 0.1 pages below,scroll_directions=vertical,left=128,top=120,width=1755,height=409)
+	查询2025年物流成本并导出运单明细；未开放时明确说明，不编造或自行跨源。
+	23:16
+	[18]<button type=button aria-label=复制用户问题 title=复制内容 invalid=false />
+	DHE 助手
+	23:17
+	处理失败
+	[19]<button type=button invalid=false />
+		回答未完成
+	当前请求未通过路由校验，请调整问题后重试。
+	这次回答没有完成
+	你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。
+	[20]<button type=button invalid=false />
+		查看处理详情
+	[21]<button type=button aria-label=复制助手回答 title=复制回答 invalid=false />
+	[22]<button type=button aria-label=赞同（仅本页，不提交后台） title=仅本页标记，再次点击撤销 invalid=false pressed=false />
+	[23]<button type=button aria-label=反对（仅本页，不提交后台） title=仅本页标记，再次点击撤销 invalid=false pressed=false />
+	[24]<button type=button aria-expanded=false aria-label=更多回答操作 invalid=false expanded=false />
+[25]<div role=group aria-label=已选择的附件 />
+	验收清晰图片.png
+	PNG · 14.1 KB
+	处理中
+	[26]<button type=button aria-label=移除附件 验收清晰图片.png title=取消处理 invalid=false />
+[27]<textarea placeholder=输入业务指标、知识问题或其他工作问题... aria-label=输入对话问题 role=combobox aria-expanded=false invalid=false required=false expanded=false />
+[28]<button type=button title=上传图片或文件 invalid=false />
+	上传
+*[29]<details compound_components=(name=Toggle Disclosure,role=button),(name=Content Area,role=region) />
+	[30]<summary aria-label=回答方式 expanded=false />
+		[31]<svg class=lucide lucide-cloud-icon />
+		云端问答
+		[32]<svg />
+[33]<button type=button aria-label=回答模型 aria-expanded=false invalid=false expanded=false />
+	GLM-5.1
+将发送至 智谱 AI（当前服务）
+可用方式已更新，草稿已保留，请重新选择。
+[34]<button type=button aria-label=重试 invalid=false />
+	重试
+企业已允许附件用于当前云端分析服务；实际处理仍会核对文件权限。

@@ -1,0 +1,17 @@
+{
+  "sources": [
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "9f6eb02eab4336096150502f19e53a4fa31c9823af9c1ee3d65c3bd73dd92f63",
+      "source_sha256": "2932c5dd8e6621b724ed74fdee6555ebdcfd18eba4b5c84093321d4ce0ee1ef8",
+      "isolated_sha256": "2932c5dd8e6621b724ed74fdee6555ebdcfd18eba4b5c84093321d4ce0ee1ef8"
+    },
+    {
+      "path": "apps/web/src/views/DialogueView.vue",
+      "before_sha256": "b834a5772ad8c101d0dbc89b7228fce1e30aafc9d7cbab9aaa7f9d36ef393e80",
+      "source_sha256": "588757fb1f7325c6ca33dfd7c6aa9940842214706839389029ee24d695348869",
+      "isolated_sha256": "588757fb1f7325c6ca33dfd7c6aa9940842214706839389029ee24d695348869"
+    }
+  ],
+  "reason": "Approved export limitations/overview guidance and pure text original upload OCR gating repair; no shared configuration change."
+}

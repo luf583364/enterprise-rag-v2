@@ -1,0 +1,106 @@
+[
+  {
+    "url": "/api/admin/managed-skills/review-trial",
+    "request": {
+      "skill_pin": {
+        "skill_id": "office.policy-comparison",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+      },
+      "run_id": "6a0512c9-ebdd-431c-8ccd-032ccfac025e",
+      "session_id": "4a32d047d2004df58cbb8947673f5bb2",
+      "expected_state_revision": 3,
+      "case_id": "document",
+      "expected_result": "??????????????????500?600????????????????????????Word hash????????PDF???????",
+      "decision": "accepted",
+      "checks": [
+        "goal",
+        "values",
+        "exceptions",
+        "readability"
+      ]
+    },
+    "status": 200,
+    "response": {
+      "skill_id": "office.policy-comparison",
+      "version_revision": 1,
+      "status": "draft",
+      "compatibility": "ready",
+      "reason_codes": [],
+      "trial_run_id": "6a0512c9-ebdd-431c-8ccd-032ccfac025e",
+      "trial_reviews": [
+        {
+          "schema_version": "office-trial-review.v1",
+          "skill_pin": {
+            "skill_id": "office.policy-comparison",
+            "revision": 1,
+            "skill_version": "1.0.0",
+            "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+          },
+          "run_id": "6a0512c9-ebdd-431c-8ccd-032ccfac025e",
+          "run_payload_hash": "0bb93335c245062a57510aa334e8cbecd42c5ae95b7c4132a620c72f0514f8ce",
+          "plan_sha256": null,
+          "artifacts_sha256": "2aa6d62869776177451b0f53b80dd389c4478093b0371a754005de5a6d39af03",
+          "case_kind": "document",
+          "case_id": "document",
+          "expected_result": "??????????????????500?600????????????????????????Word hash????????PDF???????",
+          "decision": "accepted",
+          "checks": [
+            "goal",
+            "values",
+            "exceptions",
+            "readability"
+          ],
+          "reviewer_id": "a4f9c3e4-20e7-4566-9387-b8da765db119",
+          "reviewed_at": "2026-10-26T15:50:03.663756Z"
+        }
+      ],
+      "model_use_scope": null,
+      "revision": 4,
+      "updated_at": "2026-10-26T15:50:03.663756Z"
+    }
+  },
+  {
+    "url": "/api/admin/managed-skills/publish",
+    "request": {
+      "skill_pin": {
+        "skill_id": "office.policy-comparison",
+        "revision": 1,
+        "skill_version": "1.0.0",
+        "content_hash": "e06f9170882c80405b7f1c7ce9cc2fc3fc2420d645a4b8fd74b89a7f1714491b"
+      },
+      "expected_revision": 1,
+      "expected_state_revision": 4
+    },
+    "status": 200,
+    "response": {
+      "skill_id": "office.policy-comparison",
+      "active_revision": 1,
+      "enabled": true,
+      "revision": 2,
+      "updated_at": "2026-10-26T15:50:04.666270Z"
+    }
+  },
+  {
+    "url": "/api/admin/managed-skills/office.policy-comparison/grants",
+    "request": {
+      "expected_revision": 2,
+      "subjects": [
+        {
+          "subject_type": "USER",
+          "subject_id": "a73ab999-4702-4b82-898e-18afae460a65",
+          "active": true
+        }
+      ]
+    },
+    "status": 200,
+    "response": {
+      "skill_id": "office.policy-comparison",
+      "active_revision": 1,
+      "enabled": true,
+      "revision": 3,
+      "updated_at": "2026-10-26T15:50:04.882723Z"
+    }
+  }
+]

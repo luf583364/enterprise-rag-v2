@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="5" time="4.370" timestamp="2026-11-05T20:35:16.658526+08:00" hostname="Shuker"><testcase classname="app.tests.test_goal_selection" name="test_mixed_plan_knowledge_selection_keeps_original_closure_and_zero_business_io" time="1.811"><failure message="app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing">apps\api\app\tests\test_goal_selection.py:78: in test_mixed_plan_knowledge_selection_keeps_original_closure_and_zero_business_io
+    handoff, runtime, knowledge, business, compilation, selection = mixed_runtime()
+                                                                    ^^^^^^^^^^^^^^^
+apps\api\app\tests\test_goal_selection.py:60: in mixed_runtime
+    route = _service().compose_v3(packet=packet, envelope=envelope, resolved=resolved,
+apps\api\app\application\route_plan_service.py:1452: in compose_v3
+    ).validate_v3(
+apps\api\app\application\multi_goal_route_plan_validator.py:270: in validate_v3
+    return self._validate_multi(candidate, **proof)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\multi_goal_route_plan_validator.py:844: in _validate_multi
+    raise RoutePlanValidationError(
+E   app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing</failure></testcase><testcase classname="app.tests.test_goal_selection" name="test_disabled_selection_refuses_but_old_full_execution_remains_unchanged" time="0.013"><failure message="app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing">apps\api\app\tests\test_goal_selection.py:93: in test_disabled_selection_refuses_but_old_full_execution_remains_unchanged
+    handoff, runtime, knowledge, business, _, selection = mixed_runtime(enabled=False)
+                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_goal_selection.py:60: in mixed_runtime
+    route = _service().compose_v3(packet=packet, envelope=envelope, resolved=resolved,
+apps\api\app\application\route_plan_service.py:1452: in compose_v3
+    ).validate_v3(
+apps\api\app\application\multi_goal_route_plan_validator.py:270: in validate_v3
+    return self._validate_multi(candidate, **proof)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\multi_goal_route_plan_validator.py:844: in _validate_multi
+    raise RoutePlanValidationError(
+E   app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing</failure></testcase><testcase classname="app.tests.test_goal_selection" name="test_bad_selection_hash_and_cancellation_stop_before_any_tool_io" time="0.011"><failure message="app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing">apps\api\app\tests\test_goal_selection.py:104: in test_bad_selection_hash_and_cancellation_stop_before_any_tool_io
+    handoff, runtime, knowledge, business, _, selection = mixed_runtime()
+                                                          ^^^^^^^^^^^^^^^
+apps\api\app\tests\test_goal_selection.py:60: in mixed_runtime
+    route = _service().compose_v3(packet=packet, envelope=envelope, resolved=resolved,
+apps\api\app\application\route_plan_service.py:1452: in compose_v3
+    ).validate_v3(
+apps\api\app\application\multi_goal_route_plan_validator.py:270: in validate_v3
+    return self._validate_multi(candidate, **proof)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\multi_goal_route_plan_validator.py:844: in _validate_multi
+    raise RoutePlanValidationError(
+E   app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing</failure></testcase><testcase classname="app.tests.test_goal_selection" name="test_missing_dependency_is_blocked_and_real_original_result_can_be_bound" time="0.025" /><testcase classname="app.tests.test_goal_selection" name="test_parent_budget_is_shared_across_distinct_selections" time="0.014"><failure message="app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing">apps\api\app\tests\test_goal_selection.py:141: in test_parent_budget_is_shared_across_distinct_selections
+    handoff, runtime, knowledge, _, _, selection = mixed_runtime()
+                                                   ^^^^^^^^^^^^^^^
+apps\api\app\tests\test_goal_selection.py:60: in mixed_runtime
+    route = _service().compose_v3(packet=packet, envelope=envelope, resolved=resolved,
+apps\api\app\application\route_plan_service.py:1452: in compose_v3
+    ).validate_v3(
+apps\api\app\application\multi_goal_route_plan_validator.py:270: in validate_v3
+    return self._validate_multi(candidate, **proof)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\multi_goal_route_plan_validator.py:844: in _validate_multi
+    raise RoutePlanValidationError(
+E   app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing</failure></testcase></testsuite></testsuites>

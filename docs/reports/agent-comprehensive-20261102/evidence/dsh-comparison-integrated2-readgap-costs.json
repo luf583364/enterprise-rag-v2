@@ -1,0 +1,36 @@
+{
+  "case": "dsh-comparison-integrated2-readgap",
+  "run_id": "377c20d9248294d49196b8f90d1b9d91089e3b064c1eb7d84a4c98234f80a74d",
+  "status": "failed",
+  "request_seconds": 21.531836699999985,
+  "timing_note": "Client request wall time.",
+  "first_answer_event_seconds": 21.531463799998164,
+  "first_answer_note": "First answer_delta/view/table; inspect content for usefulness. Progress excluded.",
+  "agent_model_calls": 3,
+  "all_captured_model_calls": 3,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 3,
+  "non_tool_model_calls": 0,
+  "prompt_tokens": 43870,
+  "completion_tokens": 1197,
+  "reasoning_token_count": 423,
+  "total_tokens": 45067,
+  "usage_records_available": 3,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    }
+  ],
+  "files": 0,
+  "errors": [
+    "AGENT_DELIVERY_NOT_COMPLETED"
+  ]
+}

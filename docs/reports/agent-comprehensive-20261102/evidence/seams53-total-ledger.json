@@ -1,0 +1,302 @@
+{
+  "approval_reference": "User reply call_d3543bbd9ae542e7b720e75a6b5b87f9: authorized 90-minute seams53 plan",
+  "approved_at": "2026-11-05T05:32:42+00:00",
+  "last_new_task_at": "2026-11-05T06:52:42+00:00",
+  "expires_at": "2026-11-05T07:02:42+00:00",
+  "limits": {
+    "initial": 20,
+    "repair": 20,
+    "business": 8
+  },
+  "entries": [
+    {
+      "key": "seams53-initial-coverage",
+      "kind": "initial",
+      "reserved": 4,
+      "charged": 0,
+      "state": "settled",
+      "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+      "impact": {
+        "acceptance_batch": "seams53",
+        "approved_by_root": true,
+        "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+        "baseline_candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+        "case_ids": [
+          "C01_missing_status_and_needed_information",
+          "C02_grounded_unknown_and_needed_information"
+        ],
+        "supplier_call_limit": 4,
+        "changed_source_paths": [
+          "apps/api/app/api/chat.py",
+          "apps/api/app/api/model_access.py",
+          "apps/api/app/application/answer_view_projector_v1.py",
+          "apps/api/app/application/attachment_analysis_reuse.py",
+          "apps/api/app/application/attachment_draft_review.py",
+          "apps/api/app/application/attachment_draft_strategy.py",
+          "apps/api/app/application/attachment_full_text_delivery.py",
+          "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+          "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+          "apps/api/app/application/attachment_verification_alignment.py",
+          "apps/api/app/application/bounded_chat_agent.py",
+          "apps/api/app/application/claim_verifier_v2.py",
+          "apps/api/app/application/delivery_incremental_stream_v1.py",
+          "apps/api/app/application/delivery_planner_v1.py",
+          "apps/api/app/application/delivery_view_stream_v1.py",
+          "apps/api/app/application/goal_document_analysis.py",
+          "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+          "apps/api/app/domain/agent_run/attachment_document_template.py",
+          "apps/api/app/domain/agent_run/delivery_stream_v1.py",
+          "apps/api/app/schemas/chat.py",
+          "apps/api/app/schemas/events.py",
+          "apps/web/src/api/business.ts",
+          "apps/web/src/api/chat.ts",
+          "apps/web/src/api/networkPolicy.ts",
+          "apps/web/src/components/AppShell.vue",
+          "apps/web/src/components/ExecutionTaskProgress.vue",
+          "apps/web/src/components/MessageBubble.vue",
+          "apps/web/src/components/delivery/AnswerViewRenderer.vue",
+          "apps/web/src/components/delivery/DeliveryDraftRenderer.vue",
+          "apps/web/src/components/delivery/DeliveryNarrativeBlock.vue",
+          "apps/web/src/components/delivery/VerifiedSectionsRenderer.vue",
+          "apps/web/src/components/dialogue/AnswerModelPicker.vue",
+          "apps/web/src/components/dialogue/DialogueComposer.vue",
+          "apps/web/src/modules/console/components/ModelConnectionDrawer.vue",
+          "apps/web/src/modules/console/components/ModelFields.vue",
+          "apps/web/src/modules/console/pages/ModelConfigPage.vue",
+          "apps/web/src/router/loginRedirect.ts",
+          "apps/web/src/stores/dialogue.ts",
+          "apps/web/src/utils/deliveryStream.ts",
+          "apps/web/src/utils/verifiedSections.ts",
+          "apps/web/src/views/DialogueView.vue",
+          "packages/shared-types/src/answer-view-model.ts",
+          "packages/shared-types/src/chat.ts",
+          "packages/shared-types/src/delivery-stream.ts",
+          "packages/shared-types/src/modelAccess.ts",
+          "packages/shared-types/src/networkPolicy.ts"
+        ],
+        "first_deviation_evidence_sha256": {
+          "tests/dsh_comparison_runtime/seams52-fixed/C01_missing_status_and_needed_information-comparison.json": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f"
+        },
+        "impact_by_case": {
+          "C01_missing_status_and_needed_information": "affected",
+          "C02_grounded_unknown_and_needed_information": "affected",
+          "R46_actual_added_future": "unaffected",
+          "S01_legal_paraphrase": "unaffected",
+          "S02_added_period": "unaffected",
+          "S03_added_object": "unaffected",
+          "S04_explicit_new_proposal": "unaffected",
+          "S05_current_status_unknown": "unaffected",
+          "H01_grounded_unknown": "unaffected",
+          "H02_unsupported_premise_in_advice": "unaffected"
+        },
+        "rationale": "C01 quote/protocol failure repaired; C02 is the adjacent bounded-unknown coverage regression. Unchanged semantic model judgements are retained, including failures. Root must review source impact before authorization/execution."
+      },
+      "not_dispatched": true,
+      "recovery_review": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\agent-comprehensive-20261102\\evidence\\seams53-initial-coverage-reconcile.json",
+      "recovery_review_sha256": "95d3175cb5d5e3c94e8a43404cf86c1abde4732c8447c91e82ae22c4cdc828d1"
+    },
+    {
+      "key": "seams53-initial-coverage-path",
+      "kind": "initial",
+      "reserved": 4,
+      "charged": 3,
+      "state": "settled",
+      "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+      "impact": {
+        "acceptance_batch": "seams53",
+        "approved_by_root": true,
+        "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+        "baseline_candidate_version": "49d86f2c5379abff78039a3aa6bcb9a7fea5eecab89eb09831ed17a0b2df022f",
+        "case_ids": [
+          "C01_missing_status_and_needed_information",
+          "C02_grounded_unknown_and_needed_information"
+        ],
+        "supplier_call_limit": 4,
+        "changed_source_paths": [
+          "apps/api/app/api/chat.py",
+          "apps/api/app/api/model_access.py",
+          "apps/api/app/application/answer_view_projector_v1.py",
+          "apps/api/app/application/attachment_analysis_reuse.py",
+          "apps/api/app/application/attachment_draft_review.py",
+          "apps/api/app/application/attachment_draft_strategy.py",
+          "apps/api/app/application/attachment_full_text_delivery.py",
+          "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+          "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+          "apps/api/app/application/attachment_verification_alignment.py",
+          "apps/api/app/application/bounded_chat_agent.py",
+          "apps/api/app/application/claim_verifier_v2.py",
+          "apps/api/app/application/delivery_incremental_stream_v1.py",
+          "apps/api/app/application/delivery_planner_v1.py",
+          "apps/api/app/application/delivery_view_stream_v1.py",
+          "apps/api/app/application/goal_document_analysis.py",
+          "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+          "apps/api/app/domain/agent_run/attachment_document_template.py",
+          "apps/api/app/domain/agent_run/delivery_stream_v1.py",
+          "apps/api/app/schemas/chat.py",
+          "apps/api/app/schemas/events.py",
+          "apps/web/src/api/business.ts",
+          "apps/web/src/api/chat.ts",
+          "apps/web/src/api/networkPolicy.ts",
+          "apps/web/src/components/AppShell.vue",
+          "apps/web/src/components/ExecutionTaskProgress.vue",
+          "apps/web/src/components/MessageBubble.vue",
+          "apps/web/src/components/delivery/AnswerViewRenderer.vue",
+          "apps/web/src/components/delivery/DeliveryDraftRenderer.vue",
+          "apps/web/src/components/delivery/DeliveryNarrativeBlock.vue",
+          "apps/web/src/components/delivery/VerifiedSectionsRenderer.vue",
+          "apps/web/src/components/dialogue/AnswerModelPicker.vue",
+          "apps/web/src/components/dialogue/DialogueComposer.vue",
+          "apps/web/src/modules/console/components/ModelConnectionDrawer.vue",
+          "apps/web/src/modules/console/components/ModelFields.vue",
+          "apps/web/src/modules/console/pages/ModelConfigPage.vue",
+          "apps/web/src/router/loginRedirect.ts",
+          "apps/web/src/stores/dialogue.ts",
+          "apps/web/src/utils/deliveryStream.ts",
+          "apps/web/src/utils/verifiedSections.ts",
+          "apps/web/src/views/DialogueView.vue",
+          "packages/shared-types/src/answer-view-model.ts",
+          "packages/shared-types/src/chat.ts",
+          "packages/shared-types/src/delivery-stream.ts",
+          "packages/shared-types/src/modelAccess.ts",
+          "packages/shared-types/src/networkPolicy.ts"
+        ],
+        "first_deviation_evidence_sha256": {
+          "tests/dsh_comparison_runtime/seams52-fixed/C01_missing_status_and_needed_information-comparison.json": "2796bdae5f9e6cb0afabda31b86770704c224ab1e370d38f9dd5401d51bbc64f"
+        },
+        "impact_by_case": {
+          "C01_missing_status_and_needed_information": "affected",
+          "C02_grounded_unknown_and_needed_information": "affected",
+          "R46_actual_added_future": "unaffected",
+          "S01_legal_paraphrase": "unaffected",
+          "S02_added_period": "unaffected",
+          "S03_added_object": "unaffected",
+          "S04_explicit_new_proposal": "unaffected",
+          "S05_current_status_unknown": "unaffected",
+          "H01_grounded_unknown": "unaffected",
+          "H02_unsupported_premise_in_advice": "unaffected"
+        },
+        "rationale": "C01 quote/protocol failure repaired; C02 is the adjacent bounded-unknown coverage regression. Unchanged semantic model judgements are retained, including failures. Root must review source impact before authorization/execution."
+      }
+    },
+    {
+      "key": "dsh-comparison-seams53-initial-1",
+      "kind": "business",
+      "reserved": 1,
+      "charged": 1,
+      "state": "settled",
+      "candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+      "impact": null
+    },
+    {
+      "key": "dsh-comparison-seams53-batch-feedback-1",
+      "kind": "business",
+      "reserved": 1,
+      "charged": 1,
+      "state": "settled",
+      "candidate_version": "5afc1302c5d370d70d888295fca21edfd3fedd66f11f1cc7c5ba3e5b2a5ba426",
+      "impact": {
+        "approved_by_root": true,
+        "candidate_version": "5afc1302c5d370d70d888295fca21edfd3fedd66f11f1cc7c5ba3e5b2a5ba426",
+        "baseline_candidate_version": "83e9a6f65f84b0b13766e57da8b85750005fc714d73abba4748a29ac620783be",
+        "changed_source_paths": [
+          "apps/api/app/application/attachment_semantic_entailment_verifier.py"
+        ],
+        "first_deviation_evidence_sha256": {
+          "docs/reports/agent-comprehensive-20261102/evidence/seams53-business-batch-independent-validation.json": "f8c36ae379878c1245ac54eb4139e1d297b558e8f923a6a754025ddae898542a"
+        },
+        "rationale": "Existing batch repair feedback reported only the first candidate and ambiguous local IDs. Same one repair now receives all candidate errors with original global IDs. No model, truth standard, task data or call-count change."
+      }
+    },
+    {
+      "key": "dsh-comparison-seams53-coverage-feedback-1",
+      "kind": "business",
+      "reserved": 1,
+      "charged": 1,
+      "state": "settled",
+      "candidate_version": "61a01bf353b2455df820c75b71779df4e16b870a0d1cf74b34aa64c9c69cbec8",
+      "impact": {
+        "approved_by_root": true,
+        "candidate_version": "61a01bf353b2455df820c75b71779df4e16b870a0d1cf74b34aa64c9c69cbec8",
+        "baseline_candidate_version": "5afc1302c5d370d70d888295fca21edfd3fedd66f11f1cc7c5ba3e5b2a5ba426",
+        "changed_source_paths": [
+          "apps/api/app/application/attachment_semantic_entailment_verifier.py"
+        ],
+        "first_deviation_evidence_sha256": {
+          "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-domain-feedback-replay.json": "924edeed93ea5d835eea5e5da6b73b48609be603328f1e8f7879aabac5503b00"
+        },
+        "rationale": "Actual coverage DTO validation discarded R3/R4 missing quote details. Preserve typed validation and report every failed requirement with public declared/quoted IDs through existing one repair; no invented quotes or changed decision rules."
+      }
+    },
+    {
+      "key": "seams53-repair-fields-roles",
+      "kind": "repair",
+      "reserved": 8,
+      "charged": 6,
+      "state": "settled",
+      "candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+      "impact": {
+        "acceptance_batch": "seams53",
+        "approved_by_root": true,
+        "candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+        "baseline_candidate_version": "61a01bf353b2455df820c75b71779df4e16b870a0d1cf74b34aa64c9c69cbec8",
+        "changed_source_paths": [
+          "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+          "apps/api/app/application/attachment_verification_alignment.py"
+        ],
+        "first_deviation_evidence_sha256": {
+          "docs/reports/agent-comprehensive-20261102/evidence/seams53-recommendation-role-first-deviation.json": "75d1a40759f4258187c4687dbf8317a9cbdc314b118f653c2a905f2fd3a06b97",
+          "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-feedback-first-deviation.json": "621a91b0a1d1c6500db103ac5fc2605d2d0f073b83afcd7ccb36f3fc710eb675",
+          "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-feedback-real-repair-result.json": "8ebc25baddb1737a5e0ca13b29072b46a1ef4ffeaebfb04596e8ff7145f59b63"
+        },
+        "rationale": "Restore typed advice across sentence positions while retaining factual premise/parts/relations checks; comparison-only field references restore exact original candidate text under unchanged public coverage DTO. Unknown anchors remain exact text. No model/published configuration change.",
+        "case_ids": [
+          "C01_missing_status_and_needed_information",
+          "C02_grounded_unknown_and_needed_information",
+          "S04_explicit_new_proposal",
+          "H02_unsupported_premise_in_advice"
+        ],
+        "supplier_call_limit": 8,
+        "impact_by_case": {
+          "C01_missing_status_and_needed_information": "affected",
+          "C02_grounded_unknown_and_needed_information": "affected",
+          "R46_actual_added_future": "unaffected",
+          "S01_legal_paraphrase": "unaffected",
+          "S02_added_period": "unaffected",
+          "S03_added_object": "unaffected",
+          "S04_explicit_new_proposal": "affected",
+          "S05_current_status_unknown": "unaffected",
+          "H01_grounded_unknown": "unaffected",
+          "H02_unsupported_premise_in_advice": "affected"
+        }
+      }
+    },
+    {
+      "key": "dsh-comparison-seams53-fields-roles-1",
+      "kind": "business",
+      "reserved": 1,
+      "charged": 1,
+      "state": "settled",
+      "candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+      "impact": {
+        "acceptance_batch": "seams53",
+        "approved_by_root": true,
+        "candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78",
+        "baseline_candidate_version": "61a01bf353b2455df820c75b71779df4e16b870a0d1cf74b34aa64c9c69cbec8",
+        "changed_source_paths": [
+          "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+          "apps/api/app/application/attachment_verification_alignment.py"
+        ],
+        "first_deviation_evidence_sha256": {
+          "docs/reports/agent-comprehensive-20261102/evidence/seams53-recommendation-role-first-deviation.json": "75d1a40759f4258187c4687dbf8317a9cbdc314b118f653c2a905f2fd3a06b97",
+          "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-feedback-first-deviation.json": "621a91b0a1d1c6500db103ac5fc2605d2d0f073b83afcd7ccb36f3fc710eb675",
+          "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-feedback-real-repair-result.json": "8ebc25baddb1737a5e0ca13b29072b46a1ef4ffeaebfb04596e8ff7145f59b63"
+        },
+        "rationale": "Restore typed advice across sentence positions while retaining factual premise/parts/relations checks; comparison-only field references restore exact original candidate text under unchanged public coverage DTO. Unknown anchors remain exact text. No model/published configuration change."
+      },
+      "recovery_review": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\agent-comprehensive-20261102\\evidence\\seams53-fields-roles-business-reconcile.json",
+      "recovery_review_sha256": "fb36bf29c0fa34b88d1b6ae1be1a7ed8fdd1a3946fce5660444fc651bd3fa05b"
+    }
+  ],
+  "diagnostic_only": true,
+  "cannot_release": true
+}

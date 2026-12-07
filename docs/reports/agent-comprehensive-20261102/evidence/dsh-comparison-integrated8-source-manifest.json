@@ -1,0 +1,40 @@
+{
+  "sources": [
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+      "before_sha256": "003499352c4d22a8493a9112be9a6dcb1831d02abbf7175761e98902d580cc36",
+      "source_sha256": "1644ceb33680e61b006fdc18f517ed4d32df1b9cc6df6531b436cb48c690dccd",
+      "isolated_sha256": "1644ceb33680e61b006fdc18f517ed4d32df1b9cc6df6531b436cb48c690dccd"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "47b45f60a59c18c465b7a302a54bec39d4743a30532c8db91c6662cb6a331a22",
+      "source_sha256": "e3c74bc52934b7c0b1faaa294217475a93fe6ab7c9c81f54393323d962ab494f",
+      "isolated_sha256": "e3c74bc52934b7c0b1faaa294217475a93fe6ab7c9c81f54393323d962ab494f"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/generated_table_edit.py",
+      "before_sha256": "570ac30dbfbb8d0c5f5cdbd49a7498aa7725f14a48af0cc7ebfd44a5c756ff00",
+      "source_sha256": "edb5a66f1daa294a183f22a8dafada097b190100f9747f8116d1c1b7e48dbbe4",
+      "isolated_sha256": "edb5a66f1daa294a183f22a8dafada097b190100f9747f8116d1c1b7e48dbbe4"
+    },
+    {
+      "path": "apps/api/app/application/bounded_agent_table_edit.py",
+      "before_sha256": "797b87c553c4125b3cc8d63a4038fcf163e7a8d9e71f1782a14419eecdd76c9f",
+      "source_sha256": "082153cdf8a88a8119f7f7f3d874d7877680a676ddb75db8851ca74b0e64e190",
+      "isolated_sha256": "082153cdf8a88a8119f7f7f3d874d7877680a676ddb75db8851ca74b0e64e190"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "db1665350c57e7feed4efa38f37cd7a386fdc8d1ba98a4c26f3bd83ca80e39bd",
+      "source_sha256": "52f4a96724bee29ed325c943f888c5eadd97f46ee636df96a16a0b0da6e34210",
+      "isolated_sha256": "52f4a96724bee29ed325c943f888c5eadd97f46ee636df96a16a0b0da6e34210"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "22f158ac0caa6758fad0b57517a300954d254be8175c286c62429432ea14633f",
+      "source_sha256": "70307392bcd09dd14de5e54599c77d9861eb22834870ee0e283dfa60911b2569",
+      "isolated_sha256": "70307392bcd09dd14de5e54599c77d9861eb22834870ee0e283dfa60911b2569"
+    }
+  ]
+}

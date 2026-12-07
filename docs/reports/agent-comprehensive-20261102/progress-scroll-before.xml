@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="3" failures="2" errors="0" time="9.126">
+    <testsuite name="src/components/ChatContainer.scroll.test.ts" timestamp="2026-11-02T10:25:15.951Z" hostname="Shuker" tests="3" failures="2" errors="0" skipped="0" time="0.014">
+        <testcase classname="src/components/ChatContainer.scroll.test.ts" name="manual reading position during streaming &gt; does not pull a small touch/scrollbar movement back to the bottom on progress or completion" time="0.01">
+            <failure message="expected &quot;spy&quot; to not be called at all, but actually been called 2 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        &quot;behavior&quot;: &quot;auto&quot;,
+        &quot;top&quot;: 1000,
+      },
+    ]
+
+  2nd spy call:
+
+    Array [
+      Object {
+        &quot;behavior&quot;: &quot;auto&quot;,
+        &quot;top&quot;: 1000,
+      },
+    ]
+
+
+Number of calls: 2
+" type="AssertionError">
+AssertionError: expected &quot;spy&quot; to not be called at all, but actually been called 2 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        &quot;behavior&quot;: &quot;auto&quot;,
+        &quot;top&quot;: 1000,
+      },
+    ]
+
+  2nd spy call:
+
+    Array [
+      Object {
+        &quot;behavior&quot;: &quot;auto&quot;,
+        &quot;top&quot;: 1000,
+      },
+    ]
+
+
+Number of calls: 2
+
+ ❯ src/components/ChatContainer.scroll.test.ts:42:34
+            </failure>
+        </testcase>
+        <testcase classname="src/components/ChatContainer.scroll.test.ts" name="manual reading position during streaming &gt; does not force a reader back down when history completion adds a message" time="0.001">
+            <failure message="expected &quot;spy&quot; to not be called at all, but actually been called 2 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        &quot;behavior&quot;: &quot;auto&quot;,
+        &quot;top&quot;: 1000,
+      },
+    ]
+
+  2nd spy call:
+
+    Array [
+      Object {
+        &quot;behavior&quot;: &quot;auto&quot;,
+        &quot;top&quot;: 1000,
+      },
+    ]
+
+
+Number of calls: 2
+" type="AssertionError">
+AssertionError: expected &quot;spy&quot; to not be called at all, but actually been called 2 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        &quot;behavior&quot;: &quot;auto&quot;,
+        &quot;top&quot;: 1000,
+      },
+    ]
+
+  2nd spy call:
+
+    Array [
+      Object {
+        &quot;behavior&quot;: &quot;auto&quot;,
+        &quot;top&quot;: 1000,
+      },
+    ]
+
+
+Number of calls: 2
+
+ ❯ src/components/ChatContainer.scroll.test.ts:50:34
+            </failure>
+        </testcase>
+        <testcase classname="src/components/ChatContainer.scroll.test.ts" name="manual reading position during streaming &gt; keeps an explicit process-reading pause until the reader requests the latest output" time="0.002">
+        </testcase>
+    </testsuite>
+</testsuites>

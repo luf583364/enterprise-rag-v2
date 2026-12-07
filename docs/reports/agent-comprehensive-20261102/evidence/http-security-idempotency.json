@@ -1,0 +1,14 @@
+{
+  "completed_duplicate_same_run": true,
+  "duplicate_no_new_model_or_tool": true,
+  "different_input_rejected": true,
+  "other_actor_run_hidden": true,
+  "other_actor_file_hidden": true,
+  "other_actor_session_denied": true,
+  "expired_resume_rejected": true,
+  "cursor_no_duplicate_events": true,
+  "negative_cursor_rejected": true,
+  "anonymous_run_denied": true,
+  "anonymous_file_denied": true,
+  "logout_denied": true
+}

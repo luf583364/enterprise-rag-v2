@@ -1,0 +1,252 @@
+[
+  {
+    "domain": "sales",
+    "captured_at": "2026-10-26T15:58:29.996674+00:00",
+    "readonly": true,
+    "db_slot": "sales_db",
+    "query": "SELECT ORDER_NUM,ORDER_DATE,ORDER_TYPE,STATE_NAME,BUY_COMPANY_NAME,TOTAL_AMOUNT,REAL_TOTAL_PRICE FROM DISSUSER.LF_CESHI WHERE ORDER_NUM IN (SELECT ORDER_NUM FROM DISSUSER.LF_CESHI WHERE ORDER_DATE >= DATE '2025-01-01' AND ORDER_DATE < DATE '2026-01-01')",
+    "raw_rows": 24500,
+    "raw_stream_sha256": "a618ae4196f6e699a7e42889f2155c6b8c34e6c45b413ff1fc500a6433d8b613",
+    "distinct_keys": 24500,
+    "rejected": {
+      "conflicting_headers": 0,
+      "invalid_date": 0,
+      "outside_period_or_state": 122
+    },
+    "months": {
+      "2025-01": {
+        "count": 2049,
+        "amount": "1418332346",
+        "payable": "1418332346",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-02": {
+        "count": 1498,
+        "amount": "914421936",
+        "payable": "914421936",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-03": {
+        "count": 1661,
+        "amount": "994068490.00",
+        "payable": "994068490.00",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-04": {
+        "count": 1675,
+        "amount": "967212548.25",
+        "payable": "967212548.25",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-05": {
+        "count": 2069,
+        "amount": "1239708177",
+        "payable": "1239708177",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-06": {
+        "count": 2107,
+        "amount": "1133068677.5",
+        "payable": "1133068677.5",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-07": {
+        "count": 2687,
+        "amount": "1585355492.25",
+        "payable": "1585355492.25",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-08": {
+        "count": 2252,
+        "amount": "1330971801.50",
+        "payable": "1330971801.50",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-09": {
+        "count": 2331,
+        "amount": "1431684817.0",
+        "payable": "1431684817.0",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-10": {
+        "count": 1796,
+        "amount": "921304711",
+        "payable": "921304711",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-11": {
+        "count": 2052,
+        "amount": "1110489140",
+        "payable": "1110489140",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-12": {
+        "count": 2201,
+        "amount": "1158161307.25",
+        "payable": "1158161307.25",
+        "quantity": "0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      }
+    }
+  },
+  {
+    "domain": "logistics",
+    "captured_at": "2026-10-26T15:59:56.927638+00:00",
+    "readonly": true,
+    "db_slot": "express_db",
+    "query": "SELECT EXPRESS_NUM,ORDER_NUM,TRANSPORT_TONNE,LEAVE_OUT_DATE,EXP_COMPANY,EXP_FREIGHT,STATE_NAME FROM EXPUSER.LF_CESHI WHERE EXPRESS_NUM IN (SELECT EXPRESS_NUM FROM EXPUSER.LF_CESHI WHERE SUBSTR(TRIM(LEAVE_OUT_DATE),1,4) = '2025')",
+    "raw_rows": 65528,
+    "raw_stream_sha256": "431f53eab8b70ea1e69188a85af57b9e2a2addfb22261b99942a890639a74b72",
+    "distinct_keys": 65522,
+    "rejected": {
+      "conflicting_headers": 0,
+      "invalid_date": 0,
+      "outside_period_or_state": 0
+    },
+    "months": {
+      "2025-01": {
+        "count": 5167,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "150017.0",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-02": {
+        "count": 5371,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "154999.600",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-03": {
+        "count": 4627,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "132336.975",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-04": {
+        "count": 4011,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "116374.000",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-05": {
+        "count": 4887,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "141402.60",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-06": {
+        "count": 5667,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "164209.05",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-07": {
+        "count": 6001,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "172396.225",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-08": {
+        "count": 6465,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "183898.250",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-09": {
+        "count": 6044,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "174441.00",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-10": {
+        "count": 5730,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "166159.85",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-11": {
+        "count": 5437,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "157191.4",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      },
+      "2025-12": {
+        "count": 6115,
+        "amount": "0",
+        "payable": "0",
+        "quantity": "177490.175",
+        "null_amount": 0,
+        "null_payable": 0,
+        "null_quantity": 0
+      }
+    }
+  }
+]

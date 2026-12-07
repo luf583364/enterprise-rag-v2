@@ -1,0 +1,473 @@
+{
+  "observed_at": "2026-11-05 08:31:51 UTC",
+  "source": "enterprise_rag_v2_readonly existing authenticated management APIs",
+  "scope": "catalog metadata only; no document body, embedding or retrieval quality test",
+  "catalogs": [
+    {
+      "kb_id": "pdf",
+      "name": "测试",
+      "active_release_id": "release-17784424f9d447e4b5a584732ce29954",
+      "document_count": 9,
+      "chunk_count": 2748,
+      "documents": [
+        {
+          "document_id": "017a5296e36c46a1918a13c0a9c0fcb3",
+          "content_hash": "0e4a7c0139b2f6128adce73e354b1f2a82c7d6601ae7aae82f1a89c595470fe9",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 563
+        },
+        {
+          "document_id": "26440fa054d64fccb8b89f2ceed55df0",
+          "content_hash": "70aa2d147f37c49402247335760422397fe2b18cd24645515a46aea0221f21af",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 90
+        },
+        {
+          "document_id": "39e345dadc484c2bb75de53242081d5c",
+          "content_hash": "7bf7346cdb9ac83a2e5e4ae42d98188dd07b181cb0fbb59ce69f2855f3c947c0",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 113
+        },
+        {
+          "document_id": "4a5f17e45032467993d99037633c8a8a",
+          "content_hash": "a4e5a648d1482442c280326585542fc17971beaebe00a648b1c154c86be66611",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 20
+        },
+        {
+          "document_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+          "content_hash": "a849c9ea77bcf6319e0e0045aa8a8c33c989f080079d47c09c777e2423040be2",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 937
+        },
+        {
+          "document_id": "764aacb42cef45ad8eb1651caa534e02",
+          "content_hash": "491051a6a7d6c5361536e4c665bcb642c47112b598f422766b0dc4e0dcf8e55b",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 13
+        },
+        {
+          "document_id": "8e22a42e48794b10989b48629a9dadd5",
+          "content_hash": "0cd34418502e7a4e3ea5645655e88a676df0a362ccce1c2b495fc5544e51cc7e",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 974
+        },
+        {
+          "document_id": "a697fce7fe0e4be081dc693bd9453dc9",
+          "content_hash": "59eff82a06e495fb2fd825d64fc0bb970965516358efdb052f479ba2fa0d7316",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 13
+        },
+        {
+          "document_id": "e3f2b7844593441d90fd2645b5890e21",
+          "content_hash": "1acef64de0428539f9c674a2e2d3352cd62948e84781cc395d518499431c23e2",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 25
+        }
+      ]
+    },
+    {
+      "kb_id": "知识库",
+      "name": "知识库",
+      "active_release_id": "release-5ee5bc561e564373baa327c8224f2cb4",
+      "document_count": 15,
+      "chunk_count": 273,
+      "documents": [
+        {
+          "document_id": "098498b61d4e4a319e519bce0db13ae7",
+          "content_hash": "708d3435d1cd48692810c0ebb417341ee2c00550a2eab98e88c30427effeacef",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 14
+        },
+        {
+          "document_id": "260ed137eef04706b6ce34d7ab837926",
+          "content_hash": "048aa869fa9b3883d2a26a9fa597f61c565dd078f435742bc8dce7d2cfd22aea",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 40
+        },
+        {
+          "document_id": "2c3c61e6e515464e9ddf897cae8517ec",
+          "content_hash": "c0063a4fbf0163b1a1819e95c2ffcf0d33fe059194eab50ec33f556c14d892f2",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 22
+        },
+        {
+          "document_id": "39a2a7d306f742d6a5cec2985dc78ae8",
+          "content_hash": "191972faccbd647c9f4824bd68b3fdd619825b7066184e91be795c93c744fa53",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 11
+        },
+        {
+          "document_id": "44c3b30ad1544fdb983e0925b1018a95",
+          "content_hash": "28028f36819e7d68625c3f9470bf2db808fd38b896797d8f6ae936395dba62cc",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 18
+        },
+        {
+          "document_id": "451ad8591620433ab5036243a49297ed",
+          "content_hash": "e8d71f75d2ee2cead3b78ca44204b8e215da56413c6fef51fb264765b83d5a72",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 11
+        },
+        {
+          "document_id": "580afca8976746789f94417e04862578",
+          "content_hash": "5f6892053cdd97727b91416f1872058926592e68a07eac7d6228191db88555f2",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 10
+        },
+        {
+          "document_id": "6aac14457e704a89849c92ca5638b89e",
+          "content_hash": "79984c2fddca5656f1caf96251bfd5a1bc20b83f9f75a4590285bd206dd25191",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 25
+        },
+        {
+          "document_id": "6ac00825b5584c759dbaac57d28fe0d4",
+          "content_hash": "f72492a69d29a2e8fb7233d65c7d69af016205553f2d8f723bfc9066eee8c6f7",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 11
+        },
+        {
+          "document_id": "b01972533b344561ba6d3a0d3ed0e24a",
+          "content_hash": "72890e6016bdcd39e8ca4d38d54a15c43ffa693498febcd32df688d1e7e06a6b",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 28
+        },
+        {
+          "document_id": "b1bdb84bf192420e8602d5ffb30eb9af",
+          "content_hash": "d93595e7228ed942ad25572fff49f322f3ab0e37a0d6c48140e6fd2d841151d5",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 16
+        },
+        {
+          "document_id": "b585b24929304408a82070bd608f0733",
+          "content_hash": "5a0ef588ddd94035dba8eb68837985eb8c0ad8a922236c633b67de938e781ff5",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 20
+        },
+        {
+          "document_id": "c836d470bc464696bbea7bfbfd843b85",
+          "content_hash": "2c6856b57eeabbe2fa9d42ca6d0786f73f4de126d177adeb92aec0ac0e6e96af",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 12
+        },
+        {
+          "document_id": "daa4d009ac894004a5244993ae73dc28",
+          "content_hash": "ea4a78d160b70540d029d5bb4fd5c4eb04046267a8977b605fe8bb9e5e4b50cf",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 13
+        },
+        {
+          "document_id": "ea21e276b52b48c0a17cf0bd0a5dd827",
+          "content_hash": "e90f8d8a064b8c75f3a174305e9416a0b3924fc3f5559ed62f9f5713f1eaf0e4",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 22
+        }
+      ]
+    },
+    {
+      "kb_id": "PP",
+      "name": "数据相关",
+      "active_release_id": "release-eef8846a1b2c412aa9b64057d4b0f2de",
+      "document_count": 15,
+      "chunk_count": 673,
+      "documents": [
+        {
+          "document_id": "0ac6d538e8874f0b9fc9f429e7e80bc0",
+          "content_hash": "120257e8563ff9316bec263337d3c6a7e316df65fab7ea3126f302f7f83fba04",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 23
+        },
+        {
+          "document_id": "1c4e5362769b4d8387024a29467e689b",
+          "content_hash": "8b3e2e2009797415db0b7ea5056175e60b73ee5102f89d458c4dbabbdfc5865f",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 74
+        },
+        {
+          "document_id": "1d8c9522fd5b424f94012a6c0f045df9",
+          "content_hash": "ba99f8fbcb517dc80bf7d4f95081a280d8921cca7b9d68270f964b491d94e4a3",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 154
+        },
+        {
+          "document_id": "3f548131e68f4884b6ac47c8892c0f11",
+          "content_hash": "42c742f648b30d74ff622d7e46c37dfba868b5c62656435f4f3a957886834e54",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 21
+        },
+        {
+          "document_id": "50bdf1c17e01456fb245e82be3900e21",
+          "content_hash": "f4bf6b8bc9a2f983a5d004475ffd1550c5288cb7859f6b7f346abcc80e748eb0",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 38
+        },
+        {
+          "document_id": "55f9d6da36e746d68a76799dbe14824c",
+          "content_hash": "c5a51bbd6b194c76a257976825ebb7d7f4a1a606fca710f485c88927f8a72db4",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 36
+        },
+        {
+          "document_id": "605481c8cb7047a88ef590a2b81b7510",
+          "content_hash": "c6a637a251d2b432a6af46dced3d0766b1bb2c07c8b7c1447679b65763595323",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 21
+        },
+        {
+          "document_id": "63ed5017460342cc93bebbb136ee668a",
+          "content_hash": "4ad6e883f03bc3baf1e03e370b7346abc57b9e88f4eeb3a5728075941d080595",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 37
+        },
+        {
+          "document_id": "6b1b1eef12514366b0ec0fc23e24851c",
+          "content_hash": "6442d6418393b0633d5d949d6325566f7d166400c0d6a8221115eb3620a65cc9",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 50
+        },
+        {
+          "document_id": "7710a667fa984d2c86b68c1ab5fbfa1e",
+          "content_hash": "e8175b1e22aefc422668edfab8b75b3ae7418110a9918a726ca67301173fe5b9",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 52
+        },
+        {
+          "document_id": "7e10f48b7aa24fa5866dedd087a1f918",
+          "content_hash": "3cc9b0975dc13be45b92e9a4fa43c40425c3a620fdb443e77074bf846b7a4ff4",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 22
+        },
+        {
+          "document_id": "9ada471484bf4a0ea8e619b4482cbdc6",
+          "content_hash": "3e7bc350fb6fc416590bb74beead5a1b6b0e40d83df08a457bf98e52dc60fb65",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 21
+        },
+        {
+          "document_id": "9f1ecfcd64df4a98bbf2d46766103cf6",
+          "content_hash": "2271d8363dfcb432807f386a44f266e4ec3aad405dcbb4825e66b8cc7681a6d2",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 22
+        },
+        {
+          "document_id": "c20e08a7f10f41e3b75afd96c5974be4",
+          "content_hash": "3cb033601e072718fe88f3311e6375da14d41bed254fa025631338718a25d775",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 81
+        },
+        {
+          "document_id": "dbe11ded80da4b66855d40d4764e5e9c",
+          "content_hash": "995426449bf5e78efd06ad3b4fa8964b1324fd4567ea41ca7cacd37c6dcc44f5",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 21
+        }
+      ]
+    },
+    {
+      "kb_id": "xls和xlsx",
+      "name": "PP发货",
+      "active_release_id": null,
+      "document_count": 1,
+      "chunk_count": null,
+      "documents": [
+        {
+          "document_id": "8d9437e568ae4854ae0862309a435025",
+          "content_hash": "24061695def007e62e63999e21802814c5a0baff3303547b762bdaa18691f2e6",
+          "status": "pending_activation",
+          "enabled": true,
+          "chunk_count": null
+        }
+      ]
+    },
+    {
+      "kb_id": "xlsx",
+      "name": "采购款",
+      "active_release_id": "release-db4183d042da46bcbaa015950fb1168e",
+      "document_count": 1,
+      "chunk_count": 91,
+      "documents": [
+        {
+          "document_id": "69052861e7f844b1aa48b2343d4e4822",
+          "content_hash": "c1a33ac09e3e686469f80ffbd93d3719c3275d78bb4b8ca813adc7f872343ce1",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 91
+        }
+      ]
+    },
+    {
+      "kb_id": "procurement-v2",
+      "name": "采购款知识库 V2",
+      "active_release_id": null,
+      "document_count": 1,
+      "chunk_count": null,
+      "documents": [
+        {
+          "document_id": "cac47018f91941b6b076d46012cb826d",
+          "content_hash": "c1a33ac09e3e686469f80ffbd93d3719c3275d78bb4b8ca813adc7f872343ce1",
+          "status": "pending_activation",
+          "enabled": true,
+          "chunk_count": null
+        }
+      ]
+    },
+    {
+      "kb_id": "policy-v2",
+      "name": "企业制度知识库 V2",
+      "active_release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+      "document_count": 13,
+      "chunk_count": 133,
+      "documents": [
+        {
+          "document_id": "04c631bdfece4473b8fa7db1df2d9d2f",
+          "content_hash": "98830c6f3899bcbf5eccbc55d858c3e78567e01d46e7771f09594d4a7c9550bd",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        },
+        {
+          "document_id": "08c51cdedfe944908a0b26beae686b7b",
+          "content_hash": "85928ed9e574af2cf69c87fa58238b695e7eb32a942a28308935fddc64f5134f",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        },
+        {
+          "document_id": "1142117b3b4b4cdab3e4a87014570ca0",
+          "content_hash": "4e7884d1a1d3f6d541920799326741564f68f6a67f1479e64d220f3695572926",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 5
+        },
+        {
+          "document_id": "1e399641e8214ab99ae85df7088f96e4",
+          "content_hash": "ba2d089ab2ea37334541d8c3997e29b8333c3aba52fbab32a756923ee6c1f380",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 94
+        },
+        {
+          "document_id": "33f6a8827afd40178724328e3680cddd",
+          "content_hash": "4df9cfdf9bbaeac495ac488faa1e97e5748c5a4d8893cebdf4aa92d764d6cd0a",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        },
+        {
+          "document_id": "3726f40c24ef484383f54465de21d0e5",
+          "content_hash": "4df9cfdf9bbaeac495ac488faa1e97e5748c5a4d8893cebdf4aa92d764d6cd0a",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        },
+        {
+          "document_id": "3f9d95fc15934c41838dce607a3b154c",
+          "content_hash": "98830c6f3899bcbf5eccbc55d858c3e78567e01d46e7771f09594d4a7c9550bd",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        },
+        {
+          "document_id": "4386c83ae8754e16a75fcbde179d371b",
+          "content_hash": "6095e22c8a655d2955f36821662b6d6c657c133ff13c5515703cf63b3a1dcb8f",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 19
+        },
+        {
+          "document_id": "43d36788a8d64faea21123ac1ebe1d0b",
+          "content_hash": "10b1381a7049e83922cbb2473aabf86af2bcd7da235a26be22fe270adef70c94",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        },
+        {
+          "document_id": "5c3b669b71b441329e4f872aa0f8578b",
+          "content_hash": "8581d1948f091b0a1c786de57921e0f2b5611cf5d815a54c083e85a59f27c4a6",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        },
+        {
+          "document_id": "5e6136c3334345a3852680b03653e167",
+          "content_hash": "62aeefc22792d05db79a7c25f3117042a3cdd3059511beddd24281a3bef03351",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        },
+        {
+          "document_id": "7349e8d924f343a58008ae6ec3577583",
+          "content_hash": "fdd7f43e6abce81bbcf3ede8668f4d0b55bfb1008bda73c209ccc7bfeb179ef7",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 6
+        },
+        {
+          "document_id": "7438418b9777439d9a6d679dec49edc5",
+          "content_hash": "282f4debf1d1764f40306c0a0c20c6ab728458585ff46fbc6835ea86898cacd7",
+          "status": "active",
+          "enabled": true,
+          "chunk_count": 1
+        }
+      ]
+    }
+  ],
+  "duplicate_groups_within_kb": [
+    {
+      "kb_id": "policy-v2",
+      "content_hash": "98830c6f3899bcbf5eccbc55d858c3e78567e01d46e7771f09594d4a7c9550bd",
+      "document_ids": [
+        "04c631bdfece4473b8fa7db1df2d9d2f",
+        "3f9d95fc15934c41838dce607a3b154c"
+      ]
+    },
+    {
+      "kb_id": "policy-v2",
+      "content_hash": "4df9cfdf9bbaeac495ac488faa1e97e5748c5a4d8893cebdf4aa92d764d6cd0a",
+      "document_ids": [
+        "33f6a8827afd40178724328e3680cddd",
+        "3726f40c24ef484383f54465de21d0e5"
+      ]
+    }
+  ]
+}

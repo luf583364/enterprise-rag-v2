@@ -1,0 +1,602 @@
+{
+  "release_id": "release-17784424f9d447e4b5a584732ce29954",
+  "index_id": "document-index-4ec17929c7c344b2a7a2264e92e1b95f",
+  "descriptor_sha256": "d13f1b9f4775b1c64786e35a8dbadd7249f8c70ff94cb03435a117106f1962c7",
+  "records": 2748,
+  "files": 9,
+  "vector_dimensions": {
+    "2048": 2748
+  },
+  "invalid_vectors": 0,
+  "fingerprints_match_index": true,
+  "queries": [
+    {
+      "query": "介绍一下东华能源？",
+      "before": {
+        "rank_ms": 51.2,
+        "positive_matches": 61,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 43,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 44,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 47
+        },
+        "top20_ids": [
+          "764aacb42cef45ad8eb1651caa534e02:prose:0",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:3",
+          "39e345dadc484c2bb75de53242081d5c:prose:21",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:116",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:14",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:210",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:27",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:343",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:345",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:66",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-29:table_text:r4",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "764aacb42cef45ad8eb1651caa534e02:prose:10"
+        ],
+        "display_ids": [
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:3",
+          "764aacb42cef45ad8eb1651caa534e02:prose:0",
+          "39e345dadc484c2bb75de53242081d5c:prose:21",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:116",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:13"
+        ]
+      },
+      "after": {
+        "rank_ms": 91.77,
+        "positive_matches": 58,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 16,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 12,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 1
+        },
+        "top20_ids": [
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t9:table_text:r6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "8e22a42e48794b10989b48629a9dadd5:prose:294",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "764aacb42cef45ad8eb1651caa534e02:prose:10",
+          "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "8e22a42e48794b10989b48629a9dadd5:prose:218"
+        ],
+        "display_ids": [
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "764aacb42cef45ad8eb1651caa534e02:prose:10"
+        ]
+      }
+    },
+    {
+      "query": "我想了解东华能源",
+      "before": {
+        "rank_ms": 51.08,
+        "positive_matches": 59,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 41,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 42,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 46
+        },
+        "top20_ids": [
+          "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "39e345dadc484c2bb75de53242081d5c:prose:21",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:116",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:14",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:210",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:27",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:343",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:345",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:66",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-29:table_text:r4",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "764aacb42cef45ad8eb1651caa534e02:prose:10",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "764aacb42cef45ad8eb1651caa534e02:prose:8"
+        ],
+        "display_ids": [
+          "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "39e345dadc484c2bb75de53242081d5c:prose:21",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:116",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1"
+        ]
+      },
+      "after": {
+        "rank_ms": 88.87,
+        "positive_matches": 58,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 16,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 12,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 1
+        },
+        "top20_ids": [
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t9:table_text:r6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "8e22a42e48794b10989b48629a9dadd5:prose:294",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "764aacb42cef45ad8eb1651caa534e02:prose:10",
+          "e3f2b7844593441d90fd2645b5890e21:prose:12",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "8e22a42e48794b10989b48629a9dadd5:prose:218"
+        ],
+        "display_ids": [
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "764aacb42cef45ad8eb1651caa534e02:prose:10"
+        ]
+      }
+    },
+    {
+      "query": "东华能源公司概况",
+      "before": {
+        "rank_ms": 50.86,
+        "positive_matches": 94,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 1,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 31,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 35
+        },
+        "top20_ids": [
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:178",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "39e345dadc484c2bb75de53242081d5c:prose:21",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:116",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:210",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:27",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:345",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:66",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-29:table_text:r4",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "764aacb42cef45ad8eb1651caa534e02:prose:8",
+          "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t21:table_text:r4",
+          "8e22a42e48794b10989b48629a9dadd5:prose:0"
+        ],
+        "display_ids": [
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:178",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "39e345dadc484c2bb75de53242081d5c:prose:21",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "764aacb42cef45ad8eb1651caa534e02:prose:7"
+        ]
+      },
+      "after": {
+        "rank_ms": 88.43,
+        "positive_matches": 94,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 2,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 12,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 4
+        },
+        "top20_ids": [
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:294",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t9:table_text:r6",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "8e22a42e48794b10989b48629a9dadd5:prose:218",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "e3f2b7844593441d90fd2645b5890e21:prose:5",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:2"
+        ],
+        "display_ids": [
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1"
+        ]
+      }
+    },
+    {
+      "query": "东华能源有几个生产基地？",
+      "before": {
+        "rank_ms": 52.23,
+        "positive_matches": 156,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 6,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 10,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 11
+        },
+        "top20_ids": [
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:14",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "8e22a42e48794b10989b48629a9dadd5:prose:178",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "e3f2b7844593441d90fd2645b5890e21:prose:10",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:204",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "39e345dadc484c2bb75de53242081d5c:prose:21",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:116",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:139",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:210",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:343",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:344",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:345",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:7",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-29:table_text:r4"
+        ],
+        "display_ids": [
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:14",
+          "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "e3f2b7844593441d90fd2645b5890e21:prose:10",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1"
+        ]
+      },
+      "after": {
+        "rank_ms": 87.78,
+        "positive_matches": 156,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 4,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 7,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 2
+        },
+        "top20_ids": [
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "8e22a42e48794b10989b48629a9dadd5:prose:178",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r6",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r1",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:204",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r5",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-46:table_text:r4",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:pymupdf-p-14:table_text:r6",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "a697fce7fe0e4be081dc693bd9453dc9:a697fce7fe0e4be081dc693bd9453dc9:t1:table_text:r1",
+          "8e22a42e48794b10989b48629a9dadd5:8e22a42e48794b10989b48629a9dadd5:t34:table_text:r1"
+        ],
+        "display_ids": [
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:204",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1"
+        ]
+      }
+    },
+    {
+      "query": "茂名碳纤维公司什么时候成立？",
+      "before": {
+        "rank_ms": 53.3,
+        "positive_matches": 827,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 10,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 60,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 11
+        },
+        "top20_ids": [
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:210",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "8e22a42e48794b10989b48629a9dadd5:prose:182",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "39e345dadc484c2bb75de53242081d5c:prose:21",
+          "39e345dadc484c2bb75de53242081d5c:prose:32",
+          "39e345dadc484c2bb75de53242081d5c:prose:55",
+          "39e345dadc484c2bb75de53242081d5c:prose:72",
+          "39e345dadc484c2bb75de53242081d5c:prose:75",
+          "39e345dadc484c2bb75de53242081d5c:prose:85",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:113",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:114",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:120"
+        ],
+        "display_ids": [
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:182",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11"
+        ]
+      },
+      "after": {
+        "rank_ms": 94.18,
+        "positive_matches": 827,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 6,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": 54,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": 2
+        },
+        "top20_ids": [
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:210",
+          "764aacb42cef45ad8eb1651caa534e02:prose:12",
+          "8e22a42e48794b10989b48629a9dadd5:prose:182",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:347",
+          "39e345dadc484c2bb75de53242081d5c:prose:75",
+          "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "8e22a42e48794b10989b48629a9dadd5:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:10",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:346",
+          "39e345dadc484c2bb75de53242081d5c:prose:55",
+          "8e22a42e48794b10989b48629a9dadd5:prose:129",
+          "8e22a42e48794b10989b48629a9dadd5:prose:20",
+          "8e22a42e48794b10989b48629a9dadd5:prose:107"
+        ],
+        "display_ids": [
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "e3f2b7844593441d90fd2645b5890e21:prose:0",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:297",
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0",
+          "8e22a42e48794b10989b48629a9dadd5:prose:2",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:210",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11"
+        ]
+      }
+    },
+    {
+      "query": "银河航天基地的联系电话是什么？",
+      "before": {
+        "rank_ms": 53.03,
+        "positive_matches": 26,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 25,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": null,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": null
+        },
+        "top20_ids": [
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:110",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:184",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "8e22a42e48794b10989b48629a9dadd5:prose:161",
+          "39e345dadc484c2bb75de53242081d5c:prose:17",
+          "39e345dadc484c2bb75de53242081d5c:prose:57",
+          "39e345dadc484c2bb75de53242081d5c:prose:72",
+          "39e345dadc484c2bb75de53242081d5c:prose:85",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:114",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:13",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:14",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:142",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:144",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:297",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "764aacb42cef45ad8eb1651caa534e02:prose:12",
+          "764aacb42cef45ad8eb1651caa534e02:prose:6",
+          "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "764aacb42cef45ad8eb1651caa534e02:prose:9",
+          "8e22a42e48794b10989b48629a9dadd5:prose:102"
+        ],
+        "display_ids": [
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:110",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:184",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "8e22a42e48794b10989b48629a9dadd5:prose:161",
+          "39e345dadc484c2bb75de53242081d5c:prose:17",
+          "39e345dadc484c2bb75de53242081d5c:prose:57",
+          "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "8e22a42e48794b10989b48629a9dadd5:prose:102"
+        ]
+      },
+      "after": {
+        "rank_ms": 87.71,
+        "positive_matches": 26,
+        "target_ranks": {
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:0": 24,
+          "a697fce7fe0e4be081dc693bd9453dc9:prose:1": null,
+          "e3f2b7844593441d90fd2645b5890e21:prose:0": null
+        },
+        "top20_ids": [
+          "8e22a42e48794b10989b48629a9dadd5:prose:161",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "8e22a42e48794b10989b48629a9dadd5:prose:102",
+          "764aacb42cef45ad8eb1651caa534e02:prose:12",
+          "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:184",
+          "8e22a42e48794b10989b48629a9dadd5:prose:238",
+          "764aacb42cef45ad8eb1651caa534e02:prose:1",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:114",
+          "764aacb42cef45ad8eb1651caa534e02:prose:9",
+          "39e345dadc484c2bb75de53242081d5c:prose:57",
+          "8e22a42e48794b10989b48629a9dadd5:prose:95",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:110",
+          "39e345dadc484c2bb75de53242081d5c:prose:17",
+          "39e345dadc484c2bb75de53242081d5c:prose:85",
+          "e3f2b7844593441d90fd2645b5890e21:prose:9",
+          "8e22a42e48794b10989b48629a9dadd5:prose:9",
+          "764aacb42cef45ad8eb1651caa534e02:prose:6",
+          "8e22a42e48794b10989b48629a9dadd5:prose:129",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:13"
+        ],
+        "display_ids": [
+          "8e22a42e48794b10989b48629a9dadd5:prose:161",
+          "764aacb42cef45ad8eb1651caa534e02:prose:11",
+          "764aacb42cef45ad8eb1651caa534e02:prose:7",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:184",
+          "39e345dadc484c2bb75de53242081d5c:prose:57",
+          "8e22a42e48794b10989b48629a9dadd5:prose:95",
+          "54a4365eb8d54729aa6e9e1cec612c1d:prose:110",
+          "39e345dadc484c2bb75de53242081d5c:prose:17"
+        ]
+      }
+    }
+  ],
+  "originals": [
+    {
+      "file_id": "a697fce7fe0e4be081dc693bd9453dc9",
+      "sha256": "59eff82a06e495fb2fd825d64fc0bb970965516358efdb052f479ba2fa0d7316",
+      "bytes": 23231,
+      "blocks": 27,
+      "tables": 2,
+      "before_prose_chunks": 4,
+      "after_prose_chunks": 4,
+      "before_over_600": 0,
+      "after_over_600": 0,
+      "source_text_preserved_by_page": true,
+      "quality_stats": {
+        "input": 4,
+        "kept": 4,
+        "dropped_tiny": 0,
+        "dropped_dup": 0
+      },
+      "builder_records": 13,
+      "builder_quality_stats": {
+        "input": 25,
+        "kept": 13,
+        "dropped_tiny": 0,
+        "dropped_dup": 12
+      },
+      "low_quality_pdf_blocks": 0,
+      "pdf_page120_soft_wrap": null
+    },
+    {
+      "file_id": "e3f2b7844593441d90fd2645b5890e21",
+      "sha256": "1acef64de0428539f9c674a2e2d3352cd62948e84781cc395d518499431c23e2",
+      "bytes": 140705,
+      "blocks": 73,
+      "tables": 2,
+      "before_prose_chunks": 19,
+      "after_prose_chunks": 19,
+      "before_over_600": 1,
+      "after_over_600": 0,
+      "source_text_preserved_by_page": true,
+      "quality_stats": {
+        "input": 19,
+        "kept": 19,
+        "dropped_tiny": 0,
+        "dropped_dup": 0
+      },
+      "builder_records": 25,
+      "builder_quality_stats": {
+        "input": 25,
+        "kept": 25,
+        "dropped_tiny": 0,
+        "dropped_dup": 0
+      },
+      "low_quality_pdf_blocks": 0,
+      "pdf_page120_soft_wrap": null
+    },
+    {
+      "file_id": "54a4365eb8d54729aa6e9e1cec612c1d",
+      "sha256": "a849c9ea77bcf6319e0e0045aa8a8c33c989f080079d47c09c777e2423040be2",
+      "bytes": 8534756,
+      "blocks": 358,
+      "tables": 126,
+      "before_prose_chunks": 358,
+      "after_prose_chunks": 553,
+      "before_over_600": 173,
+      "after_over_600": 0,
+      "source_text_preserved_by_page": true,
+      "quality_stats": {
+        "input": 553,
+        "kept": 548,
+        "dropped_tiny": 5,
+        "dropped_dup": 0
+      },
+      "builder_records": 1128,
+      "builder_quality_stats": {
+        "input": 1165,
+        "kept": 1128,
+        "dropped_tiny": 5,
+        "dropped_dup": 32
+      },
+      "low_quality_pdf_blocks": 0,
+      "pdf_page120_soft_wrap": true
+    }
+  ]
+}

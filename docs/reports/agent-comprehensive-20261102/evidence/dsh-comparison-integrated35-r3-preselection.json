@@ -1,0 +1,33 @@
+{
+  "frozen_at_utc": "2026-11-03T06:26:50.728007+00:00",
+  "reviewer": "dsh_entry",
+  "basis": "actual integrated35 R2 workbook before R3; explicit expression-training methods only",
+  "run_id": "40777440d71985a4ba5310cca2b564786ca649cdaa025343cdf8b60dc1b6b1e4",
+  "sha256": "8e3567373a6866d7f04fe3f0365b06f9040a9263a9f052bd1fb7af33683a2eeb",
+  "worksheet": "行动清单",
+  "rows": [
+    [
+      "主题",
+      "行动建议",
+      "具体做法",
+      "来源类型"
+    ],
+    [
+      "人生意义与嘴笨等观点的甄别",
+      "区分材料中的观点与事实，引用其立场而非当作依据",
+      "阅读时把关于人生意义、逻辑缺失成因、过程优于结局、二狗业务作用等主张视为讲者个人观点，仅在写作或工作中作为立场引述",
+      "补充建议"
+    ],
+    [
+      "二狗专访中物质条件筛选做法",
+      "在阅读或引用时，将这套问车房钱的问答方式视为二狗一方的具体做法，结合自身处境再作判断",
+      "引用或评估其做法时，结合个人具体情况与自身价值观再作判断，不把该做法当作普遍标准直接套用",
+      "补充建议"
+    ]
+  ],
+  "expected_retained_excel_rows": [],
+  "r2_recommendations_preserved": true,
+  "original_expression_methods_in_current_table": false,
+  "boundary": "Row 2 concerns evaluating and citing viewpoints, not an explicit retelling/writing practice. Broad writing-quality relevance is ambiguous and cannot justify relabeling it as an original expression-training method. Empty output is not end-to-end task success.",
+  "r3_evidence_present_at_freeze": []
+}

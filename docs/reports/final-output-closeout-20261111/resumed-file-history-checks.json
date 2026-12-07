@@ -1,0 +1,8 @@
+{
+  "mode": "recorded_actual_model_events_real_server_memory_sqlite",
+  "body_equal": true,
+  "file_event_equal": true,
+  "artifact_path_hash_verified": true,
+  "sha256": "00c22337c2d36ed825a488c4ab68c4607b28e0ddd9c49ed7bf8bbb4714c2df4f",
+  "shared_service": false
+}

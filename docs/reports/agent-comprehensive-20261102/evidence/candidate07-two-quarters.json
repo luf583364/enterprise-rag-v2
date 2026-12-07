@@ -1,0 +1,129 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "查询2025年第一季度和第三季度各个月的销售订单数，两个季度都完整展示，不生成文件。",
+    "session_id": "6864989a82ad49a4baa7e9cf4fafff46",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "34668f2d-e2e2-403a-8b35-50cb280d8051",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 24.766194600000745,
+  "first_result_seconds": 24.60397749999902,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "ac6d47f1-090a-4dc4-8603-0a10561eb537",
+      "session_id": "6864989a82ad49a4baa7e9cf4fafff46",
+      "timestamp": "2026-11-02T07:29:27.134901+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ac6d47f1-090a-4dc4-8603-0a10561eb537",
+        "agent_run_id": "9ae0adf7f94f154a56709bed44c4918e25850d9d16b8b829ff3223bc7a75bd9e",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ac6d47f1-090a-4dc4-8603-0a10561eb537",
+        "agent_run_id": "9ae0adf7f94f154a56709bed44c4918e25850d9d16b8b829ff3223bc7a75bd9e",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "sales_month",
+        "sales_order_count"
+      ],
+      "rows": [
+        [
+          "2025-01",
+          2049
+        ],
+        [
+          "2025-02",
+          1498
+        ],
+        [
+          "2025-03",
+          1661
+        ],
+        [
+          "2025-07",
+          2687
+        ],
+        [
+          "2025-08",
+          2252
+        ],
+        [
+          "2025-09",
+          2331
+        ]
+      ],
+      "table_name": null,
+      "presentation": null,
+      "source": {
+        "version": "table-source.v1",
+        "source_kind": "analytics",
+        "source_profile": "validation_snapshot",
+        "source_id": "sales_lf_2024_2025",
+        "source_name": null
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "ac6d47f1-090a-4dc4-8603-0a10561eb537",
+        "agent_run_id": "9ae0adf7f94f154a56709bed44c4918e25850d9d16b8b829ff3223bc7a75bd9e",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "2025-01-01 至 2025-04-01（结束日不含）的月度结果。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2025-07-01 至 2025-10-01（结束日不含）的月度结果。"
+    },
+    {
+      "type": "done",
+      "request_id": "ac6d47f1-090a-4dc4-8603-0a10561eb537",
+      "latency_ms": 20296
+    }
+  ]
+}

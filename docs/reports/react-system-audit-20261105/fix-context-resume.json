@@ -1,0 +1,17 @@
+{
+  "before_error": "TypeError",
+  "after_error": null,
+  "before_operations": 132,
+  "after_operations": 132,
+  "new_query_calls": 0,
+  "accepted_model_inputs": 1,
+  "max_wire_messages": 256,
+  "recovered_call_1": true,
+  "event_types": [
+    "start",
+    "answer_delta",
+    "task_progress",
+    "done"
+  ],
+  "final_status": "completed"
+}

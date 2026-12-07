@@ -1,0 +1,48 @@
+{
+  "sources": [
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "6c4af2050dd80d387dfbb99d54d281b095b8ae3cf4e2dff39ea2a1307a4d350b",
+      "source_sha256": "b8ed143f38f80d1ffbf0ad004c3b5c6eb1658388fbb5f8625b5a42a888c02bcf",
+      "isolated_sha256": "b8ed143f38f80d1ffbf0ad004c3b5c6eb1658388fbb5f8625b5a42a888c02bcf"
+    },
+    {
+      "path": "apps/api/app/application/claim_verifier_v2.py",
+      "before_sha256": "cb02591aac6fe7138b157b9abe8a1e3b1d294aabf5f342efcdddd9d0ccef2d50",
+      "source_sha256": "4abc410e63df235770b4ffcbe699f2d8e5049ee416049710ee2cdfb6aee631d0",
+      "isolated_sha256": "4abc410e63df235770b4ffcbe699f2d8e5049ee416049710ee2cdfb6aee631d0"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "before_sha256": "9b585c2a2f8ab5e810eb9b833d9d7e0d34a04e80b0e6795ca1bc8aa46f1e2758",
+      "source_sha256": "dd7766328614a006db6e3194e24150ab76a2aac8ac7dc86950e42fcae86572cc",
+      "isolated_sha256": "dd7766328614a006db6e3194e24150ab76a2aac8ac7dc86950e42fcae86572cc"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/analysis_verification.py",
+      "before_sha256": "da828608975598fe82dbbcd0eade077606ce93e585b2b0b36a7d6008a46b4697",
+      "source_sha256": "041bac6a500b98a0593f5c847df143a22552bc29d2ccb50f40c566b3efb35bc0",
+      "isolated_sha256": "041bac6a500b98a0593f5c847df143a22552bc29d2ccb50f40c566b3efb35bc0"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/claims.py",
+      "before_sha256": "37362db34693130cb6d0c9dbf2a85c994adfb44d4f7254bd404bb942ad2efb23",
+      "source_sha256": "4e049c8d313ae5b626abae8c63af96bb2995e24120952e16d289014cdd0d90e7",
+      "isolated_sha256": "4e049c8d313ae5b626abae8c63af96bb2995e24120952e16d289014cdd0d90e7"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "982b6f566056221a0dcf85f143ef228232d05e007bda17553439c2aeb135c42b",
+      "source_sha256": "68bb66f0dff0267c26feeca34baf8ece25ff0270b5e00952728701d8040f8774",
+      "isolated_sha256": "68bb66f0dff0267c26feeca34baf8ece25ff0270b5e00952728701d8040f8774"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "8e7612eef4ab238e491fd175ef6f23f30065e3e037675c941d41bc4dd448d0ac",
+      "source_sha256": "3998df75b95e850ec73376d3ea0a5a586dc5a23d74e1b0010b9c477fbc20e424",
+      "isolated_sha256": "3998df75b95e850ec73376d3ea0a5a586dc5a23d74e1b0010b9c477fbc20e424"
+    }
+  ],
+  "base": "integrated13 snapshot; seven approved files",
+  "load_proof_method": "Owned test launcher explicitly imports these modules before serving; actual module paths/hashes and probe names recorded, then actual requests exercise wiring."
+}

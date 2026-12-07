@@ -1,0 +1,13 @@
+{
+  "status": "stopped_single_file_preparation",
+  "files": [
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "908ac74da07b65a61fdcf718801fa9166b194ee871e9f663d14cd1378f6b0d8e",
+      "approved_sha256": "d4e81653ad08e1bb957128f61e7c94021db37c9951c43265dcd3331e65ea9222",
+      "backup_path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\code-rollback\\integrated41\\apps\\api\\app\\application\\attachment_semantic_entailment_verifier.py"
+    }
+  ],
+  "prior_snapshot_files_checked": 710,
+  "rollback": "Restore this single backup to the identical snapshot path and verify before_sha256; keep API stopped. Do not change model configuration or grants."
+}

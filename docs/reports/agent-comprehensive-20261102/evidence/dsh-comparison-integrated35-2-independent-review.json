@@ -1,0 +1,73 @@
+{
+  "case": "integrated35-2",
+  "entry": "employee API",
+  "conversion_acceptance": "passed; both current35R1 editorial recommendations delivered with clear supplementary labels",
+  "actual_record_revision": {
+    "rejected_wire": 3,
+    "rejected_coordinates": [
+      [
+        0,
+        1
+      ]
+    ],
+    "revision_wire": 4,
+    "revision_tool": "revise_attachment_analysis",
+    "reverified_wire_indices": [
+      5,
+      6
+    ],
+    "both_rows_reverified_positive": true,
+    "accepted_first_row_unchanged": true,
+    "columns_unchanged": true,
+    "source_refs_unchanged": true,
+    "kind_unchanged": true,
+    "source_column_unchanged": true,
+    "source_labels_unchanged": true
+  },
+  "xlsx_actual_cells_equal_final_verified_candidate": true,
+  "sheets": [
+    "行动清单",
+    "来源明细"
+  ],
+  "expected_expression_practice_rows_before_r3": [],
+  "selection_explanation": "Row1 discusses evaluation/citation of opinions and mentions writing/嘴笨, but supplies no explicit expression-skills practice. Row2 concerns dating-method applicability. Do not invent source practices as existing workbook rows.",
+  "verifier_quality_note": "Initial rejection included an overstrict demand that suggested contextual/value judgment be source-stated; repair retained that advice and next verdict accepted. Operational repair succeeds, while verdict consistency remains a limitation.",
+  "costs": {
+    "case": "dsh-comparison-integrated35-2",
+    "run_id": "40777440d71985a4ba5310cca2b564786ca649cdaa025343cdf8b60dc1b6b1e4",
+    "status": "completed",
+    "request_seconds": 27.711298200010788,
+    "timing_note": "Client request wall time.",
+    "first_answer_event_seconds": 26.977041500009364,
+    "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+    "agent_model_calls": 3,
+    "all_captured_model_calls": 7,
+    "calls_without_run_context": 0,
+    "history_selection_calls": 0,
+    "tool_enabled_model_calls": 3,
+    "non_tool_model_calls": 4,
+    "prompt_tokens": 40906,
+    "completion_tokens": 609,
+    "reasoning_token_count": 0,
+    "total_tokens": 41515,
+    "usage_records_available": 7,
+    "currency_cost": null,
+    "currency_cost_note": "Provider response contains no monetary cost.",
+    "tools": [
+      {
+        "name": "read_attachment",
+        "outcome": "completed"
+      },
+      {
+        "name": "submit_attachment_analysis",
+        "outcome": "submitted"
+      },
+      {
+        "name": "revise_attachment_analysis",
+        "outcome": "submitted"
+      }
+    ],
+    "files": 1,
+    "errors": []
+  }
+}

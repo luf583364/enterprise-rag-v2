@@ -1,0 +1,1996 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="5" skipped="0" tests="5" time="3.506" timestamp="2026-11-05T20:31:23.851204+08:00" hostname="Shuker"><testcase classname="app.tests.test_goal_selection" name="test_mixed_plan_knowledge_selection_keeps_original_closure_and_zero_business_io" time="1.338"><failure message="app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing">@pytest.mark.anyio
+    async def test_mixed_plan_knowledge_selection_keeps_original_closure_and_zero_business_io():
+&gt;       handoff, runtime, knowledge, business, compilation, selection = mixed_runtime()
+                                                                        ^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_goal_selection.py:68: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_goal_selection.py:50: in mixed_runtime
+    route = _service().compose_v3(packet=packet, envelope=envelope, resolved=resolved,
+apps\api\app\application\route_plan_service.py:1452: in compose_v3
+    ).validate_v3(
+apps\api\app\application\multi_goal_route_plan_validator.py:270: in validate_v3
+    return self._validate_multi(candidate, **proof)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.application.multi_goal_route_plan_validator.MultiGoalRoutePlanValidator object at 0x00000210F4A8DD00&gt;
+candidate = RoutePlanV3(schema_version='route-plan.v3', route_plan_id='route-plan:9456bdfa12ea76959c94a357', revision=1, dispositi...sumes_pending_state_id=None, previous_route_plan_id=None, previous_route_plan_revision=None), unmapped_requirements=())
+grant = AuthorizedScopeGrantV3(schema_version='authorized-scope-grant.v3', grant_id='grant:mixed-selection', grant_version='au...nt_ids=('doc-public',), attachment_refs=(), row_policy_refs=(), field_policy_refs=())), document_scope_derivation=None)
+envelope = QueryEnvelope(schema_version='query-envelope.v1', request_context=RequestContext(request_id='req-1', trace_id='req-1',...ing_version='binding-v1'), replay_policy=ReplayPolicy(trace_detail_level='standard', restricted_snapshot_enabled=True))
+packet = ContextPacket(schema_version='context-packet.v1', context_packet_id='context:1', envelope=AgentRunEnvelope(agent_run_i...ummary='', selection_mode='none', relevance_reason='', total_turns=0, selected_count=0, memory_tokens=0, mode='normal')
+resolved = ResolvedGoalsV1(candidate=UnderstandingCandidateV2(schema_version='understanding-candidate.v2', workspace_candidate='h...efs=(), time_scope=None, version_intent=None, missing_requirements=(), conflicts=(), inherited_constraint_origins=())))
+goal_ids = {'g1': 'goal:1', 'g2': 'goal:2'}, document_decision = None
+pending_state = None, previous_pending_state = None, transition = None
+continuation_source = None, final_authorization = None
+
+    def _validate_multi(
+        self,
+        candidate: RoutePlanV3 | Mapping[str, Any],
+        *,
+        grant: AuthorizedScopeGrantV3,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        document_decision: GoalDocumentAuthorizationDecisionV1
+        | GoalDocumentAuthorizationDecisionV2
+        | None = None,
+        pending_state: PendingRouteStateV2 | None = None,
+        previous_pending_state: PendingRouteStateV2 | PendingRouteStateV5 | None = None,
+        transition: MultiGoalClarificationTransition | None = None,
+        continuation_source: OriginalGoalRoutingContextV1 | None = None,
+        final_authorization: GoalDocumentSubjectFinalAuthorizationV1 | None = None,
+    ) -&gt; RoutePlanV3:
+        """Internal-only route proof; it does not permit v3 Execution binding."""
+    
+        try:
+            grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump())
+            if grant.document_scope_derivation is not None:
+                if document_decision is None or document_decision.grant != grant:
+                    raise ValueError("document derivation decision missing")
+                require_document_scope_derivation(document_decision)
+        except ValueError as exc:
+            raise RoutePlanValidationError(
+                "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document derivation invalid"
+            ) from exc
+    
+        raw = (
+            candidate.model_dump(mode="json")
+            if isinstance(candidate, RoutePlanV3)
+            else dict(candidate)
+        )
+        forbidden = _find_forbidden_field(raw)
+        if forbidden is not None:
+            path, field = forbidden
+            raise RoutePlanValidationError("FORBIDDEN_EXECUTION_FIELD", path=path, detail=field)
+        plan_type = (
+            RoutePlanV5
+            if final_authorization is not None
+            else RoutePlanV4
+            if continuation_source is not None
+            else RoutePlanV3
+        )
+        plan = plan_type.model_validate(raw)
+        self._validate_registry_version(plan)
+        from app.domain.agent_run.understanding import resolved_candidate_delivery
+        if (
+            plan.request_ref.request_id != envelope.request_context.request_id
+            or plan.request_ref.trace_id != envelope.request_context.trace_id
+            or plan.request_ref.query_envelope_hash != canonical_sha256(envelope)
+            or plan.request_ref.context_packet_id != packet.context_packet_id
+            or plan.request_ref.context_packet_revision != 1
+            or packet.envelope.request_id != envelope.request_context.request_id
+            or packet.envelope.raw_query != envelope.query_input.raw_query
+            or packet.envelope.release_id != envelope.runtime_snapshot.release_id
+            or plan.query_resolution.effective_query != packet.effective_query
+            or plan.scope.scope_intent.requested_resource_refs != envelope.requested_resources
+            or plan.delivery_intent != resolved_candidate_delivery(resolved.candidate, envelope.delivery_preference, packet.effective_query)
+            or plan.policy_summary.policy_snapshot_version
+            != envelope.runtime_snapshot.configuration_version
+        ):
+            raise RoutePlanValidationError(
+                "REQUEST_CONTEXT_MISMATCH", path="request_ref", detail="request binding mismatch"
+            )
+        if (
+            grant.scope_outcome != "full"
+            or plan.disposition not in {"proceed", "clarify"}
+            or plan.scope.scope_outcome != "full"
+            or plan.scope.authorized_scope_grant_ref != grant.to_route_ref_v3()
+            or grant.request_id != envelope.request_context.request_id
+            or grant.trace_id != envelope.request_context.trace_id
+            or grant.actor_id != envelope.actor_context.actor_id
+            or grant.role != envelope.actor_context.role
+            or grant.authorization_revision != envelope.actor_context.authorization_revision
+            or grant.query_envelope_hash != canonical_sha256(envelope)
+            or grant.release_id != envelope.runtime_snapshot.release_id
+            or grant.goal_registry_version != self.registry_version
+            or grant.capability_registry_version
+            != envelope.runtime_snapshot.capability_registry_version
+            or grant.data_profile_version != envelope.runtime_snapshot.data_profile_version
+            or grant.source_binding_version != envelope.runtime_snapshot.source_binding_version
+        ):
+            raise RoutePlanValidationError(
+                "INSTANCE_GRANT_MISMATCH", path="scope", detail="v3 Grant does not bind route"
+            )
+        if previous_pending_state is not None:
+            previous_type = (
+                PendingRouteStateV6
+                if type(previous_pending_state) is PendingRouteStateV6
+                else PendingRouteStateV5
+                if type(previous_pending_state) is PendingRouteStateV5
+                else PendingRouteStateV4
+                if type(previous_pending_state) is PendingRouteStateV4
+                else PendingRouteStateV2
+            )
+            previous_pending_state = previous_type.model_validate(
+                previous_pending_state.model_dump(mode="json")
+            )
+            if type(previous_pending_state) is PendingRouteStateV4 and (
+                document_decision is None
+                or document_decision.grant != grant
+                or document_decision.reply_match is None
+                or document_decision.reply_match.binding is None
+                or (pending_state is None and continuation_source is None)
+                or transition is None
+                or {
+                    item.candidate_id
+                    for item in previous_pending_state.goal_states
+                    if "document_identity" in item.missing_requirements
+                }
+                != {document_decision.reply_match.candidate_id}
+            ):
+                raise RoutePlanValidationError(
+                    "DOCUMENT_LINEAGE_MISMATCH",
+                    path="lineage",
+                    detail="document-to-slot transition requires final verified document reply",
+                )
+        if (previous_pending_state is None) != (transition is None):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="transition required"
+            )
+        if type(previous_pending_state) is PendingRouteStateV6:
+            if transition is None or transition.subject_selection is None:
+                raise ValueError("subject selection proof missing")
+            transition.subject_selection.require(
+                state=previous_pending_state, resolved=resolved, packet=packet, grant=grant
+            )
+            from app.application.route_clarification_service import _require_goal_scope_ceiling
+    
+            _require_goal_scope_ceiling(transition.subject_selection.context, grant)
+        if transition is not None and (
+            transition.grant != grant
+            or (transition.pending.state if transition.pending is not None else None)
+            != pending_state
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="transition binding mismatch"
+            )
+        expected_lineage = (
+            (
+                previous_pending_state.route_plan_id,
+                previous_pending_state.route_plan_revision,
+                previous_pending_state.pending_state_id,
+                previous_pending_state.causality_trace_id,
+            )
+            if previous_pending_state is not None
+            else (None, None, None, None)
+        )
+        actual_lineage = (
+            plan.lineage.previous_route_plan_id,
+            plan.lineage.previous_route_plan_revision,
+            plan.lineage.resumes_pending_state_id,
+            plan.lineage.caused_by_trace_id,
+        )
+        if (
+            actual_lineage != expected_lineage
+            or (previous_pending_state is None and plan.revision != 1)
+            or (
+                previous_pending_state is not None
+                and (
+                    previous_pending_state.status != "open"
+                    or plan.route_plan_id != previous_pending_state.route_plan_id
+                    or plan.revision != previous_pending_state.route_plan_revision + 1
+                    or previous_pending_state.current_request_id
+                    == envelope.request_context.request_id
+                    or previous_pending_state.actor_id != envelope.actor_context.actor_id
+                    or previous_pending_state.conversation_session_id
+                    != envelope.conversation_context.conversation_session_id
+                    or previous_pending_state.auth_session_id
+                    != envelope.actor_context.auth_session_id
+                    or previous_pending_state.identity_version
+                    != envelope.actor_context.identity_version
+                    or previous_pending_state.actor_role != envelope.actor_context.role
+                    or previous_pending_state.authorization_revision
+                    != envelope.actor_context.authorization_revision
+                    or previous_pending_state.release_id != envelope.runtime_snapshot.release_id
+                    or previous_pending_state.configuration_version
+                    != envelope.runtime_snapshot.configuration_version
+                    or previous_pending_state.goal_registry_version != self.registry_version
+                    or previous_pending_state.capability_registry_version
+                    != envelope.runtime_snapshot.capability_registry_version
+                    or previous_pending_state.standard_business_model_version
+                    != envelope.runtime_snapshot.standard_business_model_version
+                    or previous_pending_state.source_binding_version
+                    != envelope.runtime_snapshot.source_binding_version
+                    or previous_pending_state.data_profile_version
+                    != envelope.runtime_snapshot.data_profile_version
+                    or previous_pending_state.scope_intent != plan.scope.scope_intent
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="previous revision mismatch"
+            )
+        if plan.disposition == "clarify":
+            if pending_state is None:
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="clarification", detail="v2 state required"
+                )
+            pending_state = PendingRouteStateV2.model_validate(
+                pending_state.model_dump(mode="json")
+            )
+            clarification = plan.clarification
+            if (
+                clarification is None
+                or pending_state.status != "open"
+                or pending_state.query_envelope_hash != canonical_sha256(envelope)
+                or pending_state.authorization_grant_hash != grant.grant_hash
+                or pending_state.actor_id != envelope.actor_context.actor_id
+                or pending_state.conversation_session_id
+                != envelope.conversation_context.conversation_session_id
+                or pending_state.auth_session_id != envelope.actor_context.auth_session_id
+                or pending_state.identity_version != envelope.actor_context.identity_version
+                or pending_state.actor_role != envelope.actor_context.role
+                or pending_state.authorization_revision
+                != envelope.actor_context.authorization_revision
+                or pending_state.release_id != envelope.runtime_snapshot.release_id
+                or pending_state.configuration_version
+                != envelope.runtime_snapshot.configuration_version
+                or pending_state.goal_registry_version != self.registry_version
+                or pending_state.capability_registry_version
+                != envelope.runtime_snapshot.capability_registry_version
+                or pending_state.standard_business_model_version
+                != envelope.runtime_snapshot.standard_business_model_version
+                or pending_state.source_binding_version
+                != envelope.runtime_snapshot.source_binding_version
+                or pending_state.data_profile_version
+                != envelope.runtime_snapshot.data_profile_version
+                or pending_state.current_request_id != envelope.request_context.request_id
+                or pending_state.current_trace_id != envelope.request_context.trace_id
+                or pending_state.original_request_id
+                != (
+                    previous_pending_state.original_request_id
+                    if previous_pending_state is not None
+                    else envelope.request_context.request_id
+                )
+                or pending_state.original_trace_id
+                != (
+                    previous_pending_state.original_trace_id
+                    if previous_pending_state is not None
+                    else envelope.request_context.trace_id
+                )
+                or pending_state.previous_pending_state_id
+                != (
+                    previous_pending_state.pending_state_id
+                    if previous_pending_state is not None
+                    else None
+                )
+                or (
+                    previous_pending_state is not None
+                    and (
+                        pending_state.attempt != previous_pending_state.attempt + 1
+                        or pending_state.expires_at != previous_pending_state.expires_at
+                    )
+                )
+                or pending_state.route_plan_id != plan.route_plan_id
+                or pending_state.route_plan_revision != plan.revision
+                or pending_state.scope_intent != plan.scope.scope_intent
+                or pending_state.missing_requirements != plan.policy_summary.missing_requirements
+                or clarification.pending_route_state_ref != pending_state.pending_state_id
+                or clarification.missing_requirements != pending_state.missing_requirements
+                or clarification.attempt != pending_state.attempt
+                or clarification.max_attempts != pending_state.max_attempts
+                or clarification.expires_at != pending_state.expires_at
+                or clarification.safe_question
+                != goal_slot_question(
+                    pending_state,
+                    time_reply=envelope.query_input.raw_query
+                    if self._record_range_lookup_enabled
+                    else None,
+                )
+                or clarification.safe_options
+                or hash_resume_token(clarification.resume_token) != pending_state.resume_token_hash
+            ):
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="clarification", detail="state binding mismatch"
+                )
+        elif pending_state is not None or plan.policy_summary.missing_requirements:
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="clarification", detail="proceed has pending state"
+            )
+        resolved = ResolvedGoalsV1.model_validate(resolved.model_dump(mode="json"))
+        try:
+            validate_requirement_spans(resolved.candidate, packet.effective_query)
+        except MultiGoalUnderstandingError as exc:
+            raise RoutePlanValidationError(
+                "REQUIREMENT_SOURCE_INVALID", path="goals", detail=str(exc)
+            ) from exc
+        source_goals = resolved.candidate.goal_candidates
+        source_unmapped = resolved.candidate.unmapped_requirements
+        if transition is not None and previous_pending_state is not None:
+            requirement_ids = {
+                item.candidate_id: item.requirement_id
+                for item in previous_pending_state.goal_states
+            }
+            try:
+                expected_states = _resolved_goal_states(resolved, goal_ids, requirement_ids)
+            except (ValueError, KeyError, PendingRouteStateUnavailable) as exc:
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="goals", detail="state projection failed"
+                ) from exc
+            if (
+                transition.goal_states != expected_states
+                or (pending_state is not None and pending_state.goal_states != expected_states)
+                or (
+                    pending_state is None
+                    and any(item.status != "ready" for item in expected_states)
+                )
+            ):
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="goals", detail="transition goals differ"
+                )
+        if previous_pending_state is not None and (
+            len(previous_pending_state.goal_states) != len(source_goals)
+            or any(
+                old.candidate_id != source.candidate_id
+                or old.goal_id != goal_ids.get(source.candidate_id)
+                or old.goal_type != source.goal_type
+                or old.ordinal != source.ordinal
+                or old.requirement_text_sha256 != source.requirement_span.text_sha256
+                or old.depends_on_goal_ids
+                != tuple(
+                    sorted(
+                        goal_ids.get(dependency, "")
+                        for dependency in source.depends_on_candidate_ids
+                    )
+                )
+                for old, source in zip(previous_pending_state.goal_states, source_goals)
+            )
+            or len(previous_pending_state.unmapped_requirements) != len(source_unmapped)
+            or any(
+                old.candidate_id != source.candidate_id
+                or old.ordinal != source.ordinal
+                or old.requirement_text_sha256 != source.requirement_span.text_sha256
+                or old.safe_reason_code != source.safe_reason_code
+                or old.depends_on_candidate_ids != source.depends_on_candidate_ids
+                for old, source in zip(
+                    previous_pending_state.unmapped_requirements, source_unmapped
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="goals", detail="previous requirement set changed"
+            )
+        if (
+            previous_pending_state is not None
+            and pending_state is not None
+            and (
+                any(
+                    old.goal_id != new.goal_id
+                    or old.requirement_id != new.requirement_id
+                    or old.candidate_id != new.candidate_id
+                    or old.requirement_text_sha256 != new.requirement_text_sha256
+                    for old, new in zip(
+                        previous_pending_state.goal_states, pending_state.goal_states
+                    )
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="goals", detail="successor goal identity changed"
+            )
+        if pending_state is not None and (
+            len(pending_state.unmapped_requirements) != len(source_unmapped)
+            or any(
+                saved.candidate_id != source.candidate_id
+                or saved.ordinal != source.ordinal
+                or saved.requirement_text_sha256 != source.requirement_span.text_sha256
+                or saved.safe_reason_code != source.safe_reason_code
+                or saved.depends_on_candidate_ids != source.depends_on_candidate_ids
+                for saved, source in zip(pending_state.unmapped_requirements, source_unmapped)
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH",
+                path="unmapped_requirements",
+                detail="pending requirement set mismatch",
+            )
+        if (
+            set(goal_ids) != {item.candidate_id for item in source_goals}
+            or len(set(goal_ids.values())) != len(source_goals)
+            or len(plan.goals) != len(source_goals)
+            or len(plan.unmapped_requirements) != len(source_unmapped)
+        ):
+            raise RoutePlanValidationError(
+                "REQUIREMENT_SET_MISMATCH", path="goals", detail="instance count mismatch"
+            )
+        by_grant = {item.goal_id: item for item in grant.goal_grants}
+        if set(by_grant) != set(goal_ids.values()):
+            raise RoutePlanValidationError(
+                "INSTANCE_GRANT_MISMATCH", path="goals", detail="goal ID set mismatch"
+            )
+        if any(item.document_ids for item in grant.goal_grants):
+            if type(document_decision) is GoalDocumentAuthorizationDecisionV2:
+                grouped: dict[str, list] = {}
+                for item in document_decision.subject_bindings:
+                    grouped.setdefault(item.goal_id, []).append(item.subject_binding)
+                subjects_by_goal = {goal.goal_id: goal.subjects for goal in plan.goals}
+                valid = (
+                    pending_state is None
+                    and (
+                        previous_pending_state is None
+                        and transition is None
+                        and continuation_source is None
+                        and final_authorization is None
+                        or type(previous_pending_state) is PendingRouteStateV5
+                        and transition is not None
+                        and continuation_source is not None
+                        and final_authorization is not None
+                        and final_authorization.decision == document_decision
+                    )
+                    and document_decision.grant == grant
+                    and bool(document_decision.request_upper_grant_hash)
+                    and bool(document_decision.knowledge_snapshot_hash)
+                    and set(grouped)
+                    == {item.goal_id for item in grant.goal_grants if item.document_ids}
+                )
+                if valid:
+                    for goal_id, bindings in grouped.items():
+                        subjects = subjects_by_goal.get(goal_id, ())
+                        if [item.subject_id for item in bindings] != [
+                            item.subject_id for item in subjects
+                        ] or any(
+                            hashlib.sha256(subject.display_label.encode("utf-8")).hexdigest()
+                            != item.binding.matched_name_sha256
+                            for subject, item in zip(subjects, bindings)
+                        ):
+                            valid = False
+                            break
+                if not valid:
+                    raise RoutePlanValidationError(
+                        "DOCUMENT_LINEAGE_MISMATCH",
+                        path="scope",
+                        detail="document subject proof missing",
+                    )
+            elif (
+                type(document_decision) is not GoalDocumentAuthorizationDecisionV1
+                or document_decision.grant != grant
+                or not document_decision.request_upper_grant_hash
+                or not document_decision.knowledge_snapshot_hash
+                or {item.goal_id for item in document_decision.document_bindings}
+                != {item.goal_id for item in grant.goal_grants if item.document_ids}
+                or any(
+                    item.binding.kb_id not in by_grant[item.goal_id].knowledge_base_ids
+                    or item.binding.document_id not in by_grant[item.goal_id].document_ids
+                    for item in document_decision.document_bindings
+                )
+            ):
+&gt;               raise RoutePlanValidationError(
+                    "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document proof missing"
+                )
+E               app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing
+
+apps\api\app\application\multi_goal_route_plan_validator.py:844: RoutePlanValidationError</failure></testcase><testcase classname="app.tests.test_goal_selection" name="test_disabled_selection_refuses_but_old_full_execution_remains_unchanged" time="0.005"><failure message="app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing">@pytest.mark.anyio
+    async def test_disabled_selection_refuses_but_old_full_execution_remains_unchanged():
+&gt;       handoff, runtime, knowledge, business, _, selection = mixed_runtime(enabled=False)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_goal_selection.py:83: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_goal_selection.py:50: in mixed_runtime
+    route = _service().compose_v3(packet=packet, envelope=envelope, resolved=resolved,
+apps\api\app\application\route_plan_service.py:1452: in compose_v3
+    ).validate_v3(
+apps\api\app\application\multi_goal_route_plan_validator.py:270: in validate_v3
+    return self._validate_multi(candidate, **proof)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.application.multi_goal_route_plan_validator.MultiGoalRoutePlanValidator object at 0x00000210F4A8FF50&gt;
+candidate = RoutePlanV3(schema_version='route-plan.v3', route_plan_id='route-plan:9456bdfa12ea76959c94a357', revision=1, dispositi...sumes_pending_state_id=None, previous_route_plan_id=None, previous_route_plan_revision=None), unmapped_requirements=())
+grant = AuthorizedScopeGrantV3(schema_version='authorized-scope-grant.v3', grant_id='grant:mixed-selection', grant_version='au...nt_ids=('doc-public',), attachment_refs=(), row_policy_refs=(), field_policy_refs=())), document_scope_derivation=None)
+envelope = QueryEnvelope(schema_version='query-envelope.v1', request_context=RequestContext(request_id='req-1', trace_id='req-1',...ing_version='binding-v1'), replay_policy=ReplayPolicy(trace_detail_level='standard', restricted_snapshot_enabled=True))
+packet = ContextPacket(schema_version='context-packet.v1', context_packet_id='context:1', envelope=AgentRunEnvelope(agent_run_i...ummary='', selection_mode='none', relevance_reason='', total_turns=0, selected_count=0, memory_tokens=0, mode='normal')
+resolved = ResolvedGoalsV1(candidate=UnderstandingCandidateV2(schema_version='understanding-candidate.v2', workspace_candidate='h...efs=(), time_scope=None, version_intent=None, missing_requirements=(), conflicts=(), inherited_constraint_origins=())))
+goal_ids = {'g1': 'goal:1', 'g2': 'goal:2'}, document_decision = None
+pending_state = None, previous_pending_state = None, transition = None
+continuation_source = None, final_authorization = None
+
+    def _validate_multi(
+        self,
+        candidate: RoutePlanV3 | Mapping[str, Any],
+        *,
+        grant: AuthorizedScopeGrantV3,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        document_decision: GoalDocumentAuthorizationDecisionV1
+        | GoalDocumentAuthorizationDecisionV2
+        | None = None,
+        pending_state: PendingRouteStateV2 | None = None,
+        previous_pending_state: PendingRouteStateV2 | PendingRouteStateV5 | None = None,
+        transition: MultiGoalClarificationTransition | None = None,
+        continuation_source: OriginalGoalRoutingContextV1 | None = None,
+        final_authorization: GoalDocumentSubjectFinalAuthorizationV1 | None = None,
+    ) -&gt; RoutePlanV3:
+        """Internal-only route proof; it does not permit v3 Execution binding."""
+    
+        try:
+            grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump())
+            if grant.document_scope_derivation is not None:
+                if document_decision is None or document_decision.grant != grant:
+                    raise ValueError("document derivation decision missing")
+                require_document_scope_derivation(document_decision)
+        except ValueError as exc:
+            raise RoutePlanValidationError(
+                "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document derivation invalid"
+            ) from exc
+    
+        raw = (
+            candidate.model_dump(mode="json")
+            if isinstance(candidate, RoutePlanV3)
+            else dict(candidate)
+        )
+        forbidden = _find_forbidden_field(raw)
+        if forbidden is not None:
+            path, field = forbidden
+            raise RoutePlanValidationError("FORBIDDEN_EXECUTION_FIELD", path=path, detail=field)
+        plan_type = (
+            RoutePlanV5
+            if final_authorization is not None
+            else RoutePlanV4
+            if continuation_source is not None
+            else RoutePlanV3
+        )
+        plan = plan_type.model_validate(raw)
+        self._validate_registry_version(plan)
+        from app.domain.agent_run.understanding import resolved_candidate_delivery
+        if (
+            plan.request_ref.request_id != envelope.request_context.request_id
+            or plan.request_ref.trace_id != envelope.request_context.trace_id
+            or plan.request_ref.query_envelope_hash != canonical_sha256(envelope)
+            or plan.request_ref.context_packet_id != packet.context_packet_id
+            or plan.request_ref.context_packet_revision != 1
+            or packet.envelope.request_id != envelope.request_context.request_id
+            or packet.envelope.raw_query != envelope.query_input.raw_query
+            or packet.envelope.release_id != envelope.runtime_snapshot.release_id
+            or plan.query_resolution.effective_query != packet.effective_query
+            or plan.scope.scope_intent.requested_resource_refs != envelope.requested_resources
+            or plan.delivery_intent != resolved_candidate_delivery(resolved.candidate, envelope.delivery_preference, packet.effective_query)
+            or plan.policy_summary.policy_snapshot_version
+            != envelope.runtime_snapshot.configuration_version
+        ):
+            raise RoutePlanValidationError(
+                "REQUEST_CONTEXT_MISMATCH", path="request_ref", detail="request binding mismatch"
+            )
+        if (
+            grant.scope_outcome != "full"
+            or plan.disposition not in {"proceed", "clarify"}
+            or plan.scope.scope_outcome != "full"
+            or plan.scope.authorized_scope_grant_ref != grant.to_route_ref_v3()
+            or grant.request_id != envelope.request_context.request_id
+            or grant.trace_id != envelope.request_context.trace_id
+            or grant.actor_id != envelope.actor_context.actor_id
+            or grant.role != envelope.actor_context.role
+            or grant.authorization_revision != envelope.actor_context.authorization_revision
+            or grant.query_envelope_hash != canonical_sha256(envelope)
+            or grant.release_id != envelope.runtime_snapshot.release_id
+            or grant.goal_registry_version != self.registry_version
+            or grant.capability_registry_version
+            != envelope.runtime_snapshot.capability_registry_version
+            or grant.data_profile_version != envelope.runtime_snapshot.data_profile_version
+            or grant.source_binding_version != envelope.runtime_snapshot.source_binding_version
+        ):
+            raise RoutePlanValidationError(
+                "INSTANCE_GRANT_MISMATCH", path="scope", detail="v3 Grant does not bind route"
+            )
+        if previous_pending_state is not None:
+            previous_type = (
+                PendingRouteStateV6
+                if type(previous_pending_state) is PendingRouteStateV6
+                else PendingRouteStateV5
+                if type(previous_pending_state) is PendingRouteStateV5
+                else PendingRouteStateV4
+                if type(previous_pending_state) is PendingRouteStateV4
+                else PendingRouteStateV2
+            )
+            previous_pending_state = previous_type.model_validate(
+                previous_pending_state.model_dump(mode="json")
+            )
+            if type(previous_pending_state) is PendingRouteStateV4 and (
+                document_decision is None
+                or document_decision.grant != grant
+                or document_decision.reply_match is None
+                or document_decision.reply_match.binding is None
+                or (pending_state is None and continuation_source is None)
+                or transition is None
+                or {
+                    item.candidate_id
+                    for item in previous_pending_state.goal_states
+                    if "document_identity" in item.missing_requirements
+                }
+                != {document_decision.reply_match.candidate_id}
+            ):
+                raise RoutePlanValidationError(
+                    "DOCUMENT_LINEAGE_MISMATCH",
+                    path="lineage",
+                    detail="document-to-slot transition requires final verified document reply",
+                )
+        if (previous_pending_state is None) != (transition is None):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="transition required"
+            )
+        if type(previous_pending_state) is PendingRouteStateV6:
+            if transition is None or transition.subject_selection is None:
+                raise ValueError("subject selection proof missing")
+            transition.subject_selection.require(
+                state=previous_pending_state, resolved=resolved, packet=packet, grant=grant
+            )
+            from app.application.route_clarification_service import _require_goal_scope_ceiling
+    
+            _require_goal_scope_ceiling(transition.subject_selection.context, grant)
+        if transition is not None and (
+            transition.grant != grant
+            or (transition.pending.state if transition.pending is not None else None)
+            != pending_state
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="transition binding mismatch"
+            )
+        expected_lineage = (
+            (
+                previous_pending_state.route_plan_id,
+                previous_pending_state.route_plan_revision,
+                previous_pending_state.pending_state_id,
+                previous_pending_state.causality_trace_id,
+            )
+            if previous_pending_state is not None
+            else (None, None, None, None)
+        )
+        actual_lineage = (
+            plan.lineage.previous_route_plan_id,
+            plan.lineage.previous_route_plan_revision,
+            plan.lineage.resumes_pending_state_id,
+            plan.lineage.caused_by_trace_id,
+        )
+        if (
+            actual_lineage != expected_lineage
+            or (previous_pending_state is None and plan.revision != 1)
+            or (
+                previous_pending_state is not None
+                and (
+                    previous_pending_state.status != "open"
+                    or plan.route_plan_id != previous_pending_state.route_plan_id
+                    or plan.revision != previous_pending_state.route_plan_revision + 1
+                    or previous_pending_state.current_request_id
+                    == envelope.request_context.request_id
+                    or previous_pending_state.actor_id != envelope.actor_context.actor_id
+                    or previous_pending_state.conversation_session_id
+                    != envelope.conversation_context.conversation_session_id
+                    or previous_pending_state.auth_session_id
+                    != envelope.actor_context.auth_session_id
+                    or previous_pending_state.identity_version
+                    != envelope.actor_context.identity_version
+                    or previous_pending_state.actor_role != envelope.actor_context.role
+                    or previous_pending_state.authorization_revision
+                    != envelope.actor_context.authorization_revision
+                    or previous_pending_state.release_id != envelope.runtime_snapshot.release_id
+                    or previous_pending_state.configuration_version
+                    != envelope.runtime_snapshot.configuration_version
+                    or previous_pending_state.goal_registry_version != self.registry_version
+                    or previous_pending_state.capability_registry_version
+                    != envelope.runtime_snapshot.capability_registry_version
+                    or previous_pending_state.standard_business_model_version
+                    != envelope.runtime_snapshot.standard_business_model_version
+                    or previous_pending_state.source_binding_version
+                    != envelope.runtime_snapshot.source_binding_version
+                    or previous_pending_state.data_profile_version
+                    != envelope.runtime_snapshot.data_profile_version
+                    or previous_pending_state.scope_intent != plan.scope.scope_intent
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="previous revision mismatch"
+            )
+        if plan.disposition == "clarify":
+            if pending_state is None:
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="clarification", detail="v2 state required"
+                )
+            pending_state = PendingRouteStateV2.model_validate(
+                pending_state.model_dump(mode="json")
+            )
+            clarification = plan.clarification
+            if (
+                clarification is None
+                or pending_state.status != "open"
+                or pending_state.query_envelope_hash != canonical_sha256(envelope)
+                or pending_state.authorization_grant_hash != grant.grant_hash
+                or pending_state.actor_id != envelope.actor_context.actor_id
+                or pending_state.conversation_session_id
+                != envelope.conversation_context.conversation_session_id
+                or pending_state.auth_session_id != envelope.actor_context.auth_session_id
+                or pending_state.identity_version != envelope.actor_context.identity_version
+                or pending_state.actor_role != envelope.actor_context.role
+                or pending_state.authorization_revision
+                != envelope.actor_context.authorization_revision
+                or pending_state.release_id != envelope.runtime_snapshot.release_id
+                or pending_state.configuration_version
+                != envelope.runtime_snapshot.configuration_version
+                or pending_state.goal_registry_version != self.registry_version
+                or pending_state.capability_registry_version
+                != envelope.runtime_snapshot.capability_registry_version
+                or pending_state.standard_business_model_version
+                != envelope.runtime_snapshot.standard_business_model_version
+                or pending_state.source_binding_version
+                != envelope.runtime_snapshot.source_binding_version
+                or pending_state.data_profile_version
+                != envelope.runtime_snapshot.data_profile_version
+                or pending_state.current_request_id != envelope.request_context.request_id
+                or pending_state.current_trace_id != envelope.request_context.trace_id
+                or pending_state.original_request_id
+                != (
+                    previous_pending_state.original_request_id
+                    if previous_pending_state is not None
+                    else envelope.request_context.request_id
+                )
+                or pending_state.original_trace_id
+                != (
+                    previous_pending_state.original_trace_id
+                    if previous_pending_state is not None
+                    else envelope.request_context.trace_id
+                )
+                or pending_state.previous_pending_state_id
+                != (
+                    previous_pending_state.pending_state_id
+                    if previous_pending_state is not None
+                    else None
+                )
+                or (
+                    previous_pending_state is not None
+                    and (
+                        pending_state.attempt != previous_pending_state.attempt + 1
+                        or pending_state.expires_at != previous_pending_state.expires_at
+                    )
+                )
+                or pending_state.route_plan_id != plan.route_plan_id
+                or pending_state.route_plan_revision != plan.revision
+                or pending_state.scope_intent != plan.scope.scope_intent
+                or pending_state.missing_requirements != plan.policy_summary.missing_requirements
+                or clarification.pending_route_state_ref != pending_state.pending_state_id
+                or clarification.missing_requirements != pending_state.missing_requirements
+                or clarification.attempt != pending_state.attempt
+                or clarification.max_attempts != pending_state.max_attempts
+                or clarification.expires_at != pending_state.expires_at
+                or clarification.safe_question
+                != goal_slot_question(
+                    pending_state,
+                    time_reply=envelope.query_input.raw_query
+                    if self._record_range_lookup_enabled
+                    else None,
+                )
+                or clarification.safe_options
+                or hash_resume_token(clarification.resume_token) != pending_state.resume_token_hash
+            ):
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="clarification", detail="state binding mismatch"
+                )
+        elif pending_state is not None or plan.policy_summary.missing_requirements:
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="clarification", detail="proceed has pending state"
+            )
+        resolved = ResolvedGoalsV1.model_validate(resolved.model_dump(mode="json"))
+        try:
+            validate_requirement_spans(resolved.candidate, packet.effective_query)
+        except MultiGoalUnderstandingError as exc:
+            raise RoutePlanValidationError(
+                "REQUIREMENT_SOURCE_INVALID", path="goals", detail=str(exc)
+            ) from exc
+        source_goals = resolved.candidate.goal_candidates
+        source_unmapped = resolved.candidate.unmapped_requirements
+        if transition is not None and previous_pending_state is not None:
+            requirement_ids = {
+                item.candidate_id: item.requirement_id
+                for item in previous_pending_state.goal_states
+            }
+            try:
+                expected_states = _resolved_goal_states(resolved, goal_ids, requirement_ids)
+            except (ValueError, KeyError, PendingRouteStateUnavailable) as exc:
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="goals", detail="state projection failed"
+                ) from exc
+            if (
+                transition.goal_states != expected_states
+                or (pending_state is not None and pending_state.goal_states != expected_states)
+                or (
+                    pending_state is None
+                    and any(item.status != "ready" for item in expected_states)
+                )
+            ):
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="goals", detail="transition goals differ"
+                )
+        if previous_pending_state is not None and (
+            len(previous_pending_state.goal_states) != len(source_goals)
+            or any(
+                old.candidate_id != source.candidate_id
+                or old.goal_id != goal_ids.get(source.candidate_id)
+                or old.goal_type != source.goal_type
+                or old.ordinal != source.ordinal
+                or old.requirement_text_sha256 != source.requirement_span.text_sha256
+                or old.depends_on_goal_ids
+                != tuple(
+                    sorted(
+                        goal_ids.get(dependency, "")
+                        for dependency in source.depends_on_candidate_ids
+                    )
+                )
+                for old, source in zip(previous_pending_state.goal_states, source_goals)
+            )
+            or len(previous_pending_state.unmapped_requirements) != len(source_unmapped)
+            or any(
+                old.candidate_id != source.candidate_id
+                or old.ordinal != source.ordinal
+                or old.requirement_text_sha256 != source.requirement_span.text_sha256
+                or old.safe_reason_code != source.safe_reason_code
+                or old.depends_on_candidate_ids != source.depends_on_candidate_ids
+                for old, source in zip(
+                    previous_pending_state.unmapped_requirements, source_unmapped
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="goals", detail="previous requirement set changed"
+            )
+        if (
+            previous_pending_state is not None
+            and pending_state is not None
+            and (
+                any(
+                    old.goal_id != new.goal_id
+                    or old.requirement_id != new.requirement_id
+                    or old.candidate_id != new.candidate_id
+                    or old.requirement_text_sha256 != new.requirement_text_sha256
+                    for old, new in zip(
+                        previous_pending_state.goal_states, pending_state.goal_states
+                    )
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="goals", detail="successor goal identity changed"
+            )
+        if pending_state is not None and (
+            len(pending_state.unmapped_requirements) != len(source_unmapped)
+            or any(
+                saved.candidate_id != source.candidate_id
+                or saved.ordinal != source.ordinal
+                or saved.requirement_text_sha256 != source.requirement_span.text_sha256
+                or saved.safe_reason_code != source.safe_reason_code
+                or saved.depends_on_candidate_ids != source.depends_on_candidate_ids
+                for saved, source in zip(pending_state.unmapped_requirements, source_unmapped)
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH",
+                path="unmapped_requirements",
+                detail="pending requirement set mismatch",
+            )
+        if (
+            set(goal_ids) != {item.candidate_id for item in source_goals}
+            or len(set(goal_ids.values())) != len(source_goals)
+            or len(plan.goals) != len(source_goals)
+            or len(plan.unmapped_requirements) != len(source_unmapped)
+        ):
+            raise RoutePlanValidationError(
+                "REQUIREMENT_SET_MISMATCH", path="goals", detail="instance count mismatch"
+            )
+        by_grant = {item.goal_id: item for item in grant.goal_grants}
+        if set(by_grant) != set(goal_ids.values()):
+            raise RoutePlanValidationError(
+                "INSTANCE_GRANT_MISMATCH", path="goals", detail="goal ID set mismatch"
+            )
+        if any(item.document_ids for item in grant.goal_grants):
+            if type(document_decision) is GoalDocumentAuthorizationDecisionV2:
+                grouped: dict[str, list] = {}
+                for item in document_decision.subject_bindings:
+                    grouped.setdefault(item.goal_id, []).append(item.subject_binding)
+                subjects_by_goal = {goal.goal_id: goal.subjects for goal in plan.goals}
+                valid = (
+                    pending_state is None
+                    and (
+                        previous_pending_state is None
+                        and transition is None
+                        and continuation_source is None
+                        and final_authorization is None
+                        or type(previous_pending_state) is PendingRouteStateV5
+                        and transition is not None
+                        and continuation_source is not None
+                        and final_authorization is not None
+                        and final_authorization.decision == document_decision
+                    )
+                    and document_decision.grant == grant
+                    and bool(document_decision.request_upper_grant_hash)
+                    and bool(document_decision.knowledge_snapshot_hash)
+                    and set(grouped)
+                    == {item.goal_id for item in grant.goal_grants if item.document_ids}
+                )
+                if valid:
+                    for goal_id, bindings in grouped.items():
+                        subjects = subjects_by_goal.get(goal_id, ())
+                        if [item.subject_id for item in bindings] != [
+                            item.subject_id for item in subjects
+                        ] or any(
+                            hashlib.sha256(subject.display_label.encode("utf-8")).hexdigest()
+                            != item.binding.matched_name_sha256
+                            for subject, item in zip(subjects, bindings)
+                        ):
+                            valid = False
+                            break
+                if not valid:
+                    raise RoutePlanValidationError(
+                        "DOCUMENT_LINEAGE_MISMATCH",
+                        path="scope",
+                        detail="document subject proof missing",
+                    )
+            elif (
+                type(document_decision) is not GoalDocumentAuthorizationDecisionV1
+                or document_decision.grant != grant
+                or not document_decision.request_upper_grant_hash
+                or not document_decision.knowledge_snapshot_hash
+                or {item.goal_id for item in document_decision.document_bindings}
+                != {item.goal_id for item in grant.goal_grants if item.document_ids}
+                or any(
+                    item.binding.kb_id not in by_grant[item.goal_id].knowledge_base_ids
+                    or item.binding.document_id not in by_grant[item.goal_id].document_ids
+                    for item in document_decision.document_bindings
+                )
+            ):
+&gt;               raise RoutePlanValidationError(
+                    "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document proof missing"
+                )
+E               app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing
+
+apps\api\app\application\multi_goal_route_plan_validator.py:844: RoutePlanValidationError</failure></testcase><testcase classname="app.tests.test_goal_selection" name="test_bad_selection_hash_and_cancellation_stop_before_any_tool_io" time="0.005"><failure message="app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing">@pytest.mark.anyio
+    async def test_bad_selection_hash_and_cancellation_stop_before_any_tool_io():
+&gt;       handoff, runtime, knowledge, business, _, selection = mixed_runtime()
+                                                              ^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_goal_selection.py:94: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_goal_selection.py:50: in mixed_runtime
+    route = _service().compose_v3(packet=packet, envelope=envelope, resolved=resolved,
+apps\api\app\application\route_plan_service.py:1452: in compose_v3
+    ).validate_v3(
+apps\api\app\application\multi_goal_route_plan_validator.py:270: in validate_v3
+    return self._validate_multi(candidate, **proof)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.application.multi_goal_route_plan_validator.MultiGoalRoutePlanValidator object at 0x00000210F4C85400&gt;
+candidate = RoutePlanV3(schema_version='route-plan.v3', route_plan_id='route-plan:9456bdfa12ea76959c94a357', revision=1, dispositi...sumes_pending_state_id=None, previous_route_plan_id=None, previous_route_plan_revision=None), unmapped_requirements=())
+grant = AuthorizedScopeGrantV3(schema_version='authorized-scope-grant.v3', grant_id='grant:mixed-selection', grant_version='au...nt_ids=('doc-public',), attachment_refs=(), row_policy_refs=(), field_policy_refs=())), document_scope_derivation=None)
+envelope = QueryEnvelope(schema_version='query-envelope.v1', request_context=RequestContext(request_id='req-1', trace_id='req-1',...ing_version='binding-v1'), replay_policy=ReplayPolicy(trace_detail_level='standard', restricted_snapshot_enabled=True))
+packet = ContextPacket(schema_version='context-packet.v1', context_packet_id='context:1', envelope=AgentRunEnvelope(agent_run_i...ummary='', selection_mode='none', relevance_reason='', total_turns=0, selected_count=0, memory_tokens=0, mode='normal')
+resolved = ResolvedGoalsV1(candidate=UnderstandingCandidateV2(schema_version='understanding-candidate.v2', workspace_candidate='h...efs=(), time_scope=None, version_intent=None, missing_requirements=(), conflicts=(), inherited_constraint_origins=())))
+goal_ids = {'g1': 'goal:1', 'g2': 'goal:2'}, document_decision = None
+pending_state = None, previous_pending_state = None, transition = None
+continuation_source = None, final_authorization = None
+
+    def _validate_multi(
+        self,
+        candidate: RoutePlanV3 | Mapping[str, Any],
+        *,
+        grant: AuthorizedScopeGrantV3,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        document_decision: GoalDocumentAuthorizationDecisionV1
+        | GoalDocumentAuthorizationDecisionV2
+        | None = None,
+        pending_state: PendingRouteStateV2 | None = None,
+        previous_pending_state: PendingRouteStateV2 | PendingRouteStateV5 | None = None,
+        transition: MultiGoalClarificationTransition | None = None,
+        continuation_source: OriginalGoalRoutingContextV1 | None = None,
+        final_authorization: GoalDocumentSubjectFinalAuthorizationV1 | None = None,
+    ) -&gt; RoutePlanV3:
+        """Internal-only route proof; it does not permit v3 Execution binding."""
+    
+        try:
+            grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump())
+            if grant.document_scope_derivation is not None:
+                if document_decision is None or document_decision.grant != grant:
+                    raise ValueError("document derivation decision missing")
+                require_document_scope_derivation(document_decision)
+        except ValueError as exc:
+            raise RoutePlanValidationError(
+                "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document derivation invalid"
+            ) from exc
+    
+        raw = (
+            candidate.model_dump(mode="json")
+            if isinstance(candidate, RoutePlanV3)
+            else dict(candidate)
+        )
+        forbidden = _find_forbidden_field(raw)
+        if forbidden is not None:
+            path, field = forbidden
+            raise RoutePlanValidationError("FORBIDDEN_EXECUTION_FIELD", path=path, detail=field)
+        plan_type = (
+            RoutePlanV5
+            if final_authorization is not None
+            else RoutePlanV4
+            if continuation_source is not None
+            else RoutePlanV3
+        )
+        plan = plan_type.model_validate(raw)
+        self._validate_registry_version(plan)
+        from app.domain.agent_run.understanding import resolved_candidate_delivery
+        if (
+            plan.request_ref.request_id != envelope.request_context.request_id
+            or plan.request_ref.trace_id != envelope.request_context.trace_id
+            or plan.request_ref.query_envelope_hash != canonical_sha256(envelope)
+            or plan.request_ref.context_packet_id != packet.context_packet_id
+            or plan.request_ref.context_packet_revision != 1
+            or packet.envelope.request_id != envelope.request_context.request_id
+            or packet.envelope.raw_query != envelope.query_input.raw_query
+            or packet.envelope.release_id != envelope.runtime_snapshot.release_id
+            or plan.query_resolution.effective_query != packet.effective_query
+            or plan.scope.scope_intent.requested_resource_refs != envelope.requested_resources
+            or plan.delivery_intent != resolved_candidate_delivery(resolved.candidate, envelope.delivery_preference, packet.effective_query)
+            or plan.policy_summary.policy_snapshot_version
+            != envelope.runtime_snapshot.configuration_version
+        ):
+            raise RoutePlanValidationError(
+                "REQUEST_CONTEXT_MISMATCH", path="request_ref", detail="request binding mismatch"
+            )
+        if (
+            grant.scope_outcome != "full"
+            or plan.disposition not in {"proceed", "clarify"}
+            or plan.scope.scope_outcome != "full"
+            or plan.scope.authorized_scope_grant_ref != grant.to_route_ref_v3()
+            or grant.request_id != envelope.request_context.request_id
+            or grant.trace_id != envelope.request_context.trace_id
+            or grant.actor_id != envelope.actor_context.actor_id
+            or grant.role != envelope.actor_context.role
+            or grant.authorization_revision != envelope.actor_context.authorization_revision
+            or grant.query_envelope_hash != canonical_sha256(envelope)
+            or grant.release_id != envelope.runtime_snapshot.release_id
+            or grant.goal_registry_version != self.registry_version
+            or grant.capability_registry_version
+            != envelope.runtime_snapshot.capability_registry_version
+            or grant.data_profile_version != envelope.runtime_snapshot.data_profile_version
+            or grant.source_binding_version != envelope.runtime_snapshot.source_binding_version
+        ):
+            raise RoutePlanValidationError(
+                "INSTANCE_GRANT_MISMATCH", path="scope", detail="v3 Grant does not bind route"
+            )
+        if previous_pending_state is not None:
+            previous_type = (
+                PendingRouteStateV6
+                if type(previous_pending_state) is PendingRouteStateV6
+                else PendingRouteStateV5
+                if type(previous_pending_state) is PendingRouteStateV5
+                else PendingRouteStateV4
+                if type(previous_pending_state) is PendingRouteStateV4
+                else PendingRouteStateV2
+            )
+            previous_pending_state = previous_type.model_validate(
+                previous_pending_state.model_dump(mode="json")
+            )
+            if type(previous_pending_state) is PendingRouteStateV4 and (
+                document_decision is None
+                or document_decision.grant != grant
+                or document_decision.reply_match is None
+                or document_decision.reply_match.binding is None
+                or (pending_state is None and continuation_source is None)
+                or transition is None
+                or {
+                    item.candidate_id
+                    for item in previous_pending_state.goal_states
+                    if "document_identity" in item.missing_requirements
+                }
+                != {document_decision.reply_match.candidate_id}
+            ):
+                raise RoutePlanValidationError(
+                    "DOCUMENT_LINEAGE_MISMATCH",
+                    path="lineage",
+                    detail="document-to-slot transition requires final verified document reply",
+                )
+        if (previous_pending_state is None) != (transition is None):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="transition required"
+            )
+        if type(previous_pending_state) is PendingRouteStateV6:
+            if transition is None or transition.subject_selection is None:
+                raise ValueError("subject selection proof missing")
+            transition.subject_selection.require(
+                state=previous_pending_state, resolved=resolved, packet=packet, grant=grant
+            )
+            from app.application.route_clarification_service import _require_goal_scope_ceiling
+    
+            _require_goal_scope_ceiling(transition.subject_selection.context, grant)
+        if transition is not None and (
+            transition.grant != grant
+            or (transition.pending.state if transition.pending is not None else None)
+            != pending_state
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="transition binding mismatch"
+            )
+        expected_lineage = (
+            (
+                previous_pending_state.route_plan_id,
+                previous_pending_state.route_plan_revision,
+                previous_pending_state.pending_state_id,
+                previous_pending_state.causality_trace_id,
+            )
+            if previous_pending_state is not None
+            else (None, None, None, None)
+        )
+        actual_lineage = (
+            plan.lineage.previous_route_plan_id,
+            plan.lineage.previous_route_plan_revision,
+            plan.lineage.resumes_pending_state_id,
+            plan.lineage.caused_by_trace_id,
+        )
+        if (
+            actual_lineage != expected_lineage
+            or (previous_pending_state is None and plan.revision != 1)
+            or (
+                previous_pending_state is not None
+                and (
+                    previous_pending_state.status != "open"
+                    or plan.route_plan_id != previous_pending_state.route_plan_id
+                    or plan.revision != previous_pending_state.route_plan_revision + 1
+                    or previous_pending_state.current_request_id
+                    == envelope.request_context.request_id
+                    or previous_pending_state.actor_id != envelope.actor_context.actor_id
+                    or previous_pending_state.conversation_session_id
+                    != envelope.conversation_context.conversation_session_id
+                    or previous_pending_state.auth_session_id
+                    != envelope.actor_context.auth_session_id
+                    or previous_pending_state.identity_version
+                    != envelope.actor_context.identity_version
+                    or previous_pending_state.actor_role != envelope.actor_context.role
+                    or previous_pending_state.authorization_revision
+                    != envelope.actor_context.authorization_revision
+                    or previous_pending_state.release_id != envelope.runtime_snapshot.release_id
+                    or previous_pending_state.configuration_version
+                    != envelope.runtime_snapshot.configuration_version
+                    or previous_pending_state.goal_registry_version != self.registry_version
+                    or previous_pending_state.capability_registry_version
+                    != envelope.runtime_snapshot.capability_registry_version
+                    or previous_pending_state.standard_business_model_version
+                    != envelope.runtime_snapshot.standard_business_model_version
+                    or previous_pending_state.source_binding_version
+                    != envelope.runtime_snapshot.source_binding_version
+                    or previous_pending_state.data_profile_version
+                    != envelope.runtime_snapshot.data_profile_version
+                    or previous_pending_state.scope_intent != plan.scope.scope_intent
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="previous revision mismatch"
+            )
+        if plan.disposition == "clarify":
+            if pending_state is None:
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="clarification", detail="v2 state required"
+                )
+            pending_state = PendingRouteStateV2.model_validate(
+                pending_state.model_dump(mode="json")
+            )
+            clarification = plan.clarification
+            if (
+                clarification is None
+                or pending_state.status != "open"
+                or pending_state.query_envelope_hash != canonical_sha256(envelope)
+                or pending_state.authorization_grant_hash != grant.grant_hash
+                or pending_state.actor_id != envelope.actor_context.actor_id
+                or pending_state.conversation_session_id
+                != envelope.conversation_context.conversation_session_id
+                or pending_state.auth_session_id != envelope.actor_context.auth_session_id
+                or pending_state.identity_version != envelope.actor_context.identity_version
+                or pending_state.actor_role != envelope.actor_context.role
+                or pending_state.authorization_revision
+                != envelope.actor_context.authorization_revision
+                or pending_state.release_id != envelope.runtime_snapshot.release_id
+                or pending_state.configuration_version
+                != envelope.runtime_snapshot.configuration_version
+                or pending_state.goal_registry_version != self.registry_version
+                or pending_state.capability_registry_version
+                != envelope.runtime_snapshot.capability_registry_version
+                or pending_state.standard_business_model_version
+                != envelope.runtime_snapshot.standard_business_model_version
+                or pending_state.source_binding_version
+                != envelope.runtime_snapshot.source_binding_version
+                or pending_state.data_profile_version
+                != envelope.runtime_snapshot.data_profile_version
+                or pending_state.current_request_id != envelope.request_context.request_id
+                or pending_state.current_trace_id != envelope.request_context.trace_id
+                or pending_state.original_request_id
+                != (
+                    previous_pending_state.original_request_id
+                    if previous_pending_state is not None
+                    else envelope.request_context.request_id
+                )
+                or pending_state.original_trace_id
+                != (
+                    previous_pending_state.original_trace_id
+                    if previous_pending_state is not None
+                    else envelope.request_context.trace_id
+                )
+                or pending_state.previous_pending_state_id
+                != (
+                    previous_pending_state.pending_state_id
+                    if previous_pending_state is not None
+                    else None
+                )
+                or (
+                    previous_pending_state is not None
+                    and (
+                        pending_state.attempt != previous_pending_state.attempt + 1
+                        or pending_state.expires_at != previous_pending_state.expires_at
+                    )
+                )
+                or pending_state.route_plan_id != plan.route_plan_id
+                or pending_state.route_plan_revision != plan.revision
+                or pending_state.scope_intent != plan.scope.scope_intent
+                or pending_state.missing_requirements != plan.policy_summary.missing_requirements
+                or clarification.pending_route_state_ref != pending_state.pending_state_id
+                or clarification.missing_requirements != pending_state.missing_requirements
+                or clarification.attempt != pending_state.attempt
+                or clarification.max_attempts != pending_state.max_attempts
+                or clarification.expires_at != pending_state.expires_at
+                or clarification.safe_question
+                != goal_slot_question(
+                    pending_state,
+                    time_reply=envelope.query_input.raw_query
+                    if self._record_range_lookup_enabled
+                    else None,
+                )
+                or clarification.safe_options
+                or hash_resume_token(clarification.resume_token) != pending_state.resume_token_hash
+            ):
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="clarification", detail="state binding mismatch"
+                )
+        elif pending_state is not None or plan.policy_summary.missing_requirements:
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="clarification", detail="proceed has pending state"
+            )
+        resolved = ResolvedGoalsV1.model_validate(resolved.model_dump(mode="json"))
+        try:
+            validate_requirement_spans(resolved.candidate, packet.effective_query)
+        except MultiGoalUnderstandingError as exc:
+            raise RoutePlanValidationError(
+                "REQUIREMENT_SOURCE_INVALID", path="goals", detail=str(exc)
+            ) from exc
+        source_goals = resolved.candidate.goal_candidates
+        source_unmapped = resolved.candidate.unmapped_requirements
+        if transition is not None and previous_pending_state is not None:
+            requirement_ids = {
+                item.candidate_id: item.requirement_id
+                for item in previous_pending_state.goal_states
+            }
+            try:
+                expected_states = _resolved_goal_states(resolved, goal_ids, requirement_ids)
+            except (ValueError, KeyError, PendingRouteStateUnavailable) as exc:
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="goals", detail="state projection failed"
+                ) from exc
+            if (
+                transition.goal_states != expected_states
+                or (pending_state is not None and pending_state.goal_states != expected_states)
+                or (
+                    pending_state is None
+                    and any(item.status != "ready" for item in expected_states)
+                )
+            ):
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="goals", detail="transition goals differ"
+                )
+        if previous_pending_state is not None and (
+            len(previous_pending_state.goal_states) != len(source_goals)
+            or any(
+                old.candidate_id != source.candidate_id
+                or old.goal_id != goal_ids.get(source.candidate_id)
+                or old.goal_type != source.goal_type
+                or old.ordinal != source.ordinal
+                or old.requirement_text_sha256 != source.requirement_span.text_sha256
+                or old.depends_on_goal_ids
+                != tuple(
+                    sorted(
+                        goal_ids.get(dependency, "")
+                        for dependency in source.depends_on_candidate_ids
+                    )
+                )
+                for old, source in zip(previous_pending_state.goal_states, source_goals)
+            )
+            or len(previous_pending_state.unmapped_requirements) != len(source_unmapped)
+            or any(
+                old.candidate_id != source.candidate_id
+                or old.ordinal != source.ordinal
+                or old.requirement_text_sha256 != source.requirement_span.text_sha256
+                or old.safe_reason_code != source.safe_reason_code
+                or old.depends_on_candidate_ids != source.depends_on_candidate_ids
+                for old, source in zip(
+                    previous_pending_state.unmapped_requirements, source_unmapped
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="goals", detail="previous requirement set changed"
+            )
+        if (
+            previous_pending_state is not None
+            and pending_state is not None
+            and (
+                any(
+                    old.goal_id != new.goal_id
+                    or old.requirement_id != new.requirement_id
+                    or old.candidate_id != new.candidate_id
+                    or old.requirement_text_sha256 != new.requirement_text_sha256
+                    for old, new in zip(
+                        previous_pending_state.goal_states, pending_state.goal_states
+                    )
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="goals", detail="successor goal identity changed"
+            )
+        if pending_state is not None and (
+            len(pending_state.unmapped_requirements) != len(source_unmapped)
+            or any(
+                saved.candidate_id != source.candidate_id
+                or saved.ordinal != source.ordinal
+                or saved.requirement_text_sha256 != source.requirement_span.text_sha256
+                or saved.safe_reason_code != source.safe_reason_code
+                or saved.depends_on_candidate_ids != source.depends_on_candidate_ids
+                for saved, source in zip(pending_state.unmapped_requirements, source_unmapped)
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH",
+                path="unmapped_requirements",
+                detail="pending requirement set mismatch",
+            )
+        if (
+            set(goal_ids) != {item.candidate_id for item in source_goals}
+            or len(set(goal_ids.values())) != len(source_goals)
+            or len(plan.goals) != len(source_goals)
+            or len(plan.unmapped_requirements) != len(source_unmapped)
+        ):
+            raise RoutePlanValidationError(
+                "REQUIREMENT_SET_MISMATCH", path="goals", detail="instance count mismatch"
+            )
+        by_grant = {item.goal_id: item for item in grant.goal_grants}
+        if set(by_grant) != set(goal_ids.values()):
+            raise RoutePlanValidationError(
+                "INSTANCE_GRANT_MISMATCH", path="goals", detail="goal ID set mismatch"
+            )
+        if any(item.document_ids for item in grant.goal_grants):
+            if type(document_decision) is GoalDocumentAuthorizationDecisionV2:
+                grouped: dict[str, list] = {}
+                for item in document_decision.subject_bindings:
+                    grouped.setdefault(item.goal_id, []).append(item.subject_binding)
+                subjects_by_goal = {goal.goal_id: goal.subjects for goal in plan.goals}
+                valid = (
+                    pending_state is None
+                    and (
+                        previous_pending_state is None
+                        and transition is None
+                        and continuation_source is None
+                        and final_authorization is None
+                        or type(previous_pending_state) is PendingRouteStateV5
+                        and transition is not None
+                        and continuation_source is not None
+                        and final_authorization is not None
+                        and final_authorization.decision == document_decision
+                    )
+                    and document_decision.grant == grant
+                    and bool(document_decision.request_upper_grant_hash)
+                    and bool(document_decision.knowledge_snapshot_hash)
+                    and set(grouped)
+                    == {item.goal_id for item in grant.goal_grants if item.document_ids}
+                )
+                if valid:
+                    for goal_id, bindings in grouped.items():
+                        subjects = subjects_by_goal.get(goal_id, ())
+                        if [item.subject_id for item in bindings] != [
+                            item.subject_id for item in subjects
+                        ] or any(
+                            hashlib.sha256(subject.display_label.encode("utf-8")).hexdigest()
+                            != item.binding.matched_name_sha256
+                            for subject, item in zip(subjects, bindings)
+                        ):
+                            valid = False
+                            break
+                if not valid:
+                    raise RoutePlanValidationError(
+                        "DOCUMENT_LINEAGE_MISMATCH",
+                        path="scope",
+                        detail="document subject proof missing",
+                    )
+            elif (
+                type(document_decision) is not GoalDocumentAuthorizationDecisionV1
+                or document_decision.grant != grant
+                or not document_decision.request_upper_grant_hash
+                or not document_decision.knowledge_snapshot_hash
+                or {item.goal_id for item in document_decision.document_bindings}
+                != {item.goal_id for item in grant.goal_grants if item.document_ids}
+                or any(
+                    item.binding.kb_id not in by_grant[item.goal_id].knowledge_base_ids
+                    or item.binding.document_id not in by_grant[item.goal_id].document_ids
+                    for item in document_decision.document_bindings
+                )
+            ):
+&gt;               raise RoutePlanValidationError(
+                    "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document proof missing"
+                )
+E               app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing
+
+apps\api\app\application\multi_goal_route_plan_validator.py:844: RoutePlanValidationError</failure></testcase><testcase classname="app.tests.test_goal_selection" name="test_missing_dependency_is_blocked_and_real_original_result_can_be_bound" time="0.008"><failure message="app.application.execution_control_context.ExecutionScopeViolation: SCOPE_GRANT_EXPIRED">@pytest.mark.anyio
+    async def test_missing_dependency_is_blocked_and_real_original_result_can_be_bound():
+        knowledge = Knowledge()
+        context = _context(knowledge, dependent=True, result_binding=True, max_calls=3)
+        executor = PlanExecutor((), goal_tools=(knowledge,), goal_execution_enabled=True,
+            goal_selection_enabled=True, goal_result_binding_enabled=True, clock=lambda: NOW)
+        select = lambda ids, refs=(): GoalSelectionRequestV1.build(route=context.route, grant=context.grant,
+            compilation=context.compilation, selected_goal_ids=ids, dependency_result_refs=refs)
+&gt;       blocked = await executor.execute_goals(context, selection=select(('goal:2',)))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_goal_selection.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\domain\observability\sink.py:177: in asynchronous
+    result = await function(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.application.plan_executor.PlanExecutor object at 0x00000210F4841370&gt;
+context = GoalToolExecutionContext(compilation=GoalExecutionPlanCompilationV1(schema_version='goal-execution-plan-compilation.v1...cument_ids=('doc-b',), attachment_refs=(), row_policy_refs=(), field_policy_refs=())), document_scope_derivation=None))
+cancellation = None, continuation = None, original_request_id = ''
+conversation_session_id = '', current_source_versions = None, bound_tools = None
+selection = GoalSelectionRequestV1(schema_version='execution-goal-selection.v1', request_id='req-1', trace_id='req-1', parent_rout..., dependency_result_refs=(), gap=None, content_hash='fc6e02bad9f444f9ffe077bd6da3ab9cba2d34f55fb473a250dd747fe8313a4d')
+dependency_results = (), selection_budget = None
+
+    @observe_result("execution.goal_batch", goal_execution)
+    async def execute_goals(
+        self,
+        context: GoalToolExecutionContext,
+        *,
+        cancellation: ExecutionCancellation | None = None,
+        continuation: GoalContinuationCheckpointV1 | GoalContinuationCheckpointV2 | None = None,
+        original_request_id: str = "",
+        conversation_session_id: str = "",
+        current_source_versions: Mapping[str, Mapping[str, str]] | None = None,
+        bound_tools: tuple[GoalAgentTool, ...] | None = None,
+        selection: GoalSelectionRequestV1 | None = None,
+        dependency_results: tuple[GoalToolResultV1, ...] = (),
+        selection_budget: ExecutionBudgetController | None = None,
+    ) -&gt; GoalExecutionBatchV1 | GoalExecutionBatchV2:
+        """Run v3 Goal nodes through the same scheduler, without a legacy Grant cast."""
+    
+        self.require_goal_execution_enabled()
+        if selection is not None and not self._goal_selection_enabled:
+            raise ExecutionScopeViolation('GOAL_SELECTION_DISABLED')
+        if continuation is not None and cancellation is not None and cancellation.is_cancelled:
+            raise ValueError("GOAL_CONTINUATION_CANCELLED")
+        plan = context.compilation.plan
+        if plan is None:
+            raise ValueError("GOAL_EXECUTION_PLAN_EMPTY")
+        started_at = _aware(self._clock())
+        if started_at &lt; context.grant.issued_at or started_at &gt;= min(
+            filter(
+                None,
+                (
+                    context.grant.expires_at,
+                    context.grant.authorization_revalidate_at,
+                ),
+            )
+        ):
+&gt;           raise ExecutionScopeViolation("SCOPE_GRANT_EXPIRED")
+E           app.application.execution_control_context.ExecutionScopeViolation: SCOPE_GRANT_EXPIRED
+
+apps\api\app\application\plan_executor.py:476: ExecutionScopeViolation</failure></testcase><testcase classname="app.tests.test_goal_selection" name="test_parent_budget_is_shared_across_distinct_selections" time="0.005"><failure message="app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing">@pytest.mark.anyio
+    async def test_parent_budget_is_shared_across_distinct_selections():
+&gt;       handoff, runtime, knowledge, _, _, selection = mixed_runtime()
+                                                       ^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_goal_selection.py:131: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_goal_selection.py:50: in mixed_runtime
+    route = _service().compose_v3(packet=packet, envelope=envelope, resolved=resolved,
+apps\api\app\application\route_plan_service.py:1452: in compose_v3
+    ).validate_v3(
+apps\api\app\application\multi_goal_route_plan_validator.py:270: in validate_v3
+    return self._validate_multi(candidate, **proof)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.application.multi_goal_route_plan_validator.MultiGoalRoutePlanValidator object at 0x00000210F4C84890&gt;
+candidate = RoutePlanV3(schema_version='route-plan.v3', route_plan_id='route-plan:9456bdfa12ea76959c94a357', revision=1, dispositi...sumes_pending_state_id=None, previous_route_plan_id=None, previous_route_plan_revision=None), unmapped_requirements=())
+grant = AuthorizedScopeGrantV3(schema_version='authorized-scope-grant.v3', grant_id='grant:mixed-selection', grant_version='au...nt_ids=('doc-public',), attachment_refs=(), row_policy_refs=(), field_policy_refs=())), document_scope_derivation=None)
+envelope = QueryEnvelope(schema_version='query-envelope.v1', request_context=RequestContext(request_id='req-1', trace_id='req-1',...ing_version='binding-v1'), replay_policy=ReplayPolicy(trace_detail_level='standard', restricted_snapshot_enabled=True))
+packet = ContextPacket(schema_version='context-packet.v1', context_packet_id='context:1', envelope=AgentRunEnvelope(agent_run_i...ummary='', selection_mode='none', relevance_reason='', total_turns=0, selected_count=0, memory_tokens=0, mode='normal')
+resolved = ResolvedGoalsV1(candidate=UnderstandingCandidateV2(schema_version='understanding-candidate.v2', workspace_candidate='h...efs=(), time_scope=None, version_intent=None, missing_requirements=(), conflicts=(), inherited_constraint_origins=())))
+goal_ids = {'g1': 'goal:1', 'g2': 'goal:2'}, document_decision = None
+pending_state = None, previous_pending_state = None, transition = None
+continuation_source = None, final_authorization = None
+
+    def _validate_multi(
+        self,
+        candidate: RoutePlanV3 | Mapping[str, Any],
+        *,
+        grant: AuthorizedScopeGrantV3,
+        envelope: QueryEnvelope,
+        packet: ContextPacket,
+        resolved: ResolvedGoalsV1,
+        goal_ids: Mapping[str, str],
+        document_decision: GoalDocumentAuthorizationDecisionV1
+        | GoalDocumentAuthorizationDecisionV2
+        | None = None,
+        pending_state: PendingRouteStateV2 | None = None,
+        previous_pending_state: PendingRouteStateV2 | PendingRouteStateV5 | None = None,
+        transition: MultiGoalClarificationTransition | None = None,
+        continuation_source: OriginalGoalRoutingContextV1 | None = None,
+        final_authorization: GoalDocumentSubjectFinalAuthorizationV1 | None = None,
+    ) -&gt; RoutePlanV3:
+        """Internal-only route proof; it does not permit v3 Execution binding."""
+    
+        try:
+            grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump())
+            if grant.document_scope_derivation is not None:
+                if document_decision is None or document_decision.grant != grant:
+                    raise ValueError("document derivation decision missing")
+                require_document_scope_derivation(document_decision)
+        except ValueError as exc:
+            raise RoutePlanValidationError(
+                "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document derivation invalid"
+            ) from exc
+    
+        raw = (
+            candidate.model_dump(mode="json")
+            if isinstance(candidate, RoutePlanV3)
+            else dict(candidate)
+        )
+        forbidden = _find_forbidden_field(raw)
+        if forbidden is not None:
+            path, field = forbidden
+            raise RoutePlanValidationError("FORBIDDEN_EXECUTION_FIELD", path=path, detail=field)
+        plan_type = (
+            RoutePlanV5
+            if final_authorization is not None
+            else RoutePlanV4
+            if continuation_source is not None
+            else RoutePlanV3
+        )
+        plan = plan_type.model_validate(raw)
+        self._validate_registry_version(plan)
+        from app.domain.agent_run.understanding import resolved_candidate_delivery
+        if (
+            plan.request_ref.request_id != envelope.request_context.request_id
+            or plan.request_ref.trace_id != envelope.request_context.trace_id
+            or plan.request_ref.query_envelope_hash != canonical_sha256(envelope)
+            or plan.request_ref.context_packet_id != packet.context_packet_id
+            or plan.request_ref.context_packet_revision != 1
+            or packet.envelope.request_id != envelope.request_context.request_id
+            or packet.envelope.raw_query != envelope.query_input.raw_query
+            or packet.envelope.release_id != envelope.runtime_snapshot.release_id
+            or plan.query_resolution.effective_query != packet.effective_query
+            or plan.scope.scope_intent.requested_resource_refs != envelope.requested_resources
+            or plan.delivery_intent != resolved_candidate_delivery(resolved.candidate, envelope.delivery_preference, packet.effective_query)
+            or plan.policy_summary.policy_snapshot_version
+            != envelope.runtime_snapshot.configuration_version
+        ):
+            raise RoutePlanValidationError(
+                "REQUEST_CONTEXT_MISMATCH", path="request_ref", detail="request binding mismatch"
+            )
+        if (
+            grant.scope_outcome != "full"
+            or plan.disposition not in {"proceed", "clarify"}
+            or plan.scope.scope_outcome != "full"
+            or plan.scope.authorized_scope_grant_ref != grant.to_route_ref_v3()
+            or grant.request_id != envelope.request_context.request_id
+            or grant.trace_id != envelope.request_context.trace_id
+            or grant.actor_id != envelope.actor_context.actor_id
+            or grant.role != envelope.actor_context.role
+            or grant.authorization_revision != envelope.actor_context.authorization_revision
+            or grant.query_envelope_hash != canonical_sha256(envelope)
+            or grant.release_id != envelope.runtime_snapshot.release_id
+            or grant.goal_registry_version != self.registry_version
+            or grant.capability_registry_version
+            != envelope.runtime_snapshot.capability_registry_version
+            or grant.data_profile_version != envelope.runtime_snapshot.data_profile_version
+            or grant.source_binding_version != envelope.runtime_snapshot.source_binding_version
+        ):
+            raise RoutePlanValidationError(
+                "INSTANCE_GRANT_MISMATCH", path="scope", detail="v3 Grant does not bind route"
+            )
+        if previous_pending_state is not None:
+            previous_type = (
+                PendingRouteStateV6
+                if type(previous_pending_state) is PendingRouteStateV6
+                else PendingRouteStateV5
+                if type(previous_pending_state) is PendingRouteStateV5
+                else PendingRouteStateV4
+                if type(previous_pending_state) is PendingRouteStateV4
+                else PendingRouteStateV2
+            )
+            previous_pending_state = previous_type.model_validate(
+                previous_pending_state.model_dump(mode="json")
+            )
+            if type(previous_pending_state) is PendingRouteStateV4 and (
+                document_decision is None
+                or document_decision.grant != grant
+                or document_decision.reply_match is None
+                or document_decision.reply_match.binding is None
+                or (pending_state is None and continuation_source is None)
+                or transition is None
+                or {
+                    item.candidate_id
+                    for item in previous_pending_state.goal_states
+                    if "document_identity" in item.missing_requirements
+                }
+                != {document_decision.reply_match.candidate_id}
+            ):
+                raise RoutePlanValidationError(
+                    "DOCUMENT_LINEAGE_MISMATCH",
+                    path="lineage",
+                    detail="document-to-slot transition requires final verified document reply",
+                )
+        if (previous_pending_state is None) != (transition is None):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="transition required"
+            )
+        if type(previous_pending_state) is PendingRouteStateV6:
+            if transition is None or transition.subject_selection is None:
+                raise ValueError("subject selection proof missing")
+            transition.subject_selection.require(
+                state=previous_pending_state, resolved=resolved, packet=packet, grant=grant
+            )
+            from app.application.route_clarification_service import _require_goal_scope_ceiling
+    
+            _require_goal_scope_ceiling(transition.subject_selection.context, grant)
+        if transition is not None and (
+            transition.grant != grant
+            or (transition.pending.state if transition.pending is not None else None)
+            != pending_state
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="transition binding mismatch"
+            )
+        expected_lineage = (
+            (
+                previous_pending_state.route_plan_id,
+                previous_pending_state.route_plan_revision,
+                previous_pending_state.pending_state_id,
+                previous_pending_state.causality_trace_id,
+            )
+            if previous_pending_state is not None
+            else (None, None, None, None)
+        )
+        actual_lineage = (
+            plan.lineage.previous_route_plan_id,
+            plan.lineage.previous_route_plan_revision,
+            plan.lineage.resumes_pending_state_id,
+            plan.lineage.caused_by_trace_id,
+        )
+        if (
+            actual_lineage != expected_lineage
+            or (previous_pending_state is None and plan.revision != 1)
+            or (
+                previous_pending_state is not None
+                and (
+                    previous_pending_state.status != "open"
+                    or plan.route_plan_id != previous_pending_state.route_plan_id
+                    or plan.revision != previous_pending_state.route_plan_revision + 1
+                    or previous_pending_state.current_request_id
+                    == envelope.request_context.request_id
+                    or previous_pending_state.actor_id != envelope.actor_context.actor_id
+                    or previous_pending_state.conversation_session_id
+                    != envelope.conversation_context.conversation_session_id
+                    or previous_pending_state.auth_session_id
+                    != envelope.actor_context.auth_session_id
+                    or previous_pending_state.identity_version
+                    != envelope.actor_context.identity_version
+                    or previous_pending_state.actor_role != envelope.actor_context.role
+                    or previous_pending_state.authorization_revision
+                    != envelope.actor_context.authorization_revision
+                    or previous_pending_state.release_id != envelope.runtime_snapshot.release_id
+                    or previous_pending_state.configuration_version
+                    != envelope.runtime_snapshot.configuration_version
+                    or previous_pending_state.goal_registry_version != self.registry_version
+                    or previous_pending_state.capability_registry_version
+                    != envelope.runtime_snapshot.capability_registry_version
+                    or previous_pending_state.standard_business_model_version
+                    != envelope.runtime_snapshot.standard_business_model_version
+                    or previous_pending_state.source_binding_version
+                    != envelope.runtime_snapshot.source_binding_version
+                    or previous_pending_state.data_profile_version
+                    != envelope.runtime_snapshot.data_profile_version
+                    or previous_pending_state.scope_intent != plan.scope.scope_intent
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="lineage", detail="previous revision mismatch"
+            )
+        if plan.disposition == "clarify":
+            if pending_state is None:
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="clarification", detail="v2 state required"
+                )
+            pending_state = PendingRouteStateV2.model_validate(
+                pending_state.model_dump(mode="json")
+            )
+            clarification = plan.clarification
+            if (
+                clarification is None
+                or pending_state.status != "open"
+                or pending_state.query_envelope_hash != canonical_sha256(envelope)
+                or pending_state.authorization_grant_hash != grant.grant_hash
+                or pending_state.actor_id != envelope.actor_context.actor_id
+                or pending_state.conversation_session_id
+                != envelope.conversation_context.conversation_session_id
+                or pending_state.auth_session_id != envelope.actor_context.auth_session_id
+                or pending_state.identity_version != envelope.actor_context.identity_version
+                or pending_state.actor_role != envelope.actor_context.role
+                or pending_state.authorization_revision
+                != envelope.actor_context.authorization_revision
+                or pending_state.release_id != envelope.runtime_snapshot.release_id
+                or pending_state.configuration_version
+                != envelope.runtime_snapshot.configuration_version
+                or pending_state.goal_registry_version != self.registry_version
+                or pending_state.capability_registry_version
+                != envelope.runtime_snapshot.capability_registry_version
+                or pending_state.standard_business_model_version
+                != envelope.runtime_snapshot.standard_business_model_version
+                or pending_state.source_binding_version
+                != envelope.runtime_snapshot.source_binding_version
+                or pending_state.data_profile_version
+                != envelope.runtime_snapshot.data_profile_version
+                or pending_state.current_request_id != envelope.request_context.request_id
+                or pending_state.current_trace_id != envelope.request_context.trace_id
+                or pending_state.original_request_id
+                != (
+                    previous_pending_state.original_request_id
+                    if previous_pending_state is not None
+                    else envelope.request_context.request_id
+                )
+                or pending_state.original_trace_id
+                != (
+                    previous_pending_state.original_trace_id
+                    if previous_pending_state is not None
+                    else envelope.request_context.trace_id
+                )
+                or pending_state.previous_pending_state_id
+                != (
+                    previous_pending_state.pending_state_id
+                    if previous_pending_state is not None
+                    else None
+                )
+                or (
+                    previous_pending_state is not None
+                    and (
+                        pending_state.attempt != previous_pending_state.attempt + 1
+                        or pending_state.expires_at != previous_pending_state.expires_at
+                    )
+                )
+                or pending_state.route_plan_id != plan.route_plan_id
+                or pending_state.route_plan_revision != plan.revision
+                or pending_state.scope_intent != plan.scope.scope_intent
+                or pending_state.missing_requirements != plan.policy_summary.missing_requirements
+                or clarification.pending_route_state_ref != pending_state.pending_state_id
+                or clarification.missing_requirements != pending_state.missing_requirements
+                or clarification.attempt != pending_state.attempt
+                or clarification.max_attempts != pending_state.max_attempts
+                or clarification.expires_at != pending_state.expires_at
+                or clarification.safe_question
+                != goal_slot_question(
+                    pending_state,
+                    time_reply=envelope.query_input.raw_query
+                    if self._record_range_lookup_enabled
+                    else None,
+                )
+                or clarification.safe_options
+                or hash_resume_token(clarification.resume_token) != pending_state.resume_token_hash
+            ):
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="clarification", detail="state binding mismatch"
+                )
+        elif pending_state is not None or plan.policy_summary.missing_requirements:
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="clarification", detail="proceed has pending state"
+            )
+        resolved = ResolvedGoalsV1.model_validate(resolved.model_dump(mode="json"))
+        try:
+            validate_requirement_spans(resolved.candidate, packet.effective_query)
+        except MultiGoalUnderstandingError as exc:
+            raise RoutePlanValidationError(
+                "REQUIREMENT_SOURCE_INVALID", path="goals", detail=str(exc)
+            ) from exc
+        source_goals = resolved.candidate.goal_candidates
+        source_unmapped = resolved.candidate.unmapped_requirements
+        if transition is not None and previous_pending_state is not None:
+            requirement_ids = {
+                item.candidate_id: item.requirement_id
+                for item in previous_pending_state.goal_states
+            }
+            try:
+                expected_states = _resolved_goal_states(resolved, goal_ids, requirement_ids)
+            except (ValueError, KeyError, PendingRouteStateUnavailable) as exc:
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="goals", detail="state projection failed"
+                ) from exc
+            if (
+                transition.goal_states != expected_states
+                or (pending_state is not None and pending_state.goal_states != expected_states)
+                or (
+                    pending_state is None
+                    and any(item.status != "ready" for item in expected_states)
+                )
+            ):
+                raise RoutePlanValidationError(
+                    "PENDING_STATE_MISMATCH", path="goals", detail="transition goals differ"
+                )
+        if previous_pending_state is not None and (
+            len(previous_pending_state.goal_states) != len(source_goals)
+            or any(
+                old.candidate_id != source.candidate_id
+                or old.goal_id != goal_ids.get(source.candidate_id)
+                or old.goal_type != source.goal_type
+                or old.ordinal != source.ordinal
+                or old.requirement_text_sha256 != source.requirement_span.text_sha256
+                or old.depends_on_goal_ids
+                != tuple(
+                    sorted(
+                        goal_ids.get(dependency, "")
+                        for dependency in source.depends_on_candidate_ids
+                    )
+                )
+                for old, source in zip(previous_pending_state.goal_states, source_goals)
+            )
+            or len(previous_pending_state.unmapped_requirements) != len(source_unmapped)
+            or any(
+                old.candidate_id != source.candidate_id
+                or old.ordinal != source.ordinal
+                or old.requirement_text_sha256 != source.requirement_span.text_sha256
+                or old.safe_reason_code != source.safe_reason_code
+                or old.depends_on_candidate_ids != source.depends_on_candidate_ids
+                for old, source in zip(
+                    previous_pending_state.unmapped_requirements, source_unmapped
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="goals", detail="previous requirement set changed"
+            )
+        if (
+            previous_pending_state is not None
+            and pending_state is not None
+            and (
+                any(
+                    old.goal_id != new.goal_id
+                    or old.requirement_id != new.requirement_id
+                    or old.candidate_id != new.candidate_id
+                    or old.requirement_text_sha256 != new.requirement_text_sha256
+                    for old, new in zip(
+                        previous_pending_state.goal_states, pending_state.goal_states
+                    )
+                )
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH", path="goals", detail="successor goal identity changed"
+            )
+        if pending_state is not None and (
+            len(pending_state.unmapped_requirements) != len(source_unmapped)
+            or any(
+                saved.candidate_id != source.candidate_id
+                or saved.ordinal != source.ordinal
+                or saved.requirement_text_sha256 != source.requirement_span.text_sha256
+                or saved.safe_reason_code != source.safe_reason_code
+                or saved.depends_on_candidate_ids != source.depends_on_candidate_ids
+                for saved, source in zip(pending_state.unmapped_requirements, source_unmapped)
+            )
+        ):
+            raise RoutePlanValidationError(
+                "PENDING_STATE_MISMATCH",
+                path="unmapped_requirements",
+                detail="pending requirement set mismatch",
+            )
+        if (
+            set(goal_ids) != {item.candidate_id for item in source_goals}
+            or len(set(goal_ids.values())) != len(source_goals)
+            or len(plan.goals) != len(source_goals)
+            or len(plan.unmapped_requirements) != len(source_unmapped)
+        ):
+            raise RoutePlanValidationError(
+                "REQUIREMENT_SET_MISMATCH", path="goals", detail="instance count mismatch"
+            )
+        by_grant = {item.goal_id: item for item in grant.goal_grants}
+        if set(by_grant) != set(goal_ids.values()):
+            raise RoutePlanValidationError(
+                "INSTANCE_GRANT_MISMATCH", path="goals", detail="goal ID set mismatch"
+            )
+        if any(item.document_ids for item in grant.goal_grants):
+            if type(document_decision) is GoalDocumentAuthorizationDecisionV2:
+                grouped: dict[str, list] = {}
+                for item in document_decision.subject_bindings:
+                    grouped.setdefault(item.goal_id, []).append(item.subject_binding)
+                subjects_by_goal = {goal.goal_id: goal.subjects for goal in plan.goals}
+                valid = (
+                    pending_state is None
+                    and (
+                        previous_pending_state is None
+                        and transition is None
+                        and continuation_source is None
+                        and final_authorization is None
+                        or type(previous_pending_state) is PendingRouteStateV5
+                        and transition is not None
+                        and continuation_source is not None
+                        and final_authorization is not None
+                        and final_authorization.decision == document_decision
+                    )
+                    and document_decision.grant == grant
+                    and bool(document_decision.request_upper_grant_hash)
+                    and bool(document_decision.knowledge_snapshot_hash)
+                    and set(grouped)
+                    == {item.goal_id for item in grant.goal_grants if item.document_ids}
+                )
+                if valid:
+                    for goal_id, bindings in grouped.items():
+                        subjects = subjects_by_goal.get(goal_id, ())
+                        if [item.subject_id for item in bindings] != [
+                            item.subject_id for item in subjects
+                        ] or any(
+                            hashlib.sha256(subject.display_label.encode("utf-8")).hexdigest()
+                            != item.binding.matched_name_sha256
+                            for subject, item in zip(subjects, bindings)
+                        ):
+                            valid = False
+                            break
+                if not valid:
+                    raise RoutePlanValidationError(
+                        "DOCUMENT_LINEAGE_MISMATCH",
+                        path="scope",
+                        detail="document subject proof missing",
+                    )
+            elif (
+                type(document_decision) is not GoalDocumentAuthorizationDecisionV1
+                or document_decision.grant != grant
+                or not document_decision.request_upper_grant_hash
+                or not document_decision.knowledge_snapshot_hash
+                or {item.goal_id for item in document_decision.document_bindings}
+                != {item.goal_id for item in grant.goal_grants if item.document_ids}
+                or any(
+                    item.binding.kb_id not in by_grant[item.goal_id].knowledge_base_ids
+                    or item.binding.document_id not in by_grant[item.goal_id].document_ids
+                    for item in document_decision.document_bindings
+                )
+            ):
+&gt;               raise RoutePlanValidationError(
+                    "DOCUMENT_LINEAGE_MISMATCH", path="scope", detail="document proof missing"
+                )
+E               app.domain.query_routing.route_plan_validator.RoutePlanValidationError: DOCUMENT_LINEAGE_MISMATCH at scope: document proof missing
+
+apps\api\app\application\multi_goal_route_plan_validator.py:844: RoutePlanValidationError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,84 @@
+﻿url=http://127.0.0.1:5178/foreign-trade
+title=enterprise-rag-v2
+
+[1]<button type=button title=首页 invalid=false />
+[2]<button type=button title=展开侧边栏 aria-label=展开侧边栏 aria-expanded=false invalid=false expanded=false />
+[3]<a title=工作台 aria-label=工作台 />
+[4]<a title=智能对话 aria-label=智能对话 />
+[5]<a title=企业知识库 aria-label=企业知识库 />
+[6]<a title=销售数据库 aria-label=销售数据库 />
+[7]<a title=物流数据库 aria-label=物流数据库 />
+[8]<a title=外贸数据库 aria-label=外贸数据库 />
+[9]<a title=报告导出 aria-label=报告导出 />
+[10]<a title=定时报告 aria-label=定时报告 />
+[11]<a title=报告通知 aria-label=报告通知 />
+[12]<a title=数据服务 aria-label=数据服务 />
+[13]<button id=navigation-trigger-operations type=button title=运行与质量 aria-label=运行与质量 aria-expanded=false invalid=false expanded=false />
+[14]<button id=navigation-trigger-organization type=button title=组织与权限 aria-label=组织与权限 aria-expanded=false invalid=false expanded=false />
+[15]<button id=navigation-trigger-platform type=button title=平台配置 aria-label=平台配置 aria-expanded=false invalid=false expanded=false />
+[16]<a title=个人中心：admin />
+	A
+[17]<button type=button aria-expanded=false aria-label=选择配色，当前：原始配色 invalid=false expanded=false />
+	配色
+[18]<button type=button title=报告通知 aria-label=报告通知 invalid=false />
+[19]<button type=button title=个人中心 invalid=false />
+	A
+	admin
+|SCROLL|[20]<div class=route-stage /> (0.0 pages above, 0.9 pages below,scroll_directions=vertical,left=64,top=50,width=1834,height=932)
+	市场与客户观察
+	外贸数据库
+	从采购记录寻找客户线索，用原始证据判断跟进价值。
+	[21]<button type=button aria-label=刷新快照 invalid=false />
+		刷新快照
+	本地已采集 392,540 条
+	2024-10-01 — 2026-10-15
+	处理时间 2026/10/20 16:27:19（北京时间）
+	[22]<button type=button invalid=false pressed=true />
+		原料候选
+		3,402
+		条
+	[23]<button type=button invalid=false pressed=false />
+		制品候选
+		197,336
+		条
+	[24]<button type=button invalid=false pressed=false />
+		待复核
+		132,978
+		条
+	[25]<button type=button invalid=false pressed=false />
+		默认范围外
+		58,824
+		条
+	原料候选
+	先核查近期有原料候选记录的采购方，再确认真实商业角色和采购需求。
+	候选采购方
+	529
+	平台 ID 优先，名称匹配补充
+	跨月活跃采购方
+	218
+	至少两个自然月出现记录
+	来源记录数
+	3,402
+	保留主分单，不等于独立订单
+	缺少采购方身份
+	543
+	这些记录不进入采购方名单
+	采购记录节奏
+	原料候选 · 来源日期按月观察 · 单位：条
+	局部样本
+	月度来源记录数
+	单位：条
+	[26]<div parent_class=echarts chart />
+	首尾月可能不完整，未采集月份不补零。日期缺失 0 条。
+	*[27]<details compound_components=(name=Toggle Disclosure,role=button),(name=Content Area,role=region) />
+		[28]<summary expanded=false />
+			查看精确月度数据
+	从线索到可跟进客户
+	先验证三件事
+	是不是目标产品
+	核对描述、HS 和材料证据，优先排除混装或冲突记录。
+	是不是实际采购方
+	收货方可能是货代；平台 ID 或名称匹配不代表企业身份已核实。
+	是否持续出现采购信号
+	结合最近记录与活跃月份判断跟进时机，不把记录数当成采购吨数。
+	本页不生成客户评分、采购金额或 PP 消耗量。

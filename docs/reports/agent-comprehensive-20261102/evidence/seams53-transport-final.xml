@@ -1,0 +1,401 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="191" failures="0" errors="0" time="2.592">
+    <testsuite name="src/api/chat.test.ts" timestamp="2026-11-05T04:28:14.675Z" hostname="Shuker" tests="25" failures="0" errors="0" skipped="0" time="0.081">
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; binds file delivery to response run identity (run-1)" time="0.006">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; binds file delivery to response run identity (other-run)" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; binds file delivery to response run identity (null)" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; observes an owned task without submitting another message and exposes its run identity" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; preserves queued office task cards when the server returns JSON" time="0.002">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; preserves succeeded office task cards when the server returns JSON" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; keeps the latest original office event when buffering a forced SSE response" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;request_id&quot;:&quot;foreign-request&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;session_id&quot;:&quot;foreign-session&quot;}" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;status&quot;:&quot;verifying&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;artifact-1&quot;,&quot;filename&quot;:&quot;合成分析.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects mismatched or unverified office JSON before exposing a task: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.verified-report&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;not-verified&quot;}}" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; does not accept an office SSE task from another session in either transport mode" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; settles on done without waiting for the HTTP connection to close" time="0.057">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; bounds a silent stream, cancels its reader, and releases the connection" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; allows slow work that keeps the stream alive and clears the timer on done" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; bounds waiting for response headers without resending the request" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; honors a user stop during a pending read and releases its timer and reader" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; keeps a forced SSE failure when buffering a non-stream request" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; forwards received SSE immediately without waiting for animation frames" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; stops buffered events immediately after the receiving callback aborts" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; decodes real SSE split through every UTF-8 byte without losing Chinese or emoji" time="0.002">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; rejects EOF without done, delivers the final partial block, and releases the reader" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; adapts a forced JSON response for stream callers" time="0.001">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; adapts a forced SSE response for non-stream callers" time="0">
+        </testcase>
+        <testcase classname="src/api/chat.test.ts" name="chat api &gt; posts only the ordinary-chat payload" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/views/DialogueView.lifecycle.test.ts" timestamp="2026-11-05T04:28:14.678Z" hostname="Shuker" tests="57" failures="0" errors="0" skipped="0" time="0.096">
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves sidebar state while switching and restoring history (collapsed=false)" time="0.005">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves sidebar state while switching and restoring history (collapsed=true)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps prompt shortcuts working while surfacing a disabled office catalog, and clears the error on retry" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; collapses for a successful new conversation only (accepted=false)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; collapses for a successful new conversation only (accepted=true)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=false, title=)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=true, title=)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=false, title=智能对话 1)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=true, title=智能对话 1)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=false, title=普通对话)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; requests a bound title after completion for the original session (attachments=true, title=普通对话)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a custom title or a later turn (attachments=false, title=我手动设置的标题, hasHistory=false)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a custom title or a later turn (attachments=true, title=我手动设置的标题, hasHistory=false)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a custom title or a later turn (attachments=false, title=, hasHistory=true)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a custom title or a later turn (attachments=true, title=, hasHistory=true)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not title a rejected or failed bound turn (accepted=false)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not title a rejected or failed bound turn (accepted=true)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps text but clears attachments and historical references after mode creation succeeds" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps new conversation available when the selected legacy history failed to load" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; can create a new conversation while the current one is processing" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a newly edited draft when the previous submit is rejected (attachments=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; preserves a newly edited draft when the previous submit is rejected (attachments=true)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; recovers when a superseding availability request becomes ready after mount" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; waits for history restoration before default-mode recovery (restored binding=true)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; waits for history restoration before default-mode recovery (restored binding=false)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; opens a usable default conversation when the selected legacy session has no network binding" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reanalyzes the full persisted input even when only one attachment has visible citations" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reanalyzes a failed persisted attachment request without requiring an AnswerView" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore another session&apos;s rejected draft (attachments=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore another session&apos;s rejected draft (attachments=true)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore a signed-out actor&apos;s rejected draft (attachments=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore a signed-out actor&apos;s rejected draft (attachments=true)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; still restores a rejected attachment turn in the original identity and session" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not restore drafts after the component was unmounted" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; drops late attachment lists even when a new actor has the same active session ID" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not create sessions or restore private filenames after identity changes during upload preparation" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reuses only the available owned network session for uploads (A, blocked=false)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reuses only the available owned network session for uploads (other-session, blocked=false)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; reuses only the available owned network session for uploads (A, blocked=true)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps rejected files in the composer without creating a session or uploading" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; saves the original once and explicitly reprocesses after permission denial with the frozen binding" time="0.002">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: local" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: ocr" time="0.061">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: still-denied" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: cancelled" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: non-manager" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; authorizes OCR only after actual parser denial, bounded once: other-failure" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; uses enterprise attachment preparation without grant requests (grant manager=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; uses enterprise attachment preparation without grant requests (grant manager=true)" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; renews an expired attachment-analysis grant before sending" time="0.002">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not start processing after the identity changes during original upload" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; does not start processing after the session changes during original upload" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; refreshes an existing original job without starting another processing request" time="0">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; keeps a rejected original processing request for manual retry without resending on conflict" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; stops polling after three network failures and keeps a manual refresh path" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; best-effort cancels a manually removed processing job" time="0.001">
+        </testcase>
+        <testcase classname="src/views/DialogueView.lifecycle.test.ts" name="DialogueView delayed submission lifecycle &gt; only stops local polling when the view unmounts" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/deliveryStream.test.ts" timestamp="2026-11-05T04:28:14.684Z" hostname="Shuker" tests="23" failures="0" errors="0" skipped="0" time="0.028">
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; retains explicit presentation capabilities and rejects a changed final presentation" time="0.003">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; reconstructs every original value, citation, binding and exact Decimal without a fake ViewModel" time="0.002">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; never receives future metric/row/period values in block headers" time="0.013">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed request identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed view identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed sequence identity or shape" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed version identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects changed extra identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; rejects duplicates, skipped events, incomplete completion and data after an error" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; fails closed if the final sealed result differs from received facts or provenance" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v1&apos; &gt; keeps the original complete-view protocol compatible when not negotiated" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; retains explicit presentation capabilities and rejects a changed final presentation" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; reconstructs every original value, citation, binding and exact Decimal without a fake ViewModel" time="0.002">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; never receives future metric/row/period values in block headers" time="0.002">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed request identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed view identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed sequence identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed version identity or shape" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects changed extra identity or shape" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; rejects duplicates, skipped events, incomplete completion and data after an error" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; fails closed if the final sealed result differs from received facts or provenance" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="Delivery stream cross-language &apos;answer-view-model.v2&apos; &gt; keeps the original complete-view protocol compatible when not negotiated" time="0">
+        </testcase>
+        <testcase classname="src/utils/deliveryStream.test.ts" name="rejects a half period, duplicate row and imprecise V2 value before rendering it" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/sseParser.test.ts" timestamp="2026-11-05T04:28:14.686Z" hostname="Shuker" tests="72" failures="0" errors="0" skipped="0" time="0.011">
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts queued then succeeded office tasks with exact pins and verified artifact identity" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the running office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the verifying office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the failed office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the cancelling office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the cancelled office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts the timed_out office state without artifacts" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;ready&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;contract_version&quot;:&quot;office-skill-run.v2&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;run_id&quot;:42}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;session_id&quot;:{}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;error_code&quot;:{&quot;private&quot;:true}}" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:null}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:0,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1.1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;unnamespaced&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;latest&quot;,&quot;content_hash&quot;:&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;unverified&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;skill_pin&quot;:{&quot;skill_id&quot;:&quot;office.meeting-minutes&quot;,&quot;revision&quot;:1,&quot;skill_version&quot;:&quot;1.0.0&quot;,&quot;content_hash&quot;:&quot;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&quot;}}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}],&quot;error_code&quot;:&quot;verification_failed&quot;}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[null]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;candidate&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;合成会议.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;wrong&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;../candidate.docx&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed office data without emitting it: {&quot;status&quot;:&quot;succeeded&quot;,&quot;artifacts&quot;:[{&quot;artifact_id&quot;:&quot;office-artifact&quot;,&quot;filename&quot;:&quot;..&quot;,&quot;media_type&quot;:&quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,&quot;size_bytes&quot;:1024,&quot;sha256&quot;:&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&quot;,&quot;verified_content_hash&quot;:&quot;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc&quot;}]}" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in queued" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in running" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in verifying" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in failed" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in cancelling" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in cancelled" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; never exposes candidate artifacts in timed_out" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects office events belonging to a different request" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; keeps office events inside start/error/done sequencing" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts one pending report summary before the final answer and rejects premature ready or foreign views" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves server PDF/DOCX full-revision citation locators (&apos;revision:r1:page:2:table:1:chars:80-1…&apos;)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves server PDF/DOCX full-revision citation locators (&apos;revision:r2:body:3:table:chars:10-80&apos;)" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves subject choices and rejects duplicate or fabricated all-choice views" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams ()" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams (event: start
+data: {&quot;type&quot;:&quot;start&quot;}
+
+)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; requires done at EOF even for empty/error streams (event: error
+data: {&quot;type&quot;:&quot;error&quot;,&quot;code&quot;:&quot;unavailable&quot;,&quot;message&quot;:&quot;failed&quot;}
+
+)" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves CRLF boundaries split across reads and accepts an unterminated done block" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; dispatches events by explicit SSE event type across chunk boundaries" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts safe public web citations and rejects unsafe legacy links" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects payloads whose type does not match the SSE event name" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; parses retrieval and citations events by explicit event name" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves authorized resource selection trace metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed authorized resource selection trace metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects answer_delta after error" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; parses one final answer_view before done and rejects duplicates" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates native temporary attachment citations in AnswerViewModelV1" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; version-dispatches AnswerViewModelV2 without coercing Decimal strings" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects a numeric Decimal value in AnswerViewModelV2" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts V2 report artifact/actions blocks and validates its inline KPI summary" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects answer_view after error" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; preserves optional governed table presentation metadata" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves governed table source metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed governed table source metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects unsupported table presentation metadata" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves a QR-09 clarification credential" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects malformed QR-09 clarification credentials" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the routing route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the authorization route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the execution route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the evidence route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the analysis route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; validates and preserves the delivery route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; accepts missing or null route terminal stage projections" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects an unknown non-null route terminal stage" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="SseParser &gt; rejects events after done" time="0">
+        </testcase>
+        <testcase classname="src/utils/sseParser.test.ts" name="accepts verified workbook counts and rejects unverified or malformed summaries" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/utils/verifiedSections.test.ts" timestamp="2026-11-05T04:28:14.692Z" hostname="Shuker" tests="14" failures="0" errors="0" skipped="0" time="0.014">
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; displays only the completed semantic sections while the answer is running" time="0.007">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; accepts successive live SSE sections, then a final view and completion" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; rejects foreign request" time="0">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; rejects gap" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; rejects duplicate" time="0">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; rejects unknown version" time="0">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; rejects unverified kind" time="0">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; rejects missing citation" time="0">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; rejects foreign evidence" time="0">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; accepts the existing multi-goal final text contract after verified sections" time="0">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; preserves a distinct trace identity and rejects switching it mid-request" time="0">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; cannot finish successfully without a final result or emit after an error/final view" time="0.001">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; never shows a stale partial panel after complete" time="0.003">
+        </testcase>
+        <testcase classname="src/utils/verifiedSections.test.ts" name="verified sections &gt; never shows a stale partial panel after error" time="0.001">
+        </testcase>
+    </testsuite>
+</testsuites>

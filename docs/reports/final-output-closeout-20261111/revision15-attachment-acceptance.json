@@ -1,0 +1,229 @@
+{
+  "case": "07",
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "approved_limits": {
+    "calls": 88,
+    "tokens": 1200000,
+    "seconds": 3600,
+    "deadline_epoch": 1794454416.0
+  },
+  "actual_usage": {
+    "charged_calls": 88,
+    "actual_tokens": 861365
+  },
+  "runs": [
+    {
+      "instance": "a",
+      "source_manifest_sha256": "5ee7e1c7b3f8bcc51cd2fd6ea7559b0237369617f1840e0823b04397c06ecad7",
+      "loaded_alignment_sha256": "05708a5389a52d6ce23c8bd6d65a93f21b4653808b7d2b177239a7968e35c79f",
+      "charged_calls": 44,
+      "actual_tokens": 425442,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 44,
+        "tokens": 600000,
+        "seconds": 1200,
+        "authorized_deadline": 1794454416.0
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 44,
+      "budget_stops": [
+        {
+          "reason": "CALL_LIMIT",
+          "reserve": 32204,
+          "at": 1794451087.6764877,
+          "waited_seconds": 0.004018100000394043
+        }
+      ],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 213.347,
+      "done": true,
+      "sse_body_sha256": "e5436dfe5f4f5337f709225d37ed9274b8ad9281d18dde915665179c8f0df33f",
+      "history_body_sha256": "e5436dfe5f4f5337f709225d37ed9274b8ad9281d18dde915665179c8f0df33f",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "partial",
+      "last_progress": "limited",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 3557,
+      "runtime_pid": 2080,
+      "loaded_policy_sha256": "f8333a5c1dff8690082fe0f2d43d6498e420cd1e089f9e55db2ace5b89f7bbda",
+      "loaded_verifier_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "acceptance_passed": false,
+      "final_answer_file": "revision15-attachment-a-answer.md",
+      "exact_chunk_id_correction_observed": false,
+      "failing_frozen_item": "A01 accepted historical fact and current pending unknown both absent from final answer",
+      "A01_revision_attempts": [
+        {
+          "provider_call": 17,
+          "cell_text": "按2026-10-20登记快照，本批状态为已验收；该行未登记待处理事项，原文亦未说明验收后的后续安排"
+        },
+        {
+          "provider_call": 25,
+          "cell_text": "（原文未登记）"
+        },
+        {
+          "provider_call": 26,
+          "cell_text": "（原文未登记待处理事项）"
+        },
+        {
+          "provider_call": 33,
+          "cell_text": "（无）"
+        },
+        {
+          "provider_call": 39,
+          "cell_text": "原文登记表未列待处理事项"
+        }
+      ]
+    },
+    {
+      "instance": "b",
+      "source_manifest_sha256": "5ee7e1c7b3f8bcc51cd2fd6ea7559b0237369617f1840e0823b04397c06ecad7",
+      "loaded_alignment_sha256": "05708a5389a52d6ce23c8bd6d65a93f21b4653808b7d2b177239a7968e35c79f",
+      "charged_calls": 44,
+      "actual_tokens": 435923,
+      "estimated_tokens": 0,
+      "limits": {
+        "calls": 44,
+        "tokens": 774558,
+        "seconds": 1200,
+        "authorized_deadline": 1794454416.0
+      },
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 44,
+      "budget_stops": [
+        {
+          "reason": "CALL_LIMIT",
+          "reserve": 207388,
+          "at": 1794451362.0600567,
+          "waited_seconds": 0.003201999999873806
+        }
+      ],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 220.408,
+      "done": true,
+      "sse_body_sha256": "417a5ca2128c2cd08f8a05b6ac510515e8863253132b06979cff4a4420aaabe5",
+      "history_body_sha256": "417a5ca2128c2cd08f8a05b6ac510515e8863253132b06979cff4a4420aaabe5",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "partial",
+      "last_progress": "limited",
+      "error_codes": [],
+      "has_assistant_history": true,
+      "history_error_code": null,
+      "history_content_bytes": 5287,
+      "runtime_pid": 17332,
+      "loaded_policy_sha256": "f8333a5c1dff8690082fe0f2d43d6498e420cd1e089f9e55db2ace5b89f7bbda",
+      "loaded_verifier_sha256": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "model_ids": [
+        "deepseek-flash"
+      ],
+      "acceptance_passed": false,
+      "final_answer_file": "revision15-attachment-b-answer.md",
+      "exact_chunk_id_correction_observed": false,
+      "failing_frozen_item": "A01 accepted historical fact and current pending unknown both absent from final answer",
+      "A01_revision_attempts": [
+        {
+          "provider_call": 21,
+          "cell_text": "快照仅登记“已验收”，未列后续待处理事项；当前实际状态按已读资料无法确认"
+        },
+        {
+          "provider_call": 31,
+          "cell_text": "登记表当前状态仅为“已验收”，未列具体待处理事项；快照不代表当前实时状态，当前实际状态按已读资料无法确认"
+        },
+        {
+          "provider_call": 38,
+          "cell_text": "需复核并补齐批次单才可继续交接，以及差异部分待隔离核对，均未在本文中对应到本批；本批是否仍有待办按已读资料无法确认"
+        }
+      ]
+    }
+  ],
+  "attachment_output_policy_revision": 15,
+  "score": 90,
+  "authorization_window_asia_shanghai": [
+    "2026-11-12 10:33:36",
+    "2026-11-12 11:33:36"
+  ],
+  "phase_status": "blocked_not_passed",
+  "browser_history_copy_checks": [
+    {
+      "case": "07",
+      "instance": "a",
+      "kind": "actual_API_final_history_in_current_theme",
+      "historyBodyEqual": true,
+      "status": "partial",
+      "copyWitnesses": [
+        "DEMO-B02",
+        "DEMO-C03",
+        "保修",
+        "负责人"
+      ],
+      "metrics": {
+        "viewportFits": true,
+        "tables": [
+          {
+            "rows": 4,
+            "reachable": true
+          },
+          {
+            "rows": 3,
+            "reachable": true
+          }
+        ]
+      },
+      "historyBodySha256": "e5436dfe5f4f5337f709225d37ed9274b8ad9281d18dde915665179c8f0df33f",
+      "theme": {
+        "color": "original",
+        "background": "white"
+      },
+      "all_delivered_headers_and_cells_copied": true,
+      "interface_prompts_excluded": true
+    },
+    {
+      "case": "07",
+      "instance": "b",
+      "kind": "actual_API_final_history_in_current_theme",
+      "historyBodyEqual": true,
+      "status": "partial",
+      "copyWitnesses": [
+        "DEMO-B02",
+        "DEMO-C03",
+        "保修",
+        "负责人"
+      ],
+      "metrics": {
+        "viewportFits": true,
+        "tables": [
+          {
+            "rows": 4,
+            "reachable": true
+          },
+          {
+            "rows": 3,
+            "reachable": true
+          }
+        ]
+      },
+      "historyBodySha256": "417a5ca2128c2cd08f8a05b6ac510515e8863253132b06979cff4a4420aaabe5",
+      "theme": {
+        "color": "original",
+        "background": "white"
+      },
+      "all_delivered_headers_and_cells_copied": true,
+      "interface_prompts_excluded": true
+    }
+  ]
+}

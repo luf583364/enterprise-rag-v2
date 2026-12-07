@@ -1,0 +1,79 @@
+{
+  "mode": "repair",
+  "approval_reference": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+  "expires_at": "2026-11-05T09:44:50+00:00",
+  "candidate_version": "57ad735cb8753c341461289edbcc4fee9e20646d64616db7b3406cca9bb48d4c",
+  "active_release_id": "e1f6df3440c44a3db847726c4fa95ff4",
+  "documents": [
+    {
+      "case_id": "S04_explicit_new_proposal",
+      "session_id": "cd3fd8d2919443449fcc846960a2f9db",
+      "attachment_ref": "att_bf3efbe8ce2f4c8badea0177ac9bafb8",
+      "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159"
+    }
+  ],
+  "grants": [
+    {
+      "source_kind": "attachment",
+      "source_id": "original:att_bf3efbe8ce2f4c8badea0177ac9bafb8",
+      "source_version": "sha256:9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "content_hash": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+      "destination_id": "moonshot-cn-official",
+      "destination_revision": 1,
+      "purpose": "attachment_analysis",
+      "reason": "User reply call_168e1d03ecf5488fbc530e4638da1f15: authorized bounded Kimi 90-minute scheme",
+      "expires_at": "2026-11-05T09:34:50Z",
+      "grant_id": "67f82907348f400da89438913f290e55",
+      "status": "ACTIVE",
+      "revision": 1,
+      "approved_by": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "approved_at": "2026-11-05T08:42:07.344309Z",
+      "revoked_by": null,
+      "revoked_at": null
+    }
+  ],
+  "revoked": [
+    {
+      "grant_id": "67f82907348f400da89438913f290e55",
+      "status": "REVOKED"
+    }
+  ],
+  "manager_active": false,
+  "provider_calls": 2,
+  "supplier_limit": 2,
+  "repair_manifest": {
+    "acceptance_batch": "seams55",
+    "approved_by_root": true,
+    "candidate_version": "57ad735cb8753c341461289edbcc4fee9e20646d64616db7b3406cca9bb48d4c",
+    "baseline_candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+    "changed_source_paths": [
+      "apps/api/app/application/attachment_verification_alignment.py"
+    ],
+    "first_deviation_evidence_sha256": {
+      "tests/dsh_comparison_runtime/seams55-initial-qualification/S04_explicit_new_proposal.jsonl": "3803b8888e30c9c69520313fb8c7ab48e31531aea01c154fe18135c30e09a1bb",
+      "tests/dsh_comparison_runtime/seams55-initial-qualification/model-wire.jsonl": "a0c26c70d73cf44f8db2efab22e3e18b97ca3993faecc12b6c7a86e4cb1dbeb7",
+      "docs/reports/agent-comprehensive-20261102/evidence/seams55-boundary-production.patch": "06a4f6e36ccff93a93837536404b6f3db0404f120c57201572648b62355bf4aa"
+    },
+    "case_ids": [
+      "S04_explicit_new_proposal"
+    ],
+    "supplier_call_limit": 2,
+    "impact_by_case": {
+      "C01_missing_status_and_needed_information": "unaffected",
+      "C02_grounded_unknown_and_needed_information": "unaffected",
+      "R46_actual_added_future": "unaffected",
+      "S01_legal_paraphrase": "unaffected",
+      "S02_added_period": "deferred",
+      "S03_added_object": "deferred",
+      "S04_explicit_new_proposal": "affected",
+      "S05_current_status_unknown": "deferred",
+      "H01_grounded_unknown": "deferred",
+      "H02_unsupported_premise_in_advice": "deferred"
+    },
+    "rationale": "Only existing server-separated terminal comma representation changes. Initial C01/C02 use unchanged coverage validation; recorded S01/R46 already cover exact units so this exception cannot change their prior decisions. Prior failures remain unresolved. The other five Kimi cases were never run and remain deferred, not reused. No new prompt, semantic exception or changed frozen expectation."
+  },
+  "repair_manifest_sha256": "903ec4aa6b946fd56e801a7326cea1aae5975e48ac38ae4316a3bdf94d601b1f",
+  "diagnostic_exit_code": 0,
+  "temporary_capability_absent": true,
+  "ended_at": "2026-11-05T08:43:06.618018+00:00"
+}

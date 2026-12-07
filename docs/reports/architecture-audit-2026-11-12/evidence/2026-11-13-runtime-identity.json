@@ -1,0 +1,373 @@
+{
+  "observed_at": "2026-11-13T10:27:01.9902898+08:00",
+  "processes": [
+    {
+      "port": 5173,
+      "address": "127.0.0.1",
+      "pid": 30872,
+      "parent_pid": 32724,
+      "started_at": "2026-11-13T10:14:20.3183040+08:00",
+      "executable": "E:\\node\\node.exe",
+      "command_line": "\"node\"   \"E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web\\node_modules\\.bin\\\\..\\vite\\bin\\vite.js\" "
+    },
+    {
+      "port": 5100,
+      "address": "127.0.0.1",
+      "pid": 13516,
+      "parent_pid": 28436,
+      "started_at": "2026-11-13T10:13:49.3325860+08:00",
+      "executable": "E:\\python3.12.8\\python.exe",
+      "command_line": "\"E:\\python3.12.8\\python.exe\" -m app.main --no-reload",
+      "observed_cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\api\\"
+    }
+  ],
+  "health_http": "HTTP/1.1 200 OK\r\ndate: Fri, 13 Nov 2026 02:27:01 GMT\r\nserver: uvicorn\r\ncontent-length: 33\r\ncontent-type: application/json\r\n\r\n{\"status\":\"ok\",\"version\":\"0.0.0\"}",
+  "git": {
+    "head": "266cb23bdbdde639aa4ca3643e7a3854909d46f2",
+    "branch": "codex/enterprise-rag-v2-snapshot-20261026",
+    "dirty_tracked": true,
+    "tracked_status_sha256": "caaedf66fe91b2da194a45f656d9ecbb8a443f5b103ea8b71b6c59826fe441e4",
+    "dirty_diff_sha256": "aebef3e25f4a765cefb0e9340926123cd95dc9fa11e3557c404400b3f10b69ab",
+    "diff_scope": "Tracked staged and unstaged changes vs HEAD. Untracked files are outside diff; reviewed files below are hashed directly."
+  },
+  "reviewed_disk_files": {
+    ".env": {
+      "sha256": "eb7f5c9b33dca9439ba449f2f77cb9c37cdbcbbecfcc0ba8717cf43fd765a50a",
+      "mtime_utc": "2026-11-12T09:13:49.995694+00:00"
+    },
+    "apps/api/config/application.local.yaml": {
+      "sha256": "6fdf41c7f0ce55c19666c11876a1745c86ca14d4174d84803db93c924b8b9acf",
+      "mtime_utc": "2026-11-10T07:39:45.210761+00:00"
+    },
+    "apps/api/config/application.example.yaml": {
+      "sha256": "30622843c63dd6c68036ca037921aa73f66934d323f389e861a8d1b0880165f3",
+      "mtime_utc": "2026-11-10T07:39:45.804263+00:00"
+    },
+    "apps/api/app/main.py": {
+      "sha256": "ed085370ef8b9416181a01a2e75bfccdb7b0c437d76e328306783b4d96834d0d",
+      "mtime_utc": "2026-11-09T06:55:46.050276+00:00"
+    },
+    "apps/api/app/core/config.py": {
+      "sha256": "3fca910afdd44806e4d477b9bbf1bcc055f00ab0a960ee82e12cc50c679f70a0",
+      "mtime_utc": "2026-11-10T07:39:44.487534+00:00"
+    },
+    "apps/api/app/api/health.py": {
+      "sha256": "e339a8444295548ba581157ec6627769887222b15230da0d6f7c9cd4881a279b",
+      "mtime_utc": "2026-11-09T06:55:45.982976+00:00"
+    },
+    "apps/api/app/api/chat.py": {
+      "sha256": "879acf697c1474fd6dcfd4d8a12fcc4d819bf97e7c8d3457f869265b4f3822b2",
+      "mtime_utc": "2026-11-11T08:55:09.447121+00:00"
+    },
+    "apps/api/app/api/knowledge_base_retrieval_preview.py": {
+      "sha256": "787f7a20b1ceb99e10a29530dfeb3dc86641d56c4f84e2b4de2386bb3b195e52",
+      "mtime_utc": "2026-11-12T11:58:04.056005+00:00"
+    },
+    "apps/api/app/application/orchestration/bounded_agent_online.py": {
+      "sha256": "538d317843925563644564fbabb4d06cdc8385a8c47644fac10d0c8de5f8547e",
+      "mtime_utc": "2026-11-11T01:02:03.223101+00:00"
+    },
+    "apps/web/src/components/KnowledgeRetrievalPreview.vue": {
+      "sha256": "852f929d7bfd96739a1851171d5bd89486da693433aac7946c5c3ce9c3ddbe1b",
+      "mtime_utc": "2026-11-12T05:37:13.252095+00:00"
+    },
+    "apps/web/src/api/chat.ts": {
+      "sha256": "3836e8b4343f5f437ec6e2c341d5a7acd757466bf7030c4d3ca7cfe072f5e630",
+      "mtime_utc": "2026-11-05T04:36:11.030547+00:00"
+    },
+    "apps/web/src/utils/sseParser.ts": {
+      "sha256": "e0fc637f029170ec8ad42025e9eb8dc9fd098c201af063e2ec273e7ec05196c2",
+      "mtime_utc": "2026-11-07T05:26:55.327499+00:00"
+    },
+    "apps/desktop/src/main.mjs": {
+      "sha256": "e51ec0a2b6c1f07912e72c42917955d7de25ca0dc87a418607ca6e3a400dd96d",
+      "mtime_utc": "2026-11-09T07:47:48.636541+00:00"
+    }
+  },
+  "python_from_same_executable_new_process": {
+    "python": "3.12.8 (tags/v3.12.8:2dc476b, Dec  3 2024, 19:30:04) [MSC v.1942 64 bit (AMD64)]",
+    "packages": {
+      "uv": "0.12.9",
+      "aiohappyeyeballs": "2.6.1",
+      "aiohttp": "3.13.2",
+      "aiosignal": "1.4.0",
+      "alembic": "1.18.5",
+      "altair": "6.0.0",
+      "annotated-doc": "0.0.4",
+      "annotated-types": "0.7.0",
+      "anyio": "4.9.0",
+      "asgiref": "3.11.0",
+      "attrs": "25.3.0",
+      "backoff": "2.2.1",
+      "bcrypt": "4.3.0",
+      "blinker": "1.9.0",
+      "build": "1.2.2.post1",
+      "cachetools": "5.5.2",
+      "certifi": "2025.7.9",
+      "cffi": "2.0.0",
+      "charset-normalizer": "3.4.2",
+      "chromadb": "0.4.24",
+      "chroma-hnswlib": "0.7.3",
+      "click": "8.2.1",
+      "colorama": "0.4.6",
+      "coloredlogs": "15.0.1",
+      "contourpy": "1.3.3",
+      "cryptography": "46.0.3",
+      "cycler": "0.12.1",
+      "dataclasses-json": "0.6.7",
+      "DBUtils": "3.1.2",
+      "distro": "1.9.0",
+      "durationpy": "0.10",
+      "enterprise-rag-v2-api": "0.2.0",
+      "et_xmlfile": "2.0.0",
+      "fastapi": "0.124.4",
+      "filelock": "3.18.0",
+      "Flask": "3.1.2",
+      "flask-cors": "6.0.2",
+      "flatbuffers": "25.2.10",
+      "fonttools": "4.63.0",
+      "frozenlist": "1.8.0",
+      "fsspec": "2025.5.1",
+      "gitdb": "4.0.12",
+      "GitPython": "3.1.46",
+      "googleapis-common-protos": "1.70.0",
+      "google-auth": "2.40.3",
+      "greenlet": "3.2.3",
+      "grpcio": "1.73.1",
+      "h11": "0.16.0",
+      "hf-xet": "1.5.0",
+      "httpcore": "1.0.9",
+      "httptools": "0.6.4",
+      "httpx": "0.28.1",
+      "httpx-sse": "0.4.3",
+      "huggingface_hub": "1.14.0",
+      "humanfriendly": "10.0",
+      "idna": "3.10",
+      "importlib_metadata": "8.7.0",
+      "importlib_resources": "6.5.2",
+      "iniconfig": "2.3.0",
+      "itsdangerous": "2.2.0",
+      "jieba": "0.42.1",
+      "Jinja2": "3.1.6",
+      "joblib": "1.5.1",
+      "jsonpatch": "1.33",
+      "jsonpointer": "3.0.0",
+      "jsonschema": "4.24.0",
+      "jsonschema-specifications": "2025.4.1",
+      "kiwisolver": "1.5.0",
+      "kubernetes": "33.1.0",
+      "langchain": "0.2.17",
+      "langchain-classic": "1.0.0",
+      "langchain-community": "0.2.0",
+      "langchain-core": "1.0.0",
+      "langchain-huggingface": "1.1.0",
+      "langchain-ollama": "1.0.1",
+      "langchain-text-splitters": "1.0.0",
+      "langgraph": "1.0.4",
+      "langgraph-checkpoint": "3.0.1",
+      "langgraph-prebuilt": "1.0.5",
+      "langgraph-sdk": "0.2.12",
+      "langsmith": "0.4.59",
+      "lxml": "6.0.0",
+      "Mako": "1.3.12",
+      "markdown-it-py": "3.0.0",
+      "MarkupSafe": "3.0.2",
+      "marshmallow": "3.26.1",
+      "matplotlib": "3.11.0",
+      "mdurl": "0.1.2",
+      "mmh3": "5.1.0",
+      "mpmath": "1.3.0",
+      "multidict": "6.7.0",
+      "mypy_extensions": "1.1.0",
+      "narwhals": "2.18.0",
+      "networkx": "3.5",
+      "numpy": "1.26.4",
+      "oauthlib": "3.3.1",
+      "ollama": "0.6.1",
+      "onnxruntime": "1.22.0",
+      "opencv-python": "4.11.0.86",
+      "openpyxl": "3.1.5",
+      "opentelemetry-api": "1.34.1",
+      "opentelemetry-exporter-otlp-proto-common": "1.34.1",
+      "opentelemetry-exporter-otlp-proto-grpc": "1.34.1",
+      "opentelemetry-instrumentation": "0.55b1",
+      "opentelemetry-instrumentation-asgi": "0.55b1",
+      "opentelemetry-instrumentation-fastapi": "0.55b1",
+      "opentelemetry-proto": "1.34.1",
+      "opentelemetry-sdk": "1.34.1",
+      "opentelemetry-semantic-conventions": "0.55b1",
+      "opentelemetry-util-http": "0.55b1",
+      "oracledb": "4.0.2",
+      "orjson": "3.10.18",
+      "ormsgpack": "1.12.0",
+      "overrides": "7.7.0",
+      "packaging": "24.2",
+      "pandas": "2.3.3",
+      "pillow": "11.3.0",
+      "pip": "25.3",
+      "playwright": "1.61.0",
+      "plotly": "6.6.0",
+      "pluggy": "1.6.0",
+      "posthog": "5.4.0",
+      "propcache": "0.4.1",
+      "protobuf": "5.29.5",
+      "pulsar-client": "3.8.0",
+      "pyarrow": "23.0.1",
+      "pyasn1": "0.6.1",
+      "pyasn1_modules": "0.4.2",
+      "pybase64": "1.4.1",
+      "pyclipper": "1.4.0",
+      "pycparser": "2.23",
+      "pydantic": "2.11.7",
+      "pydantic_core": "2.33.2",
+      "pydantic-settings": "2.12.0",
+      "pydeck": "0.9.1",
+      "pyee": "13.0.1",
+      "pygame": "2.6.1",
+      "Pygments": "2.19.2",
+      "pymupdf": "1.28.0",
+      "PyMySQL": "1.1.2",
+      "pyparsing": "3.3.2",
+      "PyPika": "0.48.9",
+      "pyproject_hooks": "1.2.0",
+      "pyreadline3": "3.5.4",
+      "pytest": "9.0.3",
+      "python-dateutil": "2.9.0.post0",
+      "python-docx": "1.2.0",
+      "python-dotenv": "1.1.1",
+      "python-multipart": "0.0.30",
+      "pytz": "2025.2",
+      "pywin32": "311",
+      "PyYAML": "6.0.2",
+      "rapidocr-onnxruntime": "1.4.4",
+      "referencing": "0.36.2",
+      "regex": "2025.7.34",
+      "requests": "2.32.5",
+      "requests-oauthlib": "2.0.0",
+      "requests-toolbelt": "1.0.0",
+      "rich": "14.0.0",
+      "rpds-py": "0.26.0",
+      "rsa": "4.9.1",
+      "ruff": "0.15.22",
+      "safetensors": "0.5.3",
+      "scikit-learn": "1.7.1",
+      "scipy": "1.16.1",
+      "sentence-transformers": "5.0.0",
+      "setuptools": "80.9.0",
+      "shapely": "2.1.2",
+      "shellingham": "1.5.4",
+      "six": "1.17.0",
+      "smmap": "5.0.3",
+      "sniffio": "1.3.1",
+      "SQLAlchemy": "2.0.41",
+      "starlette": "0.50.0",
+      "streamlit": "1.55.0",
+      "streamlit-option-menu": "0.4.0",
+      "sympy": "1.14.0",
+      "tenacity": "8.5.0",
+      "threadpoolctl": "3.6.0",
+      "timeout-decorator": "0.5.0",
+      "tokenizers": "0.21.2",
+      "toml": "0.10.2",
+      "torch": "2.7.1",
+      "tornado": "6.5.5",
+      "tqdm": "4.67.1",
+      "transformers": "4.54.1",
+      "typer": "0.25.1",
+      "typer-slim": "0.20.0",
+      "typing_extensions": "4.14.1",
+      "typing-inspect": "0.9.0",
+      "typing-inspection": "0.4.1",
+      "tzdata": "2025.2",
+      "urllib3": "2.5.0",
+      "uuid_utils": "0.12.0",
+      "uvicorn": "0.35.0",
+      "waitress": "3.0.2",
+      "watchdog": "6.0.0",
+      "watchfiles": "1.1.0",
+      "websockets": "15.0.1",
+      "websocket-client": "1.8.0",
+      "Werkzeug": "3.1.4",
+      "wrapt": "1.17.3",
+      "xxhash": "3.6.0",
+      "yarl": "1.22.0",
+      "zipp": "3.23.0",
+      "zstandard": "0.23.0"
+    }
+  },
+  "candidate_sqlite_readonly": {
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\data\\app.db",
+    "migration_revisions": [
+      "20261107_0061"
+    ],
+    "journal_mode": "delete",
+    "process_binding_proven": false,
+    "version_fields": {
+      "model_access_workspaces": [
+        {
+          "activation_revision": 9
+        }
+      ],
+      "network_policy_state": [
+        {
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+          "revision": 224
+        }
+      ],
+      "model_active_release_ids": [
+        "e3578b4a24df420c88859b92e95814ca"
+      ],
+      "chat_network_admissions": [
+        {
+          "request_id": "5e2bca32-101c-4711-bd66-7d0b3d29bfb3",
+          "source_version": "conversation-message.v1",
+          "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc"
+        }
+      ]
+    }
+  },
+  "frontend_current_served_bytes": [
+    {
+      "path": "/",
+      "status": 200,
+      "sha256": "afd7521747aab5fb6c28b0793dc05d1064592733be765b89bfc7fb4812091d14",
+      "last_modified": null,
+      "etag": "W/\"1ab-ej+u8x15zBMVQF9HflHLIPMDFQI\""
+    },
+    {
+      "path": "/src/main.ts",
+      "status": 200,
+      "sha256": "f3bd91a21b1223b1436410f7344b7eeab7a35034c4303ebdfe7ac239ddffd6f0",
+      "last_modified": null,
+      "etag": "W/\"220-3PnH9PyCedBVVVqtncLKHDMh+Ts\""
+    },
+    {
+      "path": "/src/components/KnowledgeRetrievalPreview.vue",
+      "status": 200,
+      "sha256": "2019ea9a8f7ebb13857b494b3462f9bdb97d9db6de5a0aa17f5f0cc1300390f8",
+      "last_modified": null,
+      "etag": "W/\"609c-0rStlYKx2SYQzTedNFJgUEL4MVU\""
+    },
+    {
+      "path": "/src/utils/sseParser.ts",
+      "status": 200,
+      "sha256": "ade28f8884ab9164b0031d9fb48bdb84a3839b130818197cad583aa33ad7836d",
+      "last_modified": null,
+      "etag": "W/\"61f2-6ohJ/VzdR/rAQuK7e7zUVAUjIYk\""
+    }
+  ],
+  "unverified": {
+    "loaded_backend_module_bytes": null,
+    "effective_ff_v2_flags": null,
+    "effective_config_file": null,
+    "renderer_loaded_asset_digests": null,
+    "production_bundle_build_time": null,
+    "request_bound_model_network_source_versions": null,
+    "gate_0": "incomplete"
+  },
+  "notes": [
+    "Vite dev server command observed. Current served response hashes are separate from renderer execution evidence.",
+    "Package enumeration ran the listener's executable as a new process. Disk hashes do not attest already-imported module bytes.",
+    "Public health response has no build digest or feature flag snapshot."
+  ]
+}

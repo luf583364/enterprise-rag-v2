@@ -1,0 +1,88 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "查询2025年1月的物流发运单数，不生成文件。",
+    "session_id": "e2bc965ef555474fb89a8ec5eae2364c",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "47ca7d4e-5ebb-4c4d-8bdc-d0443fe2a8c8",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 31.823499399997672,
+  "first_result_seconds": 31.8232852000001,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "45cf3232-41d3-4865-aa7d-0080cc143bc9",
+      "session_id": "e2bc965ef555474fb89a8ec5eae2364c",
+      "timestamp": "2026-11-02T07:18:18.362871+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "45cf3232-41d3-4865-aa7d-0080cc143bc9",
+        "agent_run_id": "cb18142ed5b8dc0b86e62a79062bce17265ff93676a75fa0b5bcfc6807a23578",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "shipment_leave_out_month",
+        "shipment_count"
+      ],
+      "rows": [
+        [
+          "2025-01",
+          5167
+        ]
+      ],
+      "table_name": null,
+      "presentation": null,
+      "source": {
+        "version": "table-source.v1",
+        "source_kind": "analytics",
+        "source_profile": "validation_snapshot",
+        "source_id": "logistics_lf_2024_2025",
+        "source_name": null
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "45cf3232-41d3-4865-aa7d-0080cc143bc9",
+        "agent_run_id": "cb18142ed5b8dc0b86e62a79062bce17265ff93676a75fa0b5bcfc6807a23578",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "2025-01-01 至 2025-02-01（结束日不含）的月度结果。"
+    },
+    {
+      "type": "done",
+      "request_id": "45cf3232-41d3-4865-aa7d-0080cc143bc9",
+      "latency_ms": 24109
+    }
+  ]
+}

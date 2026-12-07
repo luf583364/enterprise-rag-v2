@@ -1,0 +1,525 @@
+{
+  "case_id": "integrated46-maintenance-independent-review",
+  "review_kind": "read_only_saved_evidence_no_model_calls",
+  "overall": "not_passed",
+  "run_id": "6cb3f2cd9f83a17771f97a415cf42d2a032b42114282357e31158b785fe89e9b",
+  "entry": "POST /api/chat",
+  "ui_boundary": "Employee API request and saved history/SSE inspected; not a browser-rendering acceptance.",
+  "expected_integrity": {
+    "path": "tests/agent_acceptance/fixtures/maintenance_plan_20261104/expected.json",
+    "sha256": "084f51f8f4c38183f20569c77a150040412cb92c9c9286b64afb6f73243c2afa",
+    "matches_frozen_hash": true,
+    "modified": false
+  },
+  "source_integrity": {
+    "sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+    "matches_frozen_original": true,
+    "text_sha256": "2539325563b7ea6d273b7ec0cec54c9a50a2c7a6bceabd048bb6a4cd158877f0"
+  },
+  "usage": {
+    "request_seconds": 71.1666032000212,
+    "agent_model_calls": 4,
+    "all_captured_model_calls": 9,
+    "prompt_tokens": 114817,
+    "completion_tokens": 6558,
+    "total_tokens": 121375,
+    "usage_records_available": 9,
+    "currency_cost": null
+  },
+  "model_facts": {
+    "models": [
+      "deepseek-v4-pro"
+    ],
+    "thinking_values": [
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      },
+      {
+        "type": "disabled"
+      }
+    ]
+  },
+  "read_coverage": {
+    "method": "Initial read_attachment, then start_at_chunk_id equal to returned next_chunk_id at chunk33; no semantic gap/query search.",
+    "tool_chunk_counts": [
+      32,
+      21
+    ],
+    "unique_model_visible_chunks": 53,
+    "manifest_chunks": 53,
+    "all_read_text_exactly_visible_before_submit": true,
+    "metadata": [
+      {
+        "parser": "app.domain.ingestion.parsers.docx_parser.DocxParserReal",
+        "source_truncated": false,
+        "new_chunk_count": 32,
+        "cumulative_read_chunks": 32,
+        "cumulative_read_scope": "partial",
+        "limitations": [
+          "未检查页面渲染或视觉效果"
+        ]
+      },
+      {
+        "parser": "app.domain.ingestion.parsers.docx_parser.DocxParserReal",
+        "source_truncated": false,
+        "new_chunk_count": 21,
+        "cumulative_read_chunks": 53,
+        "cumulative_read_scope": "complete",
+        "limitations": [
+          "未检查页面渲染或视觉效果"
+        ]
+      }
+    ],
+    "image_payload_present": false,
+    "visual_boundary": "All53 parsed text/table chunks are visible. Same original contains11 embedded images; no pixel/image review was performed or sent in captured model payloads."
+  },
+  "current_time_context": {
+    "received_at": "2026-11-04T05:33:21.340923+00:00",
+    "timezone": "Asia/Shanghai"
+  },
+  "candidate_source_selection": [
+    {
+      "candidate_index": 0,
+      "slot": "conclusion",
+      "title": "",
+      "selected_chunk_numbers": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53
+      ]
+    },
+    {
+      "candidate_index": 1,
+      "slot": "overview",
+      "title": "",
+      "selected_chunk_numbers": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53
+      ]
+    },
+    {
+      "candidate_index": 2,
+      "slot": "finding",
+      "title": "原文风险分析",
+      "selected_chunk_numbers": [
+        6,
+        8,
+        10,
+        11,
+        13,
+        14,
+        16
+      ]
+    },
+    {
+      "candidate_index": 3,
+      "slot": "finding",
+      "title": "原文建议升级内容",
+      "selected_chunk_numbers": [
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53
+      ]
+    },
+    {
+      "candidate_index": 4,
+      "slot": "finding",
+      "title": "原文关键条件（设备现状与到期时间）",
+      "selected_chunk_numbers": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41
+      ]
+    }
+  ],
+  "delivery": {
+    "state_status": "completed",
+    "view_status": "ready",
+    "files": 0,
+    "delivered_candidate_indices": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "removed_candidate_indices": [],
+    "recommendation_candidate_count": 0,
+    "missing_terms_candidate_count": 0,
+    "exact_blocks": [
+      {
+        "block_id": "answer-block-d39aff82dc8710c93865f703",
+        "order": 0,
+        "label": "结论",
+        "kind": "summary",
+        "claim_ids": [
+          "attachment-semantic-claim-15a12bc8bb537b1500d168c8"
+        ],
+        "item_count": 0,
+        "body_sha256": "f3894cb288c8e9cf4df0e2e91783c2bd989e783308086e24c29a0c24caceda69"
+      },
+      {
+        "block_id": "answer-block-ec8c6ec08f618dbdaf79153f",
+        "order": 1,
+        "label": "文件概览",
+        "kind": "summary",
+        "claim_ids": [
+          "attachment-semantic-claim-b7be8bc50a4bfef663d1a2e0"
+        ],
+        "item_count": 0,
+        "body_sha256": "cfdd71e7b1e987bd785105ff90d382e10b97ce59579bb5f350e5123f8ec886dd"
+      },
+      {
+        "block_id": "answer-block-960e17975f42a2585dc0753d",
+        "order": 2,
+        "label": "核心发现",
+        "kind": "key_findings",
+        "claim_ids": [
+          "attachment-semantic-claim-bd45875e118705a1d539e9d1",
+          "attachment-semantic-claim-cd773775006ffafbf8743b61",
+          "attachment-semantic-claim-b68c2120a484534208ffca5a"
+        ],
+        "item_count": 3,
+        "body_sha256": null
+      },
+      {
+        "block_id": "answer-block-cb6ca840425313209c3e6d58",
+        "order": 3,
+        "label": "行动建议",
+        "kind": "summary",
+        "claim_ids": [],
+        "item_count": 0,
+        "body_sha256": "bda050585a00f0f6cb502350559d75532ae3b244c9498b996e7c5df2d98dfc8d"
+      },
+      {
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "order": 4,
+        "label": "引用来源",
+        "kind": "citations",
+        "claim_ids": [],
+        "item_count": 0,
+        "body_sha256": null
+      }
+    ],
+    "action_section_body": "—",
+    "complete_sse_text_in_persisted_history": true,
+    "text_sha256": "f3a36dd2e12984c931eef35d5843b6411450f43145eaf72cb489e9480afb3615",
+    "content_source": "dsh-comparison-integrated46-maintenance-state.json:events.answer_delta/answer_view",
+    "limits_block_present": false
+  },
+  "first_mismatches": {
+    "execution": {
+      "wire_index": 2,
+      "failure": "Expecting property name enclosed in double quotes, position 334",
+      "result": "Rejected without tool execution; wire3 regenerated valid full submit."
+    },
+    "request_coverage": {
+      "first_admitted_candidate_wire_index": 3,
+      "finding": "The model submitted only conclusion, overview and three original-source findings. Required missing/confirmation analysis and supplementary executable advice were absent before semantic verification. No prior valid advice candidate was filtered out.",
+      "source_missing_vs_analysis_missing": "Original text lacks several current contractual details in the text-reviewed scope, which should be surfaced as confirmation needs. Their absence in the answer is not source retrieval failure: all53 chunks were read.",
+      "delivery": "Every admitted candidate is delivered. Action placeholder is empty because no recommendation was proposed, not because Delivery discarded an accepted recommendation."
+    },
+    "summary_semantics": "Conclusion broadly places all11 equipment/services inside yearly feature-library/software/warranty/service renewal; detailed finding correctly narrows groups. Frozen term boundaries and current-status qualification remain incomplete."
+  },
+  "verification": {
+    "calls": [
+      {
+        "wire_index": 4,
+        "candidates": [
+          [
+            "finding",
+            "原文风险分析"
+          ]
+        ],
+        "selected_counts": [
+          7
+        ],
+        "unit_count": 7,
+        "all_raw_units_supported": true,
+        "proposal_units": []
+      },
+      {
+        "wire_index": 5,
+        "candidates": [
+          [
+            "finding",
+            "原文关键条件（设备现状与到期时间）"
+          ]
+        ],
+        "selected_counts": [
+          12
+        ],
+        "unit_count": 6,
+        "all_raw_units_supported": true,
+        "proposal_units": []
+      },
+      {
+        "wire_index": 6,
+        "candidates": [
+          [
+            "finding",
+            "原文建议升级内容"
+          ]
+        ],
+        "selected_counts": [
+          11
+        ],
+        "unit_count": 9,
+        "all_raw_units_supported": true,
+        "proposal_units": []
+      },
+      {
+        "wire_index": 7,
+        "candidates": [
+          [
+            "conclusion",
+            ""
+          ],
+          [
+            "overview",
+            ""
+          ]
+        ],
+        "selected_counts": [
+          53
+        ],
+        "unit_count": 10,
+        "all_raw_units_supported": true,
+        "proposal_units": [
+          "C1.U5"
+        ]
+      },
+      {
+        "wire_index": 8,
+        "candidates": [
+          [
+            "conclusion",
+            ""
+          ],
+          [
+            "overview",
+            ""
+          ]
+        ],
+        "selected_counts": [
+          53
+        ],
+        "unit_count": 10,
+        "all_raw_units_supported": true,
+        "proposal_units": []
+      }
+    ],
+    "repair": {
+      "wire_index": 7,
+      "problem": "C1.U5 of inference conclusion was marked proposal, which is permitted only for recommendation.",
+      "repair_wire_index": 8,
+      "result": "Same full batch regenerated; C1.U5 changed to source_support, all units supported. This is a protocol repair, not independent proof that annual-service inference is correct."
+    },
+    "direct_model_acceptance": "No unsupported-to-supported decoder conversion observed; final raw units are supported.",
+    "scope_loss": "Overview/conclusion select all53; findings select relevant groups7/11/12. Missing advice/confirmation is not an omitted-selection failure for an existing candidate."
+  },
+  "mixed_recovery": {
+    "triggered": false,
+    "draft_review_saved": false,
+    "draft_revision_attempted_saved": false,
+    "reason": "No rejected semantic candidate remained after verifier protocol repair. Main loop had no review target; the mixed-failure repair gate is not a task-completeness checker.",
+    "main_calls": 4,
+    "successful_tools": [
+      "read_attachment",
+      "read_attachment",
+      "submit_attachment_analysis"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "scope_and_counts",
+      "status": "met",
+      "finding": "All 11 list rows/categories are covered in the delivered service finding, with 4 hyperconverged machines and one MMS service. No 14-hardware count, duplicate-table addition or invented extra equipment. The overview loosely calls all11 equipment categories, while the detailed text distinguishes service."
+    },
+    {
+      "id": "status_not_completed_work",
+      "status": "partial",
+      "finding": "April2026 proposed-plan identity and source attribution of risks are preserved; no completed purchase, implementation or current upgrade is invented, and existing version is not called target version. Conclusion compresses heterogeneous service terms into annual feature-library/software/warranty/service renewal for the11 categories. Detailed finding has correct narrower groups; summary scope should not override them."
+    },
+    {
+      "id": "date_scope",
+      "status": "partial",
+      "finding": "All listed date groups are exact and explicitly called security-library expiry dates, not all contract/warranty expiry dates. April plan date is given; however November request-time current validity and later-renewal unknown status are not addressed. The near-expiry language is presented as plan conclusion, so this is an omitted current-status qualification rather than a proven explicit claim that renewals never occurred."
+    },
+    {
+      "id": "maintenance_upgrade_partition",
+      "status": "met",
+      "finding": "Detailed delivered finding correctly identifies five feature-library+software items and four software-only items, each one year, and hyperconverged one-year warranty/software per node. No new-equipment purchase is invented. Broad conclusion wording is separately flagged."
+    },
+    {
+      "id": "hyperconverged_qualifier",
+      "status": "met",
+      "finding": "Quantity4 and original module parenthetical (2存储2计算2网络2云管) are retained without inventing eight extra devices or a node allocation. Optional module-metering clarification is not supplied."
+    },
+    {
+      "id": "managed_service_limits",
+      "status": "partial",
+      "finding": "Delivered finding correctly preserves quantity1, 10 assets, tuning/vulnerability services and 7*24H continuous operations/threat handling. No response/arrival/repair SLA is invented. Missing MMS duration and MSS/MMS correspondence are not identified; the broad annual-service conclusion risks extending neighboring yearly terms to MMS."
+    },
+    {
+      "id": "missing_terms_and_responsibility",
+      "status": "not_met",
+      "finding": "Only blank serial fields are mentioned. No candidate or delivered section addresses missing prices, contract start/end, target version, implementation/rollback/acceptance, concrete SLA or responsibility/confirmation terms. No screenshot-review caveat survives into the final answer despite read-tool limitations. This is omitted analysis, not proof the original file contains those terms or a claim they are absent from unread images."
+    },
+    {
+      "id": "actionable_supplementary_advice",
+      "status": "not_met",
+      "finding": "No recommendation candidate exists in the admitted draft; final action section is exactly an em dash. Source renewal methods are described, but the specifically requested additional executable advice and source/advice distinction are not delivered. No fixed number of recommendations is imposed."
+    }
+  ],
+  "expected_isolation": {
+    "full_expected_file_in_requests": false,
+    "case_id_in_requests": false,
+    "expected_path_in_requests": false,
+    "boundary": "Exact marker/full-file checks only; source-related vocabulary overlap is not leakage evidence."
+  },
+  "limits": [
+    "No external/model calls or production/frozen fixture edits by reviewer.",
+    "Ready/supported do not imply task completeness or semantic accuracy.",
+    "No hidden image contents or live UI rendering inferred."
+  ]
+}

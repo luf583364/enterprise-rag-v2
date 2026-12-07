@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="12" time="5.313" timestamp="2026-10-27T10:26:54.264209+08:00" hostname="Shuker"><testcase classname="app.tests.test_v2_lf_sales_projection" name="test_monthly_list_keeps_the_approved_metric_path_and_authorization[\u67e5\u8be22025\u5e74\u6bcf\u4e2a\u6708\u7684\u9500\u552e\u8ba2\u5355\u6570\uff0c\u9010\u6708\u5217\u51fa\u7ed3\u679c\u3002-sales_order_count]" time="1.529"><failure message="AttributeError: 'MultiGoalRoutingCandidateV1' object has no attribute 'status'">query = '查询2025年每个月的销售订单数，逐月列出结果。', metric = 'sales_order_count'
+
+    @pytest.mark.parametrize("query,metric", [
+        ("查询2025年每个月的销售订单数，逐月列出结果。", "sales_order_count"),
+        ("查询2025年每个月的实际出库配送吨数，并说明单位。", "delivery_quantity_total"),
+    ])
+    def test_monthly_list_keeps_the_approved_metric_path_and_authorization(query, metric):
+        payload = _candidate(query)
+        payload["goal_candidates"][0]["output_intent"] = "list"
+        checked = []
+        routing = _routing(payload, logistics=True, guard=lambda envelope, rules: checked.append(rules))
+        result = routing.route(packet=_packet(query), envelope=_envelope(query))
+&gt;       assert result.status == "proceed"
+               ^^^^^^^^^^^^^
+E       AttributeError: 'MultiGoalRoutingCandidateV1' object has no attribute 'status'
+
+apps\api\app\tests\test_v2_lf_sales_projection.py:102: AttributeError</failure></testcase><testcase classname="app.tests.test_v2_lf_sales_projection" name="test_monthly_list_keeps_the_approved_metric_path_and_authorization[\u67e5\u8be22025\u5e74\u6bcf\u4e2a\u6708\u7684\u5b9e\u9645\u51fa\u5e93\u914d\u9001\u5428\u6570\uff0c\u5e76\u8bf4\u660e\u5355\u4f4d\u3002-delivery_quantity_total]" time="0.009"><failure message="AttributeError: 'MultiGoalRoutingCandidateV1' object has no attribute 'status'">query = '查询2025年每个月的实际出库配送吨数，并说明单位。', metric = 'delivery_quantity_total'
+
+    @pytest.mark.parametrize("query,metric", [
+        ("查询2025年每个月的销售订单数，逐月列出结果。", "sales_order_count"),
+        ("查询2025年每个月的实际出库配送吨数，并说明单位。", "delivery_quantity_total"),
+    ])
+    def test_monthly_list_keeps_the_approved_metric_path_and_authorization(query, metric):
+        payload = _candidate(query)
+        payload["goal_candidates"][0]["output_intent"] = "list"
+        checked = []
+        routing = _routing(payload, logistics=True, guard=lambda envelope, rules: checked.append(rules))
+        result = routing.route(packet=_packet(query), envelope=_envelope(query))
+&gt;       assert result.status == "proceed"
+               ^^^^^^^^^^^^^
+E       AttributeError: 'MultiGoalRoutingCandidateV1' object has no attribute 'status'
+
+apps\api\app\tests\test_v2_lf_sales_projection.py:102: AttributeError</failure></testcase><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[2025\u5e74\u9500\u552e\u603b\u989d\u662f\u591a\u5c11\uff1f-shapes0]" time="0.003" /><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[2025\u5e74\u9500\u552e\u989d\u60c5\u51b5\u600e\u4e48\u6837\uff1f-shapes1]" time="0.003" /><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[\u5206\u6790\u7269\u6d41\u8fd0\u5355\u6570\u7684\u6708\u5ea6\u8d8b\u52bf-shapes2]" time="0.003" /><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[\u7edf\u8ba12025\u5e74\u9500\u552e\u989d\uff0c\u7ed9\u6211\u8868\u683c-shapes3]" time="0.003" /><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[\u5206\u67902025\u5e74\u9500\u552e\u989d\uff0c\u4f46\u4e0d\u8981\u56fe\u8868-shapes4]" time="0.003" /><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[\u5206\u6790\u5168\u5e74\u9500\u552e\u989d\uff0c\u53ea\u8981\u4e00\u53e5\u8bdd-shapes5]" time="0.003" /><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[\u67e5\u8be22025\u5e74\u6bcf\u4e2a\u6708\u7684\u5b9e\u9645\u5e94\u4ed8\u91d1\u989d\uff0c\u5e76\u8bf4\u660e\u91d1\u989d\u5355\u4f4d\u53ca\u6570\u636e\u5c40\u9650\u3002-shapes6]" time="0.003"><failure message="AssertionError: assert ('answer',) == ('answer', 'table')&#10;  &#10;  Right contains one more item: 'table'&#10;  Use -v to get more diff">query = '查询2025年每个月的实际应付金额，并说明金额单位及数据局限。', shapes = ('answer', 'table')
+
+    @pytest.mark.parametrize("query,shapes", [
+        ("2025年销售总额是多少？", ("answer",)),
+        ("2025年销售额情况怎么样？", ("answer", "table", "chart")),
+        ("分析物流运单数的月度趋势", ("answer", "table", "chart")),
+        ("统计2025年销售额，给我表格", ("answer", "table")),
+        ("分析2025年销售额，但不要图表", ("answer", "table")),
+        ("分析全年销售额，只要一句话", ("answer",)),
+        ("查询2025年每个月的实际应付金额，并说明金额单位及数据局限。", ("answer", "table")),
+        ("查询2025年每个月的实际出库运单数量。", ("answer", "table")),
+        ("请逐月列出销售订单数", ("answer", "table")),
+        ("给出2025年各月配送吨数，不要图", ("answer", "table")),
+    ])
+    def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
+        from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes
+    
+&gt;       assert lf_chat_output_shapes(query) == shapes
+E       AssertionError: assert ('answer',) == ('answer', 'table')
+E         
+E         Right contains one more item: 'table'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_analytics_explanation.py:431: AssertionError</failure></testcase><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[\u67e5\u8be22025\u5e74\u6bcf\u4e2a\u6708\u7684\u5b9e\u9645\u51fa\u5e93\u8fd0\u5355\u6570\u91cf\u3002-shapes7]" time="0.003"><failure message="AssertionError: assert ('answer',) == ('answer', 'table')&#10;  &#10;  Right contains one more item: 'table'&#10;  Use -v to get more diff">query = '查询2025年每个月的实际出库运单数量。', shapes = ('answer', 'table')
+
+    @pytest.mark.parametrize("query,shapes", [
+        ("2025年销售总额是多少？", ("answer",)),
+        ("2025年销售额情况怎么样？", ("answer", "table", "chart")),
+        ("分析物流运单数的月度趋势", ("answer", "table", "chart")),
+        ("统计2025年销售额，给我表格", ("answer", "table")),
+        ("分析2025年销售额，但不要图表", ("answer", "table")),
+        ("分析全年销售额，只要一句话", ("answer",)),
+        ("查询2025年每个月的实际应付金额，并说明金额单位及数据局限。", ("answer", "table")),
+        ("查询2025年每个月的实际出库运单数量。", ("answer", "table")),
+        ("请逐月列出销售订单数", ("answer", "table")),
+        ("给出2025年各月配送吨数，不要图", ("answer", "table")),
+    ])
+    def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
+        from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes
+    
+&gt;       assert lf_chat_output_shapes(query) == shapes
+E       AssertionError: assert ('answer',) == ('answer', 'table')
+E         
+E         Right contains one more item: 'table'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_analytics_explanation.py:431: AssertionError</failure></testcase><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[\u8bf7\u9010\u6708\u5217\u51fa\u9500\u552e\u8ba2\u5355\u6570-shapes8]" time="0.003"><failure message="AssertionError: assert ('answer',) == ('answer', 'table')&#10;  &#10;  Right contains one more item: 'table'&#10;  Use -v to get more diff">query = '请逐月列出销售订单数', shapes = ('answer', 'table')
+
+    @pytest.mark.parametrize("query,shapes", [
+        ("2025年销售总额是多少？", ("answer",)),
+        ("2025年销售额情况怎么样？", ("answer", "table", "chart")),
+        ("分析物流运单数的月度趋势", ("answer", "table", "chart")),
+        ("统计2025年销售额，给我表格", ("answer", "table")),
+        ("分析2025年销售额，但不要图表", ("answer", "table")),
+        ("分析全年销售额，只要一句话", ("answer",)),
+        ("查询2025年每个月的实际应付金额，并说明金额单位及数据局限。", ("answer", "table")),
+        ("查询2025年每个月的实际出库运单数量。", ("answer", "table")),
+        ("请逐月列出销售订单数", ("answer", "table")),
+        ("给出2025年各月配送吨数，不要图", ("answer", "table")),
+    ])
+    def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
+        from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes
+    
+&gt;       assert lf_chat_output_shapes(query) == shapes
+E       AssertionError: assert ('answer',) == ('answer', 'table')
+E         
+E         Right contains one more item: 'table'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_analytics_explanation.py:431: AssertionError</failure></testcase><testcase classname="app.tests.test_analytics_explanation" name="test_chat_presentation_intent_selects_existing_shapes[\u7ed9\u51fa2025\u5e74\u5404\u6708\u914d\u9001\u5428\u6570\uff0c\u4e0d\u8981\u56fe-shapes9]" time="0.003"><failure message="AssertionError: assert ('answer',) == ('answer', 'table')&#10;  &#10;  Right contains one more item: 'table'&#10;  Use -v to get more diff">query = '给出2025年各月配送吨数，不要图', shapes = ('answer', 'table')
+
+    @pytest.mark.parametrize("query,shapes", [
+        ("2025年销售总额是多少？", ("answer",)),
+        ("2025年销售额情况怎么样？", ("answer", "table", "chart")),
+        ("分析物流运单数的月度趋势", ("answer", "table", "chart")),
+        ("统计2025年销售额，给我表格", ("answer", "table")),
+        ("分析2025年销售额，但不要图表", ("answer", "table")),
+        ("分析全年销售额，只要一句话", ("answer",)),
+        ("查询2025年每个月的实际应付金额，并说明金额单位及数据局限。", ("answer", "table")),
+        ("查询2025年每个月的实际出库运单数量。", ("answer", "table")),
+        ("请逐月列出销售订单数", ("answer", "table")),
+        ("给出2025年各月配送吨数，不要图", ("answer", "table")),
+    ])
+    def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
+        from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes
+    
+&gt;       assert lf_chat_output_shapes(query) == shapes
+E       AssertionError: assert ('answer',) == ('answer', 'table')
+E         
+E         Right contains one more item: 'table'
+E         Use -v to get more diff
+
+apps\api\app\tests\test_analytics_explanation.py:431: AssertionError</failure></testcase></testsuite></testsuites>

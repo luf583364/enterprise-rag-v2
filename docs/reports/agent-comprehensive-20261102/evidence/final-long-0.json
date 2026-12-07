@@ -1,0 +1,77 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "后面要查2025年1月销售订单数并生成Excel，先记住这些条件，现在不要查询。",
+    "session_id": "c3b97743f7bd4575a4deed0d656a5629",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "0e97aa6f-4290-4442-a109-d5d1bb9ba039",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 10.691859900001873,
+  "first_result_seconds": 10.53510660000029,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "9427330a-f220-4e2c-b8e3-bd6fde9f6a1b",
+      "session_id": "c3b97743f7bd4575a4deed0d656a5629",
+      "timestamp": "2026-11-02T07:40:33.956597+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "9427330a-f220-4e2c-b8e3-bd6fde9f6a1b",
+        "agent_run_id": "9effc9f684350ca7bb8792d35da0ab51366a74fae971f5adf6425eaaea3c3fa4",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "已记住以下查询条件，暂不执行查询：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- **查询指标**：销售订单数（rule_id: `sales_order_count`）\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- **查询时间**：2025年1月（2025-01-01 至 2025-02-01，即起包含1月、止不含2月）\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "- **输出要求**：生成 Excel\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "等你说\"查询\"或\"生成\"时，我再执行。"
+    },
+    {
+      "type": "done",
+      "request_id": "9427330a-f220-4e2c-b8e3-bd6fde9f6a1b",
+      "latency_ms": 6375
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "health_status": 200,
+  "pid": 33648,
+  "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "flags": {
+    "verified_section_sse_v1": true,
+    "execution_progress_sse_v1": true,
+    "delivery_view_sse_v1": true,
+    "delivery_incremental_sse_v1": true,
+    "bounded_chat_agent_v1": true
+  },
+  "modules": {
+    "app.domain.model_access.tool_turn": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\domain\\model_access\\tool_turn.py",
+      "sha256": "118039659e83bd73745189ba1c924d35796609cc361df74eaea7550f4669d473"
+    },
+    "app.infrastructure.llm.model_access_generator": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\model_access_generator.py",
+      "sha256": "756e540bf1473377c98317e54411dc20d41167ee3598410d35cfc5af9c6b6d9c"
+    },
+    "app.infrastructure.llm.bounded_agent_model": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\bounded_agent_model.py",
+      "sha256": "c626842c56b6a00a0c2d920cf5aeba547b6404c5b9617e8a82e4a65188018f8c"
+    },
+    "app.application.bounded_chat_agent": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\application\\bounded_chat_agent.py",
+      "sha256": "c2fe3b9176d2dff06c36a44a36bdc1b4c6f1f0ca8c6201f02eddd08185ae53c9"
+    },
+    "app.infrastructure.llm.generator": {
+      "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\infrastructure\\llm\\generator.py",
+      "sha256": "137e27101718d69286ac127a8bb8791f9845a1c5ece406d35089f18707ed378d"
+    }
+  },
+  "intentional_frozen_generator": {
+    "path": "apps/api/app/infrastructure/llm/generator.py",
+    "snapshot_sha256": "137e27101718d69286ac127a8bb8791f9845a1c5ece406d35089f18707ed378d",
+    "root_sha256": "137e27101718d69286ac127a8bb8791f9845a1c5ece406d35089f18707ed378d",
+    "reason": "15 preserves previous thinking configuration; root changes reserved for16"
+  }
+}

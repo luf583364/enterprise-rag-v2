@@ -1,0 +1,580 @@
+{
+  "at": "2026-11-12T15:51:00.149810+00:00",
+  "scope": "Only source referenced by this report; not original b01 and not proof of process-loaded code",
+  "files": [
+    {
+      "path": "apps/api/app/api/bounded_agent.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/bounded_agent.py",
+      "snapshot_sha256": "2275fc541bc27713f3e7ba9425a75a0cae9e8f5a64d2f8c76238233302ce3e5e",
+      "disk_sha256": "2275fc541bc27713f3e7ba9425a75a0cae9e8f5a64d2f8c76238233302ce3e5e",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/api/chat.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/chat.py",
+      "snapshot_sha256": "879acf697c1474fd6dcfd4d8a12fcc4d819bf97e7c8d3457f869265b4f3822b2",
+      "disk_sha256": "879acf697c1474fd6dcfd4d8a12fcc4d819bf97e7c8d3457f869265b4f3822b2",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/api/chat_attachment_originals.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/chat_attachment_originals.py",
+      "snapshot_sha256": "f8f1a362aa8fac6507ee300acd166007c1eae60502cf974572dd1910d205cb94",
+      "disk_sha256": "f8f1a362aa8fac6507ee300acd166007c1eae60502cf974572dd1910d205cb94",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/api/chat_attachments.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/chat_attachments.py",
+      "snapshot_sha256": "33820f9ac36ecaae8c4c730cfdfe8f4a18d801f08b6e4063f9dc6498d61bdc85",
+      "disk_sha256": "33820f9ac36ecaae8c4c730cfdfe8f4a18d801f08b6e4063f9dc6498d61bdc85",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/api/data_platform.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/data_platform.py",
+      "snapshot_sha256": "2e6a4bbdd6eb29b216f1fe3df59cd1fd5f240c462002915e3b7a98bfa458b985",
+      "disk_sha256": "2e6a4bbdd6eb29b216f1fe3df59cd1fd5f240c462002915e3b7a98bfa458b985",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/api/documents.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/documents.py",
+      "snapshot_sha256": "0f2d4936dc872a42572928124f309a1bd7d9ac6c06a075fea91f8ef7789ab032",
+      "disk_sha256": "0f2d4936dc872a42572928124f309a1bd7d9ac6c06a075fea91f8ef7789ab032",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/api/knowledge_base_releases.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/knowledge_base_releases.py",
+      "snapshot_sha256": "d01e611547fcbf60b2514713163278ea1d03a5ded5e3e4d2b57d5afcd220a244",
+      "disk_sha256": "d01e611547fcbf60b2514713163278ea1d03a5ded5e3e4d2b57d5afcd220a244",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/api/knowledge_base_retrieval_preview.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/knowledge_base_retrieval_preview.py",
+      "snapshot_sha256": "787f7a20b1ceb99e10a29530dfeb3dc86641d56c4f84e2b4de2386bb3b195e52",
+      "disk_sha256": "787f7a20b1ceb99e10a29530dfeb3dc86641d56c4f84e2b4de2386bb3b195e52",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/api/reports.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/api/reports.py",
+      "snapshot_sha256": "1dabd8476a27bc822c58618e8603af585b0966ab6a2f34f15733306e63bcf6c3",
+      "disk_sha256": "1dabd8476a27bc822c58618e8603af585b0966ab6a2f34f15733306e63bcf6c3",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/attachment_draft_strategy.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/analysis/attachment_draft_strategy.py",
+      "snapshot_sha256": "9390fd8b316a056cadf860956113f74d849f775ed78348f12089e6620ec5d0c6",
+      "disk_sha256": "9390fd8b316a056cadf860956113f74d849f775ed78348f12089e6620ec5d0c6",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/attachment_full_text_analysis.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/analysis/attachment_full_text_analysis.py",
+      "snapshot_sha256": "b6056b14fb77f2e340162b74a91bd8dab64785387a206254ae89c41997d8b514",
+      "disk_sha256": "b6056b14fb77f2e340162b74a91bd8dab64785387a206254ae89c41997d8b514",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py",
+      "snapshot_sha256": "9d909569442fdd2b398fb93b2fbde68268624b2b5d792f2dbeb470994774224a",
+      "disk_sha256": "9d909569442fdd2b398fb93b2fbde68268624b2b5d792f2dbeb470994774224a",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/attachment_verification_alignment.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/analysis/attachment_verification_alignment.py",
+      "snapshot_sha256": "5e3bd15b0d43fe568534efc3d5f6c2f8fc958ee7e2bddb0f2d921f405b96622a",
+      "disk_sha256": "5e3bd15b0d43fe568534efc3d5f6c2f8fc958ee7e2bddb0f2d921f405b96622a",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/claim_verifier_v2.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/analysis/claim_verifier_v2.py",
+      "snapshot_sha256": "086492d32a01fe18da33f14cb3a09856c53ab3ba2906c6c6076ef532bd23dd0e",
+      "disk_sha256": "086492d32a01fe18da33f14cb3a09856c53ab3ba2906c6c6076ef532bd23dd0e",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/goal_document_analysis.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/analysis/goal_document_analysis.py",
+      "snapshot_sha256": "29114fb298645cf8794644a0729e7b6de5c3ddb54cc87e95f284177d80f128eb",
+      "disk_sha256": "29114fb298645cf8794644a0729e7b6de5c3ddb54cc87e95f284177d80f128eb",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/analysis/governed_sales_analysis.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/analysis/governed_sales_analysis.py",
+      "snapshot_sha256": "6a4e89ab8cebf6d82c7dc430b44454fb8f9282877b2574aaa50af6d2c70b7a0e",
+      "disk_sha256": "6a4e89ab8cebf6d82c7dc430b44454fb8f9282877b2574aaa50af6d2c70b7a0e",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/bootstrap/container.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/bootstrap/container.py",
+      "snapshot_sha256": "fc8f75045aef464607aecf4c7fcab4e6cea2981447721af2097de039ae631e07",
+      "disk_sha256": "fc8f75045aef464607aecf4c7fcab4e6cea2981447721af2097de039ae631e07",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/conversation/chat_attachment_job_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/conversation/chat_attachment_job_service.py",
+      "snapshot_sha256": "a03cf864d9d8a0dfc68a1fe4ab8246065ca16933a3d31760a90fb93ad535a8a3",
+      "disk_sha256": "a03cf864d9d8a0dfc68a1fe4ab8246065ca16933a3d31760a90fb93ad535a8a3",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/conversation/chat_attachment_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/conversation/chat_attachment_service.py",
+      "snapshot_sha256": "95dd035d7441fef5aa356b51884405bbb840b025d0f50aa83219732372328f6c",
+      "disk_sha256": "95dd035d7441fef5aa356b51884405bbb840b025d0f50aa83219732372328f6c",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/conversation/chat_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/conversation/chat_service.py",
+      "snapshot_sha256": "518f90f2c3695f9eabef9a71cbda345b8e53acf5b7cdacebc41e41e2712b7f12",
+      "disk_sha256": "518f90f2c3695f9eabef9a71cbda345b8e53acf5b7cdacebc41e41e2712b7f12",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/conversation/office_skill_chat.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/conversation/office_skill_chat.py",
+      "snapshot_sha256": "2cf021d45d11de6275e9ff6ffa249b77fd2f1d2b0adbd57bc83ec928937ec1cf",
+      "disk_sha256": "2cf021d45d11de6275e9ff6ffa249b77fd2f1d2b0adbd57bc83ec928937ec1cf",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/data_services/business_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/data_services/business_service.py",
+      "snapshot_sha256": "8186af750b32ea9ed6794581e67946ef3a5f86139f76ad885395069abb1c039a",
+      "disk_sha256": "8186af750b32ea9ed6794581e67946ef3a5f86139f76ad885395069abb1c039a",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/data_services/data_platform_runtime.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/data_services/data_platform_runtime.py",
+      "snapshot_sha256": "2d39b639e3a8b3cb594214f07f0986defd91083361f1344a3d74193e922f6da1",
+      "disk_sha256": "2d39b639e3a8b3cb594214f07f0986defd91083361f1344a3d74193e922f6da1",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/data_services/db_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/data_services/db_service.py",
+      "snapshot_sha256": "f4619e6922ecbaeb8e0f3b5fe1bc00bb62bbf3215b1b0076c5502b8f5dac04bb",
+      "disk_sha256": "f4619e6922ecbaeb8e0f3b5fe1bc00bb62bbf3215b1b0076c5502b8f5dac04bb",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/delivery/bounded_agent_delivery.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/delivery/bounded_agent_delivery.py",
+      "snapshot_sha256": "b3f64fd3bc2ea16c6968f3fd14daa5fb6d5971c5dd8e234381ff0f524429490e",
+      "disk_sha256": "b3f64fd3bc2ea16c6968f3fd14daa5fb6d5971c5dd8e234381ff0f524429490e",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/delivery/goal_delivery_projection.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/delivery/goal_delivery_projection.py",
+      "snapshot_sha256": "8c1283953008a78334eb517a7f33dc4e5e8d09b56f8ae0646a5d9516a987920f",
+      "disk_sha256": "8c1283953008a78334eb517a7f33dc4e5e8d09b56f8ae0646a5d9516a987920f",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/delivery/office_skill_delivery.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/delivery/office_skill_delivery.py",
+      "snapshot_sha256": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+      "disk_sha256": "12044d70e773ba04fe3e381dfbc2cb813bff28813a9cfd22741199ba16f95f29",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/execution/agent_tools.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/execution/agent_tools.py",
+      "snapshot_sha256": "3c3332bcea97cabffe44fff6e338ec8319da3c29c3cf381df0e475cfef6963be",
+      "disk_sha256": "3c3332bcea97cabffe44fff6e338ec8319da3c29c3cf381df0e475cfef6963be",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/execution/goal_business_lookup_tool.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/execution/goal_business_lookup_tool.py",
+      "snapshot_sha256": "9fb070f1675cb35752fd578d258722b83dfc2d31dcaac9380e9142e0069e2140",
+      "disk_sha256": "9fb070f1675cb35752fd578d258722b83dfc2d31dcaac9380e9142e0069e2140",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/execution/governed_analytics_tool_v2.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/execution/governed_analytics_tool_v2.py",
+      "snapshot_sha256": "17326ec0a4688fb863cf9ed91f2e106973a401b1af72838c600e73a65c2d865a",
+      "disk_sha256": "17326ec0a4688fb863cf9ed91f2e106973a401b1af72838c600e73a65c2d865a",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/execution/lf_order_detail_execution.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/execution/lf_order_detail_execution.py",
+      "snapshot_sha256": "c7b4870e624bbcb17b6f53162c2273ef49540e0b9010460ca78faef7d86a0590",
+      "disk_sha256": "c7b4870e624bbcb17b6f53162c2273ef49540e0b9010460ca78faef7d86a0590",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/ingestion/index_rebuild_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/ingestion/index_rebuild_service.py",
+      "snapshot_sha256": "4c6bc638c803948a09ff8d46b45a78818c1463450075c20f88fb76b5cea6995d",
+      "disk_sha256": "4c6bc638c803948a09ff8d46b45a78818c1463450075c20f88fb76b5cea6995d",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/ingestion/ingestion_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/ingestion/ingestion_service.py",
+      "snapshot_sha256": "951833c5bdb780ec695d0792dfa34705e4c747317abf6102c56fc0f62b83fba2",
+      "disk_sha256": "951833c5bdb780ec695d0792dfa34705e4c747317abf6102c56fc0f62b83fba2",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base/knowledge_base_change_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/knowledge_base/knowledge_base_change_service.py",
+      "snapshot_sha256": "55d80309ea04b4424c258f3b819210b4e1e1bd42fb35d4a5ae5592f1b1c87b38",
+      "disk_sha256": "55d80309ea04b4424c258f3b819210b4e1e1bd42fb35d4a5ae5592f1b1c87b38",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base/knowledge_base_operations_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/knowledge_base/knowledge_base_operations_service.py",
+      "snapshot_sha256": "d41dec166ca06bb9c3b0ec3522770e1e6cb7cef7d205e4e6289c21e565e68d9b",
+      "disk_sha256": "d41dec166ca06bb9c3b0ec3522770e1e6cb7cef7d205e4e6289c21e565e68d9b",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base/knowledge_base_release_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/knowledge_base/knowledge_base_release_service.py",
+      "snapshot_sha256": "cb4987afe2c01e08e1c142dcef284323caa4b5cbe71df09589f7cba6bf711e4d",
+      "disk_sha256": "cb4987afe2c01e08e1c142dcef284323caa4b5cbe71df09589f7cba6bf711e4d",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base/knowledge_base_retention_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/knowledge_base/knowledge_base_retention_service.py",
+      "snapshot_sha256": "4383adb6fe71f405ea6e7c7700f7af857a0a6261947efd67df7b8c69262fe4a5",
+      "disk_sha256": "4383adb6fe71f405ea6e7c7700f7af857a0a6261947efd67df7b8c69262fe4a5",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base/knowledge_base_retrieval_preview.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/knowledge_base/knowledge_base_retrieval_preview.py",
+      "snapshot_sha256": "5058cf5e20e6ef3be1fb04ee51ec6b90aad6d90d9b2fb20e70ea0d97ada4a7d5",
+      "disk_sha256": "5058cf5e20e6ef3be1fb04ee51ec6b90aad6d90d9b2fb20e70ea0d97ada4a7d5",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/knowledge_base/retrieval_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/knowledge_base/retrieval_service.py",
+      "snapshot_sha256": "104373b64fb5dab622e80fe257433785e246376098e209f58ff6e9497b3aa343",
+      "disk_sha256": "104373b64fb5dab622e80fe257433785e246376098e209f58ff6e9497b3aa343",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/attachment_full_text_primary_runtime.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/orchestration/attachment_full_text_primary_runtime.py",
+      "snapshot_sha256": "a08cacc6a4407b7b38d0a69d7c263f87572fa8ba3bfd2da7853a4137c1bb4677",
+      "disk_sha256": "a08cacc6a4407b7b38d0a69d7c263f87572fa8ba3bfd2da7853a4137c1bb4677",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/attachment_primary_dispatcher.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/orchestration/attachment_primary_dispatcher.py",
+      "snapshot_sha256": "88655b1619bbf4174e4464273d485a0103b792845ae0ef405d8ecc1470223650",
+      "disk_sha256": "88655b1619bbf4174e4464273d485a0103b792845ae0ef405d8ecc1470223650",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/bounded_agent_online.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/orchestration/bounded_agent_online.py",
+      "snapshot_sha256": "538d317843925563644564fbabb4d06cdc8385a8c47644fac10d0c8de5f8547e",
+      "disk_sha256": "538d317843925563644564fbabb4d06cdc8385a8c47644fac10d0c8de5f8547e",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "snapshot_sha256": "aef9b940fc712317bb2b320edc45c51bedc9eaf8db64dd566c6334d833a3573f",
+      "disk_sha256": "aef9b940fc712317bb2b320edc45c51bedc9eaf8db64dd566c6334d833a3573f",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/governed_analytics_five_layer_nodes_v4.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/orchestration/governed_analytics_five_layer_nodes_v4.py",
+      "snapshot_sha256": "78c5532325b816b5c7208561d14b89927b15e4f47ecc1658c09990cb4d45cf3b",
+      "disk_sha256": "78c5532325b816b5c7208561d14b89927b15e4f47ecc1658c09990cb4d45cf3b",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/orchestration/knowledge_agent_exchange.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/orchestration/knowledge_agent_exchange.py",
+      "snapshot_sha256": "4887489f441d109c84bb54e5d15b3d1c46d1180bd0ff91971a201356339a9c4c",
+      "disk_sha256": "4887489f441d109c84bb54e5d15b3d1c46d1180bd0ff91971a201356339a9c4c",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/query_routing/controlled_data_query_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/query_routing/controlled_data_query_service.py",
+      "snapshot_sha256": "090af316fe6f1f22e90e8f350c379cd96a27cbd6b2ed562446dfa111c745115a",
+      "disk_sha256": "090af316fe6f1f22e90e8f350c379cd96a27cbd6b2ed562446dfa111c745115a",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/reporting/goal_report_artifact_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/reporting/goal_report_artifact_service.py",
+      "snapshot_sha256": "453c206b85c4039c83023f894e15f3b3ccc8d431632dd01efe3773dbfeaffa1b",
+      "disk_sha256": "453c206b85c4039c83023f894e15f3b3ccc8d431632dd01efe3773dbfeaffa1b",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/reporting/report_schedule_worker.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/reporting/report_schedule_worker.py",
+      "snapshot_sha256": "de697ef2c68fc8d07c2df3d396cdf1dae104903b0de2b00e3d2725c03d6010b7",
+      "disk_sha256": "de697ef2c68fc8d07c2df3d396cdf1dae104903b0de2b00e3d2725c03d6010b7",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/application/skills/managed_skill_run_service.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/application/skills/managed_skill_run_service.py",
+      "snapshot_sha256": "b21383901ae0ee15f7724371c9c6a7c43d05d12292cc501ac3c78833f0153383",
+      "disk_sha256": "b21383901ae0ee15f7724371c9c6a7c43d05d12292cc501ac3c78833f0153383",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/core/app_config.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/core/app_config.py",
+      "snapshot_sha256": "36ff167052a12619ebca638508c688238c2457b30facb0a12c49ac668d07e429",
+      "disk_sha256": "36ff167052a12619ebca638508c688238c2457b30facb0a12c49ac668d07e429",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/core/config.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/core/config.py",
+      "snapshot_sha256": "3fca910afdd44806e4d477b9bbf1bcc055f00ab0a960ee82e12cc50c679f70a0",
+      "disk_sha256": "3fca910afdd44806e4d477b9bbf1bcc055f00ab0a960ee82e12cc50c679f70a0",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "snapshot_sha256": "09ec818acc26e9c919964f07e1b7fbbd1cd1db9c13bb538ef982b7a6435615cb",
+      "disk_sha256": "09ec818acc26e9c919964f07e1b7fbbd1cd1db9c13bb538ef982b7a6435615cb",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_proposal.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/domain/agent_run/attachment_document_proposal.py",
+      "snapshot_sha256": "7f3abcb5e1671061d47c18513555a3f367cff69c6d09d351fae26259b26ea872",
+      "disk_sha256": "7f3abcb5e1671061d47c18513555a3f367cff69c6d09d351fae26259b26ea872",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_template.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/domain/agent_run/attachment_document_template.py",
+      "snapshot_sha256": "15baf3af5918116954fb87985592b25ddd160443401ed1f25534da2088fc4f17",
+      "disk_sha256": "15baf3af5918116954fb87985592b25ddd160443401ed1f25534da2088fc4f17",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/domain/db/result_status.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/domain/db/result_status.py",
+      "snapshot_sha256": "79716c686d3a5c4d109f4a26d24db43da34a73e8e99dbb87728e95b082eda0f2",
+      "disk_sha256": "79716c686d3a5c4d109f4a26d24db43da34a73e8e99dbb87728e95b082eda0f2",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/domain/retrieval/lexical.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/domain/retrieval/lexical.py",
+      "snapshot_sha256": "a0d9fd208e9e1bb68f60a259998ae735c524f3b992b98541a4c6fccfbd92c387",
+      "disk_sha256": "a0d9fd208e9e1bb68f60a259998ae735c524f3b992b98541a4c6fccfbd92c387",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/domain/retrieval/planner.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/domain/retrieval/planner.py",
+      "snapshot_sha256": "6769e93905fefc68b651ee5b4767470f1acce79543897d140b41f360830f6768",
+      "disk_sha256": "6769e93905fefc68b651ee5b4767470f1acce79543897d140b41f360830f6768",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/db/factory.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/infrastructure/db/factory.py",
+      "snapshot_sha256": "8da5618763dafee74a898825d3200c9b90205f1bed521fe3afcd0963039e32f9",
+      "disk_sha256": "8da5618763dafee74a898825d3200c9b90205f1bed521fe3afcd0963039e32f9",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/db/oracle_executor.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/infrastructure/db/oracle_executor.py",
+      "snapshot_sha256": "49aae29a75f298b9faf629f5891a6c2d88766aa541125bef33b4b4ed97168edd",
+      "disk_sha256": "49aae29a75f298b9faf629f5891a6c2d88766aa541125bef33b4b4ed97168edd",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "snapshot_sha256": "c63bb38230d58cb4f0fc2c5680008d0a5d09f95a2218c3a76de0135f73322f60",
+      "disk_sha256": "c63bb38230d58cb4f0fc2c5680008d0a5d09f95a2218c3a76de0135f73322f60",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/persistence/sqlite_knowledge_base_change_store.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/infrastructure/persistence/sqlite_knowledge_base_change_store.py",
+      "snapshot_sha256": "b7a51e4edd4000993151b0abf10ea2db88c468a6c3a89f8b2cc30f4d3f3f9d0a",
+      "disk_sha256": "b7a51e4edd4000993151b0abf10ea2db88c468a6c3a89f8b2cc30f4d3f3f9d0a",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/persistence/sqlite_knowledge_base_version_store.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/infrastructure/persistence/sqlite_knowledge_base_version_store.py",
+      "snapshot_sha256": "673bd9d430f76d1c67411cdc09e7e13e6769de2a12e7873d1150f787d4ebf1d1",
+      "disk_sha256": "673bd9d430f76d1c67411cdc09e7e13e6769de2a12e7873d1150f787d4ebf1d1",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/storage/bounded_agent_runs.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/infrastructure/storage/bounded_agent_runs.py",
+      "snapshot_sha256": "e56a14d6d0a9670c93436732b40a969d8d4e5f0d9b515cd06a805a6ce3e40f64",
+      "disk_sha256": "e56a14d6d0a9670c93436732b40a969d8d4e5f0d9b515cd06a805a6ce3e40f64",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/infrastructure/vector/sqlite_store.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/infrastructure/vector/sqlite_store.py",
+      "snapshot_sha256": "9c50ad95f8cbaecbfaf7e5f7c323f85e285efed02597ba33d29b0cbfee3c0c82",
+      "disk_sha256": "9c50ad95f8cbaecbfaf7e5f7c323f85e285efed02597ba33d29b0cbfee3c0c82",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/main.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/main.py",
+      "snapshot_sha256": "ed085370ef8b9416181a01a2e75bfccdb7b0c437d76e328306783b4d96834d0d",
+      "disk_sha256": "ed085370ef8b9416181a01a2e75bfccdb7b0c437d76e328306783b4d96834d0d",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/api/app/schemas/knowledge_base_retrieval_preview.py",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/api/app/schemas/knowledge_base_retrieval_preview.py",
+      "snapshot_sha256": "86c0edd8dc324939ba192cd1ac08f4237bf922d488977d6573bef6dd0322301c",
+      "disk_sha256": "86c0edd8dc324939ba192cd1ac08f4237bf922d488977d6573bef6dd0322301c",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/api/business.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/api/business.ts",
+      "snapshot_sha256": "8483d5f46426745d76eb17460724d3d396e15da3f9c8981b9c1bbf755e8bca6c",
+      "disk_sha256": "8483d5f46426745d76eb17460724d3d396e15da3f9c8981b9c1bbf755e8bca6c",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/api/chat.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/api/chat.ts",
+      "snapshot_sha256": "3836e8b4343f5f437ec6e2c341d5a7acd757466bf7030c4d3ca7cfe072f5e630",
+      "disk_sha256": "3836e8b4343f5f437ec6e2c341d5a7acd757466bf7030c4d3ca7cfe072f5e630",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/api/knowledgeRetrievalPreview.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/api/knowledgeRetrievalPreview.ts",
+      "snapshot_sha256": "6fc289843312c0c75baf535a856231f16ca71ac55d43aeabee226448e35b18fb",
+      "disk_sha256": "6fc289843312c0c75baf535a856231f16ca71ac55d43aeabee226448e35b18fb",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/api/reportExport.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/api/reportExport.ts",
+      "snapshot_sha256": "2aa865381574c3c74df66414e3dc0ed3164b6b623adb6f79e63526cd0e0fa9cf",
+      "disk_sha256": "2aa865381574c3c74df66414e3dc0ed3164b6b623adb6f79e63526cd0e0fa9cf",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/components/dialogue/SkillRunPanel.vue",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/components/dialogue/SkillRunPanel.vue",
+      "snapshot_sha256": "a17ed58911181507e5d0e946d5b461c2370c5d6bc57bf1b044014ce9ec8899a4",
+      "disk_sha256": "a17ed58911181507e5d0e946d5b461c2370c5d6bc57bf1b044014ce9ec8899a4",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/components/KnowledgeRetrievalPreview.vue",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/components/KnowledgeRetrievalPreview.vue",
+      "snapshot_sha256": "852f929d7bfd96739a1851171d5bd89486da693433aac7946c5c3ce9c3ddbe1b",
+      "disk_sha256": "852f929d7bfd96739a1851171d5bd89486da693433aac7946c5c3ce9c3ddbe1b",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/components/MessageBubble.vue",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/components/MessageBubble.vue",
+      "snapshot_sha256": "52bce8b2096fcf930f2128ef64631ac16d2547d51253a23f894ebd7e412d511d",
+      "disk_sha256": "52bce8b2096fcf930f2128ef64631ac16d2547d51253a23f894ebd7e412d511d",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/router/index.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/router/index.ts",
+      "snapshot_sha256": "3afd9a4b7b96816f356bd650d24cf2e83632ba6a80c2de6a7bb7cb0bbb1bd366",
+      "disk_sha256": "3afd9a4b7b96816f356bd650d24cf2e83632ba6a80c2de6a7bb7cb0bbb1bd366",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/stores/auth.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/stores/auth.ts",
+      "snapshot_sha256": "601d360488d29e086cc2e583397daf44742f68fba00576104c1afa051534834c",
+      "disk_sha256": "601d360488d29e086cc2e583397daf44742f68fba00576104c1afa051534834c",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/stores/chat.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/stores/chat.ts",
+      "snapshot_sha256": "8473bdbab53387416c2b08d4c00b32ce7db014ce7b6f823c9751e66a450117c6",
+      "disk_sha256": "8473bdbab53387416c2b08d4c00b32ce7db014ce7b6f823c9751e66a450117c6",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/stores/dialogue.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/stores/dialogue.ts",
+      "snapshot_sha256": "8e489228459908f965eb45bed72f8db68b4da6383c3c7a8e1ef6e47067b872a5",
+      "disk_sha256": "8e489228459908f965eb45bed72f8db68b4da6383c3c7a8e1ef6e47067b872a5",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/stores/sessions.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/stores/sessions.ts",
+      "snapshot_sha256": "458461097c1437aff4f6d6d9bad2faf9f2697016b32ec65d40c63ddaa4dfb6d6",
+      "disk_sha256": "458461097c1437aff4f6d6d9bad2faf9f2697016b32ec65d40c63ddaa4dfb6d6",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/utils/chatHistory.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/utils/chatHistory.ts",
+      "snapshot_sha256": "01d4eb99de5609310b0d6ad780d5fa534fe160f2db49d48f310b07c0103e66d7",
+      "disk_sha256": "01d4eb99de5609310b0d6ad780d5fa534fe160f2db49d48f310b07c0103e66d7",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/utils/deliveryStream.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/utils/deliveryStream.ts",
+      "snapshot_sha256": "2766207f79fbc445882e0758365ef1e1cf3d1905d7906b8ecfa0c5b4cdcd9225",
+      "disk_sha256": "2766207f79fbc445882e0758365ef1e1cf3d1905d7906b8ecfa0c5b4cdcd9225",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/utils/messageStructuredResult.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/utils/messageStructuredResult.ts",
+      "snapshot_sha256": "9c50fc036fc5a009b340a40580a26805f4247f45172e4c8e552763cdbdab64f7",
+      "disk_sha256": "9c50fc036fc5a009b340a40580a26805f4247f45172e4c8e552763cdbdab64f7",
+      "matches_at_check": true
+    },
+    {
+      "path": "apps/web/src/utils/sseParser.ts",
+      "snapshot": ".tmp/verification/architecture-audit-20261112/source-checkpoint-01/apps/web/src/utils/sseParser.ts",
+      "snapshot_sha256": "e0fc637f029170ec8ad42025e9eb8dc9fd098c201af063e2ec273e7ec05196c2",
+      "disk_sha256": "e0fc637f029170ec8ad42025e9eb8dc9fd098c201af063e2ec273e7ec05196c2",
+      "matches_at_check": true
+    }
+  ]
+}

@@ -75,6 +75,19 @@ sidecar 不携带 ScopeGrant 副本，也不能把客户端提交或猜测的 ar
 
 ## 完整性与哈希
 
+### 当前入口支持边界（2026-11-05）
+
+| 请求 | 现有合同支持 | 运行条件 |
+| --- | --- | --- |
+| 标准销售报表 | QueryEnvelope V1/V2/V3；V1 日/周/月周期 | `governed_standard_reports_v1` 及原有规则、来源和报表权限 |
+| 销售交互式周期 | 现有 ReportRequestPlanV2 的季度、半年、年度、自定义等周期 | 另需 `sales_report_interaction_v1`；仍受精确周期与数据窗口限制 |
+| 标准物流报表 | 已有物流标准报表合同 | 必须另启用 `governed_logistics_reports_v1` 并满足物流权限和来源绑定 |
+| 历史分析重组为报表 | 精确 QueryEnvelope V2 + RoutePlan V2 + 原历史 AnalysisOutput 授权闭包 | 不重新查询数据；V3 尚未批准 |
+| 动态分析后生成任意报表 | 不因支持标准报表而自动具备 | 以已启用分析能力、目标绑定和交付合同为准 |
+
+开关关闭或版本尚未批准不是可绕过的故障。运行时配置须从目标进程核实，本文不宣称当前进程开启全部能力。
+历史分析的非 V2 请求在 Query Routing 返回 `AD_HOC_REPORT_VERSION_UNSUPPORTED`，不先返回 resolved 再到 sidecar 发生通用异常；不降级或删除网络绑定。自然对话对该边界、未支持的报表类别和周期给出具体说明，保留同一 reason code。
+
 所有 artifact ref 都复用 `VersionedArtifactRefV1`，包含 artifact ID、artifact schema version、revision 和 SHA-256 hash。`ReportRequestPlanV1.plan_hash` 是完整 sidecar 的 canonical SHA-256；`to_ref()` 产生只指向该精确 revision 的 `ReportRequestPlanRefV1`。
 
 未知字段在顶层及两个判别支路中均被拒绝。缺少 `kind`、混合 standard/ad-hoc 字段、未知判别值、错误 artifact schema 或不完整字段都会 fail closed。

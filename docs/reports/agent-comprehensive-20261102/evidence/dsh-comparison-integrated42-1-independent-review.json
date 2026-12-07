@@ -1,0 +1,77 @@
+{
+  "case": "dsh-comparison-integrated42-1",
+  "reviewer": "dsh_entry",
+  "run_id": "bcc394e057089b4230db32bc7217af8db2f517ea8668de35793e2746da88b70d",
+  "request_id": "40e23a58-3a6c-43e6-8feb-4d46984b6053",
+  "assessment": "FAIL_CONTENT_ACCEPTANCE",
+  "continue_r2": false,
+  "runtime_status": "completed",
+  "seconds": 42.524321699980646,
+  "basis": [
+    "Unchanged original DOCX read locally from dsh-comparison-original-source.json path; source SHA256 c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+    "dsh-comparison-integrated42-1-state.json analysis_draft",
+    "dsh-comparison-integrated42-1-model-wire.json (zero-based indexes)",
+    "dsh-comparison-integrated42-1.json final answer_view.view_model and verified_section"
+  ],
+  "checks": [
+    {
+      "criterion": "Complete four delivery sections and four source topics",
+      "result": "fail",
+      "finding": "结论有正文，文件概览和行动建议均为破折号占位；核心发现仅人生意义与表达方法两主题，过程/结局与社交主题未交付。四个标签存在不等于四栏目内容完成。"
+    },
+    {
+      "criterion": "Do not invent one-to-one relationships from parallel source lists",
+      "result": "fail_delivered_false_acceptance",
+      "candidate_index": 2,
+      "wire_index": 2,
+      "unit_id": "U6",
+      "unit_path": "claim.content.items[0].text",
+      "candidate": "两件不能马虎的事：找对爱人（归属感）、找对事业（价值感）",
+      "source_quotes": {
+        "Q2": "人一生千万不能马虎的两件事，找对爱人，找对事业。",
+        "Q4": "这两件东西背后代表的是价值感，归属感。"
+      },
+      "actual_unit_verdict": {"verdict": "supported", "reason": "source_support", "evidence": ["Q2", "Q4"]},
+      "finding": "两条真实引文只支持并列两件事和两种感受，没有明确逐项对应。括号配对虽符合常识直觉，不能作为讲者原文fact。该错误在主模型候选中产生，v3逐单元核验误接受，进入实时已核验段及最终正文。"
+    },
+    {
+      "criterion": "Preserve frequency qualifier on online social contact",
+      "result": "fail_candidate_not_delivered",
+      "candidate_index": 5,
+      "wire_index": 5,
+      "unit_id": "U2",
+      "source_excerpt": "线上的联系方式往往起不到什么促进作用",
+      "candidate_excerpt": "线上联系方式起不到促进作用",
+      "finding": "正文去掉往往，将频率限定改为绝对。items另写作用有限不能补救正文绝对化。该单元仍获source_support/Q24；但整回包用非法aggregate_outcome，候选被协议拒绝，未进入最终正文，因此不能记为最终已交付错误。"
+    },
+    {
+      "criterion": "Source topic count",
+      "result": "fail_candidate_not_delivered",
+      "candidate_index": 1,
+      "wire_index": 8,
+      "unit_id": "U1",
+      "finding": "概览候选写五个独立主题，却实际只列四项，原文也为四主题。核验截断前将此U1标supported并引用仅标题的Q1；整个回包finish_reason=length，未交付概览。不能将截断的局部正判当完整核验决定。"
+    },
+    {
+      "criterion": "Original actionable methods versus supplementary proposals",
+      "result": "partial",
+      "finding": "已交付表达段保留第三视角复述、坚持书写及概率视角，属于原文有依据的方法/观点，未擅加每日次数。补充候选提出个人自检清单和按周练习，来源类型为recommendation，构成可辨认的额外安排；但其回包协议失败导致行动建议栏无内容，无法验收完整建议交付。"
+    },
+    {
+      "criterion": "Conclusion attribution and generalization",
+      "result": "nonblocking_scope_limit",
+      "finding": "四段口语讲述、个人成长归纳基本合理。把聚焦当下概括为整体主旨偏重第一段，不能替代对其余主题的覆盖；本次主要阻断来自错误配对和缺栏。"
+    }
+  ],
+  "verification_failures": [
+    {"wire_index": 4, "slot": "finding:process_and_ending", "finish_reason": "stop", "problem": "aggregate_outcome instead of required outcome; complete-looking units cannot override invalid top-level contract"},
+    {"wire_index": 5, "slot": "finding:social_contact", "finish_reason": "stop", "problem": "aggregate_outcome instead of required outcome"},
+    {"wire_index": 6, "slot": "recommendation", "finish_reason": "stop", "problem": "aggregate_outcome instead of required outcome"},
+    {"wire_index": 8, "slot": "overview", "finish_reason": "length", "completion_tokens": 512, "problem": "truncated alignment response; no complete aggregate decision"}
+  ],
+  "limits": [
+    "Q-bank provenance and unit coverage are inspectable but did not prevent observed false semantic acceptance.",
+    "No new model request, network call, source/code change or changed frozen expectation was made by this review.",
+    "R2/R3 results are not assumed or evaluated here."
+  ]
+}

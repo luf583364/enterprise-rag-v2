@@ -1,0 +1,62 @@
+{
+  "status": "published_single_attachment_binding",
+  "published": true,
+  "rolled_back": false,
+  "draft_restored": true,
+  "probes": [
+    {
+      "request": {
+        "schema_version": "model-access.v1",
+        "connection_id": "1387aef5436c4cd39e1ab49b4ea77af1",
+        "connection_revision": 1,
+        "model_id": "kimi-k2.6",
+        "purpose_id": "attachment_analysis"
+      },
+      "status": "passed",
+      "result": {
+        "test_id": "eb147770a2b24cb68542c30923d70a39",
+        "status": "passed",
+        "model_id": "kimi-k2.6",
+        "purpose_id": "attachment_analysis",
+        "latency_ms": 844,
+        "error_code": null,
+        "checked_at": "2026-11-05T08:18:55.568357Z",
+        "expires_at": "2026-11-05T08:33:55.568357Z"
+      }
+    }
+  ],
+  "http_failures": [],
+  "protocol_difference": {
+    "model": "kimi-k2.6",
+    "reasoning_effort": null,
+    "effective_thinking": {
+      "type": "disabled"
+    },
+    "temperature": "omitted_by_existing_moonshot_protocol",
+    "comparison_is_pure_single_factor": false,
+    "reason": "Existing Kimi protocol omits temperature as well as changing provider/model; no protocol or published capacity changes."
+  },
+  "before_state": {
+    "active_release_id": "8410e5176261474cae9be3848069ca46",
+    "activation_revision": 40,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-05T08:06:10.010675Z"
+  },
+  "before_draft_revision": 69,
+  "original_draft_editable_sha256": "c59e34771364c6d4d50a27dbd1ccef0b5a7dbd1a894ad6d8b8fd436f425ed872",
+  "rollback_probe_ceiling": 5,
+  "validation": {
+    "draft_revision": 70,
+    "status": "ready",
+    "issues": []
+  },
+  "state": {
+    "active_release_id": "e1f6df3440c44a3db847726c4fa95ff4",
+    "activation_revision": 41,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-05T08:18:57.266892Z"
+  },
+  "restored_draft_revision": 71,
+  "restored_draft_editable_sha256": "c59e34771364c6d4d50a27dbd1ccef0b5a7dbd1a894ad6d8b8fd436f425ed872",
+  "ended_at": "2026-11-05T08:18:57.709434+00:00"
+}

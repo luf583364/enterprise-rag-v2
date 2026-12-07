@@ -1,0 +1,77 @@
+{
+  "unique_trace_requests": 72,
+  "observed_model_spans": [
+    {
+      "name": "model.completion",
+      "status": "ok",
+      "count": 93
+    },
+    {
+      "name": "model.embedding",
+      "status": "ok",
+      "count": 10
+    },
+    {
+      "name": "model.completion",
+      "status": "error",
+      "count": 11
+    }
+  ],
+  "by_purpose": [
+    {
+      "name": "model.completion",
+      "purpose": "query_understanding",
+      "status": "ok",
+      "count": 51
+    },
+    {
+      "name": "model.embedding",
+      "purpose": "unspecified",
+      "status": "ok",
+      "count": 10
+    },
+    {
+      "name": "model.completion",
+      "purpose": "attachment_analysis",
+      "status": "ok",
+      "count": 23
+    },
+    {
+      "name": "model.completion",
+      "purpose": "answer",
+      "status": "ok",
+      "count": 9
+    },
+    {
+      "name": "model.completion",
+      "purpose": "query_rewrite",
+      "status": "ok",
+      "count": 10
+    },
+    {
+      "name": "model.completion",
+      "purpose": "attachment_analysis",
+      "status": "error",
+      "count": 5
+    },
+    {
+      "name": "model.completion",
+      "purpose": "answer",
+      "status": "error",
+      "count": 4
+    },
+    {
+      "name": "model.completion",
+      "purpose": "query_understanding",
+      "status": "error",
+      "count": 1
+    },
+    {
+      "name": "model.completion",
+      "purpose": "query_rewrite",
+      "status": "error",
+      "count": 1
+    }
+  ],
+  "limits": "Observed spans include failed/pre-send authorization spans. They are not billable-call counts. Admin SDK trials and untraced uploads may add calls; no provider billing total was available."
+}

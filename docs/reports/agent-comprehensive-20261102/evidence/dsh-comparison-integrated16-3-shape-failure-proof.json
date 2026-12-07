@@ -1,0 +1,86 @@
+{
+  "expected_shape": "2 rows x 1 new column",
+  "attempts": [
+    {
+      "row_numbers": [
+        5,
+        6
+      ],
+      "new_columns": [
+        "完成标准"
+      ],
+      "row_count": 1,
+      "widths": [
+        2
+      ],
+      "arguments": {
+        "base_ref": "generated-68cccd937f44e6079d0ca4ed0afa43d7e50180bb4229484481582cb8e23e2028",
+        "row_numbers": [
+          5,
+          6
+        ],
+        "new_columns": [
+          "完成标准"
+        ],
+        "new_values": [
+          [
+            "补充建议：连续两周、每周至少3次向他人复述一件当天的经历，复述开头明确使用第三人称（如“他/她”而非“我”），听完的人能复述出经过与你的感受",
+            "补充建议：连续写4周，每周至少1封（分别为自己、过去五年十年、对象或亲友），每封不少于300字，写完自评是否能说清“心里怎么想”"
+          ]
+        ],
+        "new_column_kinds": [
+          "supplementary"
+        ]
+      }
+    },
+    {
+      "row_numbers": [
+        5,
+        6
+      ],
+      "new_columns": [
+        "完成标准"
+      ],
+      "row_count": 2,
+      "widths": [
+        2,
+        2
+      ],
+      "arguments": {
+        "base_ref": "generated-68cccd937f44e6079d0ca4ed0afa43d7e50180bb4229484481582cb8e23e2028",
+        "new_columns": [
+          "完成标准"
+        ],
+        "new_column_kinds": [
+          "supplementary"
+        ],
+        "new_values": [
+          [
+            "连续两周、每周至少3次向他人复述一件当天的经历，复述时明确使用第三人称（如“他/她”而非“我”）",
+            "连续写4周，每周至少1封（分别为自己、过去五年十年、对象或亲友），写完能说清“心里怎么想”"
+          ],
+          [
+            "连续两周、每周至少3次向他人复述一件当天的经历，复述时明确使用第三人称（如“他/她”而非“我”）",
+            "连续写4周，每周至少1封（分别为自己、过去五年十年、对象或亲友），写完能说清“心里怎么想”"
+          ]
+        ],
+        "row_numbers": [
+          5,
+          6
+        ]
+      }
+    }
+  ],
+  "first_validation_feedback": {
+    "role": "tool",
+    "content": "Error invoking tool 'revise_generated_table' with kwargs {'edit': {'base_ref': 'generated-68cccd937f44e6079d0ca4ed0afa43d7e50180bb4229484481582cb8e23e2028', 'row_numbers': [5, 6], 'new_columns': ['完成标准'], 'new_values': [['补充建议：连续两周、每周至少3次向他人复述一件当天的经历，复述开头明确使用第三人称（如“他/她”而非“我”），听完的人能复述出经过与你的感受', '补充建议：连续写4周，每周至少1封（分别为自己、过去五年十年、对象或亲友），每封不少于300字，写完自评是否能说清“心里怎么想”']], 'new_column_kinds': ['supplementary']}} with error:\n 1 validation error for revise_generated_table\nedit\n  Value error, generated table additions must match selected rows and columns [type=value_error, input_value={'base_ref': 'generated-6...nds': ['supplementary']}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\n Please fix the error and try again.",
+    "tool_call_id": "call_00_kkUHVRyF9zzIoP9KLxYq6950"
+  },
+  "all_json_syntactically_valid": true,
+  "executed_tool_names": [
+    "read_attachment"
+  ],
+  "file_count": 0,
+  "error": "AGENT_MODEL_CALL_LIMIT",
+  "no_retry_after_budget": true
+}

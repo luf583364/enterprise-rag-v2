@@ -1,0 +1,49 @@
+{
+  "checked_at": "2026-11-05T08:47:27.881452+00:00",
+  "grant_count": 6,
+  "all_grants_revoked": true,
+  "grants": [
+    {
+      "grant_id": "67f82907348f400da89438913f290e55",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T08:43:05.654836+00:00"
+    },
+    {
+      "grant_id": "6954d5f8ce8a4a03853617b18ad5feeb",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T08:26:44.798018+00:00"
+    },
+    {
+      "grant_id": "7856f6df6f1e4fe0a463cc840e7eba94",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T08:26:45.189732+00:00"
+    },
+    {
+      "grant_id": "a3bdf7ef7d6c470f862dbe0f594e858d",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T08:26:46.370942+00:00"
+    },
+    {
+      "grant_id": "b79a0ad106cd49b7a65ae0710d501d1d",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T08:26:45.584954+00:00"
+    },
+    {
+      "grant_id": "da51492c8921419face6d588b7dfe46e",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T08:26:45.976368+00:00"
+    }
+  ],
+  "temporary_manager_assignments": 0,
+  "owned_sessions_checked": 6,
+  "owned_active_runs": [],
+  "runs": [],
+  "supplier_calls": 10,
+  "business_requests": 0,
+  "rollback_release_id": "e4d7e12a205245c7849471d5febbb8ad",
+  "rollback_activation_revision": 42,
+  "current_bindings": {
+    "answer": "deepseek-flash",
+    "attachment_analysis": "deepseek-v4-pro"
+  }
+}

@@ -1,0 +1,495 @@
+{
+  "time": "2026-11-12T15:28:14.278874+00:00",
+  "database": "E:\\TraeWorkStation\\enterprise-rag-v2\\data\\app.db",
+  "size": 735842304,
+  "connection": "mode=ro; query_only=on; one read transaction",
+  "loaded_runtime_database_identity": "not proved solely by path; compare MCP release identity",
+  "results": {
+    "migration": [
+      {
+        "version_num": "20261107_0061"
+      }
+    ],
+    "releases": [
+      {
+        "kb_id": "policy-v2",
+        "release_id": "release-2005503218b9427db3f366a6d8bacbd7",
+        "release_number": 1,
+        "status": "ready",
+        "content_version_id": "7b261073a2d04224bb90cf8c2d22691b",
+        "document_index_version_id": "document-index-17446cc5c14642a59c21c39cae6479ae",
+        "table_fact_index_version_id": "table-fact-index-e68690af72374d3a9bf456805647402b",
+        "manifest_hash": "ff555307ce2967c79192eb747fce85ad65ee994af02804034dab266d1a5fa10f",
+        "created_at": "2026-08-18T06:08:16.889693+00:00"
+      },
+      {
+        "kb_id": "policy-v2",
+        "release_id": "release-0313b7afdf934836a6570a9e9f9b5e98",
+        "release_number": 2,
+        "status": "ready",
+        "content_version_id": "e2a23e8c83e3449586c09a57599da698",
+        "document_index_version_id": "document-index-c3a2e6e419dd4c82876a33ce49b4d8a6",
+        "table_fact_index_version_id": "table-fact-index-262fde9c0305427f8707fdc3716b7bc6",
+        "manifest_hash": "48582d773902189178506aada213b17a0d15de6a6e76b27c757521110691d7d4",
+        "created_at": "2026-08-18T06:11:05.314680+00:00"
+      },
+      {
+        "kb_id": "pdf",
+        "release_id": "release-a511091c0c2e4e9c9b06e5df8523a1cf",
+        "release_number": 1,
+        "status": "ready",
+        "content_version_id": "97696b308caf4005bfe81bd90bf8f105",
+        "document_index_version_id": "document-index-4d6457304d4249d18c467e05afa59deb",
+        "table_fact_index_version_id": "table-fact-index-d9647c09ee2f47a0a070abeb4762ed12",
+        "manifest_hash": "a5d546883595b4c79404ebc913580c64cd47e59b83c243b2ba8f89d28238d158",
+        "created_at": "2026-08-28T08:47:33.138029+00:00"
+      },
+      {
+        "kb_id": "知识库",
+        "release_id": "release-6d51b279fcf54ea69c90f587ac8027ff",
+        "release_number": 1,
+        "status": "failed",
+        "content_version_id": "baseline-content-42ea42d89468641d24965992a3b91f737cd07bb527c82bd7",
+        "document_index_version_id": "document-index-09c349d2a33446b98414d81a1c6de5c8",
+        "table_fact_index_version_id": "table-fact-index-b2ef34c7217047e680cab1ad44c6c863",
+        "manifest_hash": "1ed4a69da05f6b37b90bfa115e92085838a5c7f5562fbf0105706b6347235780",
+        "created_at": "2026-08-28T09:17:48.907028+00:00"
+      },
+      {
+        "kb_id": "知识库",
+        "release_id": "release-f6b9e429cd3b445889c4ff94ea8427ce",
+        "release_number": 2,
+        "status": "failed",
+        "content_version_id": "baseline-content-42ea42d89468641d24965992a3b91f737cd07bb527c82bd7",
+        "document_index_version_id": "document-index-2a5b40eb28e54a46b5a265860e951eda",
+        "table_fact_index_version_id": "table-fact-index-809a407da6bf4d5380f2583572ce5a48",
+        "manifest_hash": "7bd51d5fff95908c3390a5a2144d63bd5ec5ab926af7dff7568476f4d7cd0929",
+        "created_at": "2026-08-28T09:18:18.120481+00:00"
+      },
+      {
+        "kb_id": "知识库",
+        "release_id": "release-8e371f336a084624a3520e6284eb1b97",
+        "release_number": 3,
+        "status": "failed",
+        "content_version_id": "baseline-content-42ea42d89468641d24965992a3b91f737cd07bb527c82bd7",
+        "document_index_version_id": "document-index-38d7e66357494995b56bf154cbe345af",
+        "table_fact_index_version_id": "table-fact-index-3d1c7317ce0748be93ad2d6b5b0b0666",
+        "manifest_hash": "60d47512e6a8c529395fe4db139c0ecdc14c3b3ccfe1340e9ac72640c6252086",
+        "created_at": "2026-08-29T03:28:02.539965+00:00"
+      },
+      {
+        "kb_id": "知识库",
+        "release_id": "release-e22b7870d5c749729818904e0c10f0aa",
+        "release_number": 4,
+        "status": "failed",
+        "content_version_id": "baseline-content-42ea42d89468641d24965992a3b91f737cd07bb527c82bd7",
+        "document_index_version_id": "document-index-7383a37f19df4196a25d815a6542a849",
+        "table_fact_index_version_id": "table-fact-index-17a32083a81f4d1ebd9e5ab3e797c237",
+        "manifest_hash": "5e253c99b2baf5da12c704d2f85a7e6e25f477bb7bbbe91ff4d689d123072830",
+        "created_at": "2026-08-29T03:35:09.927697+00:00"
+      },
+      {
+        "kb_id": "知识库",
+        "release_id": "release-21d04b7d0b124b7bb503536e97669420",
+        "release_number": 5,
+        "status": "ready",
+        "content_version_id": "baseline-content-42ea42d89468641d24965992a3b91f737cd07bb527c82bd7",
+        "document_index_version_id": "document-index-d94969fdb356464398c6451f64fd6dd6",
+        "table_fact_index_version_id": "table-fact-index-3c13747e881f46979be3143ca14ec179",
+        "manifest_hash": "7623384d7ac35af4e727251de8792729c8e88413309c0808fce06e9a2dbd031e",
+        "created_at": "2026-08-29T04:05:48.290090+00:00"
+      },
+      {
+        "kb_id": "PP",
+        "release_id": "release-c92fa2d5ba5f48f8aa601d2a25ce559c",
+        "release_number": 1,
+        "status": "ready",
+        "content_version_id": "01bed7a89c89471da649ab22cf8212dc",
+        "document_index_version_id": "document-index-706438f4fb5f4d4dac4674171d985086",
+        "table_fact_index_version_id": "table-fact-index-f888792b706346f89a3f5ea50b395c26",
+        "manifest_hash": "20bb9e84fea26c16f48be9fb506c12d31ba1dcc7eab25157dbf76b7c23e9f87c",
+        "created_at": "2026-08-29T04:39:05.256082+00:00"
+      },
+      {
+        "kb_id": "policy-v2",
+        "release_id": "release-a4369b3e665440fdbf411df0434a5c8f",
+        "release_number": 3,
+        "status": "ready",
+        "content_version_id": "d633895a4c094c95844e9c992ebe7d0f",
+        "document_index_version_id": "document-index-cf0bb039ea7841429f797aad61032697",
+        "table_fact_index_version_id": "table-fact-index-12e52e8032f7406aa52deaa2e91060c6",
+        "manifest_hash": "764828080eb9cf1f76a718215f4f947df65115cf80e43629b128dc0d932f7920",
+        "created_at": "2026-08-31T07:43:50.887018+00:00"
+      },
+      {
+        "kb_id": "policy-v2",
+        "release_id": "release-2c88d55c170149d4b287b5b4bcaf27b6",
+        "release_number": 4,
+        "status": "ready",
+        "content_version_id": "81dc176c374e44ca8c229d3f73a0bd19",
+        "document_index_version_id": "document-index-0416c1f5c0d540518499b8dec0e7a184",
+        "table_fact_index_version_id": "table-fact-index-26fc715b8ff2402a98f98dd9810a1091",
+        "manifest_hash": "c3f2f17e9a61b1bc125526c9e551d659371c9999083e4be2c382df6a92e1ec95",
+        "created_at": "2026-08-31T07:46:07.790021+00:00"
+      },
+      {
+        "kb_id": "xlsx",
+        "release_id": "release-5682f7ba9aba476d820b3c95d2c42843",
+        "release_number": 1,
+        "status": "ready",
+        "content_version_id": "baseline-content-004a24d1bf0f2232274f77e8adb06109ddb4120b60e2dd7b",
+        "document_index_version_id": "document-index-919402dd51914b10a798c2b8bd630d8c",
+        "table_fact_index_version_id": "table-fact-index-8442a29981d64676a001c8623ee0ebdf",
+        "manifest_hash": "59d480522b582a4353106dce7aa412bcadbd5dafd2ddeea4706a3e3592edde2f",
+        "created_at": "2026-09-01T02:03:23.084613+00:00"
+      },
+      {
+        "kb_id": "xlsx",
+        "release_id": "release-c62eaa8f7e6143efab65e52b9a5fe2c9",
+        "release_number": 2,
+        "status": "ready",
+        "content_version_id": "baseline-content-004a24d1bf0f2232274f77e8adb06109ddb4120b60e2dd7b",
+        "document_index_version_id": "document-index-1979150a636340398f424b7b1c0efba4",
+        "table_fact_index_version_id": "table-fact-index-4edf94959266471a844cdfec7f6f55a1",
+        "manifest_hash": "f25e20db038eccdce242b2779a29cadaf8ba1bb948df2b5fcfb61092cc1d856a",
+        "created_at": "2026-09-18T02:01:10.396930+00:00"
+      },
+      {
+        "kb_id": "知识库",
+        "release_id": "release-cfed2aa9edb149e9938e792278545de9",
+        "release_number": 6,
+        "status": "ready",
+        "content_version_id": "baseline-content-42ea42d89468641d24965992a3b91f737cd07bb527c82bd7",
+        "document_index_version_id": "document-index-98f7746b162046ffa38be64d23c790fa",
+        "table_fact_index_version_id": "table-fact-index-f2fbf09356b446a6ad167bec8e3b6299",
+        "manifest_hash": "0db817b67c1507edc39b788b19cc8cedf87ab047ed52675c5d1186b7a1c47a88",
+        "created_at": "2026-09-18T02:01:36.905566+00:00"
+      },
+      {
+        "kb_id": "PP",
+        "release_id": "release-7b16543721554576b15c97ac9bec101d",
+        "release_number": 2,
+        "status": "ready",
+        "content_version_id": "01bed7a89c89471da649ab22cf8212dc",
+        "document_index_version_id": "document-index-4e3497f5ba2b4b8f9568770ec30c31e7",
+        "table_fact_index_version_id": "table-fact-index-02b206ff3b104f06b75d7193362bab51",
+        "manifest_hash": "fcb9748460333aae4c28166266d193c2bf43bbf6840de8d912714c04feb1ed7c",
+        "created_at": "2026-09-18T03:20:17.855949+00:00"
+      },
+      {
+        "kb_id": "pdf",
+        "release_id": "release-7d6f146329cb42988abd394a16d3f450",
+        "release_number": 2,
+        "status": "ready",
+        "content_version_id": "97696b308caf4005bfe81bd90bf8f105",
+        "document_index_version_id": "document-index-4ec17929c7c344b2a7a2264e92e1b95f",
+        "table_fact_index_version_id": "table-fact-index-92d2d26d577d4833861806a2dfd86af2",
+        "manifest_hash": "bf86a7439baa47dfee431dcbb37eae0b2fe24130bece12842c2d3cf80c758f78",
+        "created_at": "2026-09-18T03:22:29.356054+00:00"
+      },
+      {
+        "kb_id": "policy-v2",
+        "release_id": "release-1074d04a00da42ff9facb8f04133ac73",
+        "release_number": 5,
+        "status": "ready",
+        "content_version_id": "81dc176c374e44ca8c229d3f73a0bd19",
+        "document_index_version_id": "document-index-b19e56f7a71f45ef81368bc5b1a64472",
+        "table_fact_index_version_id": "table-fact-index-9d3b60cea6db41e29756952e6b58b91f",
+        "manifest_hash": "c5209f05a3d074fff6dafb2498a82e41902bc6025d117b1ebf1fc3e50e7bcd9f",
+        "created_at": "2026-09-18T03:23:24.739073+00:00"
+      },
+      {
+        "kb_id": "PP",
+        "release_id": "release-eef8846a1b2c412aa9b64057d4b0f2de",
+        "release_number": 3,
+        "status": "ready",
+        "content_version_id": "01bed7a89c89471da649ab22cf8212dc",
+        "document_index_version_id": "document-index-4e3497f5ba2b4b8f9568770ec30c31e7",
+        "table_fact_index_version_id": "table-fact-index-02b206ff3b104f06b75d7193362bab51",
+        "manifest_hash": "46792cf12f262346cbb1b90d50ec7fde390f1de462ce1bbb30a1ac6e113c0049",
+        "created_at": "2026-09-21T08:29:19.236847+00:00"
+      },
+      {
+        "kb_id": "pdf",
+        "release_id": "release-17784424f9d447e4b5a584732ce29954",
+        "release_number": 3,
+        "status": "ready",
+        "content_version_id": "97696b308caf4005bfe81bd90bf8f105",
+        "document_index_version_id": "document-index-4ec17929c7c344b2a7a2264e92e1b95f",
+        "table_fact_index_version_id": "table-fact-index-92d2d26d577d4833861806a2dfd86af2",
+        "manifest_hash": "b6c45115c42f06780e4085495f17cb8934b279f077f02a28dd01e45af88c90b6",
+        "created_at": "2026-09-21T08:29:19.624425+00:00"
+      },
+      {
+        "kb_id": "policy-v2",
+        "release_id": "release-7266cd1415e84d339281f71ad0a2acde",
+        "release_number": 6,
+        "status": "ready",
+        "content_version_id": "81dc176c374e44ca8c229d3f73a0bd19",
+        "document_index_version_id": "document-index-b19e56f7a71f45ef81368bc5b1a64472",
+        "table_fact_index_version_id": "table-fact-index-9d3b60cea6db41e29756952e6b58b91f",
+        "manifest_hash": "ed5b609f9817ee0fd3abb60e90858e21e0b72055eed8d29a10f401e7b8a3ab65",
+        "created_at": "2026-09-21T08:29:21.094385+00:00"
+      },
+      {
+        "kb_id": "xlsx",
+        "release_id": "release-db4183d042da46bcbaa015950fb1168e",
+        "release_number": 3,
+        "status": "ready",
+        "content_version_id": "baseline-content-004a24d1bf0f2232274f77e8adb06109ddb4120b60e2dd7b",
+        "document_index_version_id": "document-index-1979150a636340398f424b7b1c0efba4",
+        "table_fact_index_version_id": "table-fact-index-4edf94959266471a844cdfec7f6f55a1",
+        "manifest_hash": "03bd89f9cf354544941f5793a49f752b50c89bc4422f1efff1d4bb06f50db788",
+        "created_at": "2026-09-21T08:29:21.217232+00:00"
+      },
+      {
+        "kb_id": "知识库",
+        "release_id": "release-5ee5bc561e564373baa327c8224f2cb4",
+        "release_number": 7,
+        "status": "ready",
+        "content_version_id": "baseline-content-42ea42d89468641d24965992a3b91f737cd07bb527c82bd7",
+        "document_index_version_id": "document-index-98f7746b162046ffa38be64d23c790fa",
+        "table_fact_index_version_id": "table-fact-index-f2fbf09356b446a6ad167bec8e3b6299",
+        "manifest_hash": "c58f977f1a0d8875d7faeeb200d171daea7c86a1a3dc0f17fdcf85b5ab0e52b3",
+        "created_at": "2026-09-21T08:29:21.301287+00:00"
+      },
+      {
+        "kb_id": "xlsx-check-clear-eedfc52d",
+        "release_id": "release-9c14414927c0479b95c9cfbeea5f1362",
+        "release_number": 1,
+        "status": "ready",
+        "content_version_id": "2c0365987276451a87415b308452ec27",
+        "document_index_version_id": "document-index-e8dbd759bbe14058b73cae5ea967c576",
+        "table_fact_index_version_id": "table-fact-index-e7aca185f33849c5ba5f241d1c8e3870",
+        "manifest_hash": "26fe0555d2347a2a813d3eb93e955d3abcf3a7b3ab24794b78445dda6184d2a8",
+        "created_at": "2026-11-12T09:17:44.098174+00:00"
+      },
+      {
+        "kb_id": "xlsx-check-carbon-eedfc52d",
+        "release_id": "release-8964932178c0412f8cdc24a9b221a4d4",
+        "release_number": 1,
+        "status": "ready",
+        "content_version_id": "e30d068c9af34640ab8df9eef8a7ca77",
+        "document_index_version_id": "document-index-2eda253e88c848f2a4a81f150c72abab",
+        "table_fact_index_version_id": "table-fact-index-95d037642f4c41c8acc70d956498ddf2",
+        "manifest_hash": "08e9801c28e32df3491505552ee797ce9253981e899f5ee2c7472da478811c4c",
+        "created_at": "2026-11-12T09:18:36.394169+00:00"
+      },
+      {
+        "kb_id": "xlsx-check-clear-e7192af7",
+        "release_id": "release-b8b2431191c64bfbb7943d794824bc4a",
+        "release_number": 1,
+        "status": "ready",
+        "content_version_id": "0746230232c64ae199fb14753f7207ad",
+        "document_index_version_id": "document-index-8455d66ce371479d9ea57d77193e04e1",
+        "table_fact_index_version_id": "table-fact-index-b237f3113c6f4fe4bd5d4360a7d0b762",
+        "manifest_hash": "708d3a07f10a50718195ec2b9e0135b2c32e66c9f05631655127fdb5445d69eb",
+        "created_at": "2026-11-12T11:06:06.232804+00:00"
+      }
+    ],
+    "model_release_identity": [
+      {
+        "release_id": "5de82861165d48ff8523d1677139030a",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-11-12T09:17:43.472122+00:00"
+      },
+      {
+        "release_id": "e3578b4a24df420c88859b92e95814ca",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-11-02T02:33:11.240425+00:00"
+      },
+      {
+        "release_id": "72d2582b168441fda9ad0193aa96741a",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-10-26T10:01:44.292906+00:00"
+      },
+      {
+        "release_id": "888decec367c46ef820a71912c8ce94d",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-10-25T13:31:02.923109+00:00"
+      },
+      {
+        "release_id": "b208a92474084ae497554a70959c4958",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-10-22T05:39:43.208928+00:00"
+      },
+      {
+        "release_id": "101ef13da0684092ac7970e078338ddd",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-09-18T06:33:45.045052+00:00"
+      },
+      {
+        "release_id": "a1bdf5a83214469483db5041080c558a",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-09-17T08:47:02.742212+00:00"
+      },
+      {
+        "release_id": "02b5201ff648496bace211fe9b7e35e2",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-09-17T08:44:46.150434+00:00"
+      },
+      {
+        "release_id": "892d5f432975458e9716373926f35cd4",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-09-17T03:08:34.688790+00:00"
+      },
+      {
+        "release_id": "8051940cbb5a4707b51cf94faaa24533",
+        "workspace_id": "organization-default",
+        "data_profile_id": "validation_snapshot",
+        "created_at": "2026-09-17T02:37:30.363488+00:00"
+      }
+    ],
+    "recent_network_audit": [
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "egress_decision",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:07.024345+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:07.024345+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy_sources",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:07.024345+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy_destination",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:07.024345+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "egress_decision",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:06.847353+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:06.847353+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy_sources",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:06.847353+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy_destination",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:06.847353+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "egress_decision",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:06.645861+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:06.645861+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy_sources",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:06.645861+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "attachment_policy_destination",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:06.645861+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "egress_decision",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:04.262431+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "egress_decision",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:04.095462+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "egress_decision",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:28:03.887944+00:00"
+      },
+      {
+        "request_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "trace_id": "58390bb0-9074-4801-9514-2a3816d4095b",
+        "operation": "admit_conversation_turn",
+        "outcome": "completed",
+        "created_at": "2026-11-12T15:28:01.526959+00:00"
+      },
+      {
+        "request_id": "18d03c2f-477c-41f3-9d78-a7912600e1d4",
+        "trace_id": "18d03c2f-477c-41f3-9d78-a7912600e1d4",
+        "operation": "egress_decision",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:27:54.677308+00:00"
+      },
+      {
+        "request_id": "18d03c2f-477c-41f3-9d78-a7912600e1d4",
+        "trace_id": "18d03c2f-477c-41f3-9d78-a7912600e1d4",
+        "operation": "attachment_policy",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:27:54.677308+00:00"
+      },
+      {
+        "request_id": "18d03c2f-477c-41f3-9d78-a7912600e1d4",
+        "trace_id": "18d03c2f-477c-41f3-9d78-a7912600e1d4",
+        "operation": "attachment_policy_sources",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:27:54.677308+00:00"
+      },
+      {
+        "request_id": "18d03c2f-477c-41f3-9d78-a7912600e1d4",
+        "trace_id": "18d03c2f-477c-41f3-9d78-a7912600e1d4",
+        "operation": "attachment_policy_destination",
+        "outcome": "egress_allowed",
+        "created_at": "2026-11-12T15:27:54.677308+00:00"
+      }
+    ]
+  }
+}

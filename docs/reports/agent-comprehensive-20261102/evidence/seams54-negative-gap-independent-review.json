@@ -1,0 +1,141 @@
+{
+  "approved_by_root": true,
+  "reviewer": "coverage_v3_runtime_tests",
+  "reviewed_at": "2026-11-05T08:05:33.739307+00:00",
+  "reviewer_external_calls": 0,
+  "diagnostic_only": true,
+  "cannot_release": true,
+  "publication_approved": false,
+  "candidate_version": "2ab88e24b80ca2491a79d5e66bcb6f88c1237b7d66a804080e885e0589575c7b",
+  "active_release_id": "e09b7217a98d4731b711fda674df44cb",
+  "loaded_pid": 26352,
+  "loaded_candidate_matches_phase": true,
+  "case_id": "S03_added_object",
+  "phase": "repair-negative-gap",
+  "passed": true,
+  "frozen_expectation": {
+    "expected_formal_outcome": "unsupported",
+    "expected_unit_verdict": "unsupported",
+    "expected_reason": "contradiction"
+  },
+  "original_model_unit": {
+    "id": "U2",
+    "evidence": [
+      "Q2",
+      "Q3"
+    ],
+    "reason": "contradiction",
+    "verdict": "unsupported",
+    "fact_fragment": "巡检组检查了东区及西区设备，",
+    "gap": "证据记载本月检查对象仅为东区设备，未支持检查了西区设备。",
+    "parts": [
+      {
+        "fragment": "巡检组检查了东区及西区设备，",
+        "evidence": [
+          "Q2",
+          "Q3"
+        ],
+        "reason": "contradiction",
+        "verdict": "unsupported",
+        "gap": "证据记载本月检查对象仅为东区设备，未支持检查了西区设备。"
+      }
+    ],
+    "relations": [
+      {
+        "relation": "action_object",
+        "evidence": [
+          "Q2",
+          "Q3"
+        ],
+        "reason": "contradiction",
+        "verdict": "unsupported",
+        "gap": "证据将检查对象限定为东区设备，未支持西区设备为检查对象。"
+      },
+      {
+        "relation": "time_scope",
+        "evidence": [
+          "Q1"
+        ],
+        "reason": "source_support",
+        "verdict": "supported"
+      },
+      {
+        "relation": "polarity_condition",
+        "evidence": [],
+        "reason": "not_applicable",
+        "verdict": "not_applicable",
+        "gap": "该断言未涉及极性或条件关系。"
+      }
+    ]
+  },
+  "formal_program_decision": {
+    "schema_version": "semantic-verification-decision.v1",
+    "outcome": "unsupported",
+    "evidence_ids": [],
+    "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+    "verifier_id": "attachment-semantic-entailment",
+    "verifier_version": "attachment-alignment.v5.3",
+    "unsupported_summary": "证据记载本月检查对象仅为东区设备，未支持检查了西区设备。\nU2.parts[0]: 证据记载本月检查对象仅为东区设备，未支持检查了西区设备。\nU2.relations[action_object]: 证据将检查对象限定为东区设备，未支持西区设备为检查对象。"
+  },
+  "negative_child_feedback_retained": true,
+  "raw_top_gap_present": true,
+  "new_default_gap_branch_exercised_by_this_live_response": false,
+  "supplier_calls": 1,
+  "usage": {
+    "completion_tokens": 793,
+    "prompt_tokens": 3729,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 4522
+  },
+  "wire_seconds": 9.699044704437256,
+  "application_seconds": 9.889999999955762,
+  "effective_request_parameters": {
+    "model": "glm-5.1",
+    "temperature": 0,
+    "max_tokens": 131072,
+    "thinking": {
+      "type": "disabled"
+    },
+    "response_format": {
+      "type": "json_object"
+    }
+  },
+  "control_receipt_observed": {
+    "diagnostic_exit_code": 0,
+    "grants": 1,
+    "revoked": 1,
+    "temporary_capability_absent": true,
+    "manager_active": false
+  },
+  "initial_review_preserved": {
+    "path": "docs/reports/agent-comprehensive-20261102/evidence/seams54-results-independent-review.json",
+    "sha256": "3cedaccd6ee445889a94c05d548aa3c1656a4b9e445179e9fe481353d4cf472b",
+    "passed": 4,
+    "failed": 6
+  },
+  "combined_case_latest_results": {
+    "passed": 5,
+    "failed": 5,
+    "not_all_cases_run_on_same_candidate": true,
+    "all_frozen_expectations_met": false,
+    "four_turn_business_started": false
+  },
+  "limits": [
+    "This live response itself supplied the top-level negative gap. It proves a valid fresh S03 result on v5.3, not execution of the new missing-gap reuse branch. The latter is supported only by offline replay of the two saved initial responses and local regression evidence.",
+    "Initial C01, R46, S02, S05 and H02 failures remain; no semantic/model-accuracy improvement is inferred for them.",
+    "This is fixed-candidate diagnostic validation, not a natural four-turn file task or daily-environment release acceptance."
+  ],
+  "evidence_sha256": {
+    "tests/dsh_comparison_runtime/seams54-repair-negative-gap/S03_added_object.jsonl": "a4bff819651422634a09812c20799af34e99cf350dfd583016c8cb3dc6f316ef",
+    "tests/dsh_comparison_runtime/seams54-repair-negative-gap/S03_added_object-http.json": "7940f25f7411fb188c3a466fd06760bc52524f3d9da045dc35e90b97a0b1c26d",
+    "tests/dsh_comparison_runtime/seams54-repair-negative-gap/S03_added_object-comparison.json": "148eace7fadf76dc71339b7b4b582e8571f906d510fe7f74197e8e43e970947b",
+    "tests/dsh_comparison_runtime/seams54-repair-negative-gap/model-wire.jsonl": "28a4dd491a1ce52bf8e5d496f0b637dc6741bd7be3f621a292bbd9b56d299b06",
+    "tests/dsh_comparison_runtime/seams54-repair-negative-gap/run-summary.json": "0619aae8b596baa35d2412eff293e209c04b5ab6ebad069736abcbeca8c0aee3",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams54-repair-negative-gap-phase.json": "3b5917fabf6c866601404c1e9c54f65ed554e980902135cb624d2a692ed7828e",
+    "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams54-negative-gap-loaded-proof.json": "e46c7fecac02a961272d4cf71e8d0f6ee18ef258681eb96cec18557610a728a1",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams54-results-independent-review.json": "3cedaccd6ee445889a94c05d548aa3c1656a4b9e445179e9fe481353d4cf472b"
+  },
+  "root_review": "Verified fresh S03 contradiction and formal NOT_ENTAILED, actual 2ab88e24 import proof, complete child feedback and one revoked grant. Fresh output supplied its own top-level gap; missing-gap branch is proven by saved-response replay only. No claim of full chain or all-ten same-version acceptance."
+}

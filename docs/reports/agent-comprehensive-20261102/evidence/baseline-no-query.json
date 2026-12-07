@@ -1,0 +1,159 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "只解释销售订单数按月统计是什么意思，先不要查询，也不要生成文件。",
+    "session_id": "79f66da7734e4bf6aad3f30223f235a7",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "2ff3c01d-6c4d-4451-9eb9-c70142187d92",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 18.254880700002104,
+  "first_result_seconds": 14.945475100001204,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "6229f969-80a2-434a-96ab-6c5696dfc6ed",
+      "session_id": "79f66da7734e4bf6aad3f30223f235a7",
+      "timestamp": "2026-11-02T05:48:06.862284+00:00"
+    },
+    {
+      "type": "context",
+      "dialogue_act": "new_question",
+      "standalone_query": "只解释销售订单数按月统计是什么意思，先不要查询，也不要生成文件。",
+      "inherits_previous_turn": false
+    },
+    {
+      "type": "route",
+      "route": "chat",
+      "reason": "ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS",
+      "flags": {
+        "reason_codes": [
+          "ROUTE_PLAN_EXECUTION_ADAPTED",
+          "LEGACY_ROUTE_CHAT",
+          "DIRECT_ANSWER_NO_TOOLS"
+        ],
+        "execution_mode": "normal",
+        "retrieval_skipped": true,
+        "router_required": true
+      },
+      "clarification": null,
+      "terminal_stage": null
+    },
+    {
+      "type": "retrieval",
+      "planner": "direct_answer_no_tools",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "“"
+    },
+    {
+      "type": "answer_delta",
+      "content": "销售订单数按"
+    },
+    {
+      "type": "answer_delta",
+      "content": "月统计”是指将"
+    },
+    {
+      "type": "answer_delta",
+      "content": "一定"
+    },
+    {
+      "type": "answer_delta",
+      "content": "时间范围内的销售订单，"
+    },
+    {
+      "type": "answer_delta",
+      "content": "按照“自然月"
+    },
+    {
+      "type": "answer_delta",
+      "content": "”（如1月、2月等"
+    },
+    {
+      "type": "answer_delta",
+      "content": "）进行分组，"
+    },
+    {
+      "type": "answer_delta",
+      "content": "并计算每个月内销售"
+    },
+    {
+      "type": "answer_delta",
+      "content": "订单的**数量（"
+    },
+    {
+      "type": "answer_delta",
+      "content": "笔数）**。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "简单来说，统计"
+    },
+    {
+      "type": "answer_delta",
+      "content": "的结果就是回答“每个月接"
+    },
+    {
+      "type": "answer_delta",
+      "content": "了多少笔销售订单"
+    },
+    {
+      "type": "answer_delta",
+      "content": "”。它不涉及"
+    },
+    {
+      "type": "answer_delta",
+      "content": "订单金额的计算，只关注"
+    },
+    {
+      "type": "answer_delta",
+      "content": "订单的发生频次和"
+    },
+    {
+      "type": "answer_delta",
+      "content": "数量规模。通常"
+    },
+    {
+      "type": "answer_delta",
+      "content": "以时间（月份）为横轴，"
+    },
+    {
+      "type": "answer_delta",
+      "content": "以订单数量为纵轴进行"
+    },
+    {
+      "type": "answer_delta",
+      "content": "统计和展示。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "done",
+      "request_id": "6229f969-80a2-434a-96ab-6c5696dfc6ed",
+      "latency_ms": 14235
+    }
+  ]
+}

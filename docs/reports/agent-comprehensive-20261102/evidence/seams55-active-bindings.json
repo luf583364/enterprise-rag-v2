@@ -1,0 +1,22 @@
+{
+  "active_release_id": "e1f6df3440c44a3db847726c4fa95ff4",
+  "activation_revision": 41,
+  "bindings": [
+    {
+      "purpose_id": "answer",
+      "network_mode": "connected",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_id": "deepseek-flash",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_id": "kimi-k2.6",
+      "reasoning_effort": null
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_c70599c4cc314596adaf07792b854329",
+    "file_name": "counts.xlsx",
+    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "size_bytes": 4928,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

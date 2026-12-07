@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-11-05T01:50:24.254702+00:00",
+  "command": "apps/api/.venv/Scripts/python.exe -m pytest apps/api/app/tests/test_attachment_request_coverage_runtime.py apps/api/app/tests/test_attachment_semantic_entailment_verifier.py -q --basetemp=E:/TraeWorkStation/enterprise-rag-v2/tests/tmp-seams51-runtime1",
+  "environment": {
+    "PYTHONPATH": "E:/TraeWorkStation/enterprise-rag-v2/tests/agent_comprehensive_runtime/python-packages;E:/TraeWorkStation/enterprise-rag-v2/apps/api",
+    "PYTHONUTF8": "1"
+  },
+  "exit_code": 0,
+  "passed": 149,
+  "count_basis": "Observed 72 dots through 48%, another 72 through 96%, then 5 through 100%; pytest terse config omitted summary. Exit code 0.",
+  "observed_tool_session": 43690,
+  "stdout_file": null,
+  "stdout_note": "Output observed directly in exec/write_stdin; this record is a retrospective observation, not a saved original stdout transcript.",
+  "no_model_calls": true,
+  "model_behavior": "scripted completion port and controlled recorded protocol inputs",
+  "real_model_accuracy_validated": false,
+  "business_four_turn_acceptance": false,
+  "test_file_sha256": {
+    "apps/api/app/tests/test_attachment_request_coverage_runtime.py": "c20eafb63547fa9a5a9ac53986b24aada422f73151bd4df1c7b122f05cfdfc44",
+    "apps/api/app/tests/test_attachment_semantic_entailment_verifier.py": "ac0b3a262b82b4f7855a2569e95ea9ae3b4ac320bbbcab524b66a2d93f90e7ca",
+    "apps/api/app/tests/test_attachment_full_text_analysis.py": "edbfd187c76c515de16fe54cbab46565ebb1fd84c2d6eed9b156a7a5eea68bd2"
+  }
+}

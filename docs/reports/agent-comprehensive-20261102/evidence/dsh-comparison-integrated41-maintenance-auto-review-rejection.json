@@ -1,0 +1,9 @@
+{
+  "action": "First employee model analysis of replacement maintenance DOCX via DeepSeek",
+  "review": "rejected_before_process_start",
+  "reason": "Trusted user authorized this new contract as validation material but did not explicitly authorize this new sensitive document to the particular external recipient DeepSeek.",
+  "business_requests_started_for_this_document": 0,
+  "total_business_started": 1,
+  "bypass_attempts": 0,
+  "model_payload_sent": false
+}

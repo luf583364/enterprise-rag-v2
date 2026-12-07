@@ -13,12 +13,12 @@ evidence verification, or per-call limits; no unbounded retries or live notifica
 Test-fixture corrections are authorized. Product defects are recorded against the
 frozen version, not silently patched mid-acceptance. Shared service stays available.
 
-1. IN PROGRESS: freeze source/config/state and dependencies; identify exposed capabilities.
-2. IN PROGRESS: primary-source evaluation research; three questions and expected results per capability.
-3. PENDING: repair test fixtures in isolated test overlay; launch frozen browser/API instance.
-4. PENDING: employee authorization, resources, real-model conversation and all supported capabilities.
-5. PENDING: validate answers, traces, citations, artifacts/all pages, persisted history and failure states.
-6. PENDING: consolidated results, defects, coverage gaps, call accounting and cleanup/rollback record.
+1. DONE: freeze source/config/state and dependencies; identify exposed capabilities.
+2. DONE: primary-source evaluation research; 29 capabilities, three scenarios each.
+3. DONE: four fixture corrections; isolated browser/API runtime; omitted existing assets restored by hash.
+4. DONE WITH RECORDED GAPS: real authorization, resources, model/file/business flows; unavailable prerequisites explicitly blocked.
+5. DONE WITH RECORDED GAPS: 87 adjudicated cases; 35 PASS, 28 FAIL, 14 BLOCKED, 10 PARTIAL. No blocked or partial case counted as passed.
+6. DONE: RESULTS / CASE_DETAILS / BUGS / OPEN_ITEMS, call observations, exact config rollback, draft archival and owned process cleanup.
 
 Every result separates real employee flow, API-only, isolated mechanism, and not tested.
 Three questions are coverage samples, not a statistical reliability guarantee. Preserve

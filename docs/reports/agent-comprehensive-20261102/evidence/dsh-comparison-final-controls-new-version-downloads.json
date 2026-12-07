@@ -1,0 +1,36 @@
+[
+  {
+    "url": "/api/chat/agent-runs/1654e8e991973d996fce8f26a4a07affc82f51a08a15a051624f8ef13c0e3b82/files/extracted",
+    "status": 200,
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\agent-comprehensive-20261102\\evidence\\dsh-comparison-final-controls-new-version-extracted.xlsx",
+    "sha256": "cac83e8a64316ad159e3001674b6fde396f0e88547b7e6b330aa6a29dafd6016",
+    "sheets": {
+      "任务清单新版": [
+        [
+          "任务",
+          "负责人"
+        ],
+        [
+          "清点资料",
+          "乙组"
+        ]
+      ],
+      "来源明细": [
+        [
+          "结果工作表",
+          "结果行",
+          "基准或原记录引用",
+          "原记录工作表",
+          "原记录行"
+        ],
+        [
+          "任务清单新版",
+          2,
+          "user-input",
+          "原文摘录",
+          1
+        ]
+      ]
+    }
+  }
+]

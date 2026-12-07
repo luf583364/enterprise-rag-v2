@@ -1,0 +1,112 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "请生成一个Excel，工作表名称使用“待办/清单”。内容只有一行：张敏负责核对采购清单。只用这段原文，负责人明确；不需要读取附件。",
+    "session_id": "8ef95a2ec04540c58ab1e6e3ca068e72",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "0ccf8885-eb20-4090-b1b8-9cae6905e7f4",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 14.220805500001006,
+  "first_result_seconds": 14.054992699999275,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "13721652-a815-479a-a149-39a51bf152ee",
+      "session_id": "8ef95a2ec04540c58ab1e6e3ca068e72",
+      "timestamp": "2026-11-02T06:32:49.512076+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "13721652-a815-479a-a149-39a51bf152ee",
+        "agent_run_id": "58157944563d4575e6a55b33f1bef6e1207617732fbb27b90c0d5d23a26be593",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "13721652-a815-479a-a149-39a51bf152ee",
+        "agent_run_id": "58157944563d4575e6a55b33f1bef6e1207617732fbb27b90c0d5d23a26be593",
+        "sequence": 3,
+        "plan_revision": 0,
+        "phase": "evidence",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "13721652-a815-479a-a149-39a51bf152ee",
+        "agent_run_id": "58157944563d4575e6a55b33f1bef6e1207617732fbb27b90c0d5d23a26be593",
+        "sequence": 4,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "running",
+        "nodes": []
+      }
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "13721652-a815-479a-a149-39a51bf152ee",
+        "agent_run_id": "58157944563d4575e6a55b33f1bef6e1207617732fbb27b90c0d5d23a26be593",
+        "sequence": 5,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 待办事项 | 负责人 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| --- | --- |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "| 核对采购清单 | 张敏 |\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "[下载 Excel](/api/chat/agent-runs/58157944563d4575e6a55b33f1bef6e1"
+    },
+    {
+      "type": "answer_delta",
+      "content": "207617732fbb27b90c0d5d23a26be593/files/extracted)"
+    },
+    {
+      "type": "done",
+      "request_id": "13721652-a815-479a-a149-39a51bf152ee",
+      "latency_ms": 9500
+    }
+  ]
+}

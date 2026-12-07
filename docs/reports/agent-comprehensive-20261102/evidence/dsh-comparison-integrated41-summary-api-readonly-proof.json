@@ -1,0 +1,111 @@
+{
+  "scope": "read-only employee API verification after summary-schema repair",
+  "pid": 23448,
+  "schema": {
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\apps\\api\\app\\schemas\\bounded_agent.py",
+    "sha256": "31aa231d84a8078448f3c944726e57f2579af2576d4ac8514942956408ece893"
+  },
+  "business_posts": 0,
+  "resume_posts": 0,
+  "model_calls_added": 0,
+  "cases": [
+    {
+      "case": "dsh-comparison-integrated41-1",
+      "expected_model_calls": 18,
+      "before_status": 500,
+      "after": [
+        {
+          "kind": "list",
+          "status": 200,
+          "body": [
+            {
+              "schema_version": "bounded-chat-run.v1",
+              "run_id": "297f45515bf75181163ffe7c6f8ef72f9986c2419e8cadf3e4c8b4128c2973d8",
+              "session_id": "5fcd3a85684a4ddc937c885569a37d8f",
+              "request_id": "c4c30b8a-caf8-427c-ac8f-b4d911a49092",
+              "status": "completed",
+              "created_at": 1793754073.242591,
+              "updated_at": 1793754189.0422063,
+              "deadline": 1793754373.242591,
+              "attempt": 1,
+              "model_calls": 18,
+              "sequence": 145,
+              "file_count": 0,
+              "error": null
+            }
+          ],
+          "private_fields_present": false
+        },
+        {
+          "kind": "detail",
+          "status": 200,
+          "body": {
+            "schema_version": "bounded-chat-run.v1",
+            "run_id": "297f45515bf75181163ffe7c6f8ef72f9986c2419e8cadf3e4c8b4128c2973d8",
+            "session_id": "5fcd3a85684a4ddc937c885569a37d8f",
+            "request_id": "c4c30b8a-caf8-427c-ac8f-b4d911a49092",
+            "status": "completed",
+            "created_at": 1793754073.242591,
+            "updated_at": 1793754189.0422063,
+            "deadline": 1793754373.242591,
+            "attempt": 1,
+            "model_calls": 18,
+            "sequence": 145,
+            "file_count": 0,
+            "error": null
+          },
+          "private_fields_present": false
+        }
+      ]
+    },
+    {
+      "case": "dsh-comparison-integrated41-maintenance",
+      "expected_model_calls": 3,
+      "before_status": 200,
+      "after": [
+        {
+          "kind": "list",
+          "status": 200,
+          "body": [
+            {
+              "schema_version": "bounded-chat-run.v1",
+              "run_id": "14a607c8a326e667744ef5d080fa8fa83dafde60dfa6aad15b55086527bee6d6",
+              "session_id": "4b40d5b93da8418b9d08027589ac47ee",
+              "request_id": "bd06f040-705b-4161-a421-87a65b877bf1",
+              "status": "completed",
+              "created_at": 1793754553.3446808,
+              "updated_at": 1793754589.8595932,
+              "deadline": 1793754853.3446808,
+              "attempt": 1,
+              "model_calls": 3,
+              "sequence": 83,
+              "file_count": 0,
+              "error": null
+            }
+          ],
+          "private_fields_present": false
+        },
+        {
+          "kind": "detail",
+          "status": 200,
+          "body": {
+            "schema_version": "bounded-chat-run.v1",
+            "run_id": "14a607c8a326e667744ef5d080fa8fa83dafde60dfa6aad15b55086527bee6d6",
+            "session_id": "4b40d5b93da8418b9d08027589ac47ee",
+            "request_id": "bd06f040-705b-4161-a421-87a65b877bf1",
+            "status": "completed",
+            "created_at": 1793754553.3446808,
+            "updated_at": 1793754589.8595932,
+            "deadline": 1793754853.3446808,
+            "attempt": 1,
+            "model_calls": 3,
+            "sequence": 83,
+            "file_count": 0,
+            "error": null
+          },
+          "private_fields_present": false
+        }
+      ]
+    }
+  ]
+}

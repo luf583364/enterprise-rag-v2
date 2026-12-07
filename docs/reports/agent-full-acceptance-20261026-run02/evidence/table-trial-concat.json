@@ -1,0 +1,63 @@
+{
+  "case": "concat",
+  "message": "按原顺序纵向合并两张表，保留编号和备注原文，生成新的纯值Excel。",
+  "session_id": "d6bfd959a173432a87ae35750e5ca25d",
+  "uploads": [
+    {
+      "attachment_ref": "att_78e5d05c8a1a4979bde3f6173b53d067",
+      "file_name": "验收表A.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 4962,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false
+    },
+    {
+      "attachment_ref": "att_f4e4e3a3df12469da595afa17381c162",
+      "file_name": "验收表B.xlsx",
+      "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size_bytes": 4931,
+      "source_type": "document",
+      "status": "ready",
+      "content_truncated": false
+    }
+  ],
+  "preparation_request": {
+    "skill_pin": {
+      "skill_id": "office.table-processing",
+      "revision": 1,
+      "skill_version": "1.0.0",
+      "content_hash": "35bd7082ee8920977d42572bc9802f4f702ca566c07d6a5a70db8f57035ecd05"
+    },
+    "session_id": "d6bfd959a173432a87ae35750e5ca25d",
+    "message": "按原顺序纵向合并两张表，保留编号和备注原文，生成新的纯值Excel。",
+    "selections": [
+      {
+        "source_id": "att_78e5d05c8a1a4979bde3f6173b53d067",
+        "role": "source",
+        "sheet": "数据",
+        "header_row": 1,
+        "first_row": 2,
+        "last_row": 3,
+        "first_column": 1,
+        "last_column": 2
+      },
+      {
+        "source_id": "att_f4e4e3a3df12469da595afa17381c162",
+        "role": "source",
+        "sheet": "数据",
+        "header_row": 1,
+        "first_row": 2,
+        "last_row": 3,
+        "first_column": 1,
+        "last_column": 2
+      }
+    ]
+  },
+  "preparation_status": 409,
+  "proposal": {
+    "detail": {
+      "code": "skill_workbook_goal_unreadable"
+    }
+  }
+}

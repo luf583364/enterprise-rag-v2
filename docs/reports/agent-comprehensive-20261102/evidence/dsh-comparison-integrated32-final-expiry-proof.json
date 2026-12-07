@@ -1,0 +1,27 @@
+{
+  "checked_at": "2026-11-03T04:30:01.586373+00:00",
+  "grants": [
+    {
+      "source_id": "original:att_9336fe5fda934037b92138d03fe8c1e2",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "purpose": "answer",
+      "destination_id": "deepseek-official",
+      "expires_at": "2026-11-03T04:29:00Z",
+      "grant_id": "4d0d84ea899046f7954cbe81af8cc446",
+      "stored_status": "ACTIVE",
+      "expired_at_check": true
+    },
+    {
+      "source_id": "original:att_9336fe5fda934037b92138d03fe8c1e2",
+      "content_hash": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+      "purpose": "attachment_analysis",
+      "destination_id": "deepseek-official",
+      "expires_at": "2026-11-03T04:29:00Z",
+      "grant_id": "ccccc15f0b2a4359b85fcf15db583154",
+      "stored_status": "ACTIVE",
+      "expired_at_check": true
+    }
+  ],
+  "no_renewal_after_window": true,
+  "note": "Stored ACTIVE does not override expires_at; both exact grants are expired."
+}

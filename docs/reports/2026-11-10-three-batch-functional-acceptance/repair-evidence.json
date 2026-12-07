@@ -1,0 +1,2176 @@
+{
+  "level": "local_controlled_execution",
+  "real_model_calls": 0,
+  "shared_runtime_loaded": "NOT_VERIFIED",
+  "production_sources": [
+    {
+      "path": "apps/api/app/api/bounded_agent.py",
+      "before_sha256": "b7141b668b9936a4e7255bd46c12cf88186fedfaac076657d1871d27b90593dc",
+      "after_sha256": "f307c835709de835e2b7dd1b75c8be7585d6f8ad2067621f1d8f030a7d494da1"
+    },
+    {
+      "path": "apps/api/app/application/conversation/chat_attachment_service.py",
+      "before_sha256": "4984bf07bc1278cfaa6c082d7fc58e23a6bf92b0dbb15e448310cde7117ae095",
+      "after_sha256": "c6829df1b4d7dc9af56b952737b02701e94725b18e8b58c2a80e08ec8e886735"
+    },
+    {
+      "path": "apps/api/app/application/delivery/bounded_agent_delivery.py",
+      "before_sha256": "30eb5e59bcbac64b2f0dee4d90e7a64af7707735c14a6fa813d699cb25167b49",
+      "after_sha256": "18642efcae994c3fb2cbf635ea1465091bef98c725f5c3b3f121368c056c03a7"
+    },
+    {
+      "path": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "before_sha256": "542d08823f81d958219631e0606b6ff88474e3033d76549e63c827348ae35212",
+      "after_sha256": "9d0c2dc875833e432c517fbf7057e31268388b88f638cfe8fb0dc73fce6d9b57"
+    },
+    {
+      "path": "apps/api/app/domain/context/agent.py",
+      "before_sha256": "abc44a4912ae0af97534cc55c1916182c3bd5d6b380870cc837b286537c7842d",
+      "after_sha256": "3792341b834394e6fcc27f0fff70386df821503d1d06d716c6faf28d9126e43c"
+    },
+    {
+      "path": "apps/api/app/domain/context/resolver.py",
+      "before_sha256": "5c96776c1baaca5bc7fa1e26fafbffd001aee84cd350e9a7fc89b72e21f4faad",
+      "after_sha256": "0373a6b5496c75455bd7c42f448fc54e30655e389f56f8b43259aa2cc7651159"
+    },
+    {
+      "path": "apps/api/app/domain/ingestion/parsers/xlsx_parser.py",
+      "before_sha256": "b80cd4f6a51e84ae5172b21e6bcccb2bda3cf4f79583284bf15ac336f5809711",
+      "after_sha256": "677edf932301379d9a23c05225b02372f654d2fbdecc4f9003b42d682cd822ec"
+    },
+    {
+      "path": "apps/api/app/domain/query_routing/lf_metric_intent.py",
+      "before_sha256": "df7eb7abd7519780e65db557d1a6045334ed666b47b81780e6e03548646ab2e4",
+      "after_sha256": "ae28828ff9f5c67582a947446b65d556eec775bf4bc4f9824af3265cd88e57b9"
+    }
+  ],
+  "head": "266cb23bdbdde639aa4ca3643e7a3854909d46f2",
+  "branch": "codex/enterprise-rag-v2-snapshot-20261026",
+  "worktree": "Pre-existing extensive changes preserved; no commit, checkout or release.",
+  "environment": {
+    "PYTHONPATH": "apps/api",
+    "TEMP": "E:\\TraeWorkStation\\enterprise-rag-v2\\.tmp\\verification\\fr10",
+    "TMP": "E:\\TraeWorkStation\\enterprise-rag-v2\\.tmp\\verification\\fr10",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "suites": [
+    {
+      "name": "original-final",
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2",
+      "argv": [
+        "apps/api/.venv/Scripts/python.exe",
+        "-m",
+        "pytest",
+        "-p",
+        "app.tests.conftest",
+        "tests/agent_acceptance/system_functional_20261110.py",
+        "-k",
+        "G02 or C02 or O06 or R03 or exact_context_rewrite or batch1_chat_stream or G08",
+        "-q",
+        "--basetemp=.tmp/verification/frv",
+        "-o",
+        "cache_dir=.tmp/verification/fr10/cache",
+        "--junitxml=.tmp/verification/fr10/original-final.xml"
+      ],
+      "exit_code": 0,
+      "tests": 11,
+      "passed": 11,
+      "seconds": 9.574,
+      "xml": ".tmp/verification/fr10/original-final.xml",
+      "xml_sha256": "5c4991c84837a94a4bdb2a9cebeb4718d4930c4651b0b0cec3035d33dd889b22",
+      "log": ".tmp/verification/fr10/original-final.log",
+      "log_sha256": "433b8fe6d9eb8fa17ae069a35b77a1e0bde2d651bced47adb470ba6801907abc",
+      "nodes": [
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch1_O06_formula_source_survives_chat_attachment_parser",
+          "status": "PASS",
+          "seconds": 0.073
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch1_chat_stream_exact_questions[R01-\\u6211\\u53ef\\u4ee5\\u534f\\u52a9\\u67e5\\u627e\\u83b7\\u51c6\\u8d44\\u6599\\u3001\\u89e3\\u7b54\\u95ee\\u9898\\u548c\\u6574\\u7406\\u5de5\\u4f5c\\u5185\\u5bb9\\u3002]",
+          "status": "PASS",
+          "seconds": 0.415
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch1_chat_stream_exact_questions[R02-\\u4f60\\u60f3\\u67e52025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u8ba2\\u5355\\u6570\\uff0c\\u6309\\u6708\\u5c55\\u793a\\uff0c\\u4e0d\\u751f\\u6210\\u6587\\u4ef6\\u3002]",
+          "status": "PASS",
+          "seconds": 0.083
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch1_R03_missing_referent_is_clarified",
+          "status": "PASS",
+          "seconds": 0.036
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch2_exact_context_rewrite[M01]",
+          "status": "PASS",
+          "seconds": 0.006
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch2_exact_context_rewrite[M02]",
+          "status": "PASS",
+          "seconds": 0.006
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch2_exact_context_rewrite[M03]",
+          "status": "PASS",
+          "seconds": 0.006
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch2_exact_context_rewrite[M04]",
+          "status": "PASS",
+          "seconds": 0.006
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch2_C02_exact_attachment_success_query_failure[asyncio]",
+          "status": "PASS",
+          "seconds": 3.892
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch3_G02_independent_sqlite_baseline[asyncio]",
+          "status": "PASS",
+          "seconds": 0.42
+        },
+        {
+          "node": "tests.agent_acceptance.system_functional_20261110::test_batch3_G08_single_request_timing[asyncio]",
+          "status": "PASS",
+          "seconds": 0.265
+        }
+      ]
+    },
+    {
+      "name": "parsers-context-final",
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2",
+      "argv": [
+        "apps/api/.venv/Scripts/python.exe",
+        "-m",
+        "pytest",
+        "apps/api/app/tests/test_conversation_agent.py",
+        "apps/api/app/tests/test_routing_intent_time_regression.py",
+        "apps/api/app/tests/test_xlsx_normalization.py",
+        "apps/api/app/tests/test_chat_attachment_office_originals.py",
+        "apps/api/app/tests/test_bounded_query_adapter.py",
+        "-q",
+        "--basetemp=.tmp/verification/frq",
+        "-o",
+        "cache_dir=.tmp/verification/fr10/cache",
+        "--junitxml=.tmp/verification/fr10/parsers-context-final.xml"
+      ],
+      "exit_code": 0,
+      "tests": 92,
+      "passed": 92,
+      "seconds": 27.411,
+      "xml": ".tmp/verification/fr10/parsers-context-final.xml",
+      "xml_sha256": "ae039fd8ac1431a1606264a734bb477ca0461355a436a0ce8f6d2ded0d366430",
+      "log": ".tmp/verification/fr10/parsers-context-final.log",
+      "log_sha256": "6984c8d7f043c154487027c4096e20c29f409416d254a88b3895dc74a008a771",
+      "nodes": [
+        {
+          "node": "app.tests.test_conversation_agent::test_unbound_action_clarifies_without_model_call[\\u628a\\u8fd9\\u4e2a\\u5904\\u7406\\u4e00\\u4e0b\\u3002]",
+          "status": "PASS",
+          "seconds": 0.027
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_unbound_action_clarifies_without_model_call[\\u8bf7\\u5e2e\\u6211\\u5c06\\u90a3\\u4e2a\\u5904\\u7406\\u4e0b]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_unbound_action_clarifies_without_model_call[\\u5c06\\u8fd9\\u4e9b\\u64cd\\u4f5c\\u4e00\\u4e0b\\u3002]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_action_with_explicit_subject_does_not_trigger_unbound_action_rule[\\u628a\\u8fd9\\u4e2a\\u8bcd\\u7ffb\\u8bd1\\u6210\\u82f1\\u6587\\uff1a\\u82f9\\u679c]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_action_with_explicit_subject_does_not_trigger_unbound_action_rule[\\u8bf7\\u4ecb\\u7ecd\\u8fd9\\u4e2a\\u5b63\\u5ea6\\u7684\\u542b\\u4e49]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_action_with_explicit_subject_does_not_trigger_unbound_action_rule[\\u628a\\u8fd9\\u4e2a\\u8868\\u683c\\u7684\\u65e5\\u671f\\u6539\\u62102025\\u5e74]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_conversational_connector_keeps_a_new_subject_independent[\\u90a3\\u4f60\\u544a\\u8bc9\\u6211\\uff0c\\u516c\\u53f8\\u7684\\u8bf7\\u5047\\u5236\\u5ea6\\u662f\\u4ec0\\u4e48\\u6837\\u7684]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_conversational_connector_keeps_a_new_subject_independent[\\u53e6\\u5916\\uff0c\\u6837\\u672c\\u516c\\u53f8\\u7684\\u9000\\u8d27\\u653f\\u7b56\\u662f\\u4ec0\\u4e48\\uff1f]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_conversational_connector_preserves_a_referenced_order",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_recent_planner_consumes_the_same_selected_memory_as_the_resolver[\\u4ed6\\u662f\\u8c01]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_recent_planner_consumes_the_same_selected_memory_as_the_resolver[\\u5b83\\u7684\\u4f5c\\u8005\\u662f\\u8c01\\u554a\\uff1f\\u4ecb\\u7ecd\\u4e00\\u4e0b\\u4ed6\\u7684\\u751f\\u5e73]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_recent_planner_consumes_the_same_selected_memory_as_the_resolver[\\u5b83\\u7684\\u751f\\u4ea7\\u57fa\\u5730\\u5728\\u54ea\\u91cc\\uff1f]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_explicitly_empty_selected_memory_does_not_restore_old_topics_for_the_model",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_rules_cover_standalone_recent_recall_and_ambiguous",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_uses_one_structured_llm_verdict_for_distant_followup",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_model_rewrite_cannot_invent_or_apply_a_historical_instruction_as_subject[\\u672a\\u63d0\\u5230\\u7684\\u516c\\u53f8]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_model_rewrite_cannot_invent_or_apply_a_historical_instruction_as_subject[\\u4e0d\\u8981\\u67e5\\u8be2]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_llm_failure_keeps_complete_question_but_clarifies_pronoun_and_db_slot_wins",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_preserves_policy_denial_but_keeps_provider_failure_fallback[True-plan]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_preserves_policy_denial_but_keeps_provider_failure_fallback[True-rewrite]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_preserves_policy_denial_but_keeps_provider_failure_fallback[False-plan]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_preserves_policy_denial_but_keeps_provider_failure_fallback[False-rewrite]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_accepts_memory_read_verdict_only_when_contract_is_valid",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_uses_the_transcript_for_verification_and_correction_feedback",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_preserves_verification_intent_when_no_user_question_can_be_replayed",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_binds_llm_feedback_to_the_previous_user_question",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_agent::test_agent_resolves_governed_business_reference_from_previous_turn",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_discrete_periods_preserve_grain_and_roles[\\u6bd4\\u8f832025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u548c\\u7b2c\\u4e00\\u5b63\\u5ea6\\u7684\\u9500\\u552e\\u989d-primary0-baseline0]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_discrete_periods_preserve_grain_and_roles[\\u6bd4\\u8f832025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u548c2024\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u7684\\u9500\\u552e\\u989d-primary1-baseline1]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_discrete_periods_preserve_grain_and_roles[\\u6bd4\\u8f832024\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u548c2025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u7684\\u9500\\u552e\\u989d-primary2-baseline2]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_discrete_periods_preserve_grain_and_roles[\\u4ee52024\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u4e3a\\u57fa\\u671f\\uff0c2025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u4e3a\\u4e3b\\u671f\\u6bd4\\u8f83\\u9500\\u552e\\u989d-primary3-baseline3]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_discrete_periods_preserve_grain_and_roles[\\u4e0e2024\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u76f8\\u6bd4\\uff0c2025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u7684\\u9500\\u552e\\u989d\\u5982\\u4f55-primary4-baseline4]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_discrete_periods_preserve_grain_and_roles[2025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u9500\\u552e\\u989d\\u73af\\u6bd4\\u7b2c\\u4e00\\u5b63\\u5ea6-primary5-baseline5]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_discrete_periods_preserve_grain_and_roles[\\u6bd4\\u8f832025\\u5e74\\u4e0a\\u534a\\u5e74\\u548c2024\\u5e74\\u4e0a\\u534a\\u5e74\\u9500\\u552e\\u989d-primary6-baseline6]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_contiguous_quarters_are_one_range",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_named_year_prefix_months_do_not_fall_back_to_the_full_year[\\u524d\\u4e24\\u4e2a\\u6708-end0]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_named_year_prefix_months_do_not_fall_back_to_the_full_year[\\u524d3\\u4e2a\\u6708-end1]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_named_year_prefix_months_do_not_fall_back_to_the_full_year[\\u524d13\\u4e2a\\u6708-None]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_relative_correction_does_not_replace_product",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_independent_user_edits_preserve_other_conditions[\\u518d\\u6309\\u5ba2\\u6237\\u62c6\\u4e00\\u4e0b\\u3002-retained0-removed0]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_independent_user_edits_preserve_other_conditions[\\u6539\\u6210\\u53bb\\u5e74\\u3002-retained1-removed1]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_independent_user_edits_preserve_other_conditions[\\u6539\\u4e3a2024\\u5e74\\uff0c\\u5b63\\u5ea6\\u4e0d\\u53d8\\u3002-retained2-removed2]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_independent_user_edits_preserve_other_conditions[\\u4e0d\\u8981\\u73af\\u6bd4\\uff0c\\u6539\\u6210\\u540c\\u6bd4\\u3002-retained3-removed3]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_independent_user_edits_preserve_other_conditions[\\u9500\\u552e\\u989d\\u4e5f\\u4e00\\u8d77\\u770b\\u3002-retained4-removed4]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_independent_user_edits_preserve_other_conditions[\\u4e0d\\u8981\\u9500\\u552e\\u989d\\uff0c\\u53ea\\u770b\\u9500\\u91cf\\u3002-retained5-removed5]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_followup_chain_uses_user_conditions_without_assistant_claims",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_real_context_selection_keeps_edit_dependencies_inside_existing_window",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_explicit_edits_recover_user_conditions_outside_working_window",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_grouping_change_requires_one_target_unless_the_old_group_is_named",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_explicit_independent_baseline_conflict_requires_clarification",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_add_then_exclusively_replace_grouping_preserves_task_conditions[\\u4fdd\\u7559\\u6309\\u6708\\uff0c\\u518d\\u589e\\u52a0\\u516c\\u53f8\\u7ef4\\u5ea6\\u3002]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_add_then_exclusively_replace_grouping_preserves_task_conditions[\\u518d\\u6dfb\\u52a0\\u516c\\u53f8\\u5206\\u7ec4\\u3002]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_add_then_exclusively_replace_grouping_preserves_task_conditions[\\u65b0\\u589e\\u516c\\u53f8\\u7ef4\\u5ea6\\u3002]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_grouping_retention_conflict_and_missing_task_clarify",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_explicit_topic_switch_does_not_inherit_business_conditions",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_year_edit_preserves_quarter_and_recomputes_implicit_baseline[\\u73af\\u6bd4-2024]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_year_edit_preserves_quarter_and_recomputes_implicit_baseline[\\u73af\\u6bd4-2025]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_year_edit_preserves_quarter_and_recomputes_implicit_baseline[\\u540c\\u6bd4-2024]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_time_regression::test_year_edit_preserves_quarter_and_recomputes_implicit_baseline[\\u540c\\u6bd4-2025]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_attachment_formula_projection_preserves_types_without_changing_kb_values",
+          "status": "PASS",
+          "seconds": 0.035
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_enhanced_parser_profiles_workbook_without_cell_samples",
+          "status": "PASS",
+          "seconds": 0.069
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_feature_off_skips_enhanced_profile_but_keeps_resource_validation",
+          "status": "PASS",
+          "seconds": 0.018
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_feature_off_still_rejects_resource_limit_before_business_parse",
+          "status": "PASS",
+          "seconds": 0.016
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_parser_never_keeps_links_or_vba_and_uses_data_only",
+          "status": "PASS",
+          "seconds": 0.014
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_normalization_preserves_safe_diagnostics_and_row_provenance",
+          "status": "PASS",
+          "seconds": 0.015
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_resource_limits_fail_closed_with_typed_safe_reason[override0-ZIP_MEMBER_COUNT_EXCEEDED]",
+          "status": "PASS",
+          "seconds": 0.016
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_resource_limits_fail_closed_with_typed_safe_reason[override1-ZIP_UNCOMPRESSED_BYTES_EXCEEDED]",
+          "status": "PASS",
+          "seconds": 0.012
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_resource_limits_fail_closed_with_typed_safe_reason[override2-ZIP_COMPRESSION_RATIO_EXCEEDED]",
+          "status": "PASS",
+          "seconds": 0.011
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_resource_limits_fail_closed_with_typed_safe_reason[override3-WORKSHEET_COUNT_EXCEEDED]",
+          "status": "PASS",
+          "seconds": 0.017
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_resource_limits_fail_closed_with_typed_safe_reason[override4-SHEET_ROW_COUNT_EXCEEDED]",
+          "status": "PASS",
+          "seconds": 0.016
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_resource_limits_fail_closed_with_typed_safe_reason[override5-SHEET_COLUMN_COUNT_EXCEEDED]",
+          "status": "PASS",
+          "seconds": 0.015
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_resource_limits_fail_closed_with_typed_safe_reason[override6-SHEET_CELL_SCAN_COUNT_EXCEEDED]",
+          "status": "PASS",
+          "seconds": 0.016
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_resource_limits_fail_closed_with_typed_safe_reason[override7-NON_EMPTY_CELL_COUNT_EXCEEDED]",
+          "status": "PASS",
+          "seconds": 0.015
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_cell_scan_limit_fails_before_iterating_sheet_cells",
+          "status": "PASS",
+          "seconds": 0.012
+        },
+        {
+          "node": "app.tests.test_xlsx_normalization::test_table_count_is_real_ooxml_table_count_not_non_empty_sheet_count",
+          "status": "PASS",
+          "seconds": 0.019
+        },
+        {
+          "node": "app.tests.test_chat_attachment_office_originals::test_public_office_original_upload_job_download_and_manifest[docx]",
+          "status": "PASS",
+          "seconds": 2.817
+        },
+        {
+          "node": "app.tests.test_chat_attachment_office_originals::test_public_office_original_upload_job_download_and_manifest[xlsx]",
+          "status": "PASS",
+          "seconds": 2.945
+        },
+        {
+          "node": "app.tests.test_chat_attachment_office_originals::test_public_reliable_text_pdf_original_job_preserves_pages_without_ocr",
+          "status": "PASS",
+          "seconds": 2.748
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_production_adapter_recovers_only_query_transport_failure[503-data_query_unavailable-True]",
+          "status": "PASS",
+          "seconds": 0.089
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_production_adapter_recovers_only_query_transport_failure[503-data_query_audit_unavailable-False]",
+          "status": "PASS",
+          "seconds": 0.041
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_production_adapter_recovers_only_query_transport_failure[403-data_query_forbidden-False]",
+          "status": "PASS",
+          "seconds": 0.04
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_production_adapter_recovers_only_query_transport_failure[409-agent_source_changed-False]",
+          "status": "PASS",
+          "seconds": 0.04
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_production_adapter_recovers_only_query_transport_failure[422-invalid_parameters-False]",
+          "status": "PASS",
+          "seconds": 0.033
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_production_query_adapter_keeps_full_view_and_rule_pin[False]",
+          "status": "PASS",
+          "seconds": 4.008
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_production_query_adapter_keeps_full_view_and_rule_pin[True]",
+          "status": "PASS",
+          "seconds": 3.884
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_only_knowledge_citations_bind_kb_documents_and_empty_events_keep_pins",
+          "status": "PASS",
+          "seconds": 0.079
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_explicit_no_file_prevents_the_actual_query_export_effect",
+          "status": "PASS",
+          "seconds": 0.386
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_direct_query_checks_authoritative_period_and_delivery_before_io",
+          "status": "PASS",
+          "seconds": 0.722
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_direct_query_does_not_guess_the_metric_or_override_the_grouping[\\u67e52025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u7684\\u3002]",
+          "status": "PASS",
+          "seconds": 0.431
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_direct_query_does_not_guess_the_metric_or_override_the_grouping[\\u67e52025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u8ba2\\u5355\\u6570\\uff0c\\u4e0d\\u6309\\u6708\\u3002]",
+          "status": "PASS",
+          "seconds": 0.487
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_direct_agent_rejects_query_when_user_only_wants_an_explanation",
+          "status": "PASS",
+          "seconds": 0.478
+        },
+        {
+          "node": "app.tests.test_bounded_query_adapter::test_relative_month_tool_uses_the_original_run_clock",
+          "status": "PASS",
+          "seconds": 0.454
+        }
+      ]
+    },
+    {
+      "name": "delivery-final",
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2",
+      "argv": [
+        "apps/api/.venv/Scripts/python.exe",
+        "-m",
+        "pytest",
+        "apps/api/app/tests/test_bounded_query_delivery.py",
+        "apps/api/app/tests/test_bounded_agent_workflow.py",
+        "-vv",
+        "--basetemp=.tmp/verification/fre",
+        "-o",
+        "cache_dir=.tmp/verification/fr10/cache",
+        "--junitxml=.tmp/verification/fr10/delivery-final.xml"
+      ],
+      "exit_code": 0,
+      "tests": 50,
+      "passed": 50,
+      "seconds": 156.644,
+      "xml": ".tmp/verification/fr10/delivery-final.xml",
+      "xml_sha256": "84b002e652194918d067e711472573301052fa865f174b1470743425985f016c",
+      "log": ".tmp/verification/fr10/delivery-final.log",
+      "log_sha256": "f3965b758d8cfd5f713f8dce805a306e17c26700cb0b87cd39d1d31b1d47bbfb",
+      "nodes": [
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_same_rows_follow_the_requested_output_shape[\\u67e5\\u8be22025\\u5e74\\u524d\\u4e24\\u4e2a\\u6708\\u8ba2\\u5355\\u6570\\uff0c\\u4e0d\\u8981\\u8868\\u683c\\uff0c\\u4e0d\\u751f\\u6210\\u6587\\u4ef6\\u3002-False]",
+          "status": "PASS",
+          "seconds": 1.006
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_same_rows_follow_the_requested_output_shape[\\u67e5\\u8be22025\\u5e74\\u524d\\u4e24\\u4e2a\\u6708\\u8ba2\\u5355\\u6570\\uff0c\\u53ea\\u7528\\u4e00\\u53e5\\u8bdd\\u56de\\u7b54\\u3002-False]",
+          "status": "PASS",
+          "seconds": 0.389
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_same_rows_follow_the_requested_output_shape[\\u67e5\\u8be22025\\u5e74\\u524d\\u4e24\\u4e2a\\u6708\\u8ba2\\u5355\\u6570\\uff0c\\u7528\\u8868\\u683c\\u5c55\\u793a\\u3002-True]",
+          "status": "PASS",
+          "seconds": 0.384
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_real_governed_v2_retains_values_limitations_and_citation_identity",
+          "status": "PASS",
+          "seconds": 4.323
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_query_then_knowledge_keeps_exact_excel_and_preceding_result[False]",
+          "status": "PASS",
+          "seconds": 3.486
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_query_then_knowledge_keeps_exact_excel_and_preceding_result[True]",
+          "status": "PASS",
+          "seconds": 2.948
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_composite_last_citations_union_retains_original_identities",
+          "status": "PASS",
+          "seconds": 6.847
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_nonready_query_view_is_not_published_as_complete[refused]",
+          "status": "PASS",
+          "seconds": 4.3
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_nonready_query_view_is_not_published_as_complete[failed]",
+          "status": "PASS",
+          "seconds": 4.131
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_empty_governed_result_is_an_explained_result_not_a_model_answer",
+          "status": "PASS",
+          "seconds": 4.168
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_multiple_periods_preserve_both_ranges_and_one_combined_workbook",
+          "status": "PASS",
+          "seconds": 0.435
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_invalid_retained_view_fails_closed_without_model_fallback",
+          "status": "PASS",
+          "seconds": 4.4
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_user_file_constraint_outranks_model_excel_flag[\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u4e0d\\u8981\\u751f\\u6210\\u6587\\u4ef6\\u3002-False]",
+          "status": "PASS",
+          "seconds": 0.375
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_user_file_constraint_outranks_model_excel_flag[\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u4e0d\\u8981\\u5bfc\\u51faExcel\\uff0c\\u53ea\\u5c55\\u793a\\u7ed3\\u679c\\u3002-False]",
+          "status": "PASS",
+          "seconds": 0.369
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_user_file_constraint_outranks_model_excel_flag[\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u4e0d\\u8981\\u89e3\\u91ca\\uff0c\\u751f\\u6210Excel\\u7ed9\\u6211\\u3002-True]",
+          "status": "PASS",
+          "seconds": 0.409
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_user_file_constraint_outranks_model_excel_flag[\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u53ea\\u5728\\u804a\\u5929\\u5c55\\u793a\\u3002-False]",
+          "status": "PASS",
+          "seconds": 0.371
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_user_file_constraint_outranks_model_excel_flag[\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u4ec5\\u5728\\u5bf9\\u8bdd\\u4e2d\\u663e\\u793a\\u8868\\u683c\\u3002-False]",
+          "status": "PASS",
+          "seconds": 0.382
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_user_file_constraint_outranks_model_excel_flag[\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u53ea\\u9700\\u8981\\u5728\\u5f53\\u524d\\u804a\\u5929\\u91cc\\u56de\\u7b54\\u3002-False]",
+          "status": "PASS",
+          "seconds": 0.387
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_user_file_constraint_outranks_model_excel_flag[\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u4e0d\\u8981\\u53ea\\u5728\\u804a\\u5929\\u5c55\\u793a\\uff0c\\u8fd8\\u8981\\u751f\\u6210Excel\\u3002-True]",
+          "status": "PASS",
+          "seconds": 0.424
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_user_file_constraint_outranks_model_excel_flag[\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u5728\\u804a\\u5929\\u4e2d\\u5c55\\u793a\\uff0c\\u5e76\\u751f\\u6210Excel\\u3002-True]",
+          "status": "PASS",
+          "seconds": 0.412
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_query_failure_receipt_and_successful_retry_clear_only_the_failed_range[False]",
+          "status": "PASS",
+          "seconds": 0.424
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_query_failure_receipt_and_successful_retry_clear_only_the_failed_range[True]",
+          "status": "PASS",
+          "seconds": 0.699
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_query_control_failure_still_stops_subsequent_tools[failure0]",
+          "status": "PASS",
+          "seconds": 0.25
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_query_control_failure_still_stops_subsequent_tools[failure1]",
+          "status": "PASS",
+          "seconds": 0.245
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_query_control_failure_still_stops_subsequent_tools[failure2]",
+          "status": "PASS",
+          "seconds": 0.245
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_unchanged_query_failure_does_not_retry_without_progress",
+          "status": "PASS",
+          "seconds": 0.547
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_partial_query_batch_keeps_independent_ranges_without_complete_export",
+          "status": "PASS",
+          "seconds": 0.404
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_query_async_cancellation_is_not_a_recoverable_receipt",
+          "status": "PASS",
+          "seconds": 0.202
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_partial_workbook_carries_original_limits_and_discloses_preview_scope[False]",
+          "status": "PASS",
+          "seconds": 4.264
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_partial_workbook_carries_original_limits_and_discloses_preview_scope[True]",
+          "status": "PASS",
+          "seconds": 4.519
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_receive_view_alone_preserves_canonical_attachment_citations",
+          "status": "PASS",
+          "seconds": 0.701
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_report_summary_subview_cannot_replace_the_composite_answer",
+          "status": "PASS",
+          "seconds": 8.591
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_knowledge_limited_progress_and_missing_done_cannot_become_complete[True]",
+          "status": "PASS",
+          "seconds": 3.57
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_knowledge_limited_progress_and_missing_done_cannot_become_complete[False]",
+          "status": "PASS",
+          "seconds": 4.387
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_only_total_uses_a_unique_verified_sum_or_explains_the_gap[unique]",
+          "status": "PASS",
+          "seconds": 36.595
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_only_total_uses_a_unique_verified_sum_or_explains_the_gap[missing]",
+          "status": "PASS",
+          "seconds": 4.168
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_only_total_uses_a_unique_verified_sum_or_explains_the_gap[ambiguous]",
+          "status": "PASS",
+          "seconds": 35.959
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_total_presentation_respects_negation_scope[\\u67e5\\u8be2\\u9500\\u552e\\u6570\\u636e\\uff0c\\u4ec5\\u9700\\u672c\\u671f\\u603b\\u989d\\u3002-True]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_query_delivery::test_total_presentation_respects_negation_scope[\\u4e0d\\u8981\\u53ea\\u770b\\u603b\\u989d\\uff0c\\u8981\\u8be6\\u7ec6\\u6708\\u5ea6\\u8868\\u683c\\u3002-False]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_user_without_analytics_can_answer_without_query_catalog",
+          "status": "PASS",
+          "seconds": 0.327
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_unavailable_query_returns_limitation_without_sql_or_parameter_retry",
+          "status": "PASS",
+          "seconds": 0.42
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_permission_change_terminates_instead_of_becoming_repairable_feedback",
+          "status": "PASS",
+          "seconds": 0.152
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_missing_second_query_is_not_delivered_as_full_completion[sales_order_count-shipment_count]",
+          "status": "PASS",
+          "seconds": 0.545
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_missing_second_query_is_not_delivered_as_full_completion[shipment_count-sales_order_count]",
+          "status": "PASS",
+          "seconds": 0.519
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_valid_batch_is_retried_serially_without_duplicate_execution[False]",
+          "status": "PASS",
+          "seconds": 0.677
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_valid_batch_is_retried_serially_without_duplicate_execution[True]",
+          "status": "PASS",
+          "seconds": 0.286
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_catalog_miss_clears_only_the_successful_period_and_hides_invalid_arguments",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_distinct_metrics_with_equal_rows_remain_distinct_in_saved_table_delivery",
+          "status": "PASS",
+          "seconds": 0.56
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_candidate_read_dependency_is_observed_then_verified_in_same_graph",
+          "status": "PASS",
+          "seconds": 0.811
+        },
+        {
+          "node": "app.tests.test_bounded_agent_workflow::test_empty_read_is_no_new_evidence_not_absence_or_parameter_failure",
+          "status": "PASS",
+          "seconds": 0.669
+        }
+      ]
+    },
+    {
+      "name": "shared-final",
+      "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2",
+      "argv": [
+        "apps/api/.venv/Scripts/python.exe",
+        "-m",
+        "pytest",
+        "apps/api/app/tests/test_bounded_agent_online.py",
+        "apps/api/app/tests/test_bounded_context_retention.py",
+        "apps/api/app/tests/test_chat_model_sources.py",
+        "apps/api/app/tests/test_conversation_context_tool.py",
+        "apps/api/app/tests/test_routing_intent_delivery_regression.py",
+        "-vv",
+        "--basetemp=.tmp/verification/frt",
+        "-o",
+        "cache_dir=.tmp/verification/fr10/cache",
+        "--junitxml=.tmp/verification/fr10/shared-final.xml"
+      ],
+      "exit_code": 0,
+      "tests": 195,
+      "passed": 195,
+      "seconds": 506.389,
+      "xml": ".tmp/verification/fr10/shared-final.xml",
+      "xml_sha256": "c5240c1a0bd268fbe8603513a72f36fde74646bb62d78faec052a78a1fa62c29",
+      "log": ".tmp/verification/fr10/shared-final.log",
+      "log_sha256": "1704876a899c0f957cf0ada5e27eefcb113f83b88f11c15919e15a7f010acc46",
+      "nodes": [
+        {
+          "node": "app.tests.test_bounded_agent_online::test_observer_drains_tail_written_while_previous_snapshot_is_yielding[running]",
+          "status": "PASS",
+          "seconds": 0.198
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_observer_drains_tail_written_while_previous_snapshot_is_yielding[completed]",
+          "status": "PASS",
+          "seconds": 0.155
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_observer_disconnect_and_repeated_submit_do_not_repeat_execution",
+          "status": "PASS",
+          "seconds": 0.266
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_cancel_retains_failure_and_prevents_late_answer",
+          "status": "PASS",
+          "seconds": 0.167
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_run_view_never_exposes_sources_or_snapshots",
+          "status": "PASS",
+          "seconds": 0.015
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_task_list_and_detail_return_high_call_counts_without_private_state[4]",
+          "status": "PASS",
+          "seconds": 0.062
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_task_list_and_detail_return_high_call_counts_without_private_state[18]",
+          "status": "PASS",
+          "seconds": 0.052
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_task_list_and_detail_return_high_call_counts_without_private_state[200]",
+          "status": "PASS",
+          "seconds": 0.048
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_existing_delivery_failure_is_not_reported_as_completed",
+          "status": "PASS",
+          "seconds": 0.243
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_legacy_request_deadline_cancels_work_and_preserves_failure",
+          "status": "PASS",
+          "seconds": 0.149
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_new_request_execution_is_not_limited_by_session_lease_duration",
+          "status": "PASS",
+          "seconds": 0.214
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_running_agent_renews_at_configured_lease_interval_and_stops_on_done",
+          "status": "PASS",
+          "seconds": 0.221
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_resume_reuses_original_run_and_respects_legacy_deadline[unlimited]",
+          "status": "PASS",
+          "seconds": 0.16
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_resume_reuses_original_run_and_respects_legacy_deadline[legacy_live]",
+          "status": "PASS",
+          "seconds": 0.139
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_resume_reuses_original_run_and_respects_legacy_deadline[legacy_expired]",
+          "status": "PASS",
+          "seconds": 0.039
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_resume_reuses_original_run_and_respects_legacy_deadline[cancelled]",
+          "status": "PASS",
+          "seconds": 0.036
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_authorization_failure_before_start_releases_background_job",
+          "status": "PASS",
+          "seconds": 0.123
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_replay_revalidates_knowledge_authority_and_document_state[revision]",
+          "status": "PASS",
+          "seconds": 0.034
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_replay_revalidates_knowledge_authority_and_document_state[expired]",
+          "status": "PASS",
+          "seconds": 0.033
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_replay_revalidates_knowledge_authority_and_document_state[removed_kb]",
+          "status": "PASS",
+          "seconds": 0.033
+        },
+        {
+          "node": "app.tests.test_bounded_agent_online::test_replay_revalidates_knowledge_authority_and_document_state[disabled_document]",
+          "status": "PASS",
+          "seconds": 0.032
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_revision_keeps_recent_read_and_can_recover_prior_source_text",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_aged_review_preserves_revision_scope_and_unknown_without_certifying_it",
+          "status": "PASS",
+          "seconds": 0.008
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_step_links_graph_request_receipt_and_next_task_projection",
+          "status": "PASS",
+          "seconds": 0.394
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_model_setup_failure_is_measured_and_does_not_become_completed",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_provider_attempts_keep_step_identity_and_downstream_role_separate",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[None]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[source_ref]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[source_version]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[content_sha256]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[text]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_only_exact_same_version_read_overlap_is_projected_once[locator]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_over_256_messages_project_without_mutating_checkpoint_or_pairing",
+          "status": "PASS",
+          "seconds": 0.04
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_model_window_pressure_is_measured_with_tools_and_output_reserve",
+          "status": "PASS",
+          "seconds": 0.124
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_large_irreducible_latest_observation_stops_instead_of_truncating",
+          "status": "PASS",
+          "seconds": 0.01
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_compaction_cannot_hide_invalid_or_pending_tool_history[undeclared]",
+          "status": "PASS",
+          "seconds": 0.005
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_compaction_cannot_hide_invalid_or_pending_tool_history[orphan]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_compaction_cannot_hide_invalid_or_pending_tool_history[pending]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_receipts_keep_failure_and_canonical_result_reference_without_rewriting_status",
+          "status": "PASS",
+          "seconds": 0.038
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_no_progress_reuses_then_stops_by_unchanged_state_not_task_step_count",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_successful_side_effect_is_not_repeated_after_other_progress",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_evidence_refusal_is_not_misreported_as_an_authorization_denial",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_reused_native_error_keeps_its_tool_status",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_malformed_call_identity_changes_do_not_disguise_identical_invalid_arguments",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_progress_fingerprint_ignores_transport_ticks_but_tracks_new_verified_material",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_read_justification_and_chunk_order_cannot_disguise_the_same_execution",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_bridge_stops_oversized_current_requirements_before_provider_io",
+          "status": "PASS",
+          "seconds": 0.012
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_wire_keeps_completed_exchanges_before_mutable_step_context[read_attachment]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_wire_keeps_completed_exchanges_before_mutable_step_context[fixed_monthly_query]",
+          "status": "PASS",
+          "seconds": 0.004
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_productive_graph_crosses_256_messages_and_recovers_after_resume",
+          "status": "PASS",
+          "seconds": 186.861
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_repeated_unavailable_call_stops_without_guessing_another_permission",
+          "status": "PASS",
+          "seconds": 0.546
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_successful_write_reuses_real_receipt_without_repeating_the_side_effect",
+          "status": "PASS",
+          "seconds": 0.586
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_native_parameter_error_remains_correctable_in_the_same_graph",
+          "status": "PASS",
+          "seconds": 0.55
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_replayed_native_error_is_not_relabelled_success_before_a_real_correction",
+          "status": "PASS",
+          "seconds": 0.675
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_identical_malformed_arguments_with_a_new_call_id_do_not_loop",
+          "status": "PASS",
+          "seconds": 0.298
+        },
+        {
+          "node": "app.tests.test_bounded_context_retention::test_corrected_malformed_arguments_are_allowed_and_cancellation_still_wins",
+          "status": "PASS",
+          "seconds": 0.949
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_order_grade_followup_uses_only_the_owned_previous_user_question",
+          "status": "PASS",
+          "seconds": 2.622
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_explicit_topic_change_after_a_failed_turn_drops_prior_source_closure",
+          "status": "PASS",
+          "seconds": 2.601
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_pinned_document_lineage_uses_source_file_version_and_rechecks_access[answer]",
+          "status": "PASS",
+          "seconds": 2.765
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_pinned_document_lineage_uses_source_file_version_and_rechecks_access[document_rerank]",
+          "status": "PASS",
+          "seconds": 2.567
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_legacy_evidence_without_lineage_is_explicitly_denied[answer]",
+          "status": "PASS",
+          "seconds": 2.555
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_legacy_evidence_without_lineage_is_explicitly_denied[document_rerank]",
+          "status": "PASS",
+          "seconds": 2.591
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_requested_attachment_is_not_a_query_model_source_before_evidence[query_rewrite]",
+          "status": "PASS",
+          "seconds": 2.537
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_requested_attachment_is_not_a_query_model_source_before_evidence[query_understanding]",
+          "status": "PASS",
+          "seconds": 2.559
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_explicit_attachment_request_isolates_attachment_derived_history",
+          "status": "PASS",
+          "seconds": 2.572
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_inherited_attachment_preserves_verified_answer_for_output_transform[\\u628a\\u4e0a\\u9762\\u7684\\u884c\\u52a8\\u5efa\\u8bae\\u6574\\u7406\\u6210\\u4e00\\u4e2a Excel \\u884c\\u52a8\\u6e05\\u5355]",
+          "status": "PASS",
+          "seconds": 2.58
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_inherited_attachment_preserves_verified_answer_for_output_transform[\\u56de\\u5230\\u4e0a\\u9762\\u5bf9\\u300a\\u89c6\\u9891\\u603b\\u7ed3.docx\\u300b\\u7684\\u5b8c\\u6574\\u5206\\u6790\\uff0c\\u628a\\u5176\\u4e2d\\u7684\\u53ef\\u6267\\u884c\\u539f\\u6587\\u65b9\\u6cd5\\u548c\\u8865\\u5145\\u5efa\\u8bae\\u4e00\\u5e76\\u6574\\u7406\\u6210 Excel \\u884c\\u52a8\\u6e05\\u5355\\u3002]",
+          "status": "PASS",
+          "seconds": 2.58
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_generated_file_manifest_follows_the_same_selected_history[\\u628a\\u4e0a\\u9762\\u7684\\u8868\\u683c\\u589e\\u52a0\\u5b8c\\u6210\\u6807\\u51c6\\uff0c\\u5176\\u4f59\\u5185\\u5bb9\\u4fdd\\u7559-True-True]",
+          "status": "PASS",
+          "seconds": 2.577
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_generated_file_manifest_follows_the_same_selected_history[A standalone question-False-False]",
+          "status": "PASS",
+          "seconds": 2.571
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_generated_file_manifest_follows_the_same_selected_history[\\u4e0d\\u8981\\u8bfb\\u53d6\\u6587\\u4ef6\\uff0c\\u53ea\\u89e3\\u91ca\\u6838\\u5bf9\\u6b65\\u9aa4-True-False]",
+          "status": "PASS",
+          "seconds": 2.581
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_generated_file_history_rejects_invalid_binding_and_accepts_legacy_absence[missing]",
+          "status": "PASS",
+          "seconds": 2.588
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_generated_file_history_rejects_invalid_binding_and_accepts_legacy_absence[foreign_session]",
+          "status": "PASS",
+          "seconds": 2.576
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_generated_file_history_rejects_invalid_binding_and_accepts_legacy_absence[invalid_url]",
+          "status": "PASS",
+          "seconds": 2.788
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_generated_base_stops_at_latest_completed_answer[\\u628a\\u4e0a\\u9762\\u7684\\u884c\\u52a8\\u5efa\\u8bae\\u6574\\u7406\\u6210 Excel-complete-False-None]",
+          "status": "PASS",
+          "seconds": 2.616
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_generated_base_stops_at_latest_completed_answer[\\u628a\\u4e0a\\u9762\\u7684\\u8868\\u683c\\u589e\\u52a0\\u5b8c\\u6210\\u6807\\u51c6\\uff0c\\u5176\\u4f59\\u5185\\u5bb9\\u4fdd\\u7559-complete-True-new-run]",
+          "status": "PASS",
+          "seconds": 2.565
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_generated_base_stops_at_latest_completed_answer[\\u628a\\u4e0a\\u9762\\u7684\\u884c\\u52a8\\u5efa\\u8bae\\u6574\\u7406\\u6210 Excel-failed-False-old-run]",
+          "status": "PASS",
+          "seconds": 2.598
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_generated_base_stops_at_latest_completed_answer[\\u628a\\u4e0a\\u9762\\u7684\\u884c\\u52a8\\u5efa\\u8bae\\u6574\\u7406\\u6210 Excel-pending-False-old-run]",
+          "status": "PASS",
+          "seconds": 2.593
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_generated_base_stops_at_latest_completed_answer[A standalone question-complete-False-old-run]",
+          "status": "PASS",
+          "seconds": 2.606
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_generated_base_stops_at_latest_completed_answer[\\u56de\\u5230\\u4e0a\\u9762\\u5bf9\\u300a\\u89c6\\u9891\\u603b\\u7ed3.docx\\u300b\\u7684\\u5b8c\\u6574\\u5206\\u6790\\uff0c\\u628a\\u884c\\u52a8\\u6574\\u7406\\u6210 Excel-complete-False-None]",
+          "status": "PASS",
+          "seconds": 2.641
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_generated_base_stops_at_latest_completed_answer[\\u6839\\u636e\\u6587\\u6863\\u4e0a\\u9762\\u5bf9\\u9879\\u76ee\\u7684\\u5b8c\\u6574\\u5206\\u6790\\u8ba1\\u7b97\\u6210\\u672c-complete-False-old-run]",
+          "status": "PASS",
+          "seconds": 2.621
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_history_uses_completed_answer_source_closure[self_contained]",
+          "status": "PASS",
+          "seconds": 2.612
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_history_uses_completed_answer_source_closure[sticky]",
+          "status": "PASS",
+          "seconds": 2.617
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_history_uses_completed_answer_source_closure[later_failed_user]",
+          "status": "PASS",
+          "seconds": 2.57
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_history_uses_completed_answer_source_closure[no_target]",
+          "status": "PASS",
+          "seconds": 2.603
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_history_uses_completed_answer_source_closure[non_relative]",
+          "status": "PASS",
+          "seconds": 2.608
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_history_uses_completed_answer_source_closure[new_file]",
+          "status": "PASS",
+          "seconds": 2.787
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_history_uses_completed_answer_source_closure[named_output]",
+          "status": "PASS",
+          "seconds": 2.617
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_relative_history_uses_completed_answer_source_closure[spatial_reference]",
+          "status": "PASS",
+          "seconds": 2.601
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_output_kind_uses_only_the_referenced_object[\\u56de\\u5230\\u4e0a\\u9762\\u5bf9\\u300a\\u6837\\u4f8b.docx\\u300b\\u7684\\u5b8c\\u6574\\u5206\\u6790\\uff0c\\u628a\\u884c\\u52a8\\u6574\\u7406\\u6210 Excel \\u8868\\u683c-analysis]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_output_kind_uses_only_the_referenced_object[\\u628a\\u4e0a\\u9762\\u7684\\u5b8c\\u6574\\u6587\\u6863\\u5206\\u6790\\u505a\\u6210\\u6e05\\u5355-analysis]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_output_kind_uses_only_the_referenced_object[\\u628a\\u4e0a\\u9762\\u7684 Excel \\u5de5\\u4f5c\\u7c3f\\u6309\\u65e5\\u671f\\u6392\\u5e8f-workbook]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_output_kind_uses_only_the_referenced_object[\\u6839\\u636e\\u521a\\u624d\\u7b5b\\u9009\\u540e\\u7684\\u8868\\u683c\\uff0c\\u5199\\u7ed9\\u540c\\u4e8b\\u4e00\\u6bb5\\u63d0\\u793a\\u3002-workbook]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_output_kind_uses_only_the_referenced_object[\\u7ed3\\u5408\\u4e0a\\u9762\\u7684\\u5206\\u6790\\u548c\\u4e4b\\u524d\\u8ba8\\u8bba\\u7684\\u5185\\u5bb9-analysis]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_output_kind_uses_only_the_referenced_object[\\u628a\\u4e0a\\u9762\\u7684\\u8868\\u683c\\u4e0e\\u524d\\u9762\\u7684\\u5206\\u6790\\u5bf9\\u7167-None]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_output_kind_uses_only_the_referenced_object[\\u628a\\u4e0a\\u9762\\u7684\\u884c\\u52a8\\u5efa\\u8bae\\u6574\\u7406\\u6210 Excel \\u884c\\u52a8\\u6e05\\u5355-None]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_output_kind_uses_only_the_referenced_object[\\u6839\\u636e\\u6587\\u6863\\u4e0a\\u9762\\u5bf9\\u9879\\u76ee\\u7684\\u5b8c\\u6574\\u5206\\u6790\\u8ba1\\u7b97\\u6210\\u672c-None]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_explicit_previous_output_selects_the_compatible_delivery_and_its_source_closure[analysis]",
+          "status": "PASS",
+          "seconds": 2.605
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_explicit_previous_output_selects_the_compatible_delivery_and_its_source_closure[workbook]",
+          "status": "PASS",
+          "seconds": 2.603
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_copy_only_displayed_bodies_without_dedup",
+          "status": "PASS",
+          "seconds": 2.596
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_excerpts_share_target_identity_and_clear_on_user_only_selection",
+          "status": "PASS",
+          "seconds": 2.598
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[missing]",
+          "status": "PASS",
+          "seconds": 2.582
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[unknown]",
+          "status": "PASS",
+          "seconds": 2.599
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[hash_tampered]",
+          "status": "PASS",
+          "seconds": 2.588
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[newer_without_view]",
+          "status": "PASS",
+          "seconds": 2.594
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[file]",
+          "status": "PASS",
+          "seconds": 2.681
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[non_relative]",
+          "status": "PASS",
+          "seconds": 2.585
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[explicit_attachment]",
+          "status": "PASS",
+          "seconds": 2.587
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[explicit_resource]",
+          "status": "PASS",
+          "seconds": 2.859
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_keep_existing_history_and_source_boundaries[explicit_unbound_attachment]",
+          "status": "PASS",
+          "seconds": 2.592
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_never_restore_excluded_or_unowned_history[actor]",
+          "status": "PASS",
+          "seconds": 2.578
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_never_restore_excluded_or_unowned_history[recipient]",
+          "status": "PASS",
+          "seconds": 2.581
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_never_restore_excluded_or_unowned_history[content_hash]",
+          "status": "PASS",
+          "seconds": 2.593
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_transformation_recommendations_accepts_hash_checked_v2_view",
+          "status": "PASS",
+          "seconds": 3.068
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[1]",
+          "status": "PASS",
+          "seconds": 2.554
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[32]",
+          "status": "PASS",
+          "seconds": 2.613
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[33]",
+          "status": "PASS",
+          "seconds": 2.597
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_attachment_evidence_resolves_exact_manifest_and_never_uses_chunk_hash[61]",
+          "status": "PASS",
+          "seconds": 2.625
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_repeated_attachment_evidence_still_checks_the_last_chunk_manifest",
+          "status": "PASS",
+          "seconds": 2.644
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_distinct_attachment_binding_limit_is_not_relaxed",
+          "status": "PASS",
+          "seconds": 2.569
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_stored_assistant_keeps_document_parents_in_the_next_owned_turn",
+          "status": "PASS",
+          "seconds": 2.796
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_independent_input_excludes_old_text_and_revoked_sources_together[\\u4f60\\u597d\\uff0c\\u4f60\\u662f\\u8c01\\u554a\\uff1f]",
+          "status": "PASS",
+          "seconds": 2.583
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_independent_input_excludes_old_text_and_revoked_sources_together[\\u89e3\\u91ca\\u725b\\u987f\\u7b2c\\u4e00\\u5b9a\\u5f8b]",
+          "status": "PASS",
+          "seconds": 2.591
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_independent_input_excludes_old_text_and_revoked_sources_together[\\u516c\\u53f8\\u7684\\u62a5\\u9500\\u6d41\\u7a0b\\u662f\\u4ec0\\u4e48\\uff1f]",
+          "status": "PASS",
+          "seconds": 2.603
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_independent_input_excludes_old_text_and_revoked_sources_together[\\u4ecb\\u7ecd\\u516c\\u53f8\\u5236\\u5ea6\\u5e76\\u67e5\\u8be2\\u8ba2\\u5355 RD1234567890]",
+          "status": "PASS",
+          "seconds": 2.611
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependent_input_keeps_revoked_history_denied[Follow up]",
+          "status": "PASS",
+          "seconds": 2.602
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependent_input_keeps_revoked_history_denied[\\u628a\\u521a\\u624d\\u7684\\u7ed3\\u679c\\u89e3\\u91ca\\u4e00\\u4e0b]",
+          "status": "PASS",
+          "seconds": 2.592
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependent_input_keeps_revoked_history_denied[\\u521a\\u624d\\u7684\\u6570\\u5b57\\u6b63\\u786e\\u5417\\uff1f]",
+          "status": "PASS",
+          "seconds": 2.598
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependent_input_keeps_revoked_history_denied[\\u4e0d\\u8981\\u8bfb\\u53d6\\u6587\\u4ef6\\uff0c\\u53ea\\u89e3\\u91ca\\u4e0a\\u9762\\u56de\\u7b54\\u7684\\u65b9\\u6cd5\\u3002]",
+          "status": "PASS",
+          "seconds": 2.734
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependent_input_keeps_revoked_history_denied[\\u5148\\u4e0d\\u8981\\u67e5\\u8be2\\uff0c\\u53ea\\u6539\\u5199\\u524d\\u9762\\u7684\\u56de\\u7b54\\u3002]",
+          "status": "PASS",
+          "seconds": 2.597
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_user_condition_edits_exclude_answer_text_and_provenance_together[\\u6539\\u62102024\\u5e74\\uff0c\\u6708\\u4efd\\u4e0d\\u53d8-\\u770b\\u770b2025\\u5e747\\u6708\\u9500\\u552e\\u989d]",
+          "status": "PASS",
+          "seconds": 2.592
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_user_condition_edits_exclude_answer_text_and_provenance_together[\\u4e0d\\u8981\\u67e5\\u8be2\\uff0c\\u53ea\\u544a\\u8bc9\\u6211\\u4f60\\u7406\\u89e3\\u7684\\u9700\\u6c42-\\u770b\\u770b2025\\u5e747\\u6708\\u9500\\u552e\\u989d]",
+          "status": "PASS",
+          "seconds": 2.598
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_user_condition_edits_exclude_answer_text_and_provenance_together[\\u5148\\u4e0d\\u8981\\u8bfb\\u53d6\\u6587\\u4ef6\\uff0c\\u4e0d\\u751f\\u6210\\u6587\\u4ef6\\uff0c\\u4e5f\\u4e0d\\u8981\\u67e5\\u8be2\\u6570\\u636e\\uff1b\\u53ea\\u89e3\\u91ca\\u63a5\\u4e0b\\u6765\\u600e\\u6837\\u6838\\u5bf9\\u8868\\u683c\\u5185\\u5bb9\\uff0c\\u7b80\\u77ed\\u8bf4\\u660e\\u5373\\u53ef\\u3002-\\u770b\\u770b2025\\u5e747\\u6708\\u9500\\u552e\\u989d]",
+          "status": "PASS",
+          "seconds": 2.577
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_user_condition_edits_exclude_answer_text_and_provenance_together[\\u65e0\\u9700\\u68c0\\u7d22\\uff0c\\u53ea\\u8bf4\\u660e\\u5904\\u7406\\u65b9\\u6848\\u3002-\\u770b\\u770b2025\\u5e747\\u6708\\u9500\\u552e\\u989d]",
+          "status": "PASS",
+          "seconds": 2.585
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_user_condition_edits_exclude_answer_text_and_provenance_together[\\u6682\\u65f6\\u522b\\u6267\\u884c\\uff0c\\u4ec5\\u544a\\u8bc9\\u6211\\u6838\\u5bf9\\u7684\\u65b9\\u6cd5\\u3002-\\u770b\\u770b2025\\u5e747\\u6708\\u9500\\u552e\\u989d]",
+          "status": "PASS",
+          "seconds": 2.581
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_chat_history_stream_passes_the_owned_edit_to_routing_without_model_preflight[\\u67e52024\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u8ba2\\u5355\\u6570\\uff0c\\u6309\\u6708\\uff0c\\u53ea\\u5728\\u804a\\u5929\\u4e2d\\u5c55\\u793a\\u8868\\u683c\\uff0c\\u4e0d\\u751f\\u6210\\u6587\\u4ef6\\u3002]",
+          "status": "PASS",
+          "seconds": 2.833
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unresolved_reference_after_two_goals_selects_clarification[\\u90a3\\u4e2a-\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u540c\\u65f6\\u603b\\u7ed3\\u5dee\\u65c5\\u5236\\u5ea6\\u3002]",
+          "status": "PASS",
+          "seconds": 2.587
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unresolved_reference_after_two_goals_selects_clarification[\\u90a3\\u4e2a\\u3002-\\u67e5\\u8be2\\u8ba2\\u5355\\u6570\\uff0c\\u540c\\u65f6\\u603b\\u7ed3\\u5dee\\u65c5\\u5236\\u5ea6\\u3002]",
+          "status": "PASS",
+          "seconds": 2.616
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_answer_reference_keeps_the_exact_owned_answer",
+          "status": "PASS",
+          "seconds": 2.608
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy[True]",
+          "status": "PASS",
+          "seconds": 2.591
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_subject_preflight_only_sees_current_source_and_other_topics_keep_history_policy[False]",
+          "status": "PASS",
+          "seconds": 2.594
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[record-True]",
+          "status": "PASS",
+          "seconds": 2.648
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[analysis-True]",
+          "status": "PASS",
+          "seconds": 5.042
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[identifier-True]",
+          "status": "PASS",
+          "seconds": 2.641
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[record-False]",
+          "status": "PASS",
+          "seconds": 2.647
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_valid_slot_continuation_precedes_a_failing_history_classifier[semantic-True]",
+          "status": "PASS",
+          "seconds": 2.642
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[not json]",
+          "status": "PASS",
+          "seconds": 2.599
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":false,\"confidence\":0.7}]",
+          "status": "PASS",
+          "seconds": 2.613
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[```json\\n{\"needs_history\": true, \"confidence\": 0.8}\\n```]",
+          "status": "PASS",
+          "seconds": 2.656
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":\"false\",\"confidence\":0.99}]",
+          "status": "PASS",
+          "seconds": 2.979
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":false,\"confidence\":true}]",
+          "status": "PASS",
+          "seconds": 2.705
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":false,\"confidence\":NaN}]",
+          "status": "PASS",
+          "seconds": 2.831
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_unusable_dependency_verdict_stops_before_reusing_old_sources[{\"needs_history\":false,\"confidence\":0.99,\"router_required\":false}]",
+          "status": "PASS",
+          "seconds": 2.664
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_selection_policy_denial_restores_sources_and_never_retries",
+          "status": "PASS",
+          "seconds": 2.703
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-{}]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-```json\\n{}\\n```]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[True-```\\r\\n{}\\r\\n```]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-{}]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-```json\\n{}\\n```]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_dependency_verdict_accepts_one_json_object_with_optional_code_fence[False-```\\r\\n{}\\r\\n```]",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_saved_assistant_context_cannot_be_replayed_across_bindings[workspace_id-other]",
+          "status": "PASS",
+          "seconds": 2.703
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_saved_assistant_context_cannot_be_replayed_across_bindings[conversation_session_id-other]",
+          "status": "PASS",
+          "seconds": 2.775
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_saved_assistant_context_cannot_be_replayed_across_bindings[data_profile_version-other]",
+          "status": "PASS",
+          "seconds": 2.821
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_missing_or_invalid_assistant_provenance_is_isolated_not_guessed[metadata0]",
+          "status": "PASS",
+          "seconds": 2.852
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_missing_or_invalid_assistant_provenance_is_isolated_not_guessed[metadata1]",
+          "status": "PASS",
+          "seconds": 2.754
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_refused_completed_turn_does_not_reuse_its_text_or_document_lineage",
+          "status": "PASS",
+          "seconds": 2.777
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_network_binding_history_is_isolated[recipient_set_hash-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]",
+          "status": "PASS",
+          "seconds": 2.745
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_previous_network_binding_history_is_isolated[network_binding_revision-2]",
+          "status": "PASS",
+          "seconds": 2.759
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_changed_assistant_text_hash_is_rejected",
+          "status": "PASS",
+          "seconds": 2.742
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change0]",
+          "status": "PASS",
+          "seconds": 2.742
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change1]",
+          "status": "PASS",
+          "seconds": 2.963
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change2]",
+          "status": "PASS",
+          "seconds": 2.717
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change3]",
+          "status": "PASS",
+          "seconds": 2.683
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_current_user_source_must_be_the_actual_pending_server_turn[change4]",
+          "status": "PASS",
+          "seconds": 2.717
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[request_id-other]",
+          "status": "PASS",
+          "seconds": 2.75
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[actor_id-other]",
+          "status": "PASS",
+          "seconds": 2.729
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[release_id-other]",
+          "status": "PASS",
+          "seconds": 2.649
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[data_profile_version-other]",
+          "status": "PASS",
+          "seconds": 2.57
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_governed_bundle_must_match_request_actor_and_runtime_versions[source_binding_version-other]",
+          "status": "PASS",
+          "seconds": 2.566
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_typed_metric_evidence_and_multiple_tables_retain_distinct_database_roots",
+          "status": "PASS",
+          "seconds": 2.675
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_table_without_source_does_not_become_admitted_user_input",
+          "status": "PASS",
+          "seconds": 2.726
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_same_request_id_foreign_actor_bundle_is_rejected",
+          "status": "PASS",
+          "seconds": 2.786
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage[knowledge_base_rerank]",
+          "status": "PASS",
+          "seconds": 2.796
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage[knowledge_base_profile]",
+          "status": "PASS",
+          "seconds": 2.683
+        },
+        {
+          "node": "app.tests.test_chat_model_sources::test_request_bound_summary_is_not_replayed_as_next_turn_model_input",
+          "status": "PASS",
+          "seconds": 2.733
+        },
+        {
+          "node": "app.tests.test_conversation_context_tool::test_build_packet_delegates_window_selector_and_query_agent_once",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_conversation_context_tool::test_history_recall_packet_only_carries_a_read_plan",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_comparison_and_excel_survive_all_handoffs_without_granting_export[False-PP\\u9500\\u91cf]",
+          "status": "PASS",
+          "seconds": 0.047
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_comparison_and_excel_survive_all_handoffs_without_granting_export[False-\\u9500\\u552e\\u989d]",
+          "status": "PASS",
+          "seconds": 0.045
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_comparison_and_excel_survive_all_handoffs_without_granting_export[True-PP\\u9500\\u91cf]",
+          "status": "PASS",
+          "seconds": 0.041
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_comparison_and_excel_survive_all_handoffs_without_granting_export[True-\\u9500\\u552e\\u989d]",
+          "status": "PASS",
+          "seconds": 0.042
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_unconfirmed_metric_remains_a_question_after_customer_followup",
+          "status": "PASS",
+          "seconds": 0.052
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_delegated_year_edit_keeps_quarter_and_clears_stale_export_preference",
+          "status": "PASS",
+          "seconds": 0.044
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_metric_clarification_can_resume_without_losing_time",
+          "status": "PASS",
+          "seconds": 0.054
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_report_format_cannot_be_injected_without_a_request_source",
+          "status": "PASS",
+          "seconds": 0.003
+        },
+        {
+          "node": "app.tests.test_routing_intent_delivery_regression::test_added_metric_cannot_lose_time_through_cross_goal_local_constraint",
+          "status": "PASS",
+          "seconds": 0.052
+        }
+      ]
+    }
+  ],
+  "frontend": {
+    "cwd": "E:\\TraeWorkStation\\enterprise-rag-v2\\apps\\web",
+    "argv": [
+      "node",
+      "node_modules/vitest/vitest.mjs",
+      "run",
+      "src/components/ExecutionTaskProgress.test.ts",
+      "--no-cache",
+      "--maxWorkers=1",
+      "--minWorkers=1",
+      "--reporter=json",
+      "--outputFile=../../.tmp/verification/fr10/frontend.json"
+    ],
+    "exit_code": 0,
+    "tests": 20,
+    "passed": 20,
+    "evidence": ".tmp/verification/fr10/frontend.json",
+    "sha256": "9e0309ddbeef46d8e3a02c4e0e6cae07e95e2de17ff715a49fe556ea869c991d"
+  },
+  "summary": {
+    "backend_pass": 348,
+    "frontend_pass": 20,
+    "final_failures": 0,
+    "original_confirmed_defects": 5,
+    "original_blocked_scenarios_still_blocked": 33
+  },
+  "original_scenarios": [
+    {
+      "node": "test_batch1_O06_formula_source_survives_chat_attachment_parser",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "orders-dirty.xlsx_sha256",
+          "value": "9f03c8197c406ef4c78d0886b24aa592c59eec91eccc3a07eb109fa103b307f7"
+        },
+        {
+          "name": "session_id",
+          "value": "kit-session"
+        },
+        {
+          "name": "attachment_ref",
+          "value": "att_dd92f7cabc764e96b393c36222bad3f0"
+        },
+        {
+          "name": "derived_manifest_hash",
+          "value": "2dde344d45b2246d5a262736f97dd27003e2942b3e80f6bdb162dc496da9c784"
+        },
+        {
+          "name": "chat_manifest_formula_sheet",
+          "value": "类型 | 内容\n公式，无预存计算缓存 | [公式：=SUM(1,2)；缓存缺失，未计算]\n需要作为文本保留 | [文本：=1+1]"
+        }
+      ]
+    },
+    {
+      "node": "test_batch1_chat_stream_exact_questions[R01-\\u6211\\u53ef\\u4ee5\\u534f\\u52a9\\u67e5\\u627e\\u83b7\\u51c6\\u8d44\\u6599\\u3001\\u89e3\\u7b54\\u95ee\\u9898\\u548c\\u6574\\u7406\\u5de5\\u4f5c\\u5185\\u5bb9\\u3002]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "R01",
+          "value": "[{\"type\": \"start\", \"request_id\": \"req-1\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T04:33:49.550084+00:00\"}, {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"你好，请用一句话介绍你的能力。\", \"inherits_previous_turn\": false}, {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}, {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}, {\"type\": \"answer_delta\", \"content\": \"我可以协助查找获准资料、解答问题和整理工作内容。\"}, {\"type\": \"citations\", \"items\": []}, {\"type\": \"done\", \"request_id\": \"req-1\", \"latency_ms\": 31, \"message_id\": null}]"
+        }
+      ]
+    },
+    {
+      "node": "test_batch1_chat_stream_exact_questions[R02-\\u4f60\\u60f3\\u67e52025\\u5e74\\u7b2c\\u4e8c\\u5b63\\u5ea6\\u8ba2\\u5355\\u6570\\uff0c\\u6309\\u6708\\u5c55\\u793a\\uff0c\\u4e0d\\u751f\\u6210\\u6587\\u4ef6\\u3002]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "R02",
+          "value": "[{\"type\": \"start\", \"request_id\": \"req-1\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T04:33:49.632812+00:00\"}, {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"先不要查询，只复述：我想查2025年第二季度订单数，按月，不生成文件。\", \"inherits_previous_turn\": false}, {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}, {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}, {\"type\": \"answer_delta\", \"content\": \"你想查2025年第二季度订单数，按月展示，不生成文件。\"}, {\"type\": \"citations\", \"items\": []}, {\"type\": \"done\", \"request_id\": \"req-1\", \"latency_ms\": 32, \"message_id\": null}]"
+        }
+      ]
+    },
+    {
+      "node": "test_batch1_R03_missing_referent_is_clarified",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "query_plan",
+          "value": "{\"raw_query\":\"把这个处理一下。\",\"action\":\"clarify\",\"relation_type\":\"ambiguous\",\"effective_query\":null,\"history_scope\":\"none\",\"router_required\":false,\"execution_mode\":\"clarification\",\"memory_target\":null,\"conversation_action\":\"clarify\",\"confidence\":1.0,\"rule_hit\":\"ambiguous_pronoun\",\"reason_tags\":[]}"
+        },
+        {
+          "name": "sse",
+          "value": "[{\"type\": \"start\", \"request_id\": \"f045938f-766d-4f30-b791-b3e5f2218f7d\", \"session_id\": \"default\", \"timestamp\": \"2026-11-10T04:33:49.649514+00:00\"}, {\"type\": \"context\", \"dialogue_act\": \"clarify\", \"standalone_query\": \"把这个处理一下。\", \"inherits_previous_turn\": false}, {\"type\": \"route\", \"route\": \"clarify\", \"reason\": \"CLARIFY_QUERY_PLAN\", \"flags\": {\"reason_codes\": [\"CLARIFY_QUERY_PLAN\"], \"execution_mode\": \"clarification\", \"retrieval_skipped\": true, \"router_required\": false}, \"clarification\": null, \"terminal_stage\": null}, {\"type\": \"answer_delta\", \"content\": \"需要更多信息才能回答，请补充你想追问的对象。\"}, {\"type\": \"done\", \"request_id\": \"f045938f-766d-4f30-b791-b3e5f2218f7d\", \"latency_ms\": 16, \"message_id\": null}]"
+        }
+      ]
+    },
+    {
+      "node": "test_batch2_exact_context_rewrite[M01]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "context",
+          "value": "{\"raw\": \"改成2025年。\", \"effective\": \"仅使用所选Excel，查2025年第二季度订单数，按月，只在聊天展示表格，不生成文件。\", \"action\": \"rewrite\", \"selected\": 1, \"reason\": \"explicit_condition_edit_chain\", \"historical\": 1}"
+        }
+      ]
+    },
+    {
+      "node": "test_batch2_exact_context_rewrite[M02]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "context",
+          "value": "{\"raw\": \"保留按月，再增加公司维度。\", \"effective\": \"仅用所选Excel统计2025年第二季度订单数，按月，不生成文件；再按公司分组。\", \"action\": \"rewrite\", \"selected\": 1, \"reason\": \"explicit_condition_edit_chain\", \"historical\": 1}"
+        },
+        {
+          "name": "context",
+          "value": "{\"raw\": \"不要按月了，改成只按公司。\", \"effective\": \"仅用所选Excel统计2025年第二季度订单数，只按公司，不生成文件。\", \"action\": \"rewrite\", \"selected\": 2, \"reason\": \"explicit_condition_edit_chain\", \"historical\": 2}"
+        }
+      ]
+    },
+    {
+      "node": "test_batch2_exact_context_rewrite[M03]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "context",
+          "value": "{\"raw\": \"把那个改成2025年的。\", \"effective\": \"把那个改成2025年的。\", \"action\": \"clarify\", \"selected\": 1, \"reason\": \"conservative_latest_round\", \"historical\": 1}"
+        }
+      ]
+    },
+    {
+      "node": "test_batch2_exact_context_rewrite[M04]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "context",
+          "value": "{\"raw\": \"回到刚才按月统计订单数的任务，只把年份改成2025年。\", \"effective\": \"回到刚才按月统计订单数的任务，只把年份改成2025年。\", \"action\": \"clarify\", \"selected\": 1, \"reason\": \"conservative_latest_round\", \"historical\": 17}"
+        }
+      ]
+    },
+    {
+      "node": "test_batch2_C02_exact_attachment_success_query_failure[asyncio]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "inspection.docx_sha256",
+          "value": "46652298a2ca3d1fa329acbdee0f2cf9bb93bada4058979610d0619f42e5a36e"
+        },
+        {
+          "name": "session_id",
+          "value": "kit-session"
+        },
+        {
+          "name": "attachment_ref",
+          "value": "att_8eb0ca5d19284f13a07eacc5634862c5"
+        },
+        {
+          "name": "derived_manifest_hash",
+          "value": "9b66b69e1f96a74aa7db2574e5246e6a1a4f856eb74a32e485681b3047b64911"
+        },
+        {
+          "name": "run_id",
+          "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+        },
+        {
+          "name": "request_id",
+          "value": "kit-C02"
+        },
+        {
+          "name": "session_id",
+          "value": "owned-session"
+        },
+        {
+          "name": "actual_tool_calls",
+          "value": "[[\"sales_order_count\", \"2025-04-01\", \"2025-07-01\"]]"
+        },
+        {
+          "name": "events",
+          "value": "[{\"type\": \"start\", \"request_id\": \"kit-C02\", \"session_id\": \"owned-session\", \"timestamp\": \"2026-11-10T04:33:52.827121+00:00\"}, {\"type\": \"warning\", \"code\": \"AGENT_QUERY_EXECUTION_FAILED\", \"message\": \"销售订单数（2025-04-01 至 2025-07-01，不含结束日）未能核实：查询执行发生技术故障，未取得可核实结果，不代表没有记录。\"}, {\"type\": \"answer_delta\", \"content\": \"销售订单数（2025-04-01 至 2025-07-01，不含结束日）未能核实：查询执行发生技术故障，未取得可核实结果，不代表没有记录。\\n\\n\"}, {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"kit-C02\", \"agent_run_id\": \"cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2\", \"sequence\": 16, \"plan_revision\": 0, \"phase\": \"analysis\", \"status\": \"running\", \"nodes\": [], \"started_at\": \"2026-11-10T04:33:52.818829Z\", \"elapsed_ms\": 722, \"operations\": [{\"operation_id\": \"op-2f1d980d4be388fe\", \"ordinal\": 1, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"理解请求与选择操作\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:52.931404Z\", \"finished_at\": \"2026-11-10T04:33:52.978663Z\", \"elapsed_ms\": 53, \"reason_code\": null}, {\"operation_id\": \"op-b51d8da386407865\", \"ordinal\": 2, \"kind\": \"read\", \"status\": \"completed\", \"label\": \"读取附件\", \"detail\": \"累计已读 8/8 个原文片段；本次新增 8 个\", \"source_ref\": \"att_8eb0ca5d19284f13a07eacc5634862c5\", \"source_name\": \"inspection.docx\", \"started_at\": \"2026-11-10T04:33:53.000684Z\", \"finished_at\": \"2026-11-10T04:33:53.095030Z\", \"elapsed_ms\": 81, \"reason_code\": null}, {\"operation_id\": \"op-6edfa4598ddd1789\", \"ordinal\": 3, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"核对工具结果并决定下一步\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.147596Z\", \"finished_at\": \"2026-11-10T04:33:53.198760Z\", \"elapsed_ms\": 51, \"reason_code\": null}, {\"operation_id\": \"op-6a70321d1affe571\", \"ordinal\": 4, \"kind\": \"query\", \"status\": \"failed\", \"label\": \"查询获准指标\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.223822Z\", \"finished_at\": \"2026-11-10T04:33:53.283475Z\", \"elapsed_ms\": 47, \"reason_code\": \"AGENT_QUERY_EXECUTION_FAILED\"}, {\"operation_id\": \"op-47b5133f4d8f9dd0\", \"ordinal\": 5, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"核对工具结果并决定下一步\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.339453Z\", \"finished_at\": \"2026-11-10T04:33:53.380515Z\", \"elapsed_ms\": 44, \"reason_code\": null}, {\"operation_id\": \"op-7e30e6da888666dd\", \"ordinal\": 6, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"整理分析候选\", \"detail\": \"已提交给既有处理或核验流程，任务是否完成以最终交付为准。\", \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.402536Z\", \"finished_at\": \"2026-11-10T04:33:53.458089Z\", \"elapsed_ms\": 42, \"reason_code\": null}, {\"operation_id\": \"op-fcbc236c8f5b1cfb\", \"ordinal\": 7, \"kind\": \"verify\", \"status\": \"completed\", \"label\": \"核对原文与分析结果\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.518503Z\", \"finished_at\": \"2026-11-10T04:33:53.540524Z\", \"elapsed_ms\": 22, \"reason_code\": null}], \"omitted_operation_count\": 0}}, {\"type\": \"answer_delta\", \"content\": \"问题I01：仓库东侧标线模糊；已于11月5日重新划线，验收记录完整。状态：已完成。\\n问题I02：南门培训看板缺失；计划11月12日安装。负责人：测试负责人乙。状态：计划中，未完成。\\n问题I03：工具柜标签不全；预计11月13日补齐。负责人未登记。状态：待处理。\\n问题I04：巡检记录缺10月31日签字；已发出补正通知，尚未收到补正记录。状态：待核实。\\n问题I05：西侧围栏松动；建议复核固定方式，但未作出故障原因结论。状态：待复核。\"}, {\"type\": \"task_progress\", \"progress\": {\"schema_version\": \"execution-task-progress.v2\", \"request_id\": \"kit-C02\", \"agent_run_id\": \"cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2\", \"sequence\": 17, \"plan_revision\": 0, \"phase\": \"delivery\", \"status\": \"limited\", \"nodes\": [], \"started_at\": \"2026-11-10T04:33:52.818829Z\", \"elapsed_ms\": 747, \"operations\": [{\"operation_id\": \"op-2f1d980d4be388fe\", \"ordinal\": 1, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"理解请求与选择操作\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:52.931404Z\", \"finished_at\": \"2026-11-10T04:33:52.978663Z\", \"elapsed_ms\": 53, \"reason_code\": null}, {\"operation_id\": \"op-b51d8da386407865\", \"ordinal\": 2, \"kind\": \"read\", \"status\": \"completed\", \"label\": \"读取附件\", \"detail\": \"累计已读 8/8 个原文片段；本次新增 8 个\", \"source_ref\": \"att_8eb0ca5d19284f13a07eacc5634862c5\", \"source_name\": \"inspection.docx\", \"started_at\": \"2026-11-10T04:33:53.000684Z\", \"finished_at\": \"2026-11-10T04:33:53.095030Z\", \"elapsed_ms\": 81, \"reason_code\": null}, {\"operation_id\": \"op-6edfa4598ddd1789\", \"ordinal\": 3, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"核对工具结果并决定下一步\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.147596Z\", \"finished_at\": \"2026-11-10T04:33:53.198760Z\", \"elapsed_ms\": 51, \"reason_code\": null}, {\"operation_id\": \"op-6a70321d1affe571\", \"ordinal\": 4, \"kind\": \"query\", \"status\": \"failed\", \"label\": \"查询获准指标\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.223822Z\", \"finished_at\": \"2026-11-10T04:33:53.283475Z\", \"elapsed_ms\": 47, \"reason_code\": \"AGENT_QUERY_EXECUTION_FAILED\"}, {\"operation_id\": \"op-47b5133f4d8f9dd0\", \"ordinal\": 5, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"核对工具结果并决定下一步\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.339453Z\", \"finished_at\": \"2026-11-10T04:33:53.380515Z\", \"elapsed_ms\": 44, \"reason_code\": null}, {\"operation_id\": \"op-7e30e6da888666dd\", \"ordinal\": 6, \"kind\": \"analyze\", \"status\": \"completed\", \"label\": \"整理分析候选\", \"detail\": \"已提交给既有处理或核验流程，任务是否完成以最终交付为准。\", \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.402536Z\", \"finished_at\": \"2026-11-10T04:33:53.458089Z\", \"elapsed_ms\": 42, \"reason_code\": null}, {\"operation_id\": \"op-fcbc236c8f5b1cfb\", \"ordinal\": 7, \"kind\": \"verify\", \"status\": \"completed\", \"label\": \"核对原文与分析结果\", \"detail\": null, \"source_ref\": null, \"source_name\": null, \"started_at\": \"2026-11-10T04:33:53.518503Z\", \"finished_at\": \"2026-11-10T04:33:53.540524Z\", \"elapsed_ms\": 22, \"reason_code\": null}], \"omitted_operation_count\": 0}}, {\"type\": \"done\", \"request_id\": \"kit-C02\", \"latency_ms\": 759, \"message_id\": null}]"
+        }
+      ]
+    },
+    {
+      "node": "test_batch3_G02_independent_sqlite_baseline[asyncio]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "actual_tool_calls",
+          "value": "[[\"sales_order_count\", \"2025-04-01\", \"2025-07-01\"]]"
+        },
+        {
+          "name": "actual_rows",
+          "value": "[[\"2025-04\", 2], [\"2025-05\", 1], [\"2025-06\", 3]]"
+        },
+        {
+          "name": "run_id",
+          "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+        },
+        {
+          "name": "request_id",
+          "value": "kit-G02"
+        }
+      ]
+    },
+    {
+      "node": "test_batch3_G08_single_request_timing[asyncio]",
+      "status": "PASS",
+      "controlled_evidence": [
+        {
+          "name": "run_id",
+          "value": "cceddbfd296619a914377f76f58f0d715e3919556857add0383d20d0c6026cf2"
+        },
+        {
+          "name": "request_id",
+          "value": "kit-G08"
+        },
+        {
+          "name": "single_request",
+          "value": "{\"first_event_ms\": 0.03739999374374747, \"first_answer_ms\": 217.86489995429292, \"total_ms\": 247.5976999849081, \"model_calls\": 1, \"tools\": 0, \"file_count\": 0, \"input_tokens\": null, \"output_tokens\": null}"
+        }
+      ]
+    }
+  ],
+  "c02_additional_same_run_assertions": {
+    "technical_failure_disclosed": true,
+    "raw_exception_hidden": true,
+    "final_task_status": "limited",
+    "warning_code": "AGENT_QUERY_EXECUTION_FAILED"
+  },
+  "edited_test_hashes": [
+    {
+      "path": "apps/api/app/tests/test_bounded_query_delivery.py",
+      "sha256": "cdc5c9fa6ad35e72c892aac68d02f0e0a00b61bb8840692cd0551596a6e28cd5"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_query_adapter.py",
+      "sha256": "99199c28f265c6d3fe3b8f177ecadc40d5434c9e32146249ccb116727c8477de"
+    },
+    {
+      "path": "apps/api/app/tests/test_bounded_agent_workflow.py",
+      "sha256": "94c69dcb438a25945854d1ae57eecde3788f8147f1aa03dde63e5aaf92e3f498"
+    },
+    {
+      "path": "apps/api/app/tests/test_xlsx_normalization.py",
+      "sha256": "d6293bf1354dd6979d3c6a54e6d11d4f9cbf0563f9f875d7dd683e4267f31499"
+    },
+    {
+      "path": "apps/api/app/tests/test_chat_attachment_office_originals.py",
+      "sha256": "de0f0f50b1870a106f246ba9a85a9564649ac6131e35661adac45942bb10eeb4"
+    },
+    {
+      "path": "apps/api/app/tests/test_routing_intent_time_regression.py",
+      "sha256": "724834def135c9f2ab918fade5379021db23b30a0c2512e476b7948f087b9410"
+    },
+    {
+      "path": "apps/api/app/tests/test_conversation_agent.py",
+      "sha256": "447d2a25379d367c167a7050dc00e47af275635fec458ac2e53479386842845f"
+    }
+  ],
+  "rollback_patch": {
+    "path": ".tmp/verification/fr10/production.patch",
+    "sha256": "43ce6936224279b06b027bd1d73979c65c608cb11ad18725c3f04fce7140855f",
+    "instruction": "Check current hashes and intervening edits; reverse only this increment, not the whole worktree."
+  },
+  "static_check": {
+    "tool": "ruff",
+    "rules": [
+      "F821",
+      "F822",
+      "F823"
+    ],
+    "result": "PASS",
+    "scope": "8 production and 7 edited test files; not full lint"
+  }
+}

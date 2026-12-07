@@ -1,0 +1,85 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "公司2030年火星驻地员工的出差补贴是多少？请只依据知识库，资料不足就说明。",
+    "session_id": "c136880be41a46cabd285d335c91b447",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "0ceb6e82-a038-4edf-bb44-5946b30a2c13",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 15.323630300001241,
+  "first_result_seconds": 15.158017400000972,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "cd2238d5-f915-408b-80b2-922d50a4c068",
+      "session_id": "c136880be41a46cabd285d335c91b447",
+      "timestamp": "2026-11-02T06:50:29.892956+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "cd2238d5-f915-408b-80b2-922d50a4c068",
+        "agent_run_id": "8da6e26e9b84f63e5e0b9d8987382f4fc9a22e43948dc2ed4ca5344c415f0009",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "delivery",
+        "status": "completed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "answer_delta",
+      "content": "根据您提供的信息，我无法回答该问题，原因如下：\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "1. **知识库/附件无相关资料**：本次请求未附带任何附件，也没有可读取的文档包含\"火星驻地员工出差补贴\"的相关信息。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "2. **获准查询指标不覆盖该内容**：当前已批准的只读指标仅涉及销售订单数、销售额、实际应付金额、出库运单数量和配送吨数，均与"
+    },
+    {
+      "type": "answer_delta",
+      "content": "员工出差补贴无关，无法通过 `fixed_monthly_query` 获取此类人事/差旅数据。\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "\n"
+    },
+    {
+      "type": "answer_delta",
+      "content": "**结论**：资料不足，无法确定公司2030年火星驻地员工的出差补贴标准。建议查阅公司人事或差旅管理制度相关文档，或联系主管部门"
+    },
+    {
+      "type": "answer_delta",
+      "content": "获取该信息。"
+    },
+    {
+      "type": "done",
+      "request_id": "cd2238d5-f915-408b-80b2-922d50a4c068",
+      "latency_ms": 10469
+    }
+  ]
+}

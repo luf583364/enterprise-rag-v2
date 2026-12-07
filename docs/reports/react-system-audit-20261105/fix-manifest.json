@@ -1,0 +1,86 @@
+{
+  "date": "2026-11-05",
+  "scope": "audit A1-A5 correctness repairs; A6-A12 scheduled next",
+  "real_model_calls": 0,
+  "business_database_calls": 0,
+  "shared_service_restarts": 0,
+  "runtime_loaded": "not verified",
+  "existing_flag": {
+    "name": "FF_V2_BOUNDED_CHAT_AGENT_V1",
+    "root_env_value": "true",
+    "changed": false,
+    "new_flags": []
+  },
+  "checks": {
+    "fix-backend-final.xml": {
+      "tests": 194,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "fix-adjacent.xml": {
+      "tests": 51,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "fix-query-final.xml": {
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "fix-last-seams.xml": {
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "fix-frontend.xml": {
+      "tests": 125,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "fix-history-ui.xml": {
+      "tests": 153,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "unique_case_count": 528,
+  "all_recorded_cases_passed": true,
+  "source_sha256": {
+    "apps/api/app/api/bounded_agent.py": "da96539aa577b293bf4d79d9fd38636bb3ddc306659f3868f966408c97ff437e",
+    "apps/api/app/application/bounded_chat_agent.py": "88ee6d8e24701947f7bedf0ff485d41ed0f5a2e5b319db0e33ed7892bba08668",
+    "apps/api/app/application/bounded_agent_delivery.py": "4c69344beac62c060a20d4c6c8796e3d87ee7619d8ec33e2bbcb7a34db69f470",
+    "apps/api/app/application/bounded_agent_progress.py": "00754638a195495df24399e0a2ea78f13fd04c95684d634c3a761706ed28bfd8",
+    "apps/api/app/application/report_snapshot_v4_projection.py": "2c01a0010d1d04506fedc50474bf70520e822587e1f90d04000001685615acfb",
+    "apps/api/app/domain/agent_run/task_progress_v2.py": "cbc46363608074f5f32a9de3f5e14f2e94a253b1f81e11d60e528965736c8eb8",
+    "apps/api/app/domain/query_routing/lf_metric_intent.py": "df7eb7abd7519780e65db557d1a6045334ed666b47b81780e6e03548646ab2e4",
+    "apps/api/app/schemas/events.py": "db5e47c6d86ddd386a16738b74caba25f5d00201bda46a0f96058c5b6f39a446",
+    "apps/api/app/schemas/chat.py": "7705702ed56e53d565c28acd72310feb4f0519bf71ae0f1a9e7b07017f6a5d9f",
+    "apps/api/app/schemas/sessions.py": "f13b9202a993f24cca525791fb1511cd85b060ae4ad5efc0ef360e0a3a770c90",
+    "packages/shared-types/src/events.ts": "d9f0cab4646e21b54a46924693277ee2194ab3ffd9dd793df644745a119a679d",
+    "packages/shared-types/src/chat.ts": "79f22588daa01b3bfa01de68f6756d2005c10a26cf031089a60538782e0ebd98",
+    "packages/shared-types/src/business.ts": "24be109c12b3b1e514bff08ded5e64fe531d657ad5e1e853490327b545f66846",
+    "apps/web/src/types/events.ts": "25486d026bc0cb40c04ba89cacb2b2bbb376cc5aa7d847ef615d3c6300a81078",
+    "apps/web/src/types/sessions.ts": "144b337c1b83fe7d048501f1c326096f5208085f267483faf60f0a50fdc20fa8",
+    "apps/web/src/api/business.ts": "06e12f2af9ea0a43792393f3f569a299c415c3d668c36206991569d9d2164234",
+    "apps/web/src/stores/chat.ts": "b48d3a482e0bba9cd4ad95de2732d00b7e113546de2c3865ecc33e9753a05040",
+    "apps/web/src/stores/dialogue.ts": "e442b4445d67b8e461cef3bc1973f6b8ecb545d90ea5f21bc330bf7b4d06fa81",
+    "apps/web/src/utils/citationSources.ts": "07e11b487c4e581301d0a8c15ac62e41a781a859ca1fdfc40df2f47875c71fac",
+    "apps/web/src/utils/sseParser.ts": "df4e9d9395375da8a3be2b9a9a674753e3a467fc184c933ca175701318fd1c56",
+    "apps/web/src/components/EvidenceDrawer.vue": "55aaa52120b40ee1f71efbe2b25903ba402d0bab0515b1bc681c36d909e361b0",
+    "apps/web/src/components/ExecutionTaskProgress.vue": "7082bace63b45e4ac4e1e0718f2d0728e7f31059c67c8d3ea675f10f7faa3111"
+  },
+  "typescript": "vue-tsc --noEmit exit 0",
+  "diff_check": "targeted git diff --check exit 0",
+  "limitations": [
+    "Synthetic providers and data, not real model/business acceptance",
+    "Shared process source loading not verified",
+    "DSH not executed",
+    "A6 knowledge observation handoff and A7 context/no-progress remain open"
+  ]
+}

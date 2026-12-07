@@ -1,0 +1,7 @@
+{
+  "error": "source-sync record still described previous candidate",
+  "stage": "before reservation, login or external dispatch",
+  "provider_calls": 0,
+  "condition_changed": "actual snapshot manifest rechecked and source-sync record updated; no source or frozen input changed",
+  "candidate_version": "14e71ba5b608be114c2366a98feff69c604cc845a3e297c021794f2f6c1c2b78"
+}

@@ -1,0 +1,11 @@
+{
+  "case_id": "C01_missing_status_and_needed_information",
+  "kind": "offline_saved_response_replay_only",
+  "calls": 2,
+  "guard_errors_in_order": [
+    "units[R2].uncertainty: answer quote must occur in substantive candidate content (C2), not source text or a reviewer-created answer; units[R2].resolution: answer quote must occur in substantive candidate content (C2), not source text or a reviewer-created answer",
+    "units[R2].uncertainty: answer quote must occur in substantive candidate content (C2), not source text or a reviewer-created answer; units[R2].resolution: answer quote must occur in substantive candidate content (C2), not source text or a reviewer-created answer"
+  ],
+  "failure_code": "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+  "second_R2_equal_first": true
+}

@@ -1,0 +1,260 @@
+[
+  {
+    "case": "ui-sales-2025",
+    "run_id": "66eb3750cad52ab0d1760543ab0b4eea5da1d5a52397237fa9a31873661b50bf",
+    "months": [
+      "2025-01",
+      "2025-02",
+      "2025-03",
+      "2025-04",
+      "2025-05",
+      "2025-06",
+      "2025-07",
+      "2025-08",
+      "2025-09",
+      "2025-10",
+      "2025-11",
+      "2025-12"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 1,
+    "history_links": true
+  },
+  {
+    "case": "ui-sales-2024",
+    "run_id": "80fb4ce242ab941f55d8b1d6530ffd9bc89d7b9b3d394c47ee84effc41c4fdbf",
+    "months": [
+      "2024-01",
+      "2024-02",
+      "2024-03",
+      "2024-04",
+      "2024-05",
+      "2024-06",
+      "2024-07",
+      "2024-08",
+      "2024-09",
+      "2024-10",
+      "2024-11",
+      "2024-12"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 1,
+    "history_links": true
+  },
+  {
+    "case": "candidate07-two-quarters",
+    "run_id": "9ae0adf7f94f154a56709bed44c4918e25850d9d16b8b829ff3223bc7a75bd9e",
+    "months": [
+      "2025-01",
+      "2025-02",
+      "2025-03",
+      "2025-07",
+      "2025-08",
+      "2025-09"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 0,
+    "history_links": true
+  },
+  {
+    "case": "candidate07-cross-year",
+    "run_id": "f66c8603fabfe806ed86f9164457bb8017bf0aa11d62f8d476d37bc7709989c1",
+    "months": [
+      "2024-10",
+      "2024-11",
+      "2024-12",
+      "2025-01",
+      "2025-02",
+      "2025-03"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 1,
+    "history_links": true
+  },
+  {
+    "case": "final-comparison",
+    "run_id": "c266713e82b5e2037beb30a31e3542084c7f2b5a539b258d983fccc707fed71c",
+    "months": [
+      "2024-01",
+      "2024-02",
+      "2024-03",
+      "2024-04",
+      "2024-05",
+      "2024-06",
+      "2024-07",
+      "2024-08",
+      "2024-09",
+      "2024-10",
+      "2024-11",
+      "2024-12",
+      "2025-01",
+      "2025-02",
+      "2025-03",
+      "2025-04",
+      "2025-05",
+      "2025-06",
+      "2025-07",
+      "2025-08",
+      "2025-09",
+      "2025-10",
+      "2025-11",
+      "2025-12"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 1,
+    "history_links": true
+  },
+  {
+    "case": "final-long-7",
+    "run_id": "da7e526447539ff328ce67dbc3ee863ef98682cd1f464731ae3cf632c2abd060",
+    "months": [
+      "2024-01"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 1,
+    "history_links": true
+  },
+  {
+    "case": "final-clarification-1",
+    "run_id": "6b2d2a7c11513f78708715f01ff963b280a72e0216f33f00cebad834f52c1184",
+    "months": [
+      "2025-01",
+      "2025-02",
+      "2025-03"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 0,
+    "history_links": true
+  },
+  {
+    "case": "measured-sales",
+    "run_id": "32f71e527855a853e6adf967c54359c6352c4b8ace05efe0c45dcbde95f1bfd6",
+    "months": [
+      "2025-01",
+      "2025-02",
+      "2025-03",
+      "2025-04",
+      "2025-05",
+      "2025-06",
+      "2025-07",
+      "2025-08",
+      "2025-09",
+      "2025-10",
+      "2025-11",
+      "2025-12"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 1,
+    "history_links": true
+  },
+  {
+    "case": "final-integrated-sales-2024",
+    "run_id": "10112ab851ed2a687b9c5bb40a8b2053e078e6424a4d6e7f3a89508287e78571",
+    "months": [
+      "2024-01",
+      "2024-02",
+      "2024-03",
+      "2024-04",
+      "2024-05",
+      "2024-06",
+      "2024-07",
+      "2024-08",
+      "2024-09",
+      "2024-10",
+      "2024-11",
+      "2024-12"
+    ],
+    "independent_values_match": true,
+    "downloaded_files_verified": 1,
+    "history_links": true
+  },
+  {
+    "case": "ui-meeting",
+    "run_id": "48e9e16954a7ca84dfab14890b5a72e2e6fc7a3b2c57716e4f94738c18038947",
+    "actual_download_three_rows_match": true,
+    "missing_values_not_invented": true
+  },
+  {
+    "case": "ui-chat",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "ui-followup",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "candidate04-rewrite",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "candidate04-discuss",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-clarification-0",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-clarification-2",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-long-0",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-long-1",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-long-2",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-long-3",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-long-4",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-long-5",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "final-long-6",
+    "tool_calls": 0,
+    "files": 0
+  },
+  {
+    "case": "ui-rag",
+    "source_page": 1,
+    "original_image_manually_checked": true,
+    "history_citation_opened": true
+  },
+  {
+    "case": "final-counts.csv",
+    "independent_fixture_fields_match": true
+  },
+  {
+    "case": "final-missing-header.csv",
+    "independent_fixture_fields_match": true
+  },
+  {
+    "case": "candidate07-premise",
+    "independent_fixture_fields_match": true
+  }
+]

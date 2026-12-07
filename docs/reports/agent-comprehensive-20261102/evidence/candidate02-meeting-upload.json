@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "attachment_ref": "att_39df2e6c26a144eca0c06c0ffa4c41a4",
+    "file_name": "meeting.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "size_bytes": 36781,
+    "source_type": "document",
+    "status": "ready",
+    "content_truncated": false
+  }
+}

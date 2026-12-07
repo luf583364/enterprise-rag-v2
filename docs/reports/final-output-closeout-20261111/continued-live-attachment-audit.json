@@ -1,0 +1,199 @@
+{
+  "case": "07",
+  "frozen_sha256": "2bee00d1e8096bb5b3d92b092997155e96c8b9ce438c09f97a9059771b78f302",
+  "fixture_sha256": "b18fd86db5426f5d0562564b610fed688a73ac3bf05ad8a6564ed02eee4364bf",
+  "shared_env_sha256": "5fd162744a1410a31c0b0de0781f60f9144db10ac4573ddcafb54cc42c0e80d6",
+  "approved_limits": {
+    "calls": 64,
+    "tokens": 800000,
+    "seconds": 3600,
+    "deadline_epoch": 1794450350.0
+  },
+  "actual_usage": {
+    "charged_calls": 47,
+    "actual_tokens": 419097
+  },
+  "startup_failures": {
+    "count": 2,
+    "calls": 0,
+    "tokens": 0,
+    "reason": "Windows long path in isolated state manifest temporary file"
+  },
+  "runs": [
+    {
+      "instance": "a",
+      "source_manifest_sha256": "bae61b6ee07eb5d704a6819e16e1ee4075a3ebd0714201474eda033e83fbb385",
+      "loaded_alignment_sha256": "05672369ec8d224bd8e961b29cb4e7e79ea75baaffca2f94d7d6710bf7ec9a5b",
+      "charged_calls": 26,
+      "actual_tokens": 249834,
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 26,
+      "budget_stops": [
+        {
+          "reason": "TOKEN_LIMIT",
+          "reserve": 155881,
+          "at": 1794447021.7977352,
+          "waited_seconds": 0.002008600000408478
+        }
+      ],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 120.383,
+      "done": true,
+      "sse_body_sha256": "839b1134fc6063179ef4ceccea7e9d48fd092ccb16831adbb57e894e292b05fd",
+      "history_body_sha256": "839b1134fc6063179ef4ceccea7e9d48fd092ccb16831adbb57e894e292b05fd",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "partial",
+      "last_progress": "limited",
+      "error_codes": [],
+      "passed": false,
+      "outcome": "acceptance_token_reservation_blocked_partial",
+      "uncovered": [
+        "exact scope of current A01 pending work",
+        "warranty duration and owner"
+      ],
+      "final_answer_file": "continued-live-attachment-a.md"
+    },
+    {
+      "instance": "b",
+      "source_manifest_sha256": "bae61b6ee07eb5d704a6819e16e1ee4075a3ebd0714201474eda033e83fbb385",
+      "loaded_alignment_sha256": "05672369ec8d224bd8e961b29cb4e7e79ea75baaffca2f94d7d6710bf7ec9a5b",
+      "charged_calls": 21,
+      "actual_tokens": 169263,
+      "reserved_calls": 0,
+      "reserved_tokens": 0,
+      "provider_response_count": 21,
+      "budget_stops": [],
+      "events_present": true,
+      "history_present": true,
+      "seconds": 86.572,
+      "done": true,
+      "sse_body_sha256": "fafa38094b53ee39d65d2aabcf78d136ce8a07504df67386cddeea966ada77f6",
+      "history_body_sha256": "fafa38094b53ee39d65d2aabcf78d136ce8a07504df67386cddeea966ada77f6",
+      "history_body_equal": true,
+      "history_status": "complete",
+      "history_view_equal": true,
+      "view_status": "ready",
+      "last_progress": "completed",
+      "error_codes": [],
+      "passed": false,
+      "outcome": "ready_but_missing_explicit_A01_current_unknown",
+      "uncovered": [
+        "exact scope of current A01 pending work"
+      ],
+      "final_answer_file": "continued-live-attachment-b.md"
+    }
+  ],
+  "tested_at_authorization_window_asia_shanghai": [
+    "2026-11-12 09:25:50",
+    "2026-11-12 10:25:50"
+  ],
+  "new_candidate": {
+    "model_full_delivery_runs": 0,
+    "attachment_output_policy_revision": 14,
+    "local_backend": {
+      "tests": 225,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "local_frontend": {
+      "tests": 61,
+      "failures": 0
+    },
+    "unchanged_receipt_replay": [
+      {
+        "call_index": 10,
+        "receipt_sha256": "45156244b719e54493e904706ccb0714313076a4eb67fbaf2e582115ab66836c",
+        "separate_protocol_error": "units[U8] (claim.content.columns[6]): evidence: every positive unit requires a selected quote for support or relevant premise\nU8.parts[0]: evidence: every positive unit requires a selected quote for support or relevant premise",
+        "gap": "claim.content.rows[0][5] (U15): 所选引文未明确该字段无值或没有登记记录。请保留原文明确的状态与时点，并说明哪些信息无法确认。"
+      },
+      {
+        "call_index": 15,
+        "receipt_sha256": "7f1844bf84f4dfe36f4e4795088828b20b05ecf945e947538f90be459678329e",
+        "separate_protocol_error": null,
+        "gap": "claim.content.rows[0][5] (U15): 所选引文未明确该字段无值或没有登记记录。请保留原文明确的状态与时点，并说明哪些信息无法确认。"
+      }
+    ],
+    "version_hashes": {
+      "apps/api/app/domain/generation/answer_presentation.py": "d35a7f13e002e103fd238c73dd6cc753b40a376f4a528ee5d638a2427dd7b170",
+      "apps/api/app/domain/agent_run/attachment_document_template.py": "67eaae387c7271e364e652f39ed666a66a572bf549c8cc43ad5e8872207a04e5",
+      "apps/api/app/application/orchestration/bounded_chat_agent.py": "dca874debd47cbf51cd89a3639caa9f87f76804e371cbf99a1e3db6ba5feba5f",
+      "apps/api/app/application/analysis/attachment_semantic_entailment_verifier.py": "b824592f23e8f45de6f7492cc891a301c3af075ec4c765ec728d7f6d90921c0f",
+      "apps/api/app/application/analysis/attachment_verification_alignment.py": "6c037b6694e4ce6fc7e4ce436b1c7c3913cbbb3e155342096fa676fc751df2b6",
+      "apps/web/src/components/DynamicResultTable.vue": "5040ef2ecd27676a80473817f5883a86a3ac135961c19f4dc2aaba5d217107ad",
+      "apps/web/src/components/delivery/DeliveryTableBlock.vue": "d5e7573f430f1c77fe844d6213089386e760dd14a8e43bd0c3f3efeb11a26da7"
+    }
+  },
+  "browser_replay_on_new_copy_components": {
+    "checks": [
+      {
+        "case": "07",
+        "instance": "a",
+        "kind": "actual_API_final_history_in_current_theme",
+        "historyBodyEqual": true,
+        "status": "partial",
+        "copyWitnesses": [
+          "DEMO-A01",
+          "DEMO-B02",
+          "DEMO-C03"
+        ],
+        "metrics": {
+          "viewportFits": true,
+          "tables": [
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 4,
+              "reachable": true
+            }
+          ]
+        }
+      },
+      {
+        "case": "07",
+        "instance": "b",
+        "kind": "actual_API_final_history_in_current_theme",
+        "historyBodyEqual": true,
+        "status": "ready",
+        "copyWitnesses": [
+          "DEMO-A01",
+          "DEMO-B02",
+          "DEMO-C03",
+          "保修",
+          "负责人"
+        ],
+        "metrics": {
+          "viewportFits": true,
+          "tables": [
+            {
+              "rows": 4,
+              "reachable": true
+            },
+            {
+              "rows": 4,
+              "reachable": true
+            }
+          ]
+        }
+      }
+    ],
+    "all_rendered_table_rows_preserved": true,
+    "duplicated_hidden_table_labels_and_scroll_prompts_removed": true,
+    "external_requests": 0,
+    "page_errors": 0,
+    "theme": {
+      "color": "original",
+      "background": "white"
+    },
+    "page_files": [
+      "continued-live-07-partial-page.png",
+      "continued-live-07-page.png"
+    ]
+  }
+}

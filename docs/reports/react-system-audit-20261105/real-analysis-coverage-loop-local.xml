@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="9.011" timestamp="2026-11-05T20:52:18.448850+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_explicitly_requested_content_cannot_be_silently_omitted_from_draft[advice]" time="2.475"><failure message="AssertionError: assert ('read' == 'revision_required'&#10;  &#10;  - revision_required&#10;  + read)">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.react-a6-real/coverage-probe-tmp/test_explicitly_requested_cont0')
+missing = 'advice'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('missing', ['advice', 'current_status_and_confirmation'])
+    async def test_explicitly_requested_content_cannot_be_silently_omitted_from_draft(tmp_path, missing):
+        import json
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentDraftReviewV1
+        from app.domain.query_routing.hashing import canonical_sha256
+        from app.tests.test_bounded_chat_agent import request
+    
+        documents = [
+            {'slot':'conclusion','body':'记录列出检查步骤。'},
+            {'slot':'overview','body':'交接检查。'},
+            {'slot':'finding','title':'检查','body':'记录要求检查阀门。'},
+        ]
+        recommendation = {'slot':'recommendation','body':'建议安排复核。','audience':'读者'}
+        if missing == 'advice':
+            message = '请分析交接记录，列出关键发现和可执行建议。'
+            gaps = [{'requirement_id':'R2','requirement':'可执行建议','reason':'尚未提供实际可执行的建议。'}]
+            additions = [recommendation]
+        else:
+            message = '请分析交接记录，列出当前执行状态、缺失或待确认事项和可执行建议。'
+            documents.append(recommendation)
+            gaps = [
+                {'requirement_id':'R2','requirement':'当前执行状态','reason':'仅提到检查要求，没有说明当前状态。'},
+                {'requirement_id':'R3','requirement':'缺失或待确认事项','reason':'没有指出缺失字段或需确认的信息。'},
+            ]
+            additions = [
+                {'slot':'finding','title':'当前执行状态','body':'未记录检查结果，无法确认检查是否已执行。'},
+                {'slot':'finding','title':'待确认事项','body':'需确认实际执行时间和检查结果。'},
+            ]
+        chat = request(attachment_refs=['attachment']).model_copy(update={'message':message})
+        claims = [{'source_refs':['attachment'],'document':doc} for doc in documents]
+        added_claims = [{'source_refs':['attachment'],'document':doc} for doc in additions]
+        submitted = []
+    
+        async def legacy(*args, **kwargs):
+            candidate = kwargs['attachment_analysis_draft']
+            submitted.append(candidate)
+            first = len(submitted) == 1
+            if first:
+                kwargs['attachment_draft_review_consumer'](AttachmentDraftReviewV1(
+                    request_id=kwargs['request_id_override'],draft_hash=canonical_sha256(candidate),
+                    rejected_documents=[],missing_requirements=gaps,allowed_source_refs=['attachment']))
+            else:
+                assert 'attachment_draft_review_consumer' not in kwargs
+                assert candidate.claims[:len(claims)] == submitted[0].claims
+            kwargs['delivery_view_consumer'](View(view_model_id='coverage',status='partial' if first else 'ready',blocks=[]))
+            yield AnswerDeltaEvent(content='缺项草稿' if first else '\n'.join(doc['body'] for doc in additions))
+            yield DoneEvent(request_id='test-request', latency_ms=1)
+    
+        state, inputs, events, _ = await run_agent(tmp_path,[('read_attachment',{'attachment_ref':'attachment'}),
+            ('submit_attachment_analysis',{'draft':{'claims':claims}}),
+            ('revise_attachment_analysis',{'additions':added_claims})],
+            chat_request=chat, delegate=legacy,
+            read=lambda:[NS(source_id='attachment',text='记录要求检查阀门。未记录检查结果和实际执行时间。',content_sha256='a'*64,
+                           text_sha256='b'*64,source_version='1')])
+        feedback = json.loads([m for m in inputs[-1]['messages'] if m['role']=='tool'][-1]['content'])
+&gt;       assert feedback['status'] == 'revision_required' and not feedback['rejected_documents']
+E       AssertionError: assert ('read' == 'revision_required'
+E         
+E         - revision_required
+E         + read)
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:351: AssertionError</failure></testcase><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_explicitly_requested_content_cannot_be_silently_omitted_from_draft[current_status_and_confirmation]" time="0.621"><failure message="AssertionError: assert ('read' == 'revision_required'&#10;  &#10;  - revision_required&#10;  + read)">tmp_path = WindowsPath('E:/TraeWorkStation/enterprise-rag-v2/tests/.react-a6-real/coverage-probe-tmp/test_explicitly_requested_cont1')
+missing = 'current_status_and_confirmation'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('missing', ['advice', 'current_status_and_confirmation'])
+    async def test_explicitly_requested_content_cannot_be_silently_omitted_from_draft(tmp_path, missing):
+        import json
+        from app.domain.agent_run.attachment_analysis_draft import AttachmentDraftReviewV1
+        from app.domain.query_routing.hashing import canonical_sha256
+        from app.tests.test_bounded_chat_agent import request
+    
+        documents = [
+            {'slot':'conclusion','body':'记录列出检查步骤。'},
+            {'slot':'overview','body':'交接检查。'},
+            {'slot':'finding','title':'检查','body':'记录要求检查阀门。'},
+        ]
+        recommendation = {'slot':'recommendation','body':'建议安排复核。','audience':'读者'}
+        if missing == 'advice':
+            message = '请分析交接记录，列出关键发现和可执行建议。'
+            gaps = [{'requirement_id':'R2','requirement':'可执行建议','reason':'尚未提供实际可执行的建议。'}]
+            additions = [recommendation]
+        else:
+            message = '请分析交接记录，列出当前执行状态、缺失或待确认事项和可执行建议。'
+            documents.append(recommendation)
+            gaps = [
+                {'requirement_id':'R2','requirement':'当前执行状态','reason':'仅提到检查要求，没有说明当前状态。'},
+                {'requirement_id':'R3','requirement':'缺失或待确认事项','reason':'没有指出缺失字段或需确认的信息。'},
+            ]
+            additions = [
+                {'slot':'finding','title':'当前执行状态','body':'未记录检查结果，无法确认检查是否已执行。'},
+                {'slot':'finding','title':'待确认事项','body':'需确认实际执行时间和检查结果。'},
+            ]
+        chat = request(attachment_refs=['attachment']).model_copy(update={'message':message})
+        claims = [{'source_refs':['attachment'],'document':doc} for doc in documents]
+        added_claims = [{'source_refs':['attachment'],'document':doc} for doc in additions]
+        submitted = []
+    
+        async def legacy(*args, **kwargs):
+            candidate = kwargs['attachment_analysis_draft']
+            submitted.append(candidate)
+            first = len(submitted) == 1
+            if first:
+                kwargs['attachment_draft_review_consumer'](AttachmentDraftReviewV1(
+                    request_id=kwargs['request_id_override'],draft_hash=canonical_sha256(candidate),
+                    rejected_documents=[],missing_requirements=gaps,allowed_source_refs=['attachment']))
+            else:
+                assert 'attachment_draft_review_consumer' not in kwargs
+                assert candidate.claims[:len(claims)] == submitted[0].claims
+            kwargs['delivery_view_consumer'](View(view_model_id='coverage',status='partial' if first else 'ready',blocks=[]))
+            yield AnswerDeltaEvent(content='缺项草稿' if first else '\n'.join(doc['body'] for doc in additions))
+            yield DoneEvent(request_id='test-request', latency_ms=1)
+    
+        state, inputs, events, _ = await run_agent(tmp_path,[('read_attachment',{'attachment_ref':'attachment'}),
+            ('submit_attachment_analysis',{'draft':{'claims':claims}}),
+            ('revise_attachment_analysis',{'additions':added_claims})],
+            chat_request=chat, delegate=legacy,
+            read=lambda:[NS(source_id='attachment',text='记录要求检查阀门。未记录检查结果和实际执行时间。',content_sha256='a'*64,
+                           text_sha256='b'*64,source_version='1')])
+        feedback = json.loads([m for m in inputs[-1]['messages'] if m['role']=='tool'][-1]['content'])
+&gt;       assert feedback['status'] == 'revision_required' and not feedback['rejected_documents']
+E       AssertionError: assert ('read' == 'revision_required'
+E         
+E         - revision_required
+E         + read)
+
+apps\api\app\tests\test_bounded_agent_verified_delivery.py:351: AssertionError</failure></testcase></testsuite></testsuites>

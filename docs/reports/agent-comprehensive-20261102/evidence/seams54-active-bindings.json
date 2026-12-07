@@ -1,0 +1,22 @@
+{
+  "active_release_id": "e09b7217a98d4731b711fda674df44cb",
+  "activation_revision": 39,
+  "bindings": [
+    {
+      "purpose_id": "answer",
+      "network_mode": "connected",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_id": "deepseek-flash",
+      "reasoning_effort": null
+    },
+    {
+      "purpose_id": "attachment_analysis",
+      "network_mode": "connected",
+      "timeout_seconds": 60,
+      "max_output_tokens": null,
+      "model_id": "glm-5.1",
+      "reasoning_effort": null
+    }
+  ]
+}

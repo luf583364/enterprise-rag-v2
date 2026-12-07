@@ -1,0 +1,24 @@
+{
+  "candidate_chars": 1734,
+  "candidate_tokens": 1026,
+  "model": "deepseek-v4-pro",
+  "error": "2 validation errors for AttachmentAnalysisDraftV1\nclaims.0\n  Value error, draft text exceeds document field bounds [type=value_error, input_value={'source_refs': ['att_20d...上述执行标准。'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error\nclaims\n  Tuple should have at least 1 item after validation, not 0 [type=too_short, input_value=[{'source_refs': ['att_20...述执行标准。'}}], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.13/v/too_short",
+  "locations": [
+    {
+      "type": "value_error",
+      "loc": [
+        "claims",
+        0
+      ],
+      "msg": "Value error, draft text exceeds document field bounds"
+    },
+    {
+      "type": "too_short",
+      "loc": [
+        "claims"
+      ],
+      "msg": "Tuple should have at least 1 item after validation, not 0"
+    }
+  ],
+  "new_model_calls": 0
+}

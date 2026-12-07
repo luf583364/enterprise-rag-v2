@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "file": "apps/api/app/application/orchestration/bounded_chat_agent.py",
+      "tested_sha256": "e141d99ed627b5ba5fe519d9dc1d9ab7b2681ce3e14e1584609986b62756e152",
+      "workspace_sha256_at_closeout": "f0c086cb6438699c4f0fd999191ceace86b40783246c6d5eb5dbc8cc2eadb292",
+      "modified_epoch": 1794454837.5621908,
+      "loaded_by_revision17_acceptance": false
+    },
+    {
+      "file": "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+      "tested_sha256": "acb2a5f365c49e6ffd0ec346025ca9fa1e1e395cdc42925e7f028f7ce3949f65",
+      "workspace_sha256_at_closeout": "45fd6dc062d925eb21497b319a8418942a377457d68d6b0022d083c8add6b50f",
+      "modified_epoch": 1794454837.318602,
+      "loaded_by_revision17_acceptance": false
+    }
+  ],
+  "scope": "Concurrent observation-budget changes detected after the two isolated runs; preserved, not included in this acceptance.",
+  "tested_sources_retained": ".tmp\\verification\\fo16\\a\\after-run\\ws",
+  "overwritten": false,
+  "third_repair_batch_started": false
+}

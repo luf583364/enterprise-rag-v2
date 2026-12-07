@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="8" skipped="0" tests="59" time="39.161" timestamp="2026-10-26T20:17:53.939977+08:00" hostname="Shuker"><testcase classname="app.tests.test_managed_skill_runs" name="test_actual_primary_failure_reason_is_safely_persisted[OFFICE_FACT_NOT_VERIFIABLE-TOOL_EXECUTION_FAILED-failed-skill_primary_refused]" time="0.107" /><testcase classname="app.tests.test_managed_skill_runs" name="test_actual_primary_failure_reason_is_safely_persisted[OFFICE_MEETING_REVIEW_REQUIRED-OFFICE_MEETING_REVIEW_REQUIRED-failed-skill_meeting_review_required]" time="0.065" /><testcase classname="app.tests.test_managed_skill_runs" name="test_actual_primary_failure_reason_is_safely_persisted[OFFICE_MODEL_CALL_BUDGET_EXCEEDED-OFFICE_MODEL_CALL_BUDGET_EXCEEDED-failed-skill_run_budget_exceeded]" time="0.064" /><testcase classname="app.tests.test_managed_skill_runs" name="test_actual_primary_failure_reason_is_safely_persisted[OFFICE_MODEL_PROVIDER_TIMEOUT-OFFICE_MODEL_PROVIDER_TIMEOUT-timed_out-skill_run_timeout]" time="0.066" /><testcase classname="app.tests.test_managed_skill_runs" name="test_actual_primary_failure_reason_is_safely_persisted[TOOL_TIMEOUT-TOOL_TIMEOUT-timed_out-skill_run_timeout]" time="0.066" /><testcase classname="app.tests.test_managed_skill_runs" name="test_cancel_waits_for_worker_cleanup_and_rejects_late_delivery" time="0.125" /><testcase classname="app.tests.test_managed_skill_runs" name="test_current_grant_rechecked_after_primary_and_download_read" time="0.148" /><testcase classname="app.tests.test_managed_skill_runs" name="test_historical_workbook_download_rechecks_actual_formula_bytes[=SUM(1,2)-True]" time="0.117" /><testcase classname="app.tests.test_managed_skill_runs" name="test_historical_workbook_download_rechecks_actual_formula_bytes[=WEBSERVICE(&quot;https://example.invalid&quot;)-False]" time="0.109" /><testcase classname="app.tests.test_managed_skill_runs" name="test_idempotency_ignores_new_transport_ids_but_binds_payload" time="0.120" /><testcase classname="app.tests.test_managed_skill_runs" name="test_parallel_runs_keep_input_and_artifact_scope" time="0.195" /><testcase classname="app.tests.test_managed_skill_runs" name="test_queued_cancel_never_constructs_primary" time="0.065" /><testcase classname="app.tests.test_managed_skill_runs" name="test_revoke_while_running_denies_artifact_publication" time="0.116" /><testcase classname="app.tests.test_managed_skill_runs" name="test_shutdown_signals_worker_and_joins_before_return" time="0.118" /><testcase classname="app.tests.test_managed_skill_runs" name="test_snapshot_is_immutable_and_fail_closed_before_execution" time="0.064" /><testcase classname="app.tests.test_managed_skill_runs" name="test_snapshot_permission_rechecked_after_artifact_read" time="0.145" /><testcase classname="app.tests.test_managed_skill_runs" name="test_success_is_persisted_scoped_and_download_rechecks_sources" time="0.149" /><testcase classname="app.tests.test_managed_skill_runs" name="test_timeout_stops_worker_before_terminal_status" time="0.231" /><testcase classname="app.tests.test_managed_skill_runs" name="test_unconfirmed_process_cleanup_never_becomes_terminal[False]" time="0.065" /><testcase classname="app.tests.test_managed_skill_runs" name="test_unconfirmed_process_cleanup_never_becomes_terminal[True]" time="0.065" /><testcase classname="app.tests.test_managed_skill_runs" name="test_unverified_or_unbound_results_never_become_success[binding]" time="0.115" /><testcase classname="app.tests.test_managed_skill_runs" name="test_unverified_or_unbound_results_never_become_success[crash]" time="0.063" /><testcase classname="app.tests.test_managed_skill_runs" name="test_unverified_or_unbound_results_never_become_success[missing_blob]" time="0.254" /><testcase classname="app.tests.test_managed_skill_runs" name="test_unverified_or_unbound_results_never_become_success[phase]" time="0.114" /><testcase classname="app.tests.test_managed_skill_runs" name="test_verified_workbook_summary_survives_history_reload" time="0.122" /><testcase classname="app.tests.test_model_access_generator" name="test_real_sse_socket_yields_first_delta_before_provider_finishes" time="0.025" /><testcase classname="app.tests.test_model_access_ocr" name="test_actual_guarded_http_transport_and_no_legacy_transport" time="0.030" /><testcase classname="app.tests.test_model_access_rerank" name="test_actual_transport_sends_complete_authorized_wire_input" time="0.029" /><testcase classname="app.tests.test_office_artifacts" name="test_real_docx_bytes_are_inspected_and_staged_in_owner_run_scope" time="0.063" /><testcase classname="app.tests.test_office_copy_delivery_boundary" name="test_frozen_plan_and_content_identity_govern_derivatives[alias_full]" time="0.055" /><testcase classname="app.tests.test_office_copy_delivery_boundary" name="test_frozen_plan_and_content_identity_govern_derivatives[ordinary]" time="0.053" /><testcase classname="app.tests.test_office_copy_delivery_boundary" name="test_frozen_plan_and_content_identity_govern_derivatives[renamed_full]" time="0.035" /><testcase classname="app.tests.test_office_copy_delivery_boundary" name="test_frozen_plan_and_content_identity_govern_derivatives[selected]" time="0.035" /><testcase classname="app.tests.test_office_dsh_agent_worker" name="test_bare_host_execution_fails_closed_without_starting_harness" time="0.003"><failure message="PermissionError: acceptance barrier: network/subprocess disabled">apps\api\app\tests\test_office_dsh_agent_worker.py:305: in test_bare_host_execution_fails_closed_without_starting_harness
+    result = subprocess.run(
+E:\python3.12.8\Lib\subprocess.py:548: in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E:\python3.12.8\Lib\subprocess.py:1026: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+E:\python3.12.8\Lib\subprocess.py:1534: in _execute_child
+    sys.audit("subprocess.Popen", executable, args, cwd, env)
+docs\reports\acceptance-100-20261026-run01\run-isolated.py:53: in audit
+    raise PermissionError('acceptance barrier: network/subprocess disabled')
+E   PermissionError: acceptance barrier: network/subprocess disabled</failure></testcase><testcase classname="app.tests.test_office_dsh_agent_worker" name="test_broker_http_sse_preserves_tool_calls_and_usage" time="0.525" /><testcase classname="app.tests.test_office_dsh_agent_worker" name="test_broker_rejects_wrong_identity_before_host_message" time="0.515" /><testcase classname="app.tests.test_office_dsh_executor" name="test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_staged[False-None-240-False]" time="0.064" /><testcase classname="app.tests.test_office_dsh_executor" name="test_each_model_turn_re_resolves_authority_and_only_actual_bytes_are_staged[False-None-None-False]" time="0.062" /><testcase classname="app.tests.test_office_dsh_executor" name="test_preparation_time_and_calls_reduce_the_same_worker_budget[14]" time="0.058" /><testcase classname="app.tests.test_office_skill_chat" name="test_auth_session_revocation_during_execution_never_delivers" time="2.762"><failure message="AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'">apps\api\app\tests\test_office_skill_chat.py:532: in test_auth_session_revocation_during_execution_never_delivers
+    version = await publish(rig)
+              ^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_office_skill_chat.py:278: in publish
+    skill = catalog.publish(
+apps\api\app\application\managed_skill_catalog_service.py:419: in publish
+    require_acceptance = self._acceptance_enabled() and version.adapter_kind != "instruction"
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\managed_skill_setup.py:117: in &lt;lambda&gt;
+    acceptance_enabled=lambda: get_settings().flags.office_trial_acceptance_v1,
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_existing_run_retains_old_pin_after_new_publication" time="2.741"><failure message="AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'">apps\api\app\tests\test_office_skill_chat.py:444: in test_existing_run_retains_old_pin_after_new_publication
+    first = await publish(rig)
+            ^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_office_skill_chat.py:278: in publish
+    skill = catalog.publish(
+apps\api\app\application\managed_skill_catalog_service.py:419: in publish
+    require_acceptance = self._acceptance_enabled() and version.adapter_kind != "instruction"
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\managed_skill_setup.py:117: in &lt;lambda&gt;
+    acceptance_enabled=lambda: get_settings().flags.office_trial_acceptance_v1,
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_full_trial_publish_user_grant_employee_delivery_and_api_isolation[meeting_minutes]" time="2.751"><failure message="AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'">apps\api\app\tests\test_office_skill_chat.py:405: in test_full_trial_publish_user_grant_employee_delivery_and_api_isolation
+    version = await publish(rig, kind=kind)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_office_skill_chat.py:278: in publish
+    skill = catalog.publish(
+apps\api\app\application\managed_skill_catalog_service.py:419: in publish
+    require_acceptance = self._acceptance_enabled() and version.adapter_kind != "instruction"
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\managed_skill_setup.py:117: in &lt;lambda&gt;
+    acceptance_enabled=lambda: get_settings().flags.office_trial_acceptance_v1,
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_full_trial_publish_user_grant_employee_delivery_and_api_isolation[source_report]" time="2.749"><failure message="AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'">apps\api\app\tests\test_office_skill_chat.py:405: in test_full_trial_publish_user_grant_employee_delivery_and_api_isolation
+    version = await publish(rig, kind=kind)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_office_skill_chat.py:278: in publish
+    skill = catalog.publish(
+apps\api\app\application\managed_skill_catalog_service.py:419: in publish
+    require_acceptance = self._acceptance_enabled() and version.adapter_kind != "instruction"
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\managed_skill_setup.py:117: in &lt;lambda&gt;
+    acceptance_enabled=lambda: get_settings().flags.office_trial_acceptance_v1,
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_model_without_tool_support_is_rejected_before_run_creation" time="2.747"><failure message="AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'">apps\api\app\tests\test_office_skill_chat.py:547: in test_model_without_tool_support_is_rejected_before_run_creation
+    version = await publish(rig)
+              ^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_office_skill_chat.py:278: in publish
+    skill = catalog.publish(
+apps\api\app\application\managed_skill_catalog_service.py:419: in publish
+    require_acceptance = self._acceptance_enabled() and version.adapter_kind != "instruction"
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\managed_skill_setup.py:117: in &lt;lambda&gt;
+    acceptance_enabled=lambda: get_settings().flags.office_trial_acceptance_v1,
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_owned_attachment_hash_change_blocks_download_and_disabling_blocks_execution" time="2.844"><failure message="AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'">apps\api\app\tests\test_office_skill_chat.py:465: in test_owned_attachment_hash_change_blocks_download_and_disabling_blocks_execution
+    version = await publish(rig)
+              ^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_office_skill_chat.py:278: in publish
+    skill = catalog.publish(
+apps\api\app\application\managed_skill_catalog_service.py:419: in publish
+    require_acceptance = self._acceptance_enabled() and version.adapter_kind != "instruction"
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\managed_skill_setup.py:117: in &lt;lambda&gt;
+    acceptance_enabled=lambda: get_settings().flags.office_trial_acceptance_v1,
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_recovery_failure_disables_office_but_keeps_catalog" time="2.908"><failure message="AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'">apps\api\app\tests\test_office_skill_chat.py:650: in test_recovery_failure_disables_office_but_keeps_catalog
+    version = await publish(rig)
+              ^^^^^^^^^^^^^^^^^^
+apps\api\app\tests\test_office_skill_chat.py:278: in publish
+    skill = catalog.publish(
+apps\api\app\application\managed_skill_catalog_service.py:419: in publish
+    require_acceptance = self._acceptance_enabled() and version.adapter_kind != "instruction"
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\managed_skill_setup.py:117: in &lt;lambda&gt;
+    acceptance_enabled=lambda: get_settings().flags.office_trial_acceptance_v1,
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'types.SimpleNamespace' object has no attribute 'office_trial_acceptance_v1'</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_trial_repeat_key_returns_same_run_without_another_worker" time="2.796" /><testcase classname="app.tests.test_office_trial_recording" name="test_real_trial_entry_links_receipt_background_and_snapshot[False]" time="2.919" /><testcase classname="app.tests.test_office_trial_recording" name="test_real_trial_entry_links_receipt_background_and_snapshot[True]" time="3.042" /><testcase classname="app.tests.test_office_workbook_copy_runtime" name="test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[cancelled]" time="0.096" /><testcase classname="app.tests.test_office_workbook_copy_runtime" name="test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[drift]" time="0.064" /><testcase classname="app.tests.test_office_workbook_copy_runtime" name="test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[no_changes]" time="0.101" /><testcase classname="app.tests.test_office_workbook_copy_runtime" name="test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[normal]" time="0.096" /><testcase classname="app.tests.test_office_workbook_copy_runtime" name="test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[proof_tamper]" time="0.086" /><testcase classname="app.tests.test_office_workbook_copy_runtime" name="test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[revoked]" time="0.061" /><testcase classname="app.tests.test_office_workbook_copy_runtime" name="test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[selected_alias]" time="0.084" /><testcase classname="app.tests.test_office_workbook_copy_runtime" name="test_copy_uses_bounded_delta_and_keeps_selected_and_full_files_separate[timeout]" time="0.334" /><testcase classname="app.tests.test_office_workbook_preparation" name="test_confirmation_rechecks_scope_instruction_revision_and_expiry" time="0.081" /><testcase classname="app.tests.test_office_workbook_preparation" name="test_preparation_uses_actual_selected_structure_and_all_five_stages" time="0.057" /></testsuite></testsuites>

@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="124" failures="0" errors="0" time="2.465">
+    <testsuite name="src/components/ExecutionTaskProgress.test.ts" timestamp="2026-11-05T04:23:55.189Z" hostname="Shuker" tests="18" failures="0" errors="0" skipped="0" time="0.016">
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; uses finalized Delivery ready instead of a stale progress state" time="0.007">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; uses finalized Delivery partial instead of a stale progress state" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; uses finalized Delivery failed instead of a stale progress state" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; uses finalized Delivery refused instead of a stale progress state" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; shows only the actual current action, measured time and expansion control by default" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; restores manual expansion and preserves failed attempts alongside a running follow-up" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps completed duration fixed and defaults to collapsed history" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps failed duration fixed and defaults to collapsed history" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps cancelled duration fixed and defaults to collapsed history" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; does not invent operations or elapsed time for old snapshots" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; marks a disconnected live snapshot as interrupted" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; shows a source link beside the completed operation while its details remain collapsed" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; never links an unbound or malformed source ../../other" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; never links an unbound or malformed source https://example.com" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; never links an unbound or malformed source att_a" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; never links an unbound or malformed source null" time="0">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; keeps a manually expanded operation open after completion" time="0.001">
+        </testcase>
+        <testcase classname="src/components/ExecutionTaskProgress.test.ts" name="lightweight execution record &gt; requires a current session before offering the original-file endpoint" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/components/MessageBubble.test.ts" timestamp="2026-11-05T04:23:55.197Z" hostname="Shuker" tests="51" failures="0" errors="0" skipped="0" time="0.314">
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps the recorded partial result visible with progress=false after history restore" time="0.014">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps the recorded partial result visible with progress=true after history restore" time="0.003">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="distinguishes a local stop from a service failure while retaining the received answer" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress failed before done arrives" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress refused before done arrives" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="stops the running presentation on terminal progress cancelled before done arrives" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="explains a restored error user turn without inventing a running task" time="0.003">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="explains a restored streaming user turn without inventing a running task" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders persisted failed work below the user turn without creating assistant facts" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=complete and submitting=false" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=complete and submitting=true" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="keeps user recovery hints hidden for status=streaming and submitting=true" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows an active generic clarification without inferring missing fields (expired=false)" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows an active generic clarification without inferring missing fields (expired=true)" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows safe next steps for a failed plain-text record query and preserves the server answer" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="uses the typed clarification route for progress without masking a real complete outcome" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="uses the typed clarification route for progress without masking a real error outcome" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows recovery once when a business result uses AnswerView=false" time="0.273">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="shows recovery once when a business result uses AnswerView=true" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders accessible subject choices, expired=false" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="renders accessible subject choices, expired=true" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the thinking animation in report mode with progress=undefined" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the thinking animation in report mode with progress={ schema_version: &apos;execution-task-progress.v2&apos;, request_id: &apos;r&apos;, agent_run_id: null, sequence: 1, plan_revision: 1, phase: &apos;planning&apos;, status: &apos;running&apos;, nodes: [] }" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the planning animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the execution animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the evidence animation" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the analysis animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps the waiting label in sync with the delivery animation" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; describes execution as processing when no retrieval activity was reported" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; offers one-click reanalysis for a failed attachment request without citations" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; offers one-click reanalysis for a failed attachment request without citations" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; keeps an explicit interruption visible when an approved view arrived before transport failed" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble retrieval activity &gt; shows an animated retrieval state only while the assistant is streaming" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase undefined" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity retrieving / phase undefined" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity retrieving / phase evidence" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase analysis" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; uses the current activity undefined / phase delivery" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / complete / " time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / error / " time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for assistant / streaming / 已有回答" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="MessageBubble brand avatar lifecycle &gt; keeps historical avatars static for user / streaming / " time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps activity visible after the first answer text without progress events" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=streaming, progress=running" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=false, message=streaming, progress=running" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=complete, progress=running" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=error, progress=running" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; keeps process display truthful for active=true, message=streaming, progress=failed" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; shows recorded seconds for complete" time="0">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; shows recorded seconds for error" time="0.001">
+        </testcase>
+        <testcase classname="src/components/MessageBubble.test.ts" name="message processing time &gt; does not invent timing for restored history without a trace" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.delivery-view.test.ts" timestamp="2026-11-05T04:23:55.203Z" hostname="Shuker" tests="13" failures="0" errors="0" skipped="0" time="0.461">
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView failed outcome when transport finishes" time="0.005">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView refused outcome when transport finishes" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView partial outcome when transport finishes" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps the AnswerView ready outcome when transport finishes" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; renders the same AnswerView DOM from live SSE and hydrated v2 history" time="0.078">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView refused outcome even when history records transport completion" time="0.063">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView failed outcome even when history records transport completion" time="0.061">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView partial outcome even when history records transport completion" time="0.061">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; restores the AnswerView ready outcome even when history records transport completion" time="0.063">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; does not let a saved partial view mask an interrupted message" time="0.063">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; does not let a saved ready view mask an interrupted message" time="0.063">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; persists message-structured-result.v2 on the compatibility writer path" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.delivery-view.test.ts" name="chat D5 delivery view &gt; keeps temporary attachments inside the verified AnswerView renderer" time="0.001">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/stores/chat.error-delivery.test.ts" timestamp="2026-11-05T04:23:55.204Z" hostname="Shuker" tests="13" failures="0" errors="0" skipped="0" time="0.088">
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; shows governed_database_access_denied in the bubble and keeps failure after done" time="0.012">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; shows knowledge_base_access_revoked in the bubble and keeps failure after done" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; shows governed_composite_delivery_failed in the bubble and keeps failure after done" time="0.002">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; retains already displayed text without replacing it with an error or diagnostic code" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; the active dialogue adapter also preserves a rejected composite as visible failure" time="0.006">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; keeps received answer text and its limitations when a later transport error arrives" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; preserves the server&apos;s authorization rejection without ErrorEvent for 查询订单 RD3601803140042 并解释相关规则" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; preserves the server&apos;s authorization rejection without ErrorEvent for 查询销售记录并解释相关规则" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; does not mislabel an execution-stage rejection as missing permission" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; the ordinary chat consumer also treats canonical reject plus done as failure" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; completes an explicit cancellation in both consumers without a failure or no-data status" time="0.001">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; keeps a real error after a cancellation route as failure" time="0">
+        </testcase>
+        <testcase classname="src/stores/chat.error-delivery.test.ts" name="safe failure delivery across chat consumers &gt; restores the server-persisted refusal text without turning it into a successful answer" time="0.063">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/components/delivery/AnswerViewRenderer.test.ts" timestamp="2026-11-05T04:23:55.205Z" hostname="Shuker" tests="29" failures="0" errors="0" skipped="0" time="0.062">
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="renders new demand-driven content unchanged on restore without inferred report headings or missing-file actions" time="0.01">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="keeps server-selected supplementary metrics collapsed for live and restored views" time="0.011">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; keeps the Delivery-selected unavailable answer visible while incidental limits stay folded" time="0.002">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; preserves primary overview visibility after history restoration" time="0.006">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; preserves details overview visibility after history restoration" time="0.002">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; keeps per-finding source buttons when the persisted attachment view is restored" time="0.002">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; groups independently verified recommendation steps by their typed block label" time="0.002">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; keeps one core heading, continuous topic numbers, typed records and grouped actions before notices" time="0.004">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; keeps typed content, order, dates and citations without dashboard metadata" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; renders safe inline emphasis but never interprets HTML or links" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; shows attachment coverage before the content and retains full limitations" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; retains the partial status" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; retains the failed status" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; retains the refused status" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; keeps ordinary sources in the existing presentation" time="0.004">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; keeps mixed sources in the existing presentation" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; preserves the existing lead and body rules for plain text" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; preserves the existing lead and body rules for inline code" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="attachment document reading &gt; keeps typed tables without inventing table structure from narrative" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; renders typed blocks in order and treats content as text" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; renders resources without repeating the enclosing answer metadata or narrative" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; covers loading, empty, error and partial states" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; renders refused and unknown blocks without breaking the view" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; does not use v-html and keeps a bounded internal table scroller" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; keeps narrative delivery in a continuous reading layout instead of separate cards" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; dispatches analytics v2 blocks without changing Decimal strings" time="0.002">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; renders every governed report KPI from the snapshot-bound inline summary" time="0">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; degrades non-line analytics v2 charts without changing v1 delivery" time="0.001">
+        </testcase>
+        <testcase classname="src/components/delivery/AnswerViewRenderer.test.ts" name="AnswerViewRenderer &gt; respects details visibility in report mode without collapsing ordinary answers" time="0.001">
+        </testcase>
+    </testsuite>
+</testsuites>

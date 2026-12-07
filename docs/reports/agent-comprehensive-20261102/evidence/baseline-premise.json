@@ -1,0 +1,70 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "这份表里2025年订单数下降了，请核验这个前提，再分别说明哪些客户贡献了变化，以及客户为什么减少采购。只依据附件，不查询业务数据库、不生成文件。",
+    "session_id": "bf4753fc76654d81a8dbae089e22c4d1",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "e6e0e712-4050-472b-b685-6b3db99b757d",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [
+      "att_c70599c4cc314596adaf07792b854329"
+    ],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 14.736860200002411,
+  "first_result_seconds": 14.708827800001018,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "0f5958bb-3bfe-4c42-9a37-6de205ff802a",
+      "session_id": "bf4753fc76654d81a8dbae089e22c4d1",
+      "timestamp": "2026-11-02T05:55:15.720406+00:00"
+    },
+    {
+      "type": "route",
+      "route": "clarify",
+      "reason": "ROUTE_PLAN_REJECT",
+      "flags": {
+        "route_plan_disposition": "reject",
+        "retrieval_skipped": true,
+        "execution_skipped": true,
+        "reason_codes": [
+          "ROUTE_PLAN_REJECT",
+          "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE"
+        ]
+      },
+      "clarification": null,
+      "terminal_stage": "routing"
+    },
+    {
+      "type": "retrieval",
+      "planner": "route_plan_guard",
+      "table_fact_hits": 0,
+      "vector_hits": 0,
+      "rerank_hits": 0,
+      "resource_selection": null
+    },
+    {
+      "type": "answer_delta",
+      "content": "当前请求所需的能力尚未就绪，本次未执行。"
+    },
+    {
+      "type": "citations",
+      "items": []
+    },
+    {
+      "type": "done",
+      "request_id": "0f5958bb-3bfe-4c42-9a37-6de205ff802a",
+      "latency_ms": 9406
+    }
+  ]
+}

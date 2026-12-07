@@ -1,0 +1,14 @@
+{
+  "state": {
+    "active_release_id": "6b5f2255a75b473eb4c12879793a80de",
+    "activation_revision": 35,
+    "disabled_connection_ids": [],
+    "last_activation_at": "2026-11-03T05:30:14.320511Z"
+  },
+  "draft_revision": 60,
+  "draft_semantically_restored": true,
+  "temporary_capability_absent": true,
+  "business_requests": 0,
+  "publication_count": 0,
+  "reason": "Normal gate rejected twice; restore unpublished draft only. No extra probe or model request."
+}

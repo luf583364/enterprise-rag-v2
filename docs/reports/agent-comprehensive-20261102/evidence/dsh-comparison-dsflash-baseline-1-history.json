@@ -1,0 +1,48 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "message_id": "b656cea719634e5b8eb4abc7ea29c911",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "role": "user",
+      "content": "请分析文件《视频总结.docx》。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。区分材料原有观点与你提出的补充建议。",
+      "citations": null,
+      "structured_result": {
+        "version": "message-structured-result.v1",
+        "blocks": [
+          {
+            "kind": "attachments",
+            "payload": {
+              "attachment_refs": [
+                "att_33e7a736f5f9400fbe3706c7dc83abb1"
+              ]
+            }
+          }
+        ],
+        "office_skill_run": null
+      },
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-11-02T08:05:15.239634+00:00"
+    },
+    {
+      "message_id": "a93b74f0bf3f4479bbff8e13e91c7c3d",
+      "session_id": "6297fca1807a4ee2bad37665a2086731",
+      "role": "assistant",
+      "content": "附件的云端分析许可不可用或已到期。文件已解析不代表已获准发送至云端。请由具有外发许可管理权限的管理员，为此文件配置当前接收服务的“附件分析”用途许可后重试。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "62835114-c18d-4528-aedb-a79a02d84927",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "failed",
+      "error_code": "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      "created_at": "2026-11-02T08:05:20.019315+00:00"
+    }
+  ]
+}

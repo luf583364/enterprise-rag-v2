@@ -1,0 +1,54 @@
+{
+  "entry": "POST /api/chat",
+  "type": "real model/real API",
+  "input": {
+    "message": "查询2025年每个月的销售订单数，完整展示并生成Excel。",
+    "session_id": "1aebb4561e724abaaeb77500948a31ba",
+    "history": [],
+    "stream": true,
+    "client_correlation_id": "6de52d61-1752-4aad-8b60-820d186bb928",
+    "expected_session_revision": 0,
+    "workspace_mode": "auto",
+    "delivery_preference": "answer",
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1,
+    "attachment_refs": [],
+    "execution_progress_version": "execution-task-progress.v2",
+    "delivery_stream_version": "delivery-stream.v1"
+  },
+  "seconds": 24.03249930000311,
+  "first_result_seconds": null,
+  "status": 200,
+  "events": [
+    {
+      "type": "start",
+      "request_id": "50ede872-98d5-45a2-911c-3473f45a8501",
+      "session_id": "1aebb4561e724abaaeb77500948a31ba",
+      "timestamp": "2026-11-02T06:11:54.887637+00:00"
+    },
+    {
+      "type": "task_progress",
+      "progress": {
+        "schema_version": "execution-task-progress.v2",
+        "request_id": "50ede872-98d5-45a2-911c-3473f45a8501",
+        "agent_run_id": "879f139885f83c5d10c60e5abb18a4fa00452796c5910f5efd886fab32e646ad",
+        "sequence": 2,
+        "plan_revision": 0,
+        "phase": "execution",
+        "status": "failed",
+        "nodes": []
+      }
+    },
+    {
+      "type": "error",
+      "code": "LLMGenerationError",
+      "message": "本次任务未完成，已保留执行状态。"
+    },
+    {
+      "type": "done",
+      "request_id": "50ede872-98d5-45a2-911c-3473f45a8501",
+      "latency_ms": 18687
+    }
+  ]
+}

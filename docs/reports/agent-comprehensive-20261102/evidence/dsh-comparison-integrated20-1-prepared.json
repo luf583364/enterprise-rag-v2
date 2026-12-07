@@ -1,0 +1,29 @@
+{
+  "session": {
+    "session_id": "b3d7d1db70374d93817b6c98d8db7014",
+    "session_type": "dialogue",
+    "title": "dsh-comparison-integrated20-1",
+    "message_revision": 0,
+    "created_at": "2026-11-02T16:10:21.946716+00:00",
+    "updated_at": "2026-11-02T16:10:21.946716+00:00",
+    "network_binding": {
+      "session_id": "b3d7d1db70374d93817b6c98d8db7014",
+      "actor_id": "04819050-e0bc-45d5-9f07-5923dfe5ae4e",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "recipient_set_hash": "aa932038c4c8ccde6bc9ca586fff7d46aeba371f129ecd338b219222deaf5581",
+      "revision": 1,
+      "created_at": "2026-11-02T16:10:21.946716Z"
+    }
+  },
+  "attachment_ref": "att_62721193d6ed478ca64805398540cfa8",
+  "source": {
+    "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\dsh-comparison\\视频总结.docx",
+    "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+    "prompt_source": "dsh-comparison-integrated13-1.json input.message",
+    "note": "Exact unchanged original user-authorized video-summary sample; UI first-turn harness only. No request sent."
+  },
+  "upload_method": "ordinary employee attachment API"
+}

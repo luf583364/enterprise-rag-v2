@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="4.459" timestamp="2026-10-26T10:46:02.322825+08:00" hostname="Shuker"><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_normalizes_repeated_e36_only_after_validating_selected_scope" time="2.608"><failure message="AssertionError: assert 'unsupported' == 'supported'&#10;  &#10;  - supported&#10;  + unsupported&#10;  ? ++">def test_verifier_normalizes_repeated_e36_only_after_validating_selected_scope() -&gt; None:
+        analysis_input, claim = _claim()
+        original = analysis_input.evidence.items[0]
+        items = tuple(original.model_copy(update={"evidence_id": f"synthetic-evidence-{i:02}"})
+                      for i in range(1, 37))
+        claim = claim.model_copy(update={"evidence_ids": tuple(item.evidence_id for item in items)})
+        completion = QueueCompletion(json.dumps({
+            "outcome": "supported", "evidence_ids": ["E36", "E2", "E36"],
+        }))
+        result = AttachmentSemanticEntailmentVerifier(completion).verify(
+            claim, analysis_input.evidence.model_copy(update={"items": items}),
+        )
+&gt;       assert result.outcome == "supported"
+E       AssertionError: assert 'unsupported' == 'supported'
+E         
+E         - supported
+E         + unsupported
+E         ? ++
+
+apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:254: AssertionError</failure></testcase><testcase classname="app.tests.test_attachment_semantic_entailment_verifier" name="test_verifier_canonical_and_alias_spellings_normalize_to_one_support" time="0.008"><failure message="AssertionError: assert 'ATTACHMENT_S...PONSE_INVALID' == 'ATTACHMENT_S...MENT_VERIFIED'&#10;  &#10;  - ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED&#10;  + ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID">def test_verifier_canonical_and_alias_spellings_normalize_to_one_support() -&gt; None:
+        analysis_input, claim = _claim()
+        result = AttachmentSemanticEntailmentVerifier(QueueCompletion(json.dumps({
+            "outcome": "supported", "evidence_ids": ["E1", claim.evidence_ids[0]],
+        }))).verify(claim, analysis_input.evidence)
+&gt;       assert result.reason_code == "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED"
+E       AssertionError: assert 'ATTACHMENT_S...PONSE_INVALID' == 'ATTACHMENT_S...MENT_VERIFIED'
+E         
+E         - ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED
+E         + ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID
+
+apps\api\app\tests\test_attachment_semantic_entailment_verifier.py:238: AssertionError</failure></testcase></testsuite></testsuites>

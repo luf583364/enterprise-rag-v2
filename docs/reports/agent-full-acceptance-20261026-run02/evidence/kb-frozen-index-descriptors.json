@@ -1,0 +1,206 @@
+{
+  "captured_at": "2026-10-26T15:54:42.380917+00:00",
+  "files": [
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\profile\\profile-index-3246186e5bd64053b78eadf79d31e892.json",
+      "sha256": "9562a0881c26470102601c19dda1c7e3412ecb5170d528d393f6e4a7327aba2e",
+      "bytes": 27220
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\profile\\profile-index-75230824601e434ab78b8a505b0d5d66.json",
+      "sha256": "651dd90bf4b95e7f14e236931be1e435785a569c1eab24291a40a0cc40eeb803",
+      "bytes": 135391
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\profile\\profile-index-873afe5bfd71400082c657be911e2295.json",
+      "sha256": "43fe5ba0864a0a6d98e984d6619de2cc0c823a52a73c251020e21f0796bf1cc3",
+      "bytes": 27726
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\profile\\profile-index-8f741ca03bbc461b91db19a45b76380b.json",
+      "sha256": "6f207ae7d88f5af0786be3b7ce10a27cc35553d7aa614121f193afefef751100",
+      "bytes": 27365
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\profile\\profile-index-a3b3489640c843188e16a42237deeac3.json",
+      "sha256": "83e2c7ee7df22901fb7657b0e01468276b2c422397b574311a6fa77fc5c32b2f",
+      "bytes": 27220
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\profile\\profile-index-e57b7b3207a943879cd05fe57765383f.json",
+      "sha256": "e54aead8842f9f61f032e554a732f3a576ac09b03711a775a3e5405cbefd50cb",
+      "bytes": 27105
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\018180dc93847d21e2d9edd2d39672910ad02ab0cb8cf3693acdb64c83b8febc\\artifact.json",
+      "sha256": "0b1d802913e283535d2c2005916f563e910173ec525c9d98386a8a01297d06a7",
+      "bytes": 193287
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\086b66fada126049e2f499fd143707a45bfbba9cd63684d310437d0a95b5609e\\artifact.json",
+      "sha256": "25bfce2b631d11d5285f2d184febbe228939e18dc6f2ce0213d375746b28cb43",
+      "bytes": 55193
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\0e3e116ac8021dd24a1bd8d877d14b22b6894785a650d0e13b4245cddb7f6b02\\artifact.json",
+      "sha256": "2c8619e7f6de3a4179f99c653bc0c4d90256a46647dd0509ed441e9044d9bd5f",
+      "bytes": 8968
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\0ef8258187b24df5854e4dbe51e4e959289bb9b117c53f5505c9172b380fd5c4\\artifact.json",
+      "sha256": "d13f1b9f4775b1c64786e35a8dbadd7249f8c70ff94cb03435a117106f1962c7",
+      "bytes": 194383
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\107133f523c7bf2a6122f8043e6e2be8b6b2f5e503396dfc54b24144cf6f7c6b\\artifact.json",
+      "sha256": "eab682786a8178bc0d9f799f9df5a95d55acae9fc037c7eaf817a643820648cd",
+      "bytes": 9315
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\2aa4257166eabdfd94e74eb4c2d9bfcd4698b891ad8be959d06150348afa29bf\\artifact.json",
+      "sha256": "2de4ac31f442a5bc56f3617fc890bfd260bfbc5551a6a1f93656307a23c67df7",
+      "bytes": 13641
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\4fa4ece7c58624774bec7db7108bd69ebe0a4f3d0f6a6cfd35324fd8b7f8a3b1\\artifact.json",
+      "sha256": "345e414001eab8a0d1a4e2ac934641f8aefea426077791bf29d59ae9c908ea67",
+      "bytes": 45008
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\7c759603e4f83da860fd9dffde4e2508c1e26b54c839f2c1455b507ee3615b2f\\artifact.json",
+      "sha256": "a8779cbfed4a5f2bf743445f98d3bcadd6541cd44f47c02cd5d9af0174a689a2",
+      "bytes": 17934
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\9c5e99850fd8c20bfac6ca3214450e692b6826421382e7a3e1a6414ef26dfd46\\artifact.json",
+      "sha256": "08ea54c58ada713fc1bcdfe4b7655105f5139e9287d9d6cc10aa48376703ccad",
+      "bytes": 13641
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\a3073d9d6c9dca6b73fa13dbc8bb1df944509d58e03a69beba4a2973ca7a3965\\artifact.json",
+      "sha256": "442e141cd7807e2992002aef8ad54dcae2a4641a6a5e454b3fd32730abf8e1c1",
+      "bytes": 13641
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\b19eee1b084774725fd6999d72660917e0bac62b137bc72495d612d45a395e2c\\artifact.json",
+      "sha256": "cd32926a67dd35a7d000285beeace9ec862e6841c8e1ac87fe3367ab558fdd86",
+      "bytes": 13641
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\bb022a84cd2efc61954a5d2a07d45e5c7544917604bb03e79824b1158f4f9756\\artifact.json",
+      "sha256": "4a21dcc03ddbd6bcae3a1f4299457ea6c738998acd25687ef99d8d8cba383a0d",
+      "bytes": 13641
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\c00d80f52273cfc874b3ba1472aaccf9b972b495005bdc0fd26c92f3a722c01c\\artifact.json",
+      "sha256": "8bd5f709174c18f3d656b410bae365ab5fd2604830730690a788e2d9b9287bd1",
+      "bytes": 11243
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\d03497dfe6129ef39a9b7eab70b9be37ca4dd8b39c2ead13fc7a986c15a35089\\artifact.json",
+      "sha256": "9638ae7860a6aba0082bac844c0f95ff713fb5e784457c7636bdf74e6250061b",
+      "bytes": 9315
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\dcfa4483445c0de36f275a6158e1d0de3cedfdb2cf032831cab2e07237247a43\\artifact.json",
+      "sha256": "646e6912d10a6556d623df13f3f6794f9d1de8af61e6ef3289b960eedc5e43ab",
+      "bytes": 17934
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\e80334d81934342c8b9939ce0728357a01b0dd269f39411f0eaa1895b115e2a1\\artifact.json",
+      "sha256": "ea3636e122eb01badac482f165db58aee156b55045a1750e67b90e6cd2a69f41",
+      "bytes": 9460
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\document\\ee923fe630e6758ddcd1eb765055c097e4e1915624d9d292c7f77cdd5ebbd981\\artifact.json",
+      "sha256": "cafaa7c7ddce6eed82a2576157551ca28e9a0eebf8406ff64c527b47f3180e87",
+      "bytes": 14133
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\0eb2b4307be32183b2e5b87ad66c3785bb6217ba6d37e6a5bf242c082208e54e\\artifact.json",
+      "sha256": "0394e62f6b5cb80db08a66f5244e11b2c5f69150ccbc8ad29cc81c68030ee3c9",
+      "bytes": 557
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\1388b0e76db8c74e728601326c35384f9e8dc086bfde53238c40d115ddbffd7a\\artifact.json",
+      "sha256": "7eef3c2249b3859eec6a698d9ceeeffdabf306790fc5337aeed4a95e67b8b3f0",
+      "bytes": 557
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\3830454bbee06beb15ffeeb339d0c3899cff0bb77d654642c037625c26778661\\artifact.json",
+      "sha256": "776b2bf6f735886de34a7b1d64e4c2b3c31f0b17a3a409085ce3e4414a3c6490",
+      "bytes": 590
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\4deda476ecf9ae533c24c3d3df6275dc1d1fd19be642f786b4f4e1bdc3edc338\\artifact.json",
+      "sha256": "e836ae9f7af6eb9ed63691a2b17eb3fe5c838129e7c7b482aaba190cfa298e30",
+      "bytes": 590
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\50be5e6e60140355bc49ce3390b83e3b58fa611f71186afffe02d6a6998acd7d\\artifact.json",
+      "sha256": "da478ec35ce4f584aa9d4227deb5173401f965f07fbadecbf78b93894a4c96c3",
+      "bytes": 590
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\6581f5e45a3e633bff0ea9d3a34167985f942c3c9d60c21df24ef8491831eed6\\artifact.json",
+      "sha256": "a52a1953e7b1e752275e541b2c518872acded9bff4a1069c6cc08dea3aa940b3",
+      "bytes": 557
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\781e51bb32d6925c41e9a8f7ed8b4d7795ef34d17eaa15d008bf67cbdfb90629\\artifact.json",
+      "sha256": "7f3aa5c2ec8babea1163d3714ec9be7a85ef02e8c0f2f73f490a1d676cd6d630",
+      "bytes": 590
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\78d9eefdfd6b4f18a65f734aaf6d32f7e7408a7d2bc8264e81783fb357948ec1\\artifact.json",
+      "sha256": "6fbadb3bf1865482a939f3347ce96de90b44b7a7086e506672c1d541ee1da17f",
+      "bytes": 349459
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\7eb5c4ad4b4070d687285472c1e8c8c2582578d72b21363b47bc774b71a2e5a5\\artifact.json",
+      "sha256": "07f69cad1d745f924e96ef0111979fcdf662a371438c96aafdc3c0ca9b0165a7",
+      "bytes": 3475
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\90108e2359471e7efec4b75e407fbe56b93a440e10812e9e0ba0dd106f208cd5\\artifact.json",
+      "sha256": "ae86c2075a033c076d84118c9c3e2868be3d351916a87acb6f56b4b2e6b4105a",
+      "bytes": 3475
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\943d1f34438563ff59b2bc6f093ff36bb39eec7cd5449bb0ce6b5000cf58dc81\\artifact.json",
+      "sha256": "02840b6a132cb3cc279eb3dfbd5c0bc20b2787849a4d87b69f194ce4bd6fb5e5",
+      "bytes": 590
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\cae5e0ec4a95fdfa5272af8c90788b95904b233e06bc5404173a2f180a06bbf4\\artifact.json",
+      "sha256": "db61e5be24650bc53b170e09d7d37248f610b4aed64567e34d4a248455be8c72",
+      "bytes": 590
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\cdf5076c53d0066a87883e63981ba0cdf60bf098cac2e78c470fe619fcdc04c9\\artifact.json",
+      "sha256": "5b9b9a35d263e938fa8cac8dbe1990b29315bae0db2bbe58f0f843391f6d10ff",
+      "bytes": 340815
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\d6ca01181b51f376a65226948339423ee5926f999d379ac841a7855292e9e35b\\artifact.json",
+      "sha256": "71a0b508219daae027e30e4737e3880fb2b7fe50ca9eb01c93ab4f9d9bb0ae5e",
+      "bytes": 580
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\dc6e848fa74272cf59425819bcceeef79ce877908968c829e58b4b8f416d56b4\\artifact.json",
+      "sha256": "cb99d99579170a164b38fe5cb74500ee1c955b77ac74a4734d83113c834ac0b4",
+      "bytes": 557
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\dde405c39bde810b0d82e96e8d4af6b700315febb1c0e96a9f2d4a914ff5d7db\\artifact.json",
+      "sha256": "208be67af46d7568a47fbdb2116a784a5dd6542cb8c5ca2db1271ab7e2535317",
+      "bytes": 580
+    },
+    {
+      "path": "data\\knowledge_base_candidate_indexes\\table\\fa0b6b353ac7af9e0e2aafaf9e9c6719f49ef918ec7cb7d2f7ce64921816b4de\\artifact.json",
+      "sha256": "c9a04d496e09a105f541f1790fb2fdc330bc669ef3cfcc83ece86f6221941c26",
+      "bytes": 557
+    }
+  ],
+  "purpose": "Complete missing immutable runtime artifact descriptors for frozen acceptance copy; no index rebuild or product edit"
+}

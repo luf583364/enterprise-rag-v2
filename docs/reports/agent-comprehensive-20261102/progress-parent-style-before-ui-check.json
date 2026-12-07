@@ -1,0 +1,55 @@
+{
+  "kind": "UI replay from real events including actual dialogue parent styles; not a new end-to-end run",
+  "missing_states": [],
+  "cases": {
+    "running": {
+      "file": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated-readgap-state.json",
+      "sequence": 9,
+      "appearance": {
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "0px 0px 1px",
+        "radius": "0px",
+        "shadow": "none"
+      },
+      "rows": [
+        {
+          "x": 194,
+          "y": 311.390625,
+          "border": "1px 0px 0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 375,
+          "y": 319.390625,
+          "border": "1px 0px 0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 556,
+          "y": 319.390625,
+          "border": "1px 0px 0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        },
+        {
+          "x": 737,
+          "y": 319.390625,
+          "border": "1px 0px 0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "radius": "0px",
+          "shadow": "none"
+        }
+      ],
+      "columns": "169px 169px 169px 169px",
+      "image": "progress-parent-style-before-running.png",
+      "collapsed_image": "progress-parent-style-before-running-collapsed.png"
+    }
+  },
+  "errors": [],
+  "failure": "Operation records must form one sequential column"
+}

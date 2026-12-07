@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="7.213" timestamp="2026-11-04T10:41:29.988767+08:00" hostname="Shuker"><testcase classname="app.tests.test_bounded_agent_verified_delivery" name="test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel" time="2.671"><failure message="AssertionError: assert ('accepted' == 'completed'&#10;  &#10;  - completed&#10;  + accepted)">apps\api\app\tests\test_bounded_agent_verified_delivery.py:235: in test_real_analysis_protocol_recovery_semantic_revision_delivery_and_excel
+    assert state['status'] == 'completed' and state['error'] is None
+E   AssertionError: assert ('accepted' == 'completed'
+E     
+E     - completed
+E     + accepted)</failure></testcase></testsuite></testsuites>

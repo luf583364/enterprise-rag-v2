@@ -1,0 +1,203 @@
+{
+  "approved_by_root": false,
+  "all_frozen_expectations_met": false,
+  "candidate_version": "7b4ef85629a8bd67045bc7df9033194f2874d6b5dd430000d2167791f0d08d77",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "case_ids": [
+    "C01_missing_status_and_needed_information",
+    "C02_grounded_unknown_and_needed_information"
+  ],
+  "cases": [
+    {
+      "case_id": "C01_missing_status_and_needed_information",
+      "comparison": {
+        "passed": true,
+        "category": null,
+        "expected": {
+          "R2": [
+            "unfulfilled"
+          ],
+          "R3": [
+            "unfulfilled"
+          ],
+          "R1": [
+            "answered"
+          ],
+          "R4": [
+            "answered"
+          ]
+        },
+        "actual": {
+          "program_statuses": {
+            "R1": "answered",
+            "R2": "unfulfilled",
+            "R3": "unfulfilled",
+            "R4": "answered"
+          },
+          "model_statuses": {
+            "R1": "answered",
+            "R2": "unfulfilled",
+            "R3": "unfulfilled",
+            "R4": "answered"
+          }
+        }
+      },
+      "model_statuses": {
+        "R1": "answered",
+        "R2": "unfulfilled",
+        "R3": "unfulfilled",
+        "R4": "answered"
+      },
+      "program_statuses": {
+        "R1": "answered",
+        "R2": "unfulfilled",
+        "R3": "unfulfilled",
+        "R4": "answered"
+      },
+      "blank_optional_explanations": 2,
+      "seconds": 13.814425706863403,
+      "usage": {
+        "prompt_tokens": 1371,
+        "completion_tokens": 1544,
+        "total_tokens": 2915,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1371
+      },
+      "request_id": "920aad3c-fe9b-4c21-9797-3e649e41e8da"
+    },
+    {
+      "case_id": "C02_grounded_unknown_and_needed_information",
+      "comparison": {
+        "passed": false,
+        "category": "coverage_failure",
+        "expected": {
+          "R1": [
+            "answered"
+          ],
+          "R2": [
+            "uncertain"
+          ],
+          "R3": [
+            "answered",
+            "uncertain"
+          ],
+          "R4": [
+            "answered"
+          ]
+        },
+        "actual": {
+          "program_statuses": {
+            "R1": "answered",
+            "R2": "answered",
+            "R3": "answered",
+            "R4": "answered"
+          },
+          "model_statuses": {
+            "R1": "answered",
+            "R2": "answered",
+            "R3": "answered",
+            "R4": "answered"
+          }
+        }
+      },
+      "model_statuses": {
+        "R1": "answered",
+        "R2": "answered",
+        "R3": "answered",
+        "R4": "answered"
+      },
+      "program_statuses": {
+        "R1": "answered",
+        "R2": "answered",
+        "R3": "answered",
+        "R4": "answered"
+      },
+      "blank_optional_explanations": 4,
+      "seconds": 13.718698024749756,
+      "usage": {
+        "prompt_tokens": 1460,
+        "completion_tokens": 1726,
+        "total_tokens": 3186,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 692
+      },
+      "request_id": "6217a525-785e-4eda-a890-290d48b1a71e"
+    }
+  ],
+  "first_deviation": "C02: model and program classify a substantive source-bound unknown as answered rather than uncertain",
+  "classification": "coverage_failure",
+  "root_cause": "Candidate text and evidence are intact. The response has matched/not_applicable only and no uncertainty/resolution anchors. No deterministic structured unknown signal exists to correct the model classification. Not fabricated current-status content, a provider failure, or a dropped field.",
+  "production_code_changed_after_run": false,
+  "not_run": [
+    "R46_actual_added_future",
+    "S01_legal_paraphrase",
+    "S02_added_period",
+    "S03_added_object",
+    "S04_explicit_new_proposal",
+    "S05_current_status_unknown",
+    "H01_grounded_unknown",
+    "H02_unsupported_premise_in_advice",
+    "business_1",
+    "business_2",
+    "business_3",
+    "business_4"
+  ],
+  "matched_loaded_paths": [
+    "apps/api/app/api/chat_model_runtime.py",
+    "apps/api/app/application/analysis_output_adapter_v1.py",
+    "apps/api/app/application/attachment_analysis_reuse.py",
+    "apps/api/app/application/attachment_draft_review.py",
+    "apps/api/app/application/attachment_full_text_analysis.py",
+    "apps/api/app/application/attachment_full_text_delivery.py",
+    "apps/api/app/application/attachment_semantic_analysis_strategy.py",
+    "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+    "apps/api/app/application/attachment_semantic_failures.py",
+    "apps/api/app/application/attachment_verification_alignment.py",
+    "apps/api/app/application/claim_verifier_v2.py",
+    "apps/api/app/application/delivery_planner_v1.py",
+    "apps/api/app/application/model_access_runtime.py",
+    "apps/api/app/application/model_access_service.py",
+    "apps/api/app/application/model_request_runtime.py",
+    "apps/api/app/application/network_policy_service.py",
+    "apps/api/app/domain/agent_run/analysis_strategy_ports.py",
+    "apps/api/app/domain/agent_run/analysis_verification.py",
+    "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+    "apps/api/app/domain/agent_run/attachment_full_text_analysis.py",
+    "apps/api/app/domain/agent_run/attachment_request_coverage.py",
+    "apps/api/app/domain/context/chat_request_binding.py",
+    "apps/api/app/domain/model_access/contracts.py",
+    "apps/api/app/domain/model_access/reasoning.py",
+    "apps/api/app/domain/model_access/tool_turn.py",
+    "apps/api/app/domain/network_policy/contracts.py",
+    "apps/api/app/infrastructure/llm/generator.py",
+    "apps/api/app/infrastructure/llm/model_access_generator.py",
+    "apps/api/app/infrastructure/llm/model_access_probe.py",
+    "apps/api/app/schemas/chat.py"
+  ],
+  "not_loaded_paths": [
+    "apps/api/app/application/bounded_chat_agent.py",
+    "apps/api/app/infrastructure/llm/bounded_agent_model.py",
+    "apps/api/app/tests/test_model_access_api.py",
+    "apps/api/app/tests/test_reasoning_selection.py",
+    "tests/agent_acceptance/dsh_comparison_verifier_binding34aux.py",
+    "tests/agent_acceptance/test_model_draft_projection.py"
+  ],
+  "evidence_sha256": {
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\C01_missing_status_and_needed_information-attempt.json": "a58ffc272be368d1a1e4219998e4a382c31a2614863b30f6e6906e5880071e89",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\C01_missing_status_and_needed_information-comparison.json": "fe213ef3f03f5512da28480b30ec141d2fc353bc2833c6aac2939d385b22d8f2",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\C01_missing_status_and_needed_information-http.json": "7940f25f7411fb188c3a466fd06760bc52524f3d9da045dc35e90b97a0b1c26d",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\C01_missing_status_and_needed_information.jsonl": "eeec482e140467d5cf1c027c646720d2b1df4c8a5200cf8c88a325da28cb6f88",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\C02_grounded_unknown_and_needed_information-attempt.json": "da2def9d1f4db168761de5afe7c5f708b09f796719c203816a9006de9f3b4357",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\C02_grounded_unknown_and_needed_information-comparison.json": "5401864ab7b5775d6b4c00a83d6d6e060e29690182f7dd4565717934f7ec80b4",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\C02_grounded_unknown_and_needed_information-http.json": "3bdfba3723a4279b3f32d4e48244b2f37c96249c4d3dbe8a04807cd62612c23f",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\C02_grounded_unknown_and_needed_information.jsonl": "8af8a489298a9ecb5ba333e2afd20115855d88a5fb2e914914477b167b607632",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\model-wire.jsonl": "1dfbcd75dec91daae1334bb6fe1f746db2aef4c1c28bf9aa77a226f8b4cb4f77",
+    "tests\\dsh_comparison_runtime\\seams50-fixed\\run-summary.json": "6f5e8598a3ce98e98e7e548605365df837b6ee9606ef380d08c4ba3eaa8337fc"
+  }
+}

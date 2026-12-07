@@ -1,0 +1,132 @@
+{
+  "path": "E:\\TraeWorkStation\\enterprise-rag-v2\\docs\\reports\\agent-comprehensive-20261102\\evidence\\dsh-comparison-integrated35-2-analysis.xlsx",
+  "sha256": "8e3567373a6866d7f04fe3f0365b06f9040a9263a9f052bd1fb7af33683a2eeb",
+  "sheet": "行动清单",
+  "columns": {
+    "A": 24.0,
+    "B": 24.0,
+    "C": 24.0,
+    "D": 24.0
+  },
+  "freeze_panes": "A2",
+  "cells": [
+    [
+      {
+        "coordinate": "A1",
+        "value": "主题",
+        "style": [
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "number_format": "General"
+      },
+      {
+        "coordinate": "B1",
+        "value": "行动建议",
+        "style": [
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "number_format": "General"
+      },
+      {
+        "coordinate": "C1",
+        "value": "具体做法",
+        "style": [
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "number_format": "General"
+      },
+      {
+        "coordinate": "D1",
+        "value": "来源类型",
+        "style": [
+          1,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "number_format": "General"
+      }
+    ],
+    [
+      {
+        "coordinate": "A2",
+        "value": "人生意义与嘴笨等观点的甄别",
+        "style": null,
+        "number_format": "General"
+      },
+      {
+        "coordinate": "B2",
+        "value": "区分材料中的观点与事实，引用其立场而非当作依据",
+        "style": null,
+        "number_format": "General"
+      },
+      {
+        "coordinate": "C2",
+        "value": "阅读时把关于人生意义、逻辑缺失成因、过程优于结局、二狗业务作用等主张视为讲者个人观点，仅在写作或工作中作为立场引述",
+        "style": null,
+        "number_format": "General"
+      },
+      {
+        "coordinate": "D2",
+        "value": "补充建议",
+        "style": null,
+        "number_format": "General"
+      }
+    ],
+    [
+      {
+        "coordinate": "A3",
+        "value": "二狗专访中物质条件筛选做法",
+        "style": null,
+        "number_format": "General"
+      },
+      {
+        "coordinate": "B3",
+        "value": "在阅读或引用时，将这套问车房钱的问答方式视为二狗一方的具体做法，结合自身处境再作判断",
+        "style": null,
+        "number_format": "General"
+      },
+      {
+        "coordinate": "C3",
+        "value": "引用或评估其做法时，结合个人具体情况与自身价值观再作判断，不把该做法当作普遍标准直接套用",
+        "style": null,
+        "number_format": "General"
+      },
+      {
+        "coordinate": "D3",
+        "value": "补充建议",
+        "style": null,
+        "number_format": "General"
+      }
+    ]
+  ]
+}

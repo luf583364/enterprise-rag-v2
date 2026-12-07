@@ -1,0 +1,34 @@
+{
+  "case": "dsh-comparison-integrated12-1",
+  "run_id": "b0f072b3fb01dcb303a52f6e97cf30c2fc802290096fa1c7d218d5f1070c87de",
+  "status": "completed",
+  "request_seconds": 45.0057736000017,
+  "timing_note": "Client request wall time.",
+  "first_answer_event_seconds": 37.9150707000008,
+  "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+  "agent_model_calls": 2,
+  "all_captured_model_calls": 10,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 2,
+  "non_tool_model_calls": 8,
+  "prompt_tokens": 35088,
+  "completion_tokens": 3095,
+  "reasoning_token_count": 599,
+  "total_tokens": 38183,
+  "usage_records_available": 10,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [
+    {
+      "name": "read_attachment",
+      "outcome": "completed"
+    },
+    {
+      "name": "submit_attachment_analysis",
+      "outcome": "submitted"
+    }
+  ],
+  "files": 0,
+  "errors": []
+}

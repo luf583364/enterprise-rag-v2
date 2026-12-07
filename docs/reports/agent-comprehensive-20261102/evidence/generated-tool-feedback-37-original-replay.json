@@ -1,0 +1,42 @@
+{
+  "kind": "original37_exact_arguments_and_base_offline_replay",
+  "source_files": [
+    {
+      "path": "docs\\reports\\agent-comprehensive-20261102\\evidence\\dsh-comparison-integrated37-2-state.json",
+      "sha256": "ee6a414d3d23e8482c18fc8dc4ad9d95da2c74e5275fd6bf31a1ece47c6e8a8a"
+    },
+    {
+      "path": "docs\\reports\\agent-comprehensive-20261102\\evidence\\dsh-comparison-integrated37-2-model-wire.json",
+      "sha256": "6562d083ba2033e194c576d32c00ea5bd56aebef792fd9ead16163c7ed271a35"
+    }
+  ],
+  "checks": [
+    {
+      "main_call": 2,
+      "raw_arguments_sha256": "ab354bfb3dba0d8de1054188a7d948f01372b34c8437d0e6eff57f6c81391a8e",
+      "diagnostics": [
+        "Value error, new column kinds must match appended columns: expected 4 kinds; received 5. Exactly one kind per appended column, in new_columns order, not per selected row. Use source_bound only when every new cell in that column is supported by the source. If any cell proposes a new action or completion criterion, explicitly choose supplementary for that column; source wording may be used as a proposed target. All embedded facts and original cells still require verification. Do not take the first row's kind. "
+      ],
+      "input_unchanged": true,
+      "base_unchanged": true,
+      "accepted": false,
+      "side_effects": false
+    },
+    {
+      "main_call": 3,
+      "raw_arguments_sha256": "7df362b1e39238b5c99d118158cf77b3d44fa6d53bb17c17ff91502cbfb11461",
+      "diagnostics": [
+        "AGENT_GENERATED_TABLE_COLUMNS_CONFLICT"
+      ],
+      "input_unchanged": true,
+      "base_unchanged": true,
+      "accepted": false,
+      "side_effects": false
+    }
+  ],
+  "model_calls": 0,
+  "services_started": false,
+  "ci_fixture_is_separate_synthetic_shape_regression": true,
+  "prior_real_graph_fake_replay_xml": "generated-tool-feedback-37-json-final.xml",
+  "prior_graph_production_sha256": "0d9792514b8a42dfba40c373054836c88c35e89c842c8aca77c7633e1f80e3d3"
+}

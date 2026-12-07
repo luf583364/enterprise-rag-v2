@@ -1,0 +1,444 @@
+{
+  "case_id": "TIME-01",
+  "question": "北京时间现在是几月几日？",
+  "layer": "real_employee_http",
+  "availability": {
+    "contract_version": "model-access.v1",
+    "availability_revision": "8544d30f9efd62a800b999bd146289180a1c3cd8ccd6b820797ef7bd01757f1b",
+    "default_answer_method": "cloud",
+    "methods": [
+      {
+        "answer_method": "intranet",
+        "available": false,
+        "reason_code": "purpose_model_unavailable",
+        "recipients": [],
+        "model_summary": [],
+        "answer_model_options": []
+      },
+      {
+        "answer_method": "cloud",
+        "available": true,
+        "reason_code": null,
+        "recipients": [
+          {
+            "destination_id": "glm-current",
+            "destination_revision": 1,
+            "display_name": "智谱 AI（当前服务）",
+            "service_host": "open.bigmodel.cn",
+            "purposes": [
+              "answer",
+              "question_decompose",
+              "query_rewrite",
+              "conversation_title",
+              "query_understanding",
+              "workspace_intent",
+              "attachment_analysis",
+              "knowledge_analysis",
+              "knowledge_base_rerank",
+              "knowledge_base_profile",
+              "ocr",
+              "embedding",
+              "analysis_planning"
+            ]
+          }
+        ],
+        "model_summary": [
+          {
+            "purpose_id": "answer",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "question_decompose",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_rewrite",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "conversation_title",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_understanding",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "workspace_intent",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "attachment_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_rerank",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_profile",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "ocr",
+            "display_name": "GLM OCR",
+            "model_id": "glm-ocr",
+            "model_kind": "ocr"
+          },
+          {
+            "purpose_id": "embedding",
+            "display_name": "Embedding-3",
+            "model_id": "embedding-3",
+            "model_kind": "embedding"
+          },
+          {
+            "purpose_id": "analysis_planning",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          }
+        ],
+        "answer_model_options": [
+          {
+            "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "is_default": true,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+            "display_name": "GLM-5.3",
+            "model_id": "glm-5.3",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+            "display_name": "GLM-5.2",
+            "model_id": "glm-5.2",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+            "display_name": "DeepSeek V4.1 Flash · 1017",
+            "model_id": "deepseek-flash",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+            "display_name": "DeepSeek V4 Pro · 0813",
+            "model_id": "deepseek-v4-pro",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+            "display_name": "kimi-k2.6",
+            "model_id": "kimi-k2.6",
+            "is_default": false,
+            "provider_key": "moonshot",
+            "provider_display_name": "Kimi · Moonshot",
+            "logo_asset_id": null
+          }
+        ]
+      },
+      {
+        "answer_method": "web_search",
+        "available": true,
+        "reason_code": null,
+        "recipients": [
+          {
+            "destination_id": "glm-current",
+            "destination_revision": 1,
+            "display_name": "智谱 AI（当前服务）",
+            "service_host": "open.bigmodel.cn",
+            "purposes": [
+              "answer",
+              "question_decompose",
+              "query_rewrite",
+              "conversation_title",
+              "query_understanding",
+              "workspace_intent",
+              "attachment_analysis",
+              "knowledge_analysis",
+              "knowledge_base_rerank",
+              "knowledge_base_profile",
+              "ocr",
+              "embedding",
+              "analysis_planning"
+            ]
+          },
+          {
+            "destination_id": "so-public-web",
+            "destination_revision": 1,
+            "display_name": "360 公开网页搜索",
+            "service_host": "www.so.com",
+            "purposes": [
+              "web_search"
+            ]
+          }
+        ],
+        "model_summary": [
+          {
+            "purpose_id": "answer",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "question_decompose",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_rewrite",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "conversation_title",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "query_understanding",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "workspace_intent",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "attachment_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_analysis",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_rerank",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "knowledge_base_profile",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          },
+          {
+            "purpose_id": "ocr",
+            "display_name": "GLM OCR",
+            "model_id": "glm-ocr",
+            "model_kind": "ocr"
+          },
+          {
+            "purpose_id": "embedding",
+            "display_name": "Embedding-3",
+            "model_id": "embedding-3",
+            "model_kind": "embedding"
+          },
+          {
+            "purpose_id": "analysis_planning",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "model_kind": "chat"
+          }
+        ],
+        "answer_model_options": [
+          {
+            "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+            "display_name": "glm-5.1",
+            "model_id": "glm-5.1",
+            "is_default": true,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+            "display_name": "GLM-5.3",
+            "model_id": "glm-5.3",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+            "display_name": "GLM-5.2",
+            "model_id": "glm-5.2",
+            "is_default": false,
+            "provider_key": "glm",
+            "provider_display_name": "智谱 AI",
+            "logo_asset_id": "dece08699c594a07a5a9fcf9cc0465ee"
+          },
+          {
+            "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+            "display_name": "DeepSeek V4.1 Flash · 1017",
+            "model_id": "deepseek-flash",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+            "display_name": "DeepSeek V4 Pro · 0813",
+            "model_id": "deepseek-v4-pro",
+            "is_default": false,
+            "provider_key": "deepseek",
+            "provider_display_name": "DeepSeek",
+            "logo_asset_id": null
+          },
+          {
+            "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+            "display_name": "kimi-k2.6",
+            "model_id": "kimi-k2.6",
+            "is_default": false,
+            "provider_key": "moonshot",
+            "provider_display_name": "Kimi · Moonshot",
+            "logo_asset_id": null
+          }
+        ]
+      }
+    ],
+    "network_binding_revision": null,
+    "attachment_preauthorization": {
+      "schema_version": "attachment-model-preauthorization.v1",
+      "policy_hash": "6af57900773f9a879126abb4db2db85169a725859473eba2ccd7dad12058cd8d",
+      "recipients": [
+        {
+          "destination_id": "glm-current",
+          "destination_revision": 1,
+          "purposes": [
+            "answer",
+            "attachment_analysis",
+            "embedding",
+            "ocr",
+            "query_rewrite",
+            "query_understanding",
+            "question_decompose"
+          ]
+        }
+      ]
+    }
+  },
+  "session_status": 201,
+  "session": {
+    "session_id": "63e5b0d5805541109970eaf9600513bd",
+    "session_type": "dialogue",
+    "title": "验收 TIME-01",
+    "message_revision": 0,
+    "created_at": "2026-10-26T16:13:09.304517+00:00",
+    "updated_at": "2026-10-26T16:13:09.304517+00:00",
+    "network_binding": {
+      "session_id": "63e5b0d5805541109970eaf9600513bd",
+      "actor_id": "a73ab999-4702-4b82-898e-18afae460a65",
+      "workspace_id": "organization-default",
+      "data_profile_version": "data-profile.sha256:3bad2e745340d7f6abb6829abfab17e2cd1b0263ccda901f9afbab6a3de6bebc",
+      "answer_method": "cloud",
+      "answer_model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "recipient_set_hash": "17b2d5a99cb70d20f058f9e70f11fd03a430bf900b40a7e77962aac7f472d50d",
+      "revision": 1,
+      "created_at": "2026-10-26T16:13:09.304517Z"
+    }
+  },
+  "request": {
+    "message": "北京时间现在是几月几日？",
+    "session_id": "63e5b0d5805541109970eaf9600513bd",
+    "history": [],
+    "stream": true,
+    "workspace_mode": "auto",
+    "client_correlation_id": "a26-3c97c68c3e2447b59b63caa27a088f4d",
+    "expected_session_revision": 0,
+    "attachment_refs": [],
+    "network_contract_version": "network-policy.v1",
+    "answer_method": "cloud",
+    "expected_network_binding_revision": 1
+  },
+  "status": 200,
+  "sse": "event: start\ndata: {\"type\": \"start\", \"request_id\": \"d27e32d1-a205-4ccd-9a3f-36845fb1f5f9\", \"session_id\": \"63e5b0d5805541109970eaf9600513bd\", \"timestamp\": \"2026-10-26T16:13:13.237169+00:00\"}\n\nevent: context\ndata: {\"type\": \"context\", \"dialogue_act\": \"new_question\", \"standalone_query\": \"北京时间现在是几月几日？\", \"inherits_previous_turn\": false}\n\nevent: route\ndata: {\"type\": \"route\", \"route\": \"chat\", \"reason\": \"ROUTE_PLAN_EXECUTION_ADAPTED;LEGACY_ROUTE_CHAT;DIRECT_ANSWER_NO_TOOLS\", \"flags\": {\"reason_codes\": [\"ROUTE_PLAN_EXECUTION_ADAPTED\", \"LEGACY_ROUTE_CHAT\", \"DIRECT_ANSWER_NO_TOOLS\"], \"execution_mode\": \"normal\", \"retrieval_skipped\": true, \"router_required\": true}, \"clarification\": null, \"terminal_stage\": null}\n\nevent: retrieval\ndata: {\"type\": \"retrieval\", \"planner\": \"direct_answer_no_tools\", \"table_fact_hits\": 0, \"vector_hits\": 0, \"rerank_hits\": 0, \"resource_selection\": null}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"现在是\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"10\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"月27\"}\n\nevent: answer_delta\ndata: {\"type\": \"answer_delta\", \"content\": \"日。\"}\n\nevent: citations\ndata: {\"type\": \"citations\", \"items\": []}\n\nevent: done\ndata: {\"type\": \"done\", \"request_id\": \"d27e32d1-a205-4ccd-9a3f-36845fb1f5f9\", \"latency_ms\": 14921}\n\n",
+  "history": [
+    {
+      "message_id": "1d97583481a145598fe769789f05c3ea",
+      "session_id": "63e5b0d5805541109970eaf9600513bd",
+      "role": "user",
+      "content": "北京时间现在是几月几日？",
+      "citations": null,
+      "structured_result": null,
+      "request_id": null,
+      "ordinal": 1,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:13:11.466083+00:00"
+    },
+    {
+      "message_id": "e3dff3b50f434744aa6cb2af370019f1",
+      "session_id": "63e5b0d5805541109970eaf9600513bd",
+      "role": "assistant",
+      "content": "现在是10月27日。",
+      "citations": [],
+      "structured_result": null,
+      "request_id": "d27e32d1-a205-4ccd-9a3f-36845fb1f5f9",
+      "ordinal": 2,
+      "session_revision": null,
+      "idempotent_replay": false,
+      "delivery_status": "complete",
+      "error_code": null,
+      "created_at": "2026-10-26T16:13:28.174162+00:00"
+    }
+  ]
+}

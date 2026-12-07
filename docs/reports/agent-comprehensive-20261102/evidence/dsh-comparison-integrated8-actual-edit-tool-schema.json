@@ -1,0 +1,76 @@
+{
+  "type": "function",
+  "function": {
+    "name": "revise_generated_table",
+    "description": "Filter an already delivered table and append columns without rewriting old cells. First read_attachment to obtain generated_tables. Supply its exact base_ref, selected 1-based data row_numbers, new_columns and corresponding new_values. Use new_column_kinds=supplementary for explicitly proposed completion criteria or advice, source_bound for source-supported values. Original cells, row order, source labels and sheet name are preserved. Appended values still require independent verification.",
+    "parameters": {
+      "properties": {
+        "edit": {
+          "additionalProperties": false,
+          "properties": {
+            "base_ref": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "row_numbers": {
+              "items": {
+                "maximum": 32,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 32,
+              "minItems": 1,
+              "type": "array"
+            },
+            "new_columns": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 1,
+              "type": "array"
+            },
+            "new_values": {
+              "items": {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "maxItems": 32,
+              "minItems": 1,
+              "type": "array"
+            },
+            "new_column_kinds": {
+              "default": [],
+              "description": "Array with one kind for each new_columns entry, in the same order. source_bound keeps the existing evidence-verification rules. supplementary marks an explicitly proposed addition; the server prefixes its new cells with 补充建议： and independently verifies all facts and proposals. This cannot change existing columns or their source labels. Omit or use [] to preserve the previous source-bound behavior.",
+              "items": {
+                "enum": [
+                  "source_bound",
+                  "supplementary"
+                ],
+                "type": "string"
+              },
+              "maxItems": 6,
+              "type": "array"
+            }
+          },
+          "required": [
+            "base_ref",
+            "row_numbers",
+            "new_columns",
+            "new_values"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "edit"
+      ],
+      "type": "object"
+    }
+  }
+}

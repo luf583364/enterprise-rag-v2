@@ -1,0 +1,381 @@
+{
+  "source": "logs\\query_log\\queries.jsonl",
+  "source_sha256": "34b378448646c00c7d26da253d15e6ac3a49ec5b4a0e324e9ce38ac9f41200f7",
+  "query_subject": "东华能源",
+  "records": [
+    {
+      "line": 815,
+      "request_id": "5afe14a3-c287-42ad-9a92-f53cf0a6dc31",
+      "ts": "2026-10-09T00:59:46.429956+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 671,
+      "refused": true,
+      "reason_codes": [
+        "egress_source_denied"
+      ],
+      "terminal_stage": "authorization",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 816,
+      "request_id": "753f8b59-188d-407d-b54f-98d1c0498337",
+      "ts": "2026-10-09T01:14:43.346350+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 313,
+      "refused": true,
+      "reason_codes": [
+        "ROUTE_PLAN_REJECT",
+        "SEMANTIC_UNDERSTANDING_UNAVAILABLE"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 818,
+      "request_id": "0386d164-033d-497a-8009-656764aea63e",
+      "ts": "2026-10-09T01:24:37.437459+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 313,
+      "refused": true,
+      "reason_codes": [
+        "ROUTE_PLAN_REJECT",
+        "SEMANTIC_UNDERSTANDING_UNAVAILABLE"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 821,
+      "request_id": "26f3217a-f80f-4bb2-a6b0-da7552277762",
+      "ts": "2026-10-09T07:33:55.004855+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 641,
+      "refused": true,
+      "reason_codes": [
+        "egress_source_denied"
+      ],
+      "terminal_stage": "authorization",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 822,
+      "request_id": "aab36fa1-7ab2-42aa-ae82-50a97bc66815",
+      "ts": "2026-10-10T00:52:27.060109+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 1219,
+      "refused": true,
+      "reason_codes": [
+        "egress_destination_denied"
+      ],
+      "terminal_stage": "authorization",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 828,
+      "request_id": "9fa9e8cd-1722-4d48-a877-9467dbc56f61",
+      "ts": "2026-10-12T01:28:04.219035+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 266,
+      "refused": true,
+      "reason_codes": [
+        "egress_source_denied"
+      ],
+      "terminal_stage": "authorization",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 863,
+      "request_id": "965e6208-e5f4-4405-8a4b-b5239d05d1da",
+      "ts": "2026-10-14T01:16:32.195992+00:00",
+      "route": "chat",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 34157,
+      "refused": false,
+      "reason_codes": [
+        "ROUTE_PLAN_EXECUTION_ADAPTED",
+        "LEGACY_ROUTE_CHAT",
+        "DIRECT_ANSWER_NO_TOOLS"
+      ],
+      "terminal_stage": "delivery",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "d229d522a4084a977f754a4a632425c617d12406f2d16ffb4fee2c929b01a118"
+    },
+    {
+      "line": 865,
+      "request_id": "2cf328d6-0dc3-478f-9174-2cdcfee3b3bc",
+      "ts": "2026-10-14T01:40:00.615600+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 5282,
+      "refused": true,
+      "reason_codes": [
+        "QUERY_HISTORY_SELECTION_UNAVAILABLE"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "d229d522a4084a977f754a4a632425c617d12406f2d16ffb4fee2c929b01a118"
+    },
+    {
+      "line": 870,
+      "request_id": "6a57b5ca-d79f-4f59-9285-cfdebbb7572d",
+      "ts": "2026-10-14T02:34:10.480152+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 24172,
+      "refused": true,
+      "reason_codes": [
+        "ROUTE_PLAN_UNAVAILABLE",
+        "MULTI_GOAL_AUTHORIZATION_DENIED"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "f22ef7f97eda40ff4612658882aed81eb145f06421596e6a7663aa8841d460ee"
+    },
+    {
+      "line": 871,
+      "request_id": "a0b7a684-fb32-4eb0-bcab-c10002cbfdff",
+      "ts": "2026-10-14T03:15:31.884513+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 23937,
+      "refused": true,
+      "reason_codes": [
+        "ROUTE_PLAN_REJECT",
+        "REQUIREMENT_COVERAGE_INCOMPLETE"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "f22ef7f97eda40ff4612658882aed81eb145f06421596e6a7663aa8841d460ee"
+    },
+    {
+      "line": 946,
+      "request_id": "e73a35f4-825e-4f3d-9147-ade0dc0d4690",
+      "ts": "2026-10-17T06:43:30.355089+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 23844,
+      "refused": true,
+      "reason_codes": [
+        "ROUTE_PLAN_UNAVAILABLE",
+        "PER_GOAL_RESOURCE_BINDING_UNAVAILABLE"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "034b23ac972e6c872302664da415768b81eb6c5ed9e500fd6228799fde7920f3"
+    },
+    {
+      "line": 955,
+      "request_id": "c1be5786-6f73-4006-ae49-ce79e510502f",
+      "ts": "2026-10-17T09:18:00.509324+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 13062,
+      "refused": true,
+      "reason_codes": [
+        "ROUTE_PLAN_REJECT",
+        "SEMANTIC_UNDERSTANDING_UNAVAILABLE"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "034b23ac972e6c872302664da415768b81eb6c5ed9e500fd6228799fde7920f3"
+    },
+    {
+      "line": 1123,
+      "request_id": "277dff7c-35ae-4a94-9e13-644b325931f2",
+      "ts": "2026-10-26T05:50:55.948523+00:00",
+      "route": "chat",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 38281,
+      "refused": false,
+      "reason_codes": [
+        "ROUTE_PLAN_EXECUTION_ADAPTED",
+        "LEGACY_ROUTE_CHAT",
+        "DIRECT_ANSWER_NO_TOOLS"
+      ],
+      "terminal_stage": "delivery",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "f1bf4b6e1996d970654198e002117da3a5996e3b52b9d1b42bbc77b497e424fa"
+    },
+    {
+      "line": 1286,
+      "request_id": "3472cc0b-998d-4bd1-8cd7-91ed2f00a365",
+      "ts": "2026-11-10T13:51:48.216809+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 15384,
+      "refused": false,
+      "reason_codes": [
+        "ROUTE_PLAN_CLARIFY",
+        "PER_GOAL_DOCUMENT_SUBJECTS_UNRESOLVED"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 1298,
+      "request_id": "b29232f0-3559-4af4-9976-abf45fd89c67",
+      "ts": "2026-11-10T14:31:57.123186+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 11591,
+      "refused": false,
+      "reason_codes": [
+        "ROUTE_PLAN_CLARIFY",
+        "CLARIFY_QUERY_PLAN"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "92f4940c75d6be8d10d045a7e2a8829fa50407b20788cbc0ca3b9b2681e9f5a6"
+    },
+    {
+      "line": 1303,
+      "request_id": "e135df25-2ccf-4bfa-9785-48ccd9ac06d0",
+      "ts": "2026-11-12T13:54:47.491723+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 2984,
+      "refused": true,
+      "reason_codes": [
+        "AGENT_NETWORK_CONTEXT_CHANGED"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 1313,
+      "request_id": "336f5ac5-1973-41ab-a1cc-209fc7f98cd0",
+      "ts": "2026-11-12T14:03:26.433418+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 27453,
+      "refused": true,
+      "reason_codes": [
+        "ValidationError"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": true,
+      "candidate_k": 80,
+      "retrieved_count": 80,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 1325,
+      "request_id": "154ecb50-f259-4d5e-9152-fcb21cf5dc9b",
+      "ts": "2026-11-12T14:46:10.560311+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 64781,
+      "refused": true,
+      "reason_codes": [
+        "egress_source_denied"
+      ],
+      "terminal_stage": "authorization",
+      "retrieval_invoked": true,
+      "candidate_k": 80,
+      "retrieved_count": 80,
+      "query_sha256": "bd7b0b9d4a783b0faaf908bfd3df26cbde24e1860e983a0c697eee4b30b9a39d"
+    },
+    {
+      "line": 1347,
+      "request_id": "ba14a3ee-bcc0-40d2-b04d-7e46fd754c07",
+      "ts": "2026-11-12T15:30:40.320853+00:00",
+      "route": "route_guard",
+      "query_type": "route_terminal",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 20253,
+      "refused": true,
+      "reason_codes": [
+        "ROUTE_PLAN_REJECT",
+        "SEMANTIC_TASK_CANDIDATE_INVALID"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "088b6f4db377ee3c44ad11d375c1865f832b42b2f4680c2d62fafaa37814c4da"
+    },
+    {
+      "line": 1359,
+      "request_id": "b6aaf50f-4f1e-4cb6-b5a6-a949ac25e5eb",
+      "ts": "2026-11-12T15:49:20.843199+00:00",
+      "route": "unknown",
+      "query_type": "unknown",
+      "release_id": "rel-20260721-073257",
+      "latency_ms": 3609,
+      "refused": true,
+      "reason_codes": [
+        "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+      ],
+      "terminal_stage": "routing",
+      "retrieval_invoked": false,
+      "candidate_k": 0,
+      "retrieved_count": 0,
+      "query_sha256": "088b6f4db377ee3c44ad11d375c1865f832b42b2f4680c2d62fafaa37814c4da"
+    }
+  ],
+  "limit": "Stored normalized queries only; preview successful audit has no raw query; cannot identify latest user failing preview from this alone"
+}

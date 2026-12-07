@@ -1,0 +1,74 @@
+--- a/apps/api/app/application/attachment_semantic_entailment_verifier.py
++++ b/apps/api/app/application/attachment_semantic_entailment_verifier.py
+@@ -250,18 +250,25 @@
+                             len(unit.comparisons) != len(COVERAGE_ASPECTS)
+                             or {c.aspect for c in unit.comparisons} != COVERAGE_ASPECTS):
+                         raise AlignmentProtocolError('completed coverage needs all five constraint comparisons')
+-                    def bind_quote(quote):
++                    invalid_quotes = []
++                    def bind_quote(quote, location):
+                         if quote is None:
+                             return None
+                         if quote.claim_id not in unit.claims:
+                             raise AlignmentProtocolError('answer quote must bind a declared requirement candidate')
+                         claim = aliases[quote.claim_id]
+                         if not any(quote.text in text for text in _coverage_answer_texts(claim.text)):
+-                            raise AlignmentProtocolError('answer quote must occur in substantive candidate content')
++                            invalid_quotes.append(
++                                f'units[{unit.id}].{location}: answer quote must occur in substantive '
++                                f'candidate content ({quote.claim_id}), not source text or a reviewer-created answer')
+                         return quote.model_copy(update={'claim_id': claim.claim_id})
+                     comparisons = tuple(c.model_copy(update={'answer_quotes': tuple(
+-                        bind_quote(q) for q in c.answer_quotes)}) for c in unit.comparisons)
+-                    uncertainty, resolution = bind_quote(unit.uncertainty), bind_quote(unit.resolution)
++                        bind_quote(q, f'comparisons[{c.aspect}].answer_quotes[{index}]')
++                        for index, q in enumerate(c.answer_quotes))}) for c in unit.comparisons)
++                    uncertainty = bind_quote(unit.uncertainty, 'uncertainty')
++                    resolution = bind_quote(unit.resolution, 'resolution')
++                    if invalid_quotes:
++                        raise AlignmentProtocolError('; '.join(invalid_quotes))
+                     missing = [c for c in comparisons if c.outcome == 'missing']
+                     completion, information_state, explanation = unit.completion, unit.information_state, unit.explanation
+                     if missing:
+--- a/apps/api/app/application/attachment_verification_alignment.py
++++ b/apps/api/app/application/attachment_verification_alignment.py
+@@ -55,6 +55,8 @@
+         add('claim.text', raw_text)
+     result = []
+     for path, text, presentation, position in fields:
++        sentence_contexts = list(segments(text))
++        sentence_index = 0
+         # This is structural task metadata, not a classification inferred from
+         # cell wording. Preserved cells can themselves contain prior advice.
+         role = ('source_fact' if statement_kind == 'fact' else
+@@ -65,6 +67,9 @@
+         # Candidate clauses get separate verdicts, while full canonical content
+         # and row associations remain available. Source Q sentences stay whole.
+         for start, end, part in segments(text, split_chinese_commas=True):
++            while start >= sentence_contexts[sentence_index][1]:
++                sentence_index += 1
++            context_start, context_end, context_text = sentence_contexts[sentence_index]
+             # Only standalone display labels carry no assertion about the source.
+             neutral_label = first_action_end is not None and (
+                 position == 'audience' and text.strip().casefold() in {'读者', 'reader', 'readers'}
+@@ -76,6 +81,7 @@
+                 else role)
+             result.append({'id': f'U{len(result)+1}', 'path': path, 'start': start, 'end': end,
+                            'text': part, 'presentation_allowed': presentation or neutral_label, 'position': position,
++                           'context': {'start': context_start, 'end': context_end, 'text': context_text},
+                            'review_role': unit_role, **({'neutral_label': True} if neutral_label else {})})
+     return result
+ 
+@@ -265,7 +271,11 @@
+ ALIGNMENT_INSTRUCTIONS = (
+     "The server supplies review_units: fixed id, display path, exact start/end character offsets and text. "
+     "These delimiter-based units are not guaranteed atomic assertions: check every clause and its full "
+-    "claim/row/column association. The server's review_role is derived only from candidate kind and typed "
++    "claim/row/column association. "
++    "Each unit's context is the enclosing sentence in the same field, with exact field-relative offsets. "
++    "Use it to bind this unit's time, subject, action, object and negation; support for another fact in that "
++    "sentence does not transfer to this unit. "
++    "The server's review_role is derived only from candidate kind and typed "
+     "column position: source_fact cannot be accepted as a new proposal; supplementary_advice is an "
+     "explicitly proposed column; preserved_content retains its existing fact/advice classification and "
+     "is not automatically factual or pre-approved. Other recommendation and inference units still require "

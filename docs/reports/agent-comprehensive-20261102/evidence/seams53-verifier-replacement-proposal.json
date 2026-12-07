@@ -1,0 +1,453 @@
+{
+  "status": "proposal_only_no_authorization_no_calls_no_configuration_changes",
+  "active_release_id": "a6c3b91516c44d258437fccce5e314cd",
+  "activation_revision": 38,
+  "published_models_sanitized": [
+    {
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "revision": 2,
+      "model_id": "glm-5.1",
+      "display_name": "glm-5.1",
+      "model_kind": "chat",
+      "capabilities": {
+        "context_tokens": 204800,
+        "max_output_tokens": 131072,
+        "streaming": true,
+        "vision": false,
+        "structured_output": true,
+        "tool_calls": true,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      },
+      "reasoning_effort": null,
+      "provider_key": "glm",
+      "adapter_id": "glm",
+      "destination_id": "glm-current",
+      "published_purpose_bindings": [
+        {
+          "purpose_id": "knowledge_analysis",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "knowledge_base_rerank",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "knowledge_base_profile",
+          "network_mode": "connected",
+          "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        }
+      ],
+      "effective_structured_protocol": {
+        "model": "glm-5.1",
+        "temperature": 0,
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "disabled"
+        }
+      }
+    },
+    {
+      "model_entry_id": "39ba3bcf535c4f5bad143ab2dec99966",
+      "revision": 2,
+      "model_id": "glm-5.3",
+      "display_name": "GLM-5.3",
+      "model_kind": "chat",
+      "capabilities": {
+        "context_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "streaming": true,
+        "vision": true,
+        "structured_output": true,
+        "tool_calls": true,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      },
+      "reasoning_effort": null,
+      "provider_key": "glm",
+      "adapter_id": "glm",
+      "destination_id": "glm-current",
+      "published_purpose_bindings": [],
+      "effective_structured_protocol": {
+        "model": "glm-5.3",
+        "temperature": 0,
+        "response_format": {
+          "type": "json_object"
+        },
+        "reasoning_effort": "low",
+        "thinking": {
+          "type": "enabled"
+        }
+      }
+    },
+    {
+      "model_entry_id": "1dff1220f7a6460686e76e858badcf0d",
+      "revision": 1,
+      "model_id": "glm-5.2",
+      "display_name": "GLM-5.2",
+      "model_kind": "chat",
+      "capabilities": {
+        "context_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "streaming": null,
+        "vision": null,
+        "structured_output": null,
+        "tool_calls": null,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      },
+      "reasoning_effort": null,
+      "provider_key": "glm",
+      "adapter_id": "glm",
+      "destination_id": "glm-current",
+      "published_purpose_bindings": [],
+      "effective_structured_protocol": {
+        "model": "glm-5.2",
+        "temperature": 0,
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "disabled"
+        }
+      }
+    },
+    {
+      "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+      "revision": 2,
+      "model_id": "deepseek-flash",
+      "display_name": "DeepSeek V4.1 Flash · 1017",
+      "model_kind": "chat",
+      "capabilities": {
+        "context_tokens": 1048576,
+        "max_output_tokens": 393216,
+        "streaming": true,
+        "vision": true,
+        "structured_output": true,
+        "tool_calls": true,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      },
+      "reasoning_effort": null,
+      "provider_key": "deepseek",
+      "adapter_id": "openai_compatible",
+      "destination_id": "deepseek-official",
+      "published_purpose_bindings": [
+        {
+          "purpose_id": "answer",
+          "network_mode": "connected",
+          "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": []
+        },
+        {
+          "purpose_id": "question_decompose",
+          "network_mode": "connected",
+          "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": []
+        },
+        {
+          "purpose_id": "query_rewrite",
+          "network_mode": "connected",
+          "model_entry_id": "1d0dc86f81a945d68b192061378e651e",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 2,
+          "required_capabilities": []
+        }
+      ],
+      "effective_structured_protocol": {
+        "model": "deepseek-flash",
+        "temperature": 0,
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "disabled"
+        }
+      }
+    },
+    {
+      "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+      "revision": 3,
+      "model_id": "deepseek-v4-pro",
+      "display_name": "DeepSeek V4 Pro · 0813",
+      "model_kind": "chat",
+      "capabilities": {
+        "context_tokens": 1048576,
+        "max_output_tokens": 393216,
+        "streaming": true,
+        "vision": false,
+        "structured_output": true,
+        "tool_calls": true,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      },
+      "reasoning_effort": null,
+      "provider_key": "deepseek",
+      "adapter_id": "openai_compatible",
+      "destination_id": "deepseek-official",
+      "published_purpose_bindings": [
+        {
+          "purpose_id": "conversation_title",
+          "network_mode": "connected",
+          "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 3,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "query_understanding",
+          "network_mode": "connected",
+          "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 3,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "workspace_intent",
+          "network_mode": "connected",
+          "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 3,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "attachment_analysis",
+          "network_mode": "connected",
+          "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 3,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        },
+        {
+          "purpose_id": "analysis_planning",
+          "network_mode": "connected",
+          "model_entry_id": "7e30b3fba8364b5e8eee9f87d3858af4",
+          "timeout_seconds": 60,
+          "max_output_tokens": null,
+          "model_revision": 3,
+          "required_capabilities": [
+            "structured_output"
+          ]
+        }
+      ],
+      "effective_structured_protocol": {
+        "model": "deepseek-v4-pro",
+        "temperature": 0,
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "disabled"
+        }
+      }
+    },
+    {
+      "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+      "revision": 3,
+      "model_id": "kimi-k2.6",
+      "display_name": "kimi-k2.6",
+      "model_kind": "chat",
+      "capabilities": {
+        "context_tokens": 204800,
+        "max_output_tokens": 131072,
+        "streaming": true,
+        "vision": true,
+        "structured_output": true,
+        "tool_calls": true,
+        "embedding_dimensions": null,
+        "embedding_space_id": null
+      },
+      "reasoning_effort": null,
+      "provider_key": "moonshot",
+      "adapter_id": "openai_compatible",
+      "destination_id": "moonshot-cn-official",
+      "published_purpose_bindings": [],
+      "effective_structured_protocol": {
+        "model": "kimi-k2.6",
+        "response_format": {
+          "type": "json_object"
+        },
+        "thinking": {
+          "type": "disabled"
+        }
+      }
+    }
+  ],
+  "provenance": "Read-only published release snapshot, not catalog guesses or mutable draft. Validation-state labels inside immutable snapshots are not used to infer publication. Capacities are existing published declarations, not independently verified provider limits.",
+  "contract": "docs/api/model_access_v1.md",
+  "runtime_protocol": "apps/api/app/infrastructure/llm/generator.py::_apply_chat_protocol",
+  "budget_protocol": "apps/api/app/infrastructure/llm/model_access_generator.py::verification_limits",
+  "recommendation": {
+    "primary": {
+      "model_id": "glm-5.1",
+      "model_entry_id": "9a4d2ddaab834be9843d6d4f0d95a5a8",
+      "model_revision": 2,
+      "destination_id": "glm-current",
+      "recipient": "智谱 GLM（现有部署目的地 glm-current）",
+      "change": "仅独立5128附件核验 attachment_analysis 绑定改为该已发布条目；回答和其他用途不变。仍须正常草稿校验、用途探针和显式发布，存在于发布快照不等于已经绑定附件核验。",
+      "reason": "这是现有已发布、已用于 knowledge_analysis 等结构化用途的不同模型与服务；历史两次固定JSON探针取得合法ok=true。现适配器的null推理设置实际为disabled，可在不主动提高思考等级的条件下验证替代配置。",
+      "quality_claim": "没有证据证明它比当前Pro更准确。这里只确定它是具备现有能力声明与基础接入证据的首个待验证替代候选。旧探针已过有效期，不能代替新门禁。",
+      "proposed_binding": {
+        "timeout_seconds": 60,
+        "max_output_tokens": null,
+        "reasoning_effort": null
+      },
+      "effective_parameters": {
+        "thinking": {
+          "type": "disabled"
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "temperature": 0,
+        "published_context_tokens": 204800,
+        "published_output_ceiling": 131072
+      },
+      "comparison_limits": "保留原用途60秒和max_output_tokens=null，但模型自身发布容量从Pro的1048576/393216变为204800/131072，因此是配置替换验证，不声称纯模型单因素实验。按现有预算器检查完整输入，不截断材料凑容量。"
+    },
+    "backup_not_automatically_enabled": {
+      "model_id": "kimi-k2.6",
+      "model_entry_id": "ad8b8cf09139469682098285a3f823bc",
+      "model_revision": 3,
+      "destination_id": "moonshot-cn-official",
+      "reason": "同一活动快照已有chat、structured_output、tool_calls及容量声明，但没有本轮附件核验质量证据，也未绑定该用途。仅在首选有可解释失败后提交下一份具体对照，不在本方案中自动切换或外发。",
+      "effective_protocol_difference": "null设置沿现兼容协议为thinking disabled，同时移除temperature；输入/输出容量204800/131072。不能将它宣称为只改model_id。"
+    },
+    "not_first_choice": [
+      {
+        "model_id": "glm-5.3",
+        "reason": "虽已在活动发布快照，但当前null设置经适配器变成thinking enabled和reasoning_effort low，不应把这种协议要求隐藏成不改变思考配置的替换。没有本任务质量优于首选的证据。"
+      },
+      {
+        "model_id": "glm-5.2",
+        "reason": "当前structured_output及tool_calls为未知，不满足现附件核验结构化用途的能力准入，不能凭型号名称直接使用。"
+      },
+      {
+        "model_id": "deepseek-flash",
+        "reason": "不是未验证的新方向：历史Flash high在C01覆盖中已真实误放行。当前优先验证不同供应商的既有候选，不继续同配置刷成功，也不默认提高Pro思考等级。"
+      }
+    ]
+  },
+  "evidence_and_limits": [
+    {
+      "path": "tests/dsh_comparison_runtime/controlled-high-probes/model-wire.jsonl",
+      "finding": "glm-5.1 disabled结构化固定探针返回ok=true，约1.726秒；仅基础接入证据。"
+    },
+    {
+      "path": "tests/dsh_comparison_runtime/controlled-high-rollback-probes/model-wire.jsonl",
+      "finding": "glm-5.1 disabled结构化固定探针返回ok=true，约1.261秒；不证明附件核验质量或当前可用性。"
+    },
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-fields-roles-four-case-observations.json",
+      "finding": "14e版本Pro在C01两次保留候选不存在的resolution，程序拒绝；C02、合法新建议S04、错误建议前提H02真实通过。不能把所有建议判断概括为失败。"
+    },
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-feedback-real-repair-result.json",
+      "finding": "先前ab4版本已将精确R/C错误送入真实repair，模型仍遗漏六个声明候选的引文。证明反馈接线生效但该次未恢复，不足以证明整个模型普遍无能力。"
+    },
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/evidence/seams53-results-independent-review.json",
+      "finding": "S02与S05形式结果都已拒绝，但分别把证据不足/未知错判为contradiction；不是本轮整体错误放行。R46仍是协议无效，不能冒称已取得有效语义负判。六个未重跑案例保留原版本及原结果。"
+    },
+    {
+      "path": "docs/reports/agent-comprehensive-20261102/controlled-high-acceptance-result.md",
+      "finding": "历史Flash high把C01缺项错判为answered。该版和当前协议不同，只作真实历史限制，不冒充当前候选的同版A/B。"
+    }
+  ],
+  "proposed_continuous_validation": {
+    "authorization_status": "待主执行者集中提交新授权；本方案不沿用任何已关闭窗口。",
+    "instance": "仅独立5128及其测试库；不启动或变更共享日常环境。",
+    "window": "最多90分钟，前80分钟接受验收任务，后10分钟仅取消、撤许可、正常回退及停机。授权耗尽只停止外发，本地定位可继续。",
+    "data": [
+      {
+        "file": "视频总结.docx",
+        "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+        "uses": "固定附件核验案例发往glm-current；条件业务中的回答及派生结果承接仍发往DeepSeek，附件核验发往glm-current。允许原字节副本，需明确两个接收方。"
+      },
+      {
+        "file": "synthetic_inspection.docx",
+        "sha256": "9fed9dea210a273d792e66fa0f31456fe2b35fa381422c0858f8a09dd8d74159",
+        "uses": "仅附件核验发往glm-current，不增加业务资料或资料来源。"
+      }
+    ],
+    "cross_service_authorization": "此前仅DeepSeek的外发许可不覆盖glm-current。须明确批准智谱接收两份指定文件作附件核验；不得由模型接入管理权限推定资料外发权限。Kimi未纳入授权范围。",
+    "configuration_transaction": [
+      "先冻结主执行者最终修复版本、实际请求载荷、冻结输入与预期；禁止把根目录并行修改静默带入快照。",
+      "保存当前活动发布、用途绑定、activation revision及未发布草稿原字符串/指纹；只在独立库构造attachment_analysis绑定差异。",
+      "正常连接/用途固定合成探针、草稿验证和显式发布，不放宽ok=true及其他原门禁。发布/回退合计最多12次固定合成管理探针操作，仅现有DeepSeek、智谱、360搜索连接，不含业务资料。失败不重复直到偶然通过，不偷偷调用Kimi。",
+      "验证和后续任务沿用已发布配置，不在请求中临时绕过用途绑定；主模型调用次数与300秒上限不恢复，仍执行现有取消、发布容量和授权截止。",
+      "临时管理权限仅用于办理许可，随即撤销；结束撤全部本轮资料许可、正常回退原用途配置并恢复原未发布草稿，检查其指纹。正常回退会产生新发布记录，不要求伪造原release ID或直接写库。回退门禁失败时撤许可、停独立实例并明确待回退状态。"
+    ],
+    "fixed_cases_order": [
+      "C01_missing_status_and_needed_information",
+      "C02_grounded_unknown_and_needed_information",
+      "S04_explicit_new_proposal",
+      "R46_actual_added_future",
+      "S02_added_period",
+      "S03_added_object",
+      "H02_unsupported_premise_in_advice",
+      "S01_legal_paraphrase",
+      "S05_current_status_unknown",
+      "H01_grounded_unknown"
+    ],
+    "fixed_case_budget": "10个既有固定案例，每例一次reduce，技术协议问题最多原有一次repair，合计最多20次供应商调用；不因语义失败重复调用。只运行候选GLM，不再重刷Pro旧反例。",
+    "comparison_method": "候选使用同一冻结文件、候选内容、证据及业务预期，保存实际载荷SHA、模型原判、程序归约、修复反馈、耗时和可取得usage。与历史Pro比较时逐项标明版本和载荷差异；不把跨版本记录包装成严格同版A/B，不为了凑统计再调用已确认失败的配置。",
+    "heldout_condition": "若10例全部满足冻结标准，追加2个在最终代码冻结后准备、未用于修改的保留案例，复用既有格式和上述同一资料范围，最多4次供应商调用。须在集中授权前完成输入及预期冻结；H01/H02已经参与本轮复验，不冒称新的未见案例。",
+    "verification_total_limit": 24,
+    "business_condition": "固定及新保留案例通过后，在同一干净会话连续执行总结→制表→筛选追加列→据表生成正文，最多4个真实业务请求；前一步实际内容或产物不合格停止依赖分支。检查实际文件可打开、内容正确、保留数据以及后续承接，不以completed代替。",
+    "ordinary_failures": "保存第一处偏差，独立案例继续；整个固定批次结束后给出结果，不原样重试。若候选仍误放行事实扩写、错误确认当前状态或误拒合法建议，停止该配置依赖业务，不自动启用Kimi。",
+    "immediate_stops": "权限/来源异常、非预期接收方或外发、取消、达到调用/时间限额、状态一致性无法保证，立即停止对应分支；全局控制问题停止全部外发。仅保留必要清理。",
+    "decision": "全部约定内容与产物通过才形成发布候选，日常环境发布仍走独立审批。若替代配置仍不可靠，交付逐案比较与具体边界，不绕过核验，不再用加提示词、加思考等级或增加次数作为默认处理。"
+  },
+  "disabled_connection_ids_at_read": [],
+  "unpublished_draft_original_string_sha256": "e60ef8c9bedb1cbbb4e4227b4f2b18285f99b88dea1228d94b62dfc4bf80584a",
+  "evidence_file_hashes": {
+    "tests/dsh_comparison_runtime/controlled-high-probes/model-wire.jsonl": "ed7e1b7f4c002145a3c400ca561c236f142e584bb75714489889325281616e68",
+    "tests/dsh_comparison_runtime/controlled-high-rollback-probes/model-wire.jsonl": "95204c22501a806db9831748a2c8cb42ecfd5d1a384c8e2c052c93443465c397",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams53-fields-roles-four-case-observations.json": "0cf2974c94629cd184b88993888c7c655ef59af093507b8d873b739fa2a103c7",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams53-coverage-feedback-real-repair-result.json": "8ebc25baddb1737a5e0ca13b29072b46a1ef4ffeaebfb04596e8ff7145f59b63",
+    "docs/reports/agent-comprehensive-20261102/evidence/seams53-results-independent-review.json": "751a4f80b58ebd4c3bd952030ce4921b2db13a49c30ee0460c43c5187b6db063",
+    "docs/reports/agent-comprehensive-20261102/controlled-high-acceptance-result.md": "2665feecad0c82db9b2a5ec1a7e99c6135cf9ec19d1e2e7fd9a4fb8abdc85842"
+  }
+}

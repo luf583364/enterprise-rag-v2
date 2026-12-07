@@ -1,0 +1,90 @@
+[
+  {
+    "test_id": "6bbdd3a69773474bb830cabfbdb7cf60",
+    "status": "passed",
+    "checked_at": "2026-10-26T10:01:29.339933+00:00",
+    "expires_at": "2026-10-26T10:16:29.339933+00:00",
+    "connection_fingerprint": "1c7129d297da4ffcb47825ad4f271edd",
+    "model_id": "glm-5.1",
+    "purpose_id": "answer",
+    "latency_ms": 4093,
+    "error_code": null
+  },
+  {
+    "test_id": "f6f1ce70465e4f939ddd23e5d701df16",
+    "status": "failed",
+    "checked_at": "2026-11-02T08:00:02.468697+00:00",
+    "expires_at": "2026-11-02T08:15:02.468697+00:00",
+    "connection_fingerprint": "130f111a3ad346ebbd056ffa0f4e87cf",
+    "model_id": "glm-ocr",
+    "purpose_id": "ocr",
+    "latency_ms": 60094,
+    "error_code": "MODEL_PROVIDER_TIMEOUT"
+  },
+  {
+    "test_id": "cf17e0714f0b4793a2232bddd787ff77",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:18:01.459745+00:00",
+    "expires_at": "2026-11-03T04:33:01.459745+00:00",
+    "connection_fingerprint": "2e86df531e344f21ac724c2769bcbfc0",
+    "model_id": "deepseek-v4-pro",
+    "purpose_id": "attachment_analysis",
+    "latency_ms": 843,
+    "error_code": null
+  },
+  {
+    "test_id": "0ee183965b85415491e39918bd50e8ab",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:27:55.393716+00:00",
+    "expires_at": "2026-11-03T04:42:55.393716+00:00",
+    "connection_fingerprint": "537f4f833deb4c96bcd0c4e076476bf1",
+    "model_id": "glm-5.1",
+    "purpose_id": "query_understanding",
+    "latency_ms": 1109,
+    "error_code": null
+  },
+  {
+    "test_id": "7409fd8ef4df44e7931272c6af39f5ce",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:27:56.539047+00:00",
+    "expires_at": "2026-11-03T04:42:56.539047+00:00",
+    "connection_fingerprint": "0465ff9ea0e14462a81253149989e40e",
+    "model_id": null,
+    "purpose_id": null,
+    "latency_ms": 922,
+    "error_code": null
+  },
+  {
+    "test_id": "3c4f291215434be3ba4fe0922a6cd26f",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:27:57.477681+00:00",
+    "expires_at": "2026-11-03T04:42:57.477681+00:00",
+    "connection_fingerprint": "9e16e85b3296460abd5da97d0cd0de25",
+    "model_id": "embedding-3",
+    "purpose_id": "embedding",
+    "latency_ms": 327,
+    "error_code": null
+  },
+  {
+    "test_id": "5ab654b562e947c3bf474b78e378a671",
+    "status": "passed",
+    "checked_at": "2026-11-03T04:27:57.830435+00:00",
+    "expires_at": "2026-11-03T04:42:57.830435+00:00",
+    "connection_fingerprint": "e88924fc6a084bcfaa20f001d8d471bc",
+    "model_id": "deepseek-flash",
+    "purpose_id": "answer",
+    "latency_ms": 1312,
+    "error_code": null
+  },
+  {
+    "test_id": "2d38f8625c5648339abf3c5a0a170292",
+    "status": "failed",
+    "checked_at": "2026-11-03T04:27:59.176662+00:00",
+    "expires_at": "2026-11-03T04:42:59.176662+00:00",
+    "connection_fingerprint": "231450f0aa994c5b8074047d23879c4c",
+    "model_id": "deepseek-flash",
+    "purpose_id": "query_understanding",
+    "latency_ms": 1406,
+    "error_code": "MODEL_PROVIDER_REJECTED"
+  }
+]

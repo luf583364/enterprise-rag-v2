@@ -1,0 +1,1290 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="8" skipped="1" tests="38" time="56.757" timestamp="2026-11-02T15:02:42.981281+08:00" hostname="Shuker"><testcase classname="app.tests.test_office_skill_chat" name="test_workbook_trial_gate_runs_before_task_or_model[False-skill_table_processing_disabled]" time="2.733" /><testcase classname="app.tests.test_office_skill_chat" name="test_workbook_trial_gate_runs_before_task_or_model[True-skill_workbook_plan_required]" time="2.604" /><testcase classname="app.tests.test_office_skill_chat" name="test_full_trial_publish_user_grant_employee_delivery_and_api_isolation[meeting_minutes]" time="2.596"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BFD956A0&gt;
+kb_id = '76292f8b5c6c875413abc09999ef5930322ae1be5e12d274f54c5f538f4fee80'
+data = b'{"actor_id":"9c5ec5f2-2f05-4d3b-9de2-5839201891ac","run_id":"e3af1aab-fbb4-49f4-961c-a5fb8e9b1601","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = '315d40cf0d16707621430ba17ed81781edc944fa6d117cd613967d23bec50eef'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_full_trial_publish_user_g0\\office\\.inputs_r\\f50d5396c8d925bb00daadc1fa070ed2b701b86610005fec637886943a83cff6\\.rb-6n2i9gmj.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_full_trial_publish_user_g0\\office\\.inputs_r\\f50d5396c8d925bb00daadc1fa070ed2b701b86610005fec637886943a83cff6\\315d40cf0d16707621430ba17ed81781edc944fa6d117cd613967d23bec50eef'
+
+apps\api\app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000243BFD64680&gt;)
+kind = 'meeting_minutes'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("kind", ["meeting_minutes", "source_report"])
+    async def test_full_trial_publish_user_grant_employee_delivery_and_api_isolation(rig, kind):
+&gt;       version = await publish(rig, kind=kind)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_office_skill_chat.py:409: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_office_skill_chat.py:267: in publish
+    trial = await catalog.trial(
+apps\api\app\application\managed_skill_catalog_service.py:341: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\office_skill_chat.py:499: in trial
+    context.run = await self.start(
+apps\api\app\application\office_skill_chat.py:423: in start
+    return await self.runs.start(
+apps\api\app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BFD956A0&gt;
+kb_id = '76292f8b5c6c875413abc09999ef5930322ae1be5e12d274f54c5f538f4fee80'
+data = b'{"actor_id":"9c5ec5f2-2f05-4d3b-9de2-5839201891ac","run_id":"e3af1aab-fbb4-49f4-961c-a5fb8e9b1601","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = '315d40cf0d16707621430ba17ed81781edc944fa6d117cd613967d23bec50eef'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+apps\api\app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_full_trial_publish_user_grant_employee_delivery_and_api_isolation[source_report]" time="2.625"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE08EB40&gt;
+kb_id = '96a24d233b46fddab9cbe4c1c3955f925e5717bf8f5b3ea3ab4b6fafec79c36a'
+data = b'{"actor_id":"8a3f6e7a-4752-4dac-926e-d83c2fb3e907","run_id":"9b4b37fa-42e5-49b0-aac6-dbef907f5c93","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'a0ed6770d28785577aacee2831a569c05effca64507fbaed39dd779a3f2a5a2e'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_full_trial_publish_user_g1\\office\\.inputs_r\\758ba6edbab1745412d9e2fe8eca78369dfb422e2c833aa4be1af611933dc07f\\.rb-2ut562tz.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_full_trial_publish_user_g1\\office\\.inputs_r\\758ba6edbab1745412d9e2fe8eca78369dfb422e2c833aa4be1af611933dc07f\\a0ed6770d28785577aacee2831a569c05effca64507fbaed39dd779a3f2a5a2e'
+
+apps\api\app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000243BCD03230&gt;)
+kind = 'source_report'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("kind", ["meeting_minutes", "source_report"])
+    async def test_full_trial_publish_user_grant_employee_delivery_and_api_isolation(rig, kind):
+&gt;       version = await publish(rig, kind=kind)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_office_skill_chat.py:409: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_office_skill_chat.py:267: in publish
+    trial = await catalog.trial(
+apps\api\app\application\managed_skill_catalog_service.py:341: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\office_skill_chat.py:499: in trial
+    context.run = await self.start(
+apps\api\app\application\office_skill_chat.py:423: in start
+    return await self.runs.start(
+apps\api\app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE08EB40&gt;
+kb_id = '96a24d233b46fddab9cbe4c1c3955f925e5717bf8f5b3ea3ab4b6fafec79c36a'
+data = b'{"actor_id":"8a3f6e7a-4752-4dac-926e-d83c2fb3e907","run_id":"9b4b37fa-42e5-49b0-aac6-dbef907f5c93","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'a0ed6770d28785577aacee2831a569c05effca64507fbaed39dd779a3f2a5a2e'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+apps\api\app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_existing_run_retains_old_pin_after_new_publication" time="2.529"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE297230&gt;
+kb_id = '12ec5f7e2e252119968d7db182d6637c5e1340ca8e3e0f060c1bfef1868ecb41'
+data = b'{"actor_id":"d30d0ec8-cd8c-47a0-90a2-3a4dc9886049","run_id":"ef0621bc-2949-4742-918a-67f9d947786a","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'c36bb4e1046b12b8f9d04cac64f5c8642fcb1dbc1a77f77a174b0ac447c6593d'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_existing_run_retains_old_0\\office\\.inputs_r\\73979a4de3c080c1fa84bb866d58ca41053656bcfdac8c049ef2ea764c0586f4\\.rb-aw4mb1fm.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_existing_run_retains_old_0\\office\\.inputs_r\\73979a4de3c080c1fa84bb866d58ca41053656bcfdac8c049ef2ea764c0586f4\\c36bb4e1046b12b8f9d04cac64f5c8642fcb1dbc1a77f77a174b0ac447c6593d'
+
+apps\api\app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000243BDEDE480&gt;)
+
+    @pytest.mark.anyio
+    async def test_existing_run_retains_old_pin_after_new_publication(rig):
+&gt;       first = await publish(rig)
+                ^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_office_skill_chat.py:448: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_office_skill_chat.py:267: in publish
+    trial = await catalog.trial(
+apps\api\app\application\managed_skill_catalog_service.py:341: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\office_skill_chat.py:499: in trial
+    context.run = await self.start(
+apps\api\app\application\office_skill_chat.py:423: in start
+    return await self.runs.start(
+apps\api\app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE297230&gt;
+kb_id = '12ec5f7e2e252119968d7db182d6637c5e1340ca8e3e0f060c1bfef1868ecb41'
+data = b'{"actor_id":"d30d0ec8-cd8c-47a0-90a2-3a4dc9886049","run_id":"ef0621bc-2949-4742-918a-67f9d947786a","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'c36bb4e1046b12b8f9d04cac64f5c8642fcb1dbc1a77f77a174b0ac447c6593d'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+apps\api\app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_owned_attachment_hash_change_blocks_download_and_disabling_blocks_execution" time="2.499"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE1548C0&gt;
+kb_id = 'ad82f7bee633eae1d8d27aa0db3778bec71700fed02a13aa044b5814d9bdcf62'
+data = b'{"actor_id":"027cf0b0-41f4-439c-b5a8-041ba89ace82","run_id":"74d39686-be77-4897-bac6-c09706545339","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'e1fbb7fa8b02ae79e6a43491ce05fb3240e45c293356fab65f389e205dd5f395'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_owned_attachment_hash_cha0\\office\\.inputs_r\\60d6965f7339c652a7d94e2eb986f2b6457a996d2d5a9c3f1227063a4286b210\\.rb-y4_hz741.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_owned_attachment_hash_cha0\\office\\.inputs_r\\60d6965f7339c652a7d94e2eb986f2b6457a996d2d5a9c3f1227063a4286b210\\e1fbb7fa8b02ae79e6a43491ce05fb3240e45c293356fab65f389e205dd5f395'
+
+apps\api\app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000243BE076750&gt;)
+
+    @pytest.mark.anyio
+    async def test_owned_attachment_hash_change_blocks_download_and_disabling_blocks_execution(rig):
+&gt;       version = await publish(rig)
+                  ^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_office_skill_chat.py:469: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_office_skill_chat.py:267: in publish
+    trial = await catalog.trial(
+apps\api\app\application\managed_skill_catalog_service.py:341: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\office_skill_chat.py:499: in trial
+    context.run = await self.start(
+apps\api\app\application\office_skill_chat.py:423: in start
+    return await self.runs.start(
+apps\api\app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE1548C0&gt;
+kb_id = 'ad82f7bee633eae1d8d27aa0db3778bec71700fed02a13aa044b5814d9bdcf62'
+data = b'{"actor_id":"027cf0b0-41f4-439c-b5a8-041ba89ace82","run_id":"74d39686-be77-4897-bac6-c09706545339","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'e1fbb7fa8b02ae79e6a43491ce05fb3240e45c293356fab65f389e205dd5f395'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+apps\api\app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_missing_or_changed_owned_input_is_non_disclosing_refusal[read_owned_analysis_manifest]" time="2.489" /><testcase classname="app.tests.test_office_skill_chat" name="test_missing_or_changed_owned_input_is_non_disclosing_refusal[read_owned_original]" time="2.498" /><testcase classname="app.tests.test_office_skill_chat" name="test_auth_session_revocation_during_execution_never_delivers" time="2.594"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE52C3B0&gt;
+kb_id = 'f3c24c426afffa111863f55e1464ff0124a93f9a2d6bd5ccb01c439894a1457d'
+data = b'{"actor_id":"62b44c42-682d-49be-978a-1d490c7ea1e5","run_id":"7a6f3ba0-c4ea-4bbf-8645-a5f6cef5ae72","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'c04ff49594d63b19307066546ba80799433c6707282112451a8813833da69d98'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_auth_session_revocation_d0\\office\\.inputs_r\\9ca5094375eb0d667d8c319929d4cde40a21ca9b03711fafe341d015d6ba146d\\.rb-qfyi38g8.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_auth_session_revocation_d0\\office\\.inputs_r\\9ca5094375eb0d667d8c319929d4cde40a21ca9b03711fafe341d015d6ba146d\\c04ff49594d63b19307066546ba80799433c6707282112451a8813833da69d98'
+
+apps\api\app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000243BE469610&gt;)
+
+    @pytest.mark.anyio
+    async def test_auth_session_revocation_during_execution_never_delivers(rig):
+&gt;       version = await publish(rig)
+                  ^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_office_skill_chat.py:536: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_office_skill_chat.py:267: in publish
+    trial = await catalog.trial(
+apps\api\app\application\managed_skill_catalog_service.py:341: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\office_skill_chat.py:499: in trial
+    context.run = await self.start(
+apps\api\app\application\office_skill_chat.py:423: in start
+    return await self.runs.start(
+apps\api\app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE52C3B0&gt;
+kb_id = 'f3c24c426afffa111863f55e1464ff0124a93f9a2d6bd5ccb01c439894a1457d'
+data = b'{"actor_id":"62b44c42-682d-49be-978a-1d490c7ea1e5","run_id":"7a6f3ba0-c4ea-4bbf-8645-a5f6cef5ae72","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'c04ff49594d63b19307066546ba80799433c6707282112451a8813833da69d98'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+apps\api\app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_model_without_tool_support_is_rejected_before_run_creation" time="2.739"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE50BAA0&gt;
+kb_id = '49ca3d428a3ebb600fc75ddfc5f706f601c6f62194436e3fc679e6e561b8209c'
+data = b'{"actor_id":"969744a9-1778-4783-937d-20dce0fdb56c","run_id":"0afc0acb-ca16-442b-af78-4679412f58dd","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'fe5c94a5cda425f5678701c061720c693ce314c1ce05cede22e9e001f0971d38'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_model_without_tool_suppor0\\office\\.inputs_r\\9fb7028dd8b17a25d98e9b41c9d82c292a85ad263e146c8aab3a590bc1d45005\\.rb-4wlwbysx.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_model_without_tool_suppor0\\office\\.inputs_r\\9fb7028dd8b17a25d98e9b41c9d82c292a85ad263e146c8aab3a590bc1d45005\\fe5c94a5cda425f5678701c061720c693ce314c1ce05cede22e9e001f0971d38'
+
+apps\api\app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000243BE302600&gt;)
+
+    @pytest.mark.anyio
+    async def test_model_without_tool_support_is_rejected_before_run_creation(rig):
+        from app.infrastructure.llm.generator import LLMGenerationError
+    
+&gt;       version = await publish(rig)
+                  ^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_office_skill_chat.py:551: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_office_skill_chat.py:267: in publish
+    trial = await catalog.trial(
+apps\api\app\application\managed_skill_catalog_service.py:341: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\office_skill_chat.py:499: in trial
+    context.run = await self.start(
+apps\api\app\application\office_skill_chat.py:423: in start
+    return await self.runs.start(
+apps\api\app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE50BAA0&gt;
+kb_id = '49ca3d428a3ebb600fc75ddfc5f706f601c6f62194436e3fc679e6e561b8209c'
+data = b'{"actor_id":"969744a9-1778-4783-937d-20dce0fdb56c","run_id":"0afc0acb-ca16-442b-af78-4679412f58dd","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'fe5c94a5cda425f5678701c061720c693ce314c1ce05cede22e9e001f0971d38'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+apps\api\app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_trial_repeat_key_returns_same_run_without_another_worker" time="2.571"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE1F2660&gt;
+kb_id = '6aba748e4282e7a382d919d7e0ba41d87c63d8c250509141f23e7c8654248b78'
+data = b'{"actor_id":"dbd6c2c5-9d0a-44d7-b57d-36713a630e42","run_id":"9a16d762-3604-4639-9175-f88e8578497b","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'd406a6552ebf7dbaebb9d43a881f34f40cb362c3cc92e6f4ab2d2dbd3c1e6d76'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_trial_repeat_key_returns_0\\office\\.inputs_r\\f82d5c03ac02e7111c47c8343b4acb5585c033f9ba26628ffe2d726698340a86\\.rb-mmeofl02.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_trial_repeat_key_returns_0\\office\\.inputs_r\\f82d5c03ac02e7111c47c8343b4acb5585c033f9ba26628ffe2d726698340a86\\d406a6552ebf7dbaebb9d43a881f34f40cb362c3cc92e6f4ab2d2dbd3c1e6d76'
+
+apps\api\app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000243BE155940&gt;)
+
+    @pytest.mark.anyio
+    async def test_trial_repeat_key_returns_same_run_without_another_worker(rig):
+        version = rig.catalog.register_official(actor(rig, "admin"), "meeting_minutes")
+        rig.catalog.check(actor(rig, "admin"), version.skill_pin, expected_revision=1)
+        values = {"_request_context": lambda request: model_context(rig, request, "admin"),
+            "output_formats": ["docx"], "message": "synthetic", "session_id": "chat-admin",
+            "attachment_refs": [], "idempotency_key": "repeat"}
+&gt;       first = await rig.catalog.trial(actor(rig, "admin"), version.skill_pin, values)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_office_skill_chat.py:571: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\application\managed_skill_catalog_service.py:341: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\office_skill_chat.py:499: in trial
+    context.run = await self.start(
+apps\api\app\application\office_skill_chat.py:423: in start
+    return await self.runs.start(
+apps\api\app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE1F2660&gt;
+kb_id = '6aba748e4282e7a382d919d7e0ba41d87c63d8c250509141f23e7c8654248b78'
+data = b'{"actor_id":"dbd6c2c5-9d0a-44d7-b57d-36713a630e42","run_id":"9a16d762-3604-4639-9175-f88e8578497b","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'd406a6552ebf7dbaebb9d43a881f34f40cb362c3cc92e6f4ab2d2dbd3c1e6d76'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+apps\api\app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_real_historical_analysis_materialization_preserves_values_units_and_citation_dtos" time="9.931" /><testcase classname="app.tests.test_office_skill_chat" name="test_office_input_limit_fails_before_file_access_or_task_creation[too-many-sources]" time="2.519" /><testcase classname="app.tests.test_office_skill_chat" name="test_office_input_limit_fails_before_file_access_or_task_creation[text-too-long]" time="2.506" /><testcase classname="app.tests.test_office_skill_chat" name="test_setup_does_not_require_host_office_python_and_missing_image_blocks_execution" time="2.523" /><testcase classname="app.tests.test_office_skill_chat" name="test_recovery_failure_disables_office_but_keeps_catalog" time="2.621"><failure message="app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED">self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE508C50&gt;
+kb_id = '9f13242eca5755c76636a7246c6416917f9bab2e98d1110f848c1cc91d31e9d7'
+data = b'{"actor_id":"b2dffa2c-f921-49ca-9dcc-b37451d792d1","run_id":"d40373f6-a65b-4084-a943-08be11a53372","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'cd79349200ecc947561c6dc5f162d71d5b4ce8d372d8747603c85689adebcd33'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+&gt;               os.link(temporary_path, target)
+E               FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_recovery_failure_disables0\\office\\.inputs_r\\9e8cafa976b0300c5ff17f83278c788baa2638cbfe7dab36f732b29798f67f85\\.rb-77re6faf.tmp' -&gt; 'E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\agent_comprehensive_runtime\\pytest-office-01\\test_recovery_failure_disables0\\office\\.inputs_r\\9e8cafa976b0300c5ff17f83278c788baa2638cbfe7dab36f732b29798f67f85\\cd79349200ecc947561c6dc5f162d71d5b4ce8d372d8747603c85689adebcd33'
+
+apps\api\app\infrastructure\storage\file_store.py:142: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+rig = namespace(container=namespace(state_sessions=sessionmaker(class_='Session', bind=Engine(sqlite:///E:/TraeWorkStation/e...), attachments=&lt;app.infrastructure.storage.chat_attachment_store.FileChatAttachmentStore object at 0x00000243BE2D0A70&gt;)
+
+    @pytest.mark.anyio
+    async def test_recovery_failure_disables_office_but_keeps_catalog(rig):
+&gt;       version = await publish(rig)
+                  ^^^^^^^^^^^^^^^^^^
+
+apps\api\app\tests\test_office_skill_chat.py:654: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\api\app\tests\test_office_skill_chat.py:267: in publish
+    trial = await catalog.trial(
+apps\api\app\application\managed_skill_catalog_service.py:341: in trial
+    record = await self._trial_runner(current, version, request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\api\app\application\office_skill_chat.py:499: in trial
+    context.run = await self.start(
+apps\api\app\application\office_skill_chat.py:423: in start
+    return await self.runs.start(
+apps\api\app\application\managed_skill_run_service.py:126: in start
+    self.inputs.save_revision_blob(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;app.infrastructure.storage.file_store.FileStore object at 0x00000243BE508C50&gt;
+kb_id = '9f13242eca5755c76636a7246c6416917f9bab2e98d1110f848c1cc91d31e9d7'
+data = b'{"actor_id":"b2dffa2c-f921-49ca-9dcc-b37451d792d1","run_id":"d40373f6-a65b-4084-a943-08be11a53372","session_id":"cha...ok_plan":null,"workbook_proposal_ref":null,"workbook_proposal_revision":null}}},"workspace_id":"organization-default"}'
+expected_content_hash = 'cd79349200ecc947561c6dc5f162d71d5b4ce8d372d8747603c85689adebcd33'
+
+    def save_revision_blob(
+        self,
+        kb_id: str,
+        data: bytes,
+        *,
+        expected_content_hash: str | None = None,
+    ) -&gt; StoredRevisionBlob:
+        """Publish immutable bytes at a KB-scoped, content-addressed target.
+    
+        Publication uses a same-directory temporary file and an atomic hard-link
+        create. A concurrent publisher can win without either writer replacing
+        the other's target. Existing identical bytes are reused; any conflicting
+        payload fails closed.
+        """
+    
+        if not isinstance(data, bytes):
+            raise RevisionBlobIntegrityError("REVISION_BLOB_BYTES_REQUIRED")
+        content_hash = hashlib.sha256(data).hexdigest()
+        if expected_content_hash is not None:
+            expected = _validated_sha256(expected_content_hash)
+            if expected != content_hash:
+                raise RevisionBlobIntegrityError("REVISION_BLOB_EXPECTED_HASH_MISMATCH")
+    
+        storage_ref = _storage_ref_for_hash(content_hash)
+        target = self._revision_blob_path(kb_id, storage_ref)
+        if _lstat_optional(target) is not None:
+            _require_identical_blob(target, data)
+            return StoredRevisionBlob(
+                storage_ref=storage_ref,
+                content_hash=content_hash,
+                byte_size=len(data),
+                path=target,
+            )
+    
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_DIRECTORY_CREATE_FAILED") from exc
+        # Revalidate the complete chain after directory creation so a linked or
+        # reparse-point component cannot become its own escaping trust anchor.
+        target = self._revision_blob_path(kb_id, storage_ref)
+        try:
+            file_descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".rb-",
+                suffix=".tmp",
+                dir=target.parent,
+            )
+        except OSError as exc:
+            raise RevisionBlobStorageError("REVISION_BLOB_TEMP_CREATE_FAILED") from exc
+        temporary_path = Path(temporary_name)
+        try:
+            _write_temporary_blob(file_descriptor, data)
+            target = self._revision_blob_path(kb_id, storage_ref)
+            try:
+                os.link(temporary_path, target)
+            except FileExistsError:
+                _require_identical_blob(target, data)
+            except OSError as exc:
+                # Some platforms surface an existing destination as a generic
+                # OSError. It is safe to accept only an already-complete,
+                # byte-identical winner; every other publish failure is typed.
+                if _lstat_optional(target) is not None:
+                    _require_identical_blob(target, data)
+                else:
+&gt;                   raise RevisionBlobStorageError("REVISION_BLOB_PUBLISH_FAILED") from exc
+E                   app.infrastructure.storage.file_store.RevisionBlobStorageError: REVISION_BLOB_PUBLISH_FAILED
+
+apps\api\app\infrastructure\storage\file_store.py:152: RevisionBlobStorageError</failure></testcase><testcase classname="app.tests.test_office_skill_chat" name="test_real_worker_full_flow_and_http_pdf_png" time="0.001"><skipped type="pytest.skip" message="fixed renderer retained only as Delivery; real Agent acceptance is separate">E:\TraeWorkStation\enterprise-rag-v2\apps\api\app\tests\test_office_skill_chat.py:661: fixed renderer retained only as Delivery; real Agent acceptance is separate</skipped></testcase><testcase classname="app.tests.test_office_chat_ingress" name="test_explicit_office_dispatch_skips_semantic_route_and_reads_context_once" time="0.051" /><testcase classname="app.tests.test_office_chat_ingress" name="test_owned_memory_and_buffered_response_keep_the_same_task_identity" time="2.438" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_auto_selects_summary_then_loads_current_method_without_old_context" time="0.025" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_explicit_selection_skips_selector_and_rechecks_revocation" time="0.010" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_package_invocation_controls[user-invocable: false\n-True-not_user_invocable]" time="0.016" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_package_invocation_controls[disable-model-invocation: true\n-False-None]" time="0.016" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_intranet_package_cannot_leak_summary_or_body_to_cloud" time="0.011" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_selector_cannot_invent_packages[{&quot;skill_id&quot;:&quot;unauthorized&quot;}]" time="0.011" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_selector_cannot_invent_packages[{&quot;skill_id&quot;:null,&quot;extra&quot;:true}]" time="0.011" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_selector_cannot_invent_packages[not json]" time="0.011" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_instruction_request_cannot_smuggle_other_sources[extra0]" time="0.009" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_instruction_request_cannot_smuggle_other_sources[extra1]" time="0.010" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_instruction_request_cannot_smuggle_other_sources[extra2]" time="0.009" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_instruction_request_cannot_smuggle_other_sources[extra3]" time="0.009" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_instruction_request_cannot_smuggle_other_sources[extra4]" time="0.010" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_explicit_instruction_without_governed_route_fails_before_generation" time="0.013" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_http_handler_rejects_instruction_when_flag_is_off" time="0.015" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_new_flag_default_off_and_safe_example_mirrors" time="0.169" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_explicit_instruction_respects_original_governed_route[True]" time="0.193" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_explicit_instruction_respects_original_governed_route[False]" time="0.041" /><testcase classname="app.tests.test_instruction_skill_chat" name="test_two_external_methods_share_loader_and_disabled_explicit_pin_is_rejected" time="0.063" /></testsuite></testsuites>

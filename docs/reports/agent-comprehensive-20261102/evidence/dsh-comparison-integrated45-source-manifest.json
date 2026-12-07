@@ -1,0 +1,88 @@
+{
+  "status": "candidate_synced_stopped_snapshot",
+  "checked_at": "2026-11-04T04:26:32.913562+00:00",
+  "snapshot": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws",
+  "files": [
+    {
+      "path": "apps/api/app/api/bounded_agent.py",
+      "before_sha256": "f0aecf196d7ed66b94022fcb680166573342ed75b63373c776326251c5b05b6f",
+      "after_sha256": "9438fa92117635724c2f8c9fa407e4fb11161121c7a2538326efa6a23f66380b",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/api/bounded_agent.py"
+    },
+    {
+      "path": "apps/api/app/application/bounded_chat_agent.py",
+      "before_sha256": "9de5dc228cd6e9e6cd73a21951fd2be7ea712aa9f5b3f8c061ab6b36d7facdff",
+      "after_sha256": "67c096ecefb2e5fdebcbb27316441e2114043b031fb192981e425107e6356cf5",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/application/bounded_chat_agent.py"
+    },
+    {
+      "path": "apps/api/app/application/chat_model_sources.py",
+      "before_sha256": "0b4a24af9fd5f52e20aa8edaa5ad8049035aa1abf5e6cccc076651adbad21340",
+      "after_sha256": "793a95d92d481f433e79d718f112defae5c73a77588031d5c2ce8aafff6a954b",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/application/chat_model_sources.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_followup.py",
+      "before_sha256": "634ad8e55e5bb8063f05c36a8440202a7208eaf99e3fcbe17c067861d48188a9",
+      "after_sha256": "80207d1dfe7e5edfdb20f9ecff024d1a74596332fa66cc34c77dbcabf9fb71d6",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/application/attachment_followup.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_draft_review.py",
+      "before_sha256": "08d715bb36133f083bc0949a84f79c071da71c354dd95465711ba3c9d9be710b",
+      "after_sha256": "cabca00673761445de0f5a3d88bd9c1e12da9d7e11ab765d18004073b1a0df8a",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/application/attachment_draft_review.py"
+    },
+    {
+      "path": "apps/api/app/application/bounded_agent_table_edit.py",
+      "before_sha256": "082153cdf8a88a8119f7f7f3d874d7877680a676ddb75db8851ca74b0e64e190",
+      "after_sha256": "efbd11189763cbfec8679c314142c880cd1480a4a2d5dbc5c930050bb968fc24",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/application/bounded_agent_table_edit.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_analysis_draft.py",
+      "before_sha256": "efd412ae40d39e36f38f1aadadf5720db974caa279632cb1faee9cb2e5c9f3e4",
+      "after_sha256": "e9853c3921e116a47acc52781033d8d30b6047ec94b810d03028abf3ebaa6534",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/domain/agent_run/attachment_analysis_draft.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_read.py",
+      "before_sha256": "bea65288c3b030cc70129acecb3fda99813ba6e73584f0ae2647676540c3d692",
+      "after_sha256": "5b8a7d91ad6d4f5d2e499935a68b78eaa3f7c68e25d0cad704d245fa76ba6a5d",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/domain/agent_run/attachment_read.py"
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/generated_table_edit.py",
+      "before_sha256": "65ac1fa0e0dfe1c4eb7d8589f538b4a02f49ac8d9c9890f22f946f00e35f9a01",
+      "after_sha256": "6b8878628f1469b0e46971564d7f0b1be6fee3eb0c2be0a841012754be530d7a",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/domain/agent_run/generated_table_edit.py"
+    },
+    {
+      "path": "apps/api/app/domain/context/resolver.py",
+      "before_sha256": "83de40ed764029ad1844ee3eba11c69f2e4f51f13512aaf52cad072889185942",
+      "after_sha256": "02bf78d481e3e95f24be4cb417c6c6e43ca144027eab5a159db617c880c23d92",
+      "backup_path": "tests/dsh_comparison_runtime/code-rollback/integrated45/apps/api/app/domain/context/resolver.py"
+    },
+    {
+      "path": "apps/api/app/application/attachment_semantic_entailment_verifier.py",
+      "before_sha256": "9865adc67d840dd1602e7d123e6459765ea071fb99daccddc785d308258cce9e",
+      "after_sha256": "9865adc67d840dd1602e7d123e6459765ea071fb99daccddc785d308258cce9e",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/application/attachment_verification_alignment.py",
+      "before_sha256": "a2e221b815d67dbad2a375421b2d9c1ba741a81ad8cb721a76bfb09a222921c8",
+      "after_sha256": "a2e221b815d67dbad2a375421b2d9c1ba741a81ad8cb721a76bfb09a222921c8",
+      "backup_path": null
+    },
+    {
+      "path": "apps/api/app/domain/agent_run/attachment_document_template.py",
+      "before_sha256": "e316a64c03963c267da0aa19b2dc5b64f31e0215a85b866683f11715eba1cda5",
+      "after_sha256": "e316a64c03963c267da0aa19b2dc5b64f31e0215a85b866683f11715eba1cda5",
+      "backup_path": null
+    }
+  ],
+  "service_started": false,
+  "network_calls": 0,
+  "grants_or_roles_changed": false
+}

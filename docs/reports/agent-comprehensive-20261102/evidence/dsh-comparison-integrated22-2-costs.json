@@ -1,0 +1,27 @@
+{
+  "case": "dsh-comparison-integrated22-2",
+  "run_id": "14ceb1341863d0dea7ad2b2810628ca58238ac84e6b5eaa8e8d3b1cd20bc6fa5",
+  "status": "failed",
+  "request_seconds": 9.504845599993132,
+  "timing_note": "Client request wall time.",
+  "first_answer_event_seconds": null,
+  "first_answer_note": "First answer/table/view/verified section, excluding progress; inspect usefulness separately.",
+  "agent_model_calls": 1,
+  "all_captured_model_calls": 1,
+  "calls_without_run_context": 0,
+  "history_selection_calls": 0,
+  "tool_enabled_model_calls": 1,
+  "non_tool_model_calls": 0,
+  "prompt_tokens": 5117,
+  "completion_tokens": 337,
+  "reasoning_token_count": 0,
+  "total_tokens": 5454,
+  "usage_records_available": 1,
+  "currency_cost": null,
+  "currency_cost_note": "Provider response contains no monetary cost.",
+  "tools": [],
+  "files": 0,
+  "errors": [
+    "AGENT_ATTACHMENT_OUT_OF_SCOPE"
+  ]
+}

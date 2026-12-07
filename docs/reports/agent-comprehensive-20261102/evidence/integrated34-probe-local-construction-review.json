@@ -1,0 +1,47 @@
+{
+  "network_calls": 0,
+  "offline_replays": [
+    {
+      "safe_wire_request_equals_local_constructed_projection": true,
+      "stream_false": true,
+      "target": "https://api.deepseek.com/chat/completions",
+      "error": "ProviderRequestFailed",
+      "recorded_response_content": "{\"ok\":;true}"
+    },
+    {
+      "safe_wire_request_equals_local_constructed_projection": true,
+      "stream_false": true,
+      "target": "https://api.deepseek.com/chat/completions",
+      "error": "ProviderRequestFailed",
+      "recorded_response_content": "{\"ok\":using}"
+    }
+  ],
+  "prior_same_request_last5": [
+    {
+      "started": 1793679589.6532938,
+      "same_request": true,
+      "valid_ok_json": true
+    },
+    {
+      "started": 1793680079.1766622,
+      "same_request": true,
+      "valid_ok_json": false
+    },
+    {
+      "started": 1793680160.8915017,
+      "same_request": true,
+      "valid_ok_json": true
+    },
+    {
+      "started": 1793683659.6321635,
+      "same_request": true,
+      "valid_ok_json": true
+    },
+    {
+      "started": 1793683809.8798726,
+      "same_request": true,
+      "valid_ok_json": true
+    }
+  ],
+  "conclusion": "No request construction mismatch observed; earliest demonstrated abnormality is returned content despite JSON mode. Provider-side cause is unobserved."
+}

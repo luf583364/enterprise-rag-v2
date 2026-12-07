@@ -1,0 +1,33 @@
+{
+  "text": "已完成\n用时 37 秒\n理解请求与选择操作\n已完成\n2.3 秒\n读取附件\n·\n视频总结.docx\n已完成\n0.1 秒\n分析已读取内容\n已完成\n15 秒\n整理分析候选\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n10 秒",
+  "rows": [
+    {
+      "x": 379.1875,
+      "y": 389.78125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 421.78125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 453.78125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 485.78125,
+      "border": "0px"
+    },
+    {
+      "x": 379.1875,
+      "y": 517.78125,
+      "border": "0px"
+    }
+  ],
+  "singleColumn": true,
+  "noRowBorders": true,
+  "note": "Read-only real server history, no new model request; status is the actual persisted terminal status."
+}

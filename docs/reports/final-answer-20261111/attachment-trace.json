@@ -1,0 +1,41 @@
+{
+  "request_id": "c54b0ca1-2f42-4f67-991e-7402da32fbe0",
+  "prompt": "请总结这份文件，重点对比三类样品的包装、试用条件和交接要求；逐批说明当前待处理事项；说明保修期限和负责人是谁。区分已登记事实、文档建议和无法确认的信息。",
+  "model_initial": {
+    "title": "核心结论",
+    "body": "这是一份2026-10-20版本的合成验收资料，只适用于演示项目中甲、乙、丙三种样品的室内试用与交接。三类样品在包装、温度和连续试用上限上各不相同；三个批次中，DEMO-A01已验收，DEMO-B02缺批次单暂停验收，DEMO-C03有1件差异待核对。这份文档没有提供保修期限，也没有提供负责人姓名。",
+    "verification": "ATTACHMENT_SEMANTIC_NOT_ENTAILED"
+  },
+  "model_revision": {
+    "title": "核心结论",
+    "body": "这是一份2026-10-20版本的验收用合成资料，不描述任何真实企业、客户、订单或人员；仅适用于演示项目中甲型、乙型、丙型三种样品的室内试用和交接，不适用于户外长期运行。文档按适用范围、样品试用条件表、交接步骤、登记表、使用注意事项和资料缺口组织，文末另附建议复核清单。登记表显示三个批次：DEMO-A01、DEMO-B02、DEMO-C03，其中DEMO-A01状态为已验收，DEMO-B02缺批次单、暂停验收，DEMO-C03清单应为18件、实收17件，1件差异待核对。保修期限与负责人在文档中均属资料缺口，清单未给出。"
+  },
+  "draft_prefix_length": 267,
+  "same_after_title_prefix_in_verified_claim_view_sse_and_history": true,
+  "history_view_matches_sse": true,
+  "body_length": 1687,
+  "event_types": {
+    "start": 1,
+    "task_progress": 57,
+    "verified_section": 5,
+    "context": 1,
+    "route": 1,
+    "retrieval": 1,
+    "answer_delta": 57,
+    "citations": 1,
+    "answer_view": 1,
+    "done": 1
+  },
+  "block_kinds": [
+    "summary",
+    "data_table",
+    "key_findings",
+    "data_table",
+    "key_findings",
+    "key_findings",
+    "key_findings",
+    "key_findings",
+    "key_findings",
+    "citations"
+  ]
+}

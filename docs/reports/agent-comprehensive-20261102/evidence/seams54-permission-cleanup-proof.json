@@ -1,0 +1,70 @@
+{
+  "checked_at": "2026-11-05T08:05:30.094662+00:00",
+  "database": "E:\\TraeWorkStation\\enterprise-rag-v2\\tests\\dsh_comparison_runtime\\ws\\data\\app.db",
+  "grant_count": 11,
+  "all_grants_revoked": true,
+  "grants": [
+    {
+      "grant_id": "05ddd7ccd7114560b60006800a872b1f",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:34.995147+00:00"
+    },
+    {
+      "grant_id": "18078c21e1714eccb66b6a870d7be21e",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:34.185039+00:00"
+    },
+    {
+      "grant_id": "29d06dee9c604d1c9b645a7f2a858800",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:37.415557+00:00"
+    },
+    {
+      "grant_id": "2cb4a283a6d541529ea3b5ab4fd0bcf3",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:35.395610+00:00"
+    },
+    {
+      "grant_id": "42ccde0d3ecd43cfb4298ec4cd6dc3fe",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:35.797547+00:00"
+    },
+    {
+      "grant_id": "56d93ba1bb934c03a6c070b759d1a320",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:36.197801+00:00"
+    },
+    {
+      "grant_id": "81f0825fb25c4ac48aaeea6cea8319e0",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:34.592302+00:00"
+    },
+    {
+      "grant_id": "9dccf75434004ed08a21128a26f39205",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:37.006722+00:00"
+    },
+    {
+      "grant_id": "9fa04123c670426382b4850ca92b6aaa",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:33.776070+00:00"
+    },
+    {
+      "grant_id": "c2da40bc0e6e472783b689c9cdefd437",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:43:36.604307+00:00"
+    },
+    {
+      "grant_id": "f290ec5ef77b4665a65950775a275074",
+      "status": "REVOKED",
+      "revoked_at": "2026-11-05T07:59:52.678669+00:00"
+    }
+  ],
+  "temporary_manager_assignments": 0,
+  "owned_active_runs": [],
+  "owned_sessions_checked": 11,
+  "runs": [],
+  "supplier_calls": 14,
+  "business_requests": 0,
+  "stage": "after_repair_model_rollback_and_process_stop_checked_separately"
+}

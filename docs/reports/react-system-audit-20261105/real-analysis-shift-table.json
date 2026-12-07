@@ -1,0 +1,327 @@
+{
+  "task": "shift-table",
+  "query": "请用表格列出要求，不要生成文件。",
+  "analysis_status": "verified",
+  "reason_codes": [
+    "ANALYSIS_OUTPUT_VERIFIED_LIMITED"
+  ],
+  "text": "### 排班要求\n\n| 要求类别 | 具体要求 |\n| --- | --- |\n| 交接期限 | 换班前十分钟 |\n| 记录缺失处理 | 暂停交接 |",
+  "view": {
+    "view_model_id": "answer-view-8610c323951e2577c439c7b7",
+    "delivery_plan_ref": {
+      "artifact_id": "delivery-plan-6518eb97f0a7b93c42c361e3",
+      "revision": 1,
+      "artifact_hash": "061d2391f36061c83b111efa83cb2e551400e473fdf6d8ef1e54008da6f4f94b"
+    },
+    "request_id": "req-1",
+    "trace_id": "req-1",
+    "status": "ready",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai",
+    "data_as_of": null,
+    "blocks": [
+      {
+        "block_id": "answer-block-31989e869c39132c475e6773",
+        "label": "排班要求",
+        "order": 0,
+        "binding": {
+          "claim_ids": [
+            "attachment-semantic-claim-6b00dc8cc05dc1af3d30b2c4"
+          ],
+          "data_view_ids": [
+            "attachment-records-a038c81451c3a6afd49756f2"
+          ],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-0c4bbfeb18f516d818e8e990"
+          ]
+        },
+        "citation_ids": [
+          "citation-d84a608828769c857938d2a9"
+        ],
+        "visibility": "primary",
+        "kind": "data_table",
+        "data_view_id": "attachment-records-a038c81451c3a6afd49756f2",
+        "columns": [
+          {
+            "column_id": "column-0",
+            "label": "要求类别",
+            "value_type": "string",
+            "unit": null,
+            "width_hint": "wide"
+          },
+          {
+            "column_id": "column-1",
+            "label": "具体要求",
+            "value_type": "string",
+            "unit": null,
+            "width_hint": "wide"
+          }
+        ],
+        "rows": [
+          {
+            "row_id": "row-0",
+            "cells": [
+              {
+                "column_id": "column-0",
+                "value": "交接期限",
+                "formatted_value": "交接期限",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-d84a608828769c857938d2a9"
+                ]
+              },
+              {
+                "column_id": "column-1",
+                "value": "换班前十分钟",
+                "formatted_value": "换班前十分钟",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-d84a608828769c857938d2a9"
+                ]
+              }
+            ]
+          },
+          {
+            "row_id": "row-1",
+            "cells": [
+              {
+                "column_id": "column-0",
+                "value": "记录缺失处理",
+                "formatted_value": "记录缺失处理",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-d84a608828769c857938d2a9"
+                ]
+              },
+              {
+                "column_id": "column-1",
+                "value": "暂停交接",
+                "formatted_value": "暂停交接",
+                "status": "supported",
+                "citation_ids": [
+                  "citation-d84a608828769c857938d2a9"
+                ]
+              }
+            ]
+          }
+        ],
+        "row_count": 2,
+        "preview_row_count": 2,
+        "overflow": "horizontal_scroll",
+        "wrap_cells": true,
+        "sticky_header": true,
+        "artifact_id": null
+      },
+      {
+        "block_id": "answer-block-68d9c332e334d8730415203d",
+        "label": "引用来源",
+        "order": 1,
+        "binding": {
+          "claim_ids": [],
+          "data_view_ids": [],
+          "comparison_matrix_ids": [],
+          "calculation_ids": [],
+          "limitation_ids": [],
+          "evidence_ids": [
+            "evidence-0c4bbfeb18f516d818e8e990"
+          ]
+        },
+        "citation_ids": [
+          "citation-d84a608828769c857938d2a9"
+        ],
+        "visibility": "details",
+        "kind": "citations",
+        "display": "capsules"
+      }
+    ],
+    "citations": [
+      {
+        "schema_version": "citation-item.v2",
+        "citation_id": "citation-d84a608828769c857938d2a9",
+        "evidence_id": "evidence-0c4bbfeb18f516d818e8e990",
+        "source_type": "temporary_attachment",
+        "file_id": "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "file_name": "排班说明.txt",
+        "page": 7,
+        "table_id": null,
+        "source_span": "paragraph:12 | chars:0-22",
+        "preview_text": "交接期限为换班前十分钟。记录缺失时暂停交接。",
+        "score": null
+      }
+    ],
+    "artifacts": [],
+    "capabilities": [
+      {
+        "capability_id": "answer_view_v1",
+        "enabled": true,
+        "disabled_reason": null
+      },
+      {
+        "capability_id": "attachment-demand-output.v1",
+        "enabled": true,
+        "disabled_reason": null
+      }
+    ],
+    "reason_codes": [
+      "DELIVERY_PLAN_READY"
+    ],
+    "created_at": "2026-07-22T09:00:03Z",
+    "schema_version": "answer-view-model.v1",
+    "content_hash": "0152ca2b3c7c9b8595bb31dffbb017a39490ef52258e9d08cadabad978ad3951"
+  },
+  "analysis_output": {
+    "analysis_output_id": "analysis-output-1852b4558009e7541ab2c958",
+    "request_ref": {
+      "request_id": "req-1",
+      "trace_id": "req-1",
+      "agent_run_id": "run-1",
+      "actor_id": "user-1",
+      "workspace": "hybrid",
+      "query_envelope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "context_packet_id": "packet-1",
+      "context_packet_revision": 1
+    },
+    "plan_ref": {
+      "route_plan_id": "route-1",
+      "route_plan_revision": 1,
+      "route_plan_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "execution_plan_id": "exec-1",
+      "execution_plan_revision": 1,
+      "execution_plan_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "scope_grant_ref": {
+      "grant_id": "grant-1",
+      "grant_version": "authorized-scope-grant.v1",
+      "grant_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "scope_outcome": "full",
+      "issued_at": "2026-07-22T09:00:00Z",
+      "expires_at": "2026-07-22T09:05:00Z",
+      "authorization_revision": 0,
+      "authorization_revalidate_at": null
+    },
+    "runtime_ref": {
+      "release_id": "rel-1",
+      "runtime_data_profile_id": "smoke",
+      "runtime_data_profile_version": "smoke-v1",
+      "capability_registry_version": "cap-v1",
+      "source_binding_version": "binding-v1",
+      "policy_snapshot_version": "policy-v1",
+      "contract_version": "tool-result.v1"
+    },
+    "verified_snapshot_ref": {
+      "artifact_id": "verified-analysis-e6b9fd9e632c4edd181498e7",
+      "revision": 1,
+      "artifact_hash": "79d95cafda79f191d8bc15de33322e32810ec5d8a4abeff0e960c291172e3784"
+    },
+    "verified_snapshot_hash": "79d95cafda79f191d8bc15de33322e32810ec5d8a4abeff0e960c291172e3784",
+    "outcome": "deliverable_with_limitations",
+    "verified_data_views": [
+      {
+        "data_view_id": "attachment-records-a038c81451c3a6afd49756f2",
+        "kind": "record_set",
+        "title_key": "排班要求",
+        "subject_refs": [
+          "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "columns": [
+          {
+            "column_id": "column-0",
+            "semantic_field_id": "attachment.record.column.0",
+            "label_key": "要求类别",
+            "value_type": "string",
+            "unit": null,
+            "sensitivity": "internal"
+          },
+          {
+            "column_id": "column-1",
+            "semantic_field_id": "attachment.record.column.1",
+            "label_key": "具体要求",
+            "value_type": "string",
+            "unit": null,
+            "sensitivity": "internal"
+          }
+        ],
+        "rows": [
+          {
+            "row_id": "row-0",
+            "subject_ref": null,
+            "cells": [
+              {
+                "column_id": "column-0",
+                "value": "交接期限",
+                "status": "supported",
+                "evidence_ids": [
+                  "evidence-0c4bbfeb18f516d818e8e990"
+                ],
+                "calculation_id": null,
+                "reason_code": null
+              },
+              {
+                "column_id": "column-1",
+                "value": "换班前十分钟",
+                "status": "supported",
+                "evidence_ids": [
+                  "evidence-0c4bbfeb18f516d818e8e990"
+                ],
+                "calculation_id": null,
+                "reason_code": null
+              }
+            ]
+          },
+          {
+            "row_id": "row-1",
+            "subject_ref": null,
+            "cells": [
+              {
+                "column_id": "column-0",
+                "value": "记录缺失处理",
+                "status": "supported",
+                "evidence_ids": [
+                  "evidence-0c4bbfeb18f516d818e8e990"
+                ],
+                "calculation_id": null,
+                "reason_code": null
+              },
+              {
+                "column_id": "column-1",
+                "value": "暂停交接",
+                "status": "supported",
+                "evidence_ids": [
+                  "evidence-0c4bbfeb18f516d818e8e990"
+                ],
+                "calculation_id": null,
+                "reason_code": null
+              }
+            ]
+          }
+        ],
+        "source_matrix_ref": null,
+        "source_calculation_ids": [],
+        "schema_version": "verified-data-view.v1",
+        "content_hash": "4da3677ca6fcc7f57adc848ffd4f6d97247d727b72517c77b3721ff818ca5266"
+      }
+    ],
+    "limitations": [
+      {
+        "schema_version": "analysis-limitation.v1",
+        "limitation_id": "analysis-limitation-14ccc1804a6caa697ef98ddf",
+        "code": "ANALYSIS_DATA_AS_OF_UNKNOWN",
+        "message": "无法确定本次分析所依据数据的截至时间。",
+        "severity": "warning",
+        "related_claim_ids": [],
+        "related_data_view_ids": [],
+        "evidence_ids": []
+      }
+    ],
+    "reason_codes": [
+      "ANALYSIS_OUTPUT_VERIFIED_LIMITED"
+    ],
+    "data_as_of": null,
+    "produced_at": "2026-07-22T09:00:03Z",
+    "schema_version": "analysis-output-envelope.v1",
+    "content_hash": "342edf98badee9cb419916bad238cadd5ecf6003a883be70f2106fe524300904"
+  }
+}

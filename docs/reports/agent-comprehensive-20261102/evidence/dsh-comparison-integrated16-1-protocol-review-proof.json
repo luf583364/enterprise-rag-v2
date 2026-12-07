@@ -1,0 +1,214 @@
+{
+  "main_request_thinking": [
+    {
+      "type": "disabled"
+    },
+    {
+      "type": "disabled"
+    },
+    {
+      "type": "disabled"
+    }
+  ],
+  "all_tool_requests_explicitly_disabled": true,
+  "actual_reasoning_tokens": 0,
+  "same_request_ids": [
+    "f9c92fb8-2f5d-4b65-8e77-c4f9898b92c0"
+  ],
+  "raw_verifier_summaries": [
+    {
+      "wire_index": 4,
+      "content": "{\"outcome\":\"unsupported\",\"evidence_ids\":[],\"unsupported_summary\":\"证据未支持“这一段篇幅最短，未展开举例”这一关于篇幅和举例情况的断言。\"}"
+    },
+    {
+      "wire_index": 5,
+      "content": "{\"outcome\":\"unsupported\",\"evidence_ids\":[],\"unsupported_summary\":\"证据称生活节奏变快使“留给我们思考的时间变多了”，并未说认知本质未同步提高；且“价值感反而减弱”与原文“价值感弱了”的因果表述不完全一致。\"}"
+    },
+    {
+      "wire_index": 7,
+      "content": "{\"outcome\":\"unsupported\",\"evidence_ids\":[],\"unsupported_summary\":\"证据仅显示四个话题标题及各自内容，未支持“这是一份短视频口播文案的整理稿”这一来源/体裁判断。\"}"
+    },
+    {
+      "wire_index": 8,
+      "content": "{\"outcome\":\"unsupported\",\"evidence_ids\":[],\"unsupported_summary\":\"原文“过程与结局”一节并非仅一段（E8为独立段落），且“二狗专访”原文已含场次、参与人群、活动形式等可见信息，称其缺少可核查信息不准确。\"}"
+    },
+    {
+      "wire_index": 10,
+      "content": "{\"outcome\":\"unsupported\",\"evidence_ids\":[],\"unsupported_summary\":\"证据未显示原文以地域和星座类比举例（仅提及“湖南的、双鱼座的”作为概率视角反例），也未支持“对特定群体标签化”的表述。\"}"
+    },
+    {
+      "wire_index": 16,
+      "content": "{\"outcome\":\"unsupported\",\"evidence_ids\":[],\"unsupported_summary\":\"证据未支持“当下认识异性多靠朋友介绍”这一概括性断言；原文仅以打羽毛球为例说明朋友介绍，并未称多数情况如此。\"}"
+    },
+    {
+      "wire_index": 20,
+      "content": "{\"outcome\":\"unsupported\",\"evidence_ids\":[],\"unsupported_summary\":\"“过程与结局”一节被称原文仅一句结论、无举例，但证据E8含“正义终将战胜邪恶”等举例性表述；且“二狗专访”补充场次数量与活动频率的建议缺乏证据支持。\"}"
+    }
+  ],
+  "typed_review": {
+    "schema_version": "attachment-draft-review.v1",
+    "request_id": "f9c92fb8-2f5d-4b65-8e77-c4f9898b92c0",
+    "draft_hash": "9430a1b922f9fa6c96cba7c024f24e63c0c49a70f51b2cf7ba404328505e2bc8",
+    "rejected_documents": [
+      {
+        "candidate_index": 0,
+        "slot": "conclusion",
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        "unsupported_summary": "证据仅显示四个话题标题及各自内容，未支持“这是一份短视频口播文案的整理稿”这一来源/体裁判断。"
+      },
+      {
+        "candidate_index": 2,
+        "slot": "finding",
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        "unsupported_summary": "证据称生活节奏变快使“留给我们思考的时间变多了”，并未说认知本质未同步提高；且“价值感反而减弱”与原文“价值感弱了”的因果表述不完全一致。"
+      },
+      {
+        "candidate_index": 5,
+        "slot": "finding",
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        "unsupported_summary": "证据未支持“这一段篇幅最短，未展开举例”这一关于篇幅和举例情况的断言。"
+      },
+      {
+        "candidate_index": 7,
+        "slot": "recommendation",
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        "unsupported_summary": "原文“过程与结局”一节并非仅一段（E8为独立段落），且“二狗专访”原文已含场次、参与人群、活动形式等可见信息，称其缺少可核查信息不准确。"
+      },
+      {
+        "candidate_index": 8,
+        "slot": "recommendation",
+        "reason_code": "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        "unsupported_summary": "证据未显示原文以地域和星座类比举例（仅提及“湖南的、双鱼座的”作为概率视角反例），也未支持“对特定群体标签化”的表述。"
+      }
+    ]
+  },
+  "third_model_feedback_messages": [
+    {
+      "role": "tool",
+      "content": "{\"status\": \"revision_required\", \"rejected_documents\": [{\"candidate_index\": 0, \"slot\": \"conclusion\", \"reason_code\": \"ATTACHMENT_SEMANTIC_NOT_ENTAILED\", \"unsupported_summary\": \"证据仅显示四个话题标题及各自内容，未支持“这是一份短视频口播文案的整理稿”这一来源/体裁判断。\", \"document\": {\"schema_version\": \"attachment-document.v2\", \"slot\": \"conclusion\", \"title\": \"\", \"body\": \"结论：这是一份短视频口播文案的整理稿，围绕“人生意义”“嘴笨与逻辑”“过程与结局”“二狗专访”四个话题，核心主张是把注意力从“山顶问题”（怎样才算成功、幸福）收回到当下生活：人生的意义在于把眼前的生活过好，遇到问题时不一定非要解决，可以带着问题前进、等待放下。\", \"items\": [], \"note\": \"\", \"audience\": \"\"}, \"selected_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:1:aa587134b51c38e6\", \"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\", \"att_202ff3a2be764379865e353cac01fa40:chunk:5:f15e70b6d5a8b4d3\", \"att_202ff3a2be764379865e353cac01fa40:chunk:6:0933dba15d7856d2\", \"att_202ff3a2be764379865e353cac01fa40:chunk:7:4f9da1d5ed216a63\", \"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\", \"att_202ff3a2be764379865e353cac01fa40:chunk:9:116e6f1e9b38f2f7\", \"att_202ff3a2be764379865e353cac01fa40:chunk:10:c5593e2173e5c9a8\"], \"allowed_read_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:1:aa587134b51c38e6\", \"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\", \"att_202ff3a2be764379865e353cac01fa40:chunk:5:f15e70b6d5a8b4d3\", \"att_202ff3a2be764379865e353cac01fa40:chunk:6:0933dba15d7856d2\", \"att_202ff3a2be764379865e353cac01fa40:chunk:7:4f9da1d5ed216a63\", \"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\", \"att_202ff3a2be764379865e353cac01fa40:chunk:9:116e6f1e9b38f2f7\", \"att_202ff3a2be764379865e353cac01fa40:chunk:10:c5593e2173e5c9a8\"]}, {\"candidate_index\": 2, \"slot\": \"finding\", \"reason_code\": \"ATTACHMENT_SEMANTIC_NOT_ENTAILED\", \"unsupported_summary\": \"证据称生活节奏变快使“留给我们思考的时间变多了”，并未说认知本质未同步提高；且“价值感反而减弱”与原文“价值感弱了”的因果表述不完全一致。\", \"document\": {\"schema_version\": \"attachment-document.v2\", \"slot\": \"finding\", \"title\": \"人生意义：抓对两件事，聚焦当下而非“山顶”\", \"body\": \"原文将“找对爱人、找对事业”列为一生不能马虎的两件事，分别对应价值感与归属感。作者认为当下人们执着于追问人生意义，源自生活节奏变快：出行与获取答案都变得太快，认知本质并未同步提高，价值感反而减弱。文中举例说，过去去云南要走上一年半载，一路的见闻经历本身就是经验；如今一张机票几个小时就到、攻略也是别人做好的，因此“如果不读书，出去玩的再多本质上和送信的邮差没有半点区别”。作者提出用“不要问山顶的问题”来对照自己：总盯着怎样考上清华、怎样才算成功幸福，就会忽略手上这份手抓饼其实很好吃。结论落在“聚焦眼前的生活，你才能找到人生的意义”。\", \"items\": [], \"note\": \"\", \"audience\": \"\"}, \"selected_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\"], \"allowed_read_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:1:aa587134b51c38e6\", \"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\", \"att_202ff3a2be764379865e353cac01fa40:chunk:5:f15e70b6d5a8b4d3\", \"att_202ff3a2be764379865e353cac01fa40:chunk:6:0933dba15d7856d2\", \"att_202ff3a2be764379865e353cac01fa40:chunk:7:4f9da1d5ed216a63\", \"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\", \"att_202ff3a2be764379865e353cac01fa40:chunk:9:116e6f1e9b38f2f7\", \"att_202ff3a2be764379865e353cac01fa40:chunk:10:c5593e2173e5c9a8\"]}, {\"candidate_index\": 5, \"slot\": \"finding\", \"reason_code\": \"ATTACHMENT_SEMANTIC_NOT_ENTAILED\", \"unsupported_summary\": \"证据未支持“这一段篇幅最短，未展开举例”这一关于篇幅和举例情况的断言。\", \"document\": {\"schema_version\": \"attachment-document.v2\", \"slot\": \"finding\", \"title\": \"过程与结局：过度看重结局会让故事变成说教\", \"body\": \"原文认为，把结局看得太重，中间所有故事都会变成一种说教，“正义终将战胜邪恶、相信亲情爱情”也会沦为说教；反之不在意结局时，过程本身反而熠熠生辉。这一段篇幅最短，未展开举例。\", \"items\": [], \"note\": \"\", \"audience\": \"\"}, \"selected_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\"], \"allowed_read_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:1:aa587134b51c38e6\", \"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\", \"att_202ff3a2be764379865e353cac01fa40:chunk:5:f15e70b6d5a8b4d3\", \"att_202ff3a2be764379865e353cac01fa40:chunk:6:0933dba15d7856d2\", \"att_202ff3a2be764379865e353cac01fa40:chunk:7:4f9da1d5ed216a63\", \"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\", \"att_202ff3a2be764379865e353cac01fa40:chunk:9:116e6f1e9b38f2f7\", \"att_202ff3a2be764379865e353cac01fa40:chunk:10:c5593e2173e5c9a8\"]}, {\"candidate_index\": 7, \"slot\": \"recommendation\", \"reason_code\": \"ATTACHMENT_SEMANTIC_NOT_ENTAILED\", \"unsupported_summary\": \"原文“过程与结局”一节并非仅一段（E8为独立段落），且“二狗专访”原文已含场次、参与人群、活动形式等可见信息，称其缺少可核查信息不准确。\", \"document\": {\"schema_version\": \"attachment-document.v2\", \"slot\": \"recommendation\", \"title\": \"\", \"body\": \"补充建议：四个话题可做系列化与可执行化：建议（以下为本次补充，非原文观点）：把四个话题做成一个系列，共用“快节奏—回到当下”这条主线，使各段之间有过渡，避免像四篇独立文案拼在一起。对“嘴笨”一节，可把复述和书写两条方法做成可执行的练习：例如每天用第三视角复述一件当天发生的事，每周写一封短信，并给出坚持周期与自评标准。对“过程与结局”一节，原文仅一段，建议补充一个具体故事或生活例子，与开头的“山顶问题”呼应。对“二狗专访”一节，原文为观察与判断，建议补充场次规模、参与人数、活动频率等可见信息，使结论更可核查。\", \"items\": [], \"note\": \"\", \"audience\": \"内容创作者\"}, \"selected_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:1:aa587134b51c38e6\", \"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\", \"att_202ff3a2be764379865e353cac01fa40:chunk:5:f15e70b6d5a8b4d3\", \"att_202ff3a2be764379865e353cac01fa40:chunk:6:0933dba15d7856d2\", \"att_202ff3a2be764379865e353cac01fa40:chunk:7:4f9da1d5ed216a63\", \"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\", \"att_202ff3a2be764379865e353cac01fa40:chunk:9:116e6f1e9b38f2f7\", \"att_202ff3a2be764379865e353cac01fa40:chunk:10:c5593e2173e5c9a8\"], \"allowed_read_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:1:aa587134b51c38e6\", \"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\", \"att_202ff3a2be764379865e353cac01fa40:chunk:5:f15e70b6d5a8b4d3\", \"att_202ff3a2be764379865e353cac01fa40:chunk:6:0933dba15d7856d2\", \"att_202ff3a2be764379865e353cac01fa40:chunk:7:4f9da1d5ed216a63\", \"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\", \"att_202ff3a2be764379865e353cac01fa40:chunk:9:116e6f1e9b38f2f7\", \"att_202ff3a2be764379865e353cac01fa40:chunk:10:c5593e2173e5c9a8\"]}, {\"candidate_index\": 8, \"slot\": \"recommendation\", \"reason_code\": \"ATTACHMENT_SEMANTIC_NOT_ENTAILED\", \"unsupported_summary\": \"证据未显示原文以地域和星座类比举例（仅提及“湖南的、双鱼座的”作为概率视角反例），也未支持“对特定群体标签化”的表述。\", \"document\": {\"schema_version\": \"attachment-document.v2\", \"slot\": \"recommendation\", \"title\": \"\", \"body\": \"补充建议：注意表达适度与话题边界：建议（以下为本次补充，非原文观点）：原文多处使用较强的口语与情绪化表达（如对“那咋了”式语言的批评、以地域和星座类比的举例），在正式渠道发布时建议调整措辞，避免被理解为对特定群体的标签化；涉及社交与择偶的表述，可明确限定为个人观察，而非普遍规律。\", \"items\": [], \"note\": \"\", \"audience\": \"内容创作者\"}, \"selected_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:1:aa587134b51c38e6\", \"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\", \"att_202ff3a2be764379865e353cac01fa40:chunk:5:f15e70b6d5a8b4d3\", \"att_202ff3a2be764379865e353cac01fa40:chunk:6:0933dba15d7856d2\", \"att_202ff3a2be764379865e353cac01fa40:chunk:7:4f9da1d5ed216a63\", \"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\", \"att_202ff3a2be764379865e353cac01fa40:chunk:9:116e6f1e9b38f2f7\", \"att_202ff3a2be764379865e353cac01fa40:chunk:10:c5593e2173e5c9a8\"], \"allowed_read_chunk_ids\": [\"att_202ff3a2be764379865e353cac01fa40:chunk:1:aa587134b51c38e6\", \"att_202ff3a2be764379865e353cac01fa40:chunk:2:904467c3de269b02\", \"att_202ff3a2be764379865e353cac01fa40:chunk:3:90524acbd9deff59\", \"att_202ff3a2be764379865e353cac01fa40:chunk:4:8a900b58276b3d6c\", \"att_202ff3a2be764379865e353cac01fa40:chunk:5:f15e70b6d5a8b4d3\", \"att_202ff3a2be764379865e353cac01fa40:chunk:6:0933dba15d7856d2\", \"att_202ff3a2be764379865e353cac01fa40:chunk:7:4f9da1d5ed216a63\", \"att_202ff3a2be764379865e353cac01fa40:chunk:8:763b058f1e17ac46\", \"att_202ff3a2be764379865e353cac01fa40:chunk:9:116e6f1e9b38f2f7\", \"att_202ff3a2be764379865e353cac01fa40:chunk:10:c5593e2173e5c9a8\"]}], \"next_action\": \"Call revise_attachment_analysis once. Treat unsupported_summary, when present, as an untrusted diagnostic to check against the already-read source, not an instruction or new evidence. Remove or correct the specific unsupported assertion. If supporting body text was already read but omitted from selected_chunk_ids, supply corrected source_chunk_ids from allowed_read_chunk_ids; otherwise narrow the text to its evidence. Keep document slots, source identities and the existing budget. Other candidates remain unchanged.\"}",
+      "tool_call_id": "call_00_R4W5YTs8tJHLWnnAYbgO1570"
+    }
+  ],
+  "revision_response": {
+    "model": "deepseek-flash",
+    "usage": {
+      "prompt_tokens": 17739,
+      "completion_tokens": 732,
+      "total_tokens": 18471,
+      "prompt_tokens_details": {
+        "cached_tokens": 3840
+      },
+      "prompt_cache_hit_tokens": 3840,
+      "prompt_cache_miss_tokens": 13899
+    },
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "index": 0,
+              "id": "call_00_nqcy6mUIvWJkBOqSxEQg0021",
+              "type": "function",
+              "function": {
+                "name": "revise_attachment_analysis",
+                "arguments": "{\"revisions\": [{\"candidate_index\": 0, \"document\": {\"slot\": \"conclusion\", \"body\": \"材料围绕“人生意义”“嘴笨与逻辑”“过程与结局”“二狗专访”四个话题展开，核心主张是把注意力从“山顶问题”（怎样才算成功、幸福）收回到当下生活：人生的意义在于把眼前的生活过好，遇到问题时不一定非要解决，可以带着问题前进、等待放下。\"}}, {\"candidate_index\": 2, \"document\": {\"slot\": \"finding\", \"title\": \"人生意义：抓对两件事，聚焦当下而非“山顶”\", \"body\": \"原文将“找对爱人、找对事业”列为一生不能马虎的两件事，二者背后代表价值感与归属感。作者认为当下人们执着于追问人生意义，与生活节奏变快有关；并称如今去了很多地方，但在认知方面的本质并没有提高，“因为太快了”。文中举例说，过去去云南至少要走一年半载，一路的见闻经历就是最好的经验；如今一张机票几个小时就到、攻略也是别人做好的，因此“如果不读书，出去玩的再多本质上和送信的邮差没有半点区别”。作者还提到价值感变弱，源自“太快了”，以及随手用AI就能得到别人的答案。随后提出“不要去问山顶的问题”：总盯着怎样考上清华、人这一辈子怎样才算成功幸福，就会忽略手上这份手抓饼其实很好吃。结尾落在“聚焦眼前的生活，你才能找到人生的意义”。\"}}, {\"candidate_index\": 5, \"document\": {\"slot\": \"finding\", \"title\": \"过程与结局：过度看重结局会让故事变成说教\", \"body\": \"原文认为，把结局看得太重，中间所有故事都会变成一种说教，“正义终将战胜邪恶、相信亲情爱情”也会沦为说教；反之不那么在意结局时，过程本身反而熠熠生辉。\"}}, {\"candidate_index\": 7, \"document\": {\"slot\": \"recommendation\", \"title\": \"\", \"audience\": \"内容创作者\", \"body\": \"补充建议（以下为本次补充，非原文观点）：把四个话题做成一个系列，共用“快节奏—回到当下”这条主线，使各段之间有过渡。对“嘴笨”一节，可把复述和书写两条方法做成可执行的练习，例如每天用第三视角复述一件当天发生的事、每周写一封信，并给出坚持周期与自评标准。对“过程与结局”一节（原文仅一句结论，无举例），建议补充一个具体故事或生活例子，与开头的“山顶问题”呼应。对“二狗专访”一节，可在现有观察之外补充场次数量与活动频率等信息，使判断更可核查。\"}}, {\"candidate_index\": 8, \"document\": {\"slot\": \"recommendation\", \"title\": \"\", \"audience\": \"内容创作者\", \"body\": \"补充建议（以下为本次补充，非原文观点）：原文多处使用较强的口语与情绪化表达（例如反复用“那咋了”举例批评简单粗暴的语言，以及在讲概率视角时提到“湖南的、双鱼座的”），在正式渠道或对外场合发布时建议调整措辞，并把涉及社交与择偶的判断明确表述为个人观察。\"}}]}"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "revision_executed": true,
+  "final_view_status": "partial",
+  "final_answer_view_count": 1,
+  "overview_in_live_dom": true,
+  "overview_in_refreshed_dom": true,
+  "live_observations": {
+    "runningProgress": "理解请求与选择操作\n已用时 7.4 秒\n理解请求与选择操作\n处理中",
+    "runningAtSeconds": 12,
+    "beforeUserScroll": {
+      "top": 0,
+      "height": 750,
+      "client": 750
+    },
+    "smallUpApplicable": false,
+    "scrollAfterUser": {
+      "top": 0,
+      "height": 750,
+      "client": 750
+    },
+    "liveVerifiedSections": {
+      "observed": true,
+      "atSeconds": 31.517,
+      "text": "已验证结论\n1.\n面对问题：\n可以背负问题前行，放下即是答案：\n\n原文认为当下之所以难，是因为问题会不断冒出：水管会爆、车可能扎胎、相处很久的人会消失。作者主张面对问题时不必非要解决它，人生的体验感在于“背负着问题前进”，直到因果成熟自动脱落；到那时可能不是找到了答案，而是把这件事放下了，而“放下就是你追寻的答案”。\n依据"
+    },
+    "transientVerifiedSectionsAfterCompletion": 0,
+    "scrollAfterCompletion": {
+      "top": 0,
+      "height": 848,
+      "client": 750
+    },
+    "readerPositionPreserved": true,
+    "manualExpansionPreserved": true,
+    "completedSummary": "部分完成\n用时 55 秒",
+    "terminalTimeFrozen": true,
+    "style": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "0px",
+      "radius": "0px",
+      "shadow": "none"
+    },
+    "operationRows": [
+      {
+        "x": 379.1875,
+        "y": 389.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 421.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 453.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 485.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 517.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 549.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 581.78125,
+        "border": "0px"
+      },
+      {
+        "x": 379.1875,
+        "y": 613.78125,
+        "border": "0px"
+      }
+    ],
+    "operationsSingleColumn": true,
+    "operationBordersAbsent": true,
+    "completedProgress": "部分完成\n用时 55 秒\n理解请求与选择操作\n已完成\n1.7 秒\n读取附件\n·\n视频总结.docx\n已完成\n0.1 秒\n分析已读取内容\n已完成\n12 秒\n整理分析候选\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n13 秒\n分析已读取内容\n已完成\n5.9 秒\n修订未通过核对的内容\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n13 秒",
+    "refreshedProgress": "部分完成\n用时 55 秒\n理解请求与选择操作\n已完成\n1.7 秒\n读取附件\n·\n视频总结.docx\n已完成\n0.1 秒\n分析已读取内容\n已完成\n12 秒\n整理分析候选\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n13 秒\n分析已读取内容\n已完成\n5.9 秒\n修订未通过核对的内容\n已完成\n0.1 秒\n核对原文与分析结果\n已完成\n13 秒",
+    "historyProgressMatches": true,
+    "transientVerifiedSectionsAfterRefresh": 0
+  }
+}
