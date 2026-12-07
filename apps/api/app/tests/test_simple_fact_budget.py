@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from anyio import to_thread
 
-from app.application.query_log_stream import QueryLogStream
+from app.application.observability.query_log_stream import QueryLogStream
 from app.domain.observability.sink import observe_stage
 from app.domain.query.classifier import classify_query
 from app.domain.retrieval.policy import RetrievalProfile

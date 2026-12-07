@@ -1611,6 +1611,17 @@ class EntityRegistryDraftRow(Base):
     updated_at: Mapped[str] = mapped_column(String(64), index=True)
 
 
+class EntityRegistryAssociationDraftRow(Base):
+    """Association drafts published atomically with the existing entity registry."""
+
+    __tablename__ = "entity_registry_association_drafts"
+    association_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    definition_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))
+    updated_by: Mapped[str] = mapped_column(String(128))
+
+
 class EntityRegistryReleaseRow(Base):
     """Immutable normalized release snapshot. DB triggers enforce immutability."""
 

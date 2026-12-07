@@ -7,24 +7,24 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.application.lf_runtime_closure as runtime_module
-from app.application.analytics_data_profile_registry import (
+import app.application.data_services.lf_runtime_closure as runtime_module
+from app.application.data_services.analytics_data_profile_registry import (
     FileSystemAnalyticsDataProfileRegistry,
 )
-from app.application.analytics_data_quality_gate_registry import (
+from app.application.data_services.analytics_data_quality_gate_registry import (
     FileSystemAnalyticsDataQualityGateRegistry,
 )
-from app.application.analytics_source_binding_registry import (
+from app.application.data_services.analytics_source_binding_registry import (
     FileSystemAnalyticsSourceBindingRegistry,
 )
-from app.application.lf_acceptance_publication import (
+from app.application.data_services.lf_acceptance_publication import (
     LfLogisticsAggregateObservation,
     LfSalesAggregateObservation,
     build_lf_logistics_data_profile,
     build_lf_sales_data_profile,
 )
-from app.application.governed_analytics_chat_primary import _same_source_closure
-from app.application.lf_runtime_closure import (
+from app.application.orchestration.governed_analytics_chat_primary import _same_source_closure
+from app.application.data_services.lf_runtime_closure import (
     ExactLfRuntimeClosureProvider,
     LF_LOGISTICS_BINDING_REF,
     LF_LOGISTICS_GATE_REF,

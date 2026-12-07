@@ -5,7 +5,7 @@ import io
 
 from openpyxl import load_workbook
 
-from app.application.report_render_service import ReportRenderService
+from app.application.reporting.report_render_service import ReportRenderService
 from app.domain.reporting.export_renderer import ExportFormat, ExportRenderer
 from app.infrastructure.reporting.xlsx_renderer import XlsxReportRenderer
 from app.tests._report_export_fixtures import sample_snapshot

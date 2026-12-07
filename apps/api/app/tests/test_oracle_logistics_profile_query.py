@@ -10,12 +10,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.application.oracle_logistics_profile_query import (
+from app.application.data_services.oracle_logistics_profile_query import (
     OracleLogisticsProfileObservationV1,
     OracleLogisticsProfileQueryAdapter,
     OracleLogisticsProfileQueryError,
 )
-from app.application.analytics_data_profile_registry import (
+from app.application.data_services.analytics_data_profile_registry import (
     FileSystemAnalyticsDataProfileRegistry,
 )
 from app.domain.db.catalog import (

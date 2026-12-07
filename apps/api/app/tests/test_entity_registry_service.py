@@ -4,13 +4,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.application.entity_registry_service import (
+from app.application.data_services.entity_registry_service import (
     EntityDraftChange,
     EntityRegistryConflict,
     EntityRegistryPublishBlocked,
     EntityRegistryService,
 )
-from app.application.entity_registry_approval_catalog import ApprovedEntityRegistryField
+from app.application.data_services.entity_registry_approval_catalog import ApprovedEntityRegistryField
 from app.domain.entity_registry.models import EntityAlias, EntitySourceBinding
 from app.domain.entity_registry.ports import EnabledEntityRegistrySource
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

@@ -6,11 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.agent_tools import ToolExecutionContextV2
-from app.application.execution_control_context import ExecutionScopeViolation
-from app.application.execution_loop_budget import ExecutionLoopBudgetV1
-from app.application.plan_executor import PlanExecutor
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.agent_tools import ToolExecutionContextV2
+from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.budget import BudgetExceededError, ExecutionCancellation
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.agent_run.execution_loop import ExecutionLoopAnchorV1
@@ -302,7 +302,7 @@ def test_child_call_limit_never_spends_root_spare_allowance():
         for name in ("first", "second")
     ], execution_id="loop-child-cap")
     # Rebind through the existing producer fixture with a one-call child cap.
-    from app.application.execution_control_context import (
+    from app.application.execution.execution_control_context import (
         bind_execution_plan_v2, build_execution_control_context_v2,
     )
     compiled = _compiled()

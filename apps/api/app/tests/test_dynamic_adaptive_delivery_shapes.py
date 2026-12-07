@@ -6,9 +6,9 @@ from decimal import Decimal
 
 import pytest
 
-from app.application.analytics_explanation import AnalyticsExplanationService
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
-from app.application.model_evidence_scope import current_model_evidence
+from app.application.analysis.analytics_explanation import AnalyticsExplanationService
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.model_access.model_evidence_scope import current_model_evidence
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
 from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes

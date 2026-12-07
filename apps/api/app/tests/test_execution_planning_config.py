@@ -40,8 +40,8 @@ def test_chinese_comments_and_configuration_mirrors(flag):
 
 @pytest.mark.parametrize("enabled", [False, True])
 def test_container_selects_one_macro_runtime_for_the_actual_cockpit(monkeypatch, tmp_path, enabled):
-    from app.application.container import Container
-    from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
+    from app.application.bootstrap.container import Container
+    from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
     from app.infrastructure.orchestration.langgraph_five_layer_runtime import (
         LangGraphFiveLayerRuntime,
     )

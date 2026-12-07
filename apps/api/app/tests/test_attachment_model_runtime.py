@@ -7,12 +7,12 @@ from types import SimpleNamespace
 import pytest
 
 from app.api import attachment_model_runtime as boundary
-from app.application import model_request_runtime
-from app.application.chat_attachment_job_service import ChatAttachmentJobService
-from app.application.chat_attachment_service import ChatAttachmentService
-from app.application.network_policy_service import NetworkPolicyService
-from app.application.network_source_service import NetworkSourceService
-from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.model_access import model_request_runtime
+from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
+from app.application.access.network_policy_service import NetworkPolicyService
+from app.application.access.network_source_service import NetworkSourceService
+from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
 from app.core.config import Settings
 from app.domain.network_policy.contracts import EgressGrantCreateV1
 from app.infrastructure.ocr.factory import build_parser_router

@@ -3,9 +3,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.auth import require_session_capability
-from app.application.container import Container, get_container
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.report_definition_management import (
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.reporting.report_definition_management import (
     ReportDefinitionAccessDenied,
     ReportDefinitionConflict,
     ReportDefinitionManagementService,

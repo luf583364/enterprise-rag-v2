@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
-from app.application.skill_resolver_shadow import (
+from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
+from app.application.skills.skill_resolver_shadow import (
     SkillResolverShadowV1,
     build_skill_resolver_shadow_v1,
 )
@@ -179,7 +179,7 @@ def test_shadow_flag_is_synchronized_and_safe_default_off() -> None:
 
 
 def test_shadow_module_has_no_tool_data_model_or_scheduler_access() -> None:
-    source = (Path(__file__).parents[1] / "application" / "skill_resolver_shadow.py").read_text(
+    source = (Path(__file__).parents[1] / "application" / "skills" / "skill_resolver_shadow.py").read_text(
         encoding="utf-8"
     )
     forbidden = (

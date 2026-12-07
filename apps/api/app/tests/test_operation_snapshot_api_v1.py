@@ -8,10 +8,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service
-from app.application.effective_capability_service import AuthorizationContext, CapabilityDenied
+from app.application.access.effective_capability_service import AuthorizationContext, CapabilityDenied
 from app.api.operations import get_operation_snapshot_service, router
-from app.application.container import Container
-from app.application.operation_snapshot_service import (
+from app.application.bootstrap.container import Container
+from app.application.observability.operation_snapshot_service import (
     OperationSnapshotNotFound,
     OperationSnapshotService,
 )

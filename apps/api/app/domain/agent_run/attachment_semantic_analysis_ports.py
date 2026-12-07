@@ -18,6 +18,7 @@ AttachmentSemanticOperation = Literal[
     "proposal_repair",
     "verification_map",
     "verification_reduce",
+    "verification_repair",
     "targeted_answer",
 ]
 

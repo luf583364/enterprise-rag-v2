@@ -7,8 +7,8 @@ import pytest
 from sqlalchemy import select
 
 from app.api.sessions import _to_message_dto
-from app.application.chat_service import _route_plan_terminal_events
-from app.application.server_memory_service import ServerMemoryService
+from app.application.conversation.chat_service import _route_plan_terminal_events
+from app.application.conversation.server_memory_service import ServerMemoryService
 from app.core.config import Settings
 from app.domain.context.conversation_outcome import (
     CONVERSATION_OUTCOME_KEY,
@@ -73,7 +73,8 @@ def test_terminal_decision_retains_status_after_real_stream_and_reload(
         assert (row.delivery_status, row.error_code) == (dto.delivery_status, dto.error_code)
     assert not reopened.turn_state("session-1").active
     if expected_status == "failed":
-        assert reopened.context_history("session-1") == []
+        assert [(turn.role, turn.content) for turn in reopened.context_history("session-1")] == [
+            ("user", request.message)]
     else:
         assert len(reopened.context_history("session-1")) == 2
 

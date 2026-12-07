@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.governed_sales_analysis import with_monthly_summary
+from app.application.analysis.governed_sales_analysis import with_monthly_summary
 from app.domain.analytics.monthly_summary import monthly_statistics
 from app.domain.agent_run.claims_v3 import VerifiedAnalysisSnapshotV3
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
 from app.tests.test_governed_period_sum_downstream import _case
 
 
@@ -50,7 +50,7 @@ VALUES = (
     "shipment_count", "delivery_quantity_total",
 ])
 def test_shared_analysis_node_only_requests_sales_summary(monkeypatch, enabled, structured, metric):
-    from app.application import governed_analytics_five_layer_nodes_v4 as nodes
+    from app.application.orchestration import governed_analytics_five_layer_nodes_v4 as nodes
 
     analysis_input = SimpleNamespace(
         handoff_at=1, directive=SimpleNamespace(metric_refs=[SimpleNamespace(metric_id=metric)])
@@ -182,7 +182,7 @@ def test_summary_round_trips_through_snapshot_delivery_and_answer_contracts():
 
 
 def test_adaptive_metric_cards_bind_verified_data_views_without_recalculating():
-    from app.application.governed_sales_analysis import _build_calculation_metric_views
+    from app.application.analysis.governed_sales_analysis import _build_calculation_metric_views
     from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 
     source, original, catalog, request = _case()
@@ -308,7 +308,7 @@ def test_summary_fails_closed_on_tampered_result_unit_formula_or_evidence(change
     ],
 )
 def test_runtime_flag_only_extends_structured_bi_queries(monkeypatch, enabled, schema, expected):
-    from app.application import governed_analytics_five_layer_nodes_v4 as nodes
+    from app.application.orchestration import governed_analytics_five_layer_nodes_v4 as nodes
 
     source, *_ = _case()
     observed = []

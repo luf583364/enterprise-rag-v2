@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service
-from app.application.identity_service import (
+from app.application.access.identity_service import (
     AdministratorRequired,
     IdentityService,
     InvalidCredentials,

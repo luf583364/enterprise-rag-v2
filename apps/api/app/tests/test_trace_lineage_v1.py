@@ -7,8 +7,8 @@ import pytest
 import yaml
 
 from app.core.config import FeatureFlags
-from app.application.chat_service import run_chat_stream
-from app.application.business_service import BusinessService
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.data_services.business_service import BusinessService
 from app.domain.observability.lineage import (
     LINEAGE_STAGE_ORDER,
     LineageOrderError,

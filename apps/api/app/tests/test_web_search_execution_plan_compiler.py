@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.web_search_execution_plan_compiler import (
+from app.application.execution.web_search_execution_plan_compiler import (
     WEB_SEARCH_MAX_CALLS,
     WEB_SEARCH_MAX_ELAPSED_MS,
     WebSearchExecutionCompileError,

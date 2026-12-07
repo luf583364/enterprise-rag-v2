@@ -9,8 +9,8 @@ from sqlalchemy import func, select
 
 from app.api import network_policy, sessions
 from app.api.auth import require_authenticated
-from app.application.container import get_container
-from app.application.session_message_service import SessionMessageService
+from app.application.bootstrap.container import get_container
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.config import FeatureFlags, get_settings
 from app.domain.authorization.capabilities import capabilities_for_roles
 from app.infrastructure.persistence.sqlite_session_message_store import SqliteSessionMessageStore
@@ -163,7 +163,7 @@ def test_published_cross_provider_selection_and_disclosure(routed):
 
 @pytest.mark.parametrize("failure", ["disabled", "credential", "destination", "capacity", "kind", "mode", "permission"])
 def test_unavailable_cross_provider_cannot_be_selected(routed, monkeypatch, failure):
-    from app.application.model_access_runtime import PurposeModelUnavailable
+    from app.application.model_access.model_access_runtime import PurposeModelUnavailable
     from app.tests.test_model_access_api import PREFIX, _ok
     h = routed
     alternate = _publish_second_provider(h)
@@ -206,7 +206,7 @@ def test_unavailable_cross_provider_cannot_be_selected(routed, monkeypatch, fail
 
 
 def test_cross_provider_switch_does_not_reuse_old_turn_admission(routed):
-    from app.application.network_policy_service import NetworkPolicyError
+    from app.application.access.network_policy_service import NetworkPolicyError
     from app.tests.test_network_mode_context import _admit, _call
     h = routed
     alternate = _publish_second_provider(h)

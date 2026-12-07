@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.application.knowledge_base_access_admin_service import (
+from app.application.access.knowledge_base_access_admin_service import (
     KnowledgeBaseAccessControl,
 )
 from app.domain.knowledge_base.access_grants import (

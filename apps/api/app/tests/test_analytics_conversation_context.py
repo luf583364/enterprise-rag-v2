@@ -4,7 +4,7 @@ import asyncio
 from datetime import date
 from pathlib import Path
 
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
 from app.domain.analytics.conversation_context import (
     clarification_options,
     resolve_follow_up,

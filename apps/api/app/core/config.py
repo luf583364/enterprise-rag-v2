@@ -5,7 +5,7 @@ Reads .env from the repo root. Feature flags default off; flip them per phase.
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cached_property, lru_cache
 import os
 from pathlib import Path
 from typing import Literal
@@ -36,6 +36,10 @@ class FeatureFlags(BaseSettings):
     )
 
     chat_api: bool = False
+    bounded_chat_agent_v1: bool = False
+    bounded_supervisor_v1: bool = False
+    bounded_supervisor_stop_v1: bool = False
+    bounded_goal_selection_v1: bool = False
     # Owner-approved content-only answers; dates stay unknown and explicitly limited.
     knowledge_undated_content_v1: bool = False
     knowledge_content_topic_match_v1: bool = False
@@ -169,6 +173,10 @@ class FeatureFlags(BaseSettings):
     controlled_data_api_v1: bool = False
     # Existing LF logistics metrics through the shared query/rule boundaries.
     controlled_logistics_data_v1: bool = False
+    lf_order_shipment_detail_v1: bool = False
+    lf_order_grade_detail_v1: bool = False
+    product_linkage_v1: bool = False
+    attachment_shipment_continuation_v1: bool = False
     foreign_trade_dashboard_v1: bool = False
     # BI 与聊天月度解读；只消费本次已验证证据，关闭恢复原期间合计。
     sales_bi_summary_v1: bool = False
@@ -217,6 +225,7 @@ class FeatureFlags(BaseSettings):
     observability: bool = False
     operation_recording_required_v1: bool = False
     message_feedback_v1: bool = False
+    notification_center_v1: bool = False
     operation_snapshot_export_v1: bool = False
     # Private, short-lived Fixed E0 evaluation scope proof. Requires ordinary
     # observability and governed selected scope; off writes no private record.
@@ -241,6 +250,7 @@ class FeatureFlags(BaseSettings):
     # immutable releases on the governed registry; drafts never enter Query
     # Routing. Requires SQLite, QueryEnvelope, GoalRouting and ScopeGrant.
     entity_registry_v1: bool = False
+    entity_associations_v1: bool = False
     # Exposes only the owner-approved sales-customer logical field to the
     # entity-registry administration UI and validation/compiler boundary. It
     # never exposes physical database details or enables arbitrary filters;
@@ -345,6 +355,12 @@ class FeatureFlags(BaseSettings):
     delivery_view_sse_v1: bool = False
     # Delivery-only item streaming of verified views; off retains one final view.
     delivery_incremental_sse_v1: bool = False
+    # Delivery-only reuse of an actor-owned completed AnswerView for a
+    # presentation follow-up; it skips Routing/Execution/Evidence/Analysis
+    # and remains off until source revalidation and full history consumers are
+    # accepted.
+    presentation_delivery_reuse_v1: bool = False
+    verified_section_sse_v1: bool = False
     # First-batch document RAG Primary cutover. It reuses one authorized
     # retrieval result, then requires governed Evidence, Analysis and Delivery
     # before user-visible output. It does not depend on Shadow comparison or
@@ -366,6 +382,8 @@ class FeatureFlags(BaseSettings):
     # grants retrieval scope or mutates an index; off makes the console fail
     # closed instead of falling back to demonstration data.
     kb_runtime_console: bool = False
+    kb_retrieval_preview_v1: bool = False
+    kb_retrieval_preview_hybrid_v1: bool = False
     # P1 fixed built-in E0 Skill Catalog management read. It exposes only
     # code-published safe metadata through an existing runtime-read boundary;
     # off removes this surface and never affects authorization or execution.
@@ -612,6 +630,18 @@ class FeatureFlags(BaseSettings):
                 "FF_V2_MULTI_GOAL_EXECUTION_V1 requires multi_goal_route_entry_v1 "
                 "and goal_execution_resolution_v1"
             )
+        if self.bounded_supervisor_v1 and not (
+            self.bounded_chat_agent_v1 and self.multi_goal_execution_v1
+            and self.knowledge_semantic_analysis_v1
+        ):
+            raise ValueError('FF_V2_BOUNDED_SUPERVISOR_V1 requires bounded_chat_agent_v1, '
+                             'multi_goal_execution_v1 and knowledge_semantic_analysis_v1')
+        if self.bounded_goal_selection_v1 and not (
+            self.bounded_chat_agent_v1 and self.multi_goal_execution_v1
+            and self.knowledge_semantic_analysis_v1
+        ):
+            raise ValueError('FF_V2_BOUNDED_GOAL_SELECTION_V1 requires bounded_chat_agent_v1, '
+                             'multi_goal_execution_v1 and knowledge_semantic_analysis_v1')
         if self.goal_execution_feedback_v1 and not self.multi_goal_execution_v1:
             raise ValueError("FF_V2_GOAL_EXECUTION_FEEDBACK_V1 requires multi_goal_execution_v1")
         if self.goal_execution_adaptive_recovery_v1 and not self.goal_execution_feedback_v1:
@@ -719,6 +749,8 @@ class FeatureFlags(BaseSettings):
                 raise ValueError(
                     "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true requires " + ",".join(missing)
                 )
+        if self.verified_section_sse_v1 and not (self.execution_progress_sse_v1 and self.delivery_view_sse_v1):
+            raise ValueError("FF_V2_VERIFIED_SECTION_SSE_V1 requires execution progress and delivery view SSE")
         if self.delivery_incremental_sse_v1 and not self.delivery_view_sse_v1:
             raise ValueError(
                 "FF_V2_DELIVERY_INCREMENTAL_SSE_V1 requires FF_V2_DELIVERY_VIEW_SSE_V1"
@@ -763,6 +795,21 @@ class FeatureFlags(BaseSettings):
             )
         if self.controlled_logistics_data_v1 and not self.controlled_data_api_v1:
             raise ValueError("FF_V2_CONTROLLED_LOGISTICS_DATA_V1 requires controlled data API")
+        if self.lf_order_shipment_detail_v1 and not (
+            self.controlled_logistics_data_v1 and self.goal_result_binding_v1
+        ):
+            raise ValueError("FF_V2_LF_ORDER_SHIPMENT_DETAIL_V1 requires controlled logistics data and Goal result binding")
+        if self.lf_order_grade_detail_v1 and not (
+            self.lf_order_shipment_detail_v1 and self.multi_goal_route_entry_v1 and self.server_session_memory
+        ):
+            raise ValueError("FF_V2_LF_ORDER_GRADE_DETAIL_V1 requires LF detail, multi-Goal routing and owned server memory")
+        if self.product_linkage_v1 and not (self.lf_order_grade_detail_v1 and self.goal_result_binding_v1):
+            raise ValueError("FF_V2_PRODUCT_LINKAGE_V1 requires LF grade and Goal result binding")
+        if self.attachment_shipment_continuation_v1 and not (
+            self.lf_order_shipment_detail_v1 and self.chat_attachment_full_text_analysis_v1
+            and self.multi_goal_route_entry_v1 and self.pending_route_state
+        ):
+            raise ValueError("FF_V2_ATTACHMENT_SHIPMENT_CONTINUATION_V1 requires detail, native attachment and route clarification")
         if self.sales_bi_summary_v1 and not self.controlled_data_api_v1:
             raise ValueError("FF_V2_SALES_BI_SUMMARY_V1 requires controlled data API")
         if self.analysis_delivery_composition_v1 and not (
@@ -797,6 +844,7 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 5100
     api_key: str = "change_me"
+    mcp_readonly_api_key: SecretStr = SecretStr("")
     # Local MCP upload source boundary; relative paths resolve from the repository.
     mcp_upload_root: Path = _REPO_ROOT / "data" / "raw_documents"
     foreign_trade_data_root: Path | None = None
@@ -919,7 +967,7 @@ class Settings(BaseSettings):
             return "non_stream"
         raise ValueError("CHAT_RESPONSE_MODE must be auto, stream, or non_stream")
 
-    @property
+    @cached_property
     def flags(self) -> FeatureFlags:
         return FeatureFlags()
 

@@ -5,18 +5,18 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.analysis_passive_shadow import AnalysisPassiveShadow
-from app.application.analysis_shadow_runner import AnalysisShadowRunner
-from app.application.delivery_shadow_v1 import DeliveryShadowV1
-from app.application import document_rag_primary_runtime as primary_runtime_module
-from app.application.document_rag_primary_runtime import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.orchestration.analysis_passive_shadow import AnalysisPassiveShadow
+from app.application.analysis.analysis_shadow_runner import AnalysisShadowRunner
+from app.application.delivery.delivery_shadow_v1 import DeliveryShadowV1
+from app.application.orchestration import document_rag_primary_runtime as primary_runtime_module
+from app.application.orchestration.document_rag_primary_runtime import (
     DocumentRagPrimaryError,
     DocumentRagPrimaryResult,
     DocumentRagPrimaryRuntime,
 )
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_shadow import (
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_shadow import (
     ExecutionEvidenceShadow,
     capture_capability_result,
 )
@@ -180,7 +180,6 @@ def _runtime():
     assert directive.directive is not None
     assert directive.decision is not None
     execution = ExecutionEvidenceShadow(
-        comparison_service=None,
         evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
         allowed_capability_ids=("knowledge_search",),
         source_ids_by_capability={"knowledge_search": "kb_default"},

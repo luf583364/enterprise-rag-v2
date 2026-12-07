@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.container import make_state_session_factory
-from app.application.index_rebuild_service import IndexRebuildService
+from app.application.bootstrap.container import make_state_session_factory
+from app.application.ingestion.index_rebuild_service import IndexRebuildService
 from app.core.app_config import AppConfig
 from app.core.config import Settings
 from app.domain.ingestion.models import IngestionJob, IngestionStatus

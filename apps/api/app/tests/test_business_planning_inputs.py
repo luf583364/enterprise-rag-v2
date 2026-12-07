@@ -9,17 +9,17 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.business_planning_inputs import BusinessPlanningModelScope
-from app.application.container import _build_governed_dynamic_loop
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.execution_planning_model_sources import (
+from app.application.execution.business_planning_inputs import BusinessPlanningModelScope
+from app.application.bootstrap.container import _build_governed_dynamic_loop
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.execution_planning_model_sources import (
     ExecutionPlanningRequestBinding, current_execution_planning_scope,
     execution_planning_request_binding,
 )
-from app.application.governed_analytics_chat_primary import request_catalog_for_execution_input
-from app.application.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.plan_executor import PlanExecutor
+from app.application.orchestration.governed_analytics_chat_primary import request_catalog_for_execution_input
+from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_loop import ExecutionPlanningErrorV1, SafeToolObservationV1
 from app.domain.agent_run.execution_result import Freshness
 from app.domain.agent_run.execution_result_v2 import ToolResultEnvelopeV2
@@ -97,7 +97,7 @@ def fixture(monkeypatch, *, first=Decimal("80"), approved=True, context=None, mo
             missing = index > 1 and value["observations"][0]["points"][0]["value_decimal"] is None
             month = 10 if index == 1 or missing else (9 if Decimal(value["observations"][0]["points"][0]["value_decimal"]) < 100 else 11)
             # Stub branches prove mechanism only; they do not prove model ability.
-            active = __import__("app.application.execution_planning_model_sources", fromlist=["_active"])._active.get()
+            active = __import__("app.application.execution.execution_planning_model_sources", fromlist=["_active"])._active.get()
             return _proposal(env, active.request, action="finish" if index == 3 or missing else "execute", month=month).model_dump_json()
 
     return SimpleNamespace(env=env, current=current, binding=binding, runtime=runtime,

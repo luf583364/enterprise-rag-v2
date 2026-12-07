@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service
-from app.application.identity_service import IdentityService
+from app.application.access.identity_service import IdentityService
 from app.core.config import Settings, get_settings
 from app.domain.identity.models import UserRole
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

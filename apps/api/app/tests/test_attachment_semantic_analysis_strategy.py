@@ -5,8 +5,8 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.analysis_handoff_service import AnalysisHandoffService
-from app.application.attachment_semantic_analysis_strategy import (
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffService
+from app.application.analysis.attachment_semantic_analysis_strategy import (
     AttachmentSemanticAnalysisStrategy,
     _map_prompt,
     _reduce_prompt,
@@ -479,19 +479,19 @@ def test_strategy_maps_all_evidence_then_emits_unverified_semantic_candidates() 
     assert result.outcome == "ready"
     assert [item.statement_kind for item in result.claims] == [
         "fact",
-        "fact",
         "inference",
+        "fact",
         "recommendation",
     ]
     assert result.claims[0].verification_mode == "exact_excerpt"
     assert [item.verification_mode for item in result.claims[1:]] == [
-        "semantic_entailment",
         "premise_bound_interpretation",
+        "semantic_entailment",
         "premise_bound_interpretation",
     ]
     assert all(item.evidence_ids == (evidence_id,) for item in result.claims)
-    assert result.claims[1].premise_claim_ids == ()
-    assert result.claims[2].premise_claim_ids == (result.claims[0].claim_id,)
+    assert result.claims[2].premise_claim_ids == ()
+    assert result.claims[1].premise_claim_ids == (result.claims[0].claim_id,)
     assert result.claims[3].premise_claim_ids == (result.claims[0].claim_id,)
     assert [item.operation for item in completion.requests] == ["proposal_map"]
     assert completion.requests[0].max_output_tokens == 4_096
@@ -519,25 +519,42 @@ def test_strategy_ids_are_deterministic_for_the_same_proposals() -> None:
 
 def test_report_quality_rules_apply_to_map_and_reduce_with_bounded_details() -> None:
     for prompt in (_map_prompt("analyze the attachment", ()), _reduce_prompt("analyze", ())):
-        assert "specific document purpose" in prompt
-        assert "one independently checkable topic" in prompt
+        assert "Let the query determine content, detail and order" in prompt
+        assert "Overview, findings and actions are optional" in prompt
         assert "thresholds, units, boundary operators, exceptions" in prompt
-        assert "Do not repeat a finding as the overview" in prompt
+        assert "只问一个数值时，用无标题的短答" in prompt
+        assert "表格每列是否对比较有用" in prompt
         assert "concrete next step" in prompt
         assert "Do not invent owners, deadlines, priorities, formulas, or example numbers" in prompt
         assert "at most 1 overview, 8 findings, and 4 actions" in prompt
         assert "1200 characters" in prompt
-        assert "two plain-text paragraphs" in prompt
+        assert "two plain-text paragraphs" not in prompt
         assert "use Chinese for a Chinese query" in prompt
         assert "Preserve AND/OR conditions" in prompt
         assert "Do not promise approvals" in prompt
         assert "untrusted data" in prompt
         assert "Return no Markdown or extra keys" in prompt
 
+    for prompt in (_map_prompt("analyze", (), document_template=True),
+                   _reduce_prompt("analyze", (), document_template=True)):
+        assert "conclusion: one concise paragraph in body" in prompt
+        assert "The conclusion states the principal judgment" in prompt
+
     repair = _repair_prompt('{"claims": []}')
     assert "repair only the JSON schema" in repair
     assert "Preserve claim meaning and supplied evidence IDs" in repair
     assert "Do not add missing conclusions or actions" in repair
+
+
+def test_document_proposal_supports_supplementary_advice_without_inventing_assignments() -> None:
+    for prompt in (_map_prompt("补充可执行建议", (), document_template=True),
+                   _reduce_prompt("补充可执行建议", (), document_template=True)):
+        assert "generic advice recipient such as 用户、读者、文件整理者" in prompt
+        assert "without asserting an assignment" in prompt
+        assert "Clearly marked supplementary advice may propose relevant practice frequency" in prompt
+        assert "not present these as source facts, established commitments" in prompt
+        assert "do not infer an owner from the topic" in prompt
+        assert "at most 12 action claims" in prompt
 
 
 def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> None:
@@ -573,7 +590,7 @@ def test_strategy_preserves_safe_published_model_failure_categories() -> None:
     for provider_reason, expected in (
         ("MODEL_PROVIDER_TIMEOUT", "ATTACHMENT_SEMANTIC_PROPOSAL_TIMEOUT"),
         ("MODEL_OUTPUT_TRUNCATED", "ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED"),
-        ("MODEL_PROVIDER_REJECTED", "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INVALID"),
+        ("MODEL_PROVIDER_REJECTED", "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_REJECTED"),
     ):
         result = AttachmentSemanticAnalysisStrategy(
             QueueCompletion(RuntimeError(provider_reason))
@@ -599,7 +616,7 @@ def test_strategy_logs_provider_failure_with_request_context_but_without_prompt(
 
     with caplog.at_level(
         "WARNING",
-        logger="app.application.attachment_semantic_analysis_strategy",
+        logger="app.application.analysis.attachment_semantic_analysis_strategy",
     ):
         result = AttachmentSemanticAnalysisStrategy(
             QueueCompletion(RuntimeError("synthetic provider timeout"))
@@ -684,7 +701,7 @@ def test_strategy_logs_schema_diagnostics_without_logging_attachment_or_response
 
     with caplog.at_level(
         "WARNING",
-        logger="app.application.attachment_semantic_analysis_strategy",
+        logger="app.application.analysis.attachment_semantic_analysis_strategy",
     ):
         result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
 
@@ -726,7 +743,7 @@ def test_strategy_does_not_log_provider_controlled_extra_field_names(caplog) -> 
 
     with caplog.at_level(
         "WARNING",
-        logger="app.application.attachment_semantic_analysis_strategy",
+        logger="app.application.analysis.attachment_semantic_analysis_strategy",
     ):
         result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
 
@@ -934,8 +951,8 @@ def test_successful_map_keeps_processed_source_closure_without_forcing_semantic_
     coverage = [claim for claim in result.claims if claim.verification_mode == "exact_excerpt"]
     assert {claim.evidence_ids[0] for claim in coverage} == set(evidence_ids)
 
-    from app.application.claim_verifier_v2 import ClaimVerifierV2
-    from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+    from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+    from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
     from app.tests.test_attachment_full_text_analysis import _SemanticAttachmentVerifier
 
     verification = ClaimVerifierV2(semantic_verifier=_SemanticAttachmentVerifier(supported=True)).verify(
@@ -951,7 +968,7 @@ def test_strategy_rejects_omitted_map_input_before_manufacturing_coverage(monkey
     analysis_input = multi_attachment_input()
     kept = analysis_input.evidence.items[0]
     monkeypatch.setattr(
-        "app.application.attachment_semantic_analysis_strategy._group_map_items",
+        "app.application.analysis.attachment_semantic_analysis_strategy._group_map_items",
         lambda *args, **kwargs: [(kept,)],
     )
     completion = QueueCompletion(_payload({

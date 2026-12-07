@@ -1,14 +1,18 @@
 """Owner-approved eligibility for ordinary document-content answers."""
 
 import re
+from app.domain.db.slots import extract_brand_identifiers
+from app.domain.query_routing.hashing import resolved_slot_ref
 from app.domain.query_routing.route_plan import GoalSpecV2
+from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE
 
 
 # Conservative request-level exclusion also catches dates the model omitted.
 _DATE_SENSITIVE_CONTENT = re.compile(
     r"最新|当前|现在|目前|近期|最近|截至|截止|今年|去年|本月|上月|今天|昨天|"
     r"有效|生效|失效|废止|现行|统计|同比|环比|销量|销售额|"
-    r"\d{4}|\d{1,2}\s*[月日]|季度|年度|星期|周报|"
+    r"(?<![A-Za-z0-9])(?:\d{4}(?:Q[1-4])?|FY\d{4}(?:Q[1-4])?)(?![A-Za-z0-9])|"
+    r"\d{4}\s*年|\d{1,2}\s*[月日]|季度|年度|星期|周报|"
     r"\b(latest|current|now|today|recent|effective|valid|statistics|as\s+of)\b",
     re.IGNORECASE,
 )
@@ -17,13 +21,27 @@ _POLICY_DOCUMENT_TERMS = re.compile(r"政策|制度|标准|\bpolicy\b", re.IGNOR
 
 def allows_undated_content(goal: GoalSpecV2, *, query: str, enabled: bool) -> bool:
     text = query + "\n" + goal.standalone_query
+    # A source filename is not a business date; dates outside it still apply.
+    source_names = {subject.display_label for subject in goal.subjects}
+    text = NAMED_FILE_REFERENCE_RE.sub(
+        lambda match: "" if match.group("name") in source_names else match.group(), text
+    )
+    constraints = tuple(ref for ref in goal.constraint_refs if ref.kind != "entity")
+    model_refs = {
+        resolved_slot_ref("business_identifier", identifier)
+        for identifier in set(extract_brand_identifiers(query)).intersection(extract_brand_identifiers(goal.standalone_query))
+    } if constraints else set()
     return (
         enabled
         and goal.goal_type == "knowledge.question_answer"
         and goal.output_intent == "answer"
         and goal.document_answer_purpose != "business_validity"
         and not goal.depends_on_goal_ids
-        and not any(ref.kind != "entity" for ref in goal.constraint_refs)
+        and all(
+            ref.kind == "business_identifier" and ref.resolved_ref in model_refs
+            and ref.origin_requirement_id == goal.requirement_id
+            for ref in constraints
+        )
         and bool(goal.evidence_requirements)
         and all(
             req.evidence_kind == "governed_document"

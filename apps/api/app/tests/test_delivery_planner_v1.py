@@ -3,10 +3,10 @@ from typing import Literal
 
 import pytest
 
-from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
-from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
-from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
-from app.application.delivery_shadow_v1 import DeliveryShadowV1
+from app.application.analysis.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
+from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
+from app.application.delivery.delivery_planner_v1 import DeterministicDeliveryPlannerV1
+from app.application.delivery.delivery_shadow_v1 import DeliveryShadowV1
 from app.domain.agent_run.analysis_output import (
     VerifiedDataCellV1,
     VerifiedDataColumnV1,
@@ -414,7 +414,7 @@ def test_ports_are_replaceable_and_planning_is_deterministic() -> None:
 @pytest.mark.parametrize(
     ("kind", "surface", "expected_outcome", "expected_sections"),
     [
-        ("rag", "chat", "planned", {"summary", "key_findings", "citations"}),
+        ("rag", "chat", "planned", {"summary", "citations"}),
         ("web", "chat", "planned", {"summary", "citations"}),
         ("db", "chat", "planned", {"summary", "data_table", "citations"}),
         (
@@ -427,7 +427,7 @@ def test_ports_are_replaceable_and_planning_is_deterministic() -> None:
             "rag",
             "report",
             "planned_degraded",
-            {"summary", "key_findings", "citations", "artifact", "actions"},
+            {"summary", "citations", "artifact", "actions"},
         ),
     ],
 )

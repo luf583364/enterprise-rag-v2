@@ -2,6 +2,7 @@
 
 import base64
 import io
+import json
 from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -16,11 +17,11 @@ from sqlalchemy.exc import OperationalError
 
 from app.api import model_access as api
 from app.api.auth import get_identity_service, require_authenticated
-from app.application.effective_capability_service import (
+from app.application.access.effective_capability_service import (
     AuthorizationContext,
     EffectiveCapabilityService,
 )
-from app.application.model_access_service import (
+from app.application.model_access.model_access_service import (
     FrozenEmbeddingSnapshotResolver,
     ModelAccessService,
 )
@@ -253,6 +254,28 @@ def _save(h):
     return _ok(h.client.put(PREFIX + "/draft", json=_new_draft()))
 
 
+def test_reasoning_default_is_saved_versioned_and_rejects_unsupported_level(harness):
+    h = harness
+    payload = _new_draft()
+    connection = payload['connections'][0]
+    connection['input'].update(provider_key='glm', adapter_id='glm')
+    connection['models'][0].update(model_id='glm-5.3', reasoning_effort='high')
+    saved = _ok(h.client.put(PREFIX + '/draft', json=payload))
+    assert saved['models'][0]['reasoning_effort'] == 'high'
+    retained = _write_back(saved, bind=False)
+    retained['connections'][0]['input'] = connection['input']
+    retained['connections'][0]['models'][0]['reasoning_effort'] = 'max'
+    updated = _ok(h.client.put(PREFIX + '/draft', json=retained))
+    assert updated['models'][0]['revision'] == saved['models'][0]['revision'] + 1
+    assert updated['models'][0]['reasoning_effort'] == 'max'
+    retained['expected_revision'] = updated['revision']
+    retained['connections'][0]['models'][0]['reasoning_effort'] = 'none'
+    rejected = h.client.put(PREFIX + '/draft', json=retained)
+    assert rejected.status_code == 422
+    assert 'MODEL_REASONING_UNSUPPORTED' in rejected.text
+    assert _ok(h.client.get(PREFIX + '/draft'))['models'][0]['reasoning_effort'] == 'max'
+
+
 def _saved_test(draft):
     connection = draft["connections"][0]
     return {
@@ -288,6 +311,111 @@ def _publish(h, draft, activation=0):
             "change_reason": "Synthetic acceptance",
         },
     )
+
+
+def test_published_flash_attachment_reasoning_preserves_basic_probe_and_draft_isolation(harness, record_property):
+    from app.application.model_access.model_access_runtime import ModelAccessRuntime
+    from app.domain.agent_run.attachment_semantic_analysis_ports import AttachmentSemanticCompletionRequest
+    from app.infrastructure.llm.model_access_generator import PublishedModelGenerator
+    from app.infrastructure.llm.model_access_probe import ModelAccessProbe
+
+    h = harness
+    h.service.required_purposes = ("attachment_analysis",)
+    destination = DestinationPolicy(
+        destination_id="approved-model", destination_revision=1,
+        display_name="Synthetic DeepSeek", network_mode="connected", base_url="https://api.deepseek.com",
+    )
+    h.service.destinations["approved-model"] = destination
+    payload = _new_draft()
+    connection_input = payload["connections"][0]["input"]
+    connection_input.update(provider_key="deepseek", base_url=destination.base_url)
+    model_input = payload["connections"][0]["models"][0]
+    model_input.update(model_id="deepseek-flash", display_name="DeepSeek Flash")
+    model_input["capabilities"]["structured_output"] = True
+    initial = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    assert initial["models"][0].get("reasoning_effort") is None
+
+    def edit(draft, effort):
+        body = _write_back(draft)
+        body["connections"][0]["input"] = connection_input
+        body["connections"][0]["models"][0]["reasoning_effort"] = effort
+        body["purpose_bindings"][0]["purpose_id"] = "attachment_analysis"
+        return _ok(h.client.put(PREFIX + "/draft", json=body))
+
+    saved = edit(initial, "high")
+    assert saved["revision"] == initial["revision"] + 1
+    assert saved["models"][0]["revision"] == initial["models"][0]["revision"] + 1
+    assert _ok(h.client.get(PREFIX + "/draft"))["models"][0]["reasoning_effort"] == "high"
+
+    class Transport:
+        def __init__(self):
+            self.content = '{"ok":"true"}'
+            self.calls = []
+
+        def request_json(self, policy, url, *, authorize, headers, payload, timeout=None, max_bytes=None):
+            authorize()
+            assert policy == destination and url == destination.base_url + "/chat/completions"
+            assert headers == {"Authorization": f"Bearer {SECRET}"}
+            self.calls.append((payload, timeout))
+            return {"choices": [{"finish_reason": "stop", "message": {"content": self.content}}]}
+
+    transport = Transport()
+    h.service.probe = ModelAccessProbe(transport)
+    probe_request = _saved_test(saved) | {"model_id": "deepseek-flash", "purpose_id": "attachment_analysis"}
+    assert _ok(h.client.post(PREFIX + "/connection-tests", json=probe_request))["status"] == "failed"
+    transport.content = '{"ok":true}'
+    assert _ok(h.client.post(PREFIX + "/connection-tests", json=probe_request))["status"] == "passed"
+    for probe_payload, _ in transport.calls:
+        assert probe_payload["messages"] == [{"role": "user", "content": 'Return JSON {"ok":true}.'}]
+        assert probe_payload["response_format"] == {"type": "json_object"}
+        assert probe_payload["thinking"] == {"type": "disabled"}
+        assert probe_payload["max_tokens"] == 64 and "reasoning_effort" not in probe_payload
+    assert len(transport.calls) == 2
+    validation = _ok(h.client.post(PREFIX + "/draft/validate", json={**SCHEMA, "expected_revision": saved["revision"]}))
+    assert validation["status"] == "ready" and not validation["issues"]
+    published = _ok(_publish(h, saved))
+    assert published["release"]["models"][0]["reasoning_effort"] == "high"
+
+    runtime = ModelAccessRuntime(h.store, h.scope, (destination,))
+    prompt = 'Verify the same source and return JSON.'
+    authorized = []
+
+    def verify(operation):
+        snapshot = runtime.freeze()
+        assert snapshot.release.release_id == published["state"]["active_release_id"]
+        connection, model, binding = snapshot.model_binding("attachment_analysis", "cloud")
+        assert model.reasoning_effort == "high" and binding.model_revision == model.revision
+        generator = PublishedModelGenerator(
+            connection, model, binding, runtime.destination(connection),
+            secret=lambda: runtime.secret(snapshot, connection), authorize=authorized.append, client=transport,
+        )
+        request = AttachmentSemanticCompletionRequest(
+            operation=operation, prompt=prompt, max_output_tokens=97, timeout_ms=2000,
+        )
+        assert generator.complete(request) == '{"ok":true}'
+        actual, timeout = transport.calls[-1]
+        assert actual["model"] == "deepseek-flash"
+        assert actual["messages"] == [{"role": "user", "content": prompt}]
+        assert actual["response_format"] == {"type": "json_object"}
+        assert actual["thinking"] == {"type": "enabled"} and actual["reasoning_effort"] == "high"
+        assert "temperature" not in actual
+        assert actual["max_tokens"] == 97 and 0 < timeout <= 2
+
+    verify("verification_reduce")
+    unpublished = edit(saved, "max")
+    assert unpublished["models"][0]["reasoning_effort"] == "max"
+    assert unpublished["models"][0]["revision"] == saved["models"][0]["revision"] + 1
+    assert _ok(h.client.get(PREFIX + "/state")) == published["state"]
+    verify("verification_repair")
+    assert len(transport.calls) == 4 and authorized and set(authorized) == {prompt}
+    record_property("scope", "Real configuration API and publication in temporary SQLite; fake provider transport")
+    record_property("request_payloads", json.dumps([
+        {"phase": phase, "payload": request_payload, "timeout_seconds": timeout}
+        for phase, (request_payload, timeout) in zip(
+            ("strict_probe_rejected", "basic_probe_passed", "verification_reduce", "verification_repair"),
+            transport.calls, strict=True,
+        )
+    ], ensure_ascii=False))
 
 
 def test_saved_draft_assigns_ids_retains_key_and_reloads_without_secret(harness):
@@ -414,6 +542,52 @@ def test_validated_glm_ocr_binding_can_be_published(harness):
         "issues": [],
     }
     assert _ok(_publish(h, draft))["release"]["purpose_bindings"][0]["purpose_id"] == "ocr"
+
+
+def test_intranet_embedding_freeze_only_validates_and_persists_the_embedding_binding(harness):
+    h = harness
+    h.service.required_purposes = ("answer", "embedding")
+    h.service.destinations["loopback-model"] = DestinationPolicy(
+        destination_id="loopback-model", destination_revision=1, display_name="Local embedding",
+        network_mode="intranet", base_url="http://127.0.0.1:5112",
+        allowed_ip_ranges=("127.0.0.1/32",),
+    )
+    payload = _new_draft()
+    connection = payload["connections"][0]
+    connection["input"].update(
+        provider_key="ollama", adapter_id="ollama", base_url="http://127.0.0.1:5112",
+        destination_id="loopback-model",
+    )
+    connection["credential"] = {"action": "remove"}
+    connection["models"][0].update(
+        model_kind="embedding",
+        capabilities={"context_tokens": 512, "embedding_dimensions": 3,
+                      "embedding_space_id": "synthetic-local-space"},
+    )
+    draft = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    write_back = _write_back(draft)
+    write_back["connections"][0]["input"] = connection["input"]
+    write_back["purpose_bindings"][0].update(
+        purpose_id="embedding", network_mode="intranet", max_output_tokens=None,
+    )
+    draft = _ok(h.client.put(PREFIX + "/draft", json=write_back))
+    freeze = {**SCHEMA, "expected_draft_revision": draft["revision"],
+              "network_mode": "intranet", "change_reason": "isolated intranet index"}
+    assert h.client.post(PREFIX + "/embedding-snapshots/freeze", json=freeze).status_code == 422
+    test_request = {**_saved_test(draft), "purpose_id": "embedding"}
+    _ok(h.client.post(PREFIX + "/connection-tests", json=test_request))
+    frozen = _ok(h.client.post(PREFIX + "/embedding-snapshots/freeze", json=freeze))
+    assert frozen["binding"]["network_mode"] == "intranet"
+    assert [b["purpose_id"] for b in frozen["release"]["purpose_bindings"]] == ["embedding"]
+    resolver = FrozenEmbeddingSnapshotResolver(h.store, h.scope, tuple(h.service.destinations.values()))
+    assert resolver.allows_kb_publish(frozen["release"]["release_id"], "intranet")
+    assert not resolver.allows_kb_publish(frozen["release"]["release_id"], "connected")
+    assert h.store.get_state(h.scope)["active_release_id"] is None
+    assert _ok(h.client.get(PREFIX + "/draft"))["revision"] == draft["revision"]
+    assert any(
+        issue["field_path"] == "purpose_bindings.intranet.answer"
+        for issue in h.service.validation(frozen["release"])["issues"]
+    )
 
 
 def test_embedding_snapshot_freezes_then_checks_indexes_before_activation(harness):
@@ -728,6 +902,7 @@ def test_disable_blocks_old_release_rollback_and_restore_rechecks(harness):
     h = harness
     draft = _ready(h)
     first = _ok(_publish(h, draft))
+    probe_count = len(h.probe.calls)
     second = _ok(
         h.client.post(
             PREFIX + "/rollback",
@@ -740,6 +915,7 @@ def test_disable_blocks_old_release_rollback_and_restore_rechecks(harness):
         )
     )
     assert second["release"]["release_id"] != first["release"]["release_id"]
+    assert len(h.probe.calls) == probe_count + 1
     connection_id = draft["connections"][0]["connection_id"]
     state = _ok(
         h.client.post(
@@ -779,6 +955,56 @@ def test_disable_blocks_old_release_rollback_and_restore_rechecks(harness):
     )
     assert restored["disabled_connection_ids"] == []
     assert restored["active_release_id"] == second["release"]["release_id"]
+
+
+def test_stale_model_rollback_does_not_retest_or_create_release(harness, record_property):
+    h = harness
+    draft = _ready(h)
+    first = _ok(_publish(h, draft))
+    second = _ok(_publish(h, draft, activation=1))
+    probe_count = len(h.probe.calls)
+    reply = h.client.post(PREFIX + "/rollback", json={
+        **SCHEMA,
+        "target_release_id": first["release"]["release_id"],
+        "expected_activation_revision": 1,
+        "change_reason": "Synthetic stale rollback",
+    })
+    state = _ok(h.client.get(PREFIX + "/state"))
+    record_property("rollback_receipt", json.dumps({
+        "http_status": reply.status_code, "response": reply.json(),
+        "probe_delta": len(h.probe.calls) - probe_count,
+        "active_release_id": state["active_release_id"], "activation_revision": state["activation_revision"],
+    }))
+    assert reply.status_code == 409 and reply.json()["detail"]["code"] == "MODEL_RELEASE_CONFLICT"
+    assert state == second["state"]
+    assert len(h.probe.calls) == probe_count
+
+
+def test_model_rollback_rechecks_revision_after_probe(harness):
+    h = harness
+    draft = _ready(h)
+    first = _ok(_publish(h, draft))
+    concurrent_state = []
+
+    def publish_while_probe_is_running():
+        h.probe.before_authorize = None
+        _, state = h.store.publish(h.scope, draft["revision"], 1,
+                                   actor_id=h.actor.actor_id, request_id="synthetic-concurrent",
+                                   trace_id="synthetic-concurrent", change_reason="Synthetic concurrent publish")
+        concurrent_state.append(state)
+
+    h.probe.before_authorize = publish_while_probe_is_running
+    reply = h.client.post(PREFIX + "/rollback", json={
+        **SCHEMA,
+        "target_release_id": first["release"]["release_id"],
+        "expected_activation_revision": 1,
+        "change_reason": "Synthetic conflicting rollback",
+    })
+    assert reply.status_code == 409 and reply.json()["detail"]["code"] == "MODEL_RELEASE_CONFLICT"
+    assert h.store.get_state(h.scope) == concurrent_state[0]
+    state = _ok(h.client.get(PREFIX + "/state"))
+    assert state["active_release_id"] == concurrent_state[0]["active_release_id"]
+    assert state["activation_revision"] == 2
 
 
 def test_actual_session_capability_gate_and_flag_off(harness):

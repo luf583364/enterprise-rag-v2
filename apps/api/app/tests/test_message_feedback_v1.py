@@ -6,13 +6,13 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import event, select, text
+from sqlalchemy import event, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.auth import get_identity_service
 from app.api.sessions import router
-from app.application.container import get_container
-from app.application.session_message_service import SessionMessageService
+from app.application.bootstrap.container import get_container
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.config import Settings, get_settings
 from app.domain.identity.models import UserRole
 from app.domain.observability.message_feedback import MessageFeedbackError, MessageFeedbackWrite
@@ -84,6 +84,37 @@ def test_concurrent_edits_have_one_winner_and_do_not_duplicate_badcase(env):
         results = list(workers.map(attempt, ["first", "second"]))
     assert sorted(results) == [1, 409]
     assert len(env.store.list()) == 1
+
+
+def test_feedback_review_api_counts_current_ratings_and_respects_text_access(env):
+    from app.api.observability import router as observability_router, require_badcase_manage
+    from app.application.access.effective_capability_service import AuthorizationContext
+    from app.domain.identity.models import UserStatus
+    env.monkeypatch.setenv("FF_V2_OBSERVABILITY", "true")
+    client = api_client(env)
+    client.app.include_router(observability_router)
+    endpoint = "/api/observability/answer-feedback"
+    assert client.get(endpoint).status_code == 403
+    context = AuthorizationContext(env.actor.user_id, "reviewer", UserStatus.ACTIVE, (),
+                                   frozenset({"system.badcase.manage"}), 1)
+    client.app.dependency_overrides[require_badcase_manage] = lambda: context
+    put(env, reason="incorrect", correction="check result")
+    page = client.get(endpoint).json()
+    assert (page["dislikes"], page["reasons"], page["total"]) == (1, {"incorrect": 1}, 1)
+    assert page["items"][0]["question_preview"] is None
+    context = replace(context, capability_keys=context.capability_keys | {"system.audit.read"})
+    assert client.get(endpoint).json()["items"][0]["question_preview"] == "synthetic question"
+    assert client.get(endpoint, params={"offset": 1}).json()["items"] == []
+    with env.sessions.begin() as db:
+        db.execute(update(MessageFeedbackRow).values(text_expires_at=datetime.now(UTC)-timedelta(days=1)))
+    expired = client.get(endpoint).json()
+    assert expired["reasons"] == {} and expired["items"][0]["correction"] == ""
+    put(env, "like", 1)
+    page = client.get(endpoint, params={"value": "dislike"}).json()
+    assert (page["likes"], page["dislikes"], page["total"]) == (1, 0, 0)
+    put(env, "withdrawn", 2)
+    assert client.get(endpoint).json()["total"] == 0
+    assert client.get(endpoint, params={"value": "withdrawn"}).json()["total"] == 1
 
 
 @pytest.mark.parametrize("field,value", [("actor_id", "another"), ("session_id", "another"), ("message_id", "another")])
@@ -201,8 +232,8 @@ def test_migration_preserves_messages_and_refuses_lossy_downgrade(env):
         before = db.execute(text("SELECT message_id, content FROM chat_messages")).all()
         db.execute(text("DROP TABLE message_feedback"))
     command.stamp(config, "20261022_0057")
-    command.upgrade(config, "head")
-    init_db(env.engine)
+    # The fixture already contains the later tables. Exercise only the feedback migration.
+    command.upgrade(config, "20261022_0058")
     with env.engine.connect() as db:
         assert db.execute(text("SELECT message_id, content FROM chat_messages")).all() == before
     put(env)

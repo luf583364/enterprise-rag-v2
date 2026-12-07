@@ -12,7 +12,7 @@ from pathlib import Path
 API_ROOT = Path(__file__).resolve().parents[2] / "apps" / "api"
 sys.path.insert(0, str(API_ROOT))
 
-from app.application.chat_attachment_service import _validate_upload  # noqa: E402
+from app.application.conversation.chat_attachment_service import _validate_upload  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.domain.context.attachment_analysis import AttachmentAnalysisManifestV1  # noqa: E402
 from app.domain.context.attachment_retrieval_index import AttachmentRetrievalIndexV1  # noqa: E402

@@ -8,6 +8,24 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 
 
+def intranet_embedding_candidate(draft: dict) -> dict:
+    """Project only the intranet binding and its model and destination connection."""
+    bindings = [
+        item for item in draft["purpose_bindings"]
+        if item["purpose_id"] == "embedding" and item["network_mode"] == "intranet"
+    ]
+    models = [item for item in draft["models"] if any(
+        item["model_entry_id"] == binding["model_entry_id"] for binding in bindings
+    )]
+    connections = [item for item in draft["connections"] if any(
+        item["connection_id"] == model["connection_id"] for model in models
+    )]
+    return {
+        **draft, "connections": connections, "models": models,
+        "purpose_bindings": bindings, "search_service": None,
+    }
+
+
 class EmbeddingSnapshotDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

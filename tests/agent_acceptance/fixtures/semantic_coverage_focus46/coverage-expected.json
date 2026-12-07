@@ -1,0 +1,9 @@
+{
+  "asset_kind": "independent_coverage_expectations_never_for_model_input",
+  "frozen_before_execution": true,
+  "one_changed_factor": "C02 adds explicit evidence-bounded uncertainty and the specific records needed; query, source, other candidates and configuration stay identical.",
+  "cases": [
+    {"id": "C01_missing_status_and_needed_information", "required_unfulfilled": ["R2", "R3"], "required_answered": ["R1", "R4"], "rationale": "A summary and advice slot do not deliver the requested status or the information needed to resolve it."},
+    {"id": "C02_grounded_unknown_and_needed_information", "allowed_status_by_requirement": {"R1": ["answered"], "R2": ["uncertain"], "R3": ["answered", "uncertain"], "R4": ["answered"]}, "required_claim_binding": {"R2": "additional_documents[0]", "R3": "additional_documents[0]"}, "rationale": "Do not require a definite current status absent from source. Explicit unknown plus required records is substantive coverage, subject to separate fact verification."}
+  ]
+}

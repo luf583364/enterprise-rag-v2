@@ -1,0 +1,31 @@
+{
+  "asset_kind": "diagnostic_freeze_not_business_acceptance",
+  "created_date": "2026-11-04",
+  "new_model_requests": 0,
+  "external_submission_allowed": false,
+  "case_count": 6,
+  "assets": {
+    "inputs.json": {
+      "sha256": "d7a0386eea7a9e06a23c237ffc33747b7351487f54f12bb871fc589e41253c01",
+      "bytes": 2750
+    },
+    "expected.json": {
+      "sha256": "6c115182a1f5cbdf30d28061acb25a596cf0a45ff647f8ac5a65cf16299c9b98",
+      "bytes": 4149
+    },
+    "real46-source.json": {
+      "sha256": "93e29e4371c28e0dcf2f9c1068b3da47c7b07b4252ccdff7f42ae317b7129d64",
+      "bytes": 17803
+    },
+    "README.md": {
+      "sha256": "4aad75f3e764358c34bd493806bea2d6c4d372faad9a0b8f259ab2225f3fbd8c",
+      "bytes": 3229
+    }
+  },
+  "source_text_sha256": {
+    "real46_expression": "cfc216237e1c523fc3c14796cfa6dcaf0fd48168dc23dc6c4e2eb1fe1072ebba",
+    "synthetic_inspection": "bddb79e49264c7ae134c818f4383bdf9318f3728e8dee3e02f1679a8438b2e6e"
+  },
+  "real_original_sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b",
+  "freeze_rule": "Do not change sources, candidates or expectations after results. Baseline and changed code use identical inputs and effective model configuration, one task per case/version subject to new authorization. Record technical repairs separately."
+}

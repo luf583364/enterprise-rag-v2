@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from decimal import Decimal
+import re
 
 from pydantic import field_validator, model_validator
 
@@ -1300,6 +1301,17 @@ def governed_status_policy_by_id(status_policy_id: str) -> StatusPolicyDefinitio
 
 def resolve_metric_alias(alias: str) -> SemanticAliasResolutionV1:
     return resolve_controlled_alias(alias, alias_kind="metric", aliases=_METRIC_ALIASES)
+
+
+_METRIC_ALIAS_MENTION = re.compile("|".join(map(re.escape, sorted(_METRIC_ALIASES, key=len, reverse=True))))
+
+
+def mentioned_metric_ids(query: str) -> frozenset[str] | None:
+    """Resolve longest catalog mentions; an ambiguous alias cannot authorize an execution choice."""
+    matches = [_METRIC_ALIASES[match[0]] for match in _METRIC_ALIAS_MENTION.finditer("".join(query.split()))]
+    if any(len(candidates) != 1 for candidates in matches):
+        return None
+    return frozenset(candidates[0] for candidates in matches)
 
 
 def validate_governed_metric_registry_closure() -> None:

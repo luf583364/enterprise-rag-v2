@@ -8,8 +8,8 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.api.admin import _prepare_idempotency_key
-from app.application.container import Container, get_container
-from app.application.knowledge_base_change_service import KnowledgeBaseChangeService
+from app.application.bootstrap.container import Container, get_container
+from app.application.knowledge_base.knowledge_base_change_service import KnowledgeBaseChangeService
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
@@ -950,7 +950,7 @@ def _test_container() -> Container:
     )
     with (
         patch.dict("os.environ", {"FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE": "false"}),
-        patch("app.application.container.get_settings", return_value=settings),
+        patch("app.application.bootstrap.container.get_settings", return_value=settings),
     ):
         return Container()
 

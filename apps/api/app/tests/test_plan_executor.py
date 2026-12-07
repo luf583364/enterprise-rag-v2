@@ -3,8 +3,8 @@ import logging
 
 import anyio
 
-from app.application.agent_tools import ToolExecutionContext, ToolResultEnvelope
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.agent_tools import ToolExecutionContext, ToolResultEnvelope
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.execution_result import (
@@ -318,7 +318,7 @@ def test_unexpected_tool_error_never_leaks_internal_exception_text(caplog) -> No
         ]
     )
 
-    with caplog.at_level(logging.WARNING, logger="app.application.plan_executor"):
+    with caplog.at_level(logging.WARNING, logger="app.application.execution.plan_executor"):
         result = asyncio.run(executor.execute(plan, _context(plan)))
     serialized = result.model_dump_json()
 
@@ -327,7 +327,7 @@ def test_unexpected_tool_error_never_leaks_internal_exception_text(caplog) -> No
     assert result.results[0].error.code == "TOOL_EXECUTION_FAILED"
     assert "private customer stack detail" not in serialized
     records = [
-        record for record in caplog.records if record.name == "app.application.plan_executor"
+        record for record in caplog.records if record.name == "app.application.execution.plan_executor"
     ]
     assert len(records) == 1
     diagnostic = records[0].getMessage()
@@ -357,7 +357,7 @@ def test_unexpected_tool_error_logs_only_allowlisted_cause_codes(caplog) -> None
         ]
     )
 
-    with caplog.at_level(logging.WARNING, logger="app.application.plan_executor"):
+    with caplog.at_level(logging.WARNING, logger="app.application.execution.plan_executor"):
         result = asyncio.run(executor.execute(plan, _context(plan)))
 
     assert result.results[0].error is not None

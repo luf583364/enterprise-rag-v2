@@ -43,12 +43,12 @@ from app.infrastructure.persistence.tables import (
 PersistedReportSnapshot = ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4
 
 if TYPE_CHECKING:
-    from app.application.goal_report_artifact_service import GoalReportHtmlReadV1
+    from app.application.reporting.goal_report_artifact_service import GoalReportHtmlReadV1
     from app.domain.reporting.goal_report_artifact import GoalReportSnapshotV1
 
 
 def _goal_report_row(row):
-    from app.application.goal_report_artifact_service import GoalReportHtmlReadV1
+    from app.application.reporting.goal_report_artifact_service import GoalReportHtmlReadV1
     from app.domain.reporting.goal_report_artifact import (
         GOAL_REPORT_RENDERER_VERSION,
         GoalReportHtmlArtifactRefV1,

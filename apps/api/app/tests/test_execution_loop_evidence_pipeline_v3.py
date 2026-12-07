@@ -4,12 +4,12 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.artifact_resolver import ArtifactResolverError
-from app.application.execution_control_context import ExecutionControlContextV2
-from app.application.execution_loop_evidence_pipeline import (
+from app.application.orchestration.artifact_resolver import ArtifactResolverError
+from app.application.execution.execution_control_context import ExecutionControlContextV2
+from app.application.evidence.execution_loop_evidence_pipeline import (
     build_execution_loop_evidence_pipeline_v3,
 )
-from app.application.governed_analytics_tool_v2 import _map_rows_to_payload
+from app.application.execution.governed_analytics_tool_v2 import _map_rows_to_payload
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.execution_loop import ExecutionLoopReceiptV1, ExecutionStepReceiptV1
 from app.domain.agent_run.execution_loop_evidence import ExecutionLoopEvidenceInputV1

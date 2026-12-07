@@ -45,7 +45,7 @@ def test_p1_1_async_upload_polls_to_ready(tmp_path) -> None:
     response, so a follow-up request suffices) must eventually show
     status=ready, progress=100; GET .../logs returns >= 3 stage lines
     (parsing/chunked/indexed at minimum). Use a small .txt fixture."""
-    from app.application.container import Container, get_container
+    from app.application.bootstrap.container import Container, get_container
     from app.core.flags import require_flag
     from app.infrastructure.storage.file_store import FileStore
 
@@ -105,7 +105,7 @@ def test_p1_2_sessions_roundtrip(tmp_path, monkeypatch: pytest.MonkeyPatch) -> N
 
     config.get_settings.cache_clear()
 
-    from app.application.container import Container, get_container, make_state_session_factory
+    from app.application.bootstrap.container import Container, get_container, make_state_session_factory
     from app.core.flags import require_flag
     from app.infrastructure.persistence.tables import MessageRow, SessionRow
 
@@ -170,7 +170,7 @@ def test_p1_3_reprocess_consistency(tmp_path) -> None:
     for the file are deleted before re-ingest (delete_by_file called), job row
     replaced (same file_id, new status walk), quality stats refreshed. Assert
     vector count equals the fresh ingest count, not doubled."""
-    from app.application.container import Container, get_container
+    from app.application.bootstrap.container import Container, get_container
     from app.core.config import Settings, get_settings
     from app.core.flags import require_flag
     from app.domain.ingestion.models import IngestionJob, IngestionStatus

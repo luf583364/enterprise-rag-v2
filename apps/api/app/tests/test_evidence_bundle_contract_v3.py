@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.governed_analytics_execution_v2 import _single_node_plan
-from app.application.governed_analytics_tool_v2 import _map_rows_to_payload
+from app.application.execution.governed_analytics_execution_v2 import _single_node_plan
+from app.application.execution.governed_analytics_tool_v2 import _map_rows_to_payload
 from app.domain.agent_run.evidence_v2 import (
     EvidenceCandidateV2,
     EvidenceSafeCitationV2,

@@ -47,8 +47,8 @@ def test_resolution_configuration_mirrors_match_explicit_local_intent():
 
 @pytest.mark.parametrize("enabled", [False, True])
 def test_container_switch_controls_real_resolver_wiring(monkeypatch, tmp_path, enabled):
-    from app.application.container import Container
-    from app.application.goal_execution_resolver import GoalExecutionResolver
+    from app.application.bootstrap.container import Container
+    from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 
     monkeypatch.setenv("PERSISTENCE_BACKEND", "sqlite")
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'state.db').as_posix()}")

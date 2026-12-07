@@ -3,8 +3,8 @@ import asyncio
 
 import pytest
 
-from app.application.query_log_stream import QueryLogStream
-from app.application.operation_snapshot_service import OperationSnapshotService
+from app.application.observability.query_log_stream import QueryLogStream
+from app.application.observability.operation_snapshot_service import OperationSnapshotService
 from app.domain.observability.sink import NullSink, observe_stage
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.chat import ChatRequest
@@ -141,7 +141,7 @@ def test_reuse_keeps_original_artifact_identity_and_new_request(tmp_path):
 
 
 def test_pending_is_not_a_zero_latency_success(tmp_path):
-    from app.application.overview_service import _success_metric, _p95_metric
+    from app.application.observability.overview_service import _success_metric, _p95_metric
     sink = JsonlSink(tmp_path, durable=True)
     observer(sink).begin()
     assert _success_metric(sink.read_queries(), []).value == "—"

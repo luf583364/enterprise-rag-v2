@@ -42,6 +42,127 @@ class Generator:
         return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
+def test_overlapping_requirements_receive_the_existing_bounded_semantic_repair():
+    query = "查看第一个事项，查看第二个事项"
+    base = proposal(query, "knowledge.question_answer")
+    invalid = {**base, "requirements": [
+        {**base["requirements"][0], "span": {"start": 0, "end": 10}},
+        {**base["requirements"][0], "span": {"start": 8, "end": len(query)}},
+    ]}
+    model = Generator([invalid, base])
+    understanding = LlmSemanticUnderstander(model, contract_version="v2")
+    raw = understanding.generate(query, [], semantic_goals=("knowledge.question_answer",))
+    assert len(json.loads(raw)["goal_candidates"]) == 1
+    assert len(model.calls) == 2 and "AMBIGUOUS_REQUIREMENT_SPANS" in model.calls[-1]
+
+
+def test_comparison_is_an_intent_not_a_display_component():
+    query = '请总结附件并比较两种条件。'
+    valid = proposal(query, 'knowledge.question_answer', output='comparison')
+    valid['deliverable_spec'] = {'response_mode': 'answer_only', 'inline_components': ['summary', 'table_preview']}
+    invalid = {**valid, 'deliverable_spec': {**valid['deliverable_spec'], 'inline_components': ['comparison']}}
+    model = Generator([invalid, valid])
+    raw = LlmSemanticUnderstander(model, contract_version='v2').generate(
+        query, [], semantic_goals=('knowledge.question_answer',))
+    assert len(model.calls) == 2
+    parsed = json.loads(raw)
+    assert parsed['deliverable_spec']['inline_components'] == ['summary', 'table_preview']
+    assert 'table_preview' in model.calls[0] and f'[0,{len(query)})' in model.calls[0]
+
+
+@pytest.mark.parametrize(("query", "subject", "selected_document"), [
+    ("介绍一下质检报告", "质检报告", None),
+    ("介绍一下这份资料", "这份资料", None),
+    ("介绍一下《差旅制度.pdf》", "差旅制度.pdf", None),
+    ("介绍一下青栖设备集团", "青栖设备集团", "doc-selected"),
+    ("介绍青栖设备集团并说明主营业务", "青栖设备集团并说明主营业务", None),
+])
+def test_topic_introduction_correction_keeps_document_and_composite_intent(
+    query, subject, selected_document,
+):
+    from app.domain.query_routing.query_envelope import RequestedResources
+
+    task = proposal(query, "knowledge.question_answer", output="summary")
+    start = query.index(subject)
+    task["requirements"][0].update(
+        document_answer_purpose="document_content",
+        subjects=[{"subject_id": "subject", "label": subject, "needs_identity_confirmation": False,
+                   "span": {"start": start, "end": start + len(subject)}}],
+    )
+    service, _, _, _, envelope, packet = runtime(query, tasks=[task])
+    envelope = envelope.model_copy(update={
+        "workspace_preference": "auto",
+        "delivery_preference": envelope.delivery_preference.model_copy(update={"mode": "answer"}),
+    })
+    if selected_document:
+        envelope = envelope.model_copy(update={"requested_resources": RequestedResources(
+            selection_mode="scoped", knowledge_base_ids=("kb-a",), document_ids=(selected_document,),
+        )})
+    result = service._goal_routing.route(envelope=envelope, packet=packet)
+    assert result.resolved.candidate.goal_candidates[0].output_intent == "summary"
+
+
+@pytest.mark.parametrize("first_kind", ["uncertain", "unavailable", "cancelled"])
+def test_explicit_knowledge_reconsiders_failed_classification_once(first_kind):
+    query = "材料检验记录中，工位 TB-819 在 2026-05-18 的实测余量是多少？"
+    confirmed = proposal(query, "knowledge.question_answer", output="answer")
+    if first_kind == "uncertain":
+        first = {**confirmed, "confidence": 0.4}
+    else:
+        first = proposal(query, None, reason={
+            "unavailable": "CAPABILITY_NOT_AVAILABLE",
+            "cancelled": "CANCELLED_BY_USER",
+        }[first_kind])
+    service, model, _, _, envelope, packet = runtime(query, tasks=[first, confirmed])
+    envelope = envelope.model_copy(update={"workspace_preference": "knowledge"})
+    result = service._goal_routing.route(envelope=envelope, packet=packet)
+    if first_kind == "cancelled":
+        assert len(model.calls) == 1
+        assert not result.resolved.candidate.goal_candidates
+        return
+    assert len(model.calls) == 2
+    goal, = result.resolved.candidate.goal_candidates
+    local, = result.resolved.goal_resolutions
+    assert goal.standalone_query == query
+    assert local.time_scope.start == local.time_scope.end == date(2026, 5, 18)
+    assert not local.missing_requirements
+
+
+@pytest.mark.parametrize("wrong_goal", [None, "business.order.lookup", "conversation.social_reply"])
+def test_knowledge_reconsideration_does_not_substitute_an_unrelated_goal(wrong_goal):
+    query = "执行未登记的维护操作"
+    first = proposal(query, None, reason="CAPABILITY_NOT_AVAILABLE")
+    second = proposal(query, wrong_goal, reason="CAPABILITY_NOT_AVAILABLE" if wrong_goal is None else None)
+    service, model, _, _, envelope, packet = runtime(query, tasks=[first, second])
+    result = service._goal_routing.route(
+        envelope=envelope.model_copy(update={"workspace_preference": "knowledge"}), packet=packet
+    )
+    assert len(model.calls) == 2
+    assert not result.resolved.candidate.goal_candidates
+    assert result.resolved.candidate.unmapped_requirements[0].safe_reason_code == "CAPABILITY_NOT_AVAILABLE"
+
+
+@pytest.mark.parametrize(("query", "value", "requires_time"), [
+    ("北站灌装线一小时可以灌装多少瓶？", "一小时", False),
+    ("北站灌装线一天里可以灌装多少瓶？", "一天里", False),
+    ("北站灌装线过去一天灌装了多少瓶？", "一天", True),
+    ("北站灌装线第三季度灌装了多少瓶？", "第三季度", True),
+])
+def test_knowledge_measurement_unit_does_not_become_calendar_slot(query, value, requires_time):
+    task = proposal(query, "knowledge.question_answer", output="answer")
+    start = query.index(value)
+    task["requirements"][0].update(document_answer_purpose="document_content", constraints=[
+        {"kind": "time", "value_candidate": value,
+         "span": {"start": start, "end": start + len(value)}},
+    ])
+    service, _, _, _, envelope, packet = runtime(query, tasks=[task])
+    result = service._goal_routing.route(envelope=envelope, packet=packet)
+    goal, = result.resolved.candidate.goal_candidates
+    local, = result.resolved.goal_resolutions
+    assert goal.standalone_query == query
+    assert bool(local.missing_requirements or local.time_scope) == requires_time
+
+
 def decision(action="supplement", **kwargs):
     return {
         "schema_version": "pending-reply-decision.v1",
@@ -59,7 +180,7 @@ def runtime(query, *, replies=(), tasks=None, tmp_path=None, operational=False):
         from app.infrastructure.persistence.sqlite_pending_route_store import (
             SqlitePendingRouteStore,
         )
-        from app.application.route_clarification_service import RouteClarificationService
+        from app.application.query_routing.route_clarification_service import RouteClarificationService
         from app.tests.test_multi_goal_original_context_store import _Secrets
 
         engine = make_engine(f"sqlite:///{(tmp_path / 'semantic-pending.db').as_posix()}")
@@ -269,6 +390,9 @@ def test_order_range_request_year_cannot_fill_a_sibling_analytics_month():
         ("business.order.lookup", "列出牌号 Y40 的销售明细及数量、销售总额"),
         ("knowledge.question_answer", "解释员工请假制度并注明资料来源"),
         ("conversation.social_reply", "解释牛顿第二定律并举例"),
+        ("conversation.social_reply", "谢谢。接下来我上传一份文件，你能根据文件内容回答并说明不确定的地方吗？"),
+        ("conversation.social_reply", "先别查数据，只讨论怎么分析销售情况。"),
+        ("conversation.social_reply", "暂时不执行，先解释你能怎样整理附件。"),
         ("business.descriptive_analysis", "统计年度销售额"),
     ],
 )
@@ -312,7 +436,7 @@ def test_catalog_is_semantic_and_uses_the_registered_menu():
 def test_unselected_attachment_goal_is_rejected_before_routing(
     query, attachment_goal, repair_succeeds
 ):
-    from app.application.goal_routing_service import MultiGoalRoutingCandidateV1
+    from app.application.query_routing.goal_routing_service import MultiGoalRoutingCandidateV1
     from app.tests.test_goal_routing_service import _envelope, _packet, _service
 
     generator = Generator(
@@ -548,7 +672,7 @@ def test_cancel_uses_the_existing_unmapped_contract_and_never_executes(monkeypat
         is None
     )
     assert len(generator.calls) == 2
-    from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+    from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
     from app.domain.query_routing.route_plan_validator import RoutePlanValidator
     from app.schemas.chat import ChatRequest
     from app.schemas.events import AnswerDeltaEvent, CitationsEvent, RouteEvent
@@ -608,7 +732,7 @@ def test_ambiguous_reply_keeps_the_original_pending_and_expiry():
 
 @pytest.mark.parametrize("fault", ["token", "identity", "version", "authority"])
 def test_invalid_pending_cannot_classify_cancel_or_change_tasks(fault, monkeypatch):
-    from app.application.authorized_scope_service import MultiGoalAuthorizationUnavailable
+    from app.application.access.authorized_scope_service import MultiGoalAuthorizationUnavailable
 
     query = "查询牌号 Y40 的销售记录"
     service, generator, store, _, envelope, packet = runtime(query, replies=[decision("cancel")])
@@ -814,7 +938,7 @@ def test_reply_provider_failure_keeps_pending_and_never_uses_stale_conditions(mo
 
 def test_entity_correction_cannot_borrow_another_goals_authorized_scope(tmp_path, monkeypatch):
     from app.tests.test_multi_goal_slot_continuation import _runtime as analytics_runtime
-    import app.application.route_clarification_service as clarification
+    import app.application.query_routing.route_clarification_service as clarification
 
     checks = []
     check = clarification._require_goal_scope_ceiling
@@ -860,11 +984,11 @@ def test_entity_correction_cannot_borrow_another_goals_authorized_scope(tmp_path
 
 def test_corrected_goal_reaches_execution_evidence_analysis_and_delivery(monkeypatch, tmp_path):
     import app.tests.test_record_range_runtime as record
-    import app.application.chat_service as chat
-    from app.application.route_plan_service import RoutePlanningResult
+    import app.application.conversation.chat_service as chat
+    from app.application.query_routing.route_plan_service import RoutePlanningResult
     from app.domain.agent_run.analysis import AnalysisBudget
     from app.domain.evidence.normalizers import default_normalizer_registry
-    from app.application.evidence_assembler import EvidenceAssembler
+    from app.application.evidence.evidence_assembler import EvidenceAssembler
     from app.schemas.chat import ChatRequest
     from app.schemas.events import CitationsEvent
     from app.tests.test_record_query_filters import _row

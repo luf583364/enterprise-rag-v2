@@ -8,6 +8,11 @@ from app.schemas.chat import ChatTurn
 _NOT_FOUND = "当前会话中没有找到对应的历史消息。"
 _MISSING_TARGET = "当前请求缺少明确的历史定位目标。"
 _MAX_ASSISTANT_CHARS = 800
+_ASSISTANT_QUOTE_PREFIX = "我当时回答的是：“"
+
+
+def is_assistant_history_quote(text: str) -> bool:
+    return text.startswith(_ASSISTANT_QUOTE_PREFIX) and text.endswith("”")
 
 
 class ConversationHistoryExecutor:
@@ -66,5 +71,5 @@ class ConversationHistoryExecutor:
         if turn.role == "assistant":
             if len(content) > _MAX_ASSISTANT_CHARS:
                 content = content[:_MAX_ASSISTANT_CHARS] + "（仅展示前 800 字）"
-            return f"我当时回答的是：“{content}”"
+            return f"{_ASSISTANT_QUOTE_PREFIX}{content}”"
         return f"你当时问的是：“{content}”"

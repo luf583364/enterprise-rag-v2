@@ -6,16 +6,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.knowledge_semantic_analysis import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
@@ -40,9 +40,10 @@ from app.tests.test_route_plan_cutover import (
 
 
 def _setup(
-    tmp_path, monkeypatch, query, source_text, *, transient=False, persistent=False, adaptive=False
+    tmp_path, monkeypatch, query, source_text, *, transient=False, persistent=False, adaptive=False,
+    compact_candidates=None, workspace=None, full_text_enabled=False,
 ):
-    import app.application.chat_service as chat
+    import app.application.conversation.chat_service as chat
 
     registry = GoalRegistry(
         registry_version="test-v1",
@@ -77,13 +78,41 @@ def _setup(
         candidate, envelope, packet = _query_context(((query, "knowledge.question_answer"),))
         envelope = envelope.model_copy(
             update={
-                "workspace_preference": "auto",
+                "workspace_preference": workspace or ("knowledge" if compact_candidates is not None else "auto"),
                 "requested_resources": RequestedResources(selection_mode="auto"),
+                "delivery_preference": envelope.delivery_preference.model_copy(update={"mode": "answer"}),
             }
         )
+        if compact_candidates is not None:
+            envelope = envelope.model_copy(update={
+                "request_context": envelope.request_context.model_copy(update={"received_at": NOW}),
+            })
         return candidate, envelope, packet
 
     monkeypatch.setattr(route_fixtures, "_case", case)
+    if compact_candidates is not None:
+        from app.domain.agent_run.understanding import SemanticUnderstanding
+        from app.domain.context.rewriter import LlmSemanticUnderstander
+        from app.tests.test_semantic_task_context import Generator
+
+        def compact_runtime(*args, **kwargs):
+            fixtures = route_fixtures._runtime(*args, **kwargs)
+            routing = fixtures[0]
+            routing._semantic_task_context_enabled = True
+            routing._document_full_text_goal_enabled = full_text_enabled
+            if full_text_enabled:
+                routing._resource_authorization_runtime = SimpleNamespace(
+                    decorate=lambda **values: SimpleNamespace(grant=values["grant"].model_copy(
+                        update={"knowledge_query_capability_granted": True},
+                    )),
+                )
+            routing._understanding = SemanticUnderstanding(
+                LlmSemanticUnderstander(Generator(compact_candidates), contract_version="v2"),
+                contract_version="v2",
+            )
+            return fixtures
+
+        monkeypatch.setattr(runtime_fixtures, "_runtime", compact_runtime)
     base_retrieval = runtime_fixtures._Retrieval
 
     class Retrieval(base_retrieval):
@@ -124,7 +153,7 @@ def _setup(
                             knowledge_base_lineage=lineage,
                         )
                     ]
-                    if kb == "kb-a"
+                    if kb == "kb-a" and source_text
                     else [],
                 ),
             )
@@ -132,7 +161,7 @@ def _setup(
     monkeypatch.setattr(runtime_fixtures, "_Retrieval", Retrieval)
     handoff, _, retrieval, tool = runtime_fixtures._handoff_runtime(tmp_path)
     if adaptive:
-        from app.application.goal_knowledge_search_tool import GoalKnowledgeSearchTool
+        from app.application.execution.goal_knowledge_search_tool import GoalKnowledgeSearchTool
 
         tool = GoalKnowledgeSearchTool(
             tool._tool,
@@ -215,9 +244,9 @@ class _Completion:
         )
 
 
-def _chat(handoff, runtime, completion, **kwargs):
-    return _collect(
-        ChatRequest(message=handoff.envelope.query_input.raw_query),
+def _chat(handoff, runtime, completion, *, request=None, entry=_collect, **kwargs):
+    return entry(
+        request or ChatRequest(message=handoff.envelope.query_input.raw_query),
         query_envelope=handoff.envelope,
         route_plan_service=_FixedRoutePlanService(
             RoutePlanningResult(
@@ -267,6 +296,78 @@ def test_company_questions_use_one_knowledge_goal_and_verified_delivery(
     assert not runtime._goal_replay
 
 
+@pytest.mark.parametrize(("query", "subject", "has_source"), [
+    ("介绍一下东华能源", "东华能源", True),
+    ("请简要介绍青栖设备集团。", "青栖设备集团", True),
+    ("介绍一下松丘设备集团", "松丘设备集团", False),
+])
+def test_company_introduction_uses_verified_retrieval_when_model_requests_summary(
+    tmp_path, monkeypatch, query, subject, has_source,
+):
+    from app.tests.test_semantic_task_context import proposal
+
+    candidate = proposal(query, "knowledge.question_answer", output="summary")
+    candidate["requirements"][0].update(
+        document_answer_purpose="document_content",
+        subjects=[{"subject_id": "company", "label": subject, "needs_identity_confirmation": False}],
+    )
+    source = f"{subject}的合成介绍记载了设备制造业务。" if has_source else ""
+    handoff, runtime, retrieval = _setup(
+        tmp_path, monkeypatch, query, source, compact_candidates=[candidate],
+        workspace="auto", full_text_enabled=True,
+    )
+    assert handoff.document_decision is None
+    assert handoff.route.clarification is None
+    goal, = handoff.route.goals
+    assert goal.output_intent == "answer" and goal.standalone_query == query
+    assert goal.subjects[0].display_label == subject
+    runtime._business_date_reader = SimpleNamespace(active_date_for=lambda _: NOW.date())
+    runtime._knowledge_content_topic_match_v1 = True
+    completion = _Completion(source)
+    events = _chat(handoff, runtime, completion)
+    assert retrieval.attempts == 1
+    if not has_source:
+        assert "未检索到证据" in _answer_text(events)
+        assert not completion.operations
+        return
+    assert source in _answer_text(events)
+    assert any(item.file_id == "doc-a" for event in events if isinstance(event, CitationsEvent)
+               for item in event.items)
+    assert "knowledge_verify" in completion.operations
+
+
+@pytest.mark.parametrize(("has_process", "allow_partial"), [(False, True), (True, True), (False, False)])
+def test_one_policy_goal_with_two_answer_requirements(tmp_path, monkeypatch, has_process, allow_partial):
+    import app.application.conversation.chat_service as chat
+
+    query = "公司的年假有几天？具体怎么申请？"
+    days = "合成制度规定每年可休8天。"
+    process = "向值班组提交申请表。"
+    source = days + (process if has_process else "")
+    handoff, runtime, retrieval = _setup(tmp_path, monkeypatch, query, source)
+    monkeypatch.setattr(_FixedRoutePlanService, "subject_clarification_enabled", True)
+    settings = chat.get_settings()
+    monkeypatch.setattr(chat, "get_settings", lambda: SimpleNamespace(
+        flags=settings.flags.model_copy(update={"goal_analysis_quality_v1": True})))
+
+    class PolicyCompletion(_Completion):
+        def complete(self, request):
+            if "ANSWER_COVERAGE" in request.prompt:
+                payload = json.loads(request.prompt.rsplit("\n", 1)[-1])
+                assert payload["USER_QUESTION"] == query
+                return json.dumps({"outcome": "complete" if has_process else "incomplete",
+                                   "claim_ids": [c["claim_id"] for c in payload["CLAIMS"]]})
+            return super().complete(request)
+
+    events = _chat(handoff, runtime, PolicyCompletion(source), goal_fact_partial_delivery_enabled=allow_partial)
+    text = _answer_text(events)
+    assert len(handoff.route.goals) == retrieval.attempts == 1
+    assert (days in text) == (has_process or allow_partial)
+    assert (process in text) == has_process
+    assert ("部分回答" in text) == (not has_process and allow_partial)
+    assert any(event.items for event in events if isinstance(event, CitationsEvent)) == (has_process or allow_partial)
+
+
 def test_persistent_retrieval_failure_stops_before_answer_generation(tmp_path, monkeypatch):
     handoff, runtime, retrieval = _setup(
         tmp_path, monkeypatch, "介绍一下样本材料公司", "不能泄漏的合成检索正文", persistent=True
@@ -280,6 +381,185 @@ def test_persistent_retrieval_failure_stops_before_answer_generation(tmp_path, m
     assert all(not event.items for event in events if isinstance(event, CitationsEvent))
 
 
+@pytest.mark.parametrize(
+    ("source", "reason", "expected"),
+    [
+        ("甲版规定每班限额80吨。乙版同日对同一班次规定限额95吨。", "conflicting_evidence", "未解决的冲突"),
+        ("2023年每班限额为80吨。", "time_unverified", "不能证明所要求时间"),
+        ("2026年试验方案仅计划改造计量装置，未载明限额。", "missing_fact", "资料不足"),
+        ("", None, "未检索到证据"),
+    ],
+)
+def test_knowledge_chat_distinguishes_missing_conflicting_and_stale_evidence(
+    tmp_path, monkeypatch, source, reason, expected,
+):
+    handoff, runtime, _ = _setup(tmp_path, monkeypatch, "这些资料能确认每班限额是多少吨吗？", source)
+
+    class InsufficientCompletion(_Completion):
+        def complete(self, request):
+            self.operations.append(request.operation)
+            assert request.operation == "knowledge_answer"
+            return json.dumps({"answer_kind": "insufficient", "claims": [],
+                               "missing_conditions": [], "insufficient_reason": reason})
+
+    completion = InsufficientCompletion("")
+    events = _chat(handoff, runtime, completion)
+    answer = _answer_text(events)
+    assert expected in answer
+    assert "80吨" not in answer and "95吨" not in answer
+    assert completion.operations == (["knowledge_answer"] if source else [])
+    assert all(not event.items for event in events if isinstance(event, CitationsEvent))
+    assert sum(isinstance(event, DoneEvent) for event in events) == 1
+
+
+@pytest.mark.parametrize("case", ["rate", "single", "paraphrase", "zero", "conflict"])
+def test_recovered_knowledge_request_reaches_real_evidence_and_delivery(tmp_path, monkeypatch, case):
+    from datetime import date
+
+    from app.tests.test_semantic_task_context import proposal
+
+    cases = {
+        "rate": ("北站灌装线一小时可以灌装多少瓶？", "北站灌装线的每小时灌装能力是64瓶。"),
+        "single": ("青栖设备集团本部主线一天能装配多少台？", "青栖设备集团本部主线的日装配能力为72台。"),
+        "paraphrase": ("一天里青栖设备集团的主生产线可以组装多少件设备？",
+                       "青栖设备集团本部主线的日装配能力为72台。"),
+        "zero": ("松丘包装记录中，工位 QS-713 在 2026-11-08 的试验包装量是多少千克？",
+                 "记录日期：2026-11-08；工位编号：QS-713；试验包装量：0千克。"),
+        "conflict": ("青栖冷却站 2026年11月8日晚班实测出水温度是多少？",
+                     "青栖冷却站2026年11月8日晚班，同一工况的记录甲为17摄氏度，记录乙为19摄氏度。"),
+    }
+    query, source = cases[case]
+    test_clock = NOW.replace(month=11, day=10)
+    monkeypatch.setitem(globals(), "NOW", test_clock)
+    monkeypatch.setattr(route_fixtures, "NOW", test_clock)
+    monkeypatch.setattr(runtime_fixtures, "NOW", test_clock)
+    accepted = proposal(query, "knowledge.question_answer", output="answer")
+    accepted["requirements"][0]["document_answer_purpose"] = "document_content"
+    if case in {"rate", "paraphrase"}:
+        duration = "一小时" if case == "rate" else "一天里"
+        offset = query.index(duration)
+        accepted["requirements"][0]["constraints"] = [
+            {"kind": "time", "value_candidate": duration,
+             "span": {"start": offset, "end": offset + len(duration)}},
+        ]
+        candidates = [accepted]
+    elif case in {"single", "zero"}:
+        candidates = [{**accepted, "confidence": 0.45}, accepted]
+    else:
+        candidates = [proposal(query, None, reason="CAPABILITY_NOT_AVAILABLE"), accepted]
+    handoff, runtime, retrieval = _setup(
+        tmp_path, monkeypatch, query, source, compact_candidates=candidates,
+    )
+    runtime._business_date_reader = SimpleNamespace(active_date_for=lambda _: date(2026, 11, 8))
+
+    class Completion(_Completion):
+        def complete(self, request):
+            if request.operation == "knowledge_answer":
+                payload = json.loads(request.prompt.rsplit("\n", 1)[-1])
+                assert payload["USER_QUESTION"] == query
+            if case == "conflict":
+                self.operations.append(request.operation)
+                assert request.operation == "knowledge_answer"
+                return json.dumps({"answer_kind": "insufficient", "claims": [],
+                                   "missing_conditions": [], "insufficient_reason": "conflicting_evidence"})
+            return super().complete(request)
+
+    completion = Completion(source)
+    events = _chat(handoff, runtime, completion)
+    assert retrieval.attempts == 1
+    assert handoff.route.goals[0].standalone_query == query
+    local, = handoff.resolved.goal_resolutions
+    if case in {"rate", "single", "paraphrase"}:
+        assert local.time_scope is None
+    else:
+        assert local.time_scope.start == local.time_scope.end == date(2026, 11, 8)
+        assert any(ref.kind == "time" for ref in handoff.route.goals[0].constraint_refs)
+    answer = _answer_text(events)
+    citations = [item for event in events if isinstance(event, CitationsEvent) for item in event.items]
+    if case == "conflict":
+        assert "未解决的冲突" in answer and "摄氏度" not in answer
+        assert not citations
+    else:
+        assert source in answer and [item.file_id for item in citations] == ["doc-a"]
+        assert "knowledge_verify" in completion.operations
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("outcome", ["completed", "limited", "refused", "failed", "clarification"])
+async def test_main_agent_delegates_knowledge_and_preserves_terminal_result(tmp_path, monkeypatch, outcome):
+    from fastapi.responses import StreamingResponse
+    from app.application.conversation.chat_service import run_chat_stream
+    from app.application.orchestration import bounded_agent_online as online
+    from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
+    from app.tests.test_bounded_chat_agent import Adapter, setup
+    import app.application.conversation.chat_service as chat
+
+    query = "样本冷却站的每班产量上限是多少？"
+    source = "样本冷却站的每班产量上限为72吨。" if outcome in {"completed", "limited"} else ""
+    handoff, runtime, retrieval = _setup(tmp_path, monkeypatch, query, source, persistent=outcome == "failed")
+    if outcome == "completed":
+        runtime._business_date_reader = SimpleNamespace(active_date_for=lambda _: NOW.date())
+    flags = chat.get_settings().flags.model_copy(update={"execution_progress_sse_v1": True})
+    monkeypatch.setattr(chat, "get_settings", lambda: SimpleNamespace(flags=flags))
+    completion = _Completion(source)
+    request = ChatRequest(message=query, session_id=handoff.envelope.conversation_context.conversation_session_id,
+                          client_correlation_id="knowledge-local", expected_session_revision=0,
+                          execution_progress_version="execution-task-progress.v2")
+    store, run_id = setup(tmp_path, request)
+    calls = []
+
+    def legacy(request, **kwargs):
+        calls.append(request.message)
+        if outcome == "clarification":
+            import time
+            from app.domain.observability.sink import NullSink
+
+            return chat._route_plan_terminal_events(
+                request=request, request_id=handoff.envelope.request_context.request_id,
+                started=time.monotonic(), disposition="clarify", message="请补充可核验的版本依据。",
+                reason="ROUTE_PLAN_CLARIFY", sink=NullSink(), badcase_store=None, release_id=None,
+                terminal_stage="routing", authorization_outcome="unavailable", workspace_trace_id=None,
+            )
+        return _chat(handoff, runtime, completion, request=request, entry=run_chat_stream, **kwargs)
+
+    adapter = Adapter([("search_enterprise_knowledge", {"query": "检索不相干的名称"}),
+                       (None, {"content": "不可交付的主模型草稿"})])
+    agent = BoundedChatAgent(store=store, run_id=run_id, guard=lambda: [], query=None,
+                            read_sources=lambda: (), bind_sources=lambda ref: None)
+    events = []
+
+    async def wire():
+        async for event in agent.stream(
+            request, runtime=SimpleNamespace(resolve=lambda *args: adapter), sources=None, legacy=legacy,
+            request_id_override=handoff.envelope.request_context.request_id,
+        ):
+            events.append(event)
+            yield "data: " + event.model_dump_json() + "\n\n"
+
+    async def invoke():
+        return StreamingResponse(wire())
+
+    service = SimpleNamespace(current_revision=lambda _: 0, fail_turn=lambda *a, **k: None)
+    await online.execute(store, run_id, invoke, lambda: None, service, False)
+    answer = _answer_text(events)
+    expected = {"completed": source, "limited": source, "refused": "未检索到证据", "failed": "知识检索超时",
+                "clarification": "请补充可核验的版本依据。"}[outcome]
+    assert calls == [query]
+    assert expected in answer and "不可交付的主模型草稿" not in answer
+    assert any(event.items for event in events if isinstance(event, CitationsEvent)) == bool(source)
+    assert retrieval.attempts == {"failed": 2, "clarification": 0}.get(outcome, 1)
+    expected_status = "limited" if outcome == "clarification" else outcome
+    assert [event.progress.status for event in events if event.type == "task_progress"][-1] == expected_status
+    assert sum(isinstance(event, DoneEvent) for event in events) == 1
+    restored = type(store)(store.root).read(run_id)
+    assert restored["execution_progress"]["status"] == expected_status
+    assert "".join(event["content"] for event in restored["events"] if event["type"] == "answer_delta") == answer
+    assert [event for event in restored["events"] if event["type"] == "citations"] == [
+        event.model_dump(mode="json") for event in events if isinstance(event, CitationsEvent)
+    ]
+    assert (restored["error"] == "AGENT_DELIVERY_REFUSED") == (outcome == "refused")
+
+
 @pytest.mark.anyio
 @pytest.mark.parametrize("changed", ["authorization", "snapshot"])
 async def test_recovery_revalidates_current_access_before_a_second_read(
@@ -287,7 +567,7 @@ async def test_recovery_revalidates_current_access_before_a_second_read(
     monkeypatch,
     changed,
 ):
-    from app.application.execution_control_context import ExecutionScopeViolation
+    from app.application.execution.execution_control_context import ExecutionScopeViolation
     from app.domain.retrieval.snapshot_validation import SnapshotEvidenceMismatch
 
     handoff, runtime, retrieval = _setup(

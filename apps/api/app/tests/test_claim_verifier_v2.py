@@ -2,8 +2,8 @@ import pytest
 from threading import Barrier, Lock
 from pydantic import ValidationError
 
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.domain.agent_run.analysis_candidates import (
     AnalysisBudgetUsageV1,
     AnalysisCandidateSetV1,
@@ -172,10 +172,10 @@ def test_parallel_semantic_verification_preserves_order_and_verified_premises():
         _candidate_set(analysis_input, (conclusion, *facts, blocked)),
     )
     assert [claim.claim_id for claim in result.verified_claims] == [
+        "conclusion",
         "fact-0",
         "fact-1",
         "fact-2",
-        "conclusion",
     ]
     assert {claim.claim_id for claim in result.rejected_claims} == {"fact-3", "blocked"}
     assert "blocked" not in calls

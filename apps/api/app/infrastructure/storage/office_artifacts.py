@@ -1,4 +1,4 @@
-"""Inspect actual Office bytes and stage them in the existing immutable blob store."""
+"""Inspect the bytes of generated exports before delivery."""
 
 from __future__ import annotations
 
@@ -6,12 +6,10 @@ import io
 import re
 import stat
 import zipfile
-from hashlib import sha256
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from xml.etree import ElementTree as ET
 
-from app.domain.skill_runtime.office import OFFICE_MEDIA_TYPES, OfficeArtifactCandidateV1, OfficeFormat
-from app.infrastructure.storage.file_store import FileStore
+from app.domain.skill_runtime.office import OFFICE_MEDIA_TYPES, OfficeFormat
 
 MEDIA_TYPES = OFFICE_MEDIA_TYPES
 MAX_OFFICE_BYTES = 50 * 1024 * 1024
@@ -159,37 +157,3 @@ def inspect_office_bytes(data: bytes, output_format: OfficeFormat) -> str:
             return text.strip()
     except (zipfile.BadZipFile, KeyError, OSError, RuntimeError):
         raise OfficeArtifactRejected("office_artifact_corrupt") from None
-
-
-class OfficeArtifactStore:
-    """Uses FileStore's immutable scoped primitives, under a separate Office root.
-
-    Staging grants no download authority. The caller must load the owning successful
-    run and revalidate its skill/input authorization before reading a returned ID.
-    """
-
-    def __init__(self, root: Path):
-        self._blobs = FileStore(root)
-
-    @staticmethod
-    def _scope(*, workspace_id: str, actor_id: str, run_id: str) -> str:
-        return sha256("\0".join((workspace_id, actor_id, run_id)).encode()).hexdigest()
-
-    def stage(self, data: bytes, output_format: OfficeFormat, *, workspace_id: str,
-              actor_id: str, run_id: str) -> OfficeArtifactCandidateV1:
-        text = inspect_office_bytes(data, output_format)
-        blob = self._blobs.save_revision_blob(self._scope(workspace_id=workspace_id, actor_id=actor_id, run_id=run_id), data)
-        return OfficeArtifactCandidateV1(
-            artifact_id=f"office-{blob.content_hash}", format=output_format, media_type=MEDIA_TYPES[output_format],
-            byte_size=blob.byte_size, sha256=blob.content_hash,
-            extracted_text=text, extracted_text_sha256=sha256(text.encode()).hexdigest(),
-        )
-
-    def read(self, artifact_id: str, *, expected_sha256: str, workspace_id: str,
-             actor_id: str, run_id: str) -> bytes:
-        if artifact_id != f"office-{expected_sha256}":
-            raise OfficeArtifactRejected("office_artifact_not_found")
-        return self._blobs.read_revision_blob(
-            self._scope(workspace_id=workspace_id, actor_id=actor_id, run_id=run_id),
-            f"sha256/{expected_sha256[:2]}/{expected_sha256}", expected_content_hash=expected_sha256,
-        )

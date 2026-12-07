@@ -73,6 +73,29 @@ def test_completed_reservation_cannot_be_completed_twice() -> None:
         controller.complete(reservation)
 
 
+def test_restored_calls_and_elapsed_time_do_not_reset_the_original_limits():
+    now = [1_050]
+    controller = ExecutionBudgetController(
+        AgentExecutionBudget(max_calls=2, max_elapsed_ms=100),
+        now_ms=lambda: now[0], started_at_ms=1_000,
+        initial_calls_by_tool={"knowledge_search": 1},
+    )
+    assert controller.snapshot().total_calls == 1 and controller.snapshot().elapsed_ms == 50
+    controller.complete(controller.reserve("knowledge_search"))
+    with pytest.raises(BudgetExceededError):
+        controller.reserve("knowledge_search")
+    assert controller.snapshot().total_calls == 2
+
+
+@pytest.mark.parametrize("prior", [
+    {"knowledge_search": -1}, {"knowledge_search": True},
+    {"knowledge_search": 3}, {"not_a_tool": 1},
+])
+def test_invalid_prior_calls_cannot_create_a_restored_budget(prior):
+    with pytest.raises(ValueError):
+        ExecutionBudgetController(AgentExecutionBudget(max_calls=2), initial_calls_by_tool=prior)
+
+
 def test_execution_cancellation_is_idempotent_and_first_reason_wins() -> None:
     cancellation = ExecutionCancellation()
 

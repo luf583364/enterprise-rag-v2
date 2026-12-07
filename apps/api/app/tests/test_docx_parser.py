@@ -2,12 +2,13 @@ from pathlib import Path
 
 from docx import Document
 
-from app.application.ingestion_service import IngestionService
-from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.ingestion.ingestion_service import IngestionService
+from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.docx_parser import DocxParserReal
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.table_facts.registry import InMemoryMappingRegistry
+from app.domain.table_facts.preprocess import preprocess_table
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
@@ -70,6 +71,26 @@ def test_docx_ingestion_auto_infers_multi_company_table_without_cross_company_le
     facts = repo.query_by_company("kb1", "新创碳谷")
     assert {fact.product_model for fact in facts} == {"XC-12"}
     assert "BW-24" not in {fact.product_model for fact in facts}
+
+
+def test_docx_preserves_vertical_and_horizontal_header_merges(tmp_path: Path):
+    document = Document()
+    table = document.add_table(rows=3, cols=3)
+    table.cell(0, 0).merge(table.cell(1, 0)).text = "型号"
+    table.cell(0, 1).merge(table.cell(0, 2)).text = "物理性能"
+    table.cell(1, 1).text = "强度（MPa）"
+    table.cell(1, 2).text = "模量（GPa）"
+    for cell, value in zip(table.rows[2].cells, ("X1", "3500", "230"), strict=True):
+        cell.text = value
+    path = tmp_path / "merged.docx"
+    document.save(path)
+
+    doc = DocxParserReal().parse(str(path), file_id="f1", file_name=path.name, content_type=DOCX_TYPE)
+    normalized = preprocess_table(doc.tables[0])
+    assert normalized.header_row_indices == [0, 1]
+    assert normalized.rows[0].cells == {
+        "型号": "X1", "物理性能 / 强度(MPa)": "3500", "物理性能 / 模量(GPa)": "230",
+    }
 
 
 def _company_docx(tmp_path: Path) -> Path:

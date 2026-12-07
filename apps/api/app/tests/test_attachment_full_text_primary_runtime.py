@@ -8,22 +8,22 @@ from pathlib import Path
 
 import pytest
 
-from app.application.attachment_full_text_primary_runtime import (
+from app.application.orchestration.attachment_full_text_primary_runtime import (
     AttachmentFullTextPrimaryError,
     AttachmentFullTextPrimaryRuntime,
     _safe_reason_codes,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
-from app.application.plan_executor import PlanExecutor
-from app.application.temporary_attachment_execution_plan_compiler import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.execution.temporary_attachment_execution_plan_compiler import (
     AttachmentFullTextExecutionPlanCompiler,
 )
-from app.application.temporary_attachment_full_text_tool import (
+from app.application.execution.temporary_attachment_full_text_tool import (
     TemporaryAttachmentFullTextTool,
 )
-from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
 from app.domain.agent_run.execution_result import RuntimeRef
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.plan_validator import PlanValidator
@@ -392,7 +392,7 @@ def test_primary_reason_projection_retains_nested_safe_analysis_diagnostics() ->
 @pytest.mark.parametrize("path", ["full", "targeted"])
 def test_validation_failure_reason_is_specific_and_payload_free(path):
     from pydantic import ValidationError
-    from app.application.attachment_targeted_primary_runtime import _safe_reason_codes as targeted
+    from app.application.orchestration.attachment_targeted_primary_runtime import _safe_reason_codes as targeted
 
     error = ValidationError.from_exception_data("ModelCallSources", [{
         "type": "too_long", "loc": ("attachment_bindings",),
@@ -406,11 +406,11 @@ def test_validation_failure_reason_is_specific_and_payload_free(path):
 
 def test_attachment_exception_survives_terminal_log_and_diagnostic_read(tmp_path):
     from pydantic import ValidationError
-    from app.application.chat_service import (
+    from app.application.conversation.chat_service import (
         _route_plan_terminal_events, _safe_attachment_failure_reason_codes,
     )
-    from app.application.model_evidence_scope import model_evidence_observer
-    from app.application.operation_snapshot_service import OperationSnapshotService
+    from app.application.model_access.model_evidence_scope import model_evidence_observer
+    from app.application.observability.operation_snapshot_service import OperationSnapshotService
     from app.infrastructure.observability.jsonl_sink import JsonlSink
     from app.schemas.chat import ChatRequest
 
@@ -463,7 +463,7 @@ def test_attachment_exception_survives_terminal_log_and_diagnostic_read(tmp_path
 
 
 def test_safe_failure_projection_handles_unknown_timeout_and_cause_cycles():
-    from app.application.attachment_semantic_failures import attachment_failure_reason_codes
+    from app.application.analysis.attachment_semantic_failures import attachment_failure_reason_codes
 
     error = RuntimeError("SECRET_URL_AND_DOCUMENT_BODY")
     error.__cause__ = error

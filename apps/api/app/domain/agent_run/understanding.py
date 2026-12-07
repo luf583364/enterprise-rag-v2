@@ -25,9 +25,11 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from app.domain.agent_run.models import ContextPacket
+from app.domain.context.query_plan import EXPLICIT_CONDITION_EDIT
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.query_routing.goal_registry import DocumentAnswerPurpose, GoalOutputIntent
 from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
+from app.domain.query_routing.lf_metric_intent import file_generation_forbidden
 from app.domain.query_routing.query_envelope import DeliveryPreference
 
 # Explicit document slots remain untrusted names until the authorized catalog binds them.
@@ -54,6 +56,8 @@ class DeliverableSpec(BaseModel):
 
 
 def requested_export_formats(query: str) -> tuple[str, ...]:
+    if file_generation_forbidden(query):
+        return ()
     formats = []
     for clause in re.split(r"[，。；,;！!？?]", query):
         if not re.search(r"导出|输出|生成|保存|下载|做成|转成|制作", clause):
@@ -69,7 +73,11 @@ def requested_export_formats(query: str) -> tuple[str, ...]:
 def resolved_candidate_delivery(candidate: UnderstandingCandidateV2, preference: DeliveryPreference,
                                 query: str) -> DeliveryPreference:
     """Bind candidate delivery to verified request text; this grants no execution capability."""
-    formats = tuple(candidate.deliverable_spec.export_formats)
+    if file_generation_forbidden(query):
+        preference = preference.model_copy(update={"export_formats": ()})
+        formats = ()
+    else:
+        formats = tuple(candidate.deliverable_spec.export_formats)
     if not set(formats).issubset({*requested_export_formats(query), *preference.export_formats}):
         raise MultiGoalUnderstandingError("DELIVERY_INTENT_SOURCE_MISMATCH")
     report = any(g.goal_type == "delivery.report_request" for g in candidate.goal_candidates)
@@ -365,6 +373,7 @@ class SemanticUnderstander(Protocol):
         *,
         attachment_context: bool = False,
         semantic_goals: tuple[str, ...] | None = None,
+        knowledge_context: bool = False,
     ) -> str: ...
 
 
@@ -412,27 +421,32 @@ class SemanticUnderstanding:
         *,
         attachment_context: bool = False,
         semantic_goals: tuple[str, ...] | None = None,
+        knowledge_context: bool = False,
     ) -> UnderstandingCandidate | UnderstandingCandidateV2:
         if self._understander is None:
             if self._contract_version == "v2":
                 raise MultiGoalUnderstandingError("SEMANTIC_UNDERSTANDING_UNAVAILABLE")
             return UnderstandingCandidate.empty()
         try:
+            # The resolved user text already includes the active conditions. Older edits are provenance.
+            memory = [] if packet.query_plan.rule_hit == EXPLICIT_CONDITION_EDIT else packet.selected_turns
             raw = (
                 self._understander.generate(
                     packet.effective_query,
-                    packet.selected_turns,
+                    memory,
                     semantic_goals=semantic_goals,
+                    **({"knowledge_context": True} if knowledge_context else {}),
+                    **({"attachment_context": True} if attachment_context else {}),
                 )
                 if semantic_goals is not None
                 else (
                     self._understander.generate(
                         packet.effective_query,
-                        packet.selected_turns,
+                        memory,
                         attachment_context=True,
                     )
                     if attachment_context
-                    else self._understander.generate(packet.effective_query, packet.selected_turns)
+                    else self._understander.generate(packet.effective_query, memory)
                 )
             )
         except EgressPolicyDenied:

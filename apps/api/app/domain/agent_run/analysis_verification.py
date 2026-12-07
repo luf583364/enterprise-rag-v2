@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator, model_serializer
 
 from app.domain.agent_run.claims import (
     CalculationLineageV2,
@@ -14,6 +14,7 @@ from app.domain.agent_run.claims import (
     EvidenceReferenceV2,
     VerifiedAnalysisSnapshotV2,
     VerifiedClaimV2,
+    UnsupportedSummary,
 )
 from app.domain.agent_run.claims_v3 import VerifiedAnalysisSnapshotV3
 from app.domain.agent_run.analysis_verification_v3 import (
@@ -21,6 +22,7 @@ from app.domain.agent_run.analysis_verification_v3 import (
     AnalysisVerificationResultV3,
 )
 from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.agent_run.attachment_request_coverage import AttachmentRequestCoverageV1
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
@@ -48,6 +50,14 @@ class SemanticVerificationDecisionV1(ContractModel):
     reason_code: NonEmptyStr
     verifier_id: NonEmptyStr
     verifier_version: NonEmptyStr
+    unsupported_summary: UnsupportedSummary | None = None
+
+    @model_serializer(mode='wrap')
+    def _omit_absent_summary(self, handler):
+        value = handler(self)
+        if self.unsupported_summary is None:
+            value.pop('unsupported_summary', None)
+        return value
 
     @model_validator(mode="after")
     def _semantic_refs_are_unique(self) -> "SemanticVerificationDecisionV1":
@@ -55,6 +65,8 @@ class SemanticVerificationDecisionV1(ContractModel):
             raise ValueError("Semantic verification Evidence IDs must be unique")
         if self.outcome == "supported" and not self.evidence_ids:
             raise ValueError("supported semantic verification requires Evidence")
+        if self.outcome == 'supported' and self.unsupported_summary is not None:
+            raise ValueError('supported verification cannot carry an unsupported summary')
         return self
 
 
@@ -95,6 +107,14 @@ class AnalysisVerificationResultV2(ContractModel):
     limitations: tuple[NonEmptyStr, ...] = ()
     reason_codes: tuple[NonEmptyStr, ...] = Field(min_length=1)
     data_as_of: datetime | None = None
+    request_coverage: AttachmentRequestCoverageV1 | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_coverage(self, handler):
+        value = handler(self)
+        if self.request_coverage is None:
+            value.pop("request_coverage", None)
+        return value
 
     @field_validator("data_as_of")
     @classmethod
@@ -105,6 +125,14 @@ class AnalysisVerificationResultV2(ContractModel):
 
     @model_validator(mode="after")
     def _verification_is_closed(self) -> "AnalysisVerificationResultV2":
+        if self.request_coverage is not None:
+            coverage = self.request_coverage
+            if (coverage.analysis_input_hash != self.analysis_input_hash
+                    or coverage.candidate_set_hash != self.candidate_set_hash):
+                raise ValueError("request coverage Analysis lineage mismatch")
+            known = {item.claim_id for item in (*self.verified_claims, *self.rejected_claims)}
+            if any(not set(item.claim_ids) <= known for item in coverage.items):
+                raise ValueError("request coverage references undeclared Analysis claims")
         groups = (
             tuple(item.claim_id for item in self.verified_claims),
             tuple(item.claim_id for item in self.rejected_claims),

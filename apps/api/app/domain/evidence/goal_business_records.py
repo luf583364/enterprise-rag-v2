@@ -3,7 +3,8 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_validator, model_serializer
+from app.domain.entity_registry.relations import ResultRelationProofV1, verify_relation_result
 
 from app.domain.agent_run.execution_result import BusinessRecordsPayload, OrderRangeRecordsPayloadV1
 from app.domain.evidence.citation_mapper import (
@@ -29,6 +30,14 @@ class GoalBusinessEvidenceEntryV1(ContractModel):
     evidence_ids: tuple[ContractId, ...] = ()
     citations: tuple[CitationProjection, ...] = ()
     limitation_codes: tuple[ContractId, ...] = ()
+    relation_proofs: tuple[ResultRelationProofV1, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def _compatible_dump(self, handler):
+        data = handler(self)
+        if not self.relation_proofs:
+            data.pop("relation_proofs", None)
+        return data
 
     @model_validator(mode="after")
     def _closed(self):
@@ -98,6 +107,22 @@ class GoalBusinessEvidenceBatchV1(ContractModel):
             != canonical_sha256(self.model_dump(mode="json", exclude={"content_hash"}))
         ):
             raise ValueError("business Evidence batch seal mismatch")
+        by_goal = {entry.goal_id: entry for entry in self.entries}
+        for entry in self.entries:
+            if len({proof.source_goal_id for proof in entry.relation_proofs}) != len(entry.relation_proofs):
+                raise ValueError("RELATION_PROOF_DUPLICATE")
+            for proof in entry.relation_proofs:
+                parent = by_goal.get(proof.source_goal_id)
+                if (parent is None or parent.ordinal >= entry.ordinal or parent.payload is None
+                        or parent.result_hash != proof.source_result_hash
+                        or parent.query_id != proof.relation.source_capability
+                        or entry.query_id != proof.relation.target_capability):
+                    raise ValueError("RELATION_PROOF_LINEAGE_MISMATCH")
+                expected = (verify_relation_result(proof.relation, parent.payload, entry.payload)
+                            if entry.payload is not None else
+                            tuple((row.record_id, ()) for row in parent.payload.records))
+                if proof.relation.status != "approved" or proof.record_links != expected:
+                    raise ValueError("RELATION_PROOF_LINKS_MISMATCH")
         return self
 
 

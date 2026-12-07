@@ -7,24 +7,24 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.evidence_assembler import EvidenceAssembler, EvidenceIngressError
-from app.application.goal_analysis_handoff import build_goal_analysis_request_v3
-from app.application.goal_delivery_projection import (
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.evidence.evidence_assembler import EvidenceAssembler, EvidenceIngressError
+from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request_v3
+from app.application.delivery.goal_delivery_projection import (
     build_goal_delivery_request_v3,
     project_goal_delivery,
 )
-from app.application.goal_document_admission_context import (
+from app.application.evidence.goal_document_admission_context import (
     build_goal_document_admission_context,
     require_current_goal_business_dates,
     require_current_goal_topics,
 )
-from app.application.goal_document_analysis import analyze_goal_documents
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.route_plan_service import RoutePlanService
-from app.application.knowledge_semantic_analysis import (
+from app.application.analysis.goal_document_analysis import analyze_goal_documents
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.route_plan_service import RoutePlanService
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )

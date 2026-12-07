@@ -8,9 +8,9 @@ from fastapi import HTTPException
 
 from app.api.network_grants import build_network_source_service
 from app.api.network_policy import network_control_service, network_runtime
-from app.application.model_request_runtime import ModelCallSources, ModelRequestRuntime
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.session_message_service import SessionMessageService
+from app.application.model_access.model_request_runtime import ModelCallSources, ModelRequestRuntime
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.conversation.session_message_service import SessionMessageService
 from app.domain.context.chat_attachment_job import ChatAttachmentJobNotFound
 from app.domain.context.session_store import SessionNotFound
 from app.domain.network_policy.contracts import SourceVersionRefV1, original_attachment_source_id

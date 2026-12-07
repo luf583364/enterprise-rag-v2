@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.execution_loop_budget import ExecutionLoopBudgetV1
+from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
 from app.domain.agent_run.budget import BudgetExceededError, ExecutionCancellation
 from app.domain.agent_run.execution_loop import ExecutionLoopAnchorV1
 from app.tests.test_execution_loop_contract_v1 import NOW, _anchor

@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.data_platform_runtime import CurrentDataQueryRuleAccess
-from app.application.lf_runtime_closure import LF_SALES_PROFILE_REF
-from app.application.report_artifact_scope_authorizer import (
+from app.application.data_services.data_platform_runtime import CurrentDataQueryRuleAccess
+from app.application.data_services.lf_runtime_closure import LF_SALES_PROFILE_REF
+from app.application.access.report_artifact_scope_authorizer import (
     ReportArtifactScopeAuthorizer,
     ReportArtifactScopeDenied,
 )

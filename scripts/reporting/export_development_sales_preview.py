@@ -24,8 +24,8 @@ sys.path.insert(0, str(ROOT / "apps" / "api"))
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
-from app.application.report_render_service import ReportRenderService  # noqa: E402
-from app.application.report_snapshot_v3_projection import _BUSINESS_LABELS  # noqa: E402
+from app.application.reporting.report_render_service import ReportRenderService  # noqa: E402
+from app.application.delivery.report_snapshot_v3_projection import _BUSINESS_LABELS  # noqa: E402
 from app.domain.analytics.metric_registry import SMOKE_METRICS  # noqa: E402
 from app.domain.reporting.render_model import FrozenDetailModel, ReportRenderModel  # noqa: E402
 from app.domain.reporting.snapshot import ReportSnapshot  # noqa: E402

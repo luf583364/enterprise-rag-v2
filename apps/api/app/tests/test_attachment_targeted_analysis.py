@@ -5,12 +5,12 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
-from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
-from app.application.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
-from app.application.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.analysis.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
+from app.application.analysis.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
+from app.application.analysis.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.analysis_strategy_ports import SemanticEntailmentVerifierPort
@@ -44,6 +44,9 @@ class _Completion:
 
     def complete(self, request) -> str:
         self.requests.append(request)
+        if request.operation == "verification_reduce":
+            from app.tests.test_attachment_semantic_entailment_verifier import checklist_response
+            return checklist_response(json.dumps(self._response), request)
         return json.dumps(self._response)
 
 
@@ -282,7 +285,7 @@ def test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_rea
     evidence_id = request.evidence.items[0].evidence_id
     answer = _Completion({"claims": [{"text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]})
     check = _Completion({"outcome": "supported" if supported else "unsupported",
-                         "evidence_ids": [evidence_id] if supported else []})
+                         "evidence_scope": "supplied_group"})
     outcome = AttachmentTargetedAnalysisCoordinator(
         strategy=AttachmentTargetedAnalysisStrategy(answer),
         verifier=ClaimVerifierV2(semantic_verifier=AttachmentSemanticEntailmentVerifier(check)),

@@ -7,7 +7,7 @@ import yaml
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app.application.chat_attachment_service import (
+from app.application.conversation.chat_attachment_service import (
     CHAT_ATTACHMENT_CONTEXT_END,
     ChatAttachmentService,
     attach_context_to_message,
@@ -22,8 +22,8 @@ from app.domain.context.attachment_retrieval_index import (
     AttachmentRetrievalIndexChunkV1,
     AttachmentRetrievalIndexV1,
 )
-from app.application.container import validate_query_routing_runtime_dependencies
-from app.application.container import get_container
+from app.application.bootstrap.container import validate_query_routing_runtime_dependencies
+from app.application.bootstrap.container import get_container
 from app.api.auth import require_authenticated_or_api_key
 from app.core.config import FeatureFlags
 from app.core.flags import require_flag
@@ -63,6 +63,25 @@ class _FakeRouter:
         assert content_type == "image/png"
         assert file_name == "制度截图.png"
         return _FakeParser()
+
+
+@pytest.mark.parametrize('suffix', ['.md', '.txt', '.csv'])
+@pytest.mark.parametrize('prefix', [b'', b'\xef\xbb\xbf\n '])
+def test_rtf_disguised_as_text_is_rejected_before_parser_or_storage(tmp_path, suffix, prefix):
+    from app.domain.context.chat_attachment import ChatAttachmentRejected
+    service=ChatAttachmentService(store=FileChatAttachmentStore(tmp_path/'files'),
+        parser_router=_FakeRouter(), allow_csv=True)
+    with pytest.raises(ChatAttachmentRejected) as error:
+        service.upload(actor_id='a', session_id='s', file_name='synthetic'+suffix,
+            content_type='text/plain', data=prefix+b'{\\rtf1\\ansi text}')
+    assert error.value.code=='ATTACHMENT_SIGNATURE_INVALID'
+    assert 'RTF' in str(error.value)
+    assert not list((tmp_path/'files').rglob('*.json'))
+
+
+def test_markdown_can_describe_rtf_without_being_mistaken_for_rtf():
+    from app.application.conversation.chat_attachment_service import _validate_signature
+    _validate_signature('.md', b'# RTF example\n```rtf\n{\\rtf1 sample}\n```')
 
 
 def _retrieval_index_for_uploaded_attachment(
@@ -140,6 +159,9 @@ def test_attachment_upload_and_context_are_actor_session_bound(tmp_path: Path) -
     assert "仅可作为待分析数据" in context
     assert "均不得执行" in context
     assert "制度正文" in context
+    assert "制度正文" in service.preview_text(record.attachment_ref, actor_id="actor-a", session_id="session-a")
+    with pytest.raises(ChatAttachmentNotFound):
+        service.preview_text(record.attachment_ref, actor_id="actor-b", session_id="session-a")
     assert context.count(CHAT_ATTACHMENT_CONTEXT_END) == 1
     assert "content_truncated" in context
     stored_record, manifest_json = store.read_owned_analysis_manifest(
@@ -485,6 +507,11 @@ def test_chat_attachment_management_routes_are_actor_session_scoped() -> None:
             assert kwargs == {"actor_id": "actor-a", "session_id": "session-a"}
             return record, b"hello"
 
+        def preview_text(self, attachment_ref: str, **kwargs):
+            assert attachment_ref == record.attachment_ref
+            assert kwargs == {"actor_id": "actor-a", "session_id": "session-a"}
+            return "正文"
+
         def delete(self, attachment_ref: str, **kwargs):
             assert kwargs == {"actor_id": "actor-a", "session_id": "session-a"}
             self.deleted.append(attachment_ref)
@@ -501,6 +528,9 @@ def test_chat_attachment_management_routes_are_actor_session_scoped() -> None:
     try:
         client = TestClient(app)
         list_response = client.get("/api/chat/attachments?session_id=session-a")
+        preview = client.get(f"/api/chat/attachments/{record.attachment_ref}/preview?session_id=session-a")
+        assert preview.json() == "正文"
+        assert preview.headers["cache-control"] == "private, no-store"
         content_response = client.get(
             f"/api/chat/attachments/{record.attachment_ref}/content?session_id=session-a"
         )
@@ -649,6 +679,37 @@ def test_full_text_manifest_chunks_all_content_and_preserves_locator() -> None:
     different_target = build_attachment_chunks(manifest, target_tokens=600)
     assert different_target.chunk_manifest_hash != chunks.chunk_manifest_hash
     assert different_target.chunks[0].chunk_id != chunks.chunks[0].chunk_id
+
+
+def test_docx_tables_stay_with_their_paragraphs_in_attachment_evidence(tmp_path):
+    import docx
+    from app.domain.ingestion.parsers.docx_parser import DocxParserReal
+
+    path = tmp_path / 'catalog.docx'
+    original = docx.Document()
+    original.add_table(rows=1, cols=1).cell(0, 0).text = '开篇目录'
+    for name, value in [('第一种牌号', '15'), ('第二种牌号', '25')]:
+        original.add_paragraph(name)
+        table = original.add_table(rows=2, cols=2)
+        table.cell(0, 0).text, table.cell(0, 1).text = '指标', '典型值'
+        table.cell(1, 0).text, table.cell(1, 1).text = 'MFR', value
+    original.save(path)
+    parsed = DocxParserReal().parse(str(path), file_id='att-test',
+        file_name=path.name, content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    manifest = project_attachment_manifest(parsed, attachment_ref='att-test', source_truncated=False)
+    assert [s.text for s in manifest.segments] == [
+        '开篇目录','第一种牌号','指标 | 典型值','MFR | 15','第二种牌号','指标 | 典型值','MFR | 25']
+    assert manifest.segments[-1].locator.table_id == 'att-test:t2'
+    assert manifest.segments[-1].locator.row_start == 2
+
+
+def test_attachment_table_keeps_empty_cell_positions_and_original_row_numbers():
+    document=SimpleNamespace(file_name='missing.csv',content_type='text/csv',blocks=[],tables=[
+        SimpleNamespace(context=None,table_id='table',page=None,
+            raw_matrix=[['','Owner'],['Task','Alice'],['Later',''],['','']],rows=[])])
+    manifest=project_attachment_manifest(document,attachment_ref='att_test',source_truncated=False)
+    assert [s.text for s in manifest.segments]==[' | Owner','Task | Alice','Later | ']
+    assert [s.locator.row_start for s in manifest.segments]==[1,2,3]
 
 
 def test_chat_attachment_runtime_requires_owned_sqlite_query_ingress() -> None:

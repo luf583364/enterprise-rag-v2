@@ -9,20 +9,20 @@ from sqlalchemy import update
 
 from app.api.auth import get_identity_service, require_authenticated
 from app.api.reports import require_report_generate
-from app.application.container import get_container
-from app.application.current_historical_analysis_scope import (
+from app.application.bootstrap.container import get_container
+from app.application.access.current_historical_analysis_scope import (
     CurrentHistoricalAnalysisScopeRevalidator,
     HistoricalAnalysisReportArtifactScopeRevalidator,
 )
-from app.application.effective_capability_service import (
+from app.application.access.effective_capability_service import (
     AuthorizationContext,
     CapabilityDenied,
 )
-from app.application.governed_ad_hoc_report_coordinator import (
+from app.application.reporting.governed_ad_hoc_report_coordinator import (
     GovernedAdHocReportCoordinator,
 )
-from app.application.historical_analysis_access import HistoricalAnalysisAccessService
-from app.application.report_service import ReportService
+from app.application.access.historical_analysis_access import HistoricalAnalysisAccessService
+from app.application.reporting.report_service import ReportService
 from app.domain.agent_run.registry import (
     AgentRunRegistry,
     RolePolicy,

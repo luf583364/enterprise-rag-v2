@@ -5,17 +5,17 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import text
 
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.knowledge_base_access_guard import (
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.access.knowledge_base_access_guard import (
     DefaultKnowledgeBaseAccessGuard,
     KnowledgeBaseAccessTarget,
     KnowledgeBaseSourceBinding,
     ScopeRegistryCurrentKnowledgeBaseAuthorizationReader,
 )
-from app.application.knowledge_scope_registry_provider import (
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
     GrantBackedKnowledgeScopeRegistryProvider,
 )
-from app.application.query_envelope_service import QueryEnvelopeService
+from app.application.query_routing.query_envelope_service import QueryEnvelopeService
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
 from app.domain.agent_run.resolver import ResolvedUnderstanding
 from app.domain.agent_run.understanding import DeliverableSpec, UnderstandingCandidate

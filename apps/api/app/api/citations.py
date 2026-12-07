@@ -6,7 +6,7 @@ exposes CitationItem's safe fields and never leaks local paths or raw metadata.
 
 from __future__ import annotations
 
-from app.application.tool_payload_adapters import db_result_to_business_records
+from app.application.execution.tool_payload_adapters import db_result_to_business_records
 from app.domain.agent_run.execution_result import (
     BusinessRecordsPayload,
     DocumentExcerptsPayload,

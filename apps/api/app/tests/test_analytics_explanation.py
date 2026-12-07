@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.analytics_explanation import AnalyticsExplanationService
-from app.application.model_evidence_scope import current_model_evidence, model_evidence_scope
-from app.application.analytics_summary_scope import current_analytics_summary
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.analysis.analytics_explanation import AnalyticsExplanationService
+from app.application.model_access.model_evidence_scope import current_model_evidence, model_evidence_scope
+from app.application.analysis.analytics_summary_scope import current_analytics_summary
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.analytics_explanation import (
     AnalyticsExplanationV1,
@@ -263,8 +263,8 @@ def test_numeric_token_must_belong_to_referenced_fact_not_substring():
 
 
 def test_data_evidence_scope_preserves_v2_source_identity(monthly):
-    from app.application.chat_model_sources import ChatModelSources
-    from app.application.model_request_runtime import ModelCallSources
+    from app.application.model_access.chat_model_sources import ChatModelSources
+    from app.application.model_access.model_request_runtime import ModelCallSources
     from app.domain.network_policy.contracts import SourceVersionRefV1
     from threading import Lock
 
@@ -379,8 +379,8 @@ def test_no_chart_promise_when_delivery_row_budget_omits_chart(monthly):
 
 
 def test_owner_stop_interrupts_analysis_wait_without_persisting_candidate(monthly, monkeypatch):
-    from app.application import governed_analytics_five_layer_nodes_v4 as nodes
-    from app.application.current_five_layer_runtime import FiveLayerCancellationRequested
+    from app.application.orchestration import governed_analytics_five_layer_nodes_v4 as nodes
+    from app.application.orchestration.current_five_layer_runtime import FiveLayerCancellationRequested
     from app.domain.agent_run.budget import ExecutionCancellation
 
     output, _ = monthly
@@ -420,6 +420,10 @@ def test_owner_stop_interrupts_analysis_wait_without_persisting_candidate(monthl
     ("统计2025年销售额，给我表格", ("answer", "table")),
     ("分析2025年销售额，但不要图表", ("answer", "table")),
     ("分析全年销售额，只要一句话", ("answer",)),
+    ("查询2025年每个月的实际应付金额，并说明金额单位及数据局限。", ("answer", "table")),
+    ("查询2025年每个月的实际出库运单数量。", ("answer", "table")),
+    ("请逐月列出销售订单数", ("answer", "table")),
+    ("给出2025年各月配送吨数，不要图", ("answer", "table")),
 ])
 def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
     from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes
@@ -433,7 +437,7 @@ def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
     {"requested_output_shapes": ("answer", "table", "chart")},
 ], indirect=True)
 def test_chat_composition_selects_verified_content_and_disabled_mode_restores_old_output(monthly):
-    from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+    from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
     from app.tests.test_governed_sales_delivery import _request
 
     output, catalog = monthly
@@ -494,7 +498,7 @@ def test_chat_composition_default_is_off_and_runtime_flag_is_required():
     {"requested_output_shapes": ("answer", "table", "chart"), "adaptive_delivery": True},
 ], indirect=True)
 def test_adaptive_overview_selects_four_primary_metrics_and_folds_the_rest(monthly, tmp_path):
-    from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+    from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
     from app.tests.test_governed_sales_delivery import _request
 
     output, catalog = monthly
@@ -542,7 +546,7 @@ def test_adaptive_overview_selects_four_primary_metrics_and_folds_the_rest(month
     "time_scope": "2024-01-01/2024-12-31",
 }], indirect=True)
 def test_calendar_half_analysis_findings_and_report_reuse_the_same_output(monthly, tmp_path):
-    from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+    from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
     from app.domain.reporting.historical_analysis import HistoricalAnalysisArtifactV1, FrozenHistoricalAnalysisScopeV1
     from app.tests.test_governed_sales_delivery import _request
     from app.tests import test_historical_analysis_artifacts as history
@@ -574,7 +578,7 @@ def test_calendar_half_analysis_findings_and_report_reuse_the_same_output(monthl
         item.text for item in output.findings
     }
     assert generated.answer_view.blocks == answer.blocks
-    from app.application.delivery_incremental_stream_v1 import delivery_chunks
+    from app.application.delivery.delivery_incremental_stream_v1 import delivery_chunks
     chunks = list(delivery_chunks(answer))
     assert [item.sequence for item in chunks] == list(range(1, len(chunks) + 1))
     assert any(item.payload.operation == "block" and item.payload.block.kind == "key_findings" for item in chunks)

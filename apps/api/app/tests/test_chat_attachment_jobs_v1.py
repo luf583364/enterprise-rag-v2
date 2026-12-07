@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.api.auth import require_authenticated_or_api_key
-from app.application.chat_attachment_job_service import ChatAttachmentJobService
-from app.application.container import get_container, validate_query_routing_runtime_dependencies
+from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
+from app.application.bootstrap.container import get_container, validate_query_routing_runtime_dependencies
 from app.core.config import FeatureFlags
 from app.core.flags import require_flag
 from app.domain.context.chat_attachment import ChatAttachmentRecord, ChatAttachmentRejected

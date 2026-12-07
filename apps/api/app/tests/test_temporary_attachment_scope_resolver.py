@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.application.temporary_attachment_scope_resolver import (
+from app.application.query_routing.temporary_attachment_scope_resolver import (
     TemporaryAttachmentScopeResolutionError,
     TemporaryAttachmentScopeResolver,
 )

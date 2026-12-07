@@ -1,14 +1,14 @@
 """Compose published chat models from existing owned memory and resource guards."""
 
 from app.api.network_grants import build_network_source_service
-from app.application.chat_model_sources import ChatModelSources
-from app.application.analytics_summary_scope import current_analytics_summary
-from app.application.execution_planning_model_sources import current_execution_planning_scope
-from app.application.model_request_runtime import ModelRequestRuntime
-from app.application.network_policy_service import NetworkPolicyError, NetworkPolicyService
-from app.application.runtime_snapshot_provider import _source_binding_version
-from app.application.server_memory_service import PreparedServerMemory
-from app.application.session_message_service import SessionMessageService
+from app.application.model_access.chat_model_sources import ChatModelSources
+from app.application.analysis.analytics_summary_scope import current_analytics_summary
+from app.application.execution.execution_planning_model_sources import current_execution_planning_scope
+from app.application.model_access.model_request_runtime import ModelRequestRuntime
+from app.application.access.network_policy_service import NetworkPolicyError, NetworkPolicyService
+from app.application.observability.runtime_snapshot_provider import _source_binding_version
+from app.application.conversation.server_memory_service import PreparedServerMemory
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.config import Settings
 from app.domain.network_policy.contracts import TurnAdmissionV1, original_attachment_source_id
 from app.domain.context.session_store import SessionNotFound
@@ -162,6 +162,7 @@ def prepare_chat_models(
         attachments=attachments,
         query_envelope_hash=canonical_sha256(envelope),
         summary_egress_enabled=settings.flags.analytics_summary_egress_v1,
+        order_grade_enabled=settings.flags.lf_order_grade_detail_v1,
     )
     holder.append(sources)
 
@@ -171,7 +172,7 @@ def prepare_chat_models(
         scoped = current_execution_planning_scope()
         if not settings.flags.dynamic_analysis_execution_v1 or scoped is None:
             raise NetworkPolicyError("egress_source_denied")
-        from app.application.business_planning_inputs import BusinessPlanningModelScope
+        from app.application.execution.business_planning_inputs import BusinessPlanningModelScope
         if type(scoped) is BusinessPlanningModelScope and not settings.flags.business_planning_inputs_v1:
             raise NetworkPolicyError("egress_source_denied")
         require_owned()
@@ -183,6 +184,7 @@ def prepare_chat_models(
         network,
         source_service,
         trusted_sources,
+        reasoning_effort=prepared.request.reasoning_effort,
     )
     network.store.record_turn_admission(
         NetworkPolicyScope(context.workspace_id, context.data_profile_version),

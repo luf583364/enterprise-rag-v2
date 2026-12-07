@@ -8,8 +8,8 @@ from pathlib import Path as FileSystemPath
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 
 from app.api.auth import require_session_capability
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.knowledge_base_access_admin_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.knowledge_base_access_admin_service import (
     KnowledgeBaseAccessAdministrationForbidden,
     KnowledgeBaseAccessAdminService,
 )

@@ -15,7 +15,8 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, case, func, literal, select, update
+from sqlalchemy.orm import aliased
 
 from app.domain.observability.badcase import (
     BadCaseNotPending,
@@ -32,7 +33,7 @@ from app.infrastructure.persistence.tables import (
 )
 from app.domain.observability.message_feedback import (
     FEEDBACK_DAY_LIMIT, FEEDBACK_MINUTE_LIMIT, MessageFeedback,
-    MessageFeedbackError, MessageFeedbackWrite,
+    FeedbackReviewItem, FeedbackReviewPage, FeedbackValue, MessageFeedbackError, MessageFeedbackWrite,
 )
 
 
@@ -55,6 +56,40 @@ class SqliteBadCaseStore:
                 MessageFeedbackRow.actor_id == actor_id, MessageFeedbackRow.message_id == message_id,
             ))
             return _feedback_view(row) if row is not None else None
+
+    def feedback_reviews(self, *, days: int, value: FeedbackValue | None, offset: int,
+                         limit: int, include_question: bool) -> FeedbackReviewPage:
+        now = datetime.now(timezone.utc)
+        feedback = MessageFeedbackRow
+        window = feedback.updated_at >= now - timedelta(days=days)
+        reason = case((feedback.text_expires_at > now, feedback.reason))
+        with self._sessions() as session:
+            groups = session.execute(select(feedback.value, reason, func.count())
+                .where(window).group_by(feedback.value, reason)).all()
+            counts = {key: 0 for key in ("like", "dislike", "withdrawn")}
+            reasons = {}
+            for rating, label, count in groups:
+                counts[rating] += count
+                if rating == "dislike" and label:
+                    reasons[label] = count
+
+            query = select(feedback, MessageRow.request_id).join(MessageRow,
+                and_(MessageRow.message_id == feedback.message_id, MessageRow.actor_id == feedback.actor_id))
+            if include_question:
+                question = aliased(MessageRow)
+                query = query.outerjoin(question, and_(question.session_id == MessageRow.session_id,
+                    question.actor_id == feedback.actor_id, question.role == "user",
+                    question.idempotency_key == func.substr(MessageRow.idempotency_key, 1,
+                        func.length(MessageRow.idempotency_key) - len(":assistant")) + literal(":user")
+                )).add_columns(func.substr(question.content, 1, 160))
+            else:
+                query = query.add_columns(literal(None))
+            rows = session.execute(query.where(window, feedback.value == value if value else feedback.value != "withdrawn")
+                .order_by(feedback.updated_at.desc(), feedback.feedback_id).offset(offset).limit(limit))
+            return FeedbackReviewPage(likes=counts["like"], dislikes=counts["dislike"], reasons=reasons,
+                total=counts[value] if value else counts["like"] + counts["dislike"],
+                items=[FeedbackReviewItem(**_feedback_view(row, now=now).model_dump(), request_id=request_id,
+                    question_preview=preview, case_id=row.case_id) for row, request_id, preview in rows])
 
     def save_feedback(
         self, *, actor_id: str, session_id: str, message_id: str,

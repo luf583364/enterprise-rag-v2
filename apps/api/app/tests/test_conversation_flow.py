@@ -1,7 +1,7 @@
 import asyncio
 
-from app.application.chat_service import run_chat_stream
-from app.application.answer_service import AnswerResult
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.orchestration.answer_service import AnswerResult
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.query_plan import QueryPlan
 from app.domain.observability.models import AuditRecord, QueryLogRecord

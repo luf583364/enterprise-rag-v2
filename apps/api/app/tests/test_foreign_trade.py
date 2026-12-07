@@ -11,9 +11,9 @@ import pytest
 
 from app.api.auth import get_identity_service, require_authenticated, optional_principal
 from app.api.foreign_trade import router, trade_admin
-from app.application.foreign_trade_snapshot import read_foreign_trade_snapshot
+from app.application.data_services.foreign_trade_snapshot import read_foreign_trade_snapshot
 from app.core.config import FeatureFlags, get_settings
-from app.application.effective_capability_service import AuthorizationContext, EffectiveCapabilityService
+from app.application.access.effective_capability_service import AuthorizationContext, EffectiveCapabilityService
 from app.domain.identity.models import UserStatus
 from app.schemas.foreign_trade import ForeignTradeSnapshot
 from app.tests._configuration_surface_fixtures import local_application_config, local_environment_text
@@ -57,6 +57,22 @@ def test_preprocessing_reconciles_and_preserves_missing_identity():
     assert cohort.buyers[0].records == 2
     assert cohort.buyers[0].evidence[0].record_id == "2"
     assert [item.month for item in cohort.months] == ["2026-09", "2026-10"]
+
+
+def test_refresh_reuses_verified_version_without_classifying_again(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "soho_pp_all_records.json"
+    source.write_text(json.dumps([dict(id="1", data_source="IMP_AMERICA_BL_SEA", date="2026-10-01 00:00:00", prod_desc="PP RESIN", hs_code="390210")]), encoding="utf-8")
+    preprocess["run"](tmp_path)
+    first = read_foreign_trade_snapshot(tmp_path)
+    monkeypatch.setitem(preprocess["run"].__globals__, "array_items", lambda _: pytest.fail("unchanged input must not be classified again"))
+    preprocess["run"](tmp_path)
+    assert read_foreign_trade_snapshot(tmp_path) == first
+    assert '"reused": true' in capsys.readouterr().out
+    records = tmp_path / "data/foreign_trade" / first.snapshot_id / "records.jsonl"
+    records.write_text("tampered", encoding="utf-8")
+    with pytest.raises(ValueError, match="integrity"):
+        preprocess["run"](tmp_path)
+    assert read_foreign_trade_snapshot(tmp_path) == first
 
 
 def test_duplicate_identity_fails_publication():

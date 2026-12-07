@@ -2,12 +2,12 @@
 
 import pytest
 
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.knowledge_semantic_analysis import (
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.tests.test_knowledge_semantic_analysis import (
     Completion,
     answer,

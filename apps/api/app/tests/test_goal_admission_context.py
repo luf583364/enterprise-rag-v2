@@ -6,24 +6,24 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.evidence_assembler import EvidenceIngressError
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.goal_analysis_handoff import (
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_assembler import EvidenceIngressError
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.analysis.goal_analysis_handoff import (
     build_goal_analysis_request,
     build_goal_analysis_request_v2,
     verify_goal_exact_excerpt_claim,
 )
-from app.application.goal_document_analysis import (
+from app.application.analysis.goal_document_analysis import (
     analyze_goal_documents,
     split_goal_analysis_budget,
 )
-from app.application.goal_delivery_projection import (
+from app.application.delivery.goal_delivery_projection import (
     build_goal_delivery_request,
     build_goal_delivery_request_v2,
     project_goal_delivery,
 )
-from app.application.knowledge_semantic_analysis import (
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
@@ -40,13 +40,13 @@ from app.domain.agent_run.goal_delivery import (
 from app.domain.agent_run.execution_result import Freshness
 from app.domain.agent_run.goal_continuation import GoalContinuationRefV1, GoalExecutionBatchV2
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1, GoalToolResultV1
-from app.application.goal_document_admission_context import (
+from app.application.evidence.goal_document_admission_context import (
     build_goal_document_admission_context,
     require_current_goal_business_dates,
     require_current_goal_topics,
 )
-from app.application.execution_control_context import ExecutionScopeViolation
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
 from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV1,
@@ -769,7 +769,7 @@ async def test_multi_document_candidate_proof_binds_each_excerpt_to_one_subject(
     )
     delivery_projection = project_goal_delivery(delivery_request)
     assert delivery_projection.outcome == ("partial" if undated_content else "ready")
-    from app.application.goal_delivery_projection import render_goal_delivery_text
+    from app.application.delivery.goal_delivery_projection import render_goal_delivery_text
 
     assert ("业务日期未审核" in render_goal_delivery_text(delivery_projection)) == undated_content
     assert (

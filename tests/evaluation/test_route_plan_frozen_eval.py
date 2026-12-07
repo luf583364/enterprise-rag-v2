@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.application.legacy_execution_intent_adapter import (
+from app.application.conversation.legacy_execution_intent_adapter import (
     LegacyExecutionIntentDenied,
     legacy_route_for_goal_types,
 )

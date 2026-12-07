@@ -16,7 +16,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import event, select
 
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.domain.network_policy.contracts import (
     AttachmentModelPreauthorizationRuleV1,
     SourceAuthorizationV1,

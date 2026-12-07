@@ -1,14 +1,17 @@
 """POST /api/chat — single contract for streaming and non-streaming chat
 (fix package 六). `request.stream` picks the transport; both branches run the
-same orchestration in app.application.chat_service, so there is no second
+same orchestration in app.application.conversation.chat_service, so there is no second
 hand-rolled non-stream path to drift out of sync (risk F5)."""
 
 from __future__ import annotations
 
 import uuid
 import logging
+import time
+from contextlib import aclosing
 from functools import partial
 from datetime import UTC, datetime
+from dataclasses import replace
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ValidationError
@@ -21,69 +24,89 @@ from app.api.auth import (
     require_session_capability,
     resolve_role,
 )
-from app.application.business_service import (
+from app.api.authorization_audit import stream_authorization_audit
+from app.application.data_services.business_service import (
     AnalysisDetailPage,
     AnalyticsCapabilitiesResponse,
     BusinessAnalyticsRequest,
     BusinessAnalyticsResponse,
     BusinessService,
 )
-from app.application.chat_attachment_service import attach_context_to_message
-from app.application.attachment_analysis_reuse import (
+from app.application.conversation.chat_attachment_service import attach_context_to_message
+from app.application.query_routing.attachment_followup import inherited_attachment_refs
+from app.application.analysis.attachment_analysis_reuse import (
     attachment_reuse_key,
     replay_attachment_message,
     reusable_attachment_view,
 )
-from app.application.attachment_delivery_access import (
+from app.application.delivery.attachment_delivery_access import (
+    revalidate_verified_sections,
     AttachmentDeliveryAccess,
     AttachmentDeliveryAccessDenied,
     revalidate_attachment_replay,
 )
-from app.application.chat_service import (
+from app.application.conversation.chat_service import (
     RETRIEVAL_PROGRESS_TEXT,
     chat_response_from_stream,
     ChatStreamError,
     run_chat_stream,
 )
-from app.application.container import Container, get_container
-from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
-from app.application.query_log_stream import QueryLogStream
-from app.application.legacy_chat_ingress_adapter import LegacyChatAdapterUnsupported
-from app.application.query_envelope_service import (
+from app.application.bootstrap.container import Container, get_container
+from app.application.delivery.delivery_view_stream_v1 import DeliveryViewCollectorV1
+from app.application.delivery.presentation_reuse import (
+    PresentationReuseProjection,
+    build_presentation_access_binding,
+    project_presentation_reuse,
+    revalidate_presentation_access_binding,
+    select_presentation_reuse_source,
+)
+from app.application.observability.query_log_stream import QueryLogStream
+from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatAdapterUnsupported
+from app.application.query_routing.query_envelope_service import (
     QueryEnvelopeAuthenticationRequired,
     QueryEnvelopeSessionDenied,
     QueryEnvelopeNetworkContextRequired,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.model_access_service import ModelAccessError
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.conversation_knowledge_access import current_conversation_knowledge_access
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.model_access.model_access_service import ModelAccessError
 from app.infrastructure.model_access_secrets import ModelAccessSecretUnavailable
 from app.infrastructure.persistence.sqlite_model_access_store import ModelAccessStoreError
-from app.application.model_runtime_stream import model_runtime_stream
+from app.application.model_access.model_runtime_stream import model_runtime_stream
 from app.domain.query_routing.query_envelope import QueryEnvelopeV3
 from app.infrastructure.persistence.sqlite_network_policy_store import SQLiteNetworkPolicyStore
-from app.application.runtime_snapshot_provider import RuntimeSnapshotUnavailable
-from app.application.server_memory_service import (
+from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotUnavailable
+from app.application.conversation.server_memory_service import (
     ServerMemoryConfigurationError,
     ServerMemoryRequestInvalid,
     ServerMemoryService,
     effective_server_memory_mode,
 )
-from app.application.session_message_service import SessionMessageService
-from app.application.replay_service import ReplayCaptureContext
-from app.application.report_delivery_finalizer_v1 import ReportDeliveryFinalizerV1
-from app.application.sse import chat_event_stream
+from app.application.conversation.session_message_service import SessionMessageService
+from app.application.observability.replay_service import ReplayCaptureContext
+from app.application.delivery.report_delivery_finalizer_v1 import ReportDeliveryFinalizerV1
+from app.application.delivery.sse import chat_event_stream
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.schemas.chat import ChatRequest, ChatResponse
-from app.schemas.events import StartEvent
+from app.schemas.events import (
+    AnswerDeltaEvent,
+    AnswerViewEvent,
+    CitationsEvent,
+    DoneEvent,
+    ErrorEvent,
+    RouteEvent,
+    StartEvent,
+    TaskProgressEvent,
+)
 from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.authorization.capabilities import BUSINESS_ANALYTICS_CAPABILITY
 from app.domain.observability.replay import ReplayProjectionPolicy
-from app.domain.observability.sink import NullSink, require_audit_sink
+from app.domain.observability.sink import AuditPersistenceError, NullSink, require_audit_sink
 from app.domain.observability.models import AuditRecord
 from app.domain.observability.span import new_span_id
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
@@ -133,6 +156,31 @@ async def chat(
     principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
     http_request: Request = None,
 ) -> ChatResponse:
+    if (settings.flags.bounded_chat_agent_v1 and request.stream
+            and not (settings.flags.attachment_shipment_continuation_v1 and request.clarification_resume)
+            and request.skill_selection is None and request.instruction_skill_selection is None):
+        _validate_network_preferences(request, settings)
+        from app.application.orchestration.bounded_agent_online import submit
+        from app.api.bounded_agent import knowledge_scope
+        return await submit(request, principal, container, settings, get_identity_service(settings),
+            partial(_chat, request=request, role=role, container=container, settings=settings,
+                    principal=principal, http_request=http_request),knowledge=lambda actor:knowledge_scope(settings,actor),
+            **stream_authorization_audit(http_request, container, principal.user_id if principal else None))
+    return await _chat(request, role, container, settings, principal, http_request)
+
+
+def _restore_knowledge_envelope(current, original):
+    # The resume endpoint checks the current session revision. The original
+    # context packet and its grant still bind the pre-interruption revision.
+    conversation = current.conversation_context.model_copy(update={
+        "message_store_revision": original.conversation_context.message_store_revision,
+    })
+    if current.model_copy(update={"conversation_context": conversation}) != original:
+        raise HTTPException(409, detail={"code": "agent_knowledge_resume_context_changed"})
+    return original
+
+
+def _validate_network_preferences(request: ChatRequest, settings: Settings) -> None:
     network_fields = {
         "network_contract_version",
         "answer_method",
@@ -145,21 +193,33 @@ async def chat(
             raise HTTPException(status_code=409, detail={"code": "network_context_required"})
         if not settings.flags.network_modes_v1 or not _query_envelope_enabled(settings):
             raise HTTPException(status_code=503, detail={"code": "network_modes_unavailable"})
+
+
+async def _chat(request, role, container, settings, principal, http_request):
+    started_at = time.monotonic()
+
+    def audit_authorization_denial(request_id: str, *, query_id: str, reason: str, row_count: int = 0):
+        sink = container.observability_sink
+        require_audit_sink(sink)
+        sink.record_audit(AuditRecord(
+            request_id=request_id,
+            actor_id=principal.user_id if principal is not None else None,
+            release_id=container.release_id,
+            db_slot="knowledge_base" if query_id.startswith("conversation-knowledge-") else "authorization",
+            query_id=query_id,
+            query_type=query_id.replace("-", "_"),
+            outcome="denied",
+            reason=reason,
+            row_count=row_count,
+            latency_ms=int((time.monotonic() - started_at) * 1000),
+        ))
+
+    _validate_network_preferences(request, settings)
     query_envelope_enabled = _query_envelope_enabled(settings)
-    office_requested = request.skill_selection is not None
-    instruction_requested = request.instruction_skill_selection is not None
-    if instruction_requested and not (
-        settings.flags.managed_skills_v1 and settings.flags.managed_instruction_skills_v1
-        and query_envelope_enabled and settings.flags.network_modes_v1
-    ):
-        raise HTTPException(503, detail={"code": "skill_instruction_disabled"})
-    if office_requested and not (settings.flags.managed_skills_v1
-                                and settings.flags.office_skill_execution_v1
-                                and query_envelope_enabled):
-        raise HTTPException(503, detail={"code": "skill_execution_unavailable"})
+    if request.skill_selection is not None or request.instruction_skill_selection is not None:
+        raise HTTPException(410, detail={"code": "chat_skill_retired"})
     attachment_full_text_requested = bool(
         request.attachment_refs and settings.flags.chat_attachment_full_text_analysis_v1
-        and not office_requested
     )
     if request.attachment_refs and not query_envelope_enabled:
         raise HTTPException(
@@ -178,7 +238,7 @@ async def chat(
         # disabled path retains the legacy unauthenticated compatibility seam.
         raise HTTPException(status_code=401, detail="trusted query ingress requires authentication")
     owned_sessions = (
-        _owned_session_service(container, principal)
+        _owned_session_service(container, principal, settings)
         if principal is not None
         and (query_envelope_enabled or effective_server_memory_mode(settings) != "disabled")
         else None
@@ -194,9 +254,32 @@ async def chat(
     recording_required = settings.flags.operation_recording_required_v1
     request_id_override = str(uuid.uuid4()) if recording_required else None
     root_span_id = None
+    resumed_knowledge_envelope = None
+    resumed_knowledge_material = None
     if query_envelope_enabled:
-        request_id_override = str(uuid.uuid4())
-        root_span_id = new_span_id()
+        from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+
+        active = CURRENT_RUN.get()
+        if active is not None:
+            run = active[0].read(active[1])
+            if run.get("resume"):
+                if run.get("knowledge_material") is not None:
+                    from app.application.orchestration.knowledge_agent_exchange import KnowledgeAgentExchange
+
+                    resumed_knowledge_material = KnowledgeAgentExchange(snapshot=run["knowledge_material"])
+                    resumed_knowledge_envelope = resumed_knowledge_material.read_planning().multi_goal_handoff.envelope
+                if settings.flags.bounded_goal_selection_v1 and run.get("knowledge_parent"):
+                    from app.application.execution.bounded_knowledge_capability import read_knowledge_parent
+
+                    handoff, _ = read_knowledge_parent(run["knowledge_parent"])
+                    if resumed_knowledge_envelope is not None and resumed_knowledge_envelope != handoff.envelope:
+                        raise HTTPException(409, detail={"code": "agent_knowledge_resume_context_changed"})
+                    resumed_knowledge_envelope = handoff.envelope
+        # Evidence stays bound to its originating query; run_id/attempt identify the retry.
+        # Current actor, session, network and runtime are still rebuilt and compared below.
+        original_context = resumed_knowledge_envelope.request_context if resumed_knowledge_envelope else None
+        request_id_override = original_context.request_id if original_context else str(uuid.uuid4())
+        root_span_id = original_context.root_span_id if original_context else new_span_id()
         try:
             ingress = container.legacy_chat_ingress_adapter.to_ingress(request)
             assert principal is not None
@@ -293,13 +376,14 @@ async def chat(
                 restricted_snapshot_enabled=(
                     getattr(container, "replay_capture_service", None) is not None
                 ),
+                **({"received_at": original_context.received_at} if original_context else {}),
                 **({"network_context": network_context} if network_context is not None else {}),
             )
             # The full-text route keeps only the validated reference in the
             # QueryEnvelope.  It must not read the capped preview or turn that
             # preview into legacy prompt bytes before RoutePlan selects its
             # native Goal.  Flag-off retains the historical call order.
-            if not attachment_full_text_requested and not office_requested:
+            if not attachment_full_text_requested:
                 attachment_context = _chat_attachment_context(
                     request,
                     container=container,
@@ -335,6 +419,7 @@ async def chat(
     )
     reuse_key = None
     attachment_delivery_access = None
+    prepared = None
     try:
         if attachment_full_text_requested and query_envelope is not None:
             attachment_delivery_access = AttachmentDeliveryAccess(
@@ -434,7 +519,41 @@ async def chat(
                     return chat_event_stream(replay_events)
                 return await _buffer_chat_response(replay_events)
         prepared = memory.prepare(request) if memory is not None else None
+        if (
+            prepared is not None and query_envelope is not None
+            and settings.flags.chat_attachment_full_text_analysis_v1
+        ):
+            restored_refs = inherited_attachment_refs(prepared)
+            if restored_refs:
+                request = request.model_copy(update={"attachment_refs": list(restored_refs)})
+                prepared = replace(prepared, request=prepared.request.model_copy(
+                    update={"attachment_refs": list(restored_refs)}
+                ), inherited_attachment_refs=restored_refs)
+                query_envelope = query_envelope.model_copy(update={
+                    "requested_resources": query_envelope.requested_resources.model_copy(update={
+                        "selection_mode": "scoped", "attachment_refs": restored_refs,
+                    }),
+                })
+                attachment_full_text_requested = True
+                attachment_delivery_access = AttachmentDeliveryAccess(
+                    envelope=query_envelope, principal=principal,
+                    identity=get_identity_service(settings), sessions=owned_sessions,
+                    attachments=container.chat_attachment_store,
+                    sink=container.observability_sink,
+                )
+        if resumed_knowledge_envelope is not None:
+            try:
+                query_envelope = _restore_knowledge_envelope(query_envelope, resumed_knowledge_envelope)
+                if resumed_knowledge_material is not None:
+                    # Validate before history selection, which may itself invoke a model.
+                    resumed_knowledge_material.restore(query_envelope, request)
+            except (HTTPException, ValueError, PermissionError):
+                if memory is not None and prepared is not None:
+                    memory._fail(prepared, error_code="agent_knowledge_resume_context_changed")
+                raise
     except AttachmentDeliveryAccessDenied as exc:
+        if memory is not None and prepared is not None:
+            memory._fail(prepared, error_code=exc.code)
         raise HTTPException(
             status_code=404 if exc.code == "ATTACHMENT_DELIVERY_SOURCE_UNAVAILABLE" else 403,
             detail={"code": exc.code.lower()},
@@ -468,11 +587,70 @@ async def chat(
             },
         ) from exc
 
+    presentation_reuse = None
+    if settings.flags.presentation_delivery_reuse_v1 and prepared is not None and principal is not None:
+        presentation_access = current_conversation_knowledge_access(
+            principal,
+            identities=get_identity_service(settings),
+            registry_provider=getattr(container, "scope_registry_provider", None),
+            documents=getattr(container, "knowledge_base_change_store", None),
+        )
+
+        def revalidate_presentation_source(source):
+            if not revalidate_presentation_access_binding(
+                (source.message.structured_result or {}).get(
+                    "presentation_access_binding"
+                ),
+                query_envelope,
+                session_id=request.session_id,
+                actor_id=principal.user_id,
+            ):
+                return False
+            knowledge_citations = tuple(
+                item for item in source.view.citations
+                if item.source_type in {"chunk", "table_fact"}
+            )
+            if any(item.file_id is None for item in knowledge_citations):
+                return False
+            return presentation_access.permits_documents(
+                {item.file_id for item in knowledge_citations}
+            )
+
+        source = select_presentation_reuse_source(
+            prepared.history_messages,
+            session_id=request.session_id,
+            actor_id=principal.user_id,
+            query=request.message,
+            source_revalidator=revalidate_presentation_source,
+        )
+        if source is not None:
+            request_id_override = request_id_override or str(uuid.uuid4())
+            try:
+                presentation_reuse = project_presentation_reuse(
+                    source,
+                    query=request.message,
+                    request_id=request_id_override,
+                )
+            except ValueError:
+                presentation_reuse = None
+
+    if prepared is not None and prepared.inaccessible_knowledge_messages:
+        request_id_override = request_id_override or str(uuid.uuid4())
+        try:
+            audit_authorization_denial(
+                request_id_override,
+                query_id="conversation-knowledge-context",
+                reason="conversation_knowledge_source_denied",
+                row_count=prepared.inaccessible_knowledge_messages,
+            )
+        except Exception:
+            memory._fail(prepared, error_code="audit_persistence_unavailable")
+            raise HTTPException(
+                503, detail={"code": "audit_persistence_unavailable"},
+                headers={"X-Request-ID": request_id_override},
+            ) from None
+
     effective_request = prepared.request if prepared is not None else request
-    if (office_requested or instruction_requested) and not isinstance(query_envelope, QueryEnvelopeV3):
-        if memory is not None and prepared is not None:
-            memory._fail(prepared, error_code="network_context_required")
-        raise HTTPException(409, detail={"code": "network_context_required"})
     if isinstance(query_envelope, QueryEnvelopeV3):
         from app.api.chat_model_runtime import prepare_chat_models
 
@@ -485,6 +663,11 @@ async def chat(
                 network,
                 owned_sessions,
             )
+            if resumed_knowledge_material is not None:
+                from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
+
+                model_sources.bind_agent_knowledge(tuple(KnowledgeBaseEvidenceLineageV1.model_validate(item["source_revision"])
+                    for item in resumed_knowledge_material.snapshot["material"]["evidence"]))
             effective_request = effective_request.model_copy(
                 update={"history": model_sources.safe_history}
             )
@@ -506,7 +689,7 @@ async def chat(
                     network=network,
                     network_context=query_envelope.network_context,
                 )
-    if query_envelope is not None and not attachment_full_text_requested and not office_requested:
+    if query_envelope is not None and not attachment_full_text_requested:
         try:
             effective_request = container.legacy_chat_ingress_adapter.to_legacy(
                 query_envelope,
@@ -531,10 +714,11 @@ async def chat(
     delivery_view = (
         DeliveryViewCollectorV1(
             request_id_override,
+            stream_version=request.delivery_stream_version or "delivery-stream.v1",
             incremental=(
                 settings.flags.delivery_incremental_sse_v1
                 and request.stream
-                and request.delivery_stream_version == "delivery-stream.v1"
+                and request.delivery_stream_version in {"delivery-stream.v1", "delivery-stream.v2"}
             ),
         )
         if (
@@ -573,23 +757,45 @@ async def chat(
             query_log.accept_view(delivered_view)
         return delivered_view
 
-    instruction_runtime = None
-    if (settings.flags.managed_instruction_skills_v1 and settings.flags.managed_skills_v1
-        and model_sources is not None and principal is not None
-        and getattr(container, "managed_skill_catalog_service", None) is not None):
-        from app.application.instruction_skill_chat import InstructionSkillChat
-        instruction_runtime = InstructionSkillChat(
-            container.managed_skill_catalog_service, authorization_context, model_sources,
-            enabled=lambda: get_settings().flags.managed_instruction_skills_v1
-                            and get_settings().flags.managed_skills_v1,
+    detail_rules_read = {}
+
+    def pin_detail_receipts(pins):
+        from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+        active = CURRENT_RUN.get()
+        if active:
+            store, run_id = active
+            store.change(run_id, lambda state: state["rules"].update(pins))
+        detail_rules_read.update(pins)
+
+    def authorize_recall_sources(request_id: str, document_ids: set[str | None]) -> bool:
+        from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+
+        access = current_conversation_knowledge_access(
+            principal, identities=get_identity_service(settings) if principal is not None else None,
+            registry_provider=getattr(container, "scope_registry_provider", None),
+            documents=getattr(container, "knowledge_base_change_store", None),
         )
+        sources = {item for item in document_ids if item is not None}
+        allowed = None not in document_ids and access.permits_documents(sources)
+        if not allowed:
+            try:
+                audit_authorization_denial(
+                    request_id, query_id="conversation-knowledge-delivery",
+                    reason="conversation_knowledge_source_denied",
+                )
+            except Exception as exc:
+                raise AuditPersistenceError() from exc
+        active = CURRENT_RUN.get()
+        if active is not None:
+            store, run_id = active
+            def retain_sources(state):
+                previous = set(state.get("recalled_knowledge_documents", ()))
+                state["recalled_knowledge_documents"] = sorted(previous | (sources if allowed else set()))
+            store.change(run_id, retain_sources)
+        return allowed
 
     create_events = partial(
         run_chat_stream,
-        instruction_skill_runtime=instruction_runtime,
-        office_skill_chat=getattr(container, "office_skill_chat", None),
-        office_model_runtime=model_runtime,
-        office_model_sources=model_sources,
         answer_service=container.answer_service,
         db_service=container.db_service,
         governed_record_lookup_primary=getattr(container, "governed_record_lookup_primary", None),
@@ -602,6 +808,9 @@ async def chat(
         ),
         observability_sink=query_log,
         role=role,
+        recall_source_authorizer=(
+            authorize_recall_sources if settings.flags.resource_authorization_runtime_mode == "enforce" else None
+        ),
         generator=container.generator,
         question_decomposer=getattr(container, "question_decomposer", None),
         query_rewriter=getattr(container, "query_rewriter", None),
@@ -682,6 +891,8 @@ async def chat(
             and settings.flags.kb_business_date_review_v1
             else None
         ),
+        lf_detail_execution=getattr(container, "lf_order_detail_execution", None),
+        lf_detail_receipt_consumer=pin_detail_receipts,
         goal_database_query_access_factory=(
             getattr(container, "goal_database_query_access_factory", None)
             if settings.flags.multi_goal_order_lookup_v1
@@ -689,6 +900,7 @@ async def chat(
         ),
         goal_knowledge_strategy=getattr(container, "goal_knowledge_strategy", None),
         goal_knowledge_verifier=getattr(container, "goal_knowledge_verifier", None),
+        goal_section_access_revalidator=getattr(getattr(container, "retrieval_service", None), "revalidate_snapshot_access", None),
         goal_analysis_budget=getattr(container, "goal_analysis_budget", None),
         goal_fact_partial_delivery_enabled=settings.flags.goal_fact_partial_delivery_v1,
         document_rag_primary_runtime=getattr(
@@ -727,29 +939,76 @@ async def chat(
             None,
         ),
     )
-    from app.application.model_runtime_stream import chat_history_stream
+    from app.application.model_access.model_runtime_stream import chat_history_stream
+
+    if settings.flags.bounded_chat_agent_v1:
+        from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+        active_run = CURRENT_RUN.get()
+        if active_run is not None:
+            from app.api.bounded_agent import build_agent, resolved_monthly_export_query
+            from app.domain.context.query_plan import EXPLICIT_CONDITION_EDIT
+            from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE
+            from app.domain.query_routing.intent_taxonomy import requests_requirement_explanation
+            legacy_events = create_events
+
+            async def create_events(candidate_request, **extras):
+                plan = extras.get("query_plan_override")
+                monthly_export = resolved_monthly_export_query(candidate_request, plan) if query_envelope is not None else None
+                if (plan is not None and (plan.action in {"clarify", "memory_read"}
+                        or plan.rule_hit == ORDER_GRADE_REFERENCE
+                        or (plan.rule_hit == EXPLICIT_CONDITION_EDIT and monthly_export is None))
+                        or requests_requirement_explanation(candidate_request.message)):
+                    async with aclosing(legacy_events(candidate_request, **extras)) as direct:
+                        async for event in direct:
+                            if (isinstance(event, TaskProgressEvent)
+                                    and request_id_override is not None
+                                    and event.progress.agent_run_id == request_id_override):
+                                # The Goal executor uses the request ID; chat history stores the owning run ID.
+                                event = TaskProgressEvent(progress=event.progress.model_copy(
+                                    update={"agent_run_id": active_run[1]}))
+                            yield event
+                    return
+                agent = build_agent(active_run, effective_request, principal, container, settings, model_sources)
+                try:
+                    async for event in agent.stream(candidate_request, runtime=model_runtime, sources=model_sources,
+                            query_envelope=query_envelope,
+                            resolved_monthly_export=monthly_export,
+                            legacy=legacy_events, request_id_override=request_id_override,
+                            verified_view_consumer=consume_delivery_view if delivery_view is not None else None, **extras):
+                        yield event
+                finally:
+                    if settings.flags.bounded_goal_selection_v1 and container.goal_orchestration_runtime is not None:
+                        container.goal_orchestration_runtime.release(request_id_override)
 
     prepare_subject_reply = getattr(
         getattr(container, "route_plan_service", None), "prepare_subject_reply", None
     )
-    events = chat_history_stream(
-        effective_request,
-        create_events,
-        sources=model_sources,
-        query_rewriter=getattr(container, "query_rewriter", None),
-        prepare_subject_reply=(
-            lambda: prepare_subject_reply(
-                envelope=query_envelope,
-                continuation=effective_request.clarification_resume,
-                query_rewriter=getattr(container, "query_rewriter", None),
-            )
+    if presentation_reuse is not None:
+        reused_view = consume_delivery_view(presentation_reuse.view)
+        presentation_reuse = replace(presentation_reuse, view=reused_view)
+        events = _presentation_reuse_stream(
+            presentation_reuse,
+            session_id=request.session_id,
         )
-        if query_envelope is not None
-        and effective_request.clarification_resume is not None
-        and callable(prepare_subject_reply)
-        else None,
-    )
-    if model_runtime is not None or authorize_legacy is not None:
+    else:
+        events = chat_history_stream(
+            effective_request,
+            create_events,
+            sources=model_sources,
+            query_rewriter=getattr(container, "query_rewriter", None),
+            prepare_subject_reply=(
+                lambda: prepare_subject_reply(
+                    envelope=query_envelope,
+                    continuation=effective_request.clarification_resume,
+                    query_rewriter=getattr(container, "query_rewriter", None),
+                )
+            )
+            if query_envelope is not None
+            and effective_request.clarification_resume is not None
+            and callable(prepare_subject_reply)
+            else None,
+        )
+    if presentation_reuse is None and (model_runtime is not None or authorize_legacy is not None):
         events = model_runtime_stream(
             events,
             runtime=model_runtime,
@@ -763,17 +1022,51 @@ async def chat(
                 else container.release_id
             ),
         )
+    if (
+        presentation_reuse is None
+        and settings.flags.verified_section_sse_v1
+        and request.verified_section_stream_version is not None
+    ):
+        events = revalidate_verified_sections(events, access=attachment_delivery_access, request_id=request_id_override)
     if delivery_view is not None and (
         settings.flags.delivery_view_sse_v1 or attachment_full_text_requested
     ):
         events = delivery_view.wrap_stream(events)
+    if principal is not None and settings.flags.resource_authorization_runtime_mode == "enforce":
+        async def audit_route_denial(stream):
+            observed_request_id = request_id_override
+            async with aclosing(stream):
+                async for event in stream:
+                    if isinstance(event, StartEvent):
+                        observed_request_id = event.request_id
+                    if (observed_request_id and isinstance(event, RouteEvent) and event.terminal_stage == "authorization"
+                            and event.flags.get("route_plan_disposition") == "reject"):
+                        try:
+                            audit_authorization_denial(
+                                observed_request_id, query_id="chat-route-authorization",
+                                reason=",".join(event.flags.get("reason_codes") or [event.reason]),
+                            )
+                        except Exception:
+                            yield ErrorEvent(code="audit_persistence_unavailable", message="授权审计不可用，本次请求已停止。")
+                            yield DoneEvent(request_id=observed_request_id,
+                                            latency_ms=int((time.monotonic() - started_at) * 1000))
+                            return
+                    yield event
+
+        events = audit_route_denial(events)
     if memory is not None and prepared is not None:
         events = memory.wrap_stream(
             events,
             prepared,
             retrieval_progress_text=RETRIEVAL_PROGRESS_TEXT,
             attachment_reuse_key=reuse_key,
+            detail_rules_read=detail_rules_read,
             model_sources=model_sources.completed_sources if model_sources is not None else None,
+            presentation_access_binding=(
+                build_presentation_access_binding(query_envelope)
+                if query_envelope is not None
+                else None
+            ),
         )
     events = query_log.wrap_stream(events, progress_text=RETRIEVAL_PROGRESS_TEXT)
     if _should_stream_response(request.stream, settings):
@@ -858,6 +1151,40 @@ def _consume_delivery_view(
     return publish(published)
 
 
+async def _presentation_reuse_stream(
+    projection: PresentationReuseProjection,
+    *,
+    session_id: str,
+):
+    started_at = time.monotonic()
+    request_id = projection.view.request_id
+    yield StartEvent(
+        request_id=request_id,
+        session_id=session_id,
+        timestamp=datetime.now(UTC).isoformat(),
+    )
+    yield RouteEvent(
+        route="chat",
+        reason="presentation_reused",
+        terminal_stage="delivery",
+        flags={
+            "delivery_reused": True,
+            "retrieval_skipped": True,
+            "execution_skipped": True,
+            "analysis_reused": True,
+            "source_message_id": projection.source_message_id,
+            "source_view_hash": projection.source_view_hash,
+        },
+    )
+    yield AnswerDeltaEvent(content=projection.text)
+    yield CitationsEvent(items=list(projection.view.citations))
+    yield AnswerViewEvent(view_model=projection.view)
+    yield DoneEvent(
+        request_id=request_id,
+        latency_ms=int((time.monotonic() - started_at) * 1000),
+    )
+
+
 def _server_memory_service(
     container: Container,
     settings: Settings,
@@ -876,20 +1203,28 @@ def _server_memory_service(
             # stays on its old client-history path and never reads owned data.
             return None
         raise HTTPException(status_code=401, detail="authentication required")
-    sessions = sessions or _owned_session_service(container, principal)
+    sessions = sessions or _owned_session_service(container, principal, settings)
     return ServerMemoryService(sessions, settings)
 
 
 def _owned_session_service(
     container: Container,
     principal: IdentityPrincipal | None,
+    settings: Settings,
 ) -> SessionMessageService:
     if principal is None:
         raise HTTPException(status_code=401, detail="authentication required")
     store = getattr(container, "session_message_store", None)
     if store is None:
         raise HTTPException(status_code=501, detail="server-side sessions require SQLite")
-    return SessionMessageService(store, owned_mode=True, actor_id=principal.user_id)
+    access = None
+    if settings.flags.resource_authorization_runtime_mode == "enforce":
+        access = current_conversation_knowledge_access(
+            principal, identities=get_identity_service(settings),
+            registry_provider=getattr(container, "scope_registry_provider", None),
+            documents=getattr(container, "knowledge_base_change_store", None),
+        )
+    return SessionMessageService(store, owned_mode=True, actor_id=principal.user_id, knowledge_access=access)
 
 
 def _query_envelope_enabled(settings: Settings) -> bool:

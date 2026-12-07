@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import resolve_role
 from app.api.chat import resolve_chat_memory_principal
-from app.application.container import get_container
-from app.application.session_message_service import SessionMessageService
+from app.application.bootstrap.container import get_container
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket

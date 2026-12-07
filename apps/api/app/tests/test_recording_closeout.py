@@ -1,7 +1,7 @@
 """Targeted recording acceptance: real boundaries, synthetic adjacent providers."""
 import pytest
 
-from app.application.operation_snapshot_service import OperationSnapshotService
+from app.application.observability.operation_snapshot_service import OperationSnapshotService
 from app.domain.observability.sink import DiagnosticPersistenceError, observation_scope, observe_stage
 from app.domain.retrieval.evidence import EvidencePack
 from app.infrastructure.observability.jsonl_sink import JsonlSink
@@ -61,51 +61,6 @@ def test_rejected_evidence_never_inherits_transport_success(tmp_path, explicit_s
     assert stages["evidence"].status == "rejected"
     assert stages["analysis"].status == ("not_applicable" if explicit_stop else "not_recorded")
     assert stages["delivery"].status == ("not_applicable" if explicit_stop else "limited")
-
-
-@pytest.mark.parametrize("failure", ["none", "evidence", "analysis"])
-def test_office_attempt_artifact_and_layer_outcomes_are_independent(tmp_path, failure):
-    from app.application.office_skill_primary import OfficeSkillPrimary
-    from app.tests.test_office_skill_runtime import Executor, request, candidate
-
-    class SyntheticExecutor(Executor):
-        async def execute(self, invocation, *, binding, cancellation):
-            self.calls.append(binding)
-            result = candidate(invocation, extra_text="unapproved addition" if failure == "analysis" else None)
-            if failure == "evidence":
-                result = result.model_copy(update={"invocation_hash": "0" * 64})
-            return result
-
-    executor = SyntheticExecutor()
-    sink = JsonlSink(tmp_path, durable=True)
-    results = []
-
-    async def source():
-        result = await OfficeSkillPrimary(executor, require_access=lambda *_: None,
-                                         enabled=lambda: True).run(request())
-        results.append(result)
-        yield DoneEvent(request_id="request-1", latency_ms=1)
-
-    events = collect(observer(sink), source())
-    assert isinstance(events[-1], DoneEvent)
-    assert len(executor.calls) == 1
-    spans = sink.read_spans("request-1")
-    tool = next(s for s in spans if s.name == "execution.tool")
-    assert tool.attributes["outcome"] == "ok"
-    snapshot = OperationSnapshotService(query_reader=sink, span_reader=sink).detail("request-1")
-    stages = {s.layer: s for s in snapshot.stages}
-    if failure == "none":
-        assert results[0].state.lifecycle == "delivery_ready"
-        assert results[0].delivery.artifacts[0].sha256
-        assert all(stages[layer].status == "succeeded" for layer in ("execution", "evidence", "analysis", "delivery"))
-        assert all(stages[layer].artifact_refs for layer in ("execution", "evidence", "analysis", "delivery"))
-    else:
-        assert results[0].delivery is None and results[0].state.lifecycle == "refused"
-        assert stages[failure].status == "rejected"
-        # Transport completion must never turn a refused Office run into successful file delivery.
-        for layer in (("analysis", "delivery") if failure == "evidence" else ("delivery",)):
-            assert stages[layer].status == "not_applicable"
-            assert stages[layer].duration_ms is None and not stages[layer].artifact_refs
 
 
 def test_tool_completion_record_failure_never_retries_or_starts_next_node(tmp_path):

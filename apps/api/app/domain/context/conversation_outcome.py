@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
 CONVERSATION_OUTCOME_KEY = "_conversation_outcome"
+HISTORY_RECALL_VALIDATED_KEY = "_history_recall_validated"
 
 ConversationOutcomeStatus = Literal[
     "ready",

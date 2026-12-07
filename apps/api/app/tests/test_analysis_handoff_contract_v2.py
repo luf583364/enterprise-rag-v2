@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.application.analysis_handoff_service import AnalysisHandoffService
+from app.application.analysis.analysis_handoff_service import AnalysisHandoffService
 from app.domain.agent_run.analysis_handoff import (
     AnalysisHandoffDecisionV2,
     AnalysisHandoffRequestV2,

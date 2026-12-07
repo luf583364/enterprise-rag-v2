@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app.application.route_clarification_service import RouteClarificationService
+from app.application.query_routing.route_clarification_service import RouteClarificationService
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
 from app.domain.query_routing.pending_state import (

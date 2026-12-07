@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.application.analytics_data_profile_registry import (
+from app.application.data_services.analytics_data_profile_registry import (
     AnalyticsDataProfileRegistryError,
     FileSystemAnalyticsDataProfileRegistry,
     _publish_if_absent,

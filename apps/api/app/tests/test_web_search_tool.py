@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.web_search_tool import WebSearchDenied, WebSearchTool
+from app.application.execution.web_search_tool import WebSearchDenied, WebSearchTool
 from app.domain.web_search.ports import (
     WebSearchHitV1,
     WebSearchQueryV1,

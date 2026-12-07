@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.entity_execution_filter_compiler import (
+from app.application.execution.entity_execution_filter_compiler import (
     EntityExecutionFilterCompiler,
 )
-from app.application.execution_control_context import (
+from app.application.execution.execution_control_context import (
     ExecutionScopeViolation,
     build_execution_control_context,
 )

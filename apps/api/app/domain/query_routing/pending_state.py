@@ -119,6 +119,28 @@ class PendingRouteState(ContractModel):
         return self.current_trace_id or self.original_trace_id
 
 
+class PendingAttachmentShipmentV7(PendingRouteState):
+    """Completed attachment proof and the one outstanding shipment requirement; no document text."""
+    schema_version: Literal["pending-route-state.v7"] = "pending-route-state.v7"
+    root_query_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    attachment_requirement_id: ContractId
+    shipment_requirement_id: ContractId
+    attachment_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    attachment_delivery_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    runtime_snapshot_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    authorization_revision: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _only_one_missing_order(self):
+        if (self.attachment_requirement_id == self.shipment_requirement_id
+                or self.unresolved_goal_types != ("business.order_shipments",)
+                or self.missing_requirements != ("business_identifier",)
+                or not self.scope_intent.requested_resource_refs.attachment_refs
+                or self.authorized_scope_grant_ref is not None):
+            raise ValueError("MIXED_TASK_PENDING_INVALID")
+        return self
+
+
 class PendingGoalStateV1(ContractModel):
     """One Goal's safe clarification state; no raw query or result payload."""
 

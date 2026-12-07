@@ -5,10 +5,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import Boolean, Column, Integer, JSON, MetaData, String, Table, Text, inspect, text
 
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.retrieval.request_context import RetrievalRequestContext
 from app.domain.table_facts.models import (
     ApprovedMapping,
     TableFact,
@@ -386,7 +388,7 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
     assert _has_vector_kb_identity(db_path)
-    assert _alembic_version(db_path) == "20261019_0056"
+    assert _alembic_version(db_path) == ScriptDirectory.from_config(cfg).get_current_head()
     init_db(make_engine(f"sqlite:///{db_path}"))
 
 
@@ -406,7 +408,7 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
     assert _has_vector_kb_identity(db_path)
-    assert _alembic_version(db_path) == "20261019_0056"
+    assert _alembic_version(db_path) == ScriptDirectory.from_config(cfg).get_current_head()
     with pytest.raises(RuntimeError, match="existing database schema is incomplete"):
         init_db(make_engine(f"sqlite:///{db_path}"))
 
@@ -433,6 +435,24 @@ def test_knowledge_base_owner_migration_downgrade_and_upgrade(tmp_path: Path):
     assert not _has_knowledge_base_owner(db_path)
     command.upgrade(cfg, "head")
     assert _has_knowledge_base_owner(db_path)
+
+
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+def test_prepared_lexical_recall_ranks_chinese_topic_before_partial_overlap(backend, tmp_path):
+    store = _vector_store(backend, tmp_path)
+    store.upsert("c", [
+        VectorRecord(id="a-noise", text="原材料 有 市场潜力。", metadata={"kb_id": "kb1"}),
+        VectorRecord(id="b-weak", text="可再生能源需求增长。", metadata={"kb_id": "kb1"}),
+        VectorRecord(id="c-company", text="海岳能源公布年度财报。", metadata={"kb_id": "kb1"}),
+        VectorRecord(id="d-answer", text="海岳能源在两地设有生产基地。", metadata={"kb_id": "kb1"}),
+        VectorRecord(id="e-private", text="海岳能源有几个生产基地？", metadata={"kb_id": "kb2"}),
+    ])
+    question = "海岳能源有几个生产基地？"
+    hits = store.query_prepared(
+        "c", question, RetrievalRequestContext(question), where={"kb_id": "kb1"},
+    )
+    assert [hit.record.id for hit in hits] == ["d-answer", "c-company"]
+    assert [hit.record.id for hit in store.query("c", "基地", where={"kb_id": "kb1"})] == ["d-answer"]
 
 
 def _job_store(backend: str, tmp_path: Path):

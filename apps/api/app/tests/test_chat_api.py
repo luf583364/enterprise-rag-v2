@@ -8,9 +8,9 @@ from openpyxl import Workbook
 
 from app.api.auth import resolve_role
 from app.api.chat import resolve_chat_memory_principal
-from app.application.db_service import DbService
-from app.application.container import Container, get_container
-from app.application.document_rag_primary_runtime import DocumentRagPrimaryError
+from app.application.data_services.db_service import DbService
+from app.application.bootstrap.container import Container, get_container
+from app.application.orchestration.document_rag_primary_runtime import DocumentRagPrimaryError
 from app.api.citations import citation_items_from_evidence
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
 from app.core.config import Settings, get_settings
@@ -51,6 +51,26 @@ def _authenticated_chat_contract():
     app.dependency_overrides[resolve_chat_memory_principal] = lambda: principal
     yield
     app.dependency_overrides.clear()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("field", ["skill_selection", "instruction_skill_selection"])
+async def test_retired_skill_selection_never_reaches_chat_execution(field):
+    from app.api.chat import chat
+    from app.schemas.chat import ChatRequest
+
+    request = ChatRequest(message="Retired feature", **{
+        field: {"pin": {"skill_id": "old.skill", "revision": 1,
+                        "skill_version": "1.0.0", "content_hash": "a" * 64}},
+    })
+    settings = SimpleNamespace(flags=SimpleNamespace(
+        bounded_chat_agent_v1=True, attachment_shipment_continuation_v1=False,
+        query_envelope_v1=False,
+    ))
+    with pytest.raises(HTTPException) as exc:
+        await chat(request, role="employee", container=None, settings=settings, principal=None)
+    assert exc.value.status_code == 410
+    assert exc.value.detail == {"code": "chat_skill_retired"}
 
 
 class _TestDocumentPrimaryRuntime:

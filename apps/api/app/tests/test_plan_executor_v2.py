@@ -6,20 +6,20 @@ import anyio
 import pytest
 from pydantic import Field, ValidationError
 
-from app.application.agent_tools import (
+from app.application.execution.agent_tools import (
     AgentToolV2,
     ToolExecutionContext,
     ToolExecutionContextV2,
     ToolResultEnvelope,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.execution_control_context import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
-from app.application.execution_result_validator import ExecutionResultValidationError
-from app.application.orchestration_runtime import ExecutionRunOptions
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.execution_result_validator import ExecutionResultValidationError
+from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.execution_result import (

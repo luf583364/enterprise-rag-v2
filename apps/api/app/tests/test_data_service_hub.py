@@ -6,13 +6,13 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.api import data_service_hub as api
 from app.api.auth import optional_principal
-from app.application.data_service_hub_catalog import (
+from app.application.data_services.data_service_hub_catalog import (
     CatalogPart,
     CatalogSourceError,
     build_catalog,
@@ -21,7 +21,7 @@ from app.application.data_service_hub_catalog import (
     project_rules,
     project_trade,
 )
-from app.application.effective_capability_service import AuthorizationContext, CapabilityDenied
+from app.application.access.effective_capability_service import AuthorizationContext, CapabilityDenied
 from app.core.config import FeatureFlags
 from app.domain.db.catalog import LF_SALES_SOURCE_ID
 from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
@@ -69,6 +69,15 @@ def test_rules_keep_independent_state_and_only_existing_published_metrics():
     )
     assert project_rules([]).services == ()
     assert project_rules([]).resources == ()
+
+
+def test_detail_rules_without_metric_do_not_hide_source_or_aggregate_rules():
+    result = project_rules([rule(), rule(rule_id="detail", metric_id="")])
+    assert len(result.services) == 2
+    assert result.services[1].metric_id is None
+    assert result.services[1].output_summary == ("已发布查询；输出字段以查询规则合同为准",)
+    assert result.services[0].metric_id == "existing_metric"
+    assert len(result.resources) == 1
 
 
 def test_kb_needs_validated_active_pointer_not_health_or_latest_release():
@@ -260,6 +269,25 @@ def test_delivery_rechecks_authorities_after_other_reads_and_revocation():
     auth = Mock(side_effect=[None, PermissionError("revoked")])
     with pytest.raises(PermissionError):
         build_catalog((lambda: CatalogPart(),), empty_mapping, auth)
+
+
+def test_partition_issues_preserve_authority_and_distinguish_faults_without_details():
+    readers = (
+        lambda: project_rules([rule()]),
+        Mock(side_effect=PermissionError("PRIVATE_KB")),
+        Mock(side_effect=HTTPException(503, "foreign_trade_not_preprocessed")),
+    )
+    result = build_catalog(
+        readers, Mock(side_effect=CatalogSourceError(reason="CATALOG_NOT_WIRED")),
+        lambda: None, reader_authorities=("queries", "knowledge", "foreign_trade"),
+    )
+    assert [(issue.authority, issue.reason_code) for issue in result.issues] == [
+        ("knowledge", "CATALOG_READ_FORBIDDEN"),
+        ("foreign_trade", "CATALOG_NOT_PREPARED"),
+        ("entity_registry", "CATALOG_NOT_WIRED"),
+    ]
+    assert result.resources.status == "partial"
+    assert "PRIVATE" not in result.model_dump_json()
 
 
 @pytest.mark.parametrize(
@@ -540,7 +568,7 @@ def test_catalog_has_no_execution_or_write_calls():
 
     paths = [
         Path(api.__file__),
-        Path(api.__file__).parents[1] / "application/data_service_hub_catalog.py",
+        Path(api.__file__).parents[1] / "application/data_services/data_service_hub_catalog.py",
     ]
     forbidden = {
         "execute",

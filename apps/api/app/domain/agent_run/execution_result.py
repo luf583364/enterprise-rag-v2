@@ -17,8 +17,6 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
 from app.domain.agent_run.knowledge_revision_full_text import KnowledgeRevisionFullTextPayloadV1
-from app.domain.skill_runtime.office import OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1
-from app.domain.skill_runtime.workbook_preparation import OfficeWorkbookStructurePayloadV1
 
 TOOL_RESULT_SCHEMA_VERSION = "tool-result.v1"
 EXECUTION_RESULT_BATCH_SCHEMA_VERSION = "execution-result-batch.v1"
@@ -635,9 +633,6 @@ ToolPayload = Annotated[
     | PublicWebResultsPayloadV1
     | AttachmentChunkFactsPayloadV1
     | AttachmentTargetedRetrievalPayloadV1
-    | OfficeCandidatePayloadV1
-    | OfficeWorkbookCandidatePayloadV1
-    | OfficeWorkbookStructurePayloadV1
     | ConversationContextPayload,
     Field(discriminator="payload_kind"),
 ]
@@ -654,9 +649,6 @@ class PayloadDescriptor(ContractModel):
         "attachment_chunk_facts.v1",
         "attachment_targeted_retrieval.v1",
         "conversation_context.v1",
-        "office_candidate.v1",
-        "office_workbook_candidate.v1",
-        "office_workbook_structure.v1",
     ]
     storage_mode: Literal["inline_ephemeral", "restricted_ref", "none"]
     data_classification: Literal["internal", "confidential", "restricted"]
@@ -1076,10 +1068,6 @@ def _assert_finite_scalars(values: Iterable[ScalarValue]) -> None:
 
 
 def _payload_item_count(payload: ToolPayload) -> int:
-    if isinstance(payload, OfficeWorkbookStructurePayloadV1):
-        return len(payload.structures)
-    if isinstance(payload, (OfficeCandidatePayloadV1, OfficeWorkbookCandidatePayloadV1)):
-        return len(payload.artifacts)
     if isinstance(payload, KnowledgeRevisionFullTextPayloadV1):
         return sum(len(document.chunks) for document in payload.documents)
     if isinstance(payload, (BusinessRecordsPayload, OrderRangeRecordsPayloadV1)):

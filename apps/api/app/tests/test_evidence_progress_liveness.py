@@ -5,8 +5,8 @@ import time
 
 import pytest
 
-from app.application.execution_progress import ObservedResult, stream_execution_progress
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.execution.execution_progress import ObservedResult, stream_execution_progress
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.agent_run.execution_result import ExecutionResultBatch, ToolResultEnvelope
 from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate

@@ -6,17 +6,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.agent_tools import ToolExecutionContextV2
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.execution_control_context import (
+from app.application.execution.agent_tools import ToolExecutionContextV2
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.execution_control_context import (
     ExecutionScopeViolation,
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
-from app.application.execution_result_validator import ExecutionResultValidationError
-from app.application.execution_loop_budget import ExecutionLoopBudgetV1
-from app.application.orchestration_runtime import ExecutionRunOptions
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.execution_result_validator import ExecutionResultValidationError
+from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
+from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_plan import ExecutionPlan, validate_execution_plan_structure
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_loop import ExecutionLoopAnchorV1
@@ -196,7 +196,7 @@ def test_valid_control_from_different_grant_is_rejected_before_dispatch(monkeypa
 
 
 def test_terminal_result_uses_failing_nodes_own_context(monkeypatch):
-    from app.application import plan_executor as module
+    from app.application.execution import plan_executor as module
 
     case, tool = _two_periods(monkeypatch), _ScopedTool(failing_month=10)
     original = module._expected_requirement_bindings

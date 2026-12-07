@@ -6,14 +6,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.knowledge_semantic_analysis import (
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
     _close_table_citations,
+    _require_spreadsheet_section_scope,
+    _spreadsheet_sections,
     _Failure,
 )
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.execution_result import (
     BusinessRecord,
     BusinessRecordsPayload,
@@ -195,3 +197,32 @@ def test_table_citation_closure_refuses_instead_of_exceeding_reference_budget():
     items = _table_items([("doc-1", "table-1", "v1", True)] * 33)
     with pytest.raises(_Failure, match="KNOWLEDGE_SEMANTIC_CITATION_BUDGET_EXCEEDED"):
         _close_table_citations(("evidence-0",), items)
+
+
+def test_spreadsheet_section_citations_keep_the_data_row_and_its_own_heading():
+    items = _table_items([("doc-1", "materials", "v1", True)] * 4)
+    prefix = "table_title: Materials\nheaders: Type / Spec / Strength / Modulus\nrow: "
+    for index, text in enumerate((
+        "Type=First grade; Spec=; Strength=; Modulus=",
+        "Type=Fiber; Spec=12K; Strength=5490; Modulus=290",
+        "Type=Second grade; Spec=; Strength=; Modulus=",
+        "Type=Fiber; Spec=25K; Strength=4000; Modulus=240",
+    )):
+        candidate = items[f"evidence-{index}"].candidate
+        candidate.content = candidate.content.model_copy(update={
+            "text": prefix + text,
+            "sheet_name": "Sheet",
+            "source_span": f"Sheet:r{index}",
+        })
+    assert _close_table_citations(("evidence-1",), items) == ("evidence-0", "evidence-1")
+    assert _close_table_citations(("evidence-2",), items) == ("evidence-2",)
+    sections = _spreadsheet_sections(items)
+    with pytest.raises(_Failure, match="KNOWLEDGE_SPREADSHEET_SECTION_SCOPE_MISSING"):
+        _require_spreadsheet_section_scope("Strength: 5490 MPa", ("evidence-1",), sections)
+    with pytest.raises(_Failure, match="KNOWLEDGE_SPREADSHEET_SECTION_SCOPE_MISSING"):
+        _require_spreadsheet_section_scope(
+            "Strength: 5490 MPa。\n\nSource: First grade.", ("evidence-1",), sections
+        )
+    with pytest.raises(_Failure, match="KNOWLEDGE_SPREADSHEET_SECTION_SCOPE_MISSING"):
+        _require_spreadsheet_section_scope("First grade strength: 5490 MPa", ("evidence-1",), sections)
+    _require_spreadsheet_section_scope("First grade 12K strength: 5490 MPa", ("evidence-1",), sections)

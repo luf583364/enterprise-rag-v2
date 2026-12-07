@@ -7,25 +7,25 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.application.governed_standard_report_coordinator as coordinator_module
-from app.application.agent_tools import ToolExecutionContextV2
-from app.application.execution_control_context import (
+import app.application.reporting.governed_standard_report_coordinator as coordinator_module
+from app.application.execution.agent_tools import ToolExecutionContextV2
+from app.application.execution.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
-from app.application.governed_analytics_execution_input_v2 import (
+from app.application.execution.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
 )
-from app.application.governed_standard_report_coordinator import (
+from app.application.reporting.governed_standard_report_coordinator import (
     GovernedStandardReportCoordinator,
     GovernedStandardReportError,
     GovernedStandardReportRuntimeInput,
     _unique_limitations,
 )
 from app.domain.agent_run.analysis_output import AnalysisLimitationV1
-from app.application.governed_sales_delivery import GovernedStandardDeliveryCoordinator
-from app.application.plan_executor import PlanExecutor
-from app.application.report_service import ReportService
+from app.application.delivery.governed_sales_delivery import GovernedStandardDeliveryCoordinator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.reporting.report_service import ReportService
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_result import CapabilityRef, RequestRef
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

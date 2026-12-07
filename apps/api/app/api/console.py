@@ -20,14 +20,15 @@ from fastapi import APIRouter, Depends, HTTPException, Response, Request
 
 from app.api.auth import get_identity_service, require_admin, require_api_key, require_capability
 from app.api.auth import optional_authorization_context_or_api_key, require_trusted_origin
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.operation_snapshot_service import OperationSnapshotNotFound
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.observability.operation_snapshot_service import OperationSnapshotNotFound
 from app.domain.observability.operation_diagnostic_export import OperationDiagnosticExportV1
-from app.application import governance_service, release_service
-from app.application.container import Container, get_container
-from app.application.identity_service import IdentityService
-from app.application.knowledge_base_runtime_service import KnowledgeBaseRuntimeService
-from app.application.overview_service import OverviewService
+from app.application.data_services import governance_service
+from app.application.observability import release_service
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.identity_service import IdentityService
+from app.application.knowledge_base.knowledge_base_runtime_service import KnowledgeBaseRuntimeService
+from app.application.observability.overview_service import OverviewService
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
@@ -81,7 +82,7 @@ def overview(
 ) -> OverviewPayload:
     """Aggregate the workbench landing page from real data:
     - metrics/trend/route_share: derived from observability sink queries
-      (application/overview_service.py owns the aggregation rules);
+      (application/observability/overview_service.py owns the aggregation rules);
     - anomalies: refused or slow (>2s) recent queries;
     - pending_bad_cases: badcase_store.list(status="pending");
     - kb_health: kb_registry.list() + per-KB file/vector counts."""
@@ -202,7 +203,7 @@ def export_data(
     """Bundle badcases/queries/audit into a downloadable artifact. Sanitized:
     answer previews only, no raw slot values (same rules as the JSONL sink) —
     inherited for free since the export sources are already-sanitized records
-    (application/governance_service.py)."""
+    (application/data_services/governance_service.py)."""
     if req.kind == "operation_snapshot":
         if not settings.flags.operation_snapshot_export_v1:
             raise HTTPException(503, detail={"code": "diagnostic_export_disabled"})

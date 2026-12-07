@@ -7,6 +7,7 @@ from datetime import datetime
 from pydantic import ValidationError
 
 from app.domain.agent_run.evidence import GovernedEvidenceItem
+from app.domain.agent_run.knowledge_supplement import GoalKnowledgeSupplementBatchV1
 from app.domain.evidence.candidates import EvidenceCandidate, PublicWebSupportContentV1
 from app.domain.evidence.decisions import (
     AdmissionOutcome,
@@ -164,7 +165,7 @@ class EvidenceAdmissionGate:
         | GoalDocumentAdmissionContextV4
         | GoalDocumentAdmissionContextV5
         | GoalDocumentAdmissionContextV6,
-        batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
+        batch: GoalExecutionBatchV1 | GoalExecutionBatchV2 | GoalKnowledgeSupplementBatchV1,
         grant: AuthorizedScopeGrantV3,
         route: RoutePlanV3,
         scopes: tuple[GoalKnowledgeScopeV1, ...],

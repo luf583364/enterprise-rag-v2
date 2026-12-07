@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.resource_authorization_runtime_service import (
+from app.application.access.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
     RuntimeResourceAuthorizationUnavailable,
 )
-from app.application.knowledge_scope_registry_provider import (
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
     V2GrantBackedKnowledgeScopeRegistryProvider,
 )
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration

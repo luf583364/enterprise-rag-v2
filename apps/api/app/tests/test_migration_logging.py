@@ -10,8 +10,8 @@ from alembic.config import Config
 def test_migration_preserves_preexisting_application_loggers(tmp_path, monkeypatch):
     # These exist before Alembic when a migration runs in the API/test process.
     loggers = [
-        logging.getLogger("app.application.db_service"),
-        logging.getLogger("app.application.outbox_worker"),
+        logging.getLogger("app.application.data_services.db_service"),
+        logging.getLogger("app.application.observability.outbox_worker"),
     ]
     for logger in loggers:
         monkeypatch.setattr(logger, "disabled", False)

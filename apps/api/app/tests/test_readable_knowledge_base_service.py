@@ -3,13 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.readable_knowledge_base_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.knowledge_base.readable_knowledge_base_service import (
     ReadableKnowledgeBaseForbidden,
     ReadableKnowledgeBaseService,
     ReadableKnowledgeBaseUnavailable,
 )
-from app.application.resource_authorization_runtime_service import RuntimeAuthorizationMode
+from app.application.access.resource_authorization_runtime_service import RuntimeAuthorizationMode
 from app.domain.identity.models import UserStatus
 from app.domain.identity.resource_authorization import (
     AuthorizedResource,

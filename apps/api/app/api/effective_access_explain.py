@@ -8,13 +8,13 @@ from functools import lru_cache
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.auth import require_session_capability
-from app.application.effective_access_explain_service import (
+from app.application.access.effective_access_explain_service import (
     EffectiveAccessExplainForbidden,
     EffectiveAccessExplainService,
     EffectiveAccessExplainUnsupported,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.container import get_container
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.bootstrap.container import get_container
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.infrastructure.persistence.db import make_engine, make_session_factory

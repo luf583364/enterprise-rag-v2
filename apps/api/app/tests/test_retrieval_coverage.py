@@ -1,9 +1,9 @@
 import asyncio
 from pathlib import Path
 
-from app.application.answer_service import AnswerStream
-from app.application.chat_service import run_chat_stream
-from app.application.retrieval_service import RetrievalService
+from app.application.orchestration.answer_service import AnswerStream
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.retrieval.policy import RetrievalPolicy
 from app.domain.retrieval.selection import CoverageSelector

@@ -5,17 +5,23 @@ import re
 import traceback
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
+from datetime import UTC, datetime
+import anyio
+from app.domain.db.driver_contact import DRIVER_CONTACT, driver_contact_query
+from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
+from app.domain.query_routing.hashing import canonical_sha256
+from app.schemas.driver_contact import DriverContactRequestV1, DriverContactResponseV1
 
 from app.api.auth import (
     get_identity_service,
     require_authenticated,
     require_session_capability,
 )
-from app.application.container import Container, get_container
-from app.application.controlled_data_query_service import require_query_definition
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.identity_service import IdentityService
+from app.application.bootstrap.container import Container, get_container
+from app.application.query_routing.controlled_data_query_service import require_query_definition
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.identity_service import IdentityService
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.observability.sink import observation_scope, observe_stage
@@ -105,6 +111,70 @@ async def logistics_query(
     identities: IdentityService = Depends(get_identity_service),
 ):
     return await _query(request, actor, principal, container, identities)
+
+
+@router.post("/api/data/logistics/driver-contact", response_model=DriverContactResponseV1,
+             dependencies=[Depends(query_enabled), Depends(require_flag("product_linkage_v1"))])
+async def driver_contact(
+    request: DriverContactRequestV1, response: Response,
+    actor: AuthorizationContext = Depends(query_actor),
+    principal: IdentityPrincipal = Depends(require_authenticated),
+    container: Container = Depends(get_container),
+    identities: IdentityService = Depends(get_identity_service),
+):
+    response.headers["Cache-Control"] = "no-store, private"
+    executor = getattr(container, "driver_contact_executor", None)
+    closure = getattr(container, "driver_contact_closure", None)
+    audit = getattr(container, "data_query_audit", None)
+    if executor is None or closure is None or audit is None:
+        raise HTTPException(503, detail="driver_contact_unavailable")
+    request_id = str(uuid4())
+    fields = dict(rule_id=DRIVER_CONTACT, actor_id=actor.actor_id, request_id=request_id,
+                  authorization_revision=actor.authorization_revision,
+                  subject_ref=canonical_sha256({"shipment": request.shipment_number}))
+    outcome = "failed"
+
+    def authority():
+        session = identities.store.get_session(principal.session_id)
+        if (session is None or session.user_id != actor.actor_id or session.revoked_at is not None
+                or session.expires_at <= datetime.now(UTC)):
+            raise PermissionError("driver_contact_session_changed")
+        current = identities.authorization.resolve(principal)
+        if current.authorization_revision != actor.authorization_revision:
+            raise PermissionError("driver_contact_authority_changed")
+        rule = _rules(container).require_query(actor=current, rule_id=DRIVER_CONTACT)
+        if rule.source_id != LF_LOGISTICS_SOURCE_ID:
+            raise PermissionError("driver_contact_source_changed")
+        return (rule.definition_hash, rule.revision,
+                closure.detail_source_versions(LF_LOGISTICS_SOURCE_ID, request_id))
+
+    try:
+        audit(**fields, stage="contact", outcome="started")
+        before = await anyio.to_thread.run_sync(authority)
+        rows = await anyio.to_thread.run_sync(lambda: executor.execute(driver_contact_query(request.shipment_number)))
+        if before != await anyio.to_thread.run_sync(authority):
+            raise PermissionError("driver_contact_authority_changed")
+        if len(rows) > 1 or any(len(row) != 3 or row[0] != request.shipment_number for row in rows):
+            raise HTTPException(409, detail="driver_contact_conflicting_records")
+        name, phone = rows[0][1:] if rows else (None, None)
+        if any(value is not None and (not isinstance(value, str) or len(value) > 100) for value in (name, phone)):
+            raise HTTPException(503, detail="driver_contact_invalid_result")
+        outcome = "delivered"
+        return DriverContactResponseV1(request_id=request_id, shipment_number=request.shipment_number,
+            outcome="not_found" if not rows else "found" if name or phone else "not_registered",
+            driver_name=name, driver_phone=phone)
+    except PermissionError:
+        outcome = "denied"
+        raise HTTPException(403, detail="driver_contact_forbidden") from None
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(503, detail="driver_contact_unavailable") from None
+    finally:
+        try:
+            audit(**fields, stage="contact", outcome=outcome)
+        except Exception:
+            raise HTTPException(503, detail="data_query_audit_unavailable") from None
 
 
 async def _query(request, actor, principal, container, identities):

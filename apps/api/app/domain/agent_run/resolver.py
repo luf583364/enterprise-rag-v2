@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.understanding import (
     MultiGoalUnderstandingError,
+    GoalConstraintCandidateV1,
     GoalUnderstandingCandidateV2,
     RequirementSpanV1,
     SubjectMentionV1,
@@ -31,6 +32,7 @@ from app.domain.db.slots import (
 )
 from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
 from app.domain.query_routing.goal_registry import GoalRegistry
+from app.domain.query_routing.hashing import resolved_slot_ref as _slot_ref
 from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE
 from app.domain.query_routing.lf_metric_intent import (
     calendar_half_comparison_year, analytical_metric_status, select_lf_metric_intent,
@@ -518,6 +520,42 @@ _VERSION_SIGNAL_RE = re.compile(
     r"(?:最新|新版|旧版|两版|新旧版|历史版本?|修订版|(?:19|20)\d{2}\s*年?\s*版|"
     r"第[一二三四五六七八九十\d]+版|版本(?:号)?)"
 )
+_MEASUREMENT_DURATION_RE = re.compile(
+    r"(?:每|[一二两三四五六七八九十百\d]+\s*(?:个\s*)?)(?:秒钟?|分钟|小时|天|日|班次?|周)(?:里)?"
+)
+_CALENDAR_DURATION_PREFIX_RE = re.compile(r"(?:(?:过去|最近|近|前|后|这|上|本|下|第)(?:的|个)?|\d)\s*$")
+_CALENDAR_DURATION_SUFFIX_RE = re.compile(r"^\s*(?:前|后|以来|之前|之后|之内|以内|内)")
+_MEASUREMENT_CAPACITY_RE = re.compile(r"能|可|最多")
+
+
+def _document_measurement_duration(
+    goal: GoalUnderstandingCandidateV2, constraint: GoalConstraintCandidateV1, query: str
+) -> bool:
+    if (
+        goal.goal_type != "knowledge.question_answer"
+        or goal.output_intent != "answer"
+        or goal.document_answer_purpose != "document_content"
+    ):
+        return False
+    span = goal.requirement_span
+    text = query[span.start:span.end]
+    value = constraint.value_candidate.strip()
+    if not _MEASUREMENT_DURATION_RE.fullmatch(value):
+        return False
+    offset = text.find(value)
+    end = offset + len(value)
+    if constraint.span is not None:
+        if (constraint.span.start, constraint.span.end) != (span.start + offset, span.start + end):
+            return False
+    following = text[end:]
+    clause = re.split(r"[，,。！？!?；;\n]", following, maxsplit=1)[0]
+    return (
+        offset >= 0
+        and text.find(value, end) < 0
+        and not _CALENDAR_DURATION_PREFIX_RE.search(text[:offset])
+        and not _CALENDAR_DURATION_SUFFIX_RE.search(following)
+        and (value.startswith("每") or _MEASUREMENT_CAPACITY_RE.search(clause) is not None)
+    )
 
 
 def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> str:
@@ -535,11 +573,7 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
         span = subject.span
         if span is None:
             continue
-        if (
-            not requirement.start <= span.start < span.end <= requirement.end
-            or query[span.start : span.end] != subject.label
-            or hashlib.sha256(subject.label.encode("utf-8")).hexdigest() != span.text_sha256
-        ):
+        if not requirement.start <= span.start < span.end <= requirement.end:
             raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
         literal_file = (
             query[span.start - 1:span.start] == "《" and query[span.end:span.end + 1] == "》"
@@ -547,6 +581,11 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
         )
         if goal.output_intent == "answer" and not literal_file:
             continue
+        if (
+            query[span.start : span.end] != subject.label
+            or hashlib.sha256(subject.label.encode("utf-8")).hexdigest() != span.text_sha256
+        ):
+            raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
         if any(
             constraint.span is not None
             and constraint.span.start < span.end
@@ -813,6 +852,26 @@ class DeterministicResolver:
             identifier = (
                 slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
             )
+            from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, DETAIL_SOURCES, ORDER_GRADE_GOAL, PRODUCT_TREND_GOAL, resolve_detail_buyer
+            detail_rule = DETAIL_GOAL_RULES.get(goal.goal_type)
+            if goal.goal_type == PRODUCT_TREND_GOAL and not goal.depends_on_candidate_ids:
+                from app.domain.db.slots import extract_brand_identifiers
+                products = extract_brand_identifiers(condition_text)
+                identifier = products[0] if len(products) == 1 else None
+                if not identifier:
+                    missing.append("business_identifier")
+                if len(products) > 1:
+                    conflicts.append("AMBIGUOUS_BUSINESS_IDENTIFIER")
+            if goal.goal_type == ORDER_GRADE_GOAL:
+                from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE, order_grade_identifiers
+
+                history = packet.recent_window if (
+                    packet.query_plan.rule_hit == ORDER_GRADE_REFERENCE and original == packet.envelope.raw_query
+                ) else ()
+                identifiers = order_grade_identifiers(original, history) if (
+                    original == packet.envelope.raw_query[span.start:span.end] and not goal.depends_on_candidate_ids
+                ) else ()
+                identifier = identifiers[0] if len(identifiers) == 1 else None
             if goal.goal_type == "business.order.lookup":
                 identifier = (
                     slots.brand_number
@@ -826,7 +885,7 @@ class DeterministicResolver:
                 and goal.goal_type == "business.order.lookup"
                 and slots.is_record_range
             )
-            if record_range:
+            if record_range or detail_rule:
                 goal = goal.model_copy(update={"standalone_query": original})
             canonical_goals.append(goal)
             if len(identifiers) > 1 and "business_identifier" in definition.blocking_slot_types:
@@ -877,7 +936,12 @@ class DeterministicResolver:
                 inherited_origins = (shared_time[1],)
             if (
                 "time_scope" in definition.blocking_slot_types
-                or any(item.kind == "time" for item in goal.per_goal_constraints)
+                or any(
+                    item.kind == "time" and not _document_measurement_duration(
+                        goal, item, packet.effective_query
+                    )
+                    for item in goal.per_goal_constraints
+                )
                 or record_range
             ) and not shared_time:
                 missing.extend(
@@ -907,12 +971,21 @@ class DeterministicResolver:
             for required in definition.blocking_slot_types:
                 if not any(ref.startswith(f"slot:{required}:") for ref in slot_refs):
                     missing.append(required)
+            if goal.goal_type == "business.customer_orders":
+                buyer = resolve_detail_buyer(goal, original, entity_refs)
+                if buyer:
+                    slot_refs.append(_slot_ref("detail_buyer", buyer))
+                else:
+                    missing.append("entity")
+            if goal.goal_type == "business.order_shipments" and not identifiers and not goal.depends_on_candidate_ids:
+                missing.append("business_identifier")
             results.append(
                 ResolvedGoalV1(
                     candidate_id=goal.candidate_id,
                     entity_refs=entity_refs,
                     source_binding=(
-                        self._source_binding_registry.resolve(candidate.workspace_candidate)
+                        SourceBindingReference(binding_id=DETAIL_SOURCES[detail_rule], status="enabled")
+                        if detail_rule else self._source_binding_registry.resolve(candidate.workspace_candidate)
                         if definition.domain == "business"
                         else None
                     ),
@@ -943,11 +1016,6 @@ def _candidate_time_expression(candidate: UnderstandingCandidate) -> str:
         (item.time_expression for item in candidate.goal_candidates if item.time_expression),
         "",
     )
-
-
-def _slot_ref(slot_type: str, value: str) -> str:
-    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:24]
-    return f"slot:{slot_type}:{digest}"
 
 
 def _evaluation_frame(

@@ -196,10 +196,10 @@ class GoalExecutionBatchV1(ContractModel):
 
 def _batch_disposition(results: tuple[GoalToolResultV1, ...]) -> str:
     statuses = {item.status for item in results}
-    if "denied" in statuses:
-        return "denied"
     if statuses <= {"ok", "empty"}:
         return "ok"
     if statuses & {"ok", "empty"}:
         return "partial"
+    if "denied" in statuses:
+        return "denied"
     return "failed"

@@ -13,8 +13,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 
 from app.api.sessions import resolve_session_principal
-from app.application.container import get_container
-from app.application.session_message_service import SessionMessageService
+from app.application.bootstrap.container import get_container
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.context.session_store import (

@@ -8,19 +8,20 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.application.execution_control_context import ExecutionScopeViolation
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.multi_goal_execution_plan_compiler import (
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
+from app.application.evidence.evidence_assembler import EvidenceIngressError
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.execution.multi_goal_execution_plan_compiler import (
     MultiGoalExecutionPlanCompiler,
 )
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor, _GoalExecutionMode
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor, _GoalExecutionMode
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_result import (
     AggregateMetricsPayload,
@@ -62,10 +63,12 @@ class _FakeGoalTool:
         *,
         fail_goal: str | None = None,
         deny_goal: str | None = None,
+        deny_error_code: str = "FAKE_PERMISSION_DENIED",
     ) -> None:
         self.calls: list[tuple[str, tuple[str, ...]]] = []
         self.fail_goal = fail_goal
         self.deny_goal = deny_goal
+        self.deny_error_code = deny_error_code
 
     async def execute_goal(self, invocation, dependencies, cancellation):
         del cancellation
@@ -74,7 +77,7 @@ class _FakeGoalTool:
         if invocation.goal_id == self.fail_goal:
             return GoalToolResponseV1(status="failed", error_code="FAKE_FAILURE")
         if invocation.goal_id == self.deny_goal:
-            return GoalToolResponseV1(status="denied", error_code="FAKE_PERMISSION_DENIED")
+            return GoalToolResponseV1(status="denied", error_code=self.deny_error_code)
         return GoalToolResponseV1(
             status="ok",
             typed_payload=DocumentExcerptsPayload(excerpts=()),
@@ -93,6 +96,8 @@ class _FakeAnalyticsTool(_FakeGoalTool):
         await anyio.sleep(0)
         if invocation.goal_id == self.fail_goal:
             return GoalToolResponseV1(status="failed", error_code="FAKE_FAILURE")
+        if invocation.goal_id == self.deny_goal:
+            return GoalToolResponseV1(status="denied", error_code=self.deny_error_code)
         return GoalToolResponseV1(
             status="ok",
             typed_payload=AggregateMetricsPayload(metrics=(), row_count=0),
@@ -100,7 +105,7 @@ class _FakeAnalyticsTool(_FakeGoalTool):
         )
 
 
-def _compiler(*, now, tool):
+def _compiler(*, now, tool, result_binding_enabled=False):
     return MultiGoalExecutionPlanCompiler(
         resolver=GoalExecutionResolver(
             RoutePlanValidator(_GOAL_REGISTRY),
@@ -108,6 +113,7 @@ def _compiler(*, now, tool):
         ),
         validator=MultiGoalRoutePlanValidator(_GOAL_REGISTRY),
         goal_tools=(tool,),
+        result_binding_enabled=result_binding_enabled,
     )
 
 
@@ -128,7 +134,7 @@ def _independent_context(*, max_elapsed_ms: int = 20_000):
     return GoalToolExecutionContext(compilation, route, grant), tool
 
 
-def _dependent_context(tmp_path):
+def _dependent_context(tmp_path, tool=None):
     clarification, _, _, authorization, envelope, packet, resolved, opened = _service_and_inputs(
         tmp_path, dependent=True
     )
@@ -167,10 +173,13 @@ def _dependent_context(tmp_path):
         previous_pending_state=previous,
         transition=transition,
     )
-    tool = _FakeAnalyticsTool()
+    validate_dependency_types = tool is not None
+    if tool is None:
+        tool = _FakeAnalyticsTool()
     compilation = _compiler(
         now=CLARIFICATION_NOW + timedelta(seconds=2),
         tool=tool,
+        result_binding_enabled=validate_dependency_types,
     ).compile(
         route=route,
         grant=transition.grant,
@@ -326,6 +335,100 @@ async def test_dependent_goal_receives_only_typed_same_request_predecessor(tmp_p
 
 
 @pytest.mark.anyio
+async def test_independent_permission_denial_keeps_sibling_result(tmp_path) -> None:
+    del tmp_path
+    context, tool = _independent_context()
+    tool.deny_goal = GOAL_IDS["g1"]
+
+    batch = await PlanExecutor(
+        tools=(),
+        goal_tools=(tool,),
+        goal_execution_enabled=True,
+        clock=lambda: NOW,
+    ).execute_goals(context)
+
+    assert [item.status for item in batch.results] == ["denied", "ok"]
+    assert batch.disposition == "partial"
+    assert {goal_id for goal_id, _ in tool.calls} == set(GOAL_IDS.values())
+
+    statuses = build_goal_evidence_status_batch(
+        context.route,
+        context.compilation,
+        batch,
+        context.grant,
+        assessed_at=NOW + timedelta(seconds=1),
+    )
+    assert [item.outcome for item in statuses.entries] == ["failed", "unsupported"]
+    assert statuses.entries[0].reason_code == "FAKE_PERMISSION_DENIED"
+
+
+@pytest.mark.anyio
+async def test_global_permission_denial_remains_fail_closed() -> None:
+    context, tool = _independent_context()
+    tool.deny_goal = GOAL_IDS["g1"]
+    tool.deny_error_code = "SCOPE_GRANT_REVALIDATION_REQUIRED"
+
+    with pytest.raises(ExecutionScopeViolation, match="SCOPE_GRANT_REVALIDATION_REQUIRED"):
+        await PlanExecutor(
+            tools=(),
+            goal_tools=(tool,),
+            goal_execution_enabled=True,
+            clock=lambda: NOW,
+        ).execute_goals(context)
+
+
+@pytest.mark.anyio
+async def test_denied_predecessor_blocks_downstream_without_tool_call(tmp_path) -> None:
+    context, tool = _dependent_context(tmp_path)
+    tool.deny_goal = "goal-1"
+
+    batch = await PlanExecutor(
+        tools=(),
+        goal_tools=(tool,),
+        goal_execution_enabled=True,
+        clock=lambda: CLARIFICATION_NOW + timedelta(seconds=2),
+    ).execute_goals(context)
+
+    assert [item.status for item in batch.results] == ["denied", "blocked"]
+    assert batch.results[0].error_code == "FAKE_PERMISSION_DENIED"
+    assert batch.results[1].error_code == "DEPENDENCY_UNAVAILABLE"
+    assert tool.calls == [("goal-1", ())]
+    assert batch.used_calls == 1
+
+    with pytest.raises(EvidenceIngressError, match="GOAL_STATUS_PERMISSION_DENIED"):
+        build_goal_evidence_status_batch(
+            context.route,
+            context.compilation,
+            batch,
+            context.grant,
+            assessed_at=CLARIFICATION_NOW + timedelta(seconds=3),
+        )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("versioned", [True, False])
+async def test_empty_predecessor_has_no_inputs_and_does_not_dispatch_consumer(tmp_path, versioned):
+    context, _ = _dependent_context(tmp_path)
+
+    class EmptySelection(_FakeAnalyticsTool):
+        async def execute_goal(self, invocation, dependencies, cancellation):
+            self.calls.append(invocation.goal_id)
+            assert not dependencies
+            return GoalToolResponseV1(status="empty", source_versions={"fake": "release-1"} if versioned else {})
+
+    tool = EmptySelection()
+    batch = await PlanExecutor(tools=(), goal_tools=(tool,), goal_execution_enabled=True,
+        clock=lambda: CLARIFICATION_NOW + timedelta(seconds=2)).execute_goals(context)
+    assert tool.calls == ["goal-1"]
+    assert [item.status for item in batch.results] == ["empty", "blocked"]
+    assert batch.results[1].error_code == ("DEPENDENCY_INPUT_EMPTY" if versioned else "DEPENDENCY_RESULT_INVALID")
+    assert batch.used_calls == 1
+    evidence = build_goal_evidence_status_batch(context.route, context.compilation, batch, context.grant,
+        assessed_at=CLARIFICATION_NOW + timedelta(seconds=3))
+    assert evidence.entries[1].reason_code == ("GOAL_DEPENDENCY_INPUT_EMPTY" if versioned else "GOAL_DEPENDENCY_BLOCKED")
+
+
+@pytest.mark.anyio
 async def test_failed_predecessor_blocks_downstream_without_tool_call(tmp_path) -> None:
     context, _ = _dependent_context(tmp_path)
     tool = _FakeAnalyticsTool(fail_goal="goal-1")
@@ -407,19 +510,6 @@ def test_execution_flag_has_safe_mirrors_and_requires_route_prerequisites() -> N
         knowledge_base_snapshot_pinning=True,
     )
     assert flags.multi_goal_execution_v1 is True
-
-
-@pytest.mark.anyio
-async def test_any_runtime_permission_denial_denies_whole_batch() -> None:
-    context, _ = _independent_context()
-    tool = _FakeGoalTool(deny_goal="goal:1")
-    with pytest.raises(ExecutionScopeViolation, match="GOAL_EXECUTION_PERMISSION_DENIED"):
-        await PlanExecutor(
-            tools=(),
-            goal_tools=(tool,),
-            goal_execution_enabled=True,
-            clock=lambda: NOW,
-        ).execute_goals(context)
 
 
 @pytest.mark.anyio

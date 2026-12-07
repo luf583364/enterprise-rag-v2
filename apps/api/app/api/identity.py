@@ -14,8 +14,8 @@ from app.api.auth import (
     require_authenticated,
     require_trusted_origin,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.identity_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.identity_service import (
     AdministratorRequired,
     DuplicateUsername,
     IdentityService,
@@ -61,12 +61,7 @@ from app.schemas.authorization import RoleReferenceResponse
 
 
 def _client_ip(request: Request) -> str | None:
-    """Trust the first X-Forwarded-For hop when present (the app sits behind a
-    reverse proxy in deployment), else the direct peer."""
-
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64] or None
+    """Use the ASGI peer after the server's trusted-proxy processing."""
     return request.client.host[:64] if request.client else None
 
 

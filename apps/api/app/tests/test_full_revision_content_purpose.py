@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
+from app.application.evidence.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
 from app.domain.evidence.document_content_policy import allows_undated_full_revision
 from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
 from app.domain.evidence.goal_revision_full_text import (
@@ -142,6 +142,12 @@ def test_semantic_purpose_is_typed_preserved_and_source_bound(query, purpose):
 
     payload = proposal(query, "knowledge.question_answer", output="summary")
     payload["requirements"][0]["document_answer_purpose"] = purpose
+    from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE
+    payload["requirements"][0]["subjects"] = [
+        {"subject_id": f"source-{i}", "label": match.group("name"),
+         "span": {"start": match.start("name"), "end": match.end("name")}}
+        for i, match in enumerate(NAMED_FILE_REFERENCE_RE.finditer(query))
+    ]
     candidate = adapt_task_candidate(json.dumps(payload), query, ("knowledge.question_answer",))
     goal = candidate.goal_candidates[0]
     assert goal.document_answer_purpose == purpose

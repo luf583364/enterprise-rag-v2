@@ -5,30 +5,30 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.artifact_resolver import ArtifactNotFound, RequestScopedArtifactResolver
-from app.application.container import _build_governed_dynamic_loop, _require_dynamic_planning_request
-from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
-from app.application.execution_planning_model_sources import (
+from app.application.orchestration.artifact_resolver import ArtifactNotFound, RequestScopedArtifactResolver
+from app.application.bootstrap.container import _build_governed_dynamic_loop, _require_dynamic_planning_request
+from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
+from app.application.execution.execution_planning_model_sources import (
     ExecutionPlanningModelScope,
     ExecutionPlanningRequestBinding,
     current_execution_planning_request_binding,
     current_execution_planning_scope,
     execution_planning_request_binding,
 )
-from app.application.governed_analytics_chat_primary import (
+from app.application.orchestration.governed_analytics_chat_primary import (
     GovernedAnalyticsChatPrimary,
     _query_envelope_ref,
 )
-from app.application.governed_analytics_five_layer_nodes_v4 import (
+from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import (
     GovernedAnalyticsEvidenceNodeV4,
     GovernedAnalyticsExecutionNodeV4,
 )
-from app.application.governed_sales_artifact_codecs import (
+from app.application.orchestration.governed_sales_artifact_codecs import (
     context_packet_artifact_revision,
     governed_analytics_artifact_codecs,
 )
-from app.application.route_plan_service import RoutePlanService
-from app.application.synthetic_planning_producer import (
+from app.application.query_routing.route_plan_service import RoutePlanService
+from app.application.execution.synthetic_planning_producer import (
     BuiltinSyntheticSalesProducer,
     synthetic_planning_artifact_codecs,
 )

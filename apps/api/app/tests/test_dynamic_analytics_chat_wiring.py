@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.governed_analytics_chat_primary import GovernedAnalyticsChatPrimaryError
-from app.application.governed_analytics_execution_v2 import (
+from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimaryError
+from app.application.execution.governed_analytics_execution_v2 import (
     dynamic_analytics_execution_budget,
     dynamic_analytics_query_eligible,
 )
@@ -103,7 +103,7 @@ def test_ordinary_sales_query_after_session_switch_uses_governed_chain_with_dyna
 
 
 def test_business_authority_absent_refuses_before_source_preflight(monkeypatch):
-    from app.application.business_planning_inputs import business_planning_request_scope
+    from app.application.execution.business_planning_inputs import business_planning_request_scope
 
     original = baseline.GovernedAnalyticsChatPrimary
     calls = []
@@ -126,9 +126,9 @@ def test_business_authority_absent_refuses_before_source_preflight(monkeypatch):
 
 
 def test_server_business_scope_binds_actual_chat_identity_and_cleans_up(monkeypatch):
-    from app.application.business_planning_inputs import business_planning_request_scope
-    from app.application.container import _require_dynamic_planning_request
-    from app.application.execution_planning_model_sources import current_execution_planning_request_binding
+    from app.application.execution.business_planning_inputs import business_planning_request_scope
+    from app.application.bootstrap.container import _require_dynamic_planning_request
+    from app.application.execution.execution_planning_model_sources import current_execution_planning_request_binding
 
     original = baseline.GovernedAnalyticsChatPrimary
     original_envelope = baseline._network_envelope

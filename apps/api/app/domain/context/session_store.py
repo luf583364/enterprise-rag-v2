@@ -42,6 +42,7 @@ class StoredConversationMessage:
     delivery_status: str | None
     error_code: str | None
     created_at: str
+    unbound_assistant_recall: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +59,7 @@ class StartedConversationTurn:
     session_revision: int
     idempotent_retry: bool = False
     history_messages: tuple[StoredConversationMessage, ...] = ()
+    inaccessible_knowledge_messages: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +150,8 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         self, *, actor_id: str | None, session_type: SessionType | None = None
     ) -> list[StoredConversationSession]: ...
 
+    def first_title_inputs(self, *, actor_id: str, session_ids: list[str]) -> dict[str, tuple[str, str | None]]: ...
+
     def create_session(
         self,
         *,
@@ -158,7 +162,7 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
     ) -> StoredConversationSession: ...
 
     def rename_session(
-        self, *, session_id: str, actor_id: str | None, title: str
+        self, *, session_id: str, actor_id: str | None, title: str, expected_title: str | None = None
     ) -> StoredConversationSession: ...
 
     def delete_session(self, *, session_id: str, actor_id: str | None) -> None: ...
@@ -188,6 +192,14 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         limit: int,
     ) -> list[ChatTurn]: ...
 
+    def context_history_messages(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        limit: int,
+    ) -> tuple[StoredConversationMessage, ...]: ...
+
     def begin_turn(
         self,
         *,
@@ -200,6 +212,10 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         history_limit: int,
         structured_result: dict[str, Any] | None = None,
     ) -> StartedConversationTurn: ...
+
+    def renew_turn_lease(
+        self, *, session_id: str, actor_id: str, correlation_id: str
+    ) -> bool: ...
 
     def complete_turn(
         self,
@@ -221,6 +237,7 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         actor_id: str,
         correlation_id: str,
         error_code: str,
+        execution_progress: dict[str, Any] | None = None,
     ) -> bool: ...
 
 

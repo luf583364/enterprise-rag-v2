@@ -4,9 +4,8 @@ import zipfile
 import pytest
 from docx import Document
 
-from app.infrastructure.storage.file_store import RevisionBlobNotFound
 from app.infrastructure.storage.office_artifacts import (
-    OfficeArtifactRejected, OfficeArtifactStore, inspect_office_bytes,
+    OfficeArtifactRejected, inspect_office_bytes,
 )
 
 
@@ -25,19 +24,6 @@ def add_part(data, name, value):
             changed.writestr(info, original.read(info))
         changed.writestr(name, value)
     return target.getvalue()
-
-
-def test_real_docx_bytes_are_inspected_and_staged_in_owner_run_scope(tmp_path):
-    store = OfficeArtifactStore(tmp_path / "office")
-    data = document()
-    artifact = store.stage(data, "docx", workspace_id="w", actor_id="alice", run_id="run-a")
-    assert "120" in artifact.extracted_text and "待确认" in artifact.extracted_text
-    assert store.read(artifact.artifact_id, expected_sha256=artifact.sha256,
-                      workspace_id="w", actor_id="alice", run_id="run-a") == data
-    for actor, run in [("bob", "run-a"), ("alice", "run-b")]:
-        with pytest.raises(RevisionBlobNotFound):
-            store.read(artifact.artifact_id, expected_sha256=artifact.sha256,
-                       workspace_id="w", actor_id=actor, run_id=run)
 
 
 @pytest.mark.parametrize("path,value,code", [

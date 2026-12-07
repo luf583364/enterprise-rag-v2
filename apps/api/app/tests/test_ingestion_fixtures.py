@@ -1,5 +1,5 @@
-from app.application.ingestion_service import IngestionService
-from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.ingestion.ingestion_service import IngestionService
+from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.table_facts.registry import InMemoryMappingRegistry
@@ -39,23 +39,29 @@ def _service(document):
     return service, vector_store, table_repo
 
 
-def test_ingest_filters_vector_chunks_without_filtering_table_facts():
+def test_ingest_preserves_distinct_source_rows_without_filtering_table_facts():
     # company/model/spec columns auto-infer (company_source=column) — no manual mapping
     service, vector_store, table_repo = _service(multi_company_quality_document())
 
     result = service.ingest(_job(), path="")
 
     assert result.job.status is IngestionStatus.ready
-    assert result.chunk_count == 4
+    assert result.chunk_count == 5
     assert result.quality_stats == {
         "input": 5,
-        "kept": 4,
+        "kept": 5,
         "dropped_tiny": 0,
-        "dropped_dup": 1,
+        "dropped_dup": 0,
     }
-    assert vector_store.count(COLLECTION) == 4
-    records = vector_store._collections[COLLECTION].values()
-    assert any(record.metadata["chunk_type"] == "table_text" for record in records)
+    assert vector_store.count(COLLECTION) == 5
+    records = vector_store.list_by_file(COLLECTION, result.job.file_id)
+    table_rows = {
+        record.metadata["source_span"]: record.text
+        for record in records
+        if record.metadata["chunk_type"] == "table_text"
+    }
+    assert set(table_rows) == {"p7:r1", "p7:r2", "p7:r3", "p7:r4"}
+    assert table_rows["p7:r1"] == table_rows["p7:r2"]
     assert result.fact_count == 4  # quality gate never touches table-facts
 
 
@@ -85,8 +91,10 @@ def test_ingest_document_context_company_from_doc_company():
 def test_repeated_ingest_same_file_is_idempotent_for_vectors_and_table_facts():
     service, vector_store, table_repo = _service(multi_company_quality_document())
 
-    service.ingest(_job(), path="")
+    first = service.ingest(_job(), path="")
+    first_ids = {record.id for record in vector_store.list_by_file(COLLECTION, first.job.file_id)}
     service.ingest(_job(), path="")
 
-    assert vector_store.count(COLLECTION) == 4
+    assert len(first_ids) == vector_store.count(COLLECTION) == 5
+    assert {record.id for record in vector_store.list_by_file(COLLECTION, first.job.file_id)} == first_ids
     assert len(table_repo.all("kb1")) == 4

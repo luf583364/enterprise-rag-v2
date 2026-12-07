@@ -9,10 +9,10 @@ from threading import Lock
 
 import pytest
 
-from app.application.analytics_explanation import AnalyticsExplanationService
-from app.application.analytics_summary_scope import current_analytics_summary
-from app.application.chat_model_sources import ChatModelSources
-from app.application.model_request_runtime import ModelCallSources
+from app.application.analysis.analytics_explanation import AnalyticsExplanationService
+from app.application.analysis.analytics_summary_scope import current_analytics_summary
+from app.application.model_access.chat_model_sources import ChatModelSources
+from app.application.model_access.model_request_runtime import ModelCallSources
 from app.domain.network_policy.contracts import (
     AnalyticsSummaryInputV1,
     AnalyticsSummaryPermitV1,
@@ -116,6 +116,8 @@ def test_summary_completion_retains_only_the_current_question_and_projection(mon
     output, _ = monthly
     snapshot = output.verified_snapshot
     collector = object.__new__(ChatModelSources)
+    collector.instruction_sources = None
+    collector.office = False
     collector.context = SimpleNamespace(
         answer_method="cloud",
         request_id=output.request_ref.request_id,
@@ -168,7 +170,7 @@ def test_summary_completion_retains_only_the_current_question_and_projection(mon
 
 
 def test_summary_projection_and_candidate_substitution_are_rejected(monthly):
-    from app.application.analytics_summary_scope import analytics_summary_scope
+    from app.application.analysis.analytics_summary_scope import analytics_summary_scope
     from app.domain.agent_run.analytics_explanation import explanation_facts, number_tokens
     import json
 

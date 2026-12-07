@@ -1,6 +1,6 @@
 """P3 DB guardrails and two-stage routing."""
 
-from app.application.db_service import DbService
+from app.application.data_services.db_service import DbService
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
 from app.domain.db.catalog import QueryCatalog, build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor

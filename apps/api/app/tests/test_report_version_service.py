@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.report_version_service import (
+from app.application.reporting.report_version_service import (
     ReportRenderIdentityV4,
     ReportVersionService,
     report_snapshot_v4_idempotency_key,

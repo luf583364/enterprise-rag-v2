@@ -8,12 +8,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.application.execution_control_context import ExecutionScopeViolation
-from app.application.goal_continuation_service import (
+from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.application.conversation.goal_continuation_service import (
     capture_completed_goals,
     verify_continuation_receipts,
 )
-from app.application.multi_goal_execution_context import GoalToolExecutionContext
+from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
 from app.domain.agent_run.goal_continuation import (
     CompletedGoalRecordV2,
     GoalContinuationCheckpointV1,

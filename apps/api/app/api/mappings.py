@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.application.container import Container, get_container
+from app.application.bootstrap.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.table_facts.models import ApprovedMapping, TableSchemaMappingCandidate
 from app.domain.table_facts.review_store import PendingReview

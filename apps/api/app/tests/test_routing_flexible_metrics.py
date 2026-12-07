@@ -58,7 +58,7 @@ def test_metric_presence_is_not_the_same_as_single_metric_execution_support():
 
 
 def test_native_metric_clarification_resumes_same_plan_and_preserves_time(tmp_path):
-    from app.application.route_plan_service import RoutePlanService
+    from app.application.query_routing.route_plan_service import RoutePlanService
     from app.domain.query_routing.pending_state import PendingRouteResume
     from app.domain.query_routing.route_plan_validator import RoutePlanValidator
     from app.tests.test_route_plan_fixtures import _clarification
@@ -184,7 +184,7 @@ def test_business_last_year_uses_declared_timezone_at_year_boundary():
 
 def test_report_and_business_last_month_share_the_envelope_clock():
     from datetime import date, timedelta
-    from app.application.report_request_resolver import ReportRequestResolver
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
 
     query = "查询上月销售额"
     routing = _routing(_candidate(query))
@@ -205,7 +205,7 @@ def test_business_with_unavailable_timezone_fails_closed_before_execution(monkey
     def missing_timezone(_name):
         raise ZoneInfoNotFoundError
 
-    monkeypatch.setattr("app.application.goal_routing_service.ZoneInfo", missing_timezone)
+    monkeypatch.setattr("app.application.query_routing.goal_routing_service.ZoneInfo", missing_timezone)
     query = "查询去年7月份销售额"
     routing = _routing(_candidate(query))
     routing._relative_time_enabled = True
@@ -219,8 +219,8 @@ def test_business_with_unavailable_timezone_fails_closed_before_execution(monkey
 def test_request_outside_data_cutoff_keeps_scope_and_missing_is_not_zero(monkeypatch, value):
     from datetime import date
     from decimal import Decimal
-    from app.application.governed_analytics_execution_v2 import compile_governed_lf_analytics_execution_v2
-    from app.application.governed_analytics_tool_v2 import _map_rows_to_payload
+    from app.application.execution.governed_analytics_execution_v2 import compile_governed_lf_analytics_execution_v2
+    from app.application.execution.governed_analytics_tool_v2 import _map_rows_to_payload
     from app.tests.test_governed_analytics_execution_v2 import _fixture, _ref
 
     query_id = "sales_amount_total_by_month"

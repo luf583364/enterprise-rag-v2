@@ -8,7 +8,7 @@ from zlib import compress as zlib_compress
 import pytest
 from pydantic import Field, model_validator
 
-from app.application.artifact_resolver import (
+from app.application.orchestration.artifact_resolver import (
     ArtifactAccessContextV3,
     ArtifactAccessDenied,
     ArtifactCapacityExceeded,

@@ -8,10 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.chat import require_business_analytics
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.report_service import ReportService
-from app.application.container import get_container
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.reporting.report_service import ReportService
+from app.application.bootstrap.container import get_container
 from app.core.flags import require_flag
 from app.domain.analytics.query_builder import AnalyticsAccessDenied
 from app.domain.authorization.capabilities import BUSINESS_ANALYTICS_CAPABILITY

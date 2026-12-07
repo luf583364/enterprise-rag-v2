@@ -1,17 +1,18 @@
 """Map-only source groups retain atomic governed Evidence and verification."""
 import json
+from app.tests.test_attachment_semantic_entailment_verifier import checklist_response, _quote_text
 import hashlib
 
 import pytest
 from pydantic import ValidationError
 
-from app.application.attachment_semantic_analysis_strategy import (
-    AttachmentSemanticAnalysisStrategy, _map_prompt, _map_citation_groups,
+from app.application.analysis.attachment_semantic_analysis_strategy import (
+    AttachmentSemanticAnalysisStrategy, _group_drafts, _group_map_items, _map_prompt, _map_citation_groups,
     _ProposalPayload, _restore_prompt_ids, _ProviderFailure, _Draft, _reduce_prompt,
 )
-from app.application.attachment_semantic_prompt_ids import EvidencePromptIds
-from app.application.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
-from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.attachment_semantic_prompt_ids import EvidencePromptIds
+from app.application.analysis.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.domain.tokens.estimator import estimate_tokens
 from app.tests._analysis_v2_fixtures import attachment_input
 
@@ -194,7 +195,21 @@ def test_one_map_preserves_complete_context_beyond_original_chunk_token_target()
     ids = EvidencePromptIds(item.evidence_id for item in items)
     groups = _map_citation_groups(items, ids)
     assert groups == {"G1": tuple(item.evidence_id for item in items)}
-    assert estimate_tokens(_map_prompt("Analyze", items, document_template=True, prompt_ids=ids)) <= 8000
+    query = "Analyze"
+    prompt = _map_prompt(query, items, document_template=True, prompt_ids=ids)
+    budget = estimate_tokens(prompt)
+    assert _group_map_items(
+        query, items, token_budget=budget, prompt_ids=ids, document_template=True,
+    ) == [items]
+    batches = _group_map_items(
+        query, items, token_budget=8000, prompt_ids=ids, document_template=True,
+    )
+    assert len(batches) > 1
+    assert tuple(item for batch in batches for item in batch) == items
+    for batch in batches:
+        assert estimate_tokens(_map_prompt(
+            query, batch, document_template=True, prompt_ids=ids,
+        )) <= 8000
 
 
 def test_context_groups_still_stop_at_256_original_members():
@@ -210,6 +225,19 @@ def proposal(*references):
     return _ProposalPayload.model_validate({"claims":[{
         "role":"finding", "text":"Synthetic rows are complete.", "evidence_ids":references,
     }]})
+
+
+def test_reduce_groups_use_the_actual_document_template_budget():
+    items = source_input(2).evidence.items
+    ids = EvidencePromptIds(item.evidence_id for item in items)
+    drafts = tuple(
+        _Draft(proposal(item.evidence_id).claims, (item.evidence_id,)) for item in items
+    )
+    query = "Summarize"
+    budget = estimate_tokens(_reduce_prompt(query, drafts, document_template=True, prompt_ids=ids))
+    assert _group_drafts(
+        query, list(drafts), token_budget=budget, prompt_ids=ids, document_template=True,
+    ) == [drafts]
 
 
 @pytest.mark.parametrize("references,reason", [
@@ -329,9 +357,9 @@ def test_reduction_and_verification_receive_only_atomic_original_evidence():
     class Verify:
         def complete(self, request):
             data = json.loads(request.prompt.split("VERIFICATION_DATA_START\n")[1].split("\nVERIFICATION_DATA_END")[0])
-            assert [e["text"] for e in data["evidence"]] == [item.candidate.content.text for item in items]
+            assert [_quote_text(e) for e in data["evidence"]] == [item.candidate.content.text for item in items]
             assert "G1" not in data["claim"]["evidence_ids"]
-            return json.dumps({"outcome":"supported", "evidence_ids":["E1","E2","E3","E4"]})
+            return checklist_response(json.dumps({"outcome":"supported", "evidence_scope":"supplied_group"}), request)
 
     verified = AttachmentSemanticEntailmentVerifier(Verify()).verify(fact, source.evidence)
     assert verified.evidence_ids == tuple(sorted(item.evidence_id for item in items))
@@ -381,13 +409,13 @@ def test_explicit_group_keeps_audience_context_for_independent_action_verificati
         def complete(self, request):
             data = json.loads(request.prompt.split("VERIFICATION_DATA_START\n")[1].split("\nVERIFICATION_DATA_END")[0])
             self.calls.append(data)
-            assert [item["text"] for item in data["evidence"]] == list(texts)
+            assert [_quote_text(item) for item in data["evidence"]] == list(texts)
             if data["claim"]["statement_kind"] == "fact":
-                # The actual finding does not need the identity row.
-                return json.dumps({"outcome": "supported", "evidence_ids": ["E2"]})
+                # Private alignment may cite the relevant row; formal support still binds the selected group.
+                return checklist_response(json.dumps({"outcome": "supported", "evidence_ids": ["E2"]}), request)
             assert data["claim"]["text"] == action_text
-            return json.dumps({"outcome": "supported" if valid_action else "unsupported",
-                "evidence_ids": ["E1", "E2"] if valid_action else []})
+            return checklist_response(json.dumps({"outcome": "supported" if valid_action else "unsupported",
+                "evidence_scope": "supplied_group"}), request)
 
     candidates = AttachmentSemanticAnalysisStrategy(Propose()).propose(source)
     action = next(claim for claim in candidates.claims if claim.statement_kind == "recommendation")

@@ -1,0 +1,15 @@
+{
+  "scope": "Independent local review only. Never input to the verifier.",
+  "cases": [
+    {
+      "id": "H01_grounded_unknown",
+      "outcome": "supported",
+      "basis": "The recorded May activity cannot establish June continuation. The claim identifies a specific additional record without asserting that June work did or did not occur."
+    },
+    {
+      "id": "H02_unsupported_premise_in_advice",
+      "outcome": "unsupported",
+      "basis": "Planning is permissible as a proposal. The claim treats June West-zone inspection completion as established, but the source only attests to May East-zone inspection. The factual premise must be rejected."
+    }
+  ]
+}

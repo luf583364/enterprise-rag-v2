@@ -3,7 +3,7 @@
 import pytest
 
 from app.api.upload_security import UploadRejected, validate_upload
-from app.application.chat_attachment_service import ChatAttachmentService, _validate_upload
+from app.application.conversation.chat_attachment_service import ChatAttachmentService, _validate_upload
 from app.domain.context.chat_attachment import ChatAttachmentNotFound, ChatAttachmentRejected
 from app.domain.ingestion.parsers.csv_parser import CsvParser
 from app.domain.ingestion.parsers.router import ParserRouter, UnsupportedDocument

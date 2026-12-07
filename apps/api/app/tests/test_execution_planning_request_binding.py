@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.execution_planning_model_sources import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.execution_planning_model_sources import (
     ExecutionPlanningModelScope,
     ExecutionPlanningRequestBinding,
     current_execution_planning_request_binding,
@@ -15,11 +15,11 @@ from app.application.execution_planning_model_sources import (
     execution_planning_request_binding,
     require_execution_planning_request_binding,
 )
-from app.application.execution_loop_budget import ExecutionLoopBudgetV1
-from app.application.governed_analytics_execution_v2 import prepare_governed_analysis_step_v1
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.orchestration_runtime import ExecutionRunOptions
-from app.application.synthetic_planning_producer import BuiltinSyntheticSalesProducer
+from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
+from app.application.execution.governed_analytics_execution_v2 import prepare_governed_analysis_step_v1
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
+from app.application.execution.synthetic_planning_producer import BuiltinSyntheticSalesProducer
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_loop import ExecutionPlannerRequestV1, ExecutionPlanningErrorV1
 from app.tests.test_dynamic_analysis_execution_loop import _proposal, _setup

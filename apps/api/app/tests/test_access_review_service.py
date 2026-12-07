@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.access_review_service import AccessReviewForbidden, AccessReviewService
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.access.access_review_service import AccessReviewForbidden, AccessReviewService
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.api.authorization_reviews import _filter_report
 from app.domain.identity.departments import MembershipType
 from app.domain.identity.models import UserStatus

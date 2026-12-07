@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service
 from app.api.console import router
-from app.application.container import get_container
-from app.application.operation_snapshot_service import OperationSnapshotNotFound
+from app.application.bootstrap.container import get_container
+from app.application.observability.operation_snapshot_service import OperationSnapshotNotFound
 from app.core.config import Settings, get_settings
 from app.domain.identity.models import UserRole
 from app.domain.observability.operation_snapshot import SafeArtifactRefV1

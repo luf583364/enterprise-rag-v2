@@ -11,11 +11,13 @@ from __future__ import annotations
 import hashlib
 import json
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.retrieval.request_context import RetrievalRequestContext
+from app.domain.retrieval.business_terms import mask_distinct_terms, matches_term, query_qualifiers
 
 
 class VectorRecord(BaseModel):
@@ -27,6 +29,46 @@ class VectorRecord(BaseModel):
 class ScoredRecord(BaseModel):
     record: VectorRecord
     score: float
+
+
+def limit_identifier_candidates(
+    ranked: list[ScoredRecord], top_k: int, *, diversify_sources: bool
+) -> list[ScoredRecord]:
+    if not diversify_sources or len(ranked) <= top_k:
+        return ranked[:top_k]
+
+    # Preserve an exact match from each source before one file fills the preview window.
+    first_by_source: dict[str, ScoredRecord] = {}
+    second_by_source: dict[str, ScoredRecord] = {}
+    remaining = []
+    for match in ranked:
+        source = str(match.record.metadata.get("file_id") or "")
+        if source not in first_by_source:
+            first_by_source[source] = match
+        elif (
+            source not in second_by_source
+            and match.record.metadata.get("table_id")
+            and match.record.metadata.get("table_id") != first_by_source[source].record.metadata.get("table_id")
+        ):
+            second_by_source[source] = match
+        else:
+            remaining.append(match)
+    return [*first_by_source.values(), *second_by_source.values(), *remaining][:top_k]
+
+
+def term_candidates(records: Iterable[VectorRecord], query: str, terms: tuple[str, ...], top_k: int) -> list[ScoredRecord]:
+    qualifiers = query_qualifiers(query, terms).casefold()
+    pairs = {pair for a, b in zip(qualifiers, qualifiers[1:]) if (pair := a+b).isalnum()}
+    scored = []
+    for record in records:
+        text = mask_distinct_terms(record.text, record.metadata.get("kb_id", "")).casefold()
+        if matches_term(text, terms):
+            heading = text.partition("\n")[0]
+            overlap = sum(pair in text for pair in pairs) / max(1, len(pairs))
+            score = overlap + (0.1 if matches_term(heading, terms) else 0.0)
+            scored.append(ScoredRecord(record=record, score=score))
+    scored.sort(key=lambda hit: (-hit.score, hit.record.id))
+    return scored[:top_k]
 
 
 class VectorRecordArtifactInspection(BaseModel):
@@ -160,8 +202,14 @@ class VectorStore(ABC):
         *,
         top_k: int = 5,
         where: dict[str, Any] | None = None,
+        diversify_sources: bool = False,
     ) -> list[ScoredRecord]:
         """Return exact generic identifier matches without provider semantics."""
+
+    def query_terms(self, collection: str, query: str, terms: tuple[str, ...], *, top_k: int,
+                    where: dict[str, Any]) -> list[ScoredRecord]:
+        """Legacy stores without term lookup keep their existing dense recall."""
+        return []
 
     @abstractmethod
     def delete_by_file(self, collection: str, file_id: str, *, kb_id: str | None = None) -> int: ...
@@ -198,6 +246,11 @@ class VectorStore(ABC):
         kb_id: str | None = None,
         limit: int | None = None,
     ) -> list[VectorRecord]: ...
+
+    def list_by_ids(
+        self, collection: str, record_ids: tuple[str, ...], *, kb_id: str
+    ) -> list[VectorRecord]:
+        return []
 
     @abstractmethod
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:

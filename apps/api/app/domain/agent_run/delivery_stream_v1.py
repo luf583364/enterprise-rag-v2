@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, model_serializer
 
 from app.domain.agent_run.answer_view_model import (
     BaseAnswerBlockV1,
@@ -13,6 +13,7 @@ from app.domain.agent_run.answer_view_model import (
     CitationsBlockV1,
     DataTableColumnV1,
     DataTableRowV1,
+    DeliveryCapabilityV1,
     KeyFindingsBlockV1,
     LimitationsBlockV1,
     MetricItemV1,
@@ -54,6 +55,14 @@ class Begin(ContractModel):
     data_as_of: datetime | None = None
     citations: tuple[EvidenceSafeCitationV2 | CitationItemV2, ...] = Field(max_length=2_048)
     blocks: tuple[BlockSlot, ...] = Field(min_length=1, max_length=32)
+    capabilities: tuple[DeliveryCapabilityV1, ...] | None = Field(default=None, max_length=32)
+
+    @model_serializer(mode="wrap")
+    def _legacy_fields(self, handler):
+        data = handler(self)
+        if self.capabilities is None:
+            data.pop("capabilities", None)
+        return data
 
 
 class SummaryHeader(BaseAnswerBlockV1):

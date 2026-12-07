@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_serializer
 
 from app.domain.agent_run.execution_result import (
     BusinessRecordsPayload,
@@ -89,6 +89,14 @@ class CitationProjection(BaseModel):
     score: float | None = None
     source_span: str | None = None
     preview_text: str | None = None
+    shipment_number: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _compatible_dump(self, handler):
+        data = handler(self)
+        if self.shipment_number is None:
+            data.pop("shipment_number", None)
+        return data
 
 
 def canonical_citations_from_evidence(
@@ -127,6 +135,7 @@ def canonical_citations_from_business_records(
             source_type="db_row",
             source_span=f"row:{index}",
             preview_text=_db_preview(columns, item.values),
+            shipment_number=(str(item.values["express_num"]) if tuple(columns) == ("express_num", "order_num", "state_name") else None),
         )
         for index, (columns, item) in enumerate(rows, start=1)
     ]

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.application.analytics_source_binding_registry import (
+from app.application.data_services.analytics_source_binding_registry import (
     AnalyticsSourceBindingRegistryError,
     FileSystemAnalyticsSourceBindingRegistry,
 )

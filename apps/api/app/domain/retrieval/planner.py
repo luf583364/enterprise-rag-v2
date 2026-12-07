@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.domain.generation.evidence_table import spreadsheet_section_anchor, spreadsheet_section_for_row
 from app.domain.knowledge_base.documents import ContentVersionManifestItem
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 from app.domain.knowledge_base.snapshots import KnowledgeBaseSnapshotRef
@@ -25,6 +26,7 @@ from app.domain.retrieval.evidence import (
     KnowledgeBaseEvidenceLineageV1,
 )
 from app.domain.retrieval.identifiers import MAX_IDENTIFIER_MATCHES
+from app.domain.retrieval.business_terms import search_terms
 from app.domain.retrieval.metadata_filter import matches_vector_metadata
 from app.domain.retrieval.request_context import RetrievalRequestContext
 from app.domain.retrieval.table_text_renderer import has_repeated_caption_headers
@@ -130,7 +132,8 @@ class RetrievalPlanner:
                 )
             ):
                 raise ValueError("pinned evidence lineage binding mismatch")
-        detected = company or self._detect_company(
+        vector_only = request_context is not None and request_context.vector_only
+        detected = None if vector_only else company or self._detect_company(
             query,
             kb_id,
             facts=candidate_facts if pinned else None,
@@ -179,14 +182,19 @@ class RetrievalPlanner:
         resolved_index_binding = index_binding or self._resolve_index_binding(kb_id)
         exact: list[ScoredRecord] = []
         lexical_latency_ms = 0
-        if self._identifier_hybrid_enabled:
+        use_keyword_rules = self._identifier_hybrid_enabled and not vector_only
+        if use_keyword_rules:
             lexical_started = time.monotonic()
+            identifier_options = {}
+            if request_context is not None and request_context.diversify_identifier_sources:
+                identifier_options["diversify_sources"] = True
             exact = self._available_records(
                 self._vector.query_identifiers(
                     resolved_index_binding.collection,
                     query,
                     top_k=max(top_k, MAX_IDENTIFIER_MATCHES),
                     where=where,
+                    **identifier_options,
                 ),
                 kb_id,
                 strict_identity=pinned,
@@ -220,6 +228,22 @@ class RetrievalPlanner:
                 strict_identity=pinned,
             )
             dense_latency_ms = max(0, int((time.monotonic() - dense_started) * 1000))
+            terms = search_terms(query, kb_id) if use_keyword_rules else ()
+            if terms:
+                lexical_started = time.monotonic()
+                lexical_hits = self._vector.query_terms(
+                    resolved_index_binding.collection, query, terms, where=where,
+                    top_k=min(2, max(1, top_k // 2)),
+                )
+                extra = self._available_records(lexical_hits, kb_id, strict_identity=pinned)
+                # Keep dense candidates from the original question alongside exact terminology.
+                by_id = {hit.record.id: hit for hit in scored}
+                matched_ids = {hit.record.id for hit in extra}
+                scored = ([by_id.get(hit.record.id, hit) for hit in extra]
+                          + [hit for hit in scored if hit.record.id not in matched_ids])[:top_k]
+                lexical_latency_ms += max(0, int((time.monotonic() - lexical_started) * 1000))
+        if metadata_filter and any(not matches_vector_metadata(hit.record.metadata, where) for hit in scored):
+            raise ValueError("retrieval result violates requested metadata scope")
         if pinned:
             allowed_chunk_ids = set(document_chunk_ids or ())
             if any(item.record.id not in allowed_chunk_ids for item in scored):
@@ -345,6 +369,58 @@ class RetrievalPlanner:
                 ]
         return context
 
+    def spreadsheet_section_context(
+        self,
+        anchors: list[EvidenceItem],
+        *,
+        index_binding: RetrievalIndexBinding,
+        document_chunk_ids: tuple[str, ...],
+        snapshot_ref: KnowledgeBaseSnapshotRef,
+        content_version_manifest: tuple[ContentVersionManifestItem, ...],
+        metadata_filter: dict[str, object] | None = None,
+    ) -> dict[tuple[str, ...], list[EvidenceItem]]:
+        if index_binding.index_version != snapshot_ref.document_index_version_id:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BINDING_MISMATCH")
+        manifest = {item.document_id: item for item in content_version_manifest if item.enabled}
+        allowed = set(document_chunk_ids)
+        targets = {}
+        for anchor in anchors:
+            section = spreadsheet_section_anchor(anchor)
+            lineage = anchor.knowledge_base_lineage
+            if (
+                section is None or lineage is None or not anchor.table_id or not anchor.row_id
+                or anchor.file_id not in manifest
+            ):
+                continue
+            prefix = f"{anchor.file_id}:{anchor.table_id}:table_text:"
+            if lineage.chunk_id != prefix + anchor.row_id or lineage.chunk_id not in allowed:
+                continue
+            record_id = prefix + section[1]
+            if record_id in allowed:
+                targets[record_id] = anchor
+        if not targets:
+            return {}
+        where = {"kb_id": snapshot_ref.kb_id, "enabled": True, "source_type": "xlsx"}
+        where.update(_validated_metadata_filter(metadata_filter))
+        context = {}
+        records = self._vector.list_by_ids(index_binding.collection, tuple(targets), kb_id=snapshot_ref.kb_id)
+        for record in records:
+            anchor = targets.get(record.id)
+            if anchor is None or record.metadata.get("chunk_type") != "table_text":
+                raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BINDING_MISMATCH")
+            if not matches_vector_metadata(record.metadata, where):
+                continue
+            scored = ScoredRecord(record=record, score=anchor.score)
+            if not self._available_records([scored], snapshot_ref.kb_id, strict_identity=True):
+                continue
+            data = _evidence_from_chunk(
+                scored, lineage=_lineage_for_scored_record(snapshot_ref, manifest, scored)
+            )
+            if spreadsheet_section_for_row(anchor, data) is not None:
+                key = (anchor.kb_id, anchor.file_id, anchor.table_id or "", anchor.row_id or "")
+                context[key] = [anchor, data]
+        return context
+
     def _detect_company(
         self,
         query: str,
@@ -420,6 +496,9 @@ class RetrievalPlanner:
 
 
 _ALLOWED_METADATA_FILTERS = {
+    "source_span_in",
+    "revision_content_hash",
+    "revision_id",
     "file_id",
     "product_master_id",
     "document_validity_status",
@@ -459,6 +538,9 @@ def _validated_metadata_filter(value: dict[str, object] | None) -> dict[str, obj
     unknown = set(value) - _ALLOWED_METADATA_FILTERS
     if unknown:
         raise ValueError(f"unsupported retrieval metadata filters: {sorted(unknown)}")
+    if "source_span_in" in value and (not isinstance(value["source_span_in"], (list, tuple))
+            or not value["source_span_in"] or any(not isinstance(s, str) or not s.strip() for s in value["source_span_in"])):
+        raise ValueError("invalid source span selection")
     return {key: item for key, item in value.items() if item is not None}
 
 

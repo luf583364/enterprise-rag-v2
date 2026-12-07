@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.authorized_resource_catalog import (
+from app.application.execution.authorized_resource_catalog import (
     AuthorizedResourceCatalog,
     ResourceCatalogError,
 )

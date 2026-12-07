@@ -15,8 +15,8 @@ from app.api.reports import (
     require_report_export,
     require_report_read,
 )
-from app.application.container import get_container
-from app.application.report_service import ReportService
+from app.application.bootstrap.container import get_container
+from app.application.reporting.report_service import ReportService
 from app.domain.identity.models import UserRole
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.reporting.integrity import ReportSnapshotIntegrityError

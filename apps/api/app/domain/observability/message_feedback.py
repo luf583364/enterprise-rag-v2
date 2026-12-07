@@ -40,6 +40,20 @@ class MessageFeedbackState(BaseModel):
     feedback: MessageFeedback | None = None
 
 
+class FeedbackReviewItem(MessageFeedback):
+    request_id: str
+    question_preview: str | None
+    case_id: str | None
+
+
+class FeedbackReviewPage(BaseModel):
+    likes: int
+    dislikes: int
+    reasons: dict[FeedbackReason, int]
+    total: int
+    items: list[FeedbackReviewItem]
+
+
 class MessageFeedbackError(Exception):
     def __init__(self, code: str, status: int):
         self.code, self.status = code, status

@@ -8,8 +8,8 @@ from sqlalchemy import func, select
 
 from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
 from app.api.reports import require_report_export, require_report_read
-from app.application.container import get_container
-from app.application.report_service import ReportService
+from app.application.bootstrap.container import get_container
+from app.application.reporting.report_service import ReportService
 from app.domain.identity.models import UserRole
 from app.infrastructure.observability.outbox import SqliteOutboxStore
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore

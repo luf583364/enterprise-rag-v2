@@ -9,8 +9,8 @@ def test_analysis_directive_contract_and_projection_are_framework_neutral() -> N
         (root / relative).read_text(encoding="utf-8").lower()
         for relative in (
             "domain/query_routing/analysis_directive.py",
-            "application/analysis_directive_service.py",
-            "application/analysis_directive_state_projector.py",
+            "application/query_routing/analysis_directive_service.py",
+            "application/analysis/analysis_directive_state_projector.py",
         )
     )
 

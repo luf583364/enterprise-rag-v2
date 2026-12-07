@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.execution_planning_model_sources import (
+from app.application.execution.execution_planning_model_sources import (
     ExecutionPlanningModelScope,
     current_execution_planning_scope,
 )
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.domain.network_policy.contracts import (
     EgressCallV1,
     PurposeDestinationBindingV1,

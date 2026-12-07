@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from app.application.answer_service import AnswerService
-from app.application.retrieval_service import RetrievalService
+from app.application.orchestration.answer_service import AnswerService
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.domain.db.models import DbResultDTO
 from app.domain.generation.grounded_prompt import build_grounded_prompt
 from app.domain.retrieval.planner import RetrievalPlanner
@@ -19,7 +19,7 @@ _COLLECTION = "kb_default"
 
 @pytest.mark.parametrize("raw", [False, True])
 def test_document_scope_filters_recall_before_rerank_and_preserves_top_k(raw):
-    from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+    from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
     from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
     from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 
@@ -521,12 +521,13 @@ def test_partial_coverage_limitation_is_not_treated_as_global_evidence_conflict(
 
 def test_grounded_prompt_forbids_fabrication_and_lists_evidence():
     pack = _planner().plan("新创碳谷生产什么型号", "kb1")
-    prompt = build_grounded_prompt("新创碳谷生产什么型号", pack)
+    prompt = build_grounded_prompt("新创碳谷生产什么型号", pack, current_query="再简短一点，只用文字。")
     assert "不得编造" in prompt
     assert "XC-12" in prompt
     assert "新创碳谷生产什么型号" in prompt
-    assert "结论：" in prompt
-    assert "核心发现" in prompt
+    assert "再简短一点，只用文字。" in prompt
+    assert "不扩大证据范围" in prompt
+    assert "先以“结论：”" not in prompt
 
 
 def test_db_result_dto_missing_fields_and_empty():

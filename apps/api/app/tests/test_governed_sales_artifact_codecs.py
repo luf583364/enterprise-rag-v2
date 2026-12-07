@@ -6,13 +6,13 @@ from zlib import compress as zlib_compress
 
 import pytest
 
-from app.application.artifact_resolver import (
+from app.application.orchestration.artifact_resolver import (
     ArtifactAccessContextV3,
     ArtifactAccessDenied,
     ArtifactIntegrityError,
     RequestScopedArtifactResolver,
 )
-from app.application.governed_sales_artifact_codecs import (
+from app.application.orchestration.governed_sales_artifact_codecs import (
     ANALYSIS_CANDIDATE_SET_ARTIFACT_KIND,
     ANALYSIS_DIRECTIVE_ARTIFACT_KIND,
     ANALYSIS_DIRECTIVE_DECISION_ARTIFACT_KIND,
@@ -37,15 +37,15 @@ from app.application.governed_sales_artifact_codecs import (
     PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND,
     governed_sales_artifact_codecs,
 )
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.execution_control_context import (
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.execution.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
-from app.application.governed_sales_execution_plan import (
+from app.application.execution.governed_sales_execution_plan import (
     compile_governed_sales_execution_plan,
 )
-from app.application.governed_monthly_sales_execution import (
+from app.application.execution.governed_monthly_sales_execution import (
     compile_governed_monthly_sales_execution,
 )
 from app.domain.agent_run.execution_result import RequestRef

@@ -37,7 +37,7 @@ def prepare_account() -> dict[str, str]:
 
     sys.path.insert(0, str(API_ROOT))
     try:
-        from app.application.identity_service import IdentityService
+        from app.application.access.identity_service import IdentityService
         from app.core.config import get_settings
         from app.domain.identity.models import UserRole, UserStatus
         from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory

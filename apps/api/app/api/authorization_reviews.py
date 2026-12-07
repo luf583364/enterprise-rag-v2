@@ -7,8 +7,8 @@ from functools import lru_cache
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.auth import require_session_capability
-from app.application.access_review_service import AccessReviewForbidden, AccessReviewService
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.access.access_review_service import AccessReviewForbidden, AccessReviewService
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.authorization.access_review import AccessReviewReport

@@ -5,11 +5,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.application.report_snapshot_v4_projection import (
+from app.application.delivery.report_snapshot_v4_projection import (
     ReportSnapshotV4RenderModelBuilder,
     build_report_presentation_v4,
 )
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.delivery_v2 import DeliveryContentInventoryV2, DeliveryPlanRequestV2
 from app.domain.agent_run.evidence_v3 import EvidenceCitationCatalogV3

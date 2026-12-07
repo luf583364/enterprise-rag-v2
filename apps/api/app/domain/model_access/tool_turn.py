@@ -35,11 +35,19 @@ def canonical_tool_json(value: object) -> str:
     return encoded
 
 
+class DuplicateToolArgumentKeyError(ValueError):
+    """Rejected duplicate keys; no first/last value is ever selected."""
+
+
+class _JSONObjectPairs(list):
+    """Classification-only object retaining every pair, never a tool argument."""
+
+
 def _json_object(pairs: list[tuple[str, object]]) -> dict:
     result = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError("duplicate JSON key")
+            raise DuplicateToolArgumentKeyError("duplicate JSON key")
         result[key] = value
     return result
 
@@ -48,9 +56,25 @@ def _invalid_constant(_: str) -> None:
     raise ValueError("nonfinite JSON number")
 
 
-def tool_arguments(value: str) -> dict:
+def tool_arguments(value: str, *, allow_fence: bool = False) -> dict:
     """No coercion, duplicate keys, NaN, lists or excessive nesting."""
-    result = json.loads(value, object_pairs_hook=_json_object, parse_constant=_invalid_constant)
+    if not isinstance(value, str):
+        raise ValueError("tool arguments must be JSON text")
+    if allow_fence:
+        value = value.strip().replace("\r\n", "\n")
+        if value.startswith(("```json\n", "```\n")) and value.endswith("\n```"):
+            value = value.split("\n", 1)[1][:-4].strip()
+    try:
+        result = json.loads(value, object_pairs_hook=_json_object, parse_constant=_invalid_constant)
+    except DuplicateToolArgumentKeyError:
+        # A duplicate can precede a hidden policy failure. Inspect every original
+        # pair without resolving duplicates; only an otherwise valid object may
+        # be classified for correction. Nothing from this parse is executable.
+        rejected = json.loads(value, object_pairs_hook=_JSONObjectPairs, parse_constant=_invalid_constant)
+        if not isinstance(rejected, _JSONObjectPairs):
+            raise ValueError("tool arguments must be a JSON object") from None
+        _bounded_json(rejected)
+        raise
     if not isinstance(result, dict):
         raise ValueError("tool arguments must be a JSON object")
     _bounded_json(result)
@@ -62,7 +86,10 @@ def _bounded_json(value: object, depth: int = 0) -> None:
         raise ValueError("tool JSON nesting exceeds limit")
     if isinstance(value, float) and not math.isfinite(value):
         raise ValueError("nonfinite JSON number")
-    if isinstance(value, dict):
+    if isinstance(value, _JSONObjectPairs):
+        for _, child in value:
+            _bounded_json(child, depth + 1)
+    elif isinstance(value, dict):
         for child in value.values():
             _bounded_json(child, depth + 1)
     elif isinstance(value, list):
@@ -78,6 +105,15 @@ class ToolTurnDTO(BaseModel):
         hide_input_in_errors=True,
         revalidate_instances="always",
     )
+
+
+class ToolArgumentSyntaxDiagnosticV1(ToolTurnDTO):
+    """A rejected syntax/duplicate-key attempt, never an executable tool call."""
+
+    name: ToolName
+    id: CallId
+    arguments: Annotated[str, StringConstraints(max_length=262_144)]
+    error: Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 class ToolFunctionV1(ToolTurnDTO):
@@ -101,9 +137,12 @@ class ToolMessageV1(ToolTurnDTO):
     content: Text | None = None
     tool_calls: Annotated[list[ToolCallV1], Field(min_length=1, max_length=32)] | None = None
     tool_call_id: CallId | None = None
+    reasoning_content: Text | None = Field(default=None, repr=False)
 
     @model_validator(mode="after")
     def role_fields(self) -> Self:
+        if self.reasoning_content is not None and self.role != "assistant":
+            raise ValueError("only assistant messages may carry reasoning")
         if self.role != "assistant" and self.tool_calls is not None:
             raise ValueError("only assistant messages may call tools")
         if (self.role == "tool") != (self.tool_call_id is not None):
@@ -113,6 +152,27 @@ class ToolMessageV1(ToolTurnDTO):
         if self.role == "assistant" and not (self.content or "").strip() and not self.tool_calls:
             raise ValueError("assistant message is empty")
         return self
+
+
+def validate_tool_history(messages: list[ToolMessageV1], names: set[str]) -> None:
+    """Shared call/result coherence checks, independent of transport size bounds."""
+    pending: set[str] = set()
+    seen: set[str] = set()
+    for message in messages:
+        if message.role == "tool":
+            if message.tool_call_id not in pending:
+                raise ValueError("tool result is not bound to a pending call")
+            pending.remove(message.tool_call_id)
+        else:
+            if pending:
+                raise ValueError("tool call results are incomplete")
+            for call in message.tool_calls or ():
+                if call.id in seen or call.function.name not in names:
+                    raise ValueError("duplicate or undeclared tool call")
+                seen.add(call.id)
+                pending.add(call.id)
+    if pending:
+        raise ValueError("tool call results are incomplete")
 
 
 class ToolDefinitionFunctionV1(ToolTurnDTO):
@@ -171,23 +231,7 @@ class ToolTurnRequestV1(ToolTurnDTO):
                 raise ValueError("selected tool is not declared")
         elif self.tool_choice == "required" and not names:
             raise ValueError("required tool is not declared")
-        pending: set[str] = set()
-        seen: set[str] = set()
-        for message in self.messages:
-            if message.role == "tool":
-                if message.tool_call_id not in pending:
-                    raise ValueError("tool result is not bound to a pending call")
-                pending.remove(message.tool_call_id)
-            else:
-                if pending:
-                    raise ValueError("tool call results are incomplete")
-                for call in message.tool_calls or ():
-                    if call.id in seen or call.function.name not in names:
-                        raise ValueError("duplicate or undeclared tool call")
-                    seen.add(call.id)
-                    pending.add(call.id)
-        if pending:
-            raise ValueError("tool call results are incomplete")
+        validate_tool_history(self.messages, names)
         canonical_tool_json(self.model_dump(mode="json", exclude_none=True))
         return self
 

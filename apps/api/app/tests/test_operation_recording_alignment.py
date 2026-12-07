@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.operation_snapshot_service import OperationSnapshotService
-from app.application.operation_span_projection import elapsed_union
+from app.application.observability.operation_snapshot_service import OperationSnapshotService
+from app.application.observability.operation_span_projection import elapsed_union
 from app.domain.observability.operation_result_projection import (
     goal_execution, goal_evidence, goal_analysis, goal_delivery, record_runtime_versions, stage_result,
 )
@@ -202,8 +202,8 @@ def test_typed_projectors_count_real_results():
 
 
 def test_real_macro_runtime_records_all_five_terminal_layers(tmp_path):
-    from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
-    from app.application.five_layer_runtime import FiveLayerRunOptions
+    from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
+    from app.application.orchestration.five_layer_runtime import FiveLayerRunOptions
     from app.tests.test_five_layer_runtime import _nodes, _Resolver, _state, NOW as CLOCK
 
     sink = JsonlSink(tmp_path)

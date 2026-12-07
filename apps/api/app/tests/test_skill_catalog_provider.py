@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.application.skill_catalog_provider import (
+from app.application.skills.skill_catalog_provider import (
     BUILTIN_SKILL_CATALOG_RELEASE_ID,
     SkillCatalogLookupError,
     get_builtin_skill_catalog_provider,
@@ -43,7 +43,7 @@ def test_builtin_catalog_never_falls_back_from_an_unknown_exact_pin() -> None:
 
 
 def test_catalog_provider_has_no_execution_or_external_provider_dependency() -> None:
-    source = (Path(__file__).parents[1] / "application" / "skill_catalog_provider.py").read_text(
+    source = (Path(__file__).parents[1] / "application" / "skills" / "skill_catalog_provider.py").read_text(
         encoding="utf-8"
     )
 

@@ -7,28 +7,28 @@ import json
 
 import pytest
 
-from app.application.agent_tools import KnowledgeSearchTool
-from app.application.authorized_knowledge_base_snapshot_service import (
+from app.application.execution.agent_tools import KnowledgeSearchTool
+from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.goal_document_admission_context import build_goal_document_admission_context
-from app.application.execution_control_context import ExecutionScopeViolation
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.goal_document_admission_context import build_goal_document_admission_context
+from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.domain.agent_run.goal_execution_resolution import ExecutionResolutionError
 from app.domain.agent_run.budget import ExecutionCancellation
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.goal_knowledge_search_tool import (
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.goal_knowledge_search_tool import (
     GoalKnowledgeCatalogTool,
     GoalKnowledgeSearchTool,
 )
-from app.application.multi_goal_execution_context import (
+from app.application.execution.multi_goal_execution_context import (
     GoalNodeInvocation,
     GoalToolExecutionContext,
 )
-from app.application.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-from app.application.plan_executor import PlanExecutor
+from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.knowledge_base.business_date_review import DocumentTopicReviewV1
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
@@ -44,9 +44,9 @@ from app.tests.test_multi_goal_route_plan_composition import _service as _route_
 from app.tests.test_multi_goal_scope_issuance import _resolved
 from app.tests.test_multi_goal_route_plan_v3 import _GOAL_REGISTRY
 from app.tests.test_authorized_knowledge_base_snapshot import NOW
-from app.application.route_plan_service import RoutePlanningResult
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.knowledge_semantic_analysis import (
+from app.application.query_routing.route_plan_service import RoutePlanningResult
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
@@ -367,7 +367,7 @@ async def test_catalog_goal_reads_complete_active_release_manifest_without_retri
 def test_chat_catalog_goal_delivers_current_manifest_without_public_citations(
     tmp_path, monkeypatch
 ):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 
     _enable_shared_context(monkeypatch)
@@ -598,7 +598,7 @@ async def test_ordinary_topic_fact_evidence_does_not_borrow_another_goal_source(
         handoff.route.goals[1].goal_id: (),
     }
     assert len(retrieval.calls) == 2
-    from app.application.goal_evidence_status import build_goal_evidence_status_batch
+    from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
     from app.domain.evidence.decisions import default_admission_policy
     from app.domain.evidence.ingestion import EvidenceAdmissionGate
 
@@ -645,7 +645,7 @@ async def test_ordinary_topic_fact_evidence_does_not_borrow_another_goal_source(
     ]
     assert status.outcome == "refused"
     assert all(entry.citation_ids == () for entry in status.entries)
-    from app.application.chat_service import _goal_terminal_status_message
+    from app.application.conversation.chat_service import _goal_terminal_status_message
 
     message = _goal_terminal_status_message(status)
     assert "请补充完整公司或主体名称" in message
@@ -765,7 +765,7 @@ async def test_multi_document_handoff_keeps_exact_pairs_through_admission(tmp_pa
 
 
 def test_chat_multi_document_goal_refuses_unknown_freshness(tmp_path, monkeypatch):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 
     _enable_shared_context(monkeypatch)
@@ -815,7 +815,7 @@ def test_chat_multi_document_goal_delivers_only_with_synthetic_known_freshness(
     tmp_path,
     monkeypatch,
 ):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 
     _enable_shared_context(monkeypatch)
@@ -1099,7 +1099,7 @@ async def test_handoff_does_not_release_results_when_grant_expires_during_retrie
 def test_chat_dispatches_handoff_but_does_not_present_unverified_tool_payload(
     tmp_path, monkeypatch, progress_enabled
 ):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
 
     _enable_shared_context(monkeypatch)
     from app.schemas.events import TaskProgressEvent
@@ -1151,7 +1151,7 @@ def test_chat_dispatches_handoff_but_does_not_present_unverified_tool_payload(
 
 
 def test_chat_evidence_gate_refuses_unknown_business_freshness(tmp_path, monkeypatch, caplog):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.tests import test_multi_goal_route_entry_v1 as route_fixture
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 
@@ -1204,7 +1204,7 @@ def test_chat_evidence_gate_refuses_unknown_business_freshness(tmp_path, monkeyp
 
 
 def test_chat_explains_independent_failure_without_exposing_sibling_payload(tmp_path, monkeypatch):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.tests import test_multi_goal_route_entry_v1 as route_fixture
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 
@@ -1282,7 +1282,7 @@ def test_chat_explains_independent_failure_without_exposing_sibling_payload(tmp_
 def test_chat_delivers_only_verified_goal_claims_with_original_citations(
     tmp_path, monkeypatch, progress_enabled
 ):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.schemas.events import TaskProgressEvent
     from app.tests import test_multi_goal_route_entry_v1 as route_fixture
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
@@ -1432,7 +1432,7 @@ def test_chat_partially_delivers_only_independent_verified_goal(
     monkeypatch,
     known_source,
 ):
-    import app.application.chat_service as chat_service
+    import app.application.conversation.chat_service as chat_service
     from app.tests import test_multi_goal_route_entry_v1 as route_fixture
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 

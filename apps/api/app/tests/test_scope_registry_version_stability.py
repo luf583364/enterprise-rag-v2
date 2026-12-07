@@ -68,9 +68,9 @@ def test_version_and_request_restore_stable_across_process_hash_seeds() -> None:
     script = """
 import json
 from app.tests.test_scope_registry_version_stability import _registry
-from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
-from app.application.versioned_scope_registry_provider import VersionedEntityScopeRegistryProvider
-from app.application.runtime_snapshot_provider import RuntimeSnapshotProvider
+from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.query_routing.versioned_scope_registry_provider import VersionedEntityScopeRegistryProvider
+from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotProvider
 from app.core.app_config import AppConfig
 registry = _registry()
 provider = VersionedEntityScopeRegistryProvider(

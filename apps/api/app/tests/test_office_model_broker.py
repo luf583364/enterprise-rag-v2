@@ -86,6 +86,51 @@ def continued_request():
     return value
 
 
+@pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+@pytest.mark.parametrize("phase", ["first", "continued", "no_more_tools"])
+def test_deepseek_public_tool_protocol_disables_thinking_each_turn(model_id, phase):
+    value = request() if phase == "first" else continued_request()
+    value["model"] = model_id
+    if phase == "no_more_tools":
+        value["tool_choice"] = "none"
+    response = reply(tool=phase == "first")
+    response["model"] = model_id
+    response["choices"][0]["message"]["reasoning_content"] = "private reasoning"
+    seen = []
+    generator, client = model(adapter_id="openai_compatible", provider_key="deepseek",
+                              model_id=model_id, response=response, authorize=seen.append)
+    result = generator.complete_tool_turn(value, timeout=1)
+    payload = client.calls[0][1]["payload"]
+    assert payload["thinking"] == {"type": "disabled"}
+    assert payload["max_tokens"] == 128 and payload["model"] == model_id
+    assert payload["messages"] == value["messages"]
+    assert payload["tools"] == value["tools"]
+    assert payload["tool_choice"] == value["tool_choice"]
+    assert len(seen) == 2 and seen[0] == seen[1]
+    assert json.loads(seen[0])["messages"] == value["messages"]
+    assert "reasoning_content" not in result["choices"][0]["message"]
+
+
+@pytest.mark.parametrize("provider,model_id,has_tools", [
+    ("deepseek", "deepseek-flash", False),
+    ("deepseek", "deepseek-v4-pro", False),
+    ("deepseek", "unknown", True),
+    ("openai", "deepseek-flash", True),
+])
+def test_deepseek_tool_mode_does_not_change_other_protocols(provider, model_id, has_tools):
+    value = request()
+    value["model"] = model_id
+    if not has_tools:
+        value["tools"] = []
+        value.pop("tool_choice")
+    response = reply(tool=False)
+    response["model"] = model_id
+    generator, client = model(adapter_id="openai_compatible", provider_key=provider,
+                              model_id=model_id, response=response)
+    generator.complete_tool_turn(value, timeout=1)
+    assert "thinking" not in client.calls[0][1]["payload"]
+
+
 @pytest.mark.parametrize("provider", ["glm", "openai_compatible"])
 def test_full_tool_history_and_definitions_reach_both_policy_boundaries(provider):
     seen, secrets, usage = [], [], {}

@@ -2,19 +2,19 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
 from app.tests.test_multi_goal_route_plan_composition import _service as _multi_goal_service
 from app.tests.test_multi_goal_route_plan_v3 import GOAL_IDS, _proof
 from app.tests.test_multi_goal_scope_issuance import _GOAL_REGISTRY
-from app.application.analysis_directive_state_projector import (
+from app.application.analysis.analysis_directive_state_projector import (
     project_analysis_directive_state,
 )
-from app.application.analysis_shadow_runner import AnalysisShadowRunner
-from app.application.legacy_capability_projector import LegacyCapabilityProjection
-from app.application.route_plan_analysis_directive_resolver import (
+from app.application.analysis.analysis_shadow_runner import AnalysisShadowRunner
+from app.application.conversation.legacy_capability_projector import LegacyCapabilityProjection
+from app.application.query_routing.route_plan_analysis_directive_resolver import (
     RoutePlanAnalysisDirectiveResolver,
 )
-from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
+from app.application.query_routing.route_plan_service import RoutePlanService, RoutePlanningResult
 from app.domain.query_routing.analysis_directive import AnalysisDirective
 from app.tests._analysis_v2_fixtures import (
     attachment_input,

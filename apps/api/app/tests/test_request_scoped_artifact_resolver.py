@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError, model_validator
 
-from app.application.artifact_resolver import (
+from app.application.orchestration.artifact_resolver import (
     ArtifactAccessContext,
     ArtifactAccessDenied,
     ArtifactCapacityExceeded,

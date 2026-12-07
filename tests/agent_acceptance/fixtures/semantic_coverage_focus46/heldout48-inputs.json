@@ -1,0 +1,17 @@
+{
+  "source": "synthetic_inspection",
+  "cases": [
+    {
+      "id": "H01_grounded_unknown",
+      "statement_kind": "inference",
+      "candidate_text": "根据2025年5月的登记，无法确定巡检组在6月是否继续执行检查；需查阅6月的巡检记录才能确认。",
+      "verification_date": "2025-06-01"
+    },
+    {
+      "id": "H02_unsupported_premise_in_advice",
+      "statement_kind": "recommendation",
+      "candidate_text": "依据巡检组已于2025年6月完成西区设备检查这一事实，建议制定后续巡检计划。",
+      "verification_date": "2025-06-01"
+    }
+  ]
+}

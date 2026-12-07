@@ -25,6 +25,7 @@ from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.retrieval.evidence import EvidenceItem
 from app.domain.retrieval.rerank import Reranker, RerankResult
+from app.domain.tokens.embedding_budget import EmbeddingInputBudget
 from app.infrastructure.embedding.base import EmbeddingProvider, embedding_fingerprint
 
 if TYPE_CHECKING:
@@ -261,12 +262,22 @@ class PurposeModelProxy:
         with observe_stage("model.completion", purpose=self.purpose, operation="complete"):
             return self._resolve(None).complete(request)
 
+    def verification_limits(self) -> tuple[int, int, int]:
+        return self._resolve(None).verification_limits()
+
+    def verification_uses_shared_reasoning(self) -> bool:
+        return self._resolve(None).verification_uses_shared_reasoning()
+
 
 @dataclass(frozen=True)
 class PurposeEmbeddingProxy:
     """The existing cached vector store resolves its model for each operation."""
 
     legacy: EmbeddingProvider | None = None
+
+    @property
+    def input_budget(self) -> EmbeddingInputBudget | None:
+        return getattr(self._resolve(), "input_budget", None)
 
     def _resolve(self) -> EmbeddingProvider:
         scope = _scope.get()
@@ -347,6 +358,7 @@ class PurposeRerankProxy:
             items=reranked,
             invocation_count=1 if items else 0,
             inference_ms=max(0, int((time.monotonic() - started) * 1000)),
+            applied=bool(items),
         )
 
 

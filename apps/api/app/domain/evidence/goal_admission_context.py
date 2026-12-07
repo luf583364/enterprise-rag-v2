@@ -15,7 +15,10 @@ from app.domain.agent_run.execution_result import (
     TemporalScope,
 )
 from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
+from app.domain.generation.evidence_table import spreadsheet_section_for_row
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.agent_run.goal_selection import GoalExecutionSelectionBatchV1
+from app.domain.agent_run.knowledge_supplement import GoalKnowledgeSupplementBatchV1
 from app.domain.agent_run.goal_continuation import (
     GoalContinuationCheckpointV2,
     GoalContinuationRefV1,
@@ -111,14 +114,15 @@ class GoalDocumentAdmissionContextV1(ContractModel):
         self,
         processing: GoalDocumentProcessingV1,
         *,
-        batch: GoalExecutionBatchV1,
+        batch: GoalExecutionBatchV1 | GoalExecutionSelectionBatchV1 | GoalKnowledgeSupplementBatchV1,
         grant: AuthorizedScopeGrantV3,
         route: RoutePlanV3,
         scopes: tuple[GoalKnowledgeScopeV1, ...],
     ) -> None:
         # A canonical hash alone cannot attest that a verifier ran. The trusted
         # Execution producer must additionally supply the actual receipt.
-        if type(batch) is not GoalExecutionBatchV1:
+        if type(batch) not in {GoalExecutionBatchV1, GoalExecutionSelectionBatchV1,
+                               GoalKnowledgeSupplementBatchV1}:
             raise ValueError("GOAL_ADMISSION_ORIGINAL_MEMBERSHIP_UNAVAILABLE")
         self._require_processing(processing, batch=batch, grant=grant, route=route, scopes=scopes)
 
@@ -485,6 +489,9 @@ class GoalContentSubjectMatchV1(ContractModel):
     char_start: int = Field(ge=0)
     char_end: int = Field(gt=0)
     excerpt_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    section_heading_candidate_id: ContractId | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
@@ -537,14 +544,29 @@ class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
                 if goal
                 else None
             )
+            source = candidate
+            if match.section_heading_candidate_id is not None:
+                source = candidates.get(match.section_heading_candidate_id)
+                if (
+                    source is None
+                    or candidate is None
+                    or subject is None
+                    or source.node_id != candidate.node_id
+                    or source.goal_id != candidate.goal_id
+                    or source.requirement_id != candidate.requirement_id
+                    or subject.display_label not in (
+                        spreadsheet_section_for_row(source.content, candidate.content) or ""
+                    )
+                ):
+                    raise ValueError("GOAL_CONTENT_TOPIC_EXCERPT_MISMATCH")
             if (
-                candidate is None
+                source is None
                 or subject is None
                 or len(subject.display_label.strip()) < 2
-                or match.char_end > len(candidate.content.text)
+                or match.char_end > len(source.content.text)
                 or match.char_end - match.char_start != len(subject.display_label)
-                or canonical_sha256(candidate.content.text) != match.excerpt_hash
-                or candidate.content.text[match.char_start : match.char_end]
+                or canonical_sha256(source.content.text) != match.excerpt_hash
+                or source.content.text[match.char_start : match.char_end]
                 != subject.display_label
             ):
                 raise ValueError("GOAL_CONTENT_TOPIC_EXCERPT_MISMATCH")

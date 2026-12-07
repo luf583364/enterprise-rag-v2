@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler, EvidenceIngressError
+from app.application.evidence.evidence_assembler import EvidenceAssembler, EvidenceIngressError
 from app.domain.agent_run.execution_result import (
     AggregateMetric,
     AggregateMetricsPayload,

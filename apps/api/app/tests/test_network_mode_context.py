@@ -9,8 +9,8 @@ from pydantic import SecretStr
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 
-from app.application.model_access_runtime import ModelAccessRuntime
-from app.application.network_policy_service import NetworkPolicyError, NetworkPolicyService
+from app.application.model_access.model_access_runtime import ModelAccessRuntime
+from app.application.access.network_policy_service import NetworkPolicyError, NetworkPolicyService
 from app.domain.authorization.capabilities import capabilities_for_roles
 from app.domain.identity.models import StoredSession
 from app.domain.network_policy.contracts import (

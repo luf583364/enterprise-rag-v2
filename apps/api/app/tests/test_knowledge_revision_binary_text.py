@@ -11,7 +11,7 @@ from docx.oxml import OxmlElement
 import fitz
 import pytest
 
-from app.application.knowledge_revision_binary_text import (
+from app.application.knowledge_base.knowledge_revision_binary_text import (
     BinaryRevisionTextUnavailable,
     parse_knowledge_revision_binary_text,
 )

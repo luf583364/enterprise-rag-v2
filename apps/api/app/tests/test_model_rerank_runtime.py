@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app.application.model_request_runtime import ModelCallSources, ModelRequestRuntime
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.model_access.model_request_runtime import ModelCallSources, ModelRequestRuntime
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.network_policy.contracts import (
     EgressGrantCreateV1,

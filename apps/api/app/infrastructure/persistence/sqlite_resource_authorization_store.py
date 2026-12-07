@@ -6,6 +6,8 @@ legacy V1 projection below exists solely for administrator diagnostics.
 
 from __future__ import annotations
 
+from app.domain.db.lf_order_detail import PROTECTED_DETAIL_RULES
+
 from collections import defaultdict
 from datetime import UTC, datetime
 
@@ -172,7 +174,7 @@ class SqliteResourceAuthorizationStore:
                     )
                     or (
                         kind is ResourceType.DATA_QUERY_RULE
-                        and resource_id not in self._data_query_rule_ids
+                        and (resource_id not in self._data_query_rule_ids or resource_id in PROTECTED_DETAIL_RULES)
                     )
                 ):
                     continue

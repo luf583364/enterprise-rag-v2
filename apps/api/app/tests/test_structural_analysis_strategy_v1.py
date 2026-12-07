@@ -1,4 +1,4 @@
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.tests._analysis_v2_fixtures import (
     attachment_input,
     comparison_input,

@@ -2,11 +2,11 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.goal_routing_service import GoalRoutingService
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.route_plan_service import RoutePlanService
-from app.application.resource_authorization_runtime_service import (
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.query_routing.goal_routing_service import GoalRoutingService
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.route_plan_service import RoutePlanService
+from app.application.access.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
 )
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket

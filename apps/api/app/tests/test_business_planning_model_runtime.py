@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
-from app.application.execution_planning_model_sources import execution_planning_request_binding
+from app.application.execution.execution_planning_model_sources import execution_planning_request_binding
 from app.infrastructure.llm.model_runtime_scope import published_model_scope
 from app.infrastructure.persistence.tables import NetworkPolicyAuditRow
 from app.tests.test_business_planning_inputs import fixture, build

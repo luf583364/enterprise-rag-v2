@@ -5,21 +5,21 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.governed_sales_artifact_codecs import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.orchestration.governed_sales_artifact_codecs import (
     EXECUTION_INPUT_ARTIFACT_KIND,
     QUERY_ENVELOPE_ARTIFACT_KIND,
     ROUTE_PLAN_ARTIFACT_KIND,
 )
-from app.application.governed_sales_runtime_artifacts import (
+from app.application.orchestration.governed_sales_runtime_artifacts import (
     GovernedP0SalesRuntimeArtifactBundleV1,
 )
-from app.application.governed_sales_runtime_selection import (
+from app.application.orchestration.governed_sales_runtime_selection import (
     GovernedP0SalesRuntimeSelectionResolver,
     GovernedP0SalesRuntimeSelectionV1,
     GovernedSalesRuntimeSelectionError,
 )
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.analytics.data_quality import SalesLogisticsDataQualityGateRefV1
 from app.domain.db.catalog import build_p0_sales_analytics_catalog

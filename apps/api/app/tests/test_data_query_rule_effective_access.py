@@ -8,8 +8,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.api import effective_access_explain as api
-from app.application.data_query_rule_service import DataQueryRuleService
-from app.application.effective_access_explain_service import EffectiveAccessExplainService
+from app.application.data_services.data_query_rule_service import DataQueryRuleService
+from app.application.access.effective_access_explain_service import EffectiveAccessExplainService
 from app.domain.identity.departments import MembershipType
 from app.domain.knowledge_base.access_grants import GrantStatus, GrantSubjectType, ResourceType
 from app.infrastructure.persistence.department_membership_store import DepartmentMembershipStore

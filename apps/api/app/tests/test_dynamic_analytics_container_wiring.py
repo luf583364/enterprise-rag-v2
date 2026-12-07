@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.container import (
+from app.application.bootstrap.container import (
     _build_governed_dynamic_loop,
     _require_dynamic_planning_request,
 )
-from app.application.execution_planning_model_sources import (
+from app.application.execution.execution_planning_model_sources import (
     ExecutionPlanningRequestBinding,
     current_execution_planning_request_binding,
     current_execution_planning_scope,

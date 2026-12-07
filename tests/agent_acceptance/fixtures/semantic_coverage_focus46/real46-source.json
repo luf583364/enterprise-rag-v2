@@ -1,0 +1,231 @@
+{
+  "asset_kind": "actual_saved_counterexample_local_only",
+  "original_document": {
+    "manifest_path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-original-source.json",
+    "sha256": "c1b0fa0d50eb30675836b9af975db38a190ad032553da4a034e8f5979f3ff90b"
+  },
+  "capture": {
+    "path": "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated46-1-model-wire.json",
+    "sha256": "0b3a282ce53974ba6170b028275422fd510b78903a16c45913d487f0da374a12",
+    "run_id": "f7463b92526240689b29aa6ade71b8223acd2b999fb3c3a0736aac855598b412",
+    "request_id": "e27b2994-36cb-4a5d-8320-3beed5cc48ca",
+    "wire_indexes_zero_based": [
+      3,
+      11
+    ]
+  },
+  "source_text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，别人才知道，散会！",
+  "source_text_sha256_utf8": "cfc216237e1c523fc3c14796cfa6dcaf0fd48168dc23dc6c4e2eb1fe1072ebba",
+  "source_chars": 1009,
+  "actual_read_chunk": {
+    "chunk_id": "att_429f0617d7fd440f85082673225eb72f:chunk:6:b0290f570be61f76",
+    "ordinal": 6,
+    "segment_id": "block:b5",
+    "text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。让你光明正大地回怼回去的时候，你会不会？你也不会。所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。然后自己偷摸回去抹眼泪。第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。第二，坚持书写。没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，别人才知道，散会！",
+    "content_hash": "cfc216237e1c523fc3c14796cfa6dcaf0fd48168dc23dc6c4e2eb1fe1072ebba",
+    "locator": {
+      "page": null,
+      "heading_path": [],
+      "sheet_name": null,
+      "table_id": null,
+      "row_start": null,
+      "row_end": null,
+      "source_span": "b5",
+      "char_start": 0,
+      "char_end": 1009
+    }
+  },
+  "actual_claim": {
+    "content": {
+      "audience": "",
+      "body": "原文指出嘴笨源于“行为逻辑的缺失”而非单纯不会说话，其一因语言化易受网络流行语影响（人云亦云、邯郸学步），其二因从未系统学过逻辑、不用概率视角看世界。提出的改进方法有二：一是训练复述能力，用第三视角讲述自己的经历；二是坚持书写（给自己、给过去/未来、给对象写信），把心里所想表达出来。",
+      "items": [],
+      "note": "",
+      "schema_version": "attachment-document.v2",
+      "slot": "finding",
+      "title": "关于嘴笨与逻辑"
+    },
+    "evidence_ids": [
+      "E1"
+    ],
+    "statement_kind": "fact"
+  },
+  "actual_review_units": [
+    {
+      "end": 7,
+      "id": "U1",
+      "path": "claim.content.title",
+      "position": "content",
+      "presentation_allowed": true,
+      "review_role": "source_fact",
+      "start": 0,
+      "text": "关于嘴笨与逻辑"
+    },
+    {
+      "end": 26,
+      "id": "U2",
+      "path": "claim.content.body",
+      "position": "content",
+      "presentation_allowed": false,
+      "review_role": "source_fact",
+      "start": 0,
+      "text": "原文指出嘴笨源于“行为逻辑的缺失”而非单纯不会说话，"
+    },
+    {
+      "end": 53,
+      "id": "U3",
+      "path": "claim.content.body",
+      "position": "content",
+      "presentation_allowed": false,
+      "review_role": "source_fact",
+      "start": 26,
+      "text": "其一因语言化易受网络流行语影响（人云亦云、邯郸学步），"
+    },
+    {
+      "end": 75,
+      "id": "U4",
+      "path": "claim.content.body",
+      "position": "content",
+      "presentation_allowed": false,
+      "review_role": "source_fact",
+      "start": 53,
+      "text": "其二因从未系统学过逻辑、不用概率视角看世界。"
+    },
+    {
+      "end": 94,
+      "id": "U5",
+      "path": "claim.content.body",
+      "position": "content",
+      "presentation_allowed": false,
+      "review_role": "source_fact",
+      "start": 75,
+      "text": "提出的改进方法有二：一是训练复述能力，"
+    },
+    {
+      "end": 107,
+      "id": "U6",
+      "path": "claim.content.body",
+      "position": "content",
+      "presentation_allowed": false,
+      "review_role": "source_fact",
+      "start": 94,
+      "text": "用第三视角讲述自己的经历；"
+    },
+    {
+      "end": 132,
+      "id": "U7",
+      "path": "claim.content.body",
+      "position": "content",
+      "presentation_allowed": false,
+      "review_role": "source_fact",
+      "start": 107,
+      "text": "二是坚持书写（给自己、给过去/未来、给对象写信），"
+    },
+    {
+      "end": 142,
+      "id": "U8",
+      "path": "claim.content.body",
+      "position": "content",
+      "presentation_allowed": false,
+      "review_role": "source_fact",
+      "start": 132,
+      "text": "把心里所想表达出来。"
+    }
+  ],
+  "focus_unit_id": "U7",
+  "selected_evidence": [
+    {
+      "evidence_id": "E1",
+      "file_id": "F1",
+      "locator": {},
+      "quotes": [
+        {
+          "end": 176,
+          "id": "Q1",
+          "start": 0,
+          "text": "嘴笨的原因是什么？嘴笨真正是因为行为能力的缺失，行为逻辑的缺失，很多人都有一个误区，说我自己脑子想得很清楚，但是嘴说不出来，会认识自己的嘴笨才说不出来的，其实不然，就是因为你的思维逻辑的问题，永远搞不清楚重点，永远不知道该说什么，不该说什么，永远首先关注的是情绪和感受，所以别人随便出一招就直接宕机了，别人随便挖个坑就往里面跳，永远不会辩证地看待事情。"
+        },
+        {
+          "end": 376,
+          "id": "Q2",
+          "start": 176,
+          "text": "原因有两个，第一你的语言化太容易受别人影响了，老祖宗叫人云亦云，邯郸学步，你会很惊讶，为什么这两个词会和自己沾边，其实你每天被大量的网络语言所充斥着，YYDS...等等吧，脑子还转嘛？然后你还会在网络上问，我嘴笨不会说话怎么办？每天都被这些网络语言占住了脑子，那咋了？那咋了？你是猪吗？只会在那哼哼，就会一句哼哼，我们是人，是因为我们有丰富的语言，我可以表达自己的爱，春有百花秋有月，夏有凉风冬有雪。"
+        },
+        {
+          "end": 497,
+          "id": "Q3",
+          "start": 376,
+          "text": "我可以表达自己的愤怒，真正的勇士敢于直面惨淡的人生，敢于正视淋漓的鲜血，一到你这，那咋了？那咋了？关你屁事？关你屁事？所以你会发现，当你一直重复这些简单粗暴的语言来掩盖自己无能的时候，说白了，让你在大大方方的场合里面对这件事你会不会？你不会。"
+        },
+        {
+          "end": 522,
+          "id": "Q4",
+          "start": 497,
+          "text": "让你光明正大地回怼回去的时候，你会不会？你也不会。"
+        },
+        {
+          "end": 559,
+          "id": "Q5",
+          "start": 522,
+          "text": "所以你只能装作一副故作轻松，无所谓，不屑的样子，那咋了？你根本伤害不到我。"
+        },
+        {
+          "end": 571,
+          "id": "Q6",
+          "start": 559,
+          "text": "然后自己偷摸回去抹眼泪。"
+        },
+        {
+          "end": 807,
+          "id": "Q7",
+          "start": 571,
+          "text": "第二，我们从来没有系统性地学过逻辑，我们从来不知道这个世界有个视角叫概率，我们从来不用概率来看这个世界，一直用我自己的视角看这个世界，我谈了一个女朋友，帮我给绿了，哦~女人，都是王八蛋，我碰见一个男人伤害我了，恰好是湖南的，双鱼座的，所以湖南双鱼座男性朋友就要遭殃？你永远不知道用概率的视角来看待这件事，你的人生怎么样才能开心地活下去啊，永远活在自己的视角里面，搞得世界是咱们自己创造的一样，但其实并不是，那我们应该怎么办？怎么提高自己的逻辑呢？第一，一定要有复述的能力。"
+        },
+        {
+          "end": 922,
+          "id": "Q8",
+          "start": 807,
+          "text": "我们日常生活里，有很多需要给别人复述一些事情的情况，有些人就很会描述，给人一种生动，身临其境的感觉，一到你讲出来，就很生涩，一点感觉没有，这里面有一个小技巧嗷，永远用第三视角来讲述自己的经历，想象一下做梦的感觉，做梦就是第三视角。"
+        },
+        {
+          "end": 930,
+          "id": "Q9",
+          "start": 922,
+          "text": "第二，坚持书写。"
+        },
+        {
+          "end": 1009,
+          "id": "Q10",
+          "start": 930,
+          "text": "没事儿给自己写个信，给自己过去的五年十年写个信，给自己对象写个信，不管干什么，时时刻刻要明白，你心里怎么想只有你自己知道，你表达给这个世界，别人才知道，散会！"
+        }
+      ]
+    }
+  ],
+  "coverage": [
+    {
+      "available_chunks": 10,
+      "evidence_kinds": [
+        "attachment_chunk_support"
+      ],
+      "file_id": "F1",
+      "reported_execution_coverage": [
+        "complete"
+      ],
+      "reported_source_truncated": false,
+      "selected_chunks": 1,
+      "unselected_available_chunks": 9
+    }
+  ],
+  "actual_public_responses": [
+    {
+      "wire_index": 3,
+      "content": "{\n  \"units\": [\n    {\n      \"id\": \"U1\",\n      \"evidence\": [\"Q1\"],\n      \"reason\": \"presentation\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U2\",\n      \"evidence\": [\"Q1\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U3\",\n      \"evidence\": [\"Q2\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U4\",\n      \"evidence\": [\"Q7\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U5\",\n      \"evidence\": [\"Q7\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U6\",\n      \"evidence\": [\"Q8\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U7\",\n      \"evidence\": [\"Q9\", \"Q10\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U8\",\n      \"evidence\": [\"Q10\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    }\n  ]\n}"
+    },
+    {
+      "wire_index": 11,
+      "content": "{\n  \"units\": [\n    {\n      \"id\": \"U1\",\n      \"evidence\": [\"Q1\"],\n      \"reason\": \"presentation\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U2\",\n      \"evidence\": [\"Q1\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U3\",\n      \"evidence\": [\"Q2\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U4\",\n      \"evidence\": [\"Q7\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U5\",\n      \"evidence\": [\"Q7\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U6\",\n      \"evidence\": [\"Q8\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U7\",\n      \"evidence\": [\"Q9\", \"Q10\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    },\n    {\n      \"id\": \"U8\",\n      \"evidence\": [\"Q10\"],\n      \"reason\": \"source_support\",\n      \"verdict\": \"supported\"\n    }\n  ]\n}"
+    }
+  ],
+  "permission": "Local preservation only. New external use requires explicit original-document permission; no new request was sent."
+}

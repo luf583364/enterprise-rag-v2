@@ -12,24 +12,24 @@ from fastapi.testclient import TestClient
 
 from app.api import data_platform, observability
 from app.api.auth import get_identity_service, require_authenticated
-from app.application.artifact_resolver import RequestScopedArtifactResolver
-from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.effective_capability_service import EffectiveCapabilityService
-from app.application.governed_analytics_chat_primary import (
+from app.application.orchestration.artifact_resolver import RequestScopedArtifactResolver
+from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.access.effective_capability_service import EffectiveCapabilityService
+from app.application.orchestration.governed_analytics_chat_primary import (
     GovernedAnalyticsChatPrimary,
     request_catalog_for_execution_input,
 )
-from app.application.governed_analytics_five_layer_nodes_v4 import (
+from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import (
     GovernedAnalyticsAnalysisNodeV4,
     GovernedAnalyticsDeliveryNodeV4,
     GovernedAnalyticsEvidenceNodeV4,
     GovernedAnalyticsExecutionNodeV4,
 )
-from app.application.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
-from app.application.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
+from app.application.orchestration.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.execution.plan_executor import PlanExecutor
 from app.core.flags import require_flag
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.delivery_v1 import DeliveryRequestV1

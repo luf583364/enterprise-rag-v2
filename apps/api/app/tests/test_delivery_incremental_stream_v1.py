@@ -11,9 +11,9 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
-from app.application.delivery_incremental_stream_v1 import delivery_chunks
-from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
+from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
+from app.application.delivery.delivery_incremental_stream_v1 import delivery_chunks
+from app.application.delivery.delivery_view_stream_v1 import DeliveryViewCollectorV1
 from app.core.config import FeatureFlags
 from app.schemas.chat import ChatRequest
 from app.schemas.events import (
@@ -36,6 +36,17 @@ def fixture_views():
     _, v2, _ = _deliver(_analysis_output(months=3))
     assert v2 is not None
     return v1, v2
+
+
+def test_presentation_capabilities_are_version_negotiated_without_changing_v1_wire():
+    view = fixture_views()[0]
+    legacy = list(delivery_chunks(view))[0]
+    current = list(delivery_chunks(view, version="delivery-stream.v2"))[0]
+    assert "capabilities" not in legacy.model_dump(mode="json")["payload"]
+    assert current.schema_version == "delivery-stream.v2"
+    assert current.payload.capabilities == view.capabilities
+    assert ChatRequest(message="synthetic", delivery_stream_version="delivery-stream.v2").delivery_stream_version == current.schema_version
+    assert current.payload.expected_content_hash == legacy.payload.expected_content_hash
 
 
 @pytest.mark.parametrize("index", [0, 1])
@@ -133,7 +144,7 @@ def test_failed_or_unsealed_input_never_becomes_draft(options):
 
 
 def test_budget_degrades_explicitly_to_original_final_view(monkeypatch):
-    monkeypatch.setattr("app.application.delivery_incremental_stream_v1.MAX_DELIVERY_CHUNKS", 1)
+    monkeypatch.setattr("app.application.delivery.delivery_incremental_stream_v1.MAX_DELIVERY_CHUNKS", 1)
     events = collect(fixture_views()[0])
     assert not any(isinstance(e, DeliveryChunkEvent) for e in events)
     assert any(getattr(e, "code", None) == "delivery_incremental_budget_exceeded" for e in events)
@@ -189,7 +200,8 @@ def test_flag_contract_and_negotiation(monkeypatch):
 
 @pytest.mark.parametrize(
     "enabled,negotiated,stream",
-    [(e, n, s) for e in (False, True) for n in (False, True) for s in (False, True)],
+    [(e, n, s) for e in (False, True) for n in (None, "delivery-stream.v1", "delivery-stream.v2")
+     for s in (False, True)],
 )
 def test_actual_chat_route_requires_switch_stream_and_version(
     monkeypatch, enabled, negotiated, stream
@@ -233,7 +245,7 @@ def test_actual_chat_route_requires_switch_stream_and_version(
                 message="synthetic",
                 session_id="conversation-1",
                 stream=stream,
-                delivery_stream_version="delivery-stream.v1" if negotiated else None,
+                delivery_stream_version=negotiated,
             ),
             container=container,
             role="analyst",
@@ -245,7 +257,17 @@ def test_actual_chat_route_requires_switch_stream_and_version(
             assert "delivery_chunk" not in response.model_dump_json()
             return
         body = "".join([part async for part in response.body_iterator])
-        assert ("event: delivery_chunk" in body) is (enabled and negotiated)
+        assert ("event: delivery_chunk" in body) is bool(enabled and negotiated)
+        if enabled and negotiated:
+            chunks = [json.loads(line[6:]) for event in body.split("\n\n")
+                      if event.startswith("event: delivery_chunk\n")
+                      for line in event.splitlines() if line.startswith("data: ")]
+            assert chunks and all(chunk["schema_version"] == negotiated for chunk in chunks)
+            begin = chunks[0]["payload"]
+            if negotiated == "delivery-stream.v2":
+                assert begin["capabilities"] == [item.model_dump(mode="json") for item in view.capabilities]
+            else:
+                assert "capabilities" not in begin
         assert body.count("event: answer_view\n") == 1
         assert body.rstrip().endswith('"latency_ms": 1}')
 

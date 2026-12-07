@@ -15,6 +15,7 @@ from PIL import Image
 
 from app.domain.network_policy.contracts import SourceVersionRefV1
 from app.domain.network_policy.errors import EgressPolicyDenied
+from app.domain.ingestion.parsers.base import NeedsOcrError
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
 from app.infrastructure.ocr import model_access_engine as module
 from app.infrastructure.ocr.glm_ocr_engine import GlmOcrError
@@ -331,6 +332,16 @@ def test_invalid_provider_reply_is_safe_failure(image_file, reply):
     with pytest.raises(ProviderRequestFailed) as result:
         h.engine.recognize(str(image_file), content_type="image/png")
     assert str(result.value) == "MODEL_PROVIDER_REJECTED"
+
+
+def test_published_ocr_rejects_misaligned_table_without_retry(image_file):
+    h = engine(image_file, client=FakeClient({"layout_details": [[{
+        "label": "table", "content": "<table><tr><td>Item</td><td>Value</td></tr><tr><td>A</td><td></td><td>42</td></tr></table>"
+    }]]}))
+    with pytest.raises(NeedsOcrError, match="OCR_TABLE_GRID_INCONSISTENT") as error:
+        h.engine.recognize(str(image_file), content_type="image/png")
+    assert error.value.pages == (1,)
+    assert len(h.client.calls) == 1
 
 
 def test_actual_guarded_http_transport_and_no_legacy_transport(image_file, monkeypatch):

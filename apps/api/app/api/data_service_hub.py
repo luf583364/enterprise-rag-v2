@@ -6,8 +6,8 @@ from app.api.auth import get_identity_service, require_authenticated, require_se
 from app.api.console import knowledge_base_runtime
 from app.api.foreign_trade import snapshot as foreign_trade_snapshot
 from app.api.knowledge_base_releases import get_knowledge_base_operations_service
-from app.application.container import get_container
-from app.application.data_service_hub_catalog import (
+from app.application.bootstrap.container import get_container
+from app.application.data_services.data_service_hub_catalog import (
     CatalogSourceError,
     build_catalog,
     project_knowledge,
@@ -15,7 +15,7 @@ from app.application.data_service_hub_catalog import (
     project_rules,
     project_trade,
 )
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal, UserStatus
@@ -60,6 +60,8 @@ def catalog(
 
     def rules():
         guard("data_query_rule_access_v1", "authorization.grant.read")
+        if getattr(container, "data_query_rule_service", None) is None:
+            raise CatalogSourceError(reason="CATALOG_NOT_WIRED")
         return project_rules(
             container.data_query_rule_service.list_rules(actor=actor, management=True)
         )
@@ -80,9 +82,14 @@ def catalog(
 
     def mappings(sources, metrics):
         guard("entity_registry_v1")
+        if getattr(container, "entity_registry_service", None) is None:
+            raise CatalogSourceError(reason="CATALOG_NOT_WIRED")
         return project_mappings(container.entity_registry_service, sources, metrics)
 
-    result = build_catalog((rules, knowledge, trade), mappings, reauthorize)
+    result = build_catalog(
+        (rules, knowledge, trade), mappings, reauthorize,
+        reader_authorities=("queries", "knowledge", "foreign_trade"),
+    )
     if result.resources.status == "unavailable" and result.resources.reason_code not in (
         "CATALOG_DISABLED",
         "CATALOG_READ_FORBIDDEN",

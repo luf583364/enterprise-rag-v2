@@ -102,7 +102,9 @@ def send_glm_ocr_image(
         or isinstance(layout, list)
     ):
         raise ProviderRequestFailed()
-    return _normalize_response(response, requested_start_page=page_number)
+    return _normalize_response(
+        response, requested_start_page=page_number, source_image=payload.get("file"),
+    )
 
 
 class PublishedGlmOcrEngine:

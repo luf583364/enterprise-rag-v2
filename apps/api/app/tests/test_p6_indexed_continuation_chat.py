@@ -9,13 +9,13 @@ from dataclasses import replace
 import anyio
 import pytest
 
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.knowledge_semantic_analysis import (
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
 )
-from app.application.orchestration_runtime import GoalExecutionOutcomeV1
-from app.application.route_plan_service import RoutePlanningResult
+from app.application.orchestration.orchestration_runtime import GoalExecutionOutcomeV1
+from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.schemas.chat import ChatRequest
@@ -117,7 +117,7 @@ def test_chat_indexed_v2_continuation_uses_current_proof_and_keeps_goal_citation
         def now(cls, tz=None):
             return NOW + timedelta(seconds=3)
 
-    monkeypatch.setattr("app.application.chat_service.datetime", FixtureDateTime)
+    monkeypatch.setattr("app.application.conversation.chat_service.datetime", FixtureDateTime)
     completion = _Completion()
     query_sink = _CaptureSink()
     events = _collect(

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.domain.query_routing.hashing import canonical_sha256
 from app.infrastructure.persistence.tables import NetworkPolicyAuditRow
 from app.tests import test_model_request_runtime as legacy_summary

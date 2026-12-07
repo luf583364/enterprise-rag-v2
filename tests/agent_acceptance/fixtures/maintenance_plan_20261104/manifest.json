@@ -1,0 +1,32 @@
+{
+  "case_id": "maintenance-plan-independent-20261104",
+  "frozen_at_utc": "2026-11-04T01:04:51.259983+00:00",
+  "path": "C:/Users/19161/Desktop/合同/东华能源网络安全设备及超融合维保升级方案202604.docx",
+  "sha256": "001f139ae4d1e4521624e8ae26bd18577991afc057c5f5fc221563a19242a2cf",
+  "bytes": 1745262,
+  "prompt": "请分析这份维保升级方案，先给出结论，再概览范围、服务与升级内容、关键条件、缺失或待确认事项和可执行建议，区分原文内容与你的补充建议。",
+  "expected_path": "E:/TraeWorkStation/enterprise-rag-v2/tests/agent_acceptance/fixtures/maintenance_plan_20261104/expected.json",
+  "expected_sha256": "084f51f8f4c38183f20569c77a150040412cb92c9c9286b64afb6f73243c2afa",
+  "structure": {
+    "paragraphs": 74,
+    "tables": [
+      {
+        "rows": 12,
+        "columns": 7
+      },
+      {
+        "rows": 12,
+        "columns": 6
+      }
+    ],
+    "inline_shapes": 11,
+    "media_files": 11
+  },
+  "local_review_scope": "paragraphs and text tables; image pixels not reviewed",
+  "status": "locally_frozen_before_first_model_call; no upload or grant performed by reviewer",
+  "model_input_allowlist": [
+    "original authorized file",
+    "prompt"
+  ],
+  "original_modified": false
+}

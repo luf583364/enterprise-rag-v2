@@ -11,10 +11,10 @@ import pytest
 from sqlalchemy import select
 
 from app.api.chat import chat as chat_endpoint
-from app.application.chat_service import run_chat_stream
-from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
-from app.application.query_envelope_service import QueryEnvelopeService
-from app.application.replay_service import ReplayCaptureContext, ReplayCaptureService
+from app.application.conversation.chat_service import run_chat_stream
+from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
+from app.application.query_routing.query_envelope_service import QueryEnvelopeService
+from app.application.observability.replay_service import ReplayCaptureContext, ReplayCaptureService
 from app.core import config
 from app.core.config import Settings
 from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus

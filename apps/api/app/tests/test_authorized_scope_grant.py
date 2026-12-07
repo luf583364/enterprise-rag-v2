@@ -3,11 +3,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.authorized_scope_service import AuthorizedScopeService
-from app.application.temporary_attachment_scope_resolver import (
+from app.application.access.authorized_scope_service import AuthorizedScopeService
+from app.application.query_routing.temporary_attachment_scope_resolver import (
     TemporaryAttachmentScopeResolutionError,
 )
-from app.application.knowledge_scope_registry_provider import (
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
     ActiveKnowledgeScopeRegistryProvider,
 )
 from app.domain.agent_run.registry import AgentRunRegistry, SourceRegistration

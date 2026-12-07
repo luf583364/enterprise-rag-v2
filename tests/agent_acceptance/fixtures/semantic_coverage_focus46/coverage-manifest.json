@@ -1,0 +1,10 @@
+{
+  "external_calls": 0,
+  "task_limit": 2,
+  "provider_call_limit_including_protocol_repair": 4,
+  "files": {
+    "coverage-inputs.json": "7f5fbfaadd65c98063b83495d278ba0e5ac7be9c1f298fa9bebc664cff79e80a",
+    "coverage-expected.json": "2b9a9e0dcb16f381748623686ba8d86fc93114d95f1a838b2c375d39b7a2b2e6",
+    "inputs.json": "d7a0386eea7a9e06a23c237ffc33747b7351487f54f12bb871fc589e41253c01"
+  }
+}

@@ -4,7 +4,7 @@ import threading
 import anyio
 import pytest
 
-from app.application.execution_progress import (
+from app.application.execution.execution_progress import (
     ExecutionProgress,
     ObservedResult,
     observe_phase,
@@ -120,6 +120,19 @@ def test_stream_failure_preserves_terminal_snapshot_and_original_error():
         assert outcome.value is None
         assert isinstance(outcome.error, ValueError)
         assert str(outcome.error) == "synthetic failure"
+
+    asyncio.run(run())
+
+
+def test_stream_permission_refusal_preserves_original_error_without_marking_internal_failure():
+    async def run():
+        async def denied():
+            raise PermissionError("synthetic access revoked")
+
+        updates = [item async for item in stream_execution_progress(denied, request_id="request-1")]
+        assert updates[-2].status == "refused"
+        assert isinstance(updates[-1].error, PermissionError)
+        assert str(updates[-1].error) == "synthetic access revoked"
 
     asyncio.run(run())
 

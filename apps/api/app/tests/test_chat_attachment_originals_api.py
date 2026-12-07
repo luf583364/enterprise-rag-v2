@@ -14,10 +14,10 @@ from sqlalchemy.exc import OperationalError
 from app.api import attachment_model_runtime, chat_attachment_originals as api
 from app.api.auth import require_authenticated, require_authenticated_or_api_key
 from app.api.chat_attachments import router as attachments_router
-from app.application.chat_attachment_job_service import ChatAttachmentJobService
-from app.application.chat_attachment_service import ChatAttachmentService
-from app.application.container import get_container
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
+from app.application.bootstrap.container import get_container
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.core.config import FeatureFlags, get_settings
 from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.domain.ingestion.parsers.text_parser import TextParser

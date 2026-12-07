@@ -138,7 +138,7 @@ def _worker(directory: Path, phase: str) -> None:
     from app.api.auth import resolve_role
     from app.api.chat import resolve_chat_memory_principal
     from app.api.sessions import resolve_session_principal
-    from app.application.container import get_container
+    from app.application.bootstrap.container import get_container
     from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
     from app.infrastructure.persistence.sqlite_session_message_store import (
         SqliteSessionMessageStore,

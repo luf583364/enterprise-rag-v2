@@ -15,20 +15,20 @@ from app.api.auth import require_authenticated, require_session_capability
 from app.api.knowledge_bases import get_readable_knowledge_base_service
 from app.api.model_access import get_model_access_service
 from app.api.network_policy import network_runtime
-from app.application.container import Container, get_container
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.model_access_runtime import (
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.model_access.model_access_runtime import (
     ModelAccessRuntime,
     PublishedModelSnapshot,
     PurposeModelUnavailable,
 )
-from app.application.model_access_service import ModelAccessError
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.network_source_service import NetworkSourceService
-from app.application.temporary_attachment_scope_resolver import (
+from app.application.model_access.model_access_service import ModelAccessError
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.access.network_source_service import NetworkSourceService
+from app.application.query_routing.temporary_attachment_scope_resolver import (
     TemporaryAttachmentScopeResolutionError,
 )
-from app.application.readable_knowledge_base_service import (
+from app.application.knowledge_base.readable_knowledge_base_service import (
     ReadableKnowledgeBaseForbidden,
     ReadableKnowledgeBaseService,
     ReadableKnowledgeBaseUnavailable,

@@ -6,9 +6,9 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_output import VerifiedDataColumnV1
 from app.domain.agent_run.analysis_output_v2 import (

@@ -13,8 +13,8 @@ API_ROOT = REPO_ROOT / "apps" / "api"
 if str(API_ROOT) not in sys.path:
     sys.path.insert(0, str(API_ROOT))
 
-from app.application.container import Container  # noqa: E402
-from app.application.ingestion_status_reconciliation import (  # noqa: E402
+from app.application.bootstrap.container import Container  # noqa: E402
+from app.application.ingestion.ingestion_status_reconciliation import (  # noqa: E402
     reconcile_stale_ingestion_jobs,
 )
 from app.core.config import get_settings  # noqa: E402

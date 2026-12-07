@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.application.single_invocation_bridge import SingleInvocationBridge
+from app.application.orchestration.single_invocation_bridge import SingleInvocationBridge
 
 
 def test_bridge_invokes_source_once_and_shares_the_exact_result_object() -> None:

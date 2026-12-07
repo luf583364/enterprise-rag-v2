@@ -1,0 +1,17 @@
+{
+  "case_id": "inspection-notice-independent-20261104",
+  "frozen_at_utc": "2026-11-04T00:51:37.730424+00:00",
+  "path": "E:/TraeWorkStation/enterprise-rag-v2/tests/agent_acceptance/fixtures/inspection_notice_20261104/inspection_notice.docx",
+  "sha256": "ebd854a68413187bc99a32bd9c5c8ca7a07eba0a5f3cb4baa0af8ceebfe8f8b7",
+  "bytes": 37440,
+  "prompt": "请把这份通知整理成给接班同事的执行摘要：措施与效果是什么关系，标签怎么使用，复检时间和重新启动有什么要求？再算清一期完成情况，并说明现在能否确定二期已完成多少台。需要补充操作建议的话，请注明是你的建议。",
+  "source_path": "E:/TraeWorkStation/enterprise-rag-v2/tests/agent_acceptance/fixtures/inspection_notice_20261104/source.txt",
+  "source_sha256": "193fd34027f57884b98215de5ce3a15770e4cbbf4c4bed524b0f85461a8964bc",
+  "expected_path": "E:/TraeWorkStation/enterprise-rag-v2/tests/agent_acceptance/fixtures/inspection_notice_20261104/expected.json",
+  "expected_sha256": "6f4384eb33e4d7303fd16efae844310ddea0d370fd6b37810ca216fca4fb2b6d",
+  "status": "local_only_not_uploaded_not_granted_not_sent",
+  "model_input_allowlist": [
+    "docx file contents",
+    "prompt"
+  ]
+}

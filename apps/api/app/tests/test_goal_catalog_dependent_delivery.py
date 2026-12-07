@@ -19,7 +19,7 @@ from app.tests.test_route_plan_cutover import (
 
 
 def _run(tmp_path, monkeypatch, *, known=True, enabled=True, damage=None, upstream_damage=None):
-    import app.application.chat_service as chat
+    import app.application.conversation.chat_service as chat
 
     _enable_shared_context(monkeypatch)
     settings = chat.get_settings()

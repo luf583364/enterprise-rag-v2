@@ -1,4 +1,4 @@
-from app.application.business_service import BusinessCapabilityRouter
+from app.application.data_services.business_service import BusinessCapabilityRouter
 
 
 def test_report_generation_requires_explicit_generation_action():

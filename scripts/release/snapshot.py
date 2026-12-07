@@ -46,7 +46,7 @@ def _sha256(payload: str) -> str:
 
 def build_manifest(*, notes: str = "") -> dict[str, Any]:
     _ensure_api_import_path()
-    from app.application.release_service import compute_manifest_hash
+    from app.application.observability.release_service import compute_manifest_hash
     from app.core.app_config import get_app_config
     from app.core.config import get_settings
 
@@ -124,7 +124,7 @@ def _reranker_name(app_config: Any) -> str:
 def _index_map() -> dict[str, str]:
     """Per-KB active index version ids; legacy KBs use the explicit marker."""
     _ensure_api_import_path()
-    from app.application.container import Container
+    from app.application.bootstrap.container import Container
 
     try:
         container = Container()

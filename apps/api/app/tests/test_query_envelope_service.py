@@ -8,12 +8,12 @@ from pydantic import ValidationError
 from starlette.requests import Request
 
 from app.api.auth import require_authenticated_or_api_key
-from app.application.query_envelope_service import (
+from app.application.query_routing.query_envelope_service import (
     QueryEnvelopeAuthenticationRequired,
     QueryEnvelopeService,
     QueryEnvelopeSessionDenied,
 )
-from app.application.session_message_service import SessionMessageService
+from app.application.conversation.session_message_service import SessionMessageService
 from app.core.config import Settings
 from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.domain.query_routing.query_envelope import (

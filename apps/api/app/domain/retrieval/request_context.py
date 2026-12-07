@@ -18,6 +18,8 @@ class RetrievalRequestContext:
     embedding_fingerprint: str = ""
     embedding_call_count: int = 0
     embedding_latency_ms: int = 0
+    vector_only: bool = False
+    diversify_identifier_sources: bool = False
 
     def __post_init__(self) -> None:
         if not self.normalized_query:
@@ -27,7 +29,7 @@ class RetrievalRequestContext:
         if self.embedding_latency_ms < 0:
             raise ValueError("embedding latency must be non-negative")
         if self.query_vector is None:
-            if self.embedding_call_count or self.embedding_fingerprint:
+            if self.embedding_call_count or self.embedding_fingerprint or self.vector_only:
                 raise ValueError("embedding metadata requires a prepared query vector")
         elif not self.query_vector or not self.embedding_fingerprint:
             raise ValueError("prepared query vector requires an embedding fingerprint")

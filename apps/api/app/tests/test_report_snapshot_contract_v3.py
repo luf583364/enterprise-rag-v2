@@ -9,8 +9,8 @@ import pytest
 from openpyxl import load_workbook
 from pydantic import ValidationError
 
-from app.application.report_snapshot_v3_export import ReportSnapshotV3ExportService
-from app.application.report_snapshot_v3_projection import (
+from app.application.delivery.report_snapshot_v3_export import ReportSnapshotV3ExportService
+from app.application.delivery.report_snapshot_v3_projection import (
     ReportSnapshotV3RenderModelBuilder,
 )
 from app.domain.analytics.metric_registry import governed_metric_by_id

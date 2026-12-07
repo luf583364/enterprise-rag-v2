@@ -10,10 +10,21 @@ SectionStatus = Literal[
     "ready", "partial", "empty", "disabled", "forbidden", "unavailable", "unknown"
 ]
 Text = Annotated[str, Field(min_length=1, max_length=512)]
+CatalogReason = Literal[
+    "CATALOG_DISABLED", "CATALOG_READ_FORBIDDEN", "CATALOG_DEPENDENCY_UNAVAILABLE",
+    "CATALOG_VERSION_CHANGED", "CATALOG_METADATA_UNKNOWN", "CATALOG_LIMIT_EXCEEDED",
+    "CATALOG_NOT_WIRED", "CATALOG_NOT_PREPARED", "CATALOG_AUDIT_UNAVAILABLE",
+]
 
 
 class CatalogModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class CatalogReadIssue(CatalogModel):
+    authority: Literal["queries", "knowledge", "foreign_trade", "entity_registry", "unknown"]
+    status: Literal["disabled", "forbidden", "unavailable", "unknown"]
+    reason_code: CatalogReason
 
 
 class AuthorityRef(CatalogModel):
@@ -117,17 +128,7 @@ T = TypeVar("T")
 class Section(CatalogModel, Generic[T]):
     status: SectionStatus
     observed_at: AwareDatetime | None = None
-    reason_code: (
-        Literal[
-            "CATALOG_DISABLED",
-            "CATALOG_READ_FORBIDDEN",
-            "CATALOG_DEPENDENCY_UNAVAILABLE",
-            "CATALOG_VERSION_CHANGED",
-            "CATALOG_METADATA_UNKNOWN",
-            "CATALOG_LIMIT_EXCEEDED",
-        ]
-        | None
-    ) = None
+    reason_code: CatalogReason | None = None
     items: tuple[T, ...] = ()
 
     @model_validator(mode="after")
@@ -147,6 +148,7 @@ class HubCatalog(CatalogModel):
     resources: Section[ResourceView]
     services: Section[ServiceView]
     mappings: Section[MappingView]
+    issues: tuple[CatalogReadIssue, ...] = ()
 
     @model_validator(mode="after")
     def visible_references(self):

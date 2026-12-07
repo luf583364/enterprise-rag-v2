@@ -5,18 +5,18 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.analysis_passive_shadow import AnalysisPassiveShadow
-from app.application.analysis_shadow_runner import AnalysisShadowRunner
-from app.application.chat_service import _run_doc_answer
-from app.application.delivery_shadow_v1 import DeliveryShadowV1
-from app.application.document_rag_primary_runtime import DocumentRagPrimaryRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_shadow import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.orchestration.analysis_passive_shadow import AnalysisPassiveShadow
+from app.application.analysis.analysis_shadow_runner import AnalysisShadowRunner
+from app.application.conversation.chat_service import _run_doc_answer
+from app.application.delivery.delivery_shadow_v1 import DeliveryShadowV1
+from app.application.orchestration.document_rag_primary_runtime import DocumentRagPrimaryRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_shadow import (
     ExecutionEvidenceShadow,
     capture_capability_result,
 )
-from app.application.knowledge_base_access_guard import (
+from app.application.access.knowledge_base_access_guard import (
     DefaultKnowledgeBaseAccessGuard,
     KnowledgeBaseSourceBinding,
 )
@@ -138,7 +138,7 @@ def test_ordinary_record_reaches_verified_table_citations_and_sse(monkeypatch, f
 
     class Membership:
         def require_membership(self, lineages):
-            from app.application.knowledge_base_evidence_membership import (
+            from app.application.evidence.knowledge_base_evidence_membership import (
                 KnowledgeBaseEvidenceMembershipDenied,
             )
 

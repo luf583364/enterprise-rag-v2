@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.query_log_stream import QueryLogStream, answer_view_text
+from app.application.observability.query_log_stream import QueryLogStream, answer_view_text
 from app.domain.observability.models import QueryLogRecord
 from app.domain.observability.sink import NullSink
 from app.infrastructure.observability.jsonl_sink import JsonlSink
@@ -208,7 +208,7 @@ def test_diagnostics_distinguish_skipped_retrieval_from_a_real_zero_hit_call(
     planner,
     invoked,
 ):
-    from app.application.chat_service import _QueryLogState
+    from app.application.conversation.chat_service import _QueryLogState
 
     sink = JsonlSink(tmp_path)
     observer = _observer(sink)
@@ -257,7 +257,7 @@ def test_actor_filter_applies_before_limit_and_actor_options_cover_old_records(t
 
 def test_historical_unknown_latency_is_excluded_from_runtime_metrics():
     from datetime import date
-    from app.application.overview_service import _p95_metric, _success_metric, _trend_point
+    from app.application.observability.overview_service import _p95_metric, _success_metric, _trend_point
 
     runtime = QueryLogRecord(
         request_id="runtime",
@@ -283,7 +283,7 @@ def test_chat_api_wires_primary_log_for_both_transports(tmp_path, monkeypatch, s
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from app.api.auth import resolve_role
-    from app.application.container import get_container
+    from app.application.bootstrap.container import get_container
     from app.core.config import Settings, get_settings
     from app.core.flags import require_flag
 

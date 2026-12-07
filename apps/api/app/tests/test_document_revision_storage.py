@@ -269,6 +269,26 @@ def test_windows_extended_path_prefix_has_same_containment_identity() -> None:
     assert file_store_module._resolved_path_is_within(outside, anchor) is False
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows legacy path limit")
+def test_windows_deep_revision_storage_keeps_hash_and_scope(tmp_path: Path) -> None:
+    root = tmp_path / ("deep" * 40) / "raw"
+    store = FileStore(root)
+    payload = b"immutable bytes in a deep Windows workspace"
+    digest = _sha256(payload)
+    assert len(str(_blob_path(root, "kb-1", digest))) >= 260
+
+    blob = store.save_revision_blob("kb-1", payload)
+
+    assert blob.storage_ref == f"sha256/{digest[:2]}/{digest}"
+    assert store.save_revision_blob("kb-1", payload) == blob
+    reopened = FileStore(root)
+    assert reopened.read_revision_blob(
+        "kb-1", blob.storage_ref, expected_content_hash=digest
+    ) == payload
+    with pytest.raises(RevisionBlobNotFound):
+        reopened.read_revision_blob("kb-2", blob.storage_ref, expected_content_hash=digest)
+
+
 def test_concurrent_publish_survives_delayed_owner_cleanup(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

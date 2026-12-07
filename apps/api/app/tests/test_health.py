@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import app
 from app.schemas.events import (
     AnswerDeltaEvent,
@@ -17,6 +18,7 @@ def test_healthz_ok():
     body = r.json()
     assert set(body) == {"status", "version"}
     assert body["status"] == "ok"
+    assert body["version"] == __version__ != "0.0.0"
 
 
 def test_health_alias_is_the_same_minimal_public_contract():

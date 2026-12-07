@@ -5,22 +5,22 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.current_five_layer_runtime import (
+from app.application.orchestration.current_five_layer_runtime import (
     CurrentFiveLayerRuntime,
     FiveLayerCancellationRequested,
     FiveLayerScopeExpired,
 )
-from app.application.five_layer_runtime import FiveLayerRunControlV3, FiveLayerRunOptions
-from app.application.governed_analytics_five_layer_nodes_v4 import (
+from app.application.orchestration.five_layer_runtime import FiveLayerRunControlV3, FiveLayerRunOptions
+from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import (
     GovernedAnalyticsAnalysisNodeV4,
     GovernedAnalyticsDeliveryNodeV4,
 )
-from app.application.governed_sales_artifact_codecs import (
+from app.application.orchestration.governed_sales_artifact_codecs import (
     ANALYSIS_OUTPUT_ARTIFACT_KIND,
     ANSWER_VIEW_ARTIFACT_KIND,
     REPORT_SNAPSHOT_ARTIFACT_KIND,
 )
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.budget import ExecutionCancellation

@@ -7,20 +7,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.artifact_resolver import (
+from app.application.orchestration.artifact_resolver import (
     ArtifactAccessContextV3, ArtifactResolverError, RequestScopedArtifactResolver,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.dynamic_analysis_execution_loop import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.orchestration.dynamic_analysis_execution_loop import (
     DynamicAnalysisExecutionLoopV1,
 )
-from app.application.governed_analytics_execution_v2 import (
+from app.application.execution.governed_analytics_execution_v2 import (
     prepare_governed_analysis_step_v1, require_governed_analysis_step_v1,
 )
-from app.application.execution_loop_budget import ExecutionLoopBudgetV1
-from app.application.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
-from app.application.plan_executor import PlanExecutor
-from app.application.synthetic_planning_producer import (
+from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
+from app.application.orchestration.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.execution.synthetic_planning_producer import (
     BuiltinSyntheticSalesProducer, synthetic_planning_artifact_codecs,
 )
 from app.domain.agent_run.budget import ExecutionCancellation

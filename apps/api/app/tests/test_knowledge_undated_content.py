@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.application.goal_document_admission_context import allows_undated_content
+from app.application.evidence.goal_document_admission_context import allows_undated_content
 from app.core.config import FeatureFlags
 from app.tests.test_multi_goal_runtime_handoff import _handoff_runtime
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry

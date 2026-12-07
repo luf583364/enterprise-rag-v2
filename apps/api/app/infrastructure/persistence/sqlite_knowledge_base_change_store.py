@@ -8,7 +8,7 @@ from datetime import datetime
 from functools import wraps
 from typing import ParamSpec, TypeVar
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.domain.knowledge_base.change_jobs import (
@@ -44,6 +44,7 @@ from app.domain.knowledge_base.ports import (
     KnowledgeBaseChangeHead,
     KnowledgeBaseDocumentAdmissionState,
 )
+from app.domain.ingestion.models import IngestionStatus
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import (
     DocumentRevisionRow,
@@ -52,6 +53,7 @@ from app.infrastructure.persistence.tables import (
     KnowledgeBaseContentManifestItemRow,
     KnowledgeBaseContentVersionRow,
     KnowledgeBaseDocumentRow,
+    KnowledgeBaseReleaseRow,
     KnowledgeBaseRow,
     OutboxRow,
 )
@@ -82,6 +84,64 @@ def _translate_operational_failure(
 class SqliteKnowledgeBaseChangeStore:
     def __init__(self, session_factory: SessionFactory) -> None:
         self._sessions = session_factory
+
+    @_translate_operational_failure
+    def resolve_document_owners(self, document_ids: set[str]) -> dict[str, str]:
+        """Resolve historical file locators against every KB, including disabled ones."""
+        with self._sessions() as session:
+            documents = session.execute(
+                select(KnowledgeBaseDocumentRow.document_id, KnowledgeBaseDocumentRow.kb_id)
+                .where(KnowledgeBaseDocumentRow.document_id.in_(document_ids))
+            ).all()
+            legacy = session.execute(
+                select(IngestionJobRow.file_id, IngestionJobRow.kb_id)
+                .where(IngestionJobRow.file_id.in_(document_ids))
+            ).all()
+        owners: dict[str, set[str]] = {}
+        for document_id, kb_id in (*documents, *legacy):
+            owners.setdefault(document_id, set()).add(kb_id)
+        return {key: next(iter(value)) for key, value in owners.items() if len(value) == 1}
+
+    @_translate_operational_failure
+    def readable_document_locations(self, document_ids: set[str]) -> set[tuple[str, str]]:
+        """Current live manifest membership, with the pre-release ingestion seam."""
+        with self._sessions() as session:
+            released = session.execute(
+                select(KnowledgeBaseDocumentRow.kb_id, KnowledgeBaseDocumentRow.document_id)
+                .join(KnowledgeBaseRow, KnowledgeBaseDocumentRow.kb_id == KnowledgeBaseRow.kb_id)
+                .join(KnowledgeBaseReleaseRow, and_(
+                    KnowledgeBaseReleaseRow.kb_id == KnowledgeBaseRow.kb_id,
+                    KnowledgeBaseReleaseRow.release_id == KnowledgeBaseRow.active_release_id,
+                ))
+                .join(KnowledgeBaseContentManifestItemRow, and_(
+                    KnowledgeBaseContentManifestItemRow.kb_id == KnowledgeBaseDocumentRow.kb_id,
+                    KnowledgeBaseContentManifestItemRow.document_id == KnowledgeBaseDocumentRow.document_id,
+                    KnowledgeBaseContentManifestItemRow.content_version_id == KnowledgeBaseReleaseRow.content_version_id,
+                ))
+                .where(
+                    KnowledgeBaseDocumentRow.document_id.in_(document_ids),
+                    KnowledgeBaseRow.status == "active",
+                    KnowledgeBaseRow.migration_state == "release_v1",
+                    KnowledgeBaseRow.emergency_disabled.is_(False),
+                    KnowledgeBaseDocumentRow.emergency_disabled.is_(False),
+                    KnowledgeBaseDocumentRow.tombstoned_at.is_(None),
+                    KnowledgeBaseReleaseRow.status == "ready",
+                    KnowledgeBaseContentManifestItemRow.enabled.is_(True),
+                )
+            ).all()
+            legacy = session.execute(
+                select(IngestionJobRow.kb_id, IngestionJobRow.file_id)
+                .join(KnowledgeBaseRow, IngestionJobRow.kb_id == KnowledgeBaseRow.kb_id)
+                .where(
+                    IngestionJobRow.file_id.in_(document_ids),
+                    KnowledgeBaseRow.status == "active",
+                    KnowledgeBaseRow.migration_state == "legacy",
+                    KnowledgeBaseRow.emergency_disabled.is_(False),
+                    IngestionJobRow.status == IngestionStatus.ready.value,
+                    IngestionJobRow.enabled.is_(True),
+                )
+            ).all()
+        return {tuple(item) for item in (*released, *legacy)}
 
     @_translate_operational_failure
     def inspect_head(self, kb_id: str) -> KnowledgeBaseChangeHead:

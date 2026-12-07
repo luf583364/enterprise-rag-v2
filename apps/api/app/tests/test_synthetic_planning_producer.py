@@ -7,19 +7,19 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.agent_tools import ToolExecutionContextV2
-from app.application.artifact_resolver import (
+from app.application.execution.agent_tools import ToolExecutionContextV2
+from app.application.orchestration.artifact_resolver import (
     ArtifactAccessContextV3,
     ArtifactResolverError,
     BoundArtifactResolverV3,
     RequestScopedArtifactResolver,
 )
-from app.application.execution_control_context import (
+from app.application.execution.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
-from app.application.governed_analytics_execution_v2 import _single_node_plan
-from app.application.synthetic_planning_producer import (
+from app.application.execution.governed_analytics_execution_v2 import _single_node_plan
+from app.application.execution.synthetic_planning_producer import (
     BuiltinSyntheticSalesProducer,
     SyntheticSalesDatasetV1,
     synthetic_planning_artifact_codecs,

@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 SessionFactory = sessionmaker[Session]
 
-_REQUIRED_ALEMBIC_REVISION = "20261022_0059"
+_REQUIRED_ALEMBIC_REVISION = "20261107_0061"
 
 
 class Base(DeclarativeBase):
@@ -54,6 +54,7 @@ def init_db(engine: Engine) -> None:
     # migration mechanism for an existing schema.
     from app.infrastructure.persistence import tables  # noqa: F401
     from app.infrastructure.persistence import managed_skill_tables  # noqa: F401
+    from app.infrastructure.persistence import notification_store  # noqa: F401
 
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())
@@ -62,12 +63,25 @@ def init_db(engine: Engine) -> None:
         _seed_formal_rbac(engine)
         return
 
+    # Keep the pre-notification schema usable while the new capability is off.
+    from app.core.config import get_settings
+    flags = get_settings().flags
+    notification_enabled = flags.notification_center_v1
+    accepted_revisions = {_REQUIRED_ALEMBIC_REVISION}
+    optional_tables = set()
+    if not flags.entity_associations_v1:
+        accepted_revisions.add("20261107_0060")
+        optional_tables.add("entity_registry_association_drafts")
+    if not notification_enabled and not flags.entity_associations_v1:
+        accepted_revisions.add("20261022_0059")
+        optional_tables.update({"system_announcements", "notification_receipts"})
+
     if "alembic_version" in existing_tables:
         with engine.connect() as connection:
             revisions = set(
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalars()
             )
-        if revisions != {_REQUIRED_ALEMBIC_REVISION}:
+        if len(revisions) != 1 or not revisions <= accepted_revisions:
             actual = ", ".join(sorted(revisions)) or "unversioned"
             raise RuntimeError(
                 "database schema revision "
@@ -75,7 +89,7 @@ def init_db(engine: Engine) -> None:
                 "run `alembic upgrade head` before starting"
             )
 
-    missing_tables = set(Base.metadata.tables) - existing_tables
+    missing_tables = set(Base.metadata.tables) - existing_tables - optional_tables
     missing_columns: list[str] = []
     for table_name in sorted(set(Base.metadata.tables) & existing_tables):
         expected = set(Base.metadata.tables[table_name].columns.keys())

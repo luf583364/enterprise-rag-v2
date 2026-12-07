@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.report_artifact_scope_authorizer import ReportArtifactScopeAuthorizer
-from app.application.report_in_app_delivery import ReportInAppDeliveryService
-from app.application.report_version_service import ReportRenderIdentityV4, ReportVersionService
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.report_artifact_scope_authorizer import ReportArtifactScopeAuthorizer
+from app.application.delivery.report_in_app_delivery import ReportInAppDeliveryService
+from app.application.reporting.report_version_service import ReportRenderIdentityV4, ReportVersionService
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.identity.models import UserStatus
 from app.domain.reporting.definition_v1 import (

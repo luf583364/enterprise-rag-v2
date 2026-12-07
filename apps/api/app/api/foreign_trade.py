@@ -5,9 +5,9 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.api.auth import get_identity_service, require_authenticated, require_session_capability
-from app.application.effective_capability_service import AuthorizationContext, CapabilityDenied
-from app.application.foreign_trade_snapshot import read_foreign_trade_snapshot
-from app.application.identity_service import IdentityService
+from app.application.access.effective_capability_service import AuthorizationContext, CapabilityDenied
+from app.application.data_services.foreign_trade_snapshot import read_foreign_trade_snapshot
+from app.application.access.identity_service import IdentityService
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal

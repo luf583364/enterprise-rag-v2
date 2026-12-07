@@ -156,4 +156,5 @@ class PublishedReranker:
             items=reranked,
             invocation_count=1 if items else 0,
             inference_ms=max(0, int((time.monotonic() - started) * 1000)),
+            applied=bool(items),
         )

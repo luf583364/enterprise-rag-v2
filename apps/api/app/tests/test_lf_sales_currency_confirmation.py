@@ -44,11 +44,11 @@ def test_lf_cny_is_versioned_and_does_not_relabel_legacy_sources(metric_id):
 def test_new_standard_report_compiles_current_lf_metric_definition(
     monkeypatch, query, metric_id, version, unit
 ):
-    from app.application.governed_standard_report_coordinator import (
+    from app.application.reporting.governed_standard_report_coordinator import (
         _metric_sources,
         _SALES_QUERY_IDS,
     )
-    from app.application.standard_sales_report_plan_compiler import (
+    from app.application.execution.standard_sales_report_plan_compiler import (
         compile_standard_sales_report_plan,
     )
     from app.domain.reporting.request_plan_v2 import period_policy_v2
@@ -91,19 +91,19 @@ def test_new_standard_report_compiles_current_lf_metric_definition(
 
 @pytest.mark.parametrize("metric_id", ["sales_amount_total", "sales_actual_payable_total"])
 def test_cny_survives_execution_evidence_analysis_and_delivery(monkeypatch, metric_id):
-    from app.application.governed_analytics_execution_v2 import (
+    from app.application.execution.governed_analytics_execution_v2 import (
         compile_governed_lf_analytics_execution_v2,
     )
     from app.tests.test_governed_analytics_execution_v2 import _fixture, _ref
     from app.tests.test_governed_evidence_pipeline_input_v2 import _batch, _run
     from app.tests.test_governed_sales_analysis import _coordinator
-    from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+    from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
     from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
     from app.domain.agent_run.execution_result import RequirementBinding
     from app.domain.agent_run.execution_result_v2 import summarize_content_v2
     from app.domain.analytics.semantic_refs import MetricRefV2
 
-    from app.application.lf_analytics_request import select_lf_metric_request
+    from app.application.data_services.lf_analytics_request import select_lf_metric_request
 
     query_id = select_lf_metric_request(metric_id).query_id
     catalog, closure, grant, directive, runtime, row_refs, field_refs, policies = _fixture(

@@ -18,19 +18,19 @@ from app.api.auth import (
     get_identity_service,
     require_authenticated_or_api_key,
 )
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.api.knowledge_base_releases import (
     get_knowledge_base_operations_service,
     router,
 )
-from app.application.knowledge_base_operations_service import (
+from app.application.knowledge_base.knowledge_base_operations_service import (
     KnowledgeBaseOperationsService,
     KnowledgeBaseReleaseValidationResult,
     RegistryIdentityKnowledgeBaseReleaseAuthorizer,
     RegistryKnowledgeBaseOperationsAuthorizer,
 )
-from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.application.knowledge_base_release_service import KnowledgeBaseReleaseService
+from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
+from app.application.knowledge_base.knowledge_base_release_service import KnowledgeBaseReleaseService
 from app.cli import knowledge_base_release as release_cli
 from app.core.config import get_settings
 from app.domain.knowledge_base.change_jobs import (

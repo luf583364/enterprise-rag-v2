@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.application import governed_analytics_execution_v2 as execution
+from app.application.execution import governed_analytics_execution_v2 as execution
 from app.domain.agent_run.execution_loop import GovernedQueryCandidateV1
 from app.domain.agent_run.execution_result_v2 import AnalyticsReportWindowV1
 from app.domain.analytics.semantic_refs import DimensionRefV2, MetricRefV2

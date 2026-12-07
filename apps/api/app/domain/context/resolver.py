@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from app.domain.analytics.time_model import contains_relative_period_expression
-from app.domain.query_routing.lf_metric_intent import analytical_metric_status, is_metric_only_reply
+from app.domain.query_routing.lf_metric_intent import (
+    LfAnalyticsRequestRejected, analytical_metric_status, file_generation_forbidden,
+    is_metric_only_reply, select_lf_metric_intent,
+)
 from app.domain.context.models import ContextResolution
+from app.domain.context.query_plan import has_explicit_referent
 from app.schemas.chat import ChatTurn
 
 _VERIFY_RE = re.compile(
@@ -22,6 +27,14 @@ _REPLACEMENT_RE = re.compile(
 )
 _CONTRAST_RE = re.compile(r"^不是(?P<old>.+?)[，,]\s*(?:而)?是(?P<target>.+?)[。！？?]*$")
 _YEAR_FOLLOWUP_RE = re.compile(r"^(?:那|那么)?(?P<target>\d{4}\s*年)(?:呢)?[。！？?]*$")
+_PRESENTATION_TARGET_RE = re.compile(
+    r"(?:(?:用|只用)\s*)?(?:表格|列表|编号步骤|流程图|图示|公式|纯文字|普通文字|文字|Markdown|一句话)"
+    r"(?=$|[，,；;。\s])", re.IGNORECASE,
+)
+_LENGTH_FOLLOWUP_RE = re.compile(
+    r"^(?:请)?(?:再|更)?(?:简短|简洁|精简|详细)(?:一?点|一些)"
+    r"(?:[，,]\s*(?:只用|仅用)(?:纯)?文字)?[。！？!?]*$",
+)
 # Surface text substitution only; executable time values still belong to the time guard.
 _EXPLICIT_YEAR_RE = re.compile(r"(?<![A-Za-z0-9])\d{4}\s*年")
 _YEAR_TERM_RE = re.compile(r"(?<![A-Za-z0-9])(?:\d{4}\s*年|今年|本年|去年|前年)")
@@ -76,8 +89,9 @@ _ATTRIBUTE_RE = re.compile(
     r"|系列|种类|类型|款式|指标|库存)"
 )
 _CONTINUATION_CUE_RE = re.compile(
-    r"^(分别|那些|那|还有|另外|其他|其它|以及|具体|详细|再|又|也|顺便|接着)"
+    r"^(分别|那些|那么|那|还有|另外|其他|其它|以及|具体|详细|再|又|也|顺便|接着)"
 )
+_REQUEST_LEAD_RE = re.compile(r"^(?:请)?(?:你)?(?:告诉我|说说|讲讲|说明|介绍|查一下)[，,：:\s]*")
 _SUBJECTLESS_START_RE = re.compile(
     r"^(有没有|有|是|都有|都是|哪些|哪几|哪个|哪种|什么|多少|几种|几款|几个"
     r"|型号|规格|牌号|参数|价格|报价|性能|尺寸|材质|品牌|系列|种类|类型|款式)"
@@ -89,14 +103,65 @@ _STYLE_FOLLOWUP_RE = re.compile(
     r"(?:简单点|说简单点|通俗一点|简短一点)(?:吧|呢|呗)?)[。！？?]*$"
 )
 _REFERENCE_FOLLOWUP_RE = re.compile(r"(?:该|此|这个|上述)(?:订单|产品|记录|对象|方案|标准)")
+_OUTPUT_REFERENCE_ANCHOR = r"(?:上面|上述|前面|前述|刚才|刚刚|上一轮|前一轮|上一条|上条)"
+_REFERENCED_EXPORT_RE = re.compile(
+    rf"(?:请)?(?:把|将){_OUTPUT_REFERENCE_ANCHOR}(?:的)?"
+    r"(?P<scope>(?:全部|所有|完整)?(?:月份|月度数据|结果|数据|表格|明细))"
+    r"(?:导出|保存)(?:成|为)?\s*(?P<format>Excel|xlsx|PDF)(?:文件)?[。！？!?]*",
+    re.IGNORECASE,
+)
+_OUTPUT_REFERENCE_KIND = r"内容|回答|结果|结论|建议|行动建议|分析|文档分析|清单|表格|工作簿|excel|xlsx|输出"
+_OUTPUT_REFERENCE_MODIFIER = r"(?:(?:完整|详细|全面|简要|简短|总体|整体|具体|综合|(?:筛选|生成|更新)后?)(?:的)?)?"
+_OUTPUT_REFERENCE_RE = re.compile(
+    rf"{_OUTPUT_REFERENCE_ANCHOR}(?:的)?[ \t]*{_OUTPUT_REFERENCE_MODIFIER}(?P<direct_kind>{_OUTPUT_REFERENCE_KIND})"
+    # Named output references need an explicit conversational action. A bounded
+    # object stays in this sentence; dots inside names (e.g. file extensions)
+    # do not count as sentence stops. Spatial 'document/interface above' is not
+    # a dialogue reference and does not acquire historical source authority.
+    rf"|(?:^|[。！？!?；;，,：:\n])[ \t]*(?:请(?:你)?[ \t]*)?(?:先|再)?"
+    rf"(?:回到|把|将|根据)[ \t]*{_OUTPUT_REFERENCE_ANCHOR}(?:的)?"
+    r"(?:对|针对|关于)(?:[^。！？!?；;\r\n.]|(?<=\w)\.(?=[A-Za-z0-9])){1,160}?的"
+    rf"{_OUTPUT_REFERENCE_MODIFIER}(?P<named_kind>{_OUTPUT_REFERENCE_KIND})"
+    r"|(?:其余|其他)(?:列|格式|条件|要求|内容|部分|和|与|及|、|的){0,8}(?:保留|不变)",
+    re.IGNORECASE,
+)
+
+
+def references_previous_output(query: str) -> bool:
+    """Recognize explicit output references without choosing a tool or source."""
+    return bool(_OUTPUT_REFERENCE_RE.search(query))
+
+
+def references_previous_answer(query: str) -> bool:
+    return any(match.group("direct_kind") == "回答" for match in _OUTPUT_REFERENCE_RE.finditer(query))
+
+
+def previous_output_kind(query: str) -> Literal["analysis", "workbook"] | None:
+    kinds = {(match.group("direct_kind") or match.group("named_kind") or "").lower()
+             for match in _OUTPUT_REFERENCE_RE.finditer(query)}
+    analysis = bool(kinds & {"分析", "文档分析", "回答"})
+    workbook = bool(kinds & {"表格", "工作簿", "excel", "xlsx"})
+    if analysis == workbook:
+        return None
+    return "analysis" if analysis else "workbook"
+
+
 _INTRO_TOPIC_RE = re.compile(
     r"^(?:请)?(?:简单|简要|简短|详细)?(?:介绍|说明|概述|讲讲|说说)"
     r"(?:一下|下)?(?P<topic>.+?)[。！？?]*$"
 )
 
 
+def has_independent_subject_predicate(query: str) -> bool:
+    return bool(_SUBJECT_PREDICATE_RE.search(query)) and not has_explicit_referent(query)
+
+
 def _is_subjectless_followup(query: str) -> bool:
-    if _SUBJECT_PREDICATE_RE.search(query):  # self-contained → never inherit
+    if (
+        has_explicit_referent(query)
+        or _SUBJECT_PREDICATE_RE.search(query)
+        or has_independent_subject_after_cue(query)
+    ):
         return False
     has_question = bool(_INTERROGATIVE_RE.search(query))
     has_attr = bool(_ATTRIBUTE_RE.search(query))
@@ -107,14 +172,33 @@ def _is_subjectless_followup(query: str) -> bool:
     return False
 
 
+def has_independent_subject_after_cue(query: str) -> bool:
+    cue = _CONTINUATION_CUE_RE.match(query.strip())
+    if not cue or references_previous_output(query):
+        return False
+    body = _REQUEST_LEAD_RE.sub("", query.strip()[cue.end():].lstrip("，,：: "), count=1)
+    if has_explicit_referent(body) or _SUBJECTLESS_START_RE.match(body) or _REFERENCE_FOLLOWUP_RE.search(body):
+        return False
+    subject = _previous_subject(body)
+    return bool(subject and not _RELATIVE_SUBJECT_RE.search(subject)
+                and not re.search(r"刚才|上次|上面|上述|前面|这笔|那笔|这类|那类", subject))
+
+
 def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
     query = query.strip()
     last_user_turn = _last_user_message(history)
     last_substantive_user_turn = _last_substantive_user_message(history)
 
-    replacement, effective = _condition_edit(query, last_substantive_user_turn)
+    if is_presentation_followup(query):
+        replacement = True
+        effective = f"{last_substantive_user_turn.rstrip('。 ')}，{query}" if last_substantive_user_turn else None
+    else:
+        replacement, effective = _condition_edit(query, last_substantive_user_turn)
     if not replacement:
         replacement, effective = _replacement_query(query, last_substantive_user_turn)
+    if not replacement:
+        effective = _referenced_export_query(query, last_substantive_user_turn)
+        replacement = effective is not None
     if replacement:
         return ContextResolution(
             dialogue_act="follow_up" if effective else "clarify",
@@ -248,7 +332,9 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             inherited_context={"previous_query": last_substantive_user_turn},
         )
 
-    if last_substantive_user_turn and _REFERENCE_FOLLOWUP_RE.search(query):
+    if last_substantive_user_turn and (
+        _REFERENCE_FOLLOWUP_RE.search(query) or references_previous_output(query)
+    ):
         return ContextResolution(
             dialogue_act="follow_up",
             standalone_query=f"{last_substantive_user_turn}；{query}",
@@ -296,10 +382,19 @@ def _last_substantive_user_message(history: list[ChatTurn]) -> str | None:
             continue
         if _GREETING_RE.match(content):
             continue
-        if _RETRY_RE.match(content):
+        if is_presentation_followup(content):
             continue
+        retry = _RETRY_RE.match(content)
+        if retry and not _retry_payload(retry):
+            continue
+        if retry:
+            content = _retry_payload(retry)
         feedback = _CORRECTION_PREFIX_RE.match(content)
         if feedback and not content[feedback.end() :].strip("：:，,。！？? "):
+            continue
+        export_query = _referenced_export_query(content, previous)
+        if export_query is not None:
+            previous = export_query
             continue
         if previous and is_metric_only_reply(content) and analytical_metric_status(previous) == "unconfirmed":
             previous = previous.rstrip("。 ") + "；本次指标：" + content
@@ -316,6 +411,20 @@ def _last_substantive_user_message(history: list[ChatTurn]) -> str | None:
         else:
             previous = content
     return previous
+
+
+def _referenced_export_query(query: str, previous: str | None) -> str | None:
+    export = _REFERENCED_EXPORT_RE.fullmatch(query)
+    if not previous or not export or export['format'].lower() not in {'excel', 'xlsx'} or file_generation_forbidden(previous):
+        return None
+    try:
+        if select_lf_metric_intent(previous) is None:
+            return None
+    except LfAnalyticsRequestRejected:
+        return None
+    prior = previous.rstrip("。 ")
+    delivery = f"导出{export['scope']}为 Excel"
+    return prior if prior.endswith(delivery) else prior + "；" + delivery
 
 
 def _retry_payload(match: re.Match[str]) -> str:
@@ -353,6 +462,12 @@ def _substitute_entity(previous_query: str, new_entity: str) -> str | None:
     return previous_query.replace(subject, new_entity, 1)
 
 
+def is_presentation_followup(query: str) -> bool:
+    match = _REPLACEMENT_RE.fullmatch(query) or _CONTRAST_RE.fullmatch(query)
+    return bool(_LENGTH_FOLLOWUP_RE.fullmatch(query) or
+                (match and _PRESENTATION_TARGET_RE.match(match.group('target').strip())))
+
+
 def _replacement_query(query: str, previous: str | None) -> tuple[bool, str | None]:
     match = (
         _REPLACEMENT_RE.fullmatch(query)
@@ -364,6 +479,8 @@ def _replacement_query(query: str, previous: str | None) -> tuple[bool, str | No
     if not previous:
         return True, None
     target = match.group("target").strip()
+    if target.startswith("按"):
+        return True, None
     year = _YEAR_TERM_RE.match(target)
     if year:
         years = list(_YEAR_TERM_RE.finditer(previous))
@@ -391,16 +508,47 @@ def _condition_edit(query: str, previous: str | None) -> tuple[bool, str | None]
     """Fold explicit user edits only; assistant answers never supply task conditions."""
     value = query.strip("。！？? ")
     dimension = re.fullmatch(r"(?:再|也)?按(.{1,20})(?:拆一下|拆分|分组|细分)", value)
+    add_dimension = re.fullmatch(
+        r"(?:保留按([^，,；;。]{1,20})[，,]\s*)?(?:再|也)?(?:增加|添加|新增)([^，,；;。]{1,20}?)(?:维度|分组)", value)
+    regroup = re.fullmatch(r"(?:把分组)?(?:改成|改为|换成)(?:只)?按([^，,；;。]{1,20})(?:分组|拆分|细分)", value)
     add = re.fullmatch(r"(.{1,20})(?:也一起看|也看看|也看一下)", value)
     replace = re.fullmatch(r"不要(.{1,20})[，,]\s*(?:改成|改为|只看)(.{1,20})", value)
-    if not (dimension or add or replace):
+    if not (dimension or add_dimension or regroup or add or replace):
         return False, None
     if not previous:
         return True, None
+    if add_dimension:
+        kept, added = add_dimension.groups()
+        if kept and not re.search(r"按" + re.escape(kept) + r"(?=分组|拆分|细分|[，,；;。]|$)", previous):
+            return True, None
+        value = f"再按{added}分组"
+    if regroup:
+        matches = list(re.finditer(r"按([^，,；;。]{1,20}?)(?=分组|拆分|细分|拆一下|[，,；;。]|$)", previous))
+        if len(matches) != 1:
+            return True, None
+        group = matches[0]
+        return True, previous[:group.start(1)] + regroup[1] + previous[group.end(1):]
     if replace:
         old, new = replace.groups()
-        if old not in previous:
+        if old.startswith("按") and old.endswith("了") and old not in previous:
+            old = old[:-1]
+        if previous.count(old) != 1:
             return True, None
+        if old.startswith("按") and new.startswith("只按"):
+            grouping = r"(?:再|也)?按[^，,；;。]{1,20}?(?:分组|拆分|细分|拆一下)?(?=[，,；;。]|$)"
+            matches = list(re.finditer(grouping, previous))
+            if not matches or not any(match.group().removeprefix("再").startswith(old) for match in matches):
+                return True, None
+            # Do not erase another '按…' instruction as though it were a grouping.
+            if any(match.group().removeprefix("再").removeprefix("也") not in {old, new.removeprefix("只")}
+                   and not re.search(r"(?:分组|拆分|细分|拆一下)$", match.group()) for match in matches):
+                return True, None
+            parts, start = [], 0
+            for index, match in enumerate(matches):
+                parts.extend((previous[start:match.start()], new if index == 0 else ""))
+                start = match.end()
+            parts.append(previous[start:])
+            return True, re.sub(r"[，,；;]+(?=[，,；;。]|$)", "", "".join(parts))
         if old in {"同比", "环比"} and new in {"同比", "环比"}:
             # A relative baseline depends on the comparison operator; re-resolve it downstream.
             if len(_YEAR_TERM_RE.findall(previous)) > 1:
@@ -408,7 +556,9 @@ def _condition_edit(query: str, previous: str | None) -> tuple[bool, str | None]
             previous = re.sub(r"与第?[一二三四1-4]季度(?:同比|环比)", new, previous)
             previous = re.sub(r"(?:同比|环比)(?:第?[一二三四1-4]季度)?", new, previous)
             return True, previous
-        return True, previous.replace(old, new)
+        return True, previous.replace(old, new, 1)
+    if any(part.strip("。 ") == value for part in re.split(r"[；;]", previous)):
+        return True, previous
     return True, previous.rstrip("。 ") + "；" + value + "。"
 
 

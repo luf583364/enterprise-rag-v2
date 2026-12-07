@@ -11,8 +11,8 @@ from app.api.auth import (
     get_authorization_context_or_api_key,
     require_authenticated_or_api_key,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.knowledge_base_operations_service import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.knowledge_base.knowledge_base_operations_service import (
     CreateKnowledgeBaseProfileDraftRequest,
     KnowledgeBaseCandidateIndexBuildOperationRequest,
     KnowledgeBaseFirstReleaseProfile,
@@ -30,9 +30,11 @@ from app.application.knowledge_base_operations_service import (
     KnowledgeBaseOperationsService,
     KnowledgeBaseReleaseValidationResult,
 )
-from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.application.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
+from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
+from app.application.knowledge_base.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
 from app.domain.identity.models import IdentityPrincipal
+from app.domain.ingestion.parsers.base import XlsxTableBoundaryReview
+from app.domain.ingestion.parsers.text_parser import TEXT_DECODE_FAILED_MESSAGE
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.releases import (
     KnowledgeBaseActivationEvent,
@@ -601,7 +603,9 @@ def _invoke(operation: Callable[[], _T]) -> _T:
     try:
         return operation()
     except KnowledgeBaseOperationsError as exc:
-        raise _operation_http_error(exc.code) from None
+        raise _operation_http_error(
+            exc.code, ocr_pages=exc.ocr_pages, xlsx_boundary_review=exc.xlsx_boundary_review,
+        ) from None
     except HTTPException:
         raise
     except Exception:
@@ -612,7 +616,10 @@ def _auth_session_id(principal: IdentityPrincipal) -> str | None:
     return principal.session_id if principal.credential_kind == "auth_session" else None
 
 
-def _operation_http_error(code: str) -> HTTPException:
+def _operation_http_error(
+    code: str, *, ocr_pages: tuple[int, ...] = (),
+    xlsx_boundary_review: XlsxTableBoundaryReview | None = None,
+) -> HTTPException:
     safe_code = KnowledgeBaseOperationsError(code).code
     status_code = {
         "KNOWLEDGE_BASE_CHANGE_JOB_NOT_FOUND": 404,
@@ -623,6 +630,9 @@ def _operation_http_error(code: str) -> HTTPException:
         "KNOWLEDGE_BASE_CHANGE_RETRY_EXHAUSTED": 409,
         "KNOWLEDGE_BASE_RELEASE_CONFLICT": 409,
         "KNOWLEDGE_BASE_WORKFLOW_CONFLICT": 409,
+        "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE": 409,
+        "KNOWLEDGE_BASE_TEXT_DECODE_FAILED": 409,
+        "KNOWLEDGE_BASE_XLSX_TABLE_BOUNDARY_REVIEW_REQUIRED": 409,
         "KNOWLEDGE_BASE_RELEASE_VALIDATION_FAILED": 409,
         "KNOWLEDGE_BASE_PROFILE_REQUIRED": 409,
         "KNOWLEDGE_BASE_NOTHING_TO_PUBLISH": 409,
@@ -633,10 +643,18 @@ def _operation_http_error(code: str) -> HTTPException:
         "KNOWLEDGE_BASE_RELEASE_BUILDER_UNAVAILABLE": 503,
         "KNOWLEDGE_BASE_OPERATION_UNAVAILABLE": 503,
     }.get(safe_code, 503)
+    message = "knowledge base operation rejected"
+    if safe_code == "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE" and ocr_pages:
+        pages = "、".join(map(str, ocr_pages))
+        message = f"PDF 第 {pages} 页的 OCR 未完成，无法构建完整索引。"
+    elif safe_code == "KNOWLEDGE_BASE_TEXT_DECODE_FAILED":
+        message = TEXT_DECODE_FAILED_MESSAGE
+    elif safe_code == "KNOWLEDGE_BASE_XLSX_TABLE_BOUNDARY_REVIEW_REQUIRED" and xlsx_boundary_review:
+        message = xlsx_boundary_review.message()
     return HTTPException(
         status_code=status_code,
         detail={
             "code": safe_code,
-            "message": "knowledge base operation rejected",
+            "message": message,
         },
     )

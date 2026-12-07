@@ -6,20 +6,20 @@ from pathlib import Path
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.attachment_targeted_primary_runtime import (
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.orchestration.attachment_targeted_primary_runtime import (
     AttachmentTargetedPrimaryError,
     AttachmentTargetedPrimaryRuntime,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
-from app.application.plan_executor import PlanExecutor
-from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
-from app.application.temporary_attachment_targeted_plan_compiler import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.orchestration.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.execution.temporary_attachment_targeted_plan_compiler import (
     AttachmentTargetedExecutionPlanCompiler,
 )
-from app.application.temporary_attachment_targeted_tool import TemporaryAttachmentTargetedTool
+from app.application.execution.temporary_attachment_targeted_tool import TemporaryAttachmentTargetedTool
 from app.domain.agent_run.execution_result import RuntimeRef
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.plan_validator import PlanValidator

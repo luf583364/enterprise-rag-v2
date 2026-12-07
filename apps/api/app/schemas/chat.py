@@ -5,13 +5,13 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from app.domain.workspace.models import WorkspaceMode
 from app.domain.network_policy.contracts import AnswerMethod
 from app.domain.query_routing.pending_state import PendingRouteResume
 from app.domain.query_routing.query_envelope import AnalysisOutputArtifactRefV2
-from app.schemas.events import CitationItem, RouteClarificationEvent, OfficeSkillRunEventV1
+from app.schemas.events import WireCitation, RouteClarificationEvent, OfficeSkillRunEventV1
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.skill_runtime.manifest import SkillPinV1
 from app.domain.skill_runtime.office import OfficeFormat
@@ -19,7 +19,7 @@ from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
 
 
 class OfficeSkillSelectionV1(ContractModel):
-    """Untrusted task-local selection; the server revalidates pin, grant and input."""
+    """Legacy request shape retained so the retired feature can return an explicit rejection."""
     pin: SkillPinV1
     output_format: OfficeFormat = "docx"
     title: str = Field(default="会议纪要", min_length=1, max_length=200)
@@ -36,9 +36,14 @@ class InstructionSkillSelectionV1(ContractModel):
 class ChatTurn(BaseModel):
     role: str
     content: str
+    _knowledge_citations: tuple[dict, ...] = PrivateAttr(default=())
+
+
+from app.domain.model_access.reasoning import ReasoningEffort
 
 
 class ChatRequest(BaseModel):
+    reasoning_effort: ReasoningEffort | None = None
     network_contract_version: Literal["network-policy.v1"] | None = None
     answer_method: AnswerMethod | None = None
     expected_network_binding_revision: int | None = Field(default=None, strict=True, ge=0)
@@ -70,7 +75,8 @@ class ChatRequest(BaseModel):
     client_correlation_id: str | None = Field(default=None, min_length=1, max_length=64)
     execution_progress_version: Literal["execution-task-progress.v2"] | None = None
     report_delivery_progress_version: Literal["report-delivery-progress.v1"] | None = None
-    delivery_stream_version: Literal["delivery-stream.v1"] | None = None
+    delivery_stream_version: Literal["delivery-stream.v1", "delivery-stream.v2"] | None = None
+    verified_section_stream_version: Literal["verified-section-stream.v1"] | None = None
     expected_session_revision: int | None = Field(default=None, ge=0)
     clarification_resume: PendingRouteResume | None = None
 
@@ -145,6 +151,6 @@ class ChatResponse(BaseModel):
     office_skill_run: OfficeSkillRunEventV1 | None = None
     table: dict | None = None
     route: str = ""
-    citations: list[CitationItem] = Field(default_factory=list)
+    citations: list[WireCitation] = Field(default_factory=list)
     request_id: str = ""
     clarification: RouteClarificationEvent | None = None

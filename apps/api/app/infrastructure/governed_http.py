@@ -210,11 +210,15 @@ class GovernedHttpClient:
         started = time.monotonic()
         deadline = started + timeout
         host, port = policy.check_url(url)
-        authorize()
         timed_out = Event()
-        stage, size = "dns", 0
+        stage, size = "authorize", 0
         try:
-            addresses = _resolve(host, port, deadline - time.monotonic())
+            authorize()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError()
+            stage = "dns"
+            addresses = _resolve(host, port, remaining)
             if not addresses:
                 raise DestinationDenied()
             for address in addresses:
@@ -230,7 +234,10 @@ class GovernedHttpClient:
             timer = None
             response = None
             try:
+                stage = "authorize"
                 authorize()
+                if time.monotonic() >= deadline:
+                    raise TimeoutError()
                 stage = "prepare"
                 request_headers = {"Accept": "application/json", **(headers or {})}
                 if any(
@@ -323,7 +330,7 @@ class GovernedHttpClient:
             self._log_failure(failure, stage=stage, started=started, response_bytes=size)
             raise failure from None
         except (OSError, http.client.HTTPException, ValueError) as exc:
-            if isinstance(exc, DestinationDenied):
+            if stage == "authorize" or isinstance(exc, DestinationDenied):
                 raise
             if timed_out.is_set():
                 failure = ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")

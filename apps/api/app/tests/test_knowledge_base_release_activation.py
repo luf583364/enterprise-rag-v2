@@ -8,11 +8,11 @@ from typing import Callable
 import pytest
 from sqlalchemy import func, select, text
 
-from app.application.knowledge_base_release_service import (
+from app.application.knowledge_base.knowledge_base_release_service import (
     KnowledgeBaseReleaseActivationRequest,
     KnowledgeBaseReleaseService,
 )
-from app.application.knowledge_base_operations_service import (
+from app.application.knowledge_base.knowledge_base_operations_service import (
     RegistryIdentityKnowledgeBaseReleaseAuthorizer,
 )
 from app.domain.knowledge_base.errors import (

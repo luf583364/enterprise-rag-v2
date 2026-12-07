@@ -84,6 +84,7 @@ _EXPLICIT_MONTH_RANGE_RE = re.compile(
     r"(?:(?P<end_year>(?:19|20)\d{2})\s*年\s*)?"
     r"(?P<end_month>[一二三四五六七八九十]{1,3}|1[0-2]|0?[1-9])\s*(?:月|月份)"
 )
+_YEAR_PREFIX_MONTHS_RE = re.compile(r"((?:19|20)\d{2})\s*年(?:的)?\s*前\s*([一二两三四五六七八九十\d]{1,3})\s*个?\s*月")
 _YEAR_RANGE_RE = re.compile(r"((?:19|20)\d{2})\s*年?\s*(?:到|至|[-~])\s*((?:19|20)\d{2})\s*年?")
 _QUARTER_RE = re.compile(
     r"((?:19|20)\d{2})?\s*年?\s*(?:第\s*)?([一二三四1-4])\s*(?:季度|季)|"
@@ -339,6 +340,16 @@ def resolve_time_expression(
             ),
             granularity=granularity,
         )
+
+    prefix_months = _YEAR_PREFIX_MONTHS_RE.search(normalized)
+    if prefix_months:
+        year = int(prefix_months[1])
+        count_text = prefix_months[2]
+        count = int(count_text) if count_text.isdigit() else _CHINESE_NUMBERS.get(count_text.replace("两", "二"), 0)
+        if len(years) != 1 or not 1 <= count <= 12:
+            return TimeResolution(granularity=granularity, missing_slots=["time_range"])
+        return TimeResolution(time_range=TimeRange(period_type="custom", start=date(year, 1, 1),
+                                                   end=_calendar_month(year, count).end), granularity=granularity)
 
     month = _MONTH_RE.search(normalized)
     if month:

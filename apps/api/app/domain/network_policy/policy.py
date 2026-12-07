@@ -27,7 +27,7 @@ from app.domain.network_policy.contracts import (
 from app.domain.network_policy.targets import parse_target, DestinationDenied
 
 if TYPE_CHECKING:
-    from app.application.effective_capability_service import AuthorizationContext
+    from app.application.access.effective_capability_service import AuthorizationContext
 
 
 # One predicate for model input, derived text and search keywords. This checks

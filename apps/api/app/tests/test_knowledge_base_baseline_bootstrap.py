@@ -133,7 +133,7 @@ class _Store:
 
 
 def _service(source=None, blobs=None, store=None):
-    from app.application.knowledge_base_baseline_service import (
+    from app.application.knowledge_base.knowledge_base_baseline_service import (
         KnowledgeBaseBaselineService,
     )
 
@@ -461,7 +461,7 @@ def test_baseline_cli_requires_explicit_plan_hash_and_has_no_all_write_mode(
 
 
 def _sqlite_service(tmp_path: Path):
-    from app.application.knowledge_base_baseline_service import KnowledgeBaseBaselineService
+    from app.application.knowledge_base.knowledge_base_baseline_service import KnowledgeBaseBaselineService
     from app.infrastructure.persistence.sqlite_knowledge_base_baseline_source import (
         SqliteLegacyKnowledgeBaseBaselineSource,
     )

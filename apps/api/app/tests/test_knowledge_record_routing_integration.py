@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.application.goal_execution_resolver import GoalExecutionResolver
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.tests.test_database_routing_delivery_integration import _setup
 
 

@@ -2,9 +2,9 @@
 
 import pytest
 
-from app.application.chat_service import _db_answer_text
-from app.application.db_service import DbService
-from app.application.legacy_capability_projector import _db_status
+from app.application.conversation.chat_service import _db_answer_text
+from app.application.data_services.db_service import DbService
+from app.application.conversation.legacy_capability_projector import _db_status
 from app.domain.db.catalog import build_query_catalog
 from app.domain.observability.sink import NullSink
 from app.tests.test_db_catalog_policy import _config_with_catalog, _order_catalog_item

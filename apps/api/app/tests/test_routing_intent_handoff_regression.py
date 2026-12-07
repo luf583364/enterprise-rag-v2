@@ -15,6 +15,10 @@ from app.tests.test_semantic_task_context import Generator, proposal, runtime
     "我准备看2025年第二季度PP销量，先不要查询，只告诉我你理解的需求。",
     "先不要查询订单RD00000000，只复述你理解的需求。",
     "先不要检索报销制度，只解释你对查找差旅报销材料这个需求的理解。",
+    "先不要读取文件，不生成文件，也不要查询数据；只解释接下来怎样核对表格内容，简短说明即可。",
+    "无需检索，只说明处理方案。", "暂时别执行，仅告诉我核对的方法。",
+    "先不要查询。",
+    "先不要查询2025年第二季度的销售额。",
 ])
 @pytest.mark.parametrize("operational", [False, True])
 def test_explanation_is_zero_business_goal_even_with_available_capability(query, operational):
@@ -32,6 +36,8 @@ def test_explanation_is_zero_business_goal_even_with_available_capability(query,
     "不要只解释，请直接查询2025年销售额。", "不要查物流，只查销售。",
     "不要导出Excel，只展示结果。", "改写这句话：“先不要查询，只解释需求。”",
     "解释这段引用文字：\"不要查询\"。",
+    "不生成文件，只解释合同付款条款。", "不要读取附件，只说明核对方法，同时查询销售额。",
+    "改写这句话：‘不要读取文件，只解释核对方法。’",
 ])
 def test_negative_scope_is_not_a_global_execution_ban(query):
     assert not requests_requirement_explanation(query)
@@ -58,7 +64,7 @@ def test_negative_scope_pairs_reach_correct_route(query, goal):
 @pytest.mark.parametrize("metric", ["PP销量", "销售额"])
 def test_explanation_stream_does_not_dispatch_retrieve_or_query(monkeypatch, operational, metric):
     from unittest.mock import Mock
-    from app.application.goal_execution_resolver import GoalExecutionResolver
+    from app.application.execution.goal_execution_resolver import GoalExecutionResolver
     from app.schemas.chat import ChatRequest
     from app.schemas.events import ErrorEvent, RouteEvent
     from app.tests.test_route_plan_cutover import _collect, _answer_text, _FixedRoutePlanService, _enable_shared_context
@@ -150,3 +156,22 @@ def test_history_prompt_explains_condition_edits_without_relaxing_confidence():
         assert LlmQueryRewriter(generator).requires_history("不要销售额，只看销量。") is expected
         generator.generate.assert_called_once()
         assert "没有重述完整任务" in generator.generate.call_args.args[0]
+
+
+def test_named_document_repair_locates_original_subject_without_widening_scope():
+    query = '仅根据《产品资料(一).docx》介绍企业，不使用其他文件。'
+    task = proposal(query)
+    task['requirements'][0]['goal_type'] = 'knowledge.question_answer'
+    task['requirements'][0]['output_intent'] = 'answer'
+    task['requirements'][0]['subjects'] = []
+    repaired = json.loads(json.dumps(task))
+    label = '产品资料(一).docx'
+    start = query.index(label)
+    repaired['requirements'][0]['subjects'] = [{'subject_id':'document-1', 'label':label,
+        'span':{'start':start,'end':start+len(label)}}]
+    generator = Generator([task, repaired])
+    result = json.loads(LlmSemanticUnderstander(generator, contract_version='v2').generate(
+        query, [], semantic_goals=('knowledge.question_answer',)))
+    assert len(generator.calls) == 2
+    assert 'named_documents' in generator.calls[1] and label in generator.calls[1]
+    assert result['goal_candidates'][0]['subject_mentions'][0]['label'] == label

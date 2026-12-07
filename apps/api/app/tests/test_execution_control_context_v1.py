@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.execution_control_context import (
+from app.application.execution.execution_control_context import (
     ExecutionScopeViolation,
     bind_execution_plan,
     build_execution_control_context,

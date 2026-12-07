@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.artifact_resolver import ResolvedKnowledgeBaseRetrievalArtifacts
-from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
-from app.application.retrieval_service import RetrievalService
+from app.application.orchestration.artifact_resolver import ResolvedKnowledgeBaseRetrievalArtifacts
+from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.domain.ingestion.parsers.base import MergedRange, ParsedTable
 from app.domain.knowledge_base.documents import ContentVersionManifestItem
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
@@ -65,6 +65,47 @@ def test_explicit_multilevel_merged_header_preserves_leaf_and_group_labels():
     assert result.data_row_start == 2
     assert len(result.rows) == 1
     assert result.rows[0].cells == {"型号": "GQ35", "性能 / 强度": "3500", "性能 / 模量": "230"}
+
+
+def test_table_text_retains_unnamed_columns_without_inventing_fact_fields():
+    table = preprocess_table(ParsedTable(
+        table_id="limits",
+        page=3,
+        raw_matrix=[
+            ["", "限值（mm）", "许可"],
+            ["有行名但无值", "", ""],
+            ["", "", ""],
+            ["校准件", "0", "否"],
+        ],
+    ))
+    assert [row.row_id for row in table.rows] == ["r1", "r3"]
+    assert table.headers[0] == ""
+    assert table.rows[1].cells == {"限值(mm)": "0", "许可": "否"}
+
+    records = render_table_text_records(table, kb_id="kb", file_id="doc", file_name="limits.pdf")
+    assert [record.metadata["source_span"] for record in records] == ["p3:r1", "p3:r3"]
+    assert "第1列=有行名但无值" in records[0].text
+    assert "第1列=校准件; 限值(mm)=0; 许可=否" in records[1].text
+
+
+def test_duplicate_table_headers_never_overwrite_a_literal_column_name():
+    table = preprocess_table(ParsedTable(
+        table_id="sizes",
+        raw_matrix=[["项目", "尺寸", "尺寸", "尺寸#1"], ["试样", "10", "20", "30"]],
+    ))
+    assert len(set(table.headers)) == 4
+    assert list(table.rows[0].cells.values()) == ["试样", "10", "20", "30"]
+    assert table.rows[0].cells["尺寸#1"] == "30"
+
+
+def test_empty_merged_corner_does_not_turn_first_data_row_into_headers():
+    table = preprocess_table(ParsedTable(
+        table_id="sizes",
+        raw_matrix=[["", "型号A", "型号B"], ["", "12K", "24K"], ["行业", "", ""]],
+        merged_ranges=[MergedRange(row_start=0, row_end=1, col_start=0, col_end=0)],
+    ))
+    assert table.header_row_indices == [0]
+    assert table.rows[0].cells == {"型号A": "12K", "型号B": "24K"}
 
 
 def test_vertical_body_merge_does_not_extend_headers_into_data():
@@ -197,6 +238,42 @@ def test_pinned_row_receives_original_starting_rows_with_exact_lineage_and_no_re
     assert vector.reads == [(COLLECTION, "doc", REF.kb_id, 513)]
     assert pack.context_selected_count == 3
     assert pack.context_tokens == sum(estimate_tokens(item.text) for item in pack.items)
+
+
+@pytest.mark.parametrize("same_table,filled,filtered,expected", [
+    (True, True, False, ["r46", "r47"]),
+    (True, False, False, ["r46"]),
+    (False, True, False, ["r46"]),
+    (True, True, True, ["r46"]),
+])
+def test_spreadsheet_section_uses_only_the_adjacent_pinned_data_row(
+    same_table, filled, filtered, expected
+):
+    service, vector, _, _ = _service(record_count=570)
+    prefix = "table_title: Materials\nheaders: Type / Strength / Modulus\nrow: "
+    heading = _record(46, text=prefix + "Type=Carbon fibers; Strength=; Modulus=")
+    data = _record(47, table="t" if same_table else "other", text=(
+        prefix + "Type=12K; Strength=5490; Modulus=" + ("290" if filled else "")
+    ))
+    for record in (heading, data):
+        record.metadata.update(
+            source_type="xlsx", sheet_name="Sheet", source_span=f"Sheet:{record.metadata['row_id']}"
+        )
+    if not same_table:
+        data.id = "doc:t:table_text:r47"
+    vector.upsert(COLLECTION, [heading, data])
+    vector.selected = [heading]
+    pack = service.retrieve(
+        "Carbon fibers strength and modulus", REF.kb_id, snapshot_ref=REF,
+        required_subjects=("Carbon fibers",),
+        metadata_filter={"source_span_in": ("Sheet:r46",)} if filtered else None,
+    )
+    assert [item.row_id for item in pack.items] == expected
+    assert vector.reads == []
+    if len(expected) == 2:
+        assert pack.items[1].text == data.text
+        assert pack.items[1].source_span == "Sheet:r47"
+        assert pack.items[1].knowledge_base_lineage.chunk_id == data.id
 
 
 def test_same_table_context_deduplicates_already_selected_first_rows():

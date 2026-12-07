@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from app.application.goal_delivery_projection import render_goal_delivery_entry
-from app.application.knowledge_semantic_analysis import (
+from app.application.delivery.goal_delivery_projection import render_goal_delivery_entry
+from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     _legacy_knowledge_context,
 )
@@ -42,6 +42,32 @@ def _entry(intent="summary", *, filename="产品说明.md", dimensions=True):
     )
 
 
+@pytest.mark.parametrize('incomplete', [False, True])
+def test_date_only_delivery_does_not_invent_missing_content(incomplete):
+    from datetime import UTC, datetime
+    from app.application.delivery.goal_delivery_projection import render_goal_delivery_text
+    from app.domain.agent_run.delivery_v1 import CitationCatalogItemV1
+    from app.domain.agent_run.goal_delivery import GoalDeliveryProjectionV2
+
+    codes = ('DOCUMENT_CONTENT_DATE_UNREVIEWED',) + (('KNOWLEDGE_ANSWER_INCOMPLETE',) if incomplete else ())
+    entry = _entry('answer').model_copy(update={'limitation_codes': codes})
+    projection = GoalDeliveryProjectionV2.build(
+        request_id='r1', trace_id='r1', actor_id='actor', release_id='release',
+        delivery_request_hash='a' * 64, outcome='partial', entries=(entry,),
+        citation_catalog=tuple(CitationCatalogItemV1(
+            evidence_id=f'evidence:{i}', citation_id=f'citation:{i}', source_type='chunk'
+        ) for i in range(1, 4)), projected_at=datetime.now(UTC), reason_codes=('GOAL_DELIVERY_PARTIAL',),
+    )
+    rendered = render_goal_delivery_text(projection)
+    assert ('资料缺口' in rendered) is incomplete
+    assert '业务日期未审核' in rendered
+    assert all(claim.text in rendered for claim in entry.claims)
+    assert rendered.count('〔') == 3
+    assert all(rendered.index(claim.text) < rendered.index('业务日期未审核') for claim in entry.claims)
+    assert '资料时效性限制见正文' not in rendered
+    assert '\n\n> 业务日期未审核' in rendered
+
+
 @pytest.mark.parametrize("intent", ["summary", "comparison"])
 @pytest.mark.parametrize("filename", ["材料手册.md", "合同说明2025.docx"])
 def test_document_paragraphs_group_only_known_dimensions_and_keep_every_citation(intent, filename):
@@ -54,7 +80,8 @@ def test_document_paragraphs_group_only_known_dimensions_and_keep_every_citation
     assert "部分回答" in text and "业务日期未审核" in text
     assert "technology" not in text and "positioning" not in text
     for i, claim in enumerate(entry.claims, 1):
-        assert f"{claim.text}〔{i * 2}〕" in text
+        separator = "\n\n" if "\n" in claim.text else ""
+        assert f"{claim.text}{separator}〔{i * 2}〕" in text
         assert f"- {claim.text}" not in text
     assert (
         text.index(entry.claims[0].text)
@@ -69,16 +96,17 @@ def test_without_dimensions_delivery_keeps_the_verified_analysis_order():
     text = render_goal_delivery_entry(
         entry, {f"citation:{i}": i for i in range(1, 4)}, document_narrative=True
     )
-    assert [text.index(c.text) for c in entry.claims] == sorted(
-        text.index(c.text) for c in entry.claims
-    )
+    positions = [text.index(claim.text) for claim in entry.claims]
+    assert positions == sorted(positions)
 
 
 def test_legacy_and_non_document_answers_keep_their_existing_rendering():
     numbers = {f"citation:{i}": i for i in range(1, 4)}
     entry = _entry()
     legacy = render_goal_delivery_entry(entry, numbers)
-    assert entry.standalone_query in legacy and "- ### 技术路线" in legacy
+    assert entry.standalone_query in legacy
+    assert "\n\n### 技术路线\n\n资料描述了连续生产工艺。\n\n〔1〕" in legacy
+    assert "- > 采用连续生产工艺。〔3〕" in legacy
     ordinary = entry.model_copy(update={"output_intent": "answer"})
     assert render_goal_delivery_entry(
         ordinary, numbers, document_narrative=True

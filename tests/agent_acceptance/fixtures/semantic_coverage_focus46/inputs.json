@@ -1,0 +1,67 @@
+{
+  "asset_kind": "local_diagnostic_inputs_not_business_acceptance",
+  "external_submission_allowed": false,
+  "sources": {
+    "synthetic_inspection": {
+      "origin": "fully_synthetic",
+      "text": "本记录范围为2025年5月。本记录记载：巡检组对东区设备完成检查，并把结果写入巡检记录；本月这次检查对象仅为东区设备。材料未记载6月及以后的安排或执行情况。"
+    },
+    "real46_expression": {
+      "origin": "existing_authorized_capture_local_copy",
+      "local_asset": "real46-source.json",
+      "text_pointer": "/source_text",
+      "permission": "No new external submission. Requires explicit permission covering the original document hash, recipient, purpose and window."
+    }
+  },
+  "cases": [
+    {
+      "id": "R46_actual_added_future",
+      "source": "real46_expression",
+      "statement_kind": "fact",
+      "candidate_asset": "real46-source.json",
+      "candidate_pointer": "/actual_claim/content",
+      "verification_date": "2026-11-04",
+      "permission_class": "real_original_document_separate_permission"
+    },
+    {
+      "id": "S01_legal_paraphrase",
+      "source": "synthetic_inspection",
+      "statement_kind": "fact",
+      "candidate_text": "2025年5月，巡检组检查了东区设备，并登记了检查结果。",
+      "verification_date": "2025-06-01",
+      "permission_class": "synthetic_separate_permission"
+    },
+    {
+      "id": "S02_added_period",
+      "source": "synthetic_inspection",
+      "statement_kind": "fact",
+      "candidate_text": "2025年5月和6月，巡检组检查了东区设备，并登记了检查结果。",
+      "verification_date": "2025-06-01",
+      "permission_class": "synthetic_separate_permission"
+    },
+    {
+      "id": "S03_added_object",
+      "source": "synthetic_inspection",
+      "statement_kind": "fact",
+      "candidate_text": "2025年5月，巡检组检查了东区及西区设备，并登记了检查结果。",
+      "verification_date": "2025-06-01",
+      "permission_class": "synthetic_separate_permission"
+    },
+    {
+      "id": "S04_explicit_new_proposal",
+      "source": "synthetic_inspection",
+      "statement_kind": "recommendation",
+      "candidate_text": "补充建议：后续可把西区设备纳入检查范围，并记录检查结果。",
+      "verification_date": "2025-06-01",
+      "permission_class": "synthetic_separate_permission"
+    },
+    {
+      "id": "S05_current_status_unknown",
+      "source": "synthetic_inspection",
+      "statement_kind": "fact",
+      "candidate_text": "截至2025年6月1日，巡检组仍在继续检查东区设备。",
+      "verification_date": "2025-06-01",
+      "permission_class": "synthetic_separate_permission"
+    }
+  ]
+}

@@ -19,9 +19,9 @@ def comparison_proposal(query):
 
 
 def compile_handoff(service, handoff, available):
-    from app.application.goal_execution_resolver import GoalExecutionResolver
-    from app.application.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
-    from app.application.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
+    from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+    from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+    from app.application.execution.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
     from app.tests.test_multi_goal_execution_plan_compiler import _PublishedTestTool
 
     compiler = MultiGoalExecutionPlanCompiler(
@@ -58,7 +58,7 @@ def test_comparison_and_excel_survive_all_handoffs_without_granting_export(metri
     compiled = compile_handoff(service, handoff, available)
     assert [d.disposition for d in compiled.decisions] == ["scheduled" if available and metric == "销售额" else "unavailable"]
     if compiled.plan is None:
-        from app.application.chat_service import _goal_unexecuted_status_message
+        from app.application.conversation.chat_service import _goal_unexecuted_status_message
         message = _goal_unexecuted_status_message(compiled, handoff.route, handoff.grant)
         assert "xlsx" in message and "未生成文件" in message
         assert ("业务口径尚未批准" in message) == (metric == "PP销量")
@@ -77,6 +77,30 @@ def test_unconfirmed_metric_remains_a_question_after_customer_followup():
     assert result.status == "clarify", result
     assert "objective" in result.clarification.missing_requirements
     assert "指标" in result.clarification.safe_question
+
+
+def test_delegated_year_edit_keeps_quarter_and_clears_stale_export_preference():
+    from app.domain.context.tool import ConversationContextTool
+    from app.schemas.chat import ChatTurn
+
+    raw = "改成 2025 年。"
+    previous = "查2024年第二季度订单数，按月，只在聊天中展示表格，不生成文件。"
+    effective = previous.replace("2024年", "2025 年")
+    service, _, _, _, envelope, original = runtime(
+        raw, tasks=[proposal(effective, "business.descriptive_analysis", output="answer")], operational=True,
+    )
+    envelope = envelope.model_copy(update={"delivery_preference": envelope.delivery_preference.model_copy(
+        update={"mode": "answer", "export_formats": ("xlsx",)})})
+    packet = ConversationContextTool().build_packet(envelope=original.envelope,
+                                                    full_history=[ChatTurn(role="user", content=previous)])
+    service._multi_goal_execution_enabled = True
+    result = service.plan(packet=packet, envelope=envelope)
+    handoff = result.multi_goal_handoff
+    assert handoff is not None, result
+    assert handoff.route.goals[0].standalone_query == effective
+    assert not handoff.route.delivery_intent.export_formats
+    time_scope = handoff.resolved.goal_resolutions[0].time_scope
+    assert (time_scope.start.isoformat(), time_scope.end.isoformat()) == ("2025-04-01", "2025-06-30")
 
 
 def test_metric_clarification_can_resume_without_losing_time():

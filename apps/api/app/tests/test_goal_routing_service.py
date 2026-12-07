@@ -5,16 +5,16 @@ from typing import Literal
 
 import pytest
 
-from app.application.goal_routing_service import (
+from app.application.query_routing.goal_routing_service import (
     GoalRoutingService,
     _execution_compatibility,
 )
-from app.application.report_request_resolver import (
+from app.application.reporting.report_request_resolver import (
     REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,
     ReportRequestResolver,
 )
-from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
-from app.application.route_plan_service import RoutePlanService
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.understanding import SemanticUnderstanding
@@ -692,7 +692,7 @@ def test_missing_tzdata_uses_safe_fixed_offset_at_local_date_boundary(
         raise ZoneInfoNotFoundError
 
     monkeypatch.setattr(
-        "app.application.goal_routing_service.ZoneInfo",
+        "app.application.query_routing.goal_routing_service.ZoneInfo",
         missing_zoneinfo,
     )
     result = _service(
@@ -722,7 +722,7 @@ def test_missing_tzdata_for_dst_zone_returns_controlled_clarification(
         raise ZoneInfoNotFoundError
 
     monkeypatch.setattr(
-        "app.application.goal_routing_service.ZoneInfo",
+        "app.application.query_routing.goal_routing_service.ZoneInfo",
         missing_zoneinfo,
     )
     result = _service(
@@ -1700,7 +1700,8 @@ def test_fixed_sales_monthly_goal_sets_report_delivery_for_legacy_answer_default
     ],
 )
 def test_lf_semantic_scope_preserves_execution_source_versions(metric, monkeypatch):
-    from app.application import lf_analytics_request, lf_runtime_closure
+    from app.application.data_services import lf_analytics_request
+    from app.application.data_services import lf_runtime_closure
 
     query = f"2025年6月{metric}"
     selection = lf_analytics_request.select_lf_analytics_request(query)
@@ -2200,7 +2201,7 @@ def test_v2_single_conversation_preserves_authorized_zero_tool_route(query) -> N
     assert "DIRECT_ANSWER_NO_TOOLS" in planned.reason_codes
 
     # V2-only semantics must not be silently dropped into the direct path.
-    from app.application.goal_routing_service import _single_social_v2_candidate
+    from app.application.query_routing.goal_routing_service import _single_social_v2_candidate
     from app.domain.agent_run.understanding import UnderstandingCandidateV2
     from copy import deepcopy
 

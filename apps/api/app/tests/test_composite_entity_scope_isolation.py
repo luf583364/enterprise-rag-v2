@@ -2,14 +2,14 @@
 
 import pytest
 
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.goal_routing_service import GoalRoutingService
-from app.application.route_plan_service import RoutePlanService
-from app.application.database_query_access import (
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.goal_routing_service import GoalRoutingService
+from app.application.query_routing.route_plan_service import RoutePlanService
+from app.application.access.database_query_access import (
     AuthorizedDatabaseQueryService,
     DatabaseQueryAccessDenied,
 )
-from app.application.db_service import DbService
+from app.application.data_services.db_service import DbService
 from app.domain.agent_run.registry import EntityRegistration, SourceRegistration
 from app.domain.agent_run.understanding import SemanticUnderstanding
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator

@@ -5,11 +5,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.application.knowledge_base_access_admin_service import (
+from app.application.access.knowledge_base_access_admin_service import (
     KnowledgeBaseAccessAdministrationForbidden,
     KnowledgeBaseAccessAdminService,
 )
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.domain.authorization.capabilities import capabilities_for_roles
 from app.domain.identity.models import UserRole, UserStatus
 from app.domain.knowledge_base.access_grants import (

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.governed_sales_analysis import GovernedSalesAnalysisCoordinator
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
-from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
+from app.application.analysis.governed_sales_analysis import GovernedSalesAnalysisCoordinator
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_verification import AnalysisSnapshotBuildResultV3
 from app.domain.agent_run.governed_analytics_policy import P0_SALES_METRIC_IDS

@@ -5,27 +5,27 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.agent_tools import (
+from app.application.execution.agent_tools import (
     ToolExecutionContext,
     ToolResultEnvelope as LegacyToolResultEnvelope,
 )
-from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.execution_control_context import build_execution_control_context
-from app.application.execution_result_validator import ExecutionResultValidationError
-from app.application.fixed_e0_primary_runtime import (
+from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution.execution_control_context import build_execution_control_context
+from app.application.execution.execution_result_validator import ExecutionResultValidationError
+from app.application.orchestration.fixed_e0_primary_runtime import (
     BatchFirstDocumentAnalysis,
     BatchFirstDocumentDelivery,
     FixedE0PrimaryRuntime,
     FixedE0PrimaryRuntimeError,
     build_fixed_e0_primary_runtime,
 )
-from app.application.fixed_e0_chat_primary import _validated_single_knowledge_binding
-from app.application.fixed_e0_skill_plan_compiler import FixedE0SkillPlanCompiler
-from app.application.analysis_directive_service import AnalysisDirectiveService
-from app.application.evidence_assembler import EvidenceAssembler
-from app.application.plan_executor import PlanExecutor
-from app.application.orchestration_runtime import ExecutionRunOptions
-from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
+from app.application.orchestration.fixed_e0_chat_primary import _validated_single_knowledge_binding
+from app.application.execution.fixed_e0_skill_plan_compiler import FixedE0SkillPlanCompiler
+from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
+from app.application.evidence.evidence_assembler import EvidenceAssembler
+from app.application.execution.plan_executor import PlanExecutor
+from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
+from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
 from app.core.config import FeatureFlags
 from app.domain.agent_run.evidence import EvidenceRequirementSpec
 from app.domain.agent_run.execution_result import (
@@ -344,11 +344,11 @@ def test_fixed_e0_cockpit_switch_is_present_in_every_required_configuration_surf
 
 
 def test_primary_does_not_import_the_executor_or_a_shadow_runtime() -> None:
-    source = (Path(__file__).parents[1] / "application" / "fixed_e0_primary_runtime.py").read_text(
+    source = (Path(__file__).parents[1] / "application" / "orchestration" / "fixed_e0_primary_runtime.py").read_text(
         encoding="utf-8"
     )
 
-    assert "from app.application.plan_executor import" not in source
+    assert "from app.application.execution.plan_executor import" not in source
     assert "ExecutionEvidenceShadow" not in source
     assert "ExecutionEvidenceOrchestrator" not in source
     assert "request_bounded_delta" not in source
@@ -364,7 +364,7 @@ def test_cockpit_adapter_binds_shared_context_by_request_and_route_lineage(monke
         envelope=SimpleNamespace(request_id="request-1", raw_query="a different query"),
     )
     monkeypatch.setattr(
-        "app.application.fixed_e0_chat_primary.canonical_sha256",
+        "app.application.orchestration.fixed_e0_chat_primary.canonical_sha256",
         lambda value: "query-hash" if value is query_envelope else "other-hash",
     )
     route_plan = SimpleNamespace(
@@ -390,12 +390,12 @@ def test_cockpit_adapter_binds_shared_context_by_request_and_route_lineage(monke
 
 
 def test_cockpit_adapter_has_no_direct_tool_or_executor_import() -> None:
-    source = (Path(__file__).parents[1] / "application" / "fixed_e0_chat_primary.py").read_text(
+    source = (Path(__file__).parents[1] / "application" / "orchestration" / "fixed_e0_chat_primary.py").read_text(
         encoding="utf-8"
     )
 
-    assert "from app.application.agent_tools import" not in source
-    assert "from app.application.plan_executor import" not in source
+    assert "from app.application.execution.agent_tools import" not in source
+    assert "from app.application.execution.plan_executor import" not in source
     assert "from app.infrastructure" not in source
 
 

@@ -3,14 +3,14 @@
 import asyncio
 from types import SimpleNamespace
 
-from app.application.chat_service import (
+from app.application.conversation.chat_service import (
     _answer_delta_chunks,
     chat_response_from_stream,
     run_chat_stream,
 )
-from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
-from app.application.fixed_e0_chat_primary import FixedE0ChatPrimaryResult
-from app.application.server_memory_service import ServerMemoryService
+from app.application.delivery.delivery_view_stream_v1 import DeliveryViewCollectorV1
+from app.application.orchestration.fixed_e0_chat_primary import FixedE0ChatPrimaryResult
+from app.application.conversation.server_memory_service import ServerMemoryService
 from app.core.config import Settings
 from app.schemas.chat import ChatRequest
 from app.schemas.events import AnswerDeltaEvent, AnswerViewEvent
@@ -35,7 +35,7 @@ def test_fixed_e0_answer_text_matches_live_view_nonstream_and_saved_history(tmp_
     _enable_shared_context(monkeypatch)
     _enable_memory_flags(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(flags=SimpleNamespace(skill_fixed_e0_chat_primary_v1=True)),
     )
     packet = _selected_packet(("kb-default",))

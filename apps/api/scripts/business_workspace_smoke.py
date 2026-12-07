@@ -17,8 +17,8 @@ if str(API_ROOT) not in sys.path:
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
-from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.reporting.report_service import ReportService, SmokeAnalyticsPlanExecutor
 from app.domain.analytics.product_identity import ProductIdentity
 from app.domain.analytics.product_knowledge_binding import ProductKnowledgeRegistry
 from app.domain.reporting.export_renderer import ExportFormat, ExportRenderer

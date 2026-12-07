@@ -10,8 +10,8 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
-from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
-from app.application.knowledge_base_retention_service import (
+from app.application.evidence.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
+from app.application.knowledge_base.knowledge_base_retention_service import (
     KnowledgeBaseRetentionError,
     KnowledgeBaseRetentionService,
 )

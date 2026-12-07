@@ -24,6 +24,7 @@ _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _SHA256_PREFIX_RE = re.compile(r"^[0-9a-f]{2}$")
 _REVISION_DIRECTORY_SUFFIX = "r"
 _REPARSE_POINT_ATTRIBUTE = 0x400
+_WINDOWS_LEGACY_DIRECTORY_LIMIT = 248
 _TRANSIENT_LINK_RETRIES = 150
 _TRANSIENT_LINK_WAIT_SECONDS = 0.005
 _WINDOWS_RESERVED_COMPONENT_RE = re.compile(
@@ -69,7 +70,10 @@ class FileStore:
             # Resolve only the trusted parent. Both storage directories are
             # deliberately left unresolved so a link/junction at either exact
             # boundary is rejected rather than adopted as a trust root.
-            trusted_parent = requested_root.parent.resolve(strict=False)
+            parent = requested_root.parent.absolute()
+            if _needs_windows_extended_path(parent):
+                parent = _windows_extended_path(parent)
+            trusted_parent = parent.resolve(strict=False)
             self._root = trusted_parent / requested_root.name
             self._state_path = trusted_parent / f".{requested_root.name}_file_state.json"
             self._revision_anchor = (
@@ -197,8 +201,14 @@ class FileStore:
     def _revision_blob_path(self, kb_id: str, storage_ref: str) -> Path:
         scope_digest = _revision_scope_digest(kb_id)
         digest = _hash_from_storage_ref(storage_ref)
-        candidate = self._revision_anchor / scope_digest / digest
-        return _secure_revision_path(candidate, self._revision_anchor)
+        anchor = self._revision_anchor
+        candidate = anchor / scope_digest / digest
+        if _needs_windows_extended_path(candidate):
+            # Use one namespace for containment checks, publish, and subsequent reads.
+            anchor = _windows_extended_path(anchor)
+            candidate = anchor / scope_digest / digest
+            return _windows_extended_path(_secure_revision_path(candidate, anchor))
+        return _secure_revision_path(candidate, anchor)
 
     def path_for(self, kb_id: str, file_id: str, *, suffix: str = "") -> Path:
         safe_kb_id = _safe_component(kb_id)
@@ -431,6 +441,23 @@ def _windows_comparison_path(path: Path) -> str:
     if normalized.startswith(extended_prefix):
         return normalized[len(extended_prefix) :]
     return normalized
+
+
+def _needs_windows_extended_path(path: Path) -> bool:
+    return (
+        os.name == "nt"
+        and len(str(path).encode("utf-16-le", errors="surrogatepass"))
+        >= 2 * _WINDOWS_LEGACY_DIRECTORY_LIMIT
+    )
+
+
+def _windows_extended_path(path: Path) -> Path:
+    name = os.path.abspath(path)
+    if name.startswith(("\\\\?\\", "\\\\.\\")):
+        return Path(name)
+    if name.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + name[2:])
+    return Path("\\\\?\\" + name)
 
 
 def _assert_no_linked_path_components(anchor: Path, candidate: Path) -> None:

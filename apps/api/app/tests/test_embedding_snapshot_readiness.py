@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.embedding_snapshot_readiness import (
+from app.application.knowledge_base.embedding_snapshot_readiness import (
     KnowledgeBaseEmbeddingSnapshotReadiness,
 )
 from app.domain.knowledge_base.index_registry import (

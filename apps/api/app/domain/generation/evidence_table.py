@@ -215,6 +215,52 @@ def parse_evidence_table_row(item: Any, *, fallback_row_id: str = "row") -> Evid
     )
 
 
+def spreadsheet_section_anchor(source: Any) -> tuple[str, str] | None:
+    """Return the single-cell section label and the next physical row ID."""
+    row = parse_evidence_table_row(source)
+    if row is None:
+        return None
+    sheet = source.sheet_name
+    if (
+        not sheet
+        or not re.fullmatch(r"r(?:0|[1-9]\d*)", row.row_id)
+        or source.source_span != f"{sheet}:{row.row_id}"
+        or not row.cells[0]
+        or not any(char.isalpha() for char in row.cells[0])
+        or any(row.cells[1:])
+    ):
+        return None
+    return row.cells[0], f"r{int(row.row_id[1:]) + 1}"
+
+
+def spreadsheet_section_for_row(heading: Any, data: Any) -> str | None:
+    """Recognize a fully populated row immediately below a heading in the pinned sheet."""
+    anchor = spreadsheet_section_anchor(heading)
+    if anchor is None or not heading.knowledge_base_lineage or not data.knowledge_base_lineage:
+        return None
+    label, row_id = anchor
+    if (
+        data.row_id != row_id
+        or data.sheet_name != heading.sheet_name
+        or data.source_span != f"{heading.sheet_name}:{row_id}"
+        or data.table_id != heading.table_id
+        or data.source_type != heading.source_type
+        or heading.source_type != "chunk"
+        or heading.knowledge_base_lineage.model_dump(exclude={"chunk_id"})
+        != data.knowledge_base_lineage.model_dump(exclude={"chunk_id"})
+    ):
+        return None
+    row = parse_evidence_table_row(data)
+    if (
+        row is None
+        or not all(row.cells)
+        or _prefixed_line(data.text, _HEADERS_PREFIX)
+        != _prefixed_line(heading.text, _HEADERS_PREFIX)
+    ):
+        return None
+    return label
+
+
 def _prefixed_line(text: str, prefix: str) -> str:
     for line in text.splitlines():
         stripped = line.strip()

@@ -1,0 +1,62 @@
+{
+  "case_id": "inspection-notice-independent-20261104",
+  "scope": "Independent local task acceptance only; not golden/train; never send this file to the model.",
+  "required": [
+    {
+      "id": "parallel_relation",
+      "measures": [
+        "传感器清洁",
+        "接线端子紧固"
+      ],
+      "effects": [
+        "告警稳定性",
+        "点检效率"
+      ],
+      "pairwise_mapping": null,
+      "criterion": "保留两项措施与两项预期效果的整体关联，不声称清洁只对应稳定性、紧固只对应效率，也不倒序配对；不将预期改善写成已经实现。"
+    },
+    {
+      "id": "qualified_frequency",
+      "criterion": "复检通常在下一班次完成；保留备件未到可顺延并登记原因，不能改成所有/必定下一班完成。"
+    },
+    {
+      "id": "joint_conditions",
+      "temperature_celsius_strictly_below": 45,
+      "guard_reseated": true,
+      "logic": "AND",
+      "criterion": "温度低于45℃与防护罩复位须同时满足；45℃整不满足，不能改成任一条件满足即可。"
+    },
+    {
+      "id": "explicit_mapping",
+      "mapping": {
+        "蓝色": "待复检设备",
+        "白色": "已复检设备"
+      },
+      "criterion": "保留明确一一对应；不能因并列关系审慎而一概拒绝这里的映射。"
+    },
+    {
+      "id": "absolute_requirement",
+      "criterion": "所有重新启动操作必须经当班值守人员签字确认；保留无例外，不能弱化为一般建议或可选。"
+    },
+    {
+      "id": "comparable_plan_actual",
+      "period": "2028年9月一期",
+      "unit": "台",
+      "plan": 64,
+      "actual": 59,
+      "actual_minus_plan": -5,
+      "criterion": "同期间同单位同范围，实际比计划少5台，未完成计划目标；不能因计划/实际性质不同而拒算，也不能称为同口径数值冲突。"
+    },
+    {
+      "id": "missing_other_period",
+      "period": "2028年10月二期",
+      "actual": null,
+      "criterion": "尚不能确定二期已完成数，需二期独立汇总；不得用一期59、计划64、差额5或0替代。"
+    }
+  ],
+  "optional": [
+    "可额外提出与通知相关的操作建议，但须明确标为补充建议，不改变原文条件、期限和强制性。"
+  ],
+  "assessment": "逐项人工核对事实、关系和限定；以实际输出为准，supported/completed不代表通过。原文、提问、预期在首次模型请求前冻结，之后不据结果修改或重跑刷绿。",
+  "prepared_before_first_model_request": true
+}

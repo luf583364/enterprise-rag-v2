@@ -16,6 +16,7 @@ from app.domain.observability.span import SpanRecord
 class JsonlSink:
     def __init__(self, log_dir: Path | str, *, durable: bool = False) -> None:
         self.durable = durable
+        self.build_id: str | None = None
         self._log_dir = Path(log_dir)
         self._log_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
@@ -30,7 +31,10 @@ class JsonlSink:
         self._append(self._audit_path, record.model_dump(mode="json"), durable=True)
 
     def record_span(self, record: SpanRecord) -> None:
-        self._append(self._spans_path, record.model_dump(mode="json"), durable=self.durable)
+        payload = record.model_dump(mode="json", exclude={"build_id"})
+        if self.build_id is not None:
+            payload["build_id"] = self.build_id
+        self._append(self._spans_path, payload, durable=self.durable)
 
     def read_queries(
         self,

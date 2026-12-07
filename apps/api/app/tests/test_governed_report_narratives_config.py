@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.application.container import validate_query_routing_runtime_dependencies
+from app.application.bootstrap.container import validate_query_routing_runtime_dependencies
 from app.core.config import FeatureFlags
 from app.tests._configuration_surface_fixtures import (
     local_application_config,

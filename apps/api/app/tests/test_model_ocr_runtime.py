@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.chat_attachment_service import ChatAttachmentService
-from app.application.model_request_runtime import ModelCallSources, ModelRequestRuntime
-from app.application.network_policy_service import NetworkPolicyError
+from app.application.conversation.chat_attachment_service import ChatAttachmentService
+from app.application.model_access.model_request_runtime import ModelCallSources, ModelRequestRuntime
+from app.application.access.network_policy_service import NetworkPolicyError
 from app.core.config import Settings
 from app.domain.context.chat_attachment import ChatAttachmentRejected
 from app.domain.network_policy.contracts import PurposeDestinationBindingV1

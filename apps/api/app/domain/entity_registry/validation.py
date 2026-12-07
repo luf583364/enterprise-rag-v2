@@ -29,7 +29,7 @@ def validate_entity_registry_snapshot(
     """
 
     issues: list[EntityRegistryValidationIssue] = []
-    if not snapshot.entities:
+    if not snapshot.entities and not snapshot.associations:
         issues.append(
             _issue(
                 "ENTITY_REGISTRY_EMPTY",

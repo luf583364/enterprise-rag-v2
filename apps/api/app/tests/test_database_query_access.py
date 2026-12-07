@@ -6,16 +6,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.database_query_access import (
+from app.application.access.database_query_access import (
     AuthorizedDatabaseQueryService,
     DatabaseQueryAccessDenied,
     DatabaseQueryAccessFactory,
 )
-from app.application.database_source_catalog import (
+from app.application.data_services.database_source_catalog import (
     database_query_source_bindings,
     with_database_query_sources,
 )
-from app.application.db_service import DbService
+from app.application.data_services.db_service import DbService
 from app.core.app_config import DatabaseSlotConfig
 from app.domain.agent_run.registry import AgentRunRegistry, SourceRegistration
 from app.domain.db.catalog import QueryCatalog, build_query_catalog

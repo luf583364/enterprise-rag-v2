@@ -288,8 +288,9 @@ def govern_goal_documents(
             proofs[candidate_id],
             decisions[candidate_id],
         )
+        # Re-admission changes assessment time, not the candidate's identity within its authorized request.
         evidence_id = (
-            f"goal-evidence-{canonical_sha256((admission.content_hash, candidate_id))[:24]}"
+            f"goal-evidence-{canonical_sha256((context.request_id, context.grant_hash, decision.candidate_hash))[:24]}"
         )
         ref = GoalGovernedDocumentRefV1(
             evidence_id=evidence_id,

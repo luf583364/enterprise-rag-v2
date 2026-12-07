@@ -24,9 +24,9 @@ from app.api.auth import (
     require_authenticated_or_api_key,
     require_session_capability,
 )
-from app.application.container import Container, get_container
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.goal_report_artifact_service import (
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.reporting.goal_report_artifact_service import (
     GoalReportArtifactDenied,
     GoalReportArtifactUnavailable,
 )
@@ -34,13 +34,13 @@ from app.domain.reporting.goal_report_artifact import GoalReportHtmlArtifactRefV
 from app.domain.reporting.interaction_task_v1 import (
     ReportInteractionStateV1 as ReportInteractionStateResponse,
 )
-from app.application.report_access_policy import ReportAccessDenied, ReportAccessPolicy
-from app.application.report_artifact_scope_authorizer import (
+from app.application.access.report_access_policy import ReportAccessDenied, ReportAccessPolicy
+from app.application.access.report_artifact_scope_authorizer import (
     ReportArtifactScopeAuthorizer,
     ReportArtifactScopeDenied,
 )
-from app.application.report_render_service import ReportRenderService
-from app.application.report_render_model_builder import ReportRenderHashMismatch
+from app.application.reporting.report_render_service import ReportRenderService
+from app.application.delivery.report_render_model_builder import ReportRenderHashMismatch
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.authorization.capabilities import AUDIT_READ_CAPABILITY
 from app.domain.observability.models import AuditRecord

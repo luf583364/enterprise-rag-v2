@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.knowledge_base_model_task_scope import (
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.knowledge_base.knowledge_base_model_task_scope import (
     KnowledgeBaseCandidateDocumentModelScopeFactory,
     KnowledgeBaseDocumentModelTaskV1,
     KnowledgeBaseDocumentSourceBindingV1,
@@ -224,6 +224,26 @@ def test_candidate_embedding_scope_authorizes_exact_document_without_chat_sessio
 
     assert [decision.outcome for decision in store.decisions] == ["allow"]
     assert store.decisions[0].reason_code == "egress_allowed"
+
+
+def test_intranet_candidate_embedding_checks_source_without_requesting_external_grants() -> None:
+    task = _task()
+    factory, store = _factory(
+        task=task,
+        actor=_actor(capability_keys=frozenset({"knowledge.release.manage"})),
+        binding=_binding().model_copy(update={"network_mode": "intranet"}),
+    )
+
+    def unexpected_grant_read(*_args, **_kwargs):
+        pytest.fail("intranet embedding must not look for an external grant")
+
+    store.list_grants = unexpected_grant_read
+    with factory(task):
+        assert PurposeEmbeddingProxy().embed_documents(["candidate text"]) == [[1.0]]
+    with factory(replace(task, content_manifest_hash="c" * 64)):
+        with pytest.raises(EgressPolicyDenied, match="source_version_changed"):
+            PurposeEmbeddingProxy().embed_documents(["candidate text"])
+    assert [decision.outcome for decision in store.decisions] == ["allow", "deny"]
 
 
 @pytest.mark.parametrize(

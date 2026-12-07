@@ -9,14 +9,14 @@ import time as wall_time
 
 import pytest
 
-from app.application.report_data_readiness import (
+from app.application.reporting.report_data_readiness import (
     ReportDataBindingV1,
     ReportDataReadinessDecisionV1,
 )
-from app.application.governed_standard_report_coordinator import (
+from app.application.reporting.governed_standard_report_coordinator import (
     GovernedStandardReportRuntimeInput,
 )
-from app.application.report_schedule_coordinator import (
+from app.application.reporting.report_schedule_coordinator import (
     DeterministicScheduledReportRoutingAdapter,
     ReportScheduleCoordinator,
     ScheduledReportAuthorizationDenied,
@@ -185,11 +185,11 @@ def test_scheduled_routing_requires_exact_server_owned_request_identity(
     )
 
     monkeypatch.setattr(
-        "app.application.report_schedule_coordinator._query_envelope_ref",
+        "app.application.reporting.report_schedule_coordinator._query_envelope_ref",
         lambda _envelope: _ref(request_id, QUERY_ENVELOPE_SCHEMA_VERSION),
     )
     monkeypatch.setattr(
-        "app.application.report_schedule_coordinator._route_plan_ref",
+        "app.application.reporting.report_schedule_coordinator._route_plan_ref",
         lambda _route: _ref(f"route:{request_id}", ROUTE_PLAN_SCHEMA_VERSION),
     )
 

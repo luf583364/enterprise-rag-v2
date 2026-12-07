@@ -12,6 +12,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.domain.model_access.embedding_snapshots import intranet_embedding_candidate
 from app.infrastructure.model_access_secrets import ModelAccessCipher, ModelAccessSecretUnavailable
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import (
@@ -237,6 +238,7 @@ class SQLiteModelAccessStore:
         request_id: str,
         trace_id: str,
         change_reason: str,
+        intranet_embedding_only: bool = False,
     ) -> dict:
         """Persist an immutable release snapshot without changing the active pointer."""
 
@@ -254,11 +256,15 @@ class SQLiteModelAccessStore:
             row = session.get(ModelAccessWorkspaceRow, (scope.workspace_id, scope.data_profile_id))
             if row is None or not row.draft_payload:
                 raise ModelAccessStoreError("MODEL_NOT_CONFIGURED")
+            snapshot = (
+                intranet_embedding_candidate(row.draft_payload)
+                if intranet_embedding_only else row.draft_payload
+            )
             return self._insert_release(
                 session,
                 scope,
                 row,
-                row.draft_payload,
+                snapshot,
                 actor_id,
                 request_id,
                 trace_id,

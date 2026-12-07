@@ -3,12 +3,12 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.agent_tools import BusinessLookupTool, KnowledgeSearchTool
-from app.application.execution_control_context import (
+from app.application.execution.agent_tools import BusinessLookupTool, KnowledgeSearchTool
+from app.application.execution.execution_control_context import (
     ExecutionScopeViolation,
     bind_execution_plan,
 )
-from app.application.plan_executor import PlanExecutor
+from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.tests._execution_control_fixtures import (
     NOW,

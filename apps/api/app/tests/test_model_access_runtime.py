@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.application.model_access_runtime import ModelAccessRuntime, PurposeModelUnavailable
+from app.application.model_access.model_access_runtime import ModelAccessRuntime, PurposeModelUnavailable
 from app.infrastructure.persistence.sqlite_model_access_store import ModelAccessScope
 from app.tests.test_model_access_api import (
     PREFIX,

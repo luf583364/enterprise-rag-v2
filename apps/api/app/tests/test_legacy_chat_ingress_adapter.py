@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
-from app.application.query_envelope_service import QueryEnvelopeService
+from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
+from app.application.query_routing.query_envelope_service import QueryEnvelopeService
 from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2, RuntimeSnapshot
 from app.domain.query_routing.pending_state import PendingRouteResume

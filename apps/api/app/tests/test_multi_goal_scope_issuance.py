@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.application.authorized_scope_service import (
+from app.application.access.authorized_scope_service import (
     AuthorizedScopeService,
     MultiGoalAuthorizationUnavailable,
 )
@@ -203,6 +203,31 @@ def test_one_inaccessible_goal_terminates_whole_request_without_partial_scope() 
     assert grant.scope_outcome == "denied"
     assert grant.authorized_source_ids == ()
     assert all(item.outcome == "denied" for item in grant.goal_grants)
+
+
+@pytest.mark.parametrize("sources", [("sales_smoke",), ("logistics_synthetic",), ("sales_smoke", "logistics_synthetic")])
+def test_sales_only_snapshot_cannot_grant_logistics_from_a_sales_goal(sources):
+    questions = {"sales_smoke": "查测试客户2025年6月的销售订单", "logistics_synthetic": "逐单查这些订单的运单"}
+    parts = [(questions[source], "business.descriptive_analysis") for source in sources]
+    candidate, envelope, packet = _query_context(tuple(parts))
+    resolved = _resolved(candidate, (None,) * len(parts))
+    resolved = resolved.model_copy(update={"goal_resolutions": tuple(
+        goal.model_copy(update={"source_binding": SourceBindingReference(binding_id=source, status="enabled")})
+        for goal, source in zip(resolved.goal_resolutions, sources, strict=True))})
+    provider = _CountingProvider(_registry())
+    def authorize():
+        return AuthorizedScopeService(provider.registry, registry_provider=provider).authorize_goal_instances(
+            envelope=envelope, packet=packet, resolved=resolved,
+            goal_ids={f"g{i}": f"goal:{i}" for i in range(1, len(parts) + 1)},
+            goal_registry=_GOAL_REGISTRY, grant_id="grant:sales-only", issued_at=NOW)
+    if len(sources) > 1:
+        with pytest.raises(MultiGoalAuthorizationUnavailable, match="COMPOSITE_BINDING_UNAVAILABLE"):
+            authorize()
+        return
+    grant = authorize()
+    assert grant.scope_outcome == ("full" if sources == ("sales_smoke",) else "denied")
+    assert grant.authorized_source_ids == (sources if grant.scope_outcome == "full" else ())
+    assert all("logistics_synthetic" not in goal.authorized_source_ids for goal in grant.goal_grants)
 
 
 def test_mixed_knowledge_and_business_scopes_stay_separate() -> None:

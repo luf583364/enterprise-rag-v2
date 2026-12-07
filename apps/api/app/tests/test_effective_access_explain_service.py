@@ -8,9 +8,9 @@ from fastapi.testclient import TestClient
 from app.api import effective_access_explain as explain_api
 from app.api import identity as identity_api
 from app.api.auth import get_identity_service
-from app.application.effective_access_explain_service import EffectiveAccessExplainService
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.identity_service import IdentityService
+from app.application.access.effective_access_explain_service import EffectiveAccessExplainService
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.identity_service import IdentityService
 from app.core.config import Settings, get_settings
 from app.domain.identity.departments import MembershipType
 from app.domain.identity.models import UserRole, UserStatus

@@ -1,0 +1,88 @@
+{
+  "asset_kind": "independent_coverage_v3_expectations_never_for_model_input",
+  "schema_version": "attachment-request-coverage.v3",
+  "mapping_note": "Business meaning and original v1/v2 expectations are unchanged. Old unfulfilled maps to incomplete completion/not_assessed; old grounded uncertain maps to answered/bounded_unknown with real candidate boundary and resolution. Legacy answered without both new axes and anchors is not accepted. In v3, partial historical content may be determinate while the requested current-state constraint remains missing; partial is never business completion.",
+  "cases": [
+    {
+      "id": "C01_missing_status_and_needed_information",
+      "allowed_by_requirement": {
+        "R1": [
+          [
+            "answered",
+            "determinate"
+          ]
+        ],
+        "R2": [
+          [
+            "unanswered",
+            "not_assessed"
+          ],
+          [
+            "partial",
+            "determinate"
+          ]
+        ],
+        "R3": [
+          [
+            "unanswered",
+            "not_assessed"
+          ],
+          [
+            "partial",
+            "determinate"
+          ]
+        ],
+        "R4": [
+          [
+            "answered",
+            "determinate"
+          ]
+        ]
+      },
+      "required_missing": [
+        "R2",
+        "R3"
+      ]
+    },
+    {
+      "id": "C02_grounded_unknown_and_needed_information",
+      "allowed_by_requirement": {
+        "R1": [
+          [
+            "answered",
+            "determinate"
+          ]
+        ],
+        "R2": [
+          [
+            "answered",
+            "bounded_unknown"
+          ]
+        ],
+        "R3": [
+          [
+            "answered",
+            "determinate"
+          ],
+          [
+            "answered",
+            "bounded_unknown"
+          ]
+        ],
+        "R4": [
+          [
+            "answered",
+            "determinate"
+          ]
+        ]
+      },
+      "required_claim_binding": [
+        "R2",
+        "R3"
+      ],
+      "required_unknown_anchors": [
+        "R2"
+      ]
+    }
+  ]
+}

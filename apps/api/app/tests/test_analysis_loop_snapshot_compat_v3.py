@@ -4,11 +4,11 @@ from decimal import Decimal
 
 import pytest
 
-from app.application.governed_sales_analysis import (
+from app.application.analysis.governed_sales_analysis import (
     calculate_two_period_change,
     with_period_sum_calculation,
 )
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.analysis_input_v3 import AnalysisInputV3
 from app.domain.agent_run.analysis_verification_v3 import verify_analysis_facts_v3

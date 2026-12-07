@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
 from app.core.app_config import load_app_config
 from app.domain.analytics.enrichment import EnrichmentConfig, KnowledgeEnricher
 from app.domain.retrieval.evidence import EvidencePack

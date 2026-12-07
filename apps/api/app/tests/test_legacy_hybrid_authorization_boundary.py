@@ -5,10 +5,10 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from app.application.container import Container
-from app.application.goal_execution_resolver import GoalExecutionResolver
-from app.application.goal_routing_service import GoalRoutingService
-from app.application.route_plan_service import RoutePlanService
+from app.application.bootstrap.container import Container
+from app.application.execution.goal_execution_resolver import GoalExecutionResolver
+from app.application.query_routing.goal_routing_service import GoalRoutingService
+from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.config import Settings
 from app.domain.agent_run.goal_execution_resolution import (
     ExecutionResolutionError,
@@ -171,7 +171,7 @@ def test_container_wires_identical_hybrid_policy_to_routing_and_execution(tmp_pa
         enterprise_resource_authorization_v1=enterprise,
     )
     runtime_settings = SimpleNamespace(**settings.model_dump(), flags=flags)
-    with patch("app.application.container.get_settings", return_value=runtime_settings):
+    with patch("app.application.bootstrap.container.get_settings", return_value=runtime_settings):
         container = Container()
     assert container.goal_routing_service._legacy_hybrid_enabled is not enterprise
     assert container.goal_execution_resolver._legacy_hybrid_enabled is not enterprise

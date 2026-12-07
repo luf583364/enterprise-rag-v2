@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps" / "api"))
-from app.application.chat_service import _run_doc_answer
+from app.application.conversation.chat_service import _run_doc_answer
 from app.schemas.chat import ChatRequest
 
 

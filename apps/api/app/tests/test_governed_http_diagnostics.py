@@ -149,3 +149,20 @@ def test_authorization_denials_are_not_relabelled_or_logged_as_transport_failure
         send(authorize=authorize)
     assert transport.connects == 0
     assert not caplog.records
+
+
+@pytest.mark.parametrize('slow_check', [1, 2])
+def test_authorization_budget_exhaustion_is_not_reported_as_dns(transport, caplog, slow_check):
+    checks = 0
+
+    def authorize():
+        nonlocal checks
+        checks += 1
+        if checks == slow_check:
+            transport.clock += 11
+
+    with pytest.raises(http.ProviderRequestFailed, match='MODEL_PROVIDER_TIMEOUT'):
+        send(authorize=authorize)
+    assert transport.connects == 0
+    assert 'stage=authorize' in caplog.text
+    assert 'stage=dns' not in caplog.text

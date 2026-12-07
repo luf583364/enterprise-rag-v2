@@ -6,7 +6,6 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -182,6 +181,31 @@ def run(data_root: Path):
     output.mkdir(parents=True, exist_ok=True)
     before = source.stat()
     source_hash = file_hash(source)
+    rule_hash = subprocess.run(
+        ["node", "-e", "process.stdout.write(require('./clean_records.cjs').ruleHash)"],
+        cwd=CODE_ROOT, check=True, capture_output=True, text=True, timeout=30,
+    ).stdout.strip()
+    if not re.fullmatch(r"[a-f0-9]{64}", rule_hash):
+        raise ValueError("Invalid rule hash")
+    snapshot_id = hashlib.sha256(
+        (source_hash + rule_hash + file_hash(Path(__file__)) + file_hash(CODE_ROOT / "stream.cjs")).encode()
+    ).hexdigest()
+    version = output / snapshot_id
+    if version.exists():
+        manifest = json.loads((version / "integrity.json").read_text(encoding="ascii"))
+        for name in ("dashboard.json", "records.jsonl"):
+            if file_hash(version / name) != manifest[name]:
+                raise ValueError("Existing snapshot integrity mismatch")
+        sys.path.insert(0, str(CODE_ROOT.parents[1] / "apps" / "api"))
+        from app.schemas.foreign_trade import ForeignTradeSnapshot
+        cached = ForeignTradeSnapshot.model_validate_json((version / "dashboard.json").read_bytes())
+        if cached.snapshot_id != snapshot_id or cached.source_sha256 != source_hash or cached.rule_hash != rule_hash:
+            raise ValueError("Existing snapshot version mismatch")
+        if file_hash(source) != source_hash:
+            raise ValueError("Source changed during verification; publication stopped")
+        publish_pointer(output, snapshot_id, manifest["dashboard.json"])
+        print(json.dumps(dict(records=cached.records, snapshot_id=snapshot_id, reused=True)))
+        return
     # Atomic publication leaves the prior complete snapshot intact on any failure.
     with tempfile.TemporaryDirectory(prefix="build-", dir=output) as temporary:
         stage = Path(temporary)
@@ -203,23 +227,33 @@ def run(data_root: Path):
         after = source.stat()
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns) or file_hash(source) != source_hash:
             raise ValueError("Source changed during processing; publication stopped")
-        snapshot["snapshot_id"] = hashlib.sha256(
-            (source_hash + snapshot["rule_hash"] + file_hash(Path(__file__)) + file_hash(CODE_ROOT / "stream.cjs")).encode()
-        ).hexdigest()
+        if snapshot["rule_hash"] != rule_hash:
+            raise ValueError("Rules changed during processing; publication stopped")
+        snapshot["snapshot_id"] = snapshot_id
         sys.path.insert(0, str(CODE_ROOT.parents[1] / "apps" / "api"))
         from app.schemas.foreign_trade import ForeignTradeSnapshot
         ForeignTradeSnapshot.model_validate(snapshot)
         snapshot_path = stage / "dashboard.json"
         snapshot_path.write_text(json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-        version = output / snapshot["snapshot_id"]
-        if not version.exists():
-            stage.rename(version)
-        pointer = output / f"current-{os.getpid()}.tmp"
-        pointer.write_text(json.dumps(dict(snapshot_id=snapshot["snapshot_id"],
-                                          sha256=file_hash(version / "dashboard.json"))), encoding="ascii")
-        pointer.replace(output / "current")
+        manifest = {name: file_hash(stage / name) for name in ("dashboard.json", "records.jsonl")}
+        (stage / "integrity.json").write_text(json.dumps(manifest), encoding="ascii")
+        stage.rename(version)
+        for name, digest in manifest.items():
+            if file_hash(version / name) != digest:
+                raise ValueError("Published snapshot integrity mismatch")
+        publish_pointer(output, snapshot_id, manifest["dashboard.json"])
         print(json.dumps(dict(records=snapshot["records"], snapshot_id=snapshot["snapshot_id"],
                               output=str(version)), ensure_ascii=False))
+
+
+def publish_pointer(output: Path, snapshot_id: str, digest: str):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=output, prefix="current-", suffix=".tmp", delete=False) as stream:
+        pointer = Path(stream.name)
+        json.dump(dict(snapshot_id=snapshot_id, sha256=digest), stream)
+    try:
+        pointer.replace(output / "current")
+    finally:
+        pointer.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

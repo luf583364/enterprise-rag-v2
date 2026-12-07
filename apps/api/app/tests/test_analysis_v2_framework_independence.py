@@ -2,7 +2,7 @@ import ast
 from pathlib import Path
 
 from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort
-from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
 
 DOMAIN_DIR = Path(__file__).parents[1] / "domain" / "agent_run"
 AUDITED = (

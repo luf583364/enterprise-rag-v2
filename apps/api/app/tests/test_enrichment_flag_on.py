@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from datetime import date
 
-from app.application.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.data_services.business_service import BusinessAnalyticsRequest, BusinessService
 from app.domain.analytics.enrichment import (
     KNOWLEDGE_ENRICHMENT_DISCLAIMER,
     EnrichmentConfig,

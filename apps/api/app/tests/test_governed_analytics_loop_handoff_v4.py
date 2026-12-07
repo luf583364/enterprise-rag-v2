@@ -4,15 +4,15 @@ import asyncio
 
 import pytest
 
-from app.application.governed_analytics_execution_input_v2 import GovernedAnalyticsExecutionInputV2
-from app.application.governed_analytics_five_layer_nodes_v4 import (
+from app.application.execution.governed_analytics_execution_input_v2 import GovernedAnalyticsExecutionInputV2
+from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import (
     GovernedAnalyticsAnalysisNodeV4,
     GovernedAnalyticsDeliveryNodeV4,
     GovernedAnalyticsEvidenceNodeV4,
 )
-from app.application.execution_control_context import ExecutionControlContextV2
-from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
-from app.application.governed_sales_artifact_codecs import (
+from app.application.execution.execution_control_context import ExecutionControlContextV2
+from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.orchestration.governed_sales_artifact_codecs import (
     ANALYSIS_OUTPUT_ARTIFACT_KIND,
     ANSWER_VIEW_ARTIFACT_KIND,
 )

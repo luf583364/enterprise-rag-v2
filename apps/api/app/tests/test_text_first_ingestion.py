@@ -1,13 +1,15 @@
 from pathlib import Path
 
 import fitz
+import pytest
 from docx import Document
 from openpyxl import Workbook
 
-from app.application.ingestion_service import IngestionService
-from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.ingestion.ingestion_service import IngestionService
+from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
-from app.domain.ingestion.parsers.pdf_parser import PdfTextParser, _extract_page_text
+from app.domain.ingestion.parsers.pdf_layout_noise import PdfTextLine
+from app.domain.ingestion.parsers.pdf_parser import PdfTextParser, _continuation_sentence, _extract_page_text
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository
@@ -108,7 +110,7 @@ def test_text_pdf_uses_text_parser_and_indexes_page_provenance(tmp_path: Path):
     assert repo.all("kb1") == []
 
 
-def test_blank_pdf_lands_in_needs_ocr_without_empty_index(tmp_path: Path):
+def test_blank_pdf_has_no_text_evidence_without_empty_index(tmp_path: Path):
     path = _blank_pdf(tmp_path)
     service, vector_store, repo = _service()
 
@@ -117,10 +119,60 @@ def test_blank_pdf_lands_in_needs_ocr_without_empty_index(tmp_path: Path):
         str(path),
     )
 
-    assert result.job.status is IngestionStatus.needs_ocr
-    assert "NEEDS_OCR" in (result.job.error or "")
+    assert result.job.status is IngestionStatus.failed
+    assert "NO_TEXT_EVIDENCE" in (result.job.error or "")
     assert vector_store.count("kb_default") == 0
     assert repo.all("kb1") == []
+
+
+def test_identical_pdf_passages_keep_each_page_location(tmp_path: Path):
+    path = tmp_path / "repeated.pdf"
+    passage = "The operating limit is 240 tonnes per day."
+    with fitz.open() as document:
+        for _ in range(2):
+            document.new_page().insert_text((72, 100), passage)
+        document.save(path)
+    service, vector_store, _ = _service()
+
+    result = service.ingest(_job(file_name=path.name, content_type=PDF_TYPE), str(path))
+
+    assert result.job.status is IngestionStatus.ready
+    assert {(record.text, record.metadata["source_span"]) for record in _records(vector_store)} == {
+        (passage, "page:1"),
+        (passage, "page:2"),
+    }
+
+
+@pytest.mark.parametrize("next_line", [
+    "twenty-five millimetres after the final thermal exposure test.",
+    "2. Inspection requirements for specimens after exposure",
+])
+def test_pdf_ingestion_only_indexes_continuous_cross_page_sentences(tmp_path: Path, next_line):
+    path = tmp_path / "boundary.pdf"
+    previous_line = "During the thermal exposure test the sample thickness shall be at least"
+    with fitz.open() as document:
+        document.new_page().insert_text((72, 750), previous_line)
+        document.new_page().insert_text((72, 92), next_line)
+        document.save(path)
+
+    service, vector_store, _ = _service()
+    result = service.ingest(_job(file_name=path.name, content_type=PDF_TYPE), str(path))
+    assert result.job.status is IngestionStatus.ready
+    bridges = [row for row in _records(vector_store) if row.metadata["source_span"] == "pages:1-2"]
+    if next_line.startswith("2."):
+        assert bridges == []
+    else:
+        assert len(bridges) == 1
+        assert bridges[0].text == f"{previous_line} {next_line}"
+        assert bridges[0].metadata["page"] is None
+
+
+def test_pdf_parallel_columns_do_not_supply_cross_page_continuation():
+    left = PdfTextLine("The operating limit for each unit is", 1, (25, 750, 380, 765), 800, 842)
+    right = PdfTextLine("The calibration procedure applies when", 1, (410, 750, 770, 765), 800, 842)
+    next_right = PdfTextLine("twenty-five millimetres is required.", 2, (410, 80, 768, 95), 800, 842)
+    assert _continuation_sentence([right], [next_right]) is not None
+    assert _continuation_sentence([left, right], [next_right]) is None
 
 
 def test_docx_indexes_body_text_and_table_text_plus_table_facts(tmp_path: Path):
@@ -146,6 +198,32 @@ def test_docx_indexes_body_text_and_table_text_plus_table_facts(tmp_path: Path):
     assert all(record.metadata["row_id"] for record in table_text)
     assert "model=XC-12" in table_text[0].text
     assert {fact.product_model for fact in repo.query_by_company("kb1", "Xinchuang")} == {"XC-12"}
+
+
+def test_docx_ingestion_separates_headings_and_preserves_question_context(tmp_path: Path):
+    path = tmp_path / "topics.docx"
+    document = Document()
+    document.add_heading("Manual", level=1)
+    document.add_heading("Thermal conditions", level=2)
+    document.add_paragraph("Maintain each calibrated specimen under dry nitrogen.")
+    document.add_heading("Electrical conditions", level=2)
+    document.add_paragraph("Never connect an external supply during inspection.")
+    question = "How is current measured?"
+    document.add_paragraph(question)
+    document.add_paragraph("Answer: " + "Use the internal meter with the insulated terminals. " * 28)
+    document.add_paragraph("Can this manual replace a calibration certificate?")
+    document.add_paragraph("Answer: The certificate remains an independent measurement record.")
+    document.save(path)
+
+    service, vector_store, _ = _service()
+    result = service.ingest(_job(file_name=path.name, content_type=DOCX_TYPE), str(path))
+    assert result.job.status is IngestionStatus.ready
+    texts = [record.text for record in _records(vector_store)]
+    assert any("Manual > Thermal conditions" in text and "dry nitrogen" in text for text in texts)
+    assert all("external supply" not in text for text in texts if "dry nitrogen" in text)
+    answer_parts = [text for text in texts if "internal meter" in text]
+    assert len(answer_parts) > 1
+    assert all(question in text and "calibration certificate" not in text for text in answer_parts)
 
 
 def test_xlsx_without_model_column_still_indexes_table_text(tmp_path: Path):

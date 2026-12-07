@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.resolver import DeterministicResolver
+from app.domain.agent_run.resolver import _document_condition_text
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 from app.domain.agent_run.understanding import (
     GoalUnderstandingCandidate,
@@ -37,6 +38,22 @@ def _candidate(goals: list[dict], *, unmapped: list[dict] | None = None) -> dict
     if unmapped is not None:
         payload["unmapped_requirements"] = unmapped
     return payload
+
+
+def test_answer_subject_paraphrase_does_not_mask_or_reject_current_policy_condition():
+    query = "根据公司现行考勤制度，迟到和早退如何界定？请引用原文。"
+    goal = GoalUnderstandingCandidateV2.model_validate({
+        "candidate_id": "g1", "ordinal": 1, "goal_type": "knowledge.question_answer",
+        "objective": "界定迟到和早退", "standalone_query": query, "confidence": 1.0,
+        "requirement_span": _span(query, query), "output_intent": "answer",
+        "document_answer_purpose": "business_validity",
+        "subject_mentions": [{"subject_id": "policy", "label": "公司考勤制度",
+                              "span": _span(query, "公司现行考勤制度"), "needs_identity_confirmation": True}],
+    })
+    assert _document_condition_text(goal, query) == query
+    assert goal.subject_mentions[0].needs_identity_confirmation
+    with pytest.raises(MultiGoalUnderstandingError, match="REQUIREMENT_SPAN_MISMATCH"):
+        _document_condition_text(goal.model_copy(update={"output_intent": "summary"}), query)
 
 
 def _goal(index: int, *, identifier: str = "RD12345678") -> dict:

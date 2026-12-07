@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.execution_progress import observe_phase
-from app.application.chat_service import run_chat_stream
+from app.application.execution.execution_progress import observe_phase
+from app.application.conversation.chat_service import run_chat_stream
 from app.schemas.chat import ChatRequest
 from app.schemas.events import TaskProgressEvent, sse
 from app.tests.test_route_plan_cutover import (
@@ -34,7 +34,7 @@ def test_chat_progress_requires_both_switch_and_client_and_preserves_terminal_or
 ):
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 skill_fixed_e0_chat_primary_v1=True,
@@ -112,11 +112,11 @@ def test_chat_progress_requires_both_switch_and_client_and_preserves_terminal_or
 
 @pytest.mark.parametrize("failure", [None, "analysis", "delivery"])
 def test_attachment_progress_preserves_profile_and_failure_stage(monkeypatch, failure):
-    from app.application.attachment_primary_dispatcher import AttachmentPrimaryDispatcherError
+    from app.application.orchestration.attachment_primary_dispatcher import AttachmentPrimaryDispatcherError
 
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 chat_attachment_full_text_analysis_v1=True,
@@ -183,7 +183,7 @@ def test_attachment_progress_preserves_profile_and_failure_stage(monkeypatch, fa
 def test_closing_chat_stream_joins_native_progress_worker(monkeypatch, attachment):
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.chat_service.get_settings",
+        "app.application.conversation.chat_service.get_settings",
         lambda: SimpleNamespace(
             flags=SimpleNamespace(
                 skill_fixed_e0_chat_primary_v1=not attachment,

@@ -7,9 +7,9 @@ from hashlib import sha256
 import pytest
 from sqlalchemy import select
 
-from app.application.model_request_runtime import ModelCallSources, ModelRequestRuntime
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.network_source_service import NetworkSourceService
+from app.application.model_access.model_request_runtime import ModelCallSources, ModelRequestRuntime
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.access.network_source_service import NetworkSourceService
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.network_policy.contracts import (
     NetworkPreferenceV1, AnalyticsSummaryInputV1, SourceAuthorizationV1, SourceVersionRefV1,

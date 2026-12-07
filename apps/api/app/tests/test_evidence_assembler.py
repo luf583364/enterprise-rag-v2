@@ -1,4 +1,4 @@
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.evidence.ports import EvidenceIngressPort
 

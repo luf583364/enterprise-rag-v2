@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from app.application.report_service import ReportService
+from app.application.reporting.report_service import ReportService
 from app.domain.agent_run.claims import AnalysisClaim, VerifiedAnalysisSnapshot
 
 

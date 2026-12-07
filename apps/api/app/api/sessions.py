@@ -25,8 +25,11 @@ from app.api.auth import (
     require_session_capability,
     require_trusted_origin,
 )
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.runtime_snapshot_provider import RuntimeSnapshotUnavailable
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.conversation_knowledge_access import current_conversation_knowledge_access
+from app.domain.context.conversation_outcome import HISTORY_RECALL_VALIDATED_KEY
+from app.api.authorization_audit import mark_authorization_denied
+from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotUnavailable
 from app.domain.authorization.capabilities import KNOWLEDGE_QUERY_CAPABILITY
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
@@ -40,15 +43,15 @@ from app.domain.query_routing.pending_task import PendingTaskViewV1, RecoverPend
 from app.domain.query_routing.query_envelope import QueryEnvelope
 from app.schemas.chat_ingress import ChatIngressRequest
 from app.schemas.events import RouteClarificationEvent
-from app.application.container import Container, get_container
-from app.application.conversation_title_service import ConversationTitleService
-from app.application.session_message_service import SessionMessageService
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.model_access_service import ModelAccessError
+from app.application.bootstrap.container import Container, get_container
+from app.application.conversation.conversation_title_service import ConversationTitleService, local_display_title
+from app.application.conversation.session_message_service import SessionMessageService
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.model_access.model_access_service import ModelAccessError
 from app.infrastructure.model_access_secrets import ModelAccessSecretUnavailable
 from app.infrastructure.persistence.sqlite_model_access_store import ModelAccessStoreError
 from app.infrastructure.persistence.sqlite_network_policy_store import SQLiteNetworkPolicyStore
-from app.application.server_memory_service import (
+from app.application.conversation.server_memory_service import (
     ServerMemoryConfigurationError,
     effective_server_memory_mode,
 )
@@ -56,7 +59,6 @@ from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.context.session_store import (
-    AppendedConversationMessage,
     IdempotencyConflict,
     OwnedMessageInputRequired,
     SessionIdUnavailable,
@@ -84,7 +86,7 @@ from app.schemas.sessions import (
 from app.domain.observability.message_feedback import (
     MessageFeedbackError, MessageFeedbackState, MessageFeedbackWrite,
 )
-from app.application.identity_service import IdentityService
+from app.application.access.identity_service import IdentityService
 
 router = APIRouter(
     prefix="/api/sessions",
@@ -239,50 +241,81 @@ def _to_session_dto(record: StoredConversationSession) -> SessionDTO:
     )
 
 
+def _public_delivery_status(record: StoredConversationMessage) -> str | None:
+    status = record.delivery_status
+    if status != "complete" or not isinstance(record.structured_result, dict):
+        return status
+    answer_view = record.structured_result.get("answer_view_model")
+    if isinstance(answer_view, dict):
+        answer_status = answer_view.get("status")
+        if answer_status in {"ready", "partial"}:
+            return status
+        if answer_status in {"refused", "failed"}:
+            return "failed"
+    supervisor_state = record.structured_result.get("supervisor_state")
+    if (
+        isinstance(supervisor_state, dict)
+        and supervisor_state.get("delivery_status") in {"refused", "failed"}
+    ):
+        return "failed"
+    progress = record.structured_result.get("execution_progress")
+    if isinstance(progress, dict) and progress.get("status") in {"refused", "failed"}:
+        return "failed"
+    return status
+
+
 def _to_message_dto(
     record: StoredConversationMessage,
     *,
     session_revision: int | None = None,
     idempotent_replay: bool = False,
 ) -> MessageDTO:
-    return MessageDTO(
+    structured_result = None
+    if record.structured_result is not None:
+        structured_result = {
+            key: value
+            for key, value in record.structured_result.items()
+            if key
+            not in {
+                "attachment_analysis_reuse_key",
+                "_network_model_sources",
+                "_conversation_outcome",
+                HISTORY_RECALL_VALIDATED_KEY,
+                "_request_binding_digest",
+                "presentation_access_binding",
+            }
+        }
+        progress = structured_result.get("execution_progress")
+        if isinstance(progress, dict):
+            for key in ("supervisor_plan", "supervisor_state"):
+                if structured_result.get(key) is None and progress.get(key) is not None:
+                    structured_result[key] = progress[key]
+    dto = MessageDTO(
         message_id=record.message_id,
         session_id=record.session_id,
         role=record.role,
         content=record.content,
         citations=record.citations,
-        structured_result=(
-            {
-                key: value
-                for key, value in record.structured_result.items()
-                if key
-                not in {
-                    "attachment_analysis_reuse_key",
-                    "_network_model_sources",
-                    "_conversation_outcome",
-                    "_request_binding_digest",
-                }
-            }
-            or None
-            if record.structured_result is not None
-            else None
-        ),
+        structured_result=structured_result or None,
         request_id=record.request_id,
         ordinal=record.ordinal,
         session_revision=session_revision,
         idempotent_replay=idempotent_replay,
-        delivery_status=record.delivery_status,
+        delivery_status=_public_delivery_status(record),
         error_code=record.error_code,
         created_at=record.created_at,
     )
+    if dto.role == "assistant" and dto.delivery_status == "complete" and dto.structured_result is not None:
+        from app.application.delivery.goal_delivery_projection import reflow_goal_delivery_history
 
-
-def _to_append_dto(result: AppendedConversationMessage) -> MessageDTO:
-    return _to_message_dto(
-        result.message,
-        session_revision=result.session_revision,
-        idempotent_replay=result.idempotent_replay,
-    )
+        view = getattr(dto.structured_result, "answer_view_model", None)
+        reading_view = reflow_goal_delivery_history(view, dto.content)
+        if reading_view is not None:
+            dto = dto.model_copy(update={
+                "content": reading_view.blocks[0].body,
+                "structured_result": dto.structured_result.model_copy(update={"answer_view_model": reading_view}),
+            })
+    return dto
 
 
 def _run(operation: Callable[[], T]) -> T:
@@ -332,8 +365,12 @@ def list_sessions(
             )
         except SQLAlchemyError:
             raise HTTPException(503, detail={"code": "network_policy_unavailable"}) from None
+    title_inputs = (service.first_title_inputs([item.session_id for item in records
+                    if item.session_type == "dialogue" and not item.title])
+                    if principal is not None and settings.flags.conversation_title_generation_v1 else {})
     return [
-        _to_session_dto(item).model_copy(update={"network_binding": bindings.get(item.session_id)})
+        _to_session_dto(item).model_copy(update={"network_binding": bindings.get(item.session_id),
+            "display_title": local_display_title(*title_inputs[item.session_id]) if item.session_id in title_inputs else None})
         for item in records
     ]
 
@@ -489,6 +526,15 @@ def suggest_conversation_title(
     return ConversationTitleSuggestionDTO(title=suggestion.title, source=suggestion.source)
 
 
+@router.post("/{session_id}/generated-title", response_model=SessionDTO,
+             dependencies=[Depends(require_flag("conversation_title_generation_v1"))])
+def save_generated_title(session_id: str, expected_title: str = Query(max_length=256),
+                         suggestion: ConversationTitleSuggestionDTO = Depends(suggest_conversation_title),
+                         service: SessionMessageService = Depends(get_session_message_service)) -> SessionDTO:
+    return _to_session_dto(_run(lambda: service.rename_session(
+        session_id, suggestion.title, expected_title=expected_title)))
+
+
 @router.delete("/{session_id}", status_code=204)
 def delete_session(
     session_id: str,
@@ -525,13 +571,39 @@ def delete_session(
 @router.get("/{session_id}/messages", response_model=list[MessageDTO])
 def list_messages(
     session_id: str,
+    request: Request,
+    response: Response,
     limit: int = Query(default=200, ge=1, le=500),
     service: SessionMessageService = Depends(get_session_message_service),
+    principal: IdentityPrincipal | None = Depends(resolve_session_principal),
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
 ) -> list[MessageDTO]:
-    return [
-        _to_message_dto(item)
-        for item in _run(lambda: service.list_messages(session_id, limit=limit))
-    ]
+    response.headers["Cache-Control"] = "private, no-store"
+    messages = _run(lambda: service.list_messages(session_id, limit=limit))
+    # Enforced scope is required for protected replay. Older modes retain their
+    # conversation contract until the existing resource authorization cutover.
+    messages = _project_history(messages, request, settings, container, principal)
+    if principal is not None and settings.flags.bounded_chat_agent_v1:
+        from app.application.orchestration.bounded_agent_online import project_interrupted_turns
+
+        messages = project_interrupted_turns(messages, principal, settings)
+    return [_to_message_dto(item) for item in messages]
+
+
+def _project_history(messages, request, settings, container, principal):
+    if settings.flags.resource_authorization_runtime_mode != "enforce":
+        return messages
+    access = current_conversation_knowledge_access(
+        principal,
+        identities=get_identity_service(settings) if principal is not None else None,
+        registry_provider=getattr(container, "scope_registry_provider", None),
+        documents=getattr(container, "knowledge_base_change_store", None),
+    )
+    messages, denied = access.project(messages)
+    if denied:
+        mark_authorization_denied(request, "conversation_knowledge_source_denied")
+    return messages
 
 
 @router.get("/{session_id}/memory-capability", response_model=SessionMemoryCapabilityDTO)
@@ -674,23 +746,29 @@ def recover_pending_task(
 def append_message(
     session_id: str,
     req: AppendMessageRequest,
+    request: Request,
     service: SessionMessageService = Depends(get_session_message_service),
+    principal: IdentityPrincipal | None = Depends(resolve_session_principal),
+    settings: Settings = Depends(get_settings),
+    container: Container = Depends(get_container),
 ) -> MessageDTO:
-    return _to_append_dto(
-        _run(
-            lambda: service.append_message(
-                session_id,
-                role=req.role,
-                content=req.content,
-                citations=req.citations,
-                structured_result=(
-                    req.structured_result.model_dump(mode="json")
-                    if req.structured_result is not None
-                    else None
-                ),
-                request_id=req.request_id,
-                idempotency_key=req.idempotency_key,
-                expected_revision=req.expected_revision,
-            )
+    result = _run(
+        lambda: service.append_message(
+            session_id,
+            role=req.role,
+            content=req.content,
+            citations=req.citations,
+            structured_result=(
+                req.structured_result.model_dump(mode="json")
+                if req.structured_result is not None
+                else None
+            ),
+            request_id=req.request_id,
+            idempotency_key=req.idempotency_key,
+            expected_revision=req.expected_revision,
         )
+    )
+    (message,) = _project_history((result.message,), request, settings, container, principal)
+    return _to_message_dto(
+        message, session_revision=result.session_revision, idempotent_replay=result.idempotent_replay,
     )

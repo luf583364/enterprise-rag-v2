@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.server_memory_service import ServerMemoryService
+from app.application.conversation.server_memory_service import ServerMemoryService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.context.query_plan import QueryPlan
 from app.domain.context.rag_adapter import RagConversationContextAdapter
@@ -110,6 +110,7 @@ def test_primary_prepare_uses_begin_turn_snapshot_without_second_history_read() 
                 session_revision=3,
                 user_message=SimpleNamespace(message_id="user-message-1"),
                 history_messages=(),
+                inaccessible_knowledge_messages=2,
             )
 
         def context_history(self, *_args, **_kwargs):
@@ -129,6 +130,7 @@ def test_primary_prepare_uses_begin_turn_snapshot_without_second_history_read() 
     assert sessions.begin_calls == 1
     assert prepared.request.history == history
     assert prepared.user_revision == 3
+    assert prepared.inaccessible_knowledge_messages == 2
 
 
 def test_shadow_prepare_reads_once_without_writing_or_replacing_client_history() -> None:

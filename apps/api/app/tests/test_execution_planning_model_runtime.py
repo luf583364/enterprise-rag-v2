@@ -9,13 +9,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
-from app.application.execution_planning_model_sources import (
+from app.application.execution.execution_planning_model_sources import (
     ExecutionPlanningModelScope,
     current_execution_planning_scope,
 )
-from app.application.model_request_runtime import ModelRequestRuntime
-from app.application.network_policy_service import NetworkPolicyError
-from app.application.network_source_service import NetworkSourceService
+from app.application.model_access.model_request_runtime import ModelRequestRuntime
+from app.application.access.network_policy_service import NetworkPolicyError
+from app.application.access.network_source_service import NetworkSourceService
 from app.domain.agent_run.execution_loop import ExecutionStepProposalV1
 from app.domain.model_access.contracts import ModelAccessReleaseV1
 from app.domain.network_policy.contracts import NetworkPreferenceV1, SourceVersionRefV1

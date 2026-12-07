@@ -6,7 +6,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from app.application.chat_service import run_chat_stream
+from app.application.conversation.chat_service import run_chat_stream
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.observability.execution_evidence_trace import (
     ExecutionEvidenceSpanProjection,

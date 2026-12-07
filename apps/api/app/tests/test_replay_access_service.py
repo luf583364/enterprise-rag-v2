@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.application.replay_service import ReplayAccessService
+from app.application.observability.replay_service import ReplayAccessService
 from app.domain.observability.replay import (
     ReplayAccessDenied,
     ReplayAuditUnavailable,

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.application.skill_package_inspection import inspect_skill_package
+from app.application.skills.skill_package_inspection import inspect_skill_package
 from app.domain.skill_runtime.ingress import MAX_SKILL_MD_BYTES, SkillIngressError
 
 
@@ -79,7 +79,7 @@ def test_frontmatter_size_limit(tmp_path):
 def test_case_colliding_paths_rejected(tmp_path, monkeypatch):
     root = _package(tmp_path)
     monkeypatch.setattr(
-        "app.application.skill_package_inspection.os.walk",
+        "app.application.skills.skill_package_inspection.os.walk",
         lambda *a, **k: [(str(root), [], ["SKILL.md", "skill.md"])],
     )
     with pytest.raises(SkillIngressError, match="SKILL_PACKAGE_INVALID"):
@@ -186,7 +186,7 @@ def test_windows_reparse_point_is_rejected_without_link_privileges(tmp_path, mon
 
 def test_directory_and_file_count_is_bounded(tmp_path, monkeypatch):
     root = _package(tmp_path)
-    monkeypatch.setattr("app.application.skill_package_inspection.MAX_PACKAGE_FILES", 1)
+    monkeypatch.setattr("app.application.skills.skill_package_inspection.MAX_PACKAGE_FILES", 1)
     for index in range(5):
         (root / f"directory-{index}").mkdir()
     with pytest.raises(SkillIngressError, match="SKILL_PACKAGE_LIMIT_EXCEEDED"):

@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service, require_authenticated
 from app.api.data_platform import router, query_actor, read_actor, manage_actor
-from app.application.container import get_container
-from app.application.data_platform_runtime import (
+from app.application.bootstrap.container import get_container
+from app.application.data_services.data_platform_runtime import (
     CurrentDataQueryRuleAccess,
     configure_data_platform,
 )
@@ -455,6 +455,8 @@ def test_missing_optional_profile_preserves_rag_startup_and_persisted_restrictio
             data_query_rule_access_v1=rule_access_enabled,
             sales_logistics_analytics_v1=lf_enabled,
             enterprise_resource_authorization_v1=True,
+            product_linkage_v1=False,
+            attachment_shipment_continuation_v1=False,
         ),
         canonical_organization_id="org",
     )
@@ -502,6 +504,7 @@ def test_logistics_uses_independent_source_readiness_and_retains_history_when_di
         sales_logistics_analytics_v1=True,
         enterprise_resource_authorization_v1=True,
         controlled_logistics_data_v1=True,
+        product_linkage_v1=False,
     )
     settings = SimpleNamespace(flags=flags, canonical_organization_id="org")
     config = SimpleNamespace(databases={"sales_db": slot, "express_db": slot})

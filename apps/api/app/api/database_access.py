@@ -6,9 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 
 from app.api.auth import require_session_capability
 from app.api.knowledge_base_access import _governance_error
-from app.application.container import Container, get_container
-from app.application.database_access_admin_service import DatabaseAccessAdminService
-from app.application.effective_capability_service import AuthorizationContext
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.database_access_admin_service import DatabaseAccessAdminService
+from app.application.access.effective_capability_service import AuthorizationContext
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.knowledge_base.access_grants import KnowledgeBaseGovernanceError

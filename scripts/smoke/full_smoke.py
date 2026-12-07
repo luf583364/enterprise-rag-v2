@@ -628,8 +628,8 @@ def phase_p9(r: Reporter, state: dict) -> None:
 
 def phase_p10(r: Reporter, state: dict) -> None:
     _ensure_api_import_path()
-    from app.application.container import Container
-    from app.application.index_rebuild_service import IndexRebuildService
+    from app.application.bootstrap.container import Container
+    from app.application.ingestion.index_rebuild_service import IndexRebuildService
 
     c = Container()
     if c.index_registry is None:

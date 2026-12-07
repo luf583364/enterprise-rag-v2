@@ -7,17 +7,17 @@ from zoneinfo import ZoneInfo
 import pytest
 from pydantic import ValidationError
 
-from app.application.governed_monthly_sales_execution import (
+from app.application.execution.governed_monthly_sales_execution import (
     PARTIAL_PERIOD_DATA_AS_OF,
     GovernedMonthlySalesAggregateRowV1,
     GovernedMonthlySalesExecutionInputV1,
     map_monthly_sales_rows_to_data_view,
 )
-from app.application.governed_sales_evidence_pipeline import (
+from app.application.evidence.governed_sales_evidence_pipeline import (
     build_governed_sales_evidence_pipeline,
     build_governed_standard_sales_evidence_pipelines,
 )
-from app.application.governed_analytics_tool_v2 import _map_rows_to_payload
+from app.application.execution.governed_analytics_tool_v2 import _map_rows_to_payload
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.evidence_v2 import (
     EvidenceCandidateNormalizationRequest,

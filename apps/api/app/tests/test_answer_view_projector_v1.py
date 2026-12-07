@@ -1,10 +1,22 @@
 import pytest
 
-from app.application.answer_view_projector_v1 import (
+from app.application.delivery.answer_view_projector_v1 import (
     DeterministicAnswerViewProjectorV1,
+    _document_text,
 )
+from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2
 from app.domain.agent_run.delivery_ports import AnswerViewProjectorPort
 from app.tests.test_delivery_planner_v1 import _delivery_case
+
+
+def test_attachment_projection_preserves_explicit_steps_and_unordered_facts():
+    steps = AttachmentDocumentContentV2(slot="finding", items=[
+        {"text": "3. 核对批次", "children": ["缺单则暂停"]},
+        "4. 登记实收数量",
+    ])
+    assert _document_text(steps.claim_text) == "3. 核对批次\n   - 缺单则暂停\n4. 登记实收数量"
+    facts = AttachmentDocumentContentV2(slot="finding", items=["室内试用", "先检查外观"])
+    assert _document_text(facts.claim_text) == "- 室内试用\n- 先检查外观"
 
 
 def test_projector_port_is_replaceable_and_projection_is_deterministic() -> None:
@@ -21,7 +33,7 @@ def test_projector_port_is_replaceable_and_projection_is_deterministic() -> None
 @pytest.mark.parametrize(
     ("kind", "surface", "expected_status", "expected_blocks"),
     [
-        ("rag", "chat", "ready", {"summary", "key_findings", "citations"}),
+        ("rag", "chat", "ready", {"summary", "citations"}),
         ("db", "chat", "ready", {"summary", "data_table", "citations"}),
         (
             "analytics",
@@ -33,7 +45,7 @@ def test_projector_port_is_replaceable_and_projection_is_deterministic() -> None
             "rag",
             "report",
             "partial",
-            {"summary", "key_findings", "citations", "artifact", "actions"},
+            {"summary", "citations", "artifact", "actions"},
         ),
     ],
 )
@@ -56,6 +68,11 @@ def test_projector_covers_supported_frontend_shapes(
     assert view.status == expected_status
     assert {block.kind for block in view.blocks} == expected_blocks
     assert tuple(item.citation_id for item in view.citations) == ("citation-1",)
+    if kind == "rag":
+        summary = next(block for block in view.blocks if block.kind == "summary")
+        assert summary.binding.claim_ids == ("claim-1",)
+        assert summary.body == "经验证的业务事实。"
+        assert summary.citation_ids == ("citation-1",)
 
 
 def test_table_preserves_full_values_and_frontend_overflow_contract() -> None:

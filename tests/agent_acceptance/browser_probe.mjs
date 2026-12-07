@@ -1,0 +1,28 @@
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const require=createRequire(path.join(root,'apps/web/package.json'));
+const {chromium}=require('@playwright/test');
+const browser=await chromium.launch({headless:true});
+const page=await browser.newPage({viewport:{width:1440,height:1050}});
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+page.on('console',m=>{if(m.type()==='error')console.log('browser error',m.text());});
+page.on('requestfailed',r=>console.log('request failed',r.url(),r.failure()));
+page.on('response',async r=>{if(r.url().includes('/api/auth/'))console.log('auth status',r.status(),(r.status()>=400?await r.text():''));});
+await page.goto('http://127.0.0.1:5188/login',{waitUntil:'networkidle'});
+console.log((await page.locator('body').innerText()).slice(0,2500));
+console.log('inputs',await page.locator('input').evaluateAll(xs=>xs.map(x=>({type:x.type,placeholder:x.placeholder,name:x.name}))));
+console.log('errors',errors);
+const credentials=JSON.parse(fs.readFileSync(path.join(root,'tests/ca27/credentials.json'),'utf8'));
+await page.getByPlaceholder('请输入账号').fill(credentials.username);
+await page.getByPlaceholder('请输入密码').fill(credentials.password);
+await page.getByRole('button',{name:'进入工作台'}).click();
+try {await page.waitForURL(url=>!url.pathname.includes('/login'));} catch(e) {console.log('login result',await page.locator('body').innerText());throw e;}
+await page.goto('http://127.0.0.1:5188/dialogue',{waitUntil:'networkidle'});
+console.log('dialogue', (await page.locator('body').innerText()).slice(0,2200));
+console.log('textareas',await page.locator('textarea').evaluateAll(xs=>xs.map(x=>({placeholder:x.placeholder}))));
+await page.context().storageState({path:path.join(root,'tests/agent_comprehensive_runtime/browser-auth.json')});
+await page.screenshot({path:path.join(root,'docs/reports/agent-comprehensive-20261102/evidence/employee-dialogue.png'),fullPage:true});
+await browser.close();

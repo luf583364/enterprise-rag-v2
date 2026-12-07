@@ -12,17 +12,18 @@ import math
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.auth import require_session_capability
-from app.application.container import Container, get_container
-from app.application.effective_capability_service import AuthorizationContext
-from app.application.legacy_authorization_policy_adapter import LEGACY_AUTHORIZATION_POLICY
-from app.application.query_log_stream import answer_view_text
+from app.application.bootstrap.container import Container, get_container
+from app.application.access.effective_capability_service import AuthorizationContext
+from app.application.access.legacy_authorization_policy_adapter import LEGACY_AUTHORIZATION_POLICY
+from app.application.observability.query_log_stream import answer_view_text
 from app.core.flags import require_flag
 from app.domain.context.session_store import SessionNotFound
 from app.domain.observability.badcase import BadCaseNotPending, BadCaseRecord, IsolationBlocked
+from app.domain.observability.message_feedback import FeedbackReviewPage, FeedbackValue
 from app.domain.observability.badcase_review_link import BADCASE_REVIEW_METADATA_KEY
 from app.domain.observability.models import (
     EVIDENCE_ANSWER_CONTRADICTION,
@@ -115,6 +116,20 @@ def list_audit(
     if not hasattr(sink, "read_audit"):
         return []
     return [record.model_dump(mode="json") for record in sink.read_audit(limit=limit)]
+
+
+@router.get("/answer-feedback", dependencies=[Depends(require_flag("message_feedback_v1"))])
+def feedback_reviews(response: Response, days: int = Query(7, ge=1, le=90),
+                     value: FeedbackValue | None = None, offset: int = Query(0, ge=0),
+                     limit: int = Query(20, ge=1, le=100),
+                     actor: AuthorizationContext = Depends(require_badcase_manage),
+                     container: Container = Depends(get_container)) -> FeedbackReviewPage:
+    response.headers.update({"Cache-Control": "no-store", "Vary": "Cookie"})
+    reader = getattr(container.badcase_store, "feedback_reviews", None)
+    if reader is None:
+        raise HTTPException(503, detail="反馈存储暂不可用")
+    return reader(days=days, value=value, offset=offset, limit=limit,
+                  include_question=LEGACY_AUTHORIZATION_POLICY.can_read_restricted_observability(actor))
 
 
 @router.get("/badcases")
@@ -369,7 +384,10 @@ def spans_for_request(
     if reader is None:
         return []
     records = {(record.trace_id, record.span_id): record for record in reader(request_id)}
-    return [record.model_dump(mode="json") for record in sorted(records.values(), key=lambda r: r.start_ts)]
+    return [
+        record.model_dump(mode="json", exclude={"build_id"} if record.build_id is None else None)
+        for record in sorted(records.values(), key=lambda r: r.start_ts)
+    ]
 
 
 @router.get("/export-health")

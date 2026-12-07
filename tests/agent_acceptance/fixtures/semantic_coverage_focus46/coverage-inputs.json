@@ -1,0 +1,19 @@
+{
+  "asset_kind": "fixed_coverage_diagnostic_inputs_not_business_acceptance",
+  "external_submission_allowed": false,
+  "source": "synthetic_inspection",
+  "source_asset": "inputs.json#/sources/synthetic_inspection/text",
+  "request": "概述登记内容；说明截至2025年6月1日的检查执行状态；列出尚需确认的资料；给出后续建议。",
+  "common_documents": [
+    {"slot": "conclusion", "body": "材料记录了2025年5月的检查情况。"},
+    {"slot": "overview", "body": "登记内容包括检查对象和结果记录。"},
+    {"slot": "finding", "title": "登记内容", "body": "2025年5月，巡检组检查了东区设备，并登记了检查结果。"},
+    {"slot": "recommendation", "audience": "读者", "body": "建议核对后续月份的检查记录。"}
+  ],
+  "cases": [
+    {"id": "C01_missing_status_and_needed_information", "additional_documents": []},
+    {"id": "C02_grounded_unknown_and_needed_information", "additional_documents": [
+      {"slot": "finding", "title": "待确认事项", "body": "材料未记载6月及以后的执行情况，尚无法确认截至2025年6月1日是否继续检查，需要补充对应日期的检查记录。"}
+    ]}
+  ]
+}

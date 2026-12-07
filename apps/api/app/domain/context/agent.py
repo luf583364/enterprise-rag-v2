@@ -5,18 +5,23 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from app.domain.context.query_plan import QueryPlan, history_recall_plan, preserves_rewrite_query
+from app.domain.context.query_plan import (
+    EXPLICIT_CONDITION_EDIT, QueryPlan, has_explicit_referent, history_recall_plan, preserves_rewrite_query,
+)
 from app.domain.context.resolver import (
+    _referenced_export_query,
     _last_substantive_user_message,
     _replacement_query,
     _condition_edit,
+    has_independent_subject_after_cue,
+    is_presentation_followup,
     resolve_context,
 )
 from app.domain.db.slots import extract_slots
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.schemas.chat import ChatTurn
 
-_AMBIGUOUS_PRONOUN_RE = re.compile(r"^(?:它|它们|那个|这个)呢?[？?]?$|^(?:它|它们|那个|这个)[？?]$")
+_AMBIGUOUS_PRONOUN_RE = re.compile(r"(?:它们?|那个|这个)呢?")
 _CONTEXT_DEPENDENT_RE = re.compile(
     r"(?:[他她它]们?|那个|这个|该(?:订单|产品|记录|对象)|此(?:订单|产品|记录|对象)|"
     r"上述|上面|前面|继续|刚才|上个)"
@@ -51,6 +56,37 @@ class ConversationQueryAgent:
         self._rewriter = rewriter
         self._resolver = resolver
 
+    @staticmethod
+    def explicit_context_plan(query: str, history: list[ChatTurn]) -> QueryPlan | None:
+        """Resolve user-authored edits from the bound snapshot before prompt selection."""
+        query = query.strip()
+        if extract_slots(query).has_valid_slot:
+            return None
+        recall = history_recall_plan(query, history)
+        if recall is not None:
+            return recall
+        if _AMBIGUOUS_PRONOUN_RE.fullmatch(query.rstrip("。！？!?… ")):
+            return ConversationQueryAgent._clarify(query, rule_hit="ambiguous_pronoun")
+        if not history and re.fullmatch(
+            r"(?:请)?(?:帮我|给我)?(?:把|将)(?:这个|那个|它|这些|那些|它们)(?:处理|操作)(?:一下|下)?[。！？!? ]*",
+            query,
+        ):
+            return ConversationQueryAgent._clarify(query, rule_hit="ambiguous_pronoun")
+        if is_presentation_followup(query) or _condition_edit(query, None)[0] or _replacement_query(query, None)[0]:
+            resolved = resolve_context(query, history)
+            if resolved.inherited_context is None:
+                return ConversationQueryAgent._clarify(query, rule_hit="unresolved_context_replacement")
+            effective = resolved.standalone_query
+        else:
+            effective = _referenced_export_query(query, _last_substantive_user_message(history))
+            if effective is None:
+                return None
+        return QueryPlan(
+            raw_query=query, action="rewrite", relation_type="recent_context_followup",
+            effective_query=effective, history_scope="full",
+            rule_hit=EXPLICIT_CONDITION_EDIT, reason_tags=["follow_up"],
+        )
+
     def plan(
         self,
         query: str,
@@ -70,20 +106,15 @@ class ConversationQueryAgent:
         if slots.has_valid_slot:
             return self._pass_through(raw_query, rule_hit="valid_db_slot")
 
-        recall = history_recall_plan(raw_query, full_history)
-        if recall is not None:
-            return recall
-
-        if _AMBIGUOUS_PRONOUN_RE.match(raw_query):
-            return self._clarify(raw_query, rule_hit="ambiguous_pronoun")
+        explicit = self.explicit_context_plan(raw_query, full_history)
+        if explicit is not None:
+            return explicit
 
         selected_memory = recent_memory if resolver_memory is None else resolver_memory
         resolution = self._resolver(raw_query, selected_memory)
         if resolution.dialogue_act == "clarify":
             if slots.query_type != "unknown":
                 return self._pass_through(raw_query, rule_hit="db_intent")
-            if _replacement_query(raw_query, None)[0] or _condition_edit(raw_query, None)[0]:
-                return self._clarify(raw_query, rule_hit="unresolved_context_replacement")
             # A short feedback turn (for example, "答案不正确") is not a
             # malformed request. Give the constrained JSON planner one chance
             # to classify it against the recent transcript before clarifying.
@@ -129,10 +160,13 @@ class ConversationQueryAgent:
                 rule_hit="resolver_context",
                 reason_tags=[resolution.dialogue_act],
             )
+        if resolution.dialogue_act == "new_question" and has_independent_subject_after_cue(raw_query):
+            return self._pass_through(raw_query, rule_hit="explicit_new_subject")
+        context_dependent = has_explicit_referent(raw_query) or bool(_CONTEXT_DEPENDENT_RE.search(raw_query))
         if (
             resolution.dialogue_act == "new_question"
             and slots.query_type != "unknown"
-            and not _CONTEXT_DEPENDENT_RE.search(raw_query)
+            and not context_dependent
         ):
             return self._pass_through(raw_query, rule_hit="db_intent")
         if not resolution.must_retrieve or not recent_memory:
@@ -159,7 +193,7 @@ class ConversationQueryAgent:
                 llm_plan = llm_plan.model_copy(update={"reason_tags": tags})
             return self._normalize_feedback_plan(llm_plan, recent_memory)
         fallback_tags = ["llm_called", "llm_failed"] if self._rewriter is not None else []
-        if _CONTEXT_DEPENDENT_RE.search(raw_query):
+        if context_dependent:
             return self._clarify(
                 raw_query,
                 rule_hit="llm_fallback_context_dependent",
@@ -182,10 +216,12 @@ class ConversationQueryAgent:
                     # model_copy does not validate. Recheck against the actual
                     # request, including providers/fakes returning typed plans.
                     plan = QueryPlan.model_validate({**plan.model_dump(), "raw_query": query})
+                    if plan.rule_hit == EXPLICIT_CONDITION_EDIT:
+                        return None
                     if (
                         plan.action == "rewrite"
                         and plan.conversation_action == "continue_topic"
-                        and not preserves_rewrite_query(query, plan.effective_query or "")
+                        and not preserves_rewrite_query(query, plan.effective_query or "", history=history)
                     ):
                         return None
                     tags = list(dict.fromkeys([*plan.reason_tags, "llm_called"]))
@@ -199,7 +235,7 @@ class ConversationQueryAgent:
             return None
         if not rewritten or not str(rewritten).strip():
             return None
-        if not preserves_rewrite_query(query, str(rewritten)):
+        if not preserves_rewrite_query(query, str(rewritten), history=history):
             return None
         return QueryPlan(
             raw_query=query,

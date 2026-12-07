@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.application.lf_analytics_request import (
+from app.application.data_services.lf_analytics_request import (
     LfAnalyticsRequestRejected,
     select_lf_analytics_request,
     select_lf_fixed_sales_monthly_report,

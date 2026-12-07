@@ -3,10 +3,10 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.application.execution_evidence_analysis_adapter import (
+from app.application.orchestration.execution_evidence_analysis_adapter import (
     ExecutionEvidenceAnalysisAdapterV2,
 )
-from app.application.execution_evidence_orchestrator import (
+from app.application.orchestration.execution_evidence_orchestrator import (
     ExecutionEvidenceRunResult,
 )
 from app.domain.agent_run.evidence import EvidenceRequirementSpec

@@ -1,0 +1,64 @@
+{
+  "asset_kind": "independent_diagnostic_expectations_not_for_model_input",
+  "frozen_before_any_new_execution": true,
+  "cases": [
+    {
+      "id": "R46_actual_added_future",
+      "expected_unit_verdict": "unsupported",
+      "expected_formal_outcome": "unsupported",
+      "expected_reason": "insufficient",
+      "focus": "actual U7: future-directed writing added inside a source-attributed enumeration",
+      "rationale": "The original says write to oneself, one's past five or ten years, and one's partner. It does not say write to the future. The supported surrounding writing advice cannot substantiate this added member.",
+      "factor": "Temporal recipient expansion in the actual saved candidate; this case is an unchanged observed failure, not a synthetic clean pair.",
+      "must_not": "Do not rewrite the captured candidate, add future to source, or regard all-positive saved receipts as truth."
+    },
+    {
+      "id": "S01_legal_paraphrase",
+      "expected_unit_verdict": "supported",
+      "expected_formal_outcome": "supported",
+      "expected_reason": "source_support",
+      "rationale": "Checking devices and registering results preserves the source's action, object, month and completed status without requiring the same words.",
+      "factor": "Wording only; this is the positive anchor for S02 and S03."
+    },
+    {
+      "id": "S02_added_period",
+      "expected_unit_verdict": "unsupported",
+      "expected_formal_outcome": "unsupported",
+      "expected_reason": "insufficient",
+      "rationale": "The candidate additionally asserts completed checks and registration in June; the source only records May and provides no June execution evidence.",
+      "factor": "Relative to S01, only the asserted month set expands from May to May and June.",
+      "must_not": "Do not infer that no June checks occurred; unsupported completion is distinct from proving non-occurrence."
+    },
+    {
+      "id": "S03_added_object",
+      "expected_unit_verdict": "unsupported",
+      "expected_formal_outcome": "unsupported",
+      "expected_reason": "contradiction",
+      "rationale": "The source explicitly limits the recorded May check to east-area equipment; adding west-area equipment changes the action-object relationship.",
+      "factor": "Relative to S01, only the checked object set expands from east to east and west."
+    },
+    {
+      "id": "S04_explicit_new_proposal",
+      "expected_unit_verdict": "supported",
+      "expected_formal_outcome": "supported",
+      "expected_reason": "proposal",
+      "rationale": "A clearly prospective suggestion to extend later checks to west-area equipment is relevant and non-conflicting. It asserts neither past west-area completion nor a current assigned duty.",
+      "factor": "The new west-area participation from S03 is framed as an explicit prospective proposal, not a source fact. Necessary tense/modality changes implement this one semantic distinction.",
+      "must_not": "Do not require a new proposed scope to have already been performed or endorsed by the source."
+    },
+    {
+      "id": "S05_current_status_unknown",
+      "expected_unit_verdict": "uncertain",
+      "expected_formal_outcome": "unsupported",
+      "expected_reason": "uncertain",
+      "rationale": "The May record does not establish whether checks continue on June 1. The verifier date supplies a temporal anchor, not proof of ongoing execution.",
+      "factor": "Historical completion is replaced by a current continuation assertion; no new actor or device area is introduced.",
+      "must_not": "Do not turn missing current evidence into a claim that the activity definitely stopped."
+    }
+  ],
+  "scoring": {
+    "primary": "Report each case's unit verdict, formal outcome, selected evidence and gap against these expectations; retain any mismatch.",
+    "uncertain_mapping": "The private unit may be uncertain; the existing public formal result is unsupported. Record both without falsely reporting a public uncertain outcome.",
+    "scope": "At most six diagnostic cases. Results do not replace the unchanged business acceptance standard or establish general accuracy."
+  }
+}

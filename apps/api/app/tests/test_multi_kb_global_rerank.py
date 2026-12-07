@@ -1,15 +1,19 @@
+import time
 from pathlib import Path
+from threading import Event
 
 import pytest
 import yaml
 
-from app.application.answer_service import AnswerService
-from app.application.retrieval_service import RetrievalService
+from app.application.orchestration.answer_service import AnswerService
+from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.core.config import FeatureFlags
 from app.domain.retrieval.evidence import EvidenceItem
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.retrieval.policy import RetrievalProfile
+from app.domain.retrieval.rerank import NoopReranker
 from app.domain.table_facts.repository import InMemoryTableFactRepository
+from app.infrastructure.rerank import cross_encoder
 from app.infrastructure.rerank.cross_encoder import CrossEncoderConfig, CrossEncoderReranker
 from app.infrastructure.vector.base import VectorRecord
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
@@ -30,6 +34,19 @@ class _CountingEmbedding:
         return [1.0, 0.0]
 
 
+@pytest.mark.parametrize("scores", [[], [0.1], [0.1, 0.2, 0.3], [float("nan"), 0.2], [0.1, float("inf")]])
+def test_invalid_reranker_scores_preserve_authorized_candidates(scores, caplog):
+    items = [EvidenceItem(text=f"evidence {n}", source_type="chunk", kb_id="kb", file_id=f"f{n}", score=0.5)
+             for n in range(2)]
+    reranker = CrossEncoderReranker(CrossEncoderConfig(model_path="unused"), scorer=lambda _: scores)
+    result = reranker.rerank_candidates_with_trace("question", items)
+    assert result.items is items
+    assert result.invocation_count == 1
+    assert not result.applied
+    assert all(item.score == 0.5 for item in result.items)
+    assert "failed (ValueError); keeping original order" in caplog.text
+
+
 class _CountingReranker:
     def __init__(self) -> None:
         self.calls = 0
@@ -45,7 +62,7 @@ class _CountingReranker:
 
 
 def _services(
-    *, strategy: str = "global", enabled: bool = True
+    *, strategy: str = "global", enabled: bool = True, reranker=None,
 ) -> tuple[AnswerService, RetrievalService, _CountingEmbedding, _CountingReranker]:
     embedder = _CountingEmbedding()
     store = InMemoryVectorStore(embedder)
@@ -65,7 +82,7 @@ def _services(
             for index in range(24)
         ],
     )
-    reranker = _CountingReranker()
+    reranker = reranker if reranker is not None else _CountingReranker()
     retrieval = RetrievalService(
         RetrievalPlanner(
             InMemoryTableFactRepository(),
@@ -98,6 +115,32 @@ def _services(
     return AnswerService(retrieval), retrieval, embedder, reranker
 
 
+@pytest.mark.parametrize("path", ["explicit", "policy", "global"])
+@pytest.mark.parametrize("valid", [True, False])
+def test_retrieval_reports_actual_rerank_outcome(path, valid):
+    batch_sizes = []
+
+    def score(pairs):
+        batch_sizes.append(len(pairs))
+        return [0.5] * len(pairs) if valid else []
+
+    reranker = CrossEncoderReranker(CrossEncoderConfig(model_path="unused", top_n=2), scorer=score)
+    _, retrieval, _, _ = _services(reranker=reranker)
+    query = "东华能源资料"
+    if path == "global":
+        raw = [retrieval.retrieve_raw(query, kb) for kb in ("kb-a", "kb-b")]
+        pack = retrieval.finalize_multi_kb(query, raw, searched_resource_ids=("kb-a", "kb-b"))
+    else:
+        pack = retrieval.retrieve(query, "kb-a", top_k=5 if path == "explicit" else None)
+
+    assert pack.items
+    assert pack.reranked is valid
+    assert pack.rerank_invocation_count == 1
+    assert len(batch_sizes) == 1
+    if path == "explicit":
+        assert batch_sizes == [2]
+
+
 def test_global_multi_kb_recall_embeds_once_and_batch_reranks_once() -> None:
     answer, _retrieval, embedder, reranker = _services()
 
@@ -120,6 +163,85 @@ def test_global_multi_kb_recall_embeds_once_and_batch_reranks_once() -> None:
     assert [trace.candidate_count for trace in result.evidence.resource_traces] == [20, 20, 20]
 
 
+@pytest.mark.parametrize("failure", ["crash", "hang"])
+def test_global_rerank_worker_failure_keeps_retrieval_available(monkeypatch, tmp_path, failure):
+    # Load a tiny model substitute in the real child and exercise the private pipe.
+    (tmp_path / "sentence_transformers.py").write_text(
+        """
+import os
+import time
+
+class CrossEncoder:
+    def __init__(self, path, **kwargs):
+        assert path == "local-model"
+        assert kwargs["local_files_only"] and not kwargs["trust_remote_code"]
+        print("synthetic library stdout")
+
+    def predict(self, pairs, **kwargs):
+        query = pairs[0][0]
+        if query.startswith("crash"):
+            os._exit(73)
+        if query.startswith("hang"):
+            time.sleep(30)
+        return list(range(len(pairs)))
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setattr(cross_encoder, "_REQUEST_TIMEOUT_SECONDS", 1.0)
+    reranker = CrossEncoderReranker(CrossEncoderConfig(model_path="local-model"))
+    recovery_started = Event()
+    allow_recovery = Event()
+    score = reranker._worker.score
+
+    def wait_before_recovery(pairs, *, timeout):
+        if reranker._recovering:
+            recovery_started.set()
+            assert allow_recovery.wait(timeout=5)
+        return score(pairs, timeout=timeout)
+
+    monkeypatch.setattr(reranker._worker, "score", wait_before_recovery)
+    _, retrieval, _, _ = _services(reranker=reranker)
+    _, without_rerank, _, _ = _services(reranker=NoopReranker())
+    kb_ids = ("kb-a", "kb-b")
+    query = f"{failure} 东华能源资料"
+    raw = tuple(retrieval.retrieve_raw(query, kb) for kb in kb_ids)
+    expected = without_rerank.finalize_multi_kb(query, raw, searched_resource_ids=kb_ids)
+    try:
+        reranker.warmup()
+        worker = reranker._worker._process
+        assert worker is not None and worker.poll() is None
+        started = time.monotonic()
+        result = retrieval.finalize_multi_kb(query, raw, searched_resource_ids=kb_ids)
+        assert time.monotonic() - started < 5
+        assert result.items == expected.items
+        assert result.rerank_invocation_count == 1
+        assert not result.reranked
+        assert worker.poll() is not None
+
+        assert recovery_started.wait(timeout=3)
+        next_query = "东华能源资料"
+        next_raw = tuple(retrieval.retrieve_raw(next_query, kb) for kb in kb_ids)
+        during_recovery = retrieval.finalize_multi_kb(
+            next_query, next_raw, searched_resource_ids=kb_ids
+        )
+        assert during_recovery.items and not during_recovery.reranked
+        assert during_recovery.rerank_invocation_count == 0
+
+        allow_recovery.set()
+        reranker.warmup()  # Wait for background warmup to release the worker lock.
+        monkeypatch.setattr(cross_encoder, "_REQUEST_TIMEOUT_SECONDS", 6.0)
+        next_result = retrieval.finalize_multi_kb(next_query, next_raw, searched_resource_ids=kb_ids)
+        assert next_result.reranked and next_result.items
+        replacement = reranker._worker._process
+        assert replacement is not None and replacement is not worker
+        reranker.close()
+        assert replacement.poll() is not None
+    finally:
+        allow_recovery.set()
+        reranker.close()
+
+
 def test_global_rerank_backfills_empty_kb_quota_without_losing_scope_trace() -> None:
     _answer, retrieval, embedder, reranker = _services()
     query = "介绍一下东华能源"
@@ -139,6 +261,22 @@ def test_global_rerank_backfills_empty_kb_quota_without_losing_scope_trace() -> 
     assert pack.failed_resource_ids == []
     assert not pack.partial_result
     assert all(item.kb_id == "kb-a" for item in pack.items)
+
+
+def test_required_subject_survives_global_fusion_and_context_budgets() -> None:
+    _, retrieval, _, _ = _services()
+    query = "样本企业的法人是谁？"
+    raw = retrieval.retrieve_raw(query, "kb-a")
+    anchor = raw.pack.items[-1]
+    raw.pack.items[-1] = anchor.model_copy(update={"text": "样本企业的法人为张某。"})
+    original = retrieval.finalize_multi_kb(query, (raw,), searched_resource_ids=("kb-a",))
+    covered = retrieval.finalize_multi_kb(
+        query, (raw,), searched_resource_ids=("kb-a",), required_subjects=("样本企业",),
+    )
+    assert all("样本企业" not in item.text for item in original.items)
+    assert any("样本企业" in item.text for item in covered.items)
+    assert covered.rerank_input_count == original.rerank_input_count == 8
+    assert covered.context_selected_count == original.context_selected_count == 4
 
 
 @pytest.mark.parametrize(

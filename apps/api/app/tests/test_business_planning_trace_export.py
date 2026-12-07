@@ -10,8 +10,8 @@ from decimal import Decimal
 import json
 import socket
 
-from app.application.execution_planning_model_sources import execution_planning_request_binding
-from app.application.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
+from app.application.execution.execution_planning_model_sources import execution_planning_request_binding
+from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
 from app.domain.query_routing.hashing import canonical_sha256
 from app.infrastructure.llm.model_runtime_scope import published_model_scope
 from app.tests.test_business_planning_inputs import build, fixture

@@ -9,7 +9,7 @@ from app.domain.agent_run.execution_result import (
     PublicWebResultsPayloadV1,
     ToolResultEnvelope,
 )
-from app.application.evidence_assembler import EvidenceAssembler
+from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.freshness import assess_freshness, default_freshness_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
