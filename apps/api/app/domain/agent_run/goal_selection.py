@@ -6,7 +6,6 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from app.domain.agent_run.execution_result import ArtifactRef
-from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1, GoalResultRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel

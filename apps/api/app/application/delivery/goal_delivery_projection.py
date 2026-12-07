@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from app.domain.agent_run.goal_product_analysis_request import GoalAnalysisRequestV7, GoalDeliveryRequestV6
-from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.observability.sink import observe_result
 from app.domain.observability.operation_result_projection import goal_delivery
 
 from app.domain.agent_run.goal_analysis_request import (

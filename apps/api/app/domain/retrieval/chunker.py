@@ -16,7 +16,7 @@ from app.domain.retrieval.metadata import ProductKnowledgeMetadata, build_chunk_
 from app.domain.retrieval.quality import PROSE_MIN_CHARS
 from app.domain.retrieval.table_text_renderer import table_row_text
 from app.domain.tokens.embedding_budget import EmbeddingInputBudget, split_embedding_text
-from app.infrastructure.vector.base import VectorRecord
+from app.domain.retrieval.vector_store_port import VectorRecord
 
 DEFAULT_MAX_CHARS = 600
 # Compatibility limit for callers without a model-bound input budget.

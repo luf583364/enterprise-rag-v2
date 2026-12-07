@@ -1,5 +1,25 @@
 # 系统运行机制操作手册（当前仓库真值）
 
+## 2026-12-07：对话编排模块化、分层门禁与编排下线清单
+
+本批在保持全部 API/SSE 合同、权限复验和开关行为不变的前提下完成四项治理：
+
+1. **多目标业务+知识复合流缺失导入修复**：补齐 `apps/api/app/application/conversation/chat_service.py` 对 `DETAIL_GOAL_RULES` 的导入。此前当逐单牌号/明细与知识检索组合进入 `finish_goal_delivery` 的 `governance.sufficiency != "sufficient"` 分支时，会因 `NameError` 被外层归类为 `MULTI_GOAL_EVIDENCE_FAILED`；修复后 `test_product_linkage.py` 与 `test_lf_detail_chat.py` 共 23 项通过。
+2. **`run_chat_stream` 按五层入口与主链分支拆解**：同模块内拆分为顶层协调入口 `run_chat_stream`（约 800 行）与 7 个职责清晰的子阶段函数（`_build_shared_context_packet`、`_stream_multi_goal_handoff`、`_emit_multi_goal_projection_events`、`_stream_fixed_e0_cockpit`、`_stream_governed_attachment_primary`、`_stream_governed_business_primary`、`_stream_standard_chat_pipeline`），保留所有 `monkeypatch.setattr(chat_service, ...)` 接缝。
+3. **检索领域端口下沉与分层单向门禁**：将 `VectorRecord`、`ScoredRecord`、`VectorStore` 等纯协议从 `infrastructure/vector/base.py` 下沉至 `domain/retrieval/vector_store_port.py`（原路径保留兼容重导出），使 `domain/retrieval/` 对外层依赖归零；新增 `apps/api/app/tests/test_layer_import_boundaries.py` 锁定 `domain -> outer`、`application -> api`、`api -> infrastructure` 存量边界不回退。
+4. **`application/orchestration/` 全量状态与下线清单**（基于生产源码静态引用实测，共 38 个业务模块）：
+
+| 状态分类 | 模块（`apps/api/app/application/orchestration/`） | 生产调用方 / 开关边界 | 演进与下线条件 |
+| --- | --- | --- | --- |
+| **主循环 / Agent 协调（现役）** | `bounded_chat_agent`、`bounded_agent_online`、`bounded_agent_progress`、`bounded_agent_table_edit`、`knowledge_agent_exchange`、`supervisor_goal_execution`、`supervisor_knowledge_supplement`、`supervisor_specialists`、`supervisor_task_plan` | `api/chat.py`、`api/bounded_agent.py`；受 `FF_V2_BOUNDED_CHAT_AGENT_V1`、`FF_V2_BOUNDED_SUPERVISOR_V1`、`FF_V2_BOUNDED_SUPERVISOR_STOP_V1` 控制 | 保留唯一主循环；Supervisor 完成真实复杂 RAG 人工验收前保留独立停止开关 |
+| **五层运行时底座（现役）** | `five_layer_runtime`、`current_five_layer_runtime`、`orchestration_runtime`、`current_orchestration_runtime`、`execution_evidence_orchestrator`、`artifact_resolver`、`dynamic_analysis_execution_loop`、`goal_selection_delivery` | `container.py`、`chat_service.py`、`selected_goal_chat.py` | 保留；`dynamic_analysis_execution_loop` 默认关闭，待与 Supervisor 补查路径统一后再评估收敛 |
+| **受控领域 Primary（现役）** | `document_rag_primary_runtime`、`attachment_primary_dispatcher`、`attachment_full_text_primary_runtime`、`attachment_targeted_primary_runtime`、`fixed_e0_chat_primary`、`fixed_e0_primary_runtime`、`governed_analytics_chat_primary`、`governed_analytics_five_layer_nodes_v4`、`governed_sales_artifact_codecs`、`governed_record_lookup_primary`、`governed_knowledge_record_composite_primary`、`web_search_primary`、`answer_service` | `container.py`、`api/chat.py`、`chat_service.py` 各分支 | 保留各自受控入口；`answer_service` 仅服务尚未全量切走的兼容问答分支 |
+| **被动 Shadow 遥测（待下线）** | `execution_evidence_shadow`、`analysis_passive_shadow`、`single_invocation_bridge` | `container.py`、`core/app_config.py`；受被动 shadow 配置控制 | 待对应 Primary 路径稳定运行且不再读取 shadow 对比指标后，连同配置键一并下线 |
+| **仅离线/测试校验器** | `governed_analytics_validation_runner` | 生产调用数为 0，仅测试使用（`stop_before_action="persist_delivery"`） | 迁入测试夹具或保留为显式验证辅助，不得接入在线流量 |
+| **零生产调用 / 已被 V4 替代（首批可清理候选）** | `execution_evidence_analysis_adapter`、`governed_sales_five_layer_nodes`、`governed_sales_runtime_selection`、`governed_sales_runtime_artifacts` | 生产与运维脚本调用数均为 0（月度销售节点已由 `governed_analytics_five_layer_nodes_v4` 替代） | 单独清理批次核对对应历史单元测试后可安全移除 |
+
+> 共享开发服务未在本批自动重启；源码变更需在重启 API 后加载生效。
+
 ## 2026-11-30：本地 Supervisor 人工试用
 
 所有者已授权同步依赖并开启本地试用。根 `.env` 的 `FF_V2_BOUNDED_CHAT_AGENT_V1=true`、`FF_V2_BOUNDED_SUPERVISOR_V1=true`、`FF_V2_BOUNDED_SUPERVISOR_STOP_V1=false`，local YAML 已同步；代码默认值、`.env.example` 和 example YAML 仍保持 Supervisor 默认关闭。必需的多目标执行及知识语义分析开关已开启，权限、来源和模型外发控制仍按现有规则执行。

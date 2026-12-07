@@ -11,7 +11,6 @@ from app.domain.evidence.goal_evidence_view import (
     GoalDocumentEvidenceViewV1,
     GoalDocumentEvidenceViewV2,
     GoalDocumentEvidenceViewV3,
-    GoalEvidenceDocumentItemV1,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel

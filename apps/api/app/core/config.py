@@ -6,7 +6,6 @@ Reads .env from the repo root. Feature flags default off; flip them per phase.
 from __future__ import annotations
 
 from functools import cached_property, lru_cache
-import os
 from pathlib import Path
 from typing import Literal
 

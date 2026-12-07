@@ -12,7 +12,7 @@ import re
 from app.domain.ingestion.parsers.base import ParsedTable, ParsedTableRow
 from app.domain.retrieval.metadata import ProductKnowledgeMetadata, build_chunk_metadata
 from app.domain.tokens.embedding_budget import EmbeddingInputBudget, split_embedding_text
-from app.infrastructure.vector.base import VectorRecord
+from app.domain.retrieval.vector_store_port import VectorRecord
 
 
 def has_repeated_caption_headers(text: str) -> bool:

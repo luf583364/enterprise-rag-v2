@@ -1,7 +1,7 @@
 """Request-scoped knowledge Analysis for the new Goal path."""
 
 import time
-from app.domain.observability.sink import observe_stage, observe_result
+from app.domain.observability.sink import observe_result
 from app.domain.observability.operation_result_projection import goal_analysis
 from app.domain.evidence.freshness import (
     DOCUMENT_CONTENT_DATE_UNREVIEWED,

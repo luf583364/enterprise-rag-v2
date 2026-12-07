@@ -32,7 +32,7 @@ from app.domain.retrieval.request_context import RetrievalRequestContext
 from app.domain.retrieval.table_text_renderer import has_repeated_caption_headers
 from app.domain.table_facts.models import TableFact
 from app.domain.table_facts.repository import TableFactRepository
-from app.infrastructure.vector.base import ScoredRecord, VectorStore
+from app.domain.retrieval.vector_store_port import ScoredRecord, VectorStore
 
 
 @dataclass(frozen=True)

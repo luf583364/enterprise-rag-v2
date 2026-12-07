@@ -6,7 +6,7 @@ import re
 import unicodedata
 from dataclasses import asdict, dataclass
 
-from app.infrastructure.vector.base import VectorRecord
+from app.domain.retrieval.vector_store_port import VectorRecord
 
 PROSE_MIN_CHARS = 20
 TABLE_ROW_MIN_CHARS = 8
