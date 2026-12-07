@@ -49,13 +49,20 @@ async def test_registered_invoice_relation_consumes_actual_predecessor_keys(tmp_
     assert consumer.inputs[f"relation:{consumer.depends_on[0]}"] == contract.content_hash
     executor = PlanExecutor((), goal_tools=(tool,), goal_execution_enabled=True,
         goal_result_binding_enabled=True, clock=lambda: now)
-    if case == "denied" or case.endswith("changed"):
-        with pytest.raises(ExecutionScopeViolation, match="GOAL_EXECUTION_PERMISSION_DENIED"):
-            await executor.execute_goals(context)
-        assert tool.calls == (["goal-1"] if case == "denied" else ["goal-1", "goal-2"])
-        return
     batch = await executor.execute_goals(context)
-    if case in {"empty", "failed", "denied"}:
+    if case == "denied":
+        assert tool.calls == ["goal-1"]
+        assert batch.disposition == "denied"
+        assert [r.status for r in batch.results] == ["denied", "blocked"]
+        assert batch.results[1].error_code == "DEPENDENCY_UNAVAILABLE"
+        return
+    if case.endswith("changed"):
+        assert tool.calls == ["goal-1", "goal-2"]
+        assert batch.disposition == "partial"
+        assert [r.status for r in batch.results] == ["ok", "denied"]
+        assert batch.results[1].typed_payload is None
+        return
+    if case in {"empty", "failed"}:
         assert tool.calls == ["goal-1"]
         assert batch.used_calls == 1
         assert batch.results[0].status == case

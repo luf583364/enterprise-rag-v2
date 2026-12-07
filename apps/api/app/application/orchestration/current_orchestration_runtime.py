@@ -353,6 +353,8 @@ class CurrentOrchestrationRuntime:
                 if batch is None:
                     return GoalExecutionOutcomeV1(compilation, None, knowledge_scopes=tuple(knowledge_scopes),
                         selection_context=selection_context, selection=self._selection_receipt(selection, handoff, None))
+                if batch.disposition == "denied":
+                    raise ExecutionScopeViolation("GOAL_EXECUTION_PERMISSION_DENIED")
                 admission_context = None
                 receipts = {}
                 revision_receipts = []

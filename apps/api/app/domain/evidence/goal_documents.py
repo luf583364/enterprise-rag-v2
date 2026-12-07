@@ -139,7 +139,7 @@ def _normalize_goal_documents(
         )
     ):
         raise ValueError("GOAL_EVIDENCE_PLAN_OR_BATCH_MISMATCH")
-    if any(r.status == "denied" for r in batch.results):
+    if batch.disposition == "denied":
         raise ValueError("GOAL_EVIDENCE_PERMISSION_DENIED")
     instances = {g.goal_id: g for g in grant.goal_grants}
     if set(instances) != set(resolution.goal_ids):

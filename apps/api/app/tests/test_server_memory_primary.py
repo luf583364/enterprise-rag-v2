@@ -173,7 +173,12 @@ def test_primary_persists_attachment_refs_on_user_turn_and_checks_retry_identity
     }
     assert len(stored.structured_result["_request_binding_digest"]) == 64
     assert _to_message_dto(stored).model_dump()["structured_result"] == {
-        **expected, "office_skill_run": None, "agent_files": None, "execution_progress": None,
+        **expected,
+        "office_skill_run": None,
+        "agent_files": None,
+        "execution_progress": None,
+        "supervisor_plan": None,
+        "supervisor_state": None,
     }
     memory._fail(prepared, error_code="test-retry")
     with pytest.raises(IdempotencyConflict):
