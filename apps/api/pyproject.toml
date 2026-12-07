@@ -8,8 +8,13 @@ dependencies = [
     # Chat attachment streaming uses AnyIO directly; do not rely on FastAPI's
     # transitive dependency remaining available.
     "anyio>=4.4",
-    # Reviewed local version; macro graph only, no persistence or remote tracing.
-    "langgraph==1.0.4",
+    "deepagents==0.7.38",
+    "langchain==1.5.0",
+    "langchain-core==1.8.0",
+    "langgraph==1.2.20",
+    "langgraph-checkpoint==4.3.1",
+    "langgraph-checkpoint-sqlite==3.1.3",
+    "aiosqlite>=0.20,<0.22",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
@@ -67,9 +72,11 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app", "app.*"]
+exclude = ["app.tests", "app.tests.*"]
 
 [tool.setuptools.package-data]
+"app.domain.retrieval" = ["business_terms.json"]
 "app.infrastructure.reporting" = [
     "templates/*/*.j2",
     "templates/*/*.css",

@@ -170,6 +170,23 @@ function Start-DevelopmentTerminal {
         -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
 }
 
+function Start-RepositoryApi {
+    $previousIdentityPath = $env:V2_RUNTIME_IDENTITY_FILE
+    if ([string]::IsNullOrWhiteSpace($previousIdentityPath)) {
+        $identityDirectory = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'enterprise-rag-v2\runtime-identities'
+        New-Item -ItemType Directory -Path $identityDirectory -Force | Out-Null
+        $env:V2_RUNTIME_IDENTITY_FILE = Join-Path $identityDirectory "api-$([guid]::NewGuid().ToString('N')).json"
+    }
+    try {
+        Write-Host "Local API startup identity: $env:V2_RUNTIME_IDENTITY_FILE"
+        return Start-DevelopmentTerminal -Title 'enterprise-rag-v2 API' `
+            -WorkingDirectory $apiRoot -Command "`$env:PYTHONFAULTHANDLER='1'; & '$python' -m app.main --no-reload" -LogName 'api'
+    }
+    finally {
+        $env:V2_RUNTIME_IDENTITY_FILE = $previousIdentityPath
+    }
+}
+
 $rootBytes = [System.Text.Encoding]::UTF8.GetBytes($repositoryRoot.ToLowerInvariant())
 $rootHash = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($rootBytes)).Replace('-', '')
 $startupMutex = [System.Threading.Mutex]::new($false, "Local\DHE-Startup-$rootHash")
@@ -204,8 +221,6 @@ catch {
         -ErrorCode 'ENVIRONMENT_ERROR'
     throw
 }
-Write-LauncherEvent -State 'CHECKING_ENVIRONMENT' -Status 'success' `
-    -Message 'The local development environment check passed.' -Service 'environment'
 
 # Only exact repository-owned Python launch roots may be stopped. A bare port
 # listener is never sufficient proof of ownership.
@@ -249,7 +264,7 @@ function Get-ReusableReleaseApiRoots {
     }
 }
 
-function Get-OwnedApiTreeIds {
+function Get-OwnedProcessTreeIds {
     param([array]$Roots)
     $processes = @(Get-CimInstance Win32_Process)
     $ownedIds = [System.Collections.Generic.HashSet[int]]::new()
@@ -263,33 +278,143 @@ function Get-OwnedApiTreeIds {
     return ,$ownedIds
 }
 
-function Assert-OwnedApiListener {
-    param([array]$Roots)
-    if (-not (Test-LocalPortOpen -Port 5100)) { return }
-    $ownedIds = Get-OwnedApiTreeIds -Roots $Roots
-    $listeners = @(Get-NetTCPConnection -LocalPort 5100 -State Listen -ErrorAction Stop)
-    if ($listeners.Count -eq 0) { throw 'Unable to identify the listener on port 5100.' }
+function Assert-OwnedListener {
+    param([array]$Roots, [int]$Port = 5100)
+    if (-not (Test-LocalPortOpen -Port $Port)) { return }
+    $ownedIds = Get-OwnedProcessTreeIds -Roots $Roots
+    $listeners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop)
+    if ($listeners.Count -eq 0) { throw "Unable to identify the listener on port $Port." }
     foreach ($listener in $listeners) {
         if (-not $ownedIds.Contains([int]$listener.OwningProcess)) {
-            throw 'Port 5100 is occupied by an unidentified process; refusing to reuse it.'
+            throw "Port $Port is occupied by an unidentified process; refusing to reuse it."
         }
     }
 }
 
-function Stop-OwnedApiTrees {
-    param([array]$Roots)
-    $ownedIds = Get-OwnedApiTreeIds -Roots $Roots
+function Stop-OwnedProcessTrees {
+    param([array]$Roots, [int]$Port = 5100)
+    $ownedIds = Get-OwnedProcessTreeIds -Roots $Roots
     # Stop reloader parents first so children cannot be respawned during migration.
     foreach ($root in $Roots) { Stop-Process -Id $root.ProcessId -Force -ErrorAction SilentlyContinue }
     foreach ($ownedId in $ownedIds) { Stop-Process -Id $ownedId -Force -ErrorAction SilentlyContinue }
     $deadline = (Get-Date).AddSeconds(10)
     while ((Get-Date) -lt $deadline) {
-        if (-not (Test-LocalPortOpen -Port 5100)) { return }
+        if (-not (Test-LocalPortOpen -Port $Port)) { return }
         Start-Sleep -Milliseconds 200
     }
-    throw 'Port 5100 is still occupied; refusing migration while a service may be using the database.'
+    throw "Port $Port is still occupied after stopping its owned processes."
 }
 
+function Get-OwnedEmbeddingRoots {
+    $pattern = '^\s*"?' + [regex]::Escape($python) + '"?\s+-m\s+app\.cli\.local_kb_embedding\s*$'
+    Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match $pattern }
+}
+
+function Start-LocalEmbedding {
+    param($Endpoint, [switch]$Restart, [switch]$Preserve)
+    $port = [int]$Endpoint.port
+    $roots = @(Get-OwnedEmbeddingRoots)
+    Assert-OwnedListener -Roots $roots -Port $port
+    if ($Restart -and $roots.Count -gt 0) {
+        Stop-OwnedProcessTrees -Roots $roots -Port $port
+        $roots = @()
+    }
+
+    try {
+        if ($roots.Count -eq 0) {
+            New-Item -ItemType Directory -Path $launcherRuntimeRoot -Force | Out-Null
+            Start-Process -FilePath $python -WorkingDirectory $apiRoot `
+                -ArgumentList '-m', 'app.cli.local_kb_embedding' -WindowStyle Hidden `
+                -RedirectStandardOutput (Join-Path $launcherRuntimeRoot 'embedding.stdout.log') `
+                -RedirectStandardError (Join-Path $launcherRuntimeRoot 'embedding.stderr.log')
+        }
+        $healthUri = "http://127.0.0.1:$port/healthz"
+        Wait-ForHttpEndpoint -Uri $healthUri -Name 'Local KB embedding' -TimeoutSeconds $ApiTimeoutSeconds
+        Assert-OwnedListener -Roots @(Get-OwnedEmbeddingRoots) -Port $port
+        $health = Invoke-RestMethod -Uri $healthUri -TimeoutSec 2 -MaximumRedirection 0
+        if ($health.status -ne 'ok' -or $health.model -cne $Endpoint.model -or $health.dimensions -le 0) {
+            throw 'The local embedding service did not load the configured model.'
+        }
+    } catch {
+        if (-not $Preserve -or $roots.Count -eq 0) {
+            Stop-OwnedProcessTrees -Roots @(Get-OwnedEmbeddingRoots) -Port $port
+        }
+        throw
+    }
+}
+
+function Test-ApiPackagesCurrent {
+    param([string]$Interpreter, [string[]]$Packages)
+    $report = [System.IO.Path]::GetTempFileName()
+    try {
+        & $Interpreter -m pip --disable-pip-version-check install --quiet --dry-run --report $report @Packages | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to resolve API dependencies.' }
+        $plan = Get-Content -LiteralPath $report -Raw -Encoding UTF8 | ConvertFrom-Json
+        return $plan.install.Count -eq 0
+    } finally {
+        Remove-Item -LiteralPath $report -Force
+    }
+}
+
+function Sync-DesktopApiDependencies {
+    # Called under the startup mutex, before migrations and service reuse.
+    Push-Location -LiteralPath $apiRoot
+    try {
+        $packages = @(& $python -c "import tomllib; print(*tomllib.load(open('pyproject.toml','rb'))['project']['dependencies'],sep=chr(10))")
+        if ($LASTEXITCODE -ne 0 -or $packages.Count -eq 0) { throw 'Unable to read the API dependency manifest.' }
+        $owned = @(Get-OwnedApiRoots)
+        $releases = @(Get-ReusableReleaseApiRoots)
+        Assert-OwnedListener -Roots @($owned + $releases)
+        foreach ($release in $releases) {
+            if (-not (Test-ApiPackagesCurrent $release.ExecutablePath $packages)) {
+                throw 'The active maintenance runtime needs a controlled dependency update.'
+            }
+        }
+        if (-not (Test-ApiPackagesCurrent $python $packages)) {
+            if ($owned.Count) {
+                Assert-OwnedListener -Roots $owned
+                Stop-OwnedProcessTrees -Roots $owned
+            }
+            & $python -m pip --disable-pip-version-check install --quiet @packages
+            if ($LASTEXITCODE -ne 0) { throw 'API dependency installation failed.' }
+        }
+        & $python -m pip --disable-pip-version-check check
+        if ($LASTEXITCODE -ne 0) { throw 'Installed API packages have incompatible dependencies.' }
+        # Bound startup even if an incompatible SQLite worker hangs during shutdown.
+        & $python -c "import subprocess,sys; sys.exit(subprocess.run([sys.executable,'-m','app.check_chat_runtime'], timeout=60).returncode)"
+        if ($LASTEXITCODE -ne 0) { throw 'Enabled chat runtime could not load.' }
+    } finally { Pop-Location }
+}
+
+try {
+    Push-Location -LiteralPath $apiRoot
+    try {
+        $embeddingConfig = & $python -m app.cli.local_kb_embedding --check
+        if ($LASTEXITCODE -ne 0) { throw 'Local knowledge-base embedding configuration check failed.' }
+    } finally { Pop-Location }
+    $embeddingEndpoint = $embeddingConfig | ConvertFrom-Json
+    if ($null -ne $embeddingEndpoint) {
+        if ($embeddingEndpoint.port -in @(5100, 5173)) { throw 'The local embedding port conflicts with the shared service.' }
+        Assert-OwnedListener -Roots @(Get-OwnedEmbeddingRoots) -Port $embeddingEndpoint.port
+    }
+} catch {
+    Write-LauncherEvent -State 'ENVIRONMENT_ERROR' -Status 'error' `
+        -Message 'Local knowledge-base embedding is misconfigured or its port is in use. See the detailed log.' `
+        -Service 'environment' -ErrorCode 'ENVIRONMENT_ERROR'
+    throw
+}
+
+if ($LauncherMode) {
+    try {
+        Sync-DesktopApiDependencies
+    } catch {
+        Write-LauncherEvent -State 'ENVIRONMENT_ERROR' -Status 'error' `
+            -Message 'API dependency synchronization failed. See the detailed log.' -Service 'api' -ErrorCode 'ENVIRONMENT_ERROR'
+        throw
+    }
+}
+Write-LauncherEvent -State 'CHECKING_ENVIRONMENT' -Status 'success' `
+    -Message 'The local development environment check passed.' -Service 'environment'
 Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'running' `
     -Message 'Checking the database revision and local API process.' -Service 'database'
 try {
@@ -306,9 +431,9 @@ try {
     $ownedRoots = @(Get-OwnedApiRoots)
     $releaseRoots = @(Get-ReusableReleaseApiRoots)
     $reuseReleaseApi = $releaseRoots.Count -gt 0
-    Assert-OwnedApiListener -Roots @($ownedRoots + $releaseRoots)
+    Assert-OwnedListener -Roots @($ownedRoots + $releaseRoots)
     if ($reuseReleaseApi) {
-        Assert-OwnedApiListener -Roots $releaseRoots
+        Assert-OwnedListener -Roots $releaseRoots
         if ($needsMigration) { throw 'A maintenance-managed API is running; database upgrades require the controlled maintenance procedure.' }
         Write-Host 'Preserving the maintenance-managed API. Desktop startup will connect without restarting it.'
     }
@@ -316,7 +441,7 @@ try {
     if (-not $reuseReleaseApi -and ($needsMigration -or $legacyReloaders.Count -gt 0 -or $RestartApi)) {
         if ($ownedRoots.Count -gt 0) {
             Write-Host 'Stopping repository-owned API processes before database preparation...'
-            Stop-OwnedApiTrees -Roots $ownedRoots
+            Stop-OwnedProcessTrees -Roots $ownedRoots
         }
         if (Test-LocalPortOpen -Port 5100) {
             throw 'Port 5100 belongs to an unidentified process. Automatic migration/restart refused.'
@@ -348,6 +473,18 @@ Write-LauncherEvent -State 'CHECKING_DATABASE' -Status 'success' `
     -Message $(if ($SkipMigrations) { 'Database migration skipped by explicit request.' } else { 'The database is at the current revision.' }) `
     -Service 'database' -Metadata @{ skipped = [bool]$SkipMigrations }
 
+if ($null -ne $embeddingEndpoint) {
+    try {
+        Start-LocalEmbedding -Endpoint $embeddingEndpoint -Restart:($RestartApi -and -not $reuseReleaseApi) `
+            -Preserve:$reuseReleaseApi
+    } catch {
+        Write-LauncherEvent -State 'API_START_ERROR' -Status 'error' `
+            -Message 'Local knowledge-base embedding did not become ready. See embedding.stderr.log.' `
+            -Service 'api' -ErrorCode 'API_START_ERROR'
+        throw
+    }
+}
+
 $apiAlreadyRunning = Test-LocalPortOpen -Port 5100
 $ownedRoots = @(@(Get-OwnedApiRoots) + @(Get-ReusableReleaseApiRoots))
 if ($apiAlreadyRunning -or $ownedRoots.Count -gt 0) {
@@ -367,7 +504,7 @@ if ($apiAlreadyRunning -or $ownedRoots.Count -gt 0) {
         Write-LauncherEvent -State 'API_TIMEOUT' -Status 'error' `
             -Message $(if ($reuseReleaseApi) { 'The maintenance-managed API is not ready. It was preserved; inspect its maintenance logs.' } else { 'The API did not become ready. Retry will restart the owned failed process.' }) `
             -Service 'api' -ErrorCode 'API_TIMEOUT'
-        if (-not $reuseReleaseApi) { Stop-OwnedApiTrees -Roots @(Get-OwnedApiRoots) }
+        if (-not $reuseReleaseApi) { Stop-OwnedProcessTrees -Roots @(Get-OwnedApiRoots) }
         throw
     }
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'success' `
@@ -376,8 +513,7 @@ if ($apiAlreadyRunning -or $ownedRoots.Count -gt 0) {
     Write-LauncherEvent -State 'STARTING_API' -Status 'running' `
         -Message 'Starting the API service.' -Service 'api'
     try {
-        $apiProcess = Start-DevelopmentTerminal -Title 'enterprise-rag-v2 API' `
-            -WorkingDirectory $apiRoot -Command "& '$python' -m app.main --no-reload" -LogName 'api'
+        $apiProcess = Start-RepositoryApi
     }
     catch {
         Write-LauncherEvent -State 'API_START_ERROR' -Status 'error' `
@@ -399,7 +535,7 @@ if ($apiAlreadyRunning -or $ownedRoots.Count -gt 0) {
         Write-LauncherEvent -State 'API_TIMEOUT' -Status 'error' `
             -Message 'The API did not pass its health check before the timeout.' -Service 'api' `
             -ErrorCode 'API_TIMEOUT'
-        Stop-OwnedApiTrees -Roots @(Get-OwnedApiRoots)
+        Stop-OwnedProcessTrees -Roots @(Get-OwnedApiRoots)
         throw
     }
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'success' `

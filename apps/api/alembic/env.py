@@ -11,6 +11,7 @@ from sqlalchemy import engine_from_config, pool
 from app.core.config import get_settings
 from app.infrastructure.persistence import tables  # noqa: F401
 from app.infrastructure.persistence import managed_skill_tables  # noqa: F401
+from app.infrastructure.persistence import notification_store  # noqa: F401
 from app.infrastructure.persistence.db import Base
 
 config = context.config
