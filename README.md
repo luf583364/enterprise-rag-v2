@@ -1,6 +1,6 @@
 # enterprise-rag-v2
 
-[打开原系统只读演示](https://trade-desk-rag-lab-261210.shuker001.chatgpt.site)。登录页已预填公开访客账号，点击「进入工作台」即可体验原有导航、知识库、对话、业务看板及管理控制台。公开站使用浏览器内的合成数据，无需外部模型。
+[打开原系统只读演示](https://trade-desk-rag-lab-261210.shuker001.chatgpt.site/login?v=51356f1a)。登录页已预填公开访客账号，点击「进入工作台」即可体验原有导航、知识库、对话、业务看板及管理控制台。公开站使用浏览器内的合成数据，无需外部模型。
 
 **Current release: `v0.5.1`** · Enterprise AI assistant for governed RAG,
 business-data lookup, descriptive analytics, and report delivery. Clean rebuild
