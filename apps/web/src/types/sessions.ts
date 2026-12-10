@@ -1,6 +1,7 @@
 // Server-side session/message DTOs (P1-2). Mirror app/schemas/sessions.py
 // (single source of truth: the backend DTO; keep in sync per iron law #10).
 import type { WireCitation } from "@/types/events";
+import type { SupervisorTaskPlanProjectionV1, SupervisorTaskStateProjectionV1 } from "@/types/events";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
 export type { PendingTaskViewV1, PendingTaskSummaryV1, RecoverPendingTaskRequestV1 } from "@shared/pending-task";
@@ -50,6 +51,8 @@ export interface StructuredResultBlockDTO {
 
 export interface MessageStructuredResultV1DTO {
   execution_progress?: import("@shared/events").ExecutionTaskProgressV2 | null;
+  supervisor_plan?: SupervisorTaskPlanProjectionV1 | null;
+  supervisor_state?: SupervisorTaskStateProjectionV1 | null;
   version: "message-structured-result.v1";
   blocks: StructuredResultBlockDTO[];
   office_skill_run?: import("@shared/chat").OfficeSkillRunEventV1 | null;
@@ -58,6 +61,8 @@ export interface MessageStructuredResultV1DTO {
 
 export interface MessageStructuredResultV2DTO {
   execution_progress?: import("@shared/events").ExecutionTaskProgressV2 | null;
+  supervisor_plan?: SupervisorTaskPlanProjectionV1 | null;
+  supervisor_state?: SupervisorTaskStateProjectionV1 | null;
   version: "message-structured-result.v2";
   shipment_followup?: string | null;
   answer_view_model: AnswerViewModel;

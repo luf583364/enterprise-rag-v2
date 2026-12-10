@@ -283,7 +283,7 @@ def test_http_recovery_is_owned_no_store_and_rejects_cross_site_writes(monkeypat
         authorization_revision=envelope.actor_context.authorization_revision, role_keys=()
     )
     settings = SimpleNamespace(
-        flags=SimpleNamespace(chat_api=True, pending_task_recovery_v1=True), cors_origin_list=[]
+        app_env="test", flags=SimpleNamespace(chat_api=True, pending_task_recovery_v1=True), cors_origin_list=[]
     )
     app.dependency_overrides.update(
         {

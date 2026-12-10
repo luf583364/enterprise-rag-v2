@@ -110,10 +110,10 @@ def test_existing_structured_result_v2_restores_answer_view_model_v2() -> None:
     assert restored.attachment_analysis_request is None
     assert restored.model_dump(mode="json") == {
         **payload,
-        "agent_files": None,
         "attachment_analysis_request": None,
-        "execution_progress": None,
         "office_skill_run": None,
+        "agent_files": None,
+        "execution_progress": None,
         "shipment_followup": None,
     }
 

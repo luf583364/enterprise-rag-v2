@@ -23,6 +23,7 @@ function positive(event: Event) { const value = Number((event.target as HTMLInpu
     <h3>能力与上限</h3>
     <div v-if="defaults" class="defaults">
       <p>已提供目录建议，可一键填入模型类型、已知能力和依据；这会替换下方当前设置。</p>
+      <p v-if="defaults.metadata_source_ref?.includes('https://models.dev/')">部分参数由第三方公开目录 models.dev 补充，来源见下方“能力依据”。</p>
       <p v-if="defaults.metadata?.max_output_tokens == null && model.model_kind === 'chat'">目录未提供最大输出上限，请按官方资料确认后填写；默认输出长度不等于模型上限。</p>
       <button type="button" :disabled="loadingDefaults" @click="emit('applyDefaults')">应用目录建议值</button>
     </div>

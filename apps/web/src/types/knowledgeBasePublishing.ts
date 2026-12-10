@@ -50,6 +50,7 @@ export interface KnowledgeBasePublishReadiness {
   active_document_count: number;
   profile_required: boolean;
   business_date_review_enabled: boolean;
+  document_topic_suggestion_enabled?: boolean;
   document_topic_review_enabled: boolean;
 }
 
@@ -85,6 +86,8 @@ export interface KnowledgeBaseDocumentCatalogItem {
   status: "active" | "pending_activation";
   chunk_count: number | null;
   created_at: string;
+  reviewed_effective_date?: string | null;
+  reviewed_validity_term?: DocumentValidityTerm | null;
 }
 
 export interface KnowledgeBaseDocumentCatalog {
@@ -126,6 +129,16 @@ export interface KnowledgeBaseFirstReleaseProfile {
   human_confirmed: true;
 }
 
+export type DocumentValidityTerm = "one_year" | "two_years" | "permanent";
+
+export interface KnowledgeBaseDocumentTopicSuggestions {
+  content_version_id: string;
+  content_manifest_hash: string;
+  document_topics: NonNullable<PublishKnowledgeBaseRequest["document_topics"]>;
+  unapproved_document_ids?: string[];
+  next_offset: number | null;
+}
+
 export interface PublishKnowledgeBaseRequest {
   expected_active_release_id: string | null;
   expected_row_version: number;
@@ -140,6 +153,7 @@ export interface PublishKnowledgeBaseRequest {
     revision_id: string;
     content_hash: string;
     effective_date: string;
+    validity_term?: DocumentValidityTerm;
   }>;
   document_topics?: Array<{
     document_id: string;

@@ -6,12 +6,8 @@ import pytest
 
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.execution.multi_goal_execution_plan_compiler import (
-    MultiGoalExecutionPlanCompiler,
-)
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
+from app.application.execution.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_result import DocumentExcerpt, DocumentExcerptsPayload
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1

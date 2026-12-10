@@ -43,9 +43,9 @@ startup_timeout_sec = 20
 tool_timeout_sec = 210
 ```
 
-前提是本地 API 正常运行，根 `.env` 或服务进程环境有有效 API_KEY，table_facts 和 knowledge_base_release_pipeline 已启用，后端迁移/授权和存储依赖就绪。API_KEY 在此沿用现有管理员兼容凭据，其本身不是只读凭据。本地进程读取仓库配置；不要把密钥贴进聊天、配置示例或命令参数。Codex 配置和接入方式参考 [官方 MCP 文档](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)。
+API 和 STDIO 进程需要配置同一个 `MCP_READONLY_API_KEY`，其值必须与部署管理 `API_KEY` 不同。读取凭据只允许本页四个 GET 入口。`table_facts` 和 `knowledge_base_release_pipeline` 必须启用。部署管理凭据由授权操作员单独保管。密钥通过进程环境或仓库本地配置提供。Codex 配置和接入方式参考 [官方 MCP 文档](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)。
 
-重新连接 MCP 或重启 Codex 以加载代码/端口/凭据改变；无需为此适配器重启 API。连接加载后可以直接说：
+适配器代码或端口改变后重连 MCP。轮换或撤销凭据时更新两侧配置，在维护窗口重新加载 API 并重连 MCP。连接加载后可使用以下请求。
 
 - “列出系统知识库。”
 - “查看某知识库的文档和是否已发布。”
@@ -56,7 +56,7 @@ tool_timeout_sec = 210
 
 MCP 工具失败返回 isError，安全错误标识为 MCP_DISABLED、MCP_PREREQUISITE_MISSING、MCP_CREDENTIAL_MISSING、MCP_INVALID_ID、MCP_API_ERROR（仅HTTP状态码）、MCP_API_TIMEOUT、MCP_API_UNAVAILABLE、MCP_INVALID_RESPONSE、MCP_RESPONSE_TOO_LARGE、MCP_SCOPE_MISMATCH。SDK 自身处理无效参数和未知工具。不返回后台错误正文或密钥，也不把失败伪装成空目录。
 
-读取预算30秒、响应上限4 MiB；request_id/trace_id 随请求头传入 API，操作/结果日志仅写 stderr，以免污染 STDIO 协议。回滚将根 `.env` 开关设 false（同步 local YAML）；已启动进程会在下一次调用拒绝。移除接入：`codex mcp remove enterprise_rag_v2_readonly`。原有 API/UI/问答功能不变。
+读取预算 30 秒，响应上限 4 MiB。STDIO 的请求标识与运行结果写入 stderr，API 为授权审计独立分配请求 ID，在 HTTP 响应头返回。关闭只读开关时同步本机配置并重新加载 API、重连 MCP。卸载接入可使用 `codex mcp remove enterprise_rag_v2_readonly`。
 
 ## 验证
 

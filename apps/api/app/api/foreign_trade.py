@@ -1,15 +1,11 @@
 """Admin-only delivery of precomputed local trade observations; no live queries."""
-
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.api.auth import get_identity_service, require_authenticated, require_session_capability
-from app.application.access.effective_capability_service import (
-    AuthorizationContext,
-    CapabilityDenied,
-)
+from app.application.access.effective_capability_service import AuthorizationContext, CapabilityDenied
 from app.application.data_services.foreign_trade_snapshot import read_foreign_trade_snapshot
 from app.application.access.identity_service import IdentityService
 from app.core.config import Settings, get_settings
@@ -59,21 +55,12 @@ def snapshot(
         try:
             # Direct store API intentionally fails closed; login's best-effort audit is unsuitable.
             identities.store.record_activity(
-                user_id=actor.actor_id,
-                username=actor.actor_username,
-                action="foreign_trade.snapshot.read",
-                module="foreign_trade",
-                outcome=outcome,
-                detail="",
-                ip_address=None,
-                now=datetime.now(UTC),
-                metadata=dict(
-                    request_id=request_id,
-                    trace_id=request_id,
-                    source_id="foreign_trade_local",
-                    snapshot_id=version,
-                    authorization_revision=actor.authorization_revision,
-                ),
+                user_id=actor.actor_id, username=actor.actor_username,
+                action="foreign_trade.snapshot.read", module="foreign_trade", outcome=outcome,
+                detail="", ip_address=None, now=datetime.now(UTC),
+                metadata=dict(request_id=request_id, trace_id=request_id,
+                              source_id="foreign_trade_local", snapshot_id=version,
+                              authorization_revision=actor.authorization_revision),
             )
         except Exception:
             raise HTTPException(503, detail="foreign_trade_audit_unavailable") from None

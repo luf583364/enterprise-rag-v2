@@ -14,13 +14,13 @@ const deepseekDestination = { ...destination, destination_id: "deepseek-official
 const kimiDestination = { ...destination, destination_id: "moonshot-cn-official", base_url: "https://api.moonshot.cn/v1", display_name: "Kimi 中国站官方 API" };
 const bingDestination = { ...destination, destination_id: "bing-public", base_url: "https://www.bing.com", display_name: "Bing 公共网页搜索" };
 const providers: ProviderDescriptorV1[] = [
-  { provider_key: "glm", display_name: "GLM", adapter_ids: ["glm"], catalog_discovery: "unsupported" },
+  { provider_key: "glm", display_name: "GLM", adapter_ids: ["glm"], catalog_discovery: "authenticated" },
   { provider_key: "openai", display_name: "OpenAI", adapter_ids: ["openai_compatible"], catalog_discovery: "authenticated" },
   { provider_key: "deepseek", display_name: "DeepSeek", adapter_ids: ["openai_compatible"], catalog_discovery: "authenticated" },
   { provider_key: "moonshot", display_name: "Kimi · Moonshot", adapter_ids: ["openai_compatible"], catalog_discovery: "authenticated" },
   { provider_key: "bing", display_name: "Bing", adapter_ids: ["bing_browser"], catalog_discovery: "unsupported" },
   { provider_key: "ollama", display_name: "Ollama", adapter_ids: ["ollama"], catalog_discovery: "public" },
-  { provider_key: "custom", display_name: "Custom", adapter_ids: ["openai_compatible", "jina_rerank"], catalog_discovery: "unsupported" },
+  { provider_key: "custom", display_name: "Custom", adapter_ids: ["openai_compatible", "jina_rerank"], catalog_discovery: "authenticated" },
   { provider_key: "brave", display_name: "Search", adapter_ids: ["brave_search"], catalog_discovery: "unsupported" },
 ];
 const connection: ConnectionDraftV1 = { ...destination, connection_id: "connection", revision: 1, provider_key: "glm", adapter_id: "glm", service_kind: "model", credential_configured: true, credential_source: "encrypted", state: "draft", updated_at: "2026-09-14T00:00:00Z" };
@@ -330,22 +330,23 @@ describe("simplified model connection drawer", () => {
     expect(modelAccessApi.refreshCatalog).toHaveBeenCalledTimes(2);
   });
 
-  it("discovers using a saved credential reference and rejects results from an edited key", async () => {
-    const { state } = setup({ connection: { ...connection, provider_key: "openai", adapter_id: "openai_compatible" } });
+  it("discovers GLM models using a saved credential reference and rejects results from an edited key", async () => {
+    const { state } = setup({ connection });
     let finish!: (result: CatalogSnapshotV1) => void;
     vi.mocked(modelAccessApi.refreshCatalog).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const pending = state.autoDiscover();
-    expect(modelAccessApi.refreshCatalog).toHaveBeenCalledWith(expect.objectContaining({ credential: { action: "retain" }, credential_connection_id: "connection" }));
+    expect(modelAccessApi.refreshCatalog).toHaveBeenCalledWith({ connection_id: "connection", connection_revision: 1 });
     state.credentialAction.value = "replace"; state.key.value = "new-key";
     finish(snapshot("old-key")); await pending;
     expect(state.catalog.value).toBeUndefined();
   });
 
   it("shows built-in candidates for unsupported providers without sending a key or testing them", async () => {
-    const { state } = setup({ initialProviderKey: "glm" });
+    const { state } = setup({ initialProviderKey: "custom" });
+    state.value.value.input.adapter_id = "jina_rerank";
     state.key.value = "synthetic-key";
     await state.autoDiscover();
-    expect(modelAccessApi.catalog).toHaveBeenCalledWith("glm", undefined);
+    expect(modelAccessApi.catalog).toHaveBeenCalledWith("custom", undefined);
     expect(modelAccessApi.refreshCatalog).not.toHaveBeenCalled();
     expect(modelAccessApi.test).not.toHaveBeenCalled();
     await state.chooseProvider("openai");

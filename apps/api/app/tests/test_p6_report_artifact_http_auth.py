@@ -10,9 +10,7 @@ from fastapi.testclient import TestClient
 from app.api.auth import get_identity_service
 from app.application.bootstrap.container import get_container
 from app.application.access.database_query_access import DatabaseQueryAccessFactory
-from app.application.reporting.goal_report_artifact_scope_checker import (
-    CurrentGoalReportArtifactScopeChecker,
-)
+from app.application.reporting.goal_report_artifact_scope_checker import CurrentGoalReportArtifactScopeChecker
 from app.application.access.identity_service import IdentityService
 from app.core.app_config import DatabaseSlotConfig
 from app.core.config import Settings, get_settings

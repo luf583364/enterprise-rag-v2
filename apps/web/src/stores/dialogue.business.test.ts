@@ -92,53 +92,61 @@ describe("dialogue business result isolation", () => {
     );
   });
 
-  it("forwards an instruction pin only on the selected turn", async () => {
+  it.each(["failed", "interrupted", "cancelled"])("can send the same question after reopening a %s run", async status => {
+    authenticate();
+    const session = "agent-session", question = "Tell me about the company";
+    const old = { ...messageDto(session, null), role: "user", content: question, delivery_status: "failed" };
+    listSessions.mockResolvedValueOnce([{ session_id: session, session_type: "dialogue", title: "Agent", created_at: old.created_at }]);
+    listMessages.mockResolvedValueOnce([old]);
+    memoryCapability.mockResolvedValue({ ...primaryCapability(session, 1), turn_state: status === "interrupted" ? "in_progress" : "ready" });
+    const task = { run_id: "original-run", request_id: "original-request", status, created_at: Date.now() / 1000, deadline: null, model_calls: 18 };
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([task])));
+    await useSessionsStore().ensureHydrated();
     const store = useDialogueStore();
-    const selection = { schema_version: "instruction-skill-selection.v1" as const,
-      pin: { skill_id: "imported.writing", revision: 2, skill_version: "1.0.1", content_hash: "a".repeat(64) } };
-    await store.sendMessage("Rewrite the supplied sentence", [], undefined, false, undefined, selection);
-    expect(runBusinessTurn.mock.calls[0][0].instructionSkillSelection).toEqual(selection);
-    expect(runBusinessTurn.mock.calls[0][0].skillSelection).toBeUndefined();
-    await store.sendMessage("An ordinary follow-up");
-    expect(runBusinessTurn.mock.calls[1][0].instructionSkillSelection).toBeUndefined();
+    store.selectSession(session);
+    await vi.waitFor(() => expect(reportTasks).toHaveBeenCalledWith(session, expect.anything()));
+    expect(store.inputLocked).toBe(false);
+    expect(store.messages.map(message => message.id)).toEqual([old.message_id]);
+    expect(store.messages[0].status).toBe("error");
+    expect(runBusinessTurn).not.toHaveBeenCalled();
+    expect(await store.sendMessage(question)).toBe(true);
+    expect(runBusinessTurn).toHaveBeenCalledTimes(1);
+    expect(runBusinessTurn).toHaveBeenCalledWith(expect.objectContaining({
+      message: question, sessionId: session, clientCorrelationId: expect.stringMatching(/^turn-/),
+    }), expect.not.objectContaining({ observeRunId: expect.anything() }));
+    expect(fetcher.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
   });
 
-  it.each([
-    { status: "interrupted", modelCalls: 1, unlimited: false },
-    { status: "interrupted", modelCalls: 18, unlimited: false },
-    { status: "failed", modelCalls: 18, unlimited: false },
-    { status: "interrupted", modelCalls: 18, unlimited: true },
-    { status: "failed", modelCalls: 18, unlimited: true },
-  ])("resumes the original task and only observes its existing stream: $status / $modelCalls calls / unlimited=$unlimited", async ({ status, modelCalls, unlimited }) => {
+  it.each([false, true])("keeps one saved answer when reopening a resumed task (stale summary: %s)", async (staleSummary) => {
     authenticate();
-    listSessions.mockResolvedValueOnce([{ session_id:"agent-session",session_type:"dialogue",title:"Agent",created_at:"2026-11-02T00:00:00Z" }]);
-    const task = {run_id:"original-run",request_id:"original-request",status,created_at:Date.now()/1000,deadline:unlimited ? null : Date.now()/1000+60,model_calls:modelCalls};
-    const fetcher = vi.spyOn(globalThis,"fetch").mockImplementation(async input => {
-      if (String(input).endsWith("/resume")) { task.status="running"; return new Response(JSON.stringify(task)); }
-      return new Response(JSON.stringify([task]));
+    const session = "resumed-session";
+    const saved = { ...messageDto(session, null), request_id: "second-attempt" };
+    listSessions.mockResolvedValueOnce([{ session_id: session, session_type: "dialogue", title: "Resumed", created_at: saved.created_at }]);
+    listMessages.mockResolvedValueOnce([saved]);
+    const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify([{
+      run_id: "same-run", request_id: staleSummary ? "first-attempt" : saved.request_id,
+      status: "completed", created_at: Date.now() / 1000, deadline: null, model_calls: 0,
+    }])));
+    runBusinessTurn.mockImplementation(async (_request, options) => {
+      expect(options.observeRunId).toBe("same-run");
+      options.onChatEvent({ type: "start", request_id: saved.request_id, session_id: session, timestamp: saved.created_at });
+      options.onAnswerDelta("Existing answer replay");
+      const result = payload(session);
+      result.diagnostics.request_id = saved.request_id;
+      return result;
     });
-    await useSessionsStore().ensureHydrated();
-    const store = useDialogueStore();store.selectSession("agent-session");
-    await vi.waitFor(()=>expect(store.canResumeAgent).toBe(true));
-    await store.resumeAgentTask();
-    expect(fetcher).toHaveBeenCalledWith("/api/chat/agent-runs/original-run/resume", {method:"POST"});
-    expect(runBusinessTurn).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({observeRunId:"original-run"}));
-    expect(store.canResumeAgent).toBe(false);
-  });
 
-  it.each(["expired", "cancelled", "cancelled-unlimited"])("does not resume an %s agent task even with recorded model calls", async condition => {
-    authenticate();
-    listSessions.mockResolvedValueOnce([{ session_id:"agent-session",session_type:"dialogue",title:"Agent",created_at:"2026-11-02T00:00:00Z" }]);
-    const task = { run_id:"original-run",request_id:"original-request",
-      status:condition.startsWith("cancelled") ? "cancelled" : "failed",created_at:Date.now()/1000,
-      deadline:condition === "cancelled-unlimited" ? null : Date.now()/1000 + (condition === "expired" ? -60 : 60),model_calls:18 };
-    const fetcher = vi.spyOn(globalThis,"fetch").mockImplementation(async () => new Response(JSON.stringify([task])));
     await useSessionsStore().ensureHydrated();
-    const store = useDialogueStore();store.selectSession("agent-session");
-    await vi.waitFor(()=>expect(runBusinessTurn).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({observeRunId:"original-run"})));
-    expect(store.canResumeAgent).toBe(false);
-    await store.resumeAgentTask();
-    expect(fetcher.mock.calls.some(([url])=>String(url).endsWith("/resume"))).toBe(false);
+    const store = useDialogueStore();
+    for (let opening = 1; opening <= 2; opening++) {
+      store.selectSession(session);
+      await vi.waitFor(() => expect(reportTasks).toHaveBeenCalledTimes(opening));
+      expect(store.messages.map(message => message.id)).toEqual([saved.message_id]);
+      expect(store.messages[0].content).toBe(saved.content);
+    }
+    expect(runBusinessTurn).toHaveBeenCalledTimes(staleSummary ? 2 : 0);
+    expect(fetcher.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
+    expect(appendMessage).not.toHaveBeenCalled();
   });
 
   it("sends cancellation to the server task instead of only aborting observation", async () => {
@@ -154,7 +162,7 @@ describe("dialogue business result isolation", () => {
     finish(payload(store.sessionId));await pending;
   });
 
-  it("binds skill events to the submitting session and does not carry the selection to the next turn", async () => {
+  it("keeps legacy skill events bound to the submitting session", async () => {
     const store = useDialogueStore();
     const event = officeRun(store.sessionId, `${store.sessionId}-request`);
     runBusinessTurn.mockImplementationOnce(async (request, options) => {
@@ -164,11 +172,10 @@ describe("dialogue business result isolation", () => {
       options.onChatEvent(event);
       return { ...payload(request.sessionId), text: "" };
     });
-    const selection = { pin: event.skill_pin, output_format: "docx" as const, title: "会议纪要" };
-    await store.sendMessage("整理会议资料", [], undefined, false, selection);
+    await store.sendMessage("整理会议资料");
     expect(store.messages.at(-1)?.officeSkillRun).toEqual(event);
     expect(store.messages.at(-1)?.content).not.toContain("未返回答案");
-    expect(runBusinessTurn.mock.calls[0][0].skillSelection).toEqual(selection);
+    expect(runBusinessTurn.mock.calls[0][0].skillSelection).toBeUndefined();
     await store.sendMessage("普通提问");
     expect(runBusinessTurn.mock.calls[1][0].skillSelection).toBeUndefined();
   });
@@ -248,6 +255,74 @@ describe("dialogue business result isolation", () => {
     await pending;
     expect(store.inputLocked).toBe(false);
     expect(store.messages[1].status).toBe("error");
+  });
+
+  it.each(["egress_source_denied", "stream_incomplete"])("unlocks after %s and sends identical text as a fresh request", async code => {
+    authenticate();
+    const session = "agent-session", question = "Tell me about the company";
+    listSessions.mockResolvedValueOnce([{ session_id: session, session_type: "dialogue", title: "Agent", created_at: "2026-11-02T00:00:00Z" }]);
+    memoryCapability.mockResolvedValue(primaryCapability(session, 0));
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("[]"));
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession(session);
+    await vi.waitFor(() => expect(reportTasks).toHaveBeenCalled());
+    runBusinessTurn.mockResolvedValueOnce({
+      ...payload(session), status: "failed",
+      diagnostics: { ...payload(session).diagnostics, request_id: "failed-request", error_code: code },
+    });
+
+    expect(await store.sendMessage(question)).toBe(true);
+    expect(store.messages.at(-1)?.status).toBe("error");
+    expect(store.inputLocked).toBe(false);
+    expect(store.isStreaming).toBe(false);
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes("/api/reports/"))).toBe(false);
+    expect(await store.sendMessage(question)).toBe(true);
+    const [first, second] = runBusinessTurn.mock.calls.map(([request]) => request);
+    expect(first.clientCorrelationId).toMatch(/^turn-/);
+    expect(second.clientCorrelationId).toMatch(/^turn-/);
+    expect(second.clientCorrelationId).not.toBe(first.clientCorrelationId);
+    expect(second.message).toBe(first.message);
+  });
+
+  it("clears partial answer, evidence and trace when a bounded stream loses access", async () => {
+    const text = "当前权限或资料状态不允许继续查看。";
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({ type: "start", request_id: "revoked", session_id: sessionId, timestamp: "2026-11-14T00:00:00Z" });
+      options.onAnswerDelta("合成受限正文");
+      options.onChatEvent({ type: "citations", items: [{ source_type: "chunk", citation_id: "synthetic-protected-source" }] });
+      options.onChatEvent({ type: "retrieval", planner: "synthetic-private", table_fact_hits: 0, vector_hits: 1, rerank_hits: 0 });
+      options.onChatEvent({ type: "error", code: "agent_scope_changed", message: text });
+      return { ...payload("revoked"), status: "permission_denied", text, citations: [] };
+    });
+    const store = useDialogueStore();
+    await store.sendMessage("查看之前的回答");
+    expect(store.messages[1]).toMatchObject({
+      status: "error", content: text, citations: [], traceSnapshot: { retrieval: null },
+    });
+    expect(JSON.stringify(store.messages[1])).not.toContain("synthetic-private");
+  });
+
+  it("keeps a live clarification without querying the refresh-only recovery path", async () => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([{ session_id: "live-pending", session_type: "dialogue", title: "继续任务", created_at: "2026-12-03T00:00:00Z" }]);
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession("live-pending");
+    await vi.waitFor(() => expect(pendingTask).toHaveBeenCalled());
+    pendingTask.mockClear();
+    pendingTask.mockResolvedValue({ schema_version: "pending-task-view.v1", enabled: true, status: "unavailable", task: null });
+    const credential = { pending_route_state_id: "live-legacy", resume_token: "x".repeat(32) };
+    runBusinessTurn.mockImplementationOnce(async ({ sessionId }, options) => {
+      options.onChatEvent({ type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+        clarification: { ...credential, expires_at: new Date(Date.now() + 60_000).toISOString(), attempt: 1, max_attempts: 3 } });
+      return payload(sessionId);
+    });
+    await store.sendMessage("它呢");
+    expect(store.pendingTaskReady).toBe(true);
+    expect(pendingTask).not.toHaveBeenCalled();
+    await store.sendMessage("补充实际对象");
+    expect(runBusinessTurn.mock.calls[1][0].clarificationResume).toEqual(credential);
   });
 
   it.each([false, true])("resumes only an unexpired clarification (expired=%s)", async (expired) => {
@@ -449,10 +524,12 @@ describe("dialogue business result isolation", () => {
     const first = store.sendMessage("A first");
     store.selectSession("B");
     const second = store.sendMessage("B first");
+    pending[0].options.onAnswerDelta("A received text");
     pending[0].fail(new Error("A transport failed"));
     await first;
     expect(store.inputLocked).toBe(true);
-    expect(store.messagesBySession.A[1].content).toBe("A transport failed");
+    expect(store.messagesBySession.A[1].content).toBe("A received text");
+    expect(store.messagesBySession.A[1].traceSnapshot?.error).toBe("A transport failed");
     store.selectSession("A");
     const third = store.sendMessage("A retry");
     store.queueMessage("A private waiting text");
@@ -1195,6 +1272,27 @@ describe("dialogue business result isolation", () => {
       expect.objectContaining({ history: [] }),
       expect.any(Object),
     );
+  });
+
+  it.each([
+    ["stream_interrupted", "failed", "stream_incomplete"],
+    ["chat_pipeline_error", "failed", undefined],
+    ["egress_source_denied", "failed", undefined],
+    ["stream_interrupted", "complete", undefined],
+  ] as const)("restores transport metadata only for an interrupted %s turn with status %s", async (error, status, transport) => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([
+      { session_id: "restored", session_type: "dialogue", title: "智能对话", created_at: "2026-09-03T02:01:00Z" },
+    ]);
+    listMessages.mockResolvedValueOnce([
+      { ...messageDto("restored", null), role: "user", delivery_status: status, error_code: error },
+    ]);
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession("restored");
+    await vi.waitFor(() => expect(store.messages).toHaveLength(1));
+    expect(store.messages[0].transportError).toBe(transport);
+    expect(store.messages[0].errorCode).toBe(status === "failed" ? error : undefined);
   });
 
   it("does not probe or create an unknown local-only session", async () => {

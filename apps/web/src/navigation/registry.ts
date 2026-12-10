@@ -182,13 +182,6 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
         title: "模型与交付",
         items: [
           {
-            id: "managed-skills",
-            label: "企业技能",
-            to: "/admin/managed-skills",
-            icon: "puzzle",
-            requiredAnyCapabilities: ["system.runtime.read"],
-          },
-          {
             id: "model-config",
             label: "模型配置",
             to: "/admin/model-config",
@@ -340,7 +333,6 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
         "authorization-operations",
       ]),
       managementMenu("platform", "平台配置", [
-        "managed-skills",
         "datasources",
         "dictionaries",
         "query-catalog",

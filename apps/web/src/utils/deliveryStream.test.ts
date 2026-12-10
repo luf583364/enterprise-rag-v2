@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { DeliveryChunkEvent } from "@shared/delivery-stream";
 import DeliveryDraftRenderer from "@/components/delivery/DeliveryDraftRenderer.vue";
+import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import { applyDeliveryChunk, requireDeliveryFinal, type DeliveryDraft } from "./deliveryStream";
 import { SseParser, SseContractError } from "./sseParser";
 
@@ -19,6 +20,56 @@ function started(requestId: string) {
   parser.feed(wire({ type: "start", request_id: requestId } as { type: string }));
   return parser;
 }
+
+it("renders the verified table in a live knowledge answer before the final view arrives", async () => {
+  const { view, chunks } = cases[0];
+  let draft: DeliveryDraft | null = null;
+  for (const event of chunks) draft = applyDeliveryChunk(draft, event, view.request_id);
+  const block = draft!.blocks.find(b => b.header.kind === "summary")!;
+  const html = await renderToString(h(DeliveryDraftRenderer, { draft: {
+    ...draft!, viewModelId: "goal-answer-1", blocks: [{
+      ...block, header: { ...block.header, block_id: "goal-summary-1", label: null },
+      body: "#### 【计量单位】\n\n|类别|单位|\n|---|---|\n|事假|小时|\n\n〔1〕",
+    }],
+  } }));
+  expect(html).toMatch(/<h4\b[^>]*>[\s\S]*?【计量单位】[\s\S]*?<\/h4>/);
+  expect(html).toMatch(/<table\b/);
+  expect(html).toContain('aria-label="引用 1"');
+  expect(html).not.toContain(">摘要<");
+});
+
+it("shows the same row and cell source references in live and saved knowledge tables", async () => {
+  const { view, chunks } = structuredClone(cases[0]);
+  if (view.schema_version !== "answer-view-model.v1") throw new Error("V1 fixture required");
+  const table = view.blocks.find(block => block.kind === "data_table")!;
+  const citations = ["A", "B", "C"].map((id) => ({
+    ...view.citations[0], citation_id: id, file_name: `${id}.pdf`,
+  }));
+  table.block_id = "goal-table-example-0";
+  table.citation_ids = ["B", "C"];
+  table.columns[0].label = "category";
+  for (const cell of table.rows[0].cells) cell.citation_ids = ["B"];
+  table.rows[1].cells[0].citation_ids = ["C"];
+  table.rows[1].cells[1].citation_ids = ["A", "B"];
+  table.rows[1].cells.reverse(); // The DTO binds source and value by column_id.
+  let draft: DeliveryDraft | null = null;
+  for (const event of chunks) draft = applyDeliveryChunk(draft, event, view.request_id);
+  const draftTable = draft!.blocks.find(block => block.header.kind === "data_table")!;
+  const { rows, ...header } = table;
+  const renderings = await Promise.all([
+    renderToString(h(DeliveryDraftRenderer, { draft: { ...draft!, manifest: { ...draft!.manifest, citations },
+      blocks: [{ ...draftTable, header, rows }] } })),
+    renderToString(h(AnswerViewRenderer, { viewModel: { ...view, capabilities: [], citations, blocks: [table] } })),
+  ]);
+  for (const html of renderings) {
+    const cells = Array.from(html.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g), match => match[1]);
+    expect(cells.map(cell => [...cell.matchAll(/aria-label="查看引用 (\d)，/g)].map(match => match[1])))
+      .toEqual([[], ["2"], ["3"], ["2"]]);
+    expect(cells[1]).toContain("100 CNY");
+    expect(html).toContain("category");
+    expect(cells[2]).toContain("查看引用 3，C.pdf");
+  }
+});
 
 describe.each(cases)("Delivery stream cross-language $view.schema_version", ({ view, chunks }) => {
   it.each([

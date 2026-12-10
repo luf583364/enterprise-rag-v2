@@ -5,6 +5,7 @@ from collections.abc import Callable
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.domain.identity.models import UserStatus
 from app.domain.identity.resource_authorization import ResourceGrantSourceKind
+from app.domain.analytics.period_dataset import PERIOD_METRIC_RULES
 from app.domain.db.lf_order_detail import PROTECTED_DETAIL_RULES
 from app.domain.knowledge_base.access_grants import (
     KnowledgeBaseGovernanceValidationError,
@@ -14,25 +15,15 @@ from app.schemas.data_query_rules import DataQueryRuleDefinition, DataQueryRuleR
 
 
 def _authorized(rule, authorization) -> bool:
-    if (
-        rule.source_id not in authorization.database_source_ids()
-        or rule.rule_id not in authorization.data_query_rule_ids()
-    ):
+    allowed_rules = authorization.data_query_rule_ids()
+    if (rule.source_id not in authorization.database_source_ids() or rule.rule_id not in allowed_rules
+            or any(dep not in allowed_rules for dep in PERIOD_METRIC_RULES.get(rule.rule_id, ()))):
         return False
     if rule.rule_id not in PROTECTED_DETAIL_RULES:
         return True
-    required = {
-        (ResourceType.DATABASE_SOURCE, rule.source_id),
-        (ResourceType.DATA_QUERY_RULE, rule.rule_id),
-    }
-    protected = {
-        (item.resource_type, item.resource_id)
-        for item in authorization.authorized_resources
-        if any(
-            source.source_kind == ResourceGrantSourceKind.SUPER_ADMIN_ROLE
-            for source in item.sources
-        )
-    }
+    required = {(ResourceType.DATABASE_SOURCE, rule.source_id), (ResourceType.DATA_QUERY_RULE, rule.rule_id)}
+    protected = {(item.resource_type, item.resource_id) for item in authorization.authorized_resources
+                 if any(source.source_kind == ResourceGrantSourceKind.SUPER_ADMIN_ROLE for source in item.sources)}
     return required <= protected
 
 
@@ -45,6 +36,7 @@ class DataQueryRuleService:
         *,
         rules: tuple[DataQueryRuleDefinition, ...],
         source_ready: Callable[[str], bool],
+        rule_readiness: dict[str, bool] | None = None,
     ) -> None:
         if len({rule.rule_id for rule in rules}) != len(rules):
             raise ValueError("duplicate_data_query_rule")
@@ -52,7 +44,13 @@ class DataQueryRuleService:
         self._grants = grant_store
         self._resolver = resource_resolver
         self._rules = {rule.rule_id: rule for rule in rules}
-        self._ready = source_ready
+        self._source_ready = source_ready
+        self._rule_readiness = rule_readiness or {}
+
+    def _ready(self, rule):
+        if rule.rule_id in self._rule_readiness:
+            return self._rule_readiness[rule.rule_id]
+        return self._source_ready(rule.source_id)
 
     def list_rules(
         self, *, actor: AuthorizationContext, management: bool = False
@@ -65,7 +63,8 @@ class DataQueryRuleService:
         return tuple(
             self._response(rule, authorization)
             for rule in self._rules.values()
-            if management or _authorized(rule, authorization)
+            if management
+            or _authorized(rule, authorization)
         )
 
     @property
@@ -101,7 +100,7 @@ class DataQueryRuleService:
         rule = self._rule(rule_id)
         if definition_hash != rule.definition_hash:
             raise KnowledgeBaseGovernanceValidationError("data_query_rule_definition_conflict")
-        if enabled and not self._ready(rule.source_id):
+        if enabled and not self._ready(rule):
             raise KnowledgeBaseGovernanceValidationError("data_query_rule_not_ready")
         self._store.set_state(
             rule_id=rule_id,
@@ -151,7 +150,15 @@ class DataQueryRuleService:
         state = self._store.get_state(rule.rule_id)
         current = state is None or state["definition_hash"] == rule.definition_hash
         enabled = bool(state["enabled"]) if state else True
-        source_ready = bool(self._ready(rule.source_id))
+        dependencies = PERIOD_METRIC_RULES.get(rule.rule_id, ())
+        parents = [self._rules[key] for key in dependencies if key in self._rules]
+        current = current and len(parents) == len(dependencies)
+        for parent in parents:
+            parent_state = self._store.get_state(parent.rule_id)
+            if parent_state is not None:
+                enabled = enabled and bool(parent_state["enabled"])
+                current = current and parent_state["definition_hash"] == parent.definition_hash
+        source_ready = bool(self._ready(rule))
         ready = source_ready and current
         authorized = _authorized(rule, authorization)
         reason = (

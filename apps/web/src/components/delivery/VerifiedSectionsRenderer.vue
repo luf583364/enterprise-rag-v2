@@ -7,12 +7,14 @@ import type { KeyFindingsBlockV1 } from "@shared/answer-view-model";
 import type { SourceCitation } from "@/utils/citationSources";
 
 const props = defineProps<{ sections: VerifiedSectionEvent[]; active?: boolean }>();
-const emit = defineEmits<{ openSource: [citation: SourceCitation]; textRevealed: [] }>();
+const emit = defineEmits<{ openSource: [citation: SourceCitation]; textRevealed: []; revealing: [value: boolean] }>();
 // One queue for the whole reply keeps simultaneous batches in reading order.
 const received = computed(() => props.sections.map(event => event.section.finding.text).join("\n"));
+// Keep the visible tail alive after transport completion.
 const { text, isRevealing } = useStreamingText(() => ({
   id: props.sections[0]?.request_id ?? "", content: received.value, status: "streaming",
-}), () => Boolean(props.active), true, { charsPerTick: 2, intervalMs: 35 });
+}), () => true, true);
+watch(isRevealing, value => emit("revealing", value), { immediate: true });
 watch(text, () => emit("textRevealed"), { flush: "post" });
 
 function block(event: VerifiedSectionEvent, visible: string): KeyFindingsBlockV1 {
@@ -41,13 +43,14 @@ const visibleSections = computed(() => {
 <template>
   <section aria-label="已核验内容" class="verified-sections">
     <DeliveryNarrativeBlock v-for="{ event, block: visibleBlock, complete } in visibleSections" :key="event.section.section_id"
+      :knowledge-answer="event.section.analysis_input_ref.artifact_id.startsWith('goal-analysis-')"
       :block="visibleBlock" :citations="complete ? event.section.citations : []" content-mode :streaming="!complete"
       @open-source="emit('openSource', $event)" />
-    <p v-if="active" class="batch-status" role="status">
+    <p v-if="active || isRevealing" class="batch-status" role="status">
       <span aria-hidden="true" class="batch-status__dots" :class="{ 'is-waiting': !isRevealing }">
         <span v-for="dot in 3" :key="dot"></span>
       </span>
-      {{ isRevealing ? "正在显示已收到的内容…" : "回答仍在进行，正在等待后续内容…" }}
+      {{ isRevealing ? "正在继续回答…" : "还在处理中，请稍等…" }}
     </p>
   </section>
 </template>

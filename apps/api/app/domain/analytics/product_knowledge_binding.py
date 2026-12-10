@@ -67,11 +67,8 @@ class ProductKnowledgeRegistry(BaseModel):
         candidates = [
             product
             for product in self.products
-            if (
-                product.matches_source_id(source_product_id)
-                if source_product_id is not None
-                else product.is_mentioned_in(text)
-            )
+            if (product.matches_source_id(source_product_id) if source_product_id is not None
+                else product.is_mentioned_in(text))
         ]
         candidates = list({item.product_master_id: item for item in candidates}.values())
         if not candidates:

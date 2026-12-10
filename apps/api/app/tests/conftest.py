@@ -23,9 +23,6 @@ import pytest
 
 def pytest_configure(config):
     """Isolate configuration before collection imports application modules."""
-    # Pytest creates basetemp itself, but clean nested runs need its parent.
-    if config.option.basetemp:
-        Path(config.option.basetemp).expanduser().parent.mkdir(parents=True, exist_ok=True)
     from app.core import app_config, config as runtime_config
 
     directory = TemporaryDirectory(prefix="enterprise-rag-test-runtime-")

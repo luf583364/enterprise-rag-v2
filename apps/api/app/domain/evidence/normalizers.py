@@ -475,11 +475,8 @@ def payload_contract_key(payload_kind: str) -> NormalizerKey:
 def _candidate_factory(envelope: ToolResultEnvelope, batch: ExecutionResultBatch):
     # Reuse hashes only within this invocation; never cache across changed closures.
     return partial(
-        _candidate,
-        envelope,
-        batch,
-        batch_hash=batch.batch_hash,
-        envelope_hash=envelope.envelope_hash,
+        _candidate, envelope, batch,
+        batch_hash=batch.batch_hash, envelope_hash=envelope.envelope_hash,
     )
 
 

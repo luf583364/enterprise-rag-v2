@@ -1,11 +1,7 @@
 import { effectScope, nextTick, onBeforeUnmount, reactive, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatAttachmentDraft, ChatAttachmentJobV1 } from "@/types/chatAttachments";
-import { availableManagedSkills } from "@/api/managedSkills";
-import { fetchChatSkillShortcuts } from "@/api/chatSkillShortcuts";
 import { IdentityApiError } from "@/api/identity";
-import type { AvailableManagedSkill } from "@/types/managedSkills";
-import type { ChatSkillShortcutV1 } from "@shared/chatSkillShortcuts";
 
 const dependencies = vi.hoisted(() => ({
   auth: null as unknown,
@@ -27,23 +23,7 @@ vi.mock("vue-router", () => ({
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => dependencies.auth }));
 vi.mock("@/stores/sessions", () => ({ useSessionsStore: () => dependencies.sessions }));
 vi.mock("@/stores/dialogue", () => ({ useDialogueStore: () => dependencies.dialogue }));
-vi.mock("@/api/managedSkills", async original => ({
-  ...(await original<typeof import("@/api/managedSkills")>()),
-  availableManagedSkills: vi.fn(),
-}));
-vi.mock("@/api/chatSkillShortcuts", () => ({ fetchChatSkillShortcuts: vi.fn() }));
-vi.mock("@/api/chatAttachments", () => ({
-  cancelChatAttachmentJob: vi.fn(),
-  createChatAttachmentJob: vi.fn(),
-  deleteChatAttachment: vi.fn(),
-  fetchChatAttachment: vi.fn(),
-  getChatAttachmentCapability: vi.fn(),
-  getChatAttachmentJob: vi.fn(),
-  listChatAttachments: vi.fn(),
-  uploadChatAttachment: vi.fn(),
-  uploadChatAttachmentOriginal: vi.fn(),
-  processChatAttachmentOriginal: vi.fn(),
-}));
+vi.mock("@/api/chatAttachments");
 vi.mock("@/api/networkGrants", () => ({
   networkGrantsApi: {
     source: vi.fn(),
@@ -69,10 +49,6 @@ import {
 import { networkGrantsApi } from "@/api/networkGrants";
 
 interface SetupBindings {
-  loadSkills(): Promise<void>;
-  skills: Ref<ChatSkillShortcutV1[]>;
-  managedSkills: Ref<AvailableManagedSkill[]>;
-  skillsError: Ref<string>;
   workspaceRail: { collapsed: Ref<boolean> };
   draft: Ref<string>;
   composerAttachments: Ref<ChatAttachmentDraft[]>;
@@ -187,22 +163,6 @@ describe("DialogueView delayed submission lifecycle", () => {
     expect(dependencies.emit).not.toHaveBeenCalled();
   });
 
-  it("keeps prompt shortcuts working while surfacing a disabled office catalog, and clears the error on retry", async () => {
-    const shortcut = { skillId: "knowledge.answer", displayName: "授权知识问答", safeDescription: "问答", prompt: "请问：", available: true, reasonCode: null };
-    vi.mocked(fetchChatSkillShortcuts).mockResolvedValue([shortcut]);
-    vi.mocked(availableManagedSkills)
-      .mockRejectedValueOnce(new IdentityApiError("disabled", 404, "managed_skills_disabled"))
-      .mockResolvedValueOnce([]);
-    const view = workspace();
-    await view.loadSkills();
-    expect(view.skills.value).toEqual([shortcut]);
-    expect(view.managedSkills.value).toEqual([]);
-    expect(view.skillsError.value).toContain("企业技能尚未开放");
-    await view.loadSkills();
-    expect(view.skillsError.value).toBe("");
-    expect(view.skills.value).toEqual([shortcut]);
-    expect(dependencies.sendMessage).not.toHaveBeenCalled();
-  });
 
   it.each([false, true])("collapses for a successful new conversation only (accepted=%s)", async accepted => {
     Object.assign(dependencies.dialogue as object, { networkState: "ready", networkBinding: { answer_method: "cloud" } });
@@ -776,9 +736,6 @@ describe("DialogueView delayed submission lifecycle", () => {
     expect(dependencies.sendMessage).toHaveBeenCalledWith(
       "总结文件",
       ["raw-a"],
-      undefined,
-      false,
-      undefined,
       undefined,
     );
     expect(vi.mocked(networkGrantsApi.create).mock.invocationCallOrder[0])

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
+
+from app.application.access.conversation_knowledge_access import ConversationKnowledgeAccess, conversation_history_turn
 
 from app.domain.context.session_store import (
     AppendedConversationMessage,
@@ -25,12 +28,14 @@ class SessionMessageService:
         *,
         owned_mode: bool,
         actor_id: str | None,
+        knowledge_access: ConversationKnowledgeAccess | None = None,
     ) -> None:
         if owned_mode and not actor_id:
             raise ValueError("owned session mode requires an authenticated actor")
         self._store = store
         self._owned_mode = owned_mode
         self._actor_id = actor_id if owned_mode else None
+        self._knowledge_access = knowledge_access
 
     def list_sessions(
         self, session_type: SessionType | None = None
@@ -56,9 +61,7 @@ class SessionMessageService:
             return {}
         return self._store.first_title_inputs(actor_id=self._actor_id, session_ids=session_ids)
 
-    def rename_session(
-        self, session_id: str, title: str, *, expected_title: str | None = None
-    ) -> StoredConversationSession:
+    def rename_session(self, session_id: str, title: str, *, expected_title: str | None = None) -> StoredConversationSession:
         return self._store.rename_session(
             session_id=session_id,
             actor_id=self._actor_id,
@@ -99,6 +102,14 @@ class SessionMessageService:
 
     def context_history(self, session_id: str, *, limit: int = 40) -> list[ChatTurn]:
         actor_id = self._require_owned_actor()
+        if self._knowledge_access is not None:
+            messages = self._store.context_history_messages(
+                session_id=session_id, actor_id=actor_id, limit=limit,
+            )
+            return [
+                conversation_history_turn(item)
+                for item in self._knowledge_access.for_context(messages)
+            ]
         return self._store.context_history(
             session_id=session_id,
             actor_id=actor_id,
@@ -120,7 +131,7 @@ class SessionMessageService:
         if role != "user":
             raise ValueError("a server memory turn must begin with a user message")
         actor_id = self._require_owned_actor()
-        return self._store.begin_turn(
+        started = self._store.begin_turn(
             session_id=session_id,
             actor_id=actor_id,
             correlation_id=correlation_id,
@@ -129,6 +140,15 @@ class SessionMessageService:
             lease_seconds=lease_seconds,
             history_limit=history_limit,
             structured_result=structured_result,
+        )
+        if self._knowledge_access is None:
+            return started
+        messages = self._knowledge_access.for_context(started.history_messages)
+        return replace(
+            started,
+            context_history=[conversation_history_turn(item) for item in messages],
+            history_messages=messages,
+            inaccessible_knowledge_messages=len(started.history_messages) - len(messages),
         )
 
     def _renew_agent_turn_lease(self, session_id: str, *, correlation_id: str) -> bool:

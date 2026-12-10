@@ -14,10 +14,7 @@ from app.application.bootstrap.container import (
     get_container,
     validate_query_routing_runtime_dependencies,
 )
-from app.application.conversation.conversation_title_service import (
-    ConversationTitleService,
-    local_display_title,
-)
+from app.application.conversation.conversation_title_service import ConversationTitleService, local_display_title
 from app.core.config import FeatureFlags, Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal, UserRole
@@ -74,21 +71,11 @@ def test_history_label_uses_the_first_owned_question_even_after_failure(tmp_path
     store = SqliteSessionMessageStore(make_session_factory(engine))
     for actor in ("reader", "other"):
         store.create_session(actor_id=actor, session_type="dialogue", title="", session_id=actor)
-        store.begin_turn(
-            actor_id=actor,
-            session_id=actor,
-            correlation_id="one",
-            content="请总结这份文件",
-            expected_revision=0,
-            lease_seconds=300,
-            history_limit=8,
-        )
-        store.fail_turn(
-            actor_id=actor, session_id=actor, correlation_id="one", error_code="interrupted"
-        )
+        store.begin_turn(actor_id=actor, session_id=actor, correlation_id="one",
+                         content="请总结这份文件", expected_revision=0, lease_seconds=300, history_limit=8)
+        store.fail_turn(actor_id=actor, session_id=actor, correlation_id="one", error_code="interrupted")
     assert store.first_title_inputs(actor_id="reader", session_ids=["reader", "other"]) == {
-        "reader": ("请总结这份文件", None)
-    }
+        "reader": ("请总结这份文件", None)}
     assert local_display_title("请总结这份文件", "设备清单.docx") == "设备清单总结"
     assert local_display_title("请核对交货时间", "设备清单.docx") == "请核对交货时间"
     store.rename_session(actor_id="reader", session_id="reader", title="人工整理")

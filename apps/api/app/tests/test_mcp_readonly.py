@@ -44,7 +44,7 @@ _CATALOG = {
 def enabled(monkeypatch):
     for name in ("MCP_READONLY_V1", "TABLE_FACTS", "KNOWLEDGE_BASE_RELEASE_PIPELINE"):
         monkeypatch.setenv(f"FF_V2_{name}", "true")
-    return Settings(_env_file=None, api_key="test-key", api_port=5100)
+    return Settings(_env_file=None, api_key="management-key", mcp_readonly_api_key="test-key", api_port=5100)
 
 
 async def _call(settings, handler, tool, arguments=None):
@@ -139,7 +139,7 @@ async def test_disabled_or_missing_prerequisite_never_calls_api(enabled, monkeyp
 @pytest.mark.parametrize("key", ["", "change_me"])
 async def test_missing_credentials_fail_closed(enabled, key):
     result = await _call(
-        enabled.model_copy(update={"api_key": key}),
+        Settings(_env_file=None, api_key=enabled.api_key, mcp_readonly_api_key=key),
         lambda _: pytest.fail("HTTP sent"),
         "list_knowledge_bases",
     )
@@ -351,13 +351,13 @@ async def test_adapter_preserves_real_api_authentication_and_flag_off_compatibil
     async with create_connected_server_and_client_session(server) as client:
         result = await client.call_tool("list_knowledge_bases", {})
         assert not result.isError and len(result.structuredContent["knowledge_bases"]) == 1
-    bad = create_server(enabled.model_copy(update={"api_key": "wrong-key"}), transport=transport)
+    bad = create_server(Settings(_env_file=None, mcp_readonly_api_key="wrong-key"), transport=transport)
     async with create_connected_server_and_client_session(bad) as client:
         result = await client.call_tool("list_knowledge_bases", {})
         assert result.isError and "HTTP 401" in result.model_dump_json()
     monkeypatch.setenv("FF_V2_MCP_READONLY_V1", "false")
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/api/knowledge-bases", headers={"X-API-Key": "test-key"})
+        response = await client.get("/api/knowledge-bases", headers={"X-API-Key": "management-key"})
     assert response.status_code == 200
 
 

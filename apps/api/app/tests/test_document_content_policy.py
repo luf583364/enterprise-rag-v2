@@ -3,6 +3,7 @@ from hashlib import sha256
 import pytest
 
 from app.domain.evidence.document_content_policy import allows_undated_content
+from app.domain.query_routing.hashing import resolved_slot_ref
 from app.domain.query_routing.route_plan import EvidenceRequirement, GoalConstraintRefV1, GoalSpecV2
 
 
@@ -54,12 +55,26 @@ def test_policy_document_content_does_not_claim_current_business_validity(query)
         "最新差旅政策",
         "该标准现在是否有效？",
         "2025年的年休假制度",
+        "GQ3522 在 2025 年的指标",
+        "FY2025Q1 的指标",
         "本月适用的报销政策",
         "What is the current leave policy?",
     ],
 )
 def test_content_purpose_cannot_erase_explicit_temporal_words(query):
     assert not allows_undated_content(_goal(query), query=query, enabled=True)
+
+
+def test_model_number_does_not_make_a_document_question_date_sensitive():
+    query = "表中型号 AB1234 的强度是多少？只按原表回答。"
+    goal = _goal(query, purpose=None)
+    goal = goal.model_copy(update={"constraint_refs": (GoalConstraintRefV1(
+        kind="business_identifier", resolved_ref=resolved_slot_ref("business_identifier", "AB1234"),
+        origin_requirement_id=goal.requirement_id,
+    ),)})
+    assert allows_undated_content(goal, query=query, enabled=True)
+    assert not allows_undated_content(goal, query="2025 年 " + query, enabled=True)
+    assert not allows_undated_content(goal, query=query.replace("AB1234", "XY1234"), enabled=True)
 
 
 @pytest.mark.parametrize(

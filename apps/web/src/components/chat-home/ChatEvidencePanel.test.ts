@@ -8,6 +8,22 @@ import type { ChatMessage, TraceState } from "@/stores/chat";
 import ChatEvidencePanel from "./ChatEvidencePanel.vue";
 
 describe("ChatEvidencePanel compact drawer", () => {
+  it("keeps every citation expandable when opened from the answer footer", async () => {
+    const html = await renderPanel(trace({}), assistant({ citations: [
+      { schema_version: "citation-item.v2", evidence_id: "evidence-row-1",
+        citation_id: "source-row-1", source_type: "temporary_attachment", file_id: "file-a",
+        file_name: "records.xlsx", source_span: "rows:2-2", preview_text: "SO1001 | 物流甲" },
+      { schema_version: "citation-item.v2", evidence_id: "evidence-row-2",
+        citation_id: "source-row-2", source_type: "temporary_attachment", file_id: "file-a",
+        file_name: "records.xlsx", source_span: "rows:3-3", preview_text: "SO1002 | 物流乙" },
+    ] }));
+    expect(html.match(/<details class="citation-detail"/g)).toHaveLength(2);
+    expect(html).toContain("SO1001 | 物流甲");
+    expect(html).toContain("SO1002 | 物流乙");
+    expect(html).toContain("source-row-1");
+    expect(html).toContain("source-row-2");
+  });
+
   it("keeps the real processing timeline while hiding duplicate knowledge cards", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./ChatEvidencePanel.vue", import.meta.url)),
@@ -110,8 +126,24 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(html.match(/<p[^>]*role="alert"[^>]*>(.*?)<\/p>/)?.[1]).toBe(message);
     expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf('<details class="technical-details"'));
     expect(html).toContain("1 秒");
-    expect(html).toContain("核对当前资料及历史对话来源的访问权限与用途许可");
+    expect(html).toContain("文档版本");
+    expect(html).toContain("模型接收方");
     expect(html).not.toContain("需要排查接口、数据库或检索链路");
+  });
+
+  it("uses the persisted refusal code when detailed trace events are absent", async () => {
+    const html = await renderPanel(
+      trace({ error: "", route: null, context: null }),
+      assistant({ status: "error", errorCode: "network_permission_denied" }),
+    );
+    expect(html).toContain("回答方式");
+    expect(html).not.toContain("需要排查接口、数据库或检索链路");
+  });
+
+  it("keeps a historical message copied into an empty trace from acting as an error code", async () => {
+    const content = "egress_source_denied: example";
+    const html = await renderPanel(trace({ error: content }), assistant({ status: "error", content }));
+    expect(html).toContain("需要排查接口、数据库或检索链路");
   });
 
   it("marks every stage complete for a persisted successful answer with partial trace data", async () => {

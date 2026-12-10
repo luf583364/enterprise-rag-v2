@@ -21,21 +21,12 @@ from app.domain.model_access.tool_turn import (
     ToolChoiceV1,
     ToolTurnRequestV1,
     ToolTurnResponseV1,
-    ToolTurnDTO,
-    ToolCallV1,
-    ToolMessageV1,
-    ToolTurnChoiceV1,
-    ToolName,
-    ToolArgumentSyntaxDiagnosticV1,
-    DuplicateToolArgumentKeyError,
-    tool_arguments,
+    ToolTurnDTO, ToolCallV1, ToolMessageV1, ToolTurnChoiceV1,
+    ToolName, ToolArgumentSyntaxDiagnosticV1, DuplicateToolArgumentKeyError, tool_arguments,
     canonical_tool_json,
 )
 from app.domain.network_policy.targets import DestinationPolicy
-from app.domain.observability.model_calls import (
-    model_call_measurement,
-    remaining_model_request_seconds,
-)
+from app.domain.observability.model_calls import model_call_measurement, remaining_model_request_seconds
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.tokens.budget import resolve_generation_budget_limits
 from app.domain.tokens.estimator import estimate_messages_tokens, estimate_tokens
@@ -75,12 +66,10 @@ class SerialToolCallRequired(LLMGenerationError):
 class InvalidToolArgumentsError(LLMGenerationError):
     """Bounded opt-in diagnostic; ordinary tool clients retain the same failure."""
 
-    def __init__(
-        self, diagnostic: ToolArgumentSyntaxDiagnosticV1, reasoning_content: str | None = None
-    ):
+    def __init__(self, diagnostic: ToolArgumentSyntaxDiagnosticV1, reasoning_content: str | None = None):
         self.reasoning_content = reasoning_content
         self.diagnostic = diagnostic
-        super().__init__("MODEL_PROVIDER_REJECTED")
+        super().__init__('MODEL_PROVIDER_REJECTED')
 
 
 class PublishedModelGenerator:
@@ -207,9 +196,7 @@ class PublishedModelGenerator:
                 payload["response_format"] = {"type": "json_object"}
                 payload["temperature"] = 0
             _apply_chat_protocol(
-                payload,
-                self._connection.provider_key,
-                reasoning_effort=self._model.reasoning_effort,
+                payload, self._connection.provider_key, reasoning_effort=self._model.reasoning_effort
             )
         if stream:
             headers["Accept"] = (
@@ -307,22 +294,12 @@ class PublishedModelGenerator:
         )
         usage = usage_sink if usage_sink is not None else {}
         usage.update(prompt_tokens_estimate=estimated, streaming=False)
-        with model_call_measurement(
-            purpose=self._binding.purpose_id,
-            operation=operation,
-            model=self._model.model_id,
-            streaming=False,
-            usage=usage,
-        ):
+        with model_call_measurement(purpose=self._binding.purpose_id, operation=operation,
+                                    model=self._model.model_id, streaming=False, usage=usage):
             try:
                 response = self._client.request_json(
-                    self._destination,
-                    url,
-                    authorize=lambda: self._authorize_transport(prompt),
-                    payload=payload,
-                    headers=headers,
-                    timeout=timeout,
-                    max_bytes=5_242_880,
+                    self._destination, url, authorize=lambda: self._authorize_transport(prompt),
+                    payload=payload, headers=headers, timeout=timeout, max_bytes=5_242_880,
                 )
             except ProviderRequestFailed as exc:
                 raise LLMGenerationError(exc.code) from None
@@ -330,9 +307,7 @@ class PublishedModelGenerator:
             text = self._content(response, stream=False)
             if structured and reason == "length":
                 raise LLMGenerationError("MODEL_OUTPUT_TRUNCATED")
-            if not text.strip() or (
-                self.provider_id == "ollama" and response.get("done") is not True
-            ):
+            if not text.strip() or (self.provider_id == "ollama" and response.get("done") is not True):
                 raise LLMGenerationError("MODEL_STREAM_INCOMPLETE")
             if structured and validate_structured_content:
                 try:
@@ -381,24 +356,15 @@ class PublishedModelGenerator:
         usage = usage_sink if usage_sink is not None else {}
         usage.update(prompt_tokens_estimate=estimated, streaming=True)
         completed, emitted = False, False
-        with model_call_measurement(
-            purpose=self._binding.purpose_id,
-            operation="stream_generate",
-            model=self._model.model_id,
-            streaming=True,
-            usage=usage,
-        ):
+        with model_call_measurement(purpose=self._binding.purpose_id, operation='stream_generate',
+                                    model=self._model.model_id, streaming=True, usage=usage):
             try:
                 with closing(
                     self._client.stream_json(
-                        self._destination,
-                        url,
+                        self._destination, url,
                         protocol="ndjson" if self.provider_id == "ollama" else "sse",
-                        authorize=lambda: self._authorize_transport(prompt),
-                        payload=payload,
-                        headers=headers,
-                        timeout=timeout,
-                        max_bytes=5_242_880,
+                        authorize=lambda: self._authorize_transport(prompt), payload=payload,
+                        headers=headers, timeout=timeout, max_bytes=5_242_880,
                     )
                 ) as frames:
                     for response in frames:
@@ -437,33 +403,23 @@ class PublishedModelGenerator:
     def verification_limits(self) -> tuple[int, int, int]:
         """Combined prompt/output room, published output ceiling and call timeout."""
         caps = self._model.capabilities
-        if (
-            self._binding.purpose_id != "attachment_analysis"
-            or not caps.context_tokens
-            or not caps.max_output_tokens
-        ):
+        if self._binding.purpose_id != "attachment_analysis" or not caps.context_tokens or not caps.max_output_tokens:
             raise LLMGenerationError("MODEL_CAPABILITY_MISSING")
-        output = min(
-            caps.max_output_tokens, self._binding.max_output_tokens or caps.max_output_tokens
-        )
+        output = min(caps.max_output_tokens, self._binding.max_output_tokens or caps.max_output_tokens)
         limits = resolve_generation_budget_limits(
             query_type=self._binding.purpose_id,
             query_policy={},
             generation={"default_max_tokens": output, "hard_max_tokens": output},
             context={"model_context_limit": caps.context_tokens},
         )
-        available = (
-            caps.context_tokens - limits.safety_margin_tokens - estimate_messages_tokens([""])
-        )
+        available = caps.context_tokens - limits.safety_margin_tokens - estimate_messages_tokens([""])
         return available, output, self._binding.timeout_seconds * 1000
 
     def verification_uses_shared_reasoning(self) -> bool:
         if self.provider_id == "ollama":
             return False  # _prepare sends think=False.
         payload = {"model": self._model.model_id, "response_format": {"type": "json_object"}}
-        _apply_chat_protocol(
-            payload, self._connection.provider_key, reasoning_effort=self._model.reasoning_effort
-        )
+        _apply_chat_protocol(payload, self._connection.provider_key, reasoning_effort=self._model.reasoning_effort)
         # Unknown provider defaults may consume the same output window as JSON.
         return payload.get("thinking") != {"type": "disabled"}
 
@@ -479,17 +435,11 @@ class PublishedModelGenerator:
             raise LLMGenerationError("MODEL_CAPABILITY_MISSING")
         return {
             "model": self._model.model_id,
-            **(
-                {"reasoning_effort": self._model.reasoning_effort}
-                if self._model.reasoning_effort is not None
-                else {}
-            ),
+            **({"reasoning_effort": self._model.reasoning_effort} if self._model.reasoning_effort is not None else {}),
             "context_tokens": caps.context_tokens,
             "max_output_tokens": min(
-                32768,
-                caps.context_tokens,
-                caps.max_output_tokens,
-                self._binding.max_output_tokens or caps.max_output_tokens,
+                32768, caps.context_tokens, caps.max_output_tokens,
+                self._binding.max_output_tokens or caps.max_output_tokens
             ),
         }
 
@@ -509,11 +459,11 @@ class PublishedModelGenerator:
         metadata = self.office_binding_metadata()
         try:
             turn = ToolTurnRequestV1.model_validate(request)
-            if turn.model != metadata["model"] or (
-                timeout is not None
-                and (
+            if (
+                turn.model != metadata["model"]
+                or (timeout is not None and (
                     type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0
-                )
+                ))
             ):
                 raise ValueError()
             worker_payload = turn.model_dump(mode="json", exclude_none=True)
@@ -523,11 +473,8 @@ class PublishedModelGenerator:
         except (ValidationError, ValueError, TypeError, RecursionError):
             raise LLMGenerationError("MODEL_CONFIG_INVALID") from None
         url, payload, headers, call_timeout, estimated = self._prepare(
-            prompt,
-            min(turn.max_tokens or metadata["max_output_tokens"], metadata["max_output_tokens"]),
-            stream=False,
-            structured=False,
-            timeout=timeout,
+            prompt, min(turn.max_tokens or metadata["max_output_tokens"], metadata["max_output_tokens"]),
+            stream=False, structured=False, timeout=timeout
         )
         output_limit = payload["max_tokens"]
         payload["messages"] = worker_payload["messages"]
@@ -539,22 +486,12 @@ class PublishedModelGenerator:
         )
         usage = usage_sink if usage_sink is not None else {}
         usage.update(prompt_tokens_estimate=estimated, streaming=False)
-        with model_call_measurement(
-            purpose=self._binding.purpose_id,
-            operation="tool_turn",
-            model=self._model.model_id,
-            streaming=False,
-            usage=usage,
-        ):
+        with model_call_measurement(purpose=self._binding.purpose_id, operation='tool_turn',
+                                    model=self._model.model_id, streaming=False, usage=usage):
             try:
                 response = self._client.request_json(
-                    self._destination,
-                    url,
-                    authorize=lambda: self._authorize_transport(prompt),
-                    payload=payload,
-                    headers=headers,
-                    timeout=call_timeout,
-                    max_bytes=5_242_880,
+                    self._destination, url, authorize=lambda: self._authorize_transport(prompt),
+                    payload=payload, headers=headers, timeout=call_timeout, max_bytes=5_242_880,
                 )
             except ProviderRequestFailed as exc:
                 raise LLMGenerationError(exc.code) from None
@@ -595,18 +532,8 @@ class PublishedModelGenerator:
                     "finish_reason": choice["finish_reason"],
                     "message": {
                         key: message[key]
-                        for key in (
-                            "role",
-                            "content",
-                            "tool_calls",
-                            "tool_call_id",
-                            "reasoning_content",
-                        )
-                        if key in message
-                        and (
-                            key != "reasoning_content"
-                            or self._model.reasoning_effort not in (None, "none")
-                        )
+                        for key in ("role", "content", "tool_calls", "tool_call_id", "reasoning_content")
+                        if key in message and (key != "reasoning_content" or self._model.reasoning_effort not in (None, "none"))
                     },
                 }
             ]
@@ -652,28 +579,16 @@ class PublishedModelGenerator:
             ):
                 raise ValueError()
             text = final.message.content or ""
-            generated_estimate = (
-                estimate_tokens(text)
-                + estimate_tokens(final.message.reasoning_content or "")
-                + sum(
-                    estimate_tokens(call.function.name) + estimate_tokens(call.function.arguments)
-                    for call in calls
-                )
+            generated_estimate = estimate_tokens(text) + estimate_tokens(final.message.reasoning_content or "") + sum(
+                estimate_tokens(call.function.name) + estimate_tokens(call.function.arguments)
+                for call in calls
             )
-        except (
-            ValidationError,
-            ValueError,
-            KeyError,
-            TypeError,
-            AttributeError,
-            RecursionError,
-        ) as exc:
+        except (ValidationError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
             if usage_sink is not None:
                 usage_sink["tool_response_validation"] = {
                     "type": type(exc).__name__,
                     "locations": [list(e["loc"]) for e in exc.errors(include_input=False)]
-                    if isinstance(exc, ValidationError)
-                    else [],
+                    if isinstance(exc, ValidationError) else [],
                     "line": exc.__traceback__.tb_lineno,
                 }
             raise LLMGenerationError("MODEL_PROVIDER_REJECTED") from None
@@ -688,24 +603,18 @@ class PublishedModelGenerator:
                 tool_arguments(call.function.arguments)
             except (json.JSONDecodeError, DuplicateToolArgumentKeyError) as exc:
                 if len(calls) != 1:
-                    raise LLMGenerationError("MODEL_PROVIDER_REJECTED") from None
+                    raise LLMGenerationError('MODEL_PROVIDER_REJECTED') from None
                 diagnostic = ToolArgumentSyntaxDiagnosticV1(
-                    name=call.function.name,
-                    id=call.id,
-                    arguments=call.function.arguments,
-                    error=(
-                        f"{exc.msg}; line {exc.lineno}, column {exc.colno}, position {exc.pos}"
-                        if isinstance(exc, json.JSONDecodeError)
-                        else "Duplicate JSON object key; every object must have unique keys. No value was selected."
-                    ),
+                    name=call.function.name, id=call.id, arguments=call.function.arguments,
+                    error=(f'{exc.msg}; line {exc.lineno}, column {exc.colno}, position {exc.pos}'
+                        if isinstance(exc, json.JSONDecodeError) else
+                        'Duplicate JSON object key; every object must have unique keys. No value was selected.'),
                 )
-                raise InvalidToolArgumentsError(
-                    diagnostic, final.message.reasoning_content
-                ) from None
+                raise InvalidToolArgumentsError(diagnostic, final.message.reasoning_content) from None
             except (ValueError, TypeError, RecursionError):
                 # Nonfinite values and object/depth limits remain strict policy
                 # failures, including when they coexist with duplicate keys.
-                raise LLMGenerationError("MODEL_PROVIDER_REJECTED") from None
+                raise LLMGenerationError('MODEL_PROVIDER_REJECTED') from None
         if turn.parallel_tool_calls is False and len(calls) > 1:
             raise SerialToolCallRequired()
         safe_response = result.model_dump(mode="json", exclude_none=True)

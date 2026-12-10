@@ -49,6 +49,7 @@ from app.domain.retrieval.selection import (
     context_dropped_count,
     source_count,
 )
+from app.domain.generation.evidence_table import spreadsheet_section_anchor
 from app.domain.retrieval.table_text_renderer import has_repeated_caption_headers
 from app.domain.retrieval.identifiers import (
     MAX_IDENTIFIER_CONTEXT_TOKENS,
@@ -138,6 +139,7 @@ class RetrievalService:
         identity_version: str | None = None,
         request_context: RetrievalRequestContext | None = None,
         revalidate_before_rerank: bool = False,
+        required_subjects: tuple[str, ...] = (),
     ) -> EvidencePack:
         retrieval_started = time.monotonic()
         metadata_filter = _with_authorized_document_filter(
@@ -183,7 +185,8 @@ class RetrievalService:
             )
             _guard_rerank_input()
             retrieved_count = len(pack.items)
-            reranked = self._reranker.rerank(query, pack.items)
+            rerank_result = self._rerank_with_trace(query, pack.items, policy_bounded=False)
+            reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, effective_top_k)
             if self._identifier_hybrid_enabled:
                 reranked = prioritize_identifier_matches(
                     query,
@@ -200,9 +203,13 @@ class RetrievalService:
                 source_bindings=source_bindings,
                 auth_session_id=auth_session_id,
                 identity_version=identity_version,
+                required_subjects=required_subjects,
             )
             pack.items = selected.items
-            pack.reranked = not isinstance(self._reranker, NoopReranker)
+            pack.reranked = rerank_result.applied
+            pack.rerank_invocation_count = rerank_result.invocation_count
+            pack.rerank_queue_wait_ms = rerank_result.queue_wait_ms
+            pack.rerank_inference_ms = rerank_result.inference_ms
             pack.candidate_k = effective_top_k
             pack.retrieved_count = retrieved_count
             pack.rerank_top_n = retrieved_count
@@ -241,7 +248,10 @@ class RetrievalService:
             request_context=request_context,
         )
         retrieved = list(pack.items)
-        rerank_input = self._selector.for_rerank(retrieved, budget)
+        rerank_input = self._selector.for_rerank(
+            _prioritize_subject_evidence(retrieved, required_subjects, min(budget.rerank_top_n, budget.context_top_n)),
+            budget,
+        )
         identifier_context_tokens = max(
             budget.max_context_tokens,
             MAX_IDENTIFIER_CONTEXT_TOKENS,
@@ -256,7 +266,7 @@ class RetrievalService:
             )
         _guard_rerank_input()
         rerank_result = self._rerank_with_trace(query, rerank_input.items)
-        reranked = rerank_result.items
+        reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, budget.context_top_n)
         if self._identifier_hybrid_enabled:
             reranked = prioritize_identifier_matches(
                 query,
@@ -289,10 +299,11 @@ class RetrievalService:
             source_bindings=source_bindings,
             auth_session_id=auth_session_id,
             identity_version=identity_version,
+            required_subjects=required_subjects,
         )
         coverage_latency_ms = max(0, int((time.monotonic() - coverage_started) * 1000))
         pack.items = selected.items
-        pack.reranked = not isinstance(self._reranker, NoopReranker)
+        pack.reranked = rerank_result.applied
         pack.rerank_strategy = "per_resource"
         pack.rerank_invocation_count = rerank_result.invocation_count
         pack.rerank_queue_wait_ms = rerank_result.queue_wait_ms
@@ -423,6 +434,7 @@ class RetrievalService:
         searched_resource_ids: tuple[str, ...],
         failed_resource_ids: tuple[str, ...] = (),
         require_knowledge_base_lineage: bool = False,
+        required_subjects: tuple[str, ...] = (),
     ) -> EvidencePack:
         """RRF/dedup, one batch rerank, then existing Coverage and governance."""
 
@@ -475,6 +487,15 @@ class RetrievalService:
         _, global_top_n = self._multi_kb_profile.effective_limits(
             budget if self._policy is not None else None
         )
+        if required_subjects:
+            # Preserve evidence of each required subject from the authorized recall pool.
+            anchors = _subject_evidence(
+                list(unique_candidates.values()), required_subjects,
+                min(budget.context_top_n, global_top_n - len(protected)),
+            )
+            protected.update(
+                evidence_identity_key(item, require_lineage=require_knowledge_base_lineage) for item in anchors
+            )
         rrf_started = time.monotonic()
         fused = reciprocal_rank_fusion(
             tuple((kb_id, tuple(items)) for kb_id, items in rankings.items()),
@@ -497,7 +518,7 @@ class RetrievalService:
         dedup_latency_ms = max(0, int((time.monotonic() - dedup_started) * 1000))
 
         rerank_result = self._rerank_with_trace(query, deduped)
-        reranked = rerank_result.items
+        reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, budget.context_top_n)
         if self._identifier_hybrid_enabled:
             reranked = prioritize_identifier_matches(
                 query,
@@ -518,7 +539,9 @@ class RetrievalService:
             )
             identifier_rows_completed = len(completed.items) > len(selected.items)
             selected = completed
-        table_context = self._global_table_start_context(selected.items, raw_results)
+        table_context = self._global_table_start_context(
+            selected.items, raw_results, required_subjects, budget.context_top_n
+        )
         selected = self._selector.with_table_start_context(
             selected.items,
             table_context,
@@ -551,7 +574,7 @@ class RetrievalService:
             items=selected.items,
             table_fact_hits=sum(pack.table_fact_hits for pack in packs),
             vector_hits=sum(pack.vector_hits for pack in packs),
-            reranked=not isinstance(self._reranker, NoopReranker),
+            reranked=rerank_result.applied,
             detected_company=next(
                 (pack.detected_company for pack in packs if pack.detected_company),
                 None,
@@ -609,6 +632,8 @@ class RetrievalService:
             candidate_source_count=pack.candidate_source_count,
             selected_source_count=pack.selected_source_count,
             rerank_calls=pack.rerank_invocation_count,
+            rerank_applied=pack.reranked,
+            rerank_configured=not isinstance(self._reranker, NoopReranker),
             rerank_queue_wait_ms=pack.rerank_queue_wait_ms,
             rerank_inference_ms=pack.rerank_inference_ms,
             protected_budget_expanded=pack.rerank_input_count > pack.rerank_top_n,
@@ -625,21 +650,26 @@ class RetrievalService:
         )
         return policy.for_query(query)
 
-    def _rerank_with_trace(self, query: str, items: list[EvidenceItem]) -> RerankResult:
-        traced = getattr(self._reranker, "rerank_candidates_with_trace", None)
+    def _rerank_with_trace(
+        self, query: str, items: list[EvidenceItem], *, policy_bounded: bool = True
+    ) -> RerankResult:
+        trace_method = "rerank_candidates_with_trace" if policy_bounded else "rerank_with_trace"
+        traced = getattr(self._reranker, trace_method, None)
         if callable(traced):
             return traced(query, items)
         started = time.monotonic()
         rerank_candidates = getattr(self._reranker, "rerank_candidates", None)
         reranked = (
             rerank_candidates(query, items)
-            if callable(rerank_candidates)
+            if policy_bounded and callable(rerank_candidates)
             else self._reranker.rerank(query, items)
         )
+        applied = bool(items) and not isinstance(self._reranker, NoopReranker)
         return RerankResult(
             items=reranked,
-            invocation_count=(0 if not items or isinstance(self._reranker, NoopReranker) else 1),
+            invocation_count=int(applied),
             inference_ms=max(0, int((time.monotonic() - started) * 1000)),
+            applied=applied,
         )
 
     def _current_embedding_fingerprint(self) -> str:
@@ -658,6 +688,7 @@ class RetrievalService:
         source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
         auth_session_id: str | None,
         identity_version: str | None,
+        required_subjects: tuple[str, ...] = (),
     ) -> SelectionResult:
         context = self._load_table_start_context(
             items,
@@ -667,6 +698,7 @@ class RetrievalService:
             source_bindings=source_bindings,
             auth_session_id=auth_session_id,
             identity_version=identity_version,
+            section_anchors=_subject_evidence(items, required_subjects, max_items // 2),
         )
         return self._selector.with_table_start_context(
             items, context, max_items=max_items, max_tokens=max_tokens
@@ -676,8 +708,11 @@ class RetrievalService:
         self,
         items: list[EvidenceItem],
         raw_results: tuple[RawRetrievalResult, ...],
+        required_subjects: tuple[str, ...],
+        max_items: int,
     ) -> dict[tuple[str, ...], list[EvidenceItem]]:
         combined: dict[tuple[str, ...], list[EvidenceItem]] = {}
+        anchors = _subject_evidence(items, required_subjects, max_items // 2)
         for raw in raw_results:
             local = self._load_table_start_context(
                 [item for item in items if item.kb_id == raw.kb_id],
@@ -687,9 +722,10 @@ class RetrievalService:
                 source_bindings=raw.source_bindings,
                 auth_session_id=raw.auth_session_id,
                 identity_version=raw.identity_version,
+                section_anchors=[item for item in anchors if item.kb_id == raw.kb_id],
             )
-            for (file_id, table_id), rows in local.items():
-                combined[(raw.kb_id, file_id, table_id)] = rows
+            for key, rows in local.items():
+                combined[(raw.kb_id, *key) if len(key) == 2 else key] = rows
         return combined
 
     def _load_table_start_context(
@@ -702,8 +738,9 @@ class RetrievalService:
         source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
         auth_session_id: str | None,
         identity_version: str | None,
-    ) -> dict[tuple[str, str], list[EvidenceItem]]:
-        context: dict[tuple[str, str], list[EvidenceItem]] = {}
+        section_anchors: list[EvidenceItem],
+    ) -> dict[tuple[str, ...], list[EvidenceItem]]:
+        context: dict[tuple[str, ...], list[EvidenceItem]] = {}
         needs_context = any(
             item.source_type == "chunk"
             and item.table_id
@@ -711,7 +748,8 @@ class RetrievalService:
             and has_repeated_caption_headers(item.text)
             for item in items
         )
-        if pinned_artifacts is not None and needs_context:
+        section_anchors = [item for item in section_anchors if spreadsheet_section_anchor(item)]
+        if pinned_artifacts is not None and (needs_context or section_anchors):
             if scope_grant is not None:
                 # Reranking can be slow; reopen authorization before the added read.
                 self.revalidate_snapshot_access(
@@ -722,14 +760,17 @@ class RetrievalService:
                     auth_session_id=auth_session_id or "",
                     identity_version=identity_version or "",
                 )
-            context = self._planner.table_start_context(
-                items,
+            pinned = dict(
                 index_binding=pinned_artifacts.document_index_binding,
                 document_chunk_ids=pinned_artifacts.document_chunk_ids,
                 snapshot_ref=pinned_artifacts.snapshot_ref,
                 content_version_manifest=pinned_artifacts.content_version_manifest,
                 metadata_filter=metadata_filter,
             )
+            if needs_context:
+                context.update(self._planner.table_start_context(items, **pinned))
+            if section_anchors:
+                context.update(self._planner.spreadsheet_section_context(section_anchors, **pinned))
         return context
 
     def _plan(
@@ -932,6 +973,27 @@ class RetrievalService:
         if artifacts.snapshot_ref != snapshot_ref:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_ARTIFACT_MISMATCH")
         return artifacts
+
+
+def _subject_evidence(items: list[EvidenceItem], subjects: tuple[str, ...], limit: int) -> list[EvidenceItem]:
+    missing = set(subjects)
+    matches = []
+    for item in items:
+        if not missing or len(matches) >= limit:
+            break
+        found = {subject for subject in missing if subject in item.text}
+        if found:
+            matches.append(item)
+            missing.difference_update(found)
+    return matches
+
+
+def _prioritize_subject_evidence(items: list[EvidenceItem], subjects: tuple[str, ...], limit: int) -> list[EvidenceItem]:
+    anchors = _subject_evidence(items, subjects, limit)
+    if not anchors:
+        return items
+    anchored = {id(item) for item in anchors}
+    return anchors + [item for item in items if id(item) not in anchored]
 
 
 def _with_authorized_document_filter(kb_id, metadata_filter, grant, bindings):

@@ -16,6 +16,8 @@ interface Bindings {
   sources: Ref<EgressSourceChoiceV1[]>; source: Ref<SourceVersionRefV1 | null>; grants: Ref<EgressGrantV1[]>;
   sourceId: Ref<string>; recipientKey: Ref<string>; purpose: Ref<string>; reason: Ref<string>; attachmentStatus: Ref<string>;
   error: Ref<string>; notice: Ref<string>;
+  selectedIds: Ref<string[]>; reviewedFiles: Ref<{ name: string; source: SourceVersionRefV1 }[]>;
+  toggleBatchMode(): void; selectAllFiles(): Promise<void>; reviewBatch(): Promise<void>;
   loadSources(more?: boolean): Promise<void>; createGrant(): Promise<void>; revoke(grant: EgressGrantV1): Promise<void>;
 }
 const scopes: ReturnType<typeof effectScope>[] = [];
@@ -68,6 +70,62 @@ describe("file source egress grant controls", () => {
     resolve(grant); await request;
     expect(panel.grants.value).toEqual([grant]);
     expect(panel.notice.value).toBe("外发许可已保存");
+  });
+
+  it("selects every page of the current knowledge base and submits only the reviewed, still-selected versions", async () => {
+    const [first, second, third] = ["doc-a", "doc-b", "doc-c"].map((id): EgressSourceChoiceV1 => ({
+      ...choice, source_kind: "document", source_id: id, display_name: `${id}.pdf`, scope_id: "kb-readable", status: "published",
+    }));
+    vi.mocked(networkGrantsApi.sources).mockResolvedValueOnce({ schema_version, items: [first], next_cursor: first.source_id })
+      .mockResolvedValueOnce({ schema_version, items: [first], next_cursor: first.source_id })
+      .mockResolvedValueOnce({ schema_version, items: [second, third], next_cursor: null });
+    vi.mocked(networkGrantsApi.source).mockImplementation(async (_, id) => ({
+      schema_version, source: { ...source, kind: "document", source_id: id, version: `${id}-v1` },
+    }));
+    vi.mocked(networkGrantsApi.create).mockResolvedValue(grant);
+    const panel = setup("kb-readable"); panel.open.value = true; await flush();
+    panel.toggleBatchMode(); await panel.selectAllFiles();
+    expect(networkGrantsApi.sources).toHaveBeenLastCalledWith({ source_kind: "document", kb_id: "kb-readable", limit: "100", cursor: first.source_id }, expect.anything());
+    expect(panel.selectedIds.value).toEqual(["doc-a", "doc-b", "doc-c"]);
+    panel.selectedIds.value = ["doc-a", "doc-c"];
+    panel.recipientKey.value = "approved-cloud:3"; panel.purpose.value = "answer"; panel.reason.value = "核准回答";
+    await panel.createGrant();
+    expect(networkGrantsApi.create).not.toHaveBeenCalled();
+    await panel.reviewBatch();
+    await panel.createGrant();
+    expect(vi.mocked(networkGrantsApi.create).mock.calls.map(([payload]) => payload)).toEqual(["doc-a", "doc-c"].map(id => ({
+      source_kind: "document", source_id: id, source_version: `${id}-v1`, content_hash: source.content_hash,
+      destination_id: "approved-cloud", destination_revision: 3, purpose: "answer", reason: "核准回答",
+    })));
+    expect(panel.notice.value).toContain("已批准 2 份");
+  });
+
+  it("stops on a version conflict and skips already effective licenses after a new review", async () => {
+    const items = ["doc-a", "doc-b", "doc-c"].map((id): EgressSourceChoiceV1 => ({
+      ...choice, source_kind: "document", source_id: id, display_name: `${id}.pdf`, scope_id: "kb-readable", status: "published",
+    }));
+    vi.mocked(networkGrantsApi.sources).mockResolvedValue({ schema_version, items, next_cursor: null });
+    let versionB = "v1";
+    vi.mocked(networkGrantsApi.source).mockImplementation(async (_, id) => ({
+      schema_version, source: { ...source, kind: "document", source_id: id, version: id === "doc-b" ? versionB : "v1" },
+    }));
+    vi.mocked(networkGrantsApi.create).mockResolvedValueOnce(grant)
+      .mockRejectedValueOnce(new IdentityApiError("conflict", 409, "source_version_changed"));
+    const panel = setup("kb-readable"); panel.open.value = true; await flush();
+    panel.toggleBatchMode(); await panel.selectAllFiles(); await panel.reviewBatch();
+    panel.recipientKey.value = "approved-cloud:3"; panel.purpose.value = "answer"; panel.reason.value = "核准回答";
+    await panel.createGrant();
+    expect(panel.error.value).toContain("已确认 1/3 份许可");
+    expect(panel.reviewedFiles.value).toEqual([]);
+    expect(vi.mocked(networkGrantsApi.create).mock.calls.map(([payload]) => payload.source_id)).toEqual(["doc-a", "doc-b"]);
+
+    versionB = "v2";
+    vi.mocked(networkGrantsApi.create).mockClear().mockResolvedValue(grant);
+    vi.mocked(networkGrantsApi.list).mockResolvedValueOnce({ items: [], next_cursor: "previous-page" })
+      .mockResolvedValueOnce({ items: [{ ...grant, source_kind: "document", source_id: "doc-a", source_version: "v1", purpose: "answer" }], next_cursor: null });
+    await panel.reviewBatch(); await panel.createGrant();
+    expect(vi.mocked(networkGrantsApi.create).mock.calls.map(([payload]) => [payload.source_id, payload.source_version])).toEqual([["doc-b", "v2"], ["doc-c", "v1"]]);
+    expect(panel.notice.value).toBe("已批准 2 份，已有有效许可 1 份。");
   });
 
   it("uses the server revision to revoke and retains the old state when a conflict occurs", async () => {

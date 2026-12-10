@@ -266,9 +266,7 @@ def test_complete_multi_document_goal_uses_existing_v2_authorization(tmp_path) -
 
 
 def _ordinary_synthesis(tmp_path, intent, *, enabled=True, kb_wide=False):
-    from app.application.query_routing.query_envelope_service import (
-        _ordinary_chat_requested_resources,
-    )
+    from app.application.query_routing.query_envelope_service import _ordinary_chat_requested_resources
     from app.schemas.chat_ingress import ChatIngressRequest
     from app.tests.test_multi_goal_document_identity import _with_document_subjects
 
@@ -341,6 +339,10 @@ def test_ordinary_chat_synthesis_missing_document_clarifies_without_authority(
     assert planned.multi_goal_handoff is None
     assert planned.grant is None
     assert planned.clarification is not None
+    question = planned.clarification.safe_question
+    assert "从知识库复制它的完整文件名" in question
+    assert "第 1 项" not in question
+    assert ("第 1 份文件" in question) == (intent == "comparison")
 
 
 @pytest.mark.parametrize("intent", ("summary", "comparison"))
@@ -358,6 +360,18 @@ def test_ordinary_chat_full_text_off_preserves_old_unbound_rejection(tmp_path, i
     planned = service.plan(packet=packet, envelope=envelope)
     assert planned.status == "failed"
     assert planned.reason_codes == ("DOCUMENT_LINEAGE_MISMATCH",)
+    assert planned.multi_goal_handoff is None
+
+
+def test_ordinary_chat_named_answer_does_not_fall_back_to_kb_scope_with_full_text_off(tmp_path):
+    service, envelope, packet = _ordinary_synthesis(
+        tmp_path, "summary", enabled=False, kb_wide=True
+    )
+    model = service._goal_routing._understanding._understander
+    model.response["goal_candidates"][0]["output_intent"] = "answer"
+    planned = service.plan(packet=packet, envelope=envelope)
+    assert planned.status == "failed"
+    assert planned.reason_codes == ("PER_GOAL_RESOURCE_BINDING_UNAVAILABLE",)
     assert planned.multi_goal_handoff is None
 
 
@@ -531,7 +545,12 @@ def test_multiple_theme_mentions_without_selected_documents_do_not_claim_v2_iden
     tmp_path,
     monkeypatch,
 ) -> None:
-    candidate, envelope, packet = _same_goal_subject_case()
+    from app.tests.test_multi_goal_document_identity import _with_document_subjects
+
+    candidate, envelope, packet = _query_context(
+        (("介绍差旅报销和产品质保", "knowledge.question_answer"),)
+    )
+    candidate = _with_document_subjects(candidate, packet.effective_query, ("差旅报销", "产品质保"))
     envelope = envelope.model_copy(
         update={
             "requested_resources": RequestedResources(
@@ -555,7 +574,11 @@ def test_multiple_theme_mentions_without_selected_documents_do_not_claim_v2_iden
 
 
 def test_two_independent_goals_one_kb_use_instance_authorization(tmp_path) -> None:
-    _, service, model, _, envelope, packet = _runtime(tmp_path, enabled=True)
+    candidate, envelope, packet = _query_context(
+        (("介绍差旅报销", "knowledge.question_answer"), ("介绍费用审批", "knowledge.question_answer"))
+    )
+    _, service, model, _, _, _ = _runtime(tmp_path, enabled=True)
+    model.response = candidate.model_dump(mode="json")
     envelope = envelope.model_copy(
         update={
             "requested_resources": RequestedResources(

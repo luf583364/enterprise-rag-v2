@@ -44,6 +44,7 @@ class SpanRecord(BaseModel):
     status: TraceStatus = "ok"
     attributes: dict[str, str | int | bool] = Field(default_factory=dict)
     release_id: str | None = None
+    build_id: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
     schema_version: int = SPAN_SCHEMA_VERSION
 
     @field_validator("linked_parent_span_ids")

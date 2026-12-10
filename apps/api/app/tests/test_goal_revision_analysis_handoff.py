@@ -200,9 +200,7 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(
     assert len(delivery.citation_catalog) == 1
     assert "complete source" in render_goal_delivery_text(delivery)
     assert delivery.citation_catalog[0] == claim_item.citation
-    from app.application.delivery.goal_composite_delivery_projection import (
-        GoalCompositeDeliveryProjectionV1,
-    )
+    from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
 
     composite = GoalCompositeDeliveryProjectionV1.build(
         route_plan=handoff.route,

@@ -22,6 +22,7 @@ from app.core.config import FeatureFlags
 # capabilities keep their code defaults, including unsupported rollout seams.
 _ENABLED_FLAGS = (
     "model_access_v1",
+    "cloud_catalog_metadata_v1",
     "network_modes_v1",
     "model_environment_sync_v1",
     "subject_clarification_v1",
@@ -77,12 +78,10 @@ _ENABLED_FLAGS = (
     "office_table_processing_v1",
     "office_workbook_copy_v1",
     "office_structured_meeting_v1",
-    "office_natural_language_plan_v1",
-    "office_trial_acceptance_v1",
-    "message_feedback_v1",
-    "operation_snapshot_export_v1",
     "sales_logistics_analytics_v1",
+    "sales_provider_v1",
     "controlled_data_api_v1",
+    "period_data_snapshots_v1",
     "controlled_logistics_data_v1",
     "foreign_trade_dashboard_v1",
     "sales_bi_summary_v1",

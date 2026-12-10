@@ -1,4 +1,4 @@
-/* Accent palettes share neutral workspace surfaces and state colors from tokens.css. */
+/* Palettes share surface and state colors. Ambient tokens apply to the optional workspace gradient. */
 :root[data-color-theme="slate"] {
   --c-brand: #3d4860;
   --c-brand-rgb: 61, 72, 96;
@@ -7,6 +7,13 @@
   --c-brand-link: #37435b;
   --c-interactive-border: #7f8fa8;
   --c-interactive-shadow-rgb: 61, 72, 96;
+  --c-ambient-sage: rgba(100, 116, 145, 0.19);
+  --c-ambient-gold: rgba(189, 177, 151, 0.16);
+  --workspace-gradient-base: linear-gradient(116deg, #e5e7e9 0%, #efede7 48%, #e4e0d6 100%);
+  --workspace-ambient:
+    radial-gradient(circle at 12% 26%, rgba(128, 140, 159, 0.09), transparent 24%),
+    radial-gradient(circle at 84% 8%, rgba(202, 193, 174, 0.08), transparent 27%),
+    radial-gradient(circle at 58% 84%, rgba(255, 254, 250, 0.76), transparent 35%);
 }
 
 :root[data-color-theme="apricot"] {
@@ -18,6 +25,13 @@
   --c-brand-link: #3f4b58;
   --c-interactive-border: #d18a51;
   --c-interactive-shadow-rgb: 194, 111, 48;
+  --c-ambient-sage: rgba(216, 135, 66, 0.2);
+  --c-ambient-gold: rgba(118, 132, 146, 0.14);
+  --workspace-gradient-base: linear-gradient(116deg, #f5dfcb 0%, #f4eadc 48%, #e4dfd6 100%);
+  --workspace-ambient:
+    radial-gradient(circle at 12% 26%, rgba(228, 162, 104, 0.09), transparent 24%),
+    radial-gradient(circle at 84% 8%, rgba(145, 152, 159, 0.07), transparent 27%),
+    radial-gradient(circle at 58% 84%, rgba(255, 253, 248, 0.76), transparent 35%);
 }
 
 :root[data-color-theme="violet"] {
@@ -28,6 +42,13 @@
   --c-brand-link: #3b4169;
   --c-interactive-border: #8189b0;
   --c-interactive-shadow-rgb: 65, 71, 111;
+  --c-ambient-sage: rgba(110, 108, 150, 0.18);
+  --c-ambient-gold: rgba(190, 176, 142, 0.16);
+  --workspace-gradient-base: linear-gradient(116deg, #dedce1 0%, #eee9df 48%, #e7e2d6 100%);
+  --workspace-ambient:
+    radial-gradient(circle at 12% 26%, rgba(135, 131, 163, 0.08), transparent 24%),
+    radial-gradient(circle at 84% 8%, rgba(210, 197, 162, 0.08), transparent 27%),
+    radial-gradient(circle at 58% 84%, rgba(255, 254, 249, 0.76), transparent 35%);
 }
 
 :root[data-color-theme="celadon"] {
@@ -38,6 +59,9 @@
   --c-brand-link: #225d50;
   --c-interactive-border: #688a7d;
   --c-brand-rgb: 34, 106, 91;
+  --c-ambient-sage: rgba(84, 125, 115, 0.055);
+  --c-ambient-gold: rgba(232, 217, 181, 0.06);
+  --workspace-gradient-base: linear-gradient(116deg, #f5f6f2, #fdfdf9 58%, #f5f6f2);
 }
 
 :root[data-color-theme="dusk"] {
@@ -48,6 +72,9 @@
   --c-brand-link: #3d5278;
   --c-interactive-border: #7285a6;
   --c-brand-rgb: 64, 87, 129;
+  --c-ambient-sage: rgba(89, 106, 131, 0.055);
+  --c-ambient-gold: rgba(232, 180, 162, 0.06);
+  --workspace-gradient-base: linear-gradient(116deg, #f5f5f5, #fdfcf9 58%, #f5f5f5);
 }
 
 :root[data-color-theme="garnet"] {
@@ -58,6 +85,9 @@
   --c-brand-link: #85354b;
   --c-interactive-border: #a47a81;
   --c-brand-rgb: 147, 59, 83;
+  --c-ambient-sage: rgba(145, 99, 107, 0.055);
+  --c-ambient-gold: rgba(243, 226, 209, 0.06);
+  --workspace-gradient-base: linear-gradient(116deg, #f7f4f1, #fdfbf8 58%, #f7f4f1);
 }
 
 :root[data-color-theme="pine"] {
@@ -68,6 +98,9 @@
   --c-brand-link: #315a46;
   --c-interactive-border: #778c72;
   --c-brand-rgb: 53, 97, 76;
+  --c-ambient-sage: rgba(80, 108, 96, 0.055);
+  --c-ambient-gold: rgba(217, 164, 65, 0.06);
+  --workspace-gradient-base: linear-gradient(116deg, #f5f5ef, #fdfcf8 58%, #f5f5ef);
 }
 
 :root[data-color-theme="mist"] {
@@ -78,6 +111,9 @@
   --c-brand-link: #5a477d;
   --c-interactive-border: #8a7b9e;
   --c-brand-rgb: 99, 77, 137;
+  --c-ambient-sage: rgba(120, 108, 148, 0.055);
+  --c-ambient-gold: rgba(240, 231, 219, 0.06);
+  --workspace-gradient-base: linear-gradient(116deg, #f6f4f5, #fdfbf9 58%, #f6f4f5);
 }
 
 :root[data-color-theme="rose"] {
@@ -88,6 +124,9 @@
   --c-brand-link: #784458;
   --c-interactive-border: #a17a87;
   --c-brand-rgb: 137, 76, 97;
+  --c-ambient-sage: rgba(145, 107, 119, 0.055);
+  --c-ambient-gold: rgba(49, 66, 77, 0.06);
+  --workspace-gradient-base: linear-gradient(116deg, #f6f3f2, #fdfbf9 58%, #f6f3f2);
 }
 
 :root[data-color-theme="butter"] {
@@ -98,9 +137,20 @@
   --c-brand-link: #3e6157;
   --c-interactive-border: #8f8259;
   --c-brand-rgb: 215, 179, 85;
+  --c-ambient-sage: rgba(189, 163, 102, 0.055);
+  --c-ambient-gold: rgba(93, 126, 122, 0.06);
+  --workspace-gradient-base: linear-gradient(116deg, #f7f5ee, #fdfcf7 58%, #f7f5ee);
 }
 
 :root[data-color-theme] {
   --c-brand-soft: color-mix(in srgb, var(--c-brand) 10%, var(--c-surface));
   --c-interactive-hover: var(--c-brand-soft);
+}
+
+:root:is([data-color-theme="celadon"], [data-color-theme="dusk"], [data-color-theme="garnet"],
+  [data-color-theme="pine"], [data-color-theme="mist"], [data-color-theme="rose"], [data-color-theme="butter"]) {
+  --workspace-ambient: radial-gradient(ellipse at 58% 84%, var(--c-surface), transparent 50%);
+  --workspace-glow-shape: ellipse;
+  --workspace-glow-start-fade: 52%;
+  --workspace-glow-end-fade: 48%;
 }

@@ -19,6 +19,14 @@ function parser() {
 }
 
 describe("verified sections", () => {
+  it("keeps a knowledge section's table while the final answer is being prepared", async () => {
+    const event = sectionEvent();
+    event.section.analysis_input_ref.artifact_id = "goal-analysis-1";
+    event.section.finding.text = "|类别|单位|\n|---|---|\n|事假|小时|";
+    const html = await renderToString(h(VerifiedSectionsRenderer, { sections: [event] }));
+    expect(html).toMatch(/<table\b/);
+    expect(html).toContain("小时");
+  });
   it("displays only the completed semantic sections while the answer is running", async () => {
     const html = await renderToString(h(VerifiedSectionsRenderer, { sections: [sectionEvent(), sectionEvent("request", 2)] }));
     expect(html).toContain('aria-label="已核验内容"');

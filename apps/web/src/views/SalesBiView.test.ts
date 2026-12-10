@@ -344,6 +344,14 @@ describe("SalesBiView controlled shared query lifecycle", () => {
     expect(dataPlatformApi.query).toHaveBeenCalledTimes(1); expect(view.result.value).toEqual(answer);
   });
 
+  it("shows the specific provider failure on the sales page", async () => {
+    const message = "业务端尚未发布可核验的销售额快照";
+    vi.mocked(dataPlatformApi.query).mockRejectedValueOnce(new IdentityApiError(message, 409, "SALES_PROVIDER_SNAPSHOT_NOT_READY"));
+    const view = await openAndQuery();
+    expect(view.error.value).toBe(message);
+    expect(view.result.value).toBeNull();
+  });
+
   it.each([
     { can_execute: false, enabled: false }, { definition_hash: "b".repeat(64) }, { revision: 2 },
   ])("clears old data on remotely changed rule metadata %j", async change => {

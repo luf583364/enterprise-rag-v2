@@ -90,6 +90,48 @@ class _Evidence:
         )
 
 
+def test_topic_excerpts_can_reuse_only_the_same_revision_from_active_index() -> None:
+    active = _content("考勤.png", "出差.png")
+    first, second = active.manifest
+    pending = active.model_copy(update={
+        "content_version_id": "candidate-2",
+        "manifest": (first, second.model_copy(update={"revision_id": "replaced", "revision_number": 2})),
+    })
+
+    class ActiveVectors:
+        def list_by_file(self, collection, document_id, *, kb_id):
+            return _Evidence(active).records_for_document(kb_id, document_id) if collection == "sealed" else ()
+
+    reader = VectorStoreProfileEvidenceReader(
+        ActiveVectors(), ingestion_collection_for_kb=lambda _: "ingestion",
+        query_collection_for_kb=lambda _: "legacy",
+    )
+    excerpts = reader.topic_excerpts(
+        pending, pending.manifest, active_content=active, release_collection="sealed",
+    )
+    assert tuple(excerpts) == (first.document_id,)
+    assert excerpts[first.document_id]
+
+    calls = []
+
+    def local_records(content, item):
+        calls.append(item.revision_id)
+        stale = _Evidence(active).records_for_document(content.kb_id, item.document_id)
+        current = _Evidence(content).records_for_document(content.kb_id, item.document_id)
+        return (VectorRecord(id="stale", text="旧版资料", metadata=stale[0].metadata), *current)
+
+    reader = VectorStoreProfileEvidenceReader(
+        ActiveVectors(), ingestion_collection_for_kb=lambda _: "ingestion",
+        query_collection_for_kb=lambda _: "legacy", local_candidate_records=local_records,
+    )
+    excerpts = reader.topic_excerpts(
+        pending, pending.manifest, active_content=active, release_collection="sealed",
+    )
+    assert calls == ["replaced"]
+    assert tuple(excerpts) == (first.document_id, second.document_id)
+    assert excerpts[second.document_id] and "旧版资料" not in excerpts[second.document_id]
+
+
 class _Generator:
     def __init__(self, payload: object) -> None:
         self.payload = payload

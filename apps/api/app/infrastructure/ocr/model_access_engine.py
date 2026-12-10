@@ -15,9 +15,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from io import BytesIO
+from itertools import groupby
 from pathlib import Path
 
 from app.domain.ingestion.parsers.advanced import OcrPage, OcrResult
+from app.domain.ingestion.parsers.base import NeedsOcrError
 from app.domain.model_access.contracts import ConnectionDraftV1, ModelEntryV1, PurposeBindingV1
 from app.domain.network_policy.contracts import (
     MAX_EGRESS_WIRE_BYTES,
@@ -30,6 +32,8 @@ from app.domain.network_policy.targets import DestinationPolicy
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
 from app.infrastructure.ocr.glm_ocr_engine import (
     GlmOcrError,
+    _data_uri,
+    _is_pdf,
     _normalize_response,
     _provider_inputs,
     _validate_input,
@@ -47,6 +51,36 @@ class OcrImageInput:
     width: int
     height: int
     wire_bytes: int
+
+
+def _long_image_parts(image: bytes, width: int, height: int):
+    """Cut only at full-width white gutters, preserving every source pixel in order."""
+    from PIL import Image, ImageOps
+
+    target = max(width * 2, (height + 7) // 8)
+    with Image.open(BytesIO(image)) as original:
+        # Use the original colors for the crops; the mask only locates white rows.
+        gray = original.convert("L")
+        _, ink = ImageOps.invert(gray).getprojection()
+        gutters = []
+        for marked, indices in groupby(range(height), key=ink.__getitem__):
+            if not marked:
+                rows = list(indices)
+                if rows[0] and rows[-1] < height - 1 and len(rows) >= max(4, width // 100):
+                    gutters.append((len(rows), (rows[0] + rows[-1]) // 2))
+        cuts = [0]
+        while height - cuts[-1] > target * 1.5 and len(cuts) < 8:
+            options = [(size, y) for size, y in gutters if target // 2 <= y - cuts[-1] <= target * 1.25]
+            if not options:
+                break
+            cuts.append(max(options)[1])
+        if len(cuts) == 1:
+            return
+        cuts.append(height)
+        for top, bottom in zip(cuts, cuts[1:]):
+            buffer = BytesIO()
+            original.crop((0, top, width, bottom)).save(buffer, format="PNG")
+            yield _data_uri(buffer.getvalue(), mime_type="image/png")
 
 
 def glm_ocr_payload(model_id: str, data_uri: str) -> dict:
@@ -102,7 +136,9 @@ def send_glm_ocr_image(
         or isinstance(layout, list)
     ):
         raise ProviderRequestFailed()
-    return _normalize_response(response, requested_start_page=page_number)
+    return _normalize_response(
+        response, requested_start_page=page_number, source_image=payload.get("file"),
+    )
 
 
 class PublishedGlmOcrEngine:
@@ -121,6 +157,7 @@ class PublishedGlmOcrEngine:
         client: GovernedHttpClient | None = None,
         max_file_size_bytes: int = MAX_OCR_SOURCE_BYTES,
         deadline: datetime | None = None,
+        retry_candidate_page: bool = False,
     ) -> None:
         if (
             connection.provider_key != "glm"
@@ -154,6 +191,7 @@ class PublishedGlmOcrEngine:
         self._client = client or GovernedHttpClient()
         self._max_file_size_bytes = max_file_size_bytes
         self._task_deadline = deadline
+        self._retry_candidate_page = retry_candidate_page
 
     def recognize(
         self,
@@ -184,9 +222,10 @@ class PublishedGlmOcrEngine:
         source_size = self._check_source(file)
         remaining()
         result: list[OcrPage] = []
-        for page_number, data_uri in _provider_inputs(file, content_type=content_type, pages=pages):
+
+        def recognize_part(page_number, data_uri, details):
             payload = glm_ocr_payload(self._model.model_id, data_uri)
-            media_type, image, width, height = _image_details(data_uri)
+            media_type, image, width, height = details
             image_input = OcrImageInput(
                 source=self._source,
                 source_byte_size=source_size,
@@ -206,19 +245,49 @@ class PublishedGlmOcrEngine:
                 self._authorize(image_input)
                 remaining()
 
-            result.extend(
-                send_glm_ocr_image(
-                    self._client,
-                    self._destination,
-                    self._url,
-                    payload,
-                    secret=self._secret,
-                    authorize=authorize,
-                    timeout=remaining(),
-                    page_number=page_number,
-                )
-            )
-            remaining()
+            attempts = 2 if self._retry_candidate_page else 1
+            for attempt in range(attempts):
+                try:
+                    recognized = send_glm_ocr_image(
+                        self._client, self._destination, self._url, payload,
+                        secret=self._secret, authorize=authorize, timeout=remaining(),
+                        page_number=page_number,
+                    )
+                except ProviderRequestFailed as exc:
+                    if attempt + 1 == attempts or exc.http_status not in {408, 429, 500, 502, 503, 504}:
+                        raise
+                    continue
+                except NeedsOcrError:
+                    if attempt + 1 == attempts:
+                        raise
+                    continue
+                if any(page.text.strip() or page.tables for page in recognized) or attempt + 1 == attempts:
+                    remaining()
+                    return recognized
+
+        for page_number, data_uri in _provider_inputs(file, content_type=content_type, pages=pages):
+            details = _image_details(data_uri)
+            _, image, width, height = details
+            if self._retry_candidate_page and not _is_pdf(file, content_type):
+                if hashlib.sha256(image).hexdigest() != self._source.content_hash:
+                    raise EgressPolicyDenied("source_version_changed")
+                if height > width * 4:
+                    parts = _long_image_parts(image, width, height)
+                    pieces = []
+                    for part in parts:
+                        pages_read = recognize_part(page_number, part, _image_details(part))
+                        if (len(pages_read) != 1 or pages_read[0].page != page_number
+                                or not (pages_read[0].text.strip() or pages_read[0].tables)):
+                            raise NeedsOcrError("NEEDS_OCR: 长图分段识别未完成", pages={page_number})
+                        pieces.extend(pages_read)
+                    if pieces:
+                        result.append(OcrPage(
+                            page=page_number,
+                            text="\n".join(p.text for p in pieces if p.text),
+                            tables=[table for p in pieces for table in p.tables],
+                        ))
+                        continue
+            result.extend(recognize_part(page_number, data_uri, details))
         return OcrResult(pages=result)
 
     def _check_source(self, file: Path) -> int:

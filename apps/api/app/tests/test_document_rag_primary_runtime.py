@@ -180,7 +180,6 @@ def _runtime():
     assert directive.directive is not None
     assert directive.decision is not None
     execution = ExecutionEvidenceShadow(
-        comparison_service=None,
         evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
         allowed_capability_ids=("knowledge_search",),
         source_ids_by_capability={"knowledge_search": "kb_default"},

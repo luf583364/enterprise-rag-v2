@@ -40,3 +40,13 @@ Schema：`knowledge-base-profile-suggestion.v1`
 ## Rollback
 
 设置 `FF_V2_KNOWLEDGE_BASE_PROFILE_AUTODRAFT=false` 并重启 API。页面会显示原有空白手填表单；已发布画像、Release、检索和授权不受影响。
+
+## 发布前的文档主题建议
+
+发布窗口通过 `POST /api/admin/knowledge-base-operations/kb/{kb_id}/topic-suggestions?offset=0` 读取候选文件的主题建议。此操作复用画像草稿及文档主题开关、候选索引请求和知识库发布授权。每页最多分析 20 份已启用的文件，响应含候选内容版本、清单哈希、绑定到文档修订的 `document_topics` 和下一页 `next_offset`。只使用与候选修订精确匹配的片段，未变化的文件可取自已核验的当前索引。模型调用沿用已发布的 `knowledge_base_profile` 用途，在外发前逐份校验当前文档授权并留审计记录。
+
+新上传或替换的修订缺少匹配的索引片段时，主题建议复用本地切片预览，从校验过的候选原件提取少量摘录。此步骤跳过 OCR 服务、向量写入与表格映射。需要 OCR 且尚无可用片段的文件可手动填写主题。
+
+主题建议先逐份检查模型授权。缺少外发许可的文档 ID 通过可选的 `unapproved_document_ids` 返回，其摘录不进入模型请求。已获授权的文档仍按原批次生成建议，发送前继续复核实际请求及其来源许可。
+
+建议可清空或修改，仅由管理员点击确认发布后随既有 `document_topics` 保存。候选清单变化时丢弃旧建议，识别失败时可按当前编辑结果继续发布。通过关闭画像草稿开关可关闭自动建议，已有审核主题继续随其 Release 使用。

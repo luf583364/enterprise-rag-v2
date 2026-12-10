@@ -45,7 +45,7 @@ from enum import Enum
 from typing import Annotated, Any, Literal, TypeAlias
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_serializer, model_validator
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1, CitationItemV2
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
@@ -100,6 +100,13 @@ class CitationItem(BaseModel):
     source_span: str | None = None
     preview_text: str | None = None
     shipment_number: str | None = Field(default=None, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+
+    @model_serializer(mode="wrap")
+    def _compatible_dump(self, handler):
+        data = handler(self)
+        if self.shipment_number is None:
+            data.pop("shipment_number", None)
+        return data
 
     @model_validator(mode="after")
     def _validate_public_web_locator(self) -> "CitationItem":
@@ -267,17 +274,13 @@ class TableEvent(BaseModel):
 
 
 def _citation_version(value):
-    return (
-        value.get("schema_version", "legacy")
-        if isinstance(value, dict)
-        else getattr(value, "schema_version", "legacy")
-    )
+    return value.get('schema_version', 'legacy') if isinstance(value, dict) else getattr(value, 'schema_version', 'legacy')
 
 
 WireCitation: TypeAlias = Annotated[
-    Annotated[CitationItem, Tag("legacy")]
-    | Annotated[CitationItemV2, Tag("citation-item.v2")]
-    | Annotated[EvidenceSafeCitationV2, Tag("evidence-safe-citation.v2")],
+    Annotated[CitationItem, Tag('legacy')]
+    | Annotated[CitationItemV2, Tag('citation-item.v2')]
+    | Annotated[EvidenceSafeCitationV2, Tag('evidence-safe-citation.v2')],
     Discriminator(_citation_version),
 ]
 
@@ -373,10 +376,7 @@ class AgentFilesEvent(BaseModel):
     def _bound_paths(self):
         if len({item.artifact_id for item in self.files}) != len(self.files):
             raise ValueError("duplicate agent artifact")
-        if any(
-            item.url != f"/api/chat/agent-runs/{self.run_id}/files/{item.artifact_id}"
-            for item in self.files
-        ):
+        if any(item.url != f"/api/chat/agent-runs/{self.run_id}/files/{item.artifact_id}" for item in self.files):
             raise ValueError("agent download path does not match run and artifact")
         return self
 
@@ -435,7 +435,5 @@ def sse(event: BaseModel) -> str:
     """Serialize a pydantic event model into an SSE block (`event:`/`data:` + blank line)."""
     etype = getattr(event, "type")
     etype = etype.value if isinstance(etype, EventType) else str(etype)
-    data = json.dumps(
-        event.model_dump(mode="json", exclude_none=isinstance(event, DoneEvent)), ensure_ascii=False
-    )
+    data = json.dumps(event.model_dump(mode="json", exclude_none=isinstance(event, DoneEvent)), ensure_ascii=False)
     return f"event: {etype}\ndata: {data}\n\n"

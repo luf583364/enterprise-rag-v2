@@ -10,9 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.application.knowledge_base.knowledge_base_baseline_service import (
-    KnowledgeBaseBaselineService,
-)
+from app.application.knowledge_base.knowledge_base_baseline_service import KnowledgeBaseBaselineService
 from app.core.config import get_settings
 from app.domain.knowledge_base.baseline import (
     BaselineImportPlanV1,

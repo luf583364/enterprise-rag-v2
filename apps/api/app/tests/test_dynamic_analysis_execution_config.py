@@ -14,10 +14,8 @@ def test_dynamic_execution_defaults_off_and_requires_governed_model_access():
         with pytest.raises(ValidationError, match="DYNAMIC_ANALYSIS_EXECUTION"):
             FeatureFlags(_env_file=None, dynamic_analysis_execution_v1=True, **dependencies)
     assert FeatureFlags(
-        _env_file=None,
-        dynamic_analysis_execution_v1=True,
-        model_access_v1=True,
-        network_modes_v1=True,
+        _env_file=None, dynamic_analysis_execution_v1=True,
+        model_access_v1=True, network_modes_v1=True,
     ).dynamic_analysis_execution_v1
 
 
@@ -27,19 +25,12 @@ def test_one_loop_flag_has_commented_safe_defaults_and_synthetic_enabled_profile
     root = Path(__file__).resolve().parents[4]
     for suffix, env, expected in (("local", ".env", True), ("example", ".env.example", False)):
         lines = configuration_surface_path(root, env).read_text(encoding="utf-8").splitlines()
-        index = next(
-            i
-            for i, line in enumerate(lines)
-            if line.startswith("FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1=")
-        )
+        index = next(i for i, line in enumerate(lines) if line.startswith("FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1="))
         assert lines[index - 1].startswith("# ")
         assert any("\u4e00" <= c <= "\u9fff" for c in lines[index - 1])
         enabled = lines[index].split("=", 1)[1].lower() == "true"
-        config = yaml.safe_load(
-            configuration_surface_path(
-                root,
-                f"apps/api/config/application.{suffix}.yaml",
-            ).read_text(encoding="utf-8")
-        )
+        config = yaml.safe_load(configuration_surface_path(
+            root, f"apps/api/config/application.{suffix}.yaml",
+        ).read_text(encoding="utf-8"))
         assert enabled is expected
         assert config["feature_flags"]["dynamic_analysis_execution_v1"] is expected

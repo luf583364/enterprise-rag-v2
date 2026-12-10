@@ -13,6 +13,7 @@ from app.domain.agent_run.execution_result import (
     TemporalScope,
 )
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.agent_run.knowledge_supplement import GoalKnowledgeSupplementBatchV1
 from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
 from app.domain.evidence.candidates import DocumentSupportContent
 from app.domain.evidence.decisions import AdmissionOutcome, EvidenceAdmissionPolicy
@@ -126,7 +127,7 @@ def admit_goal_document_processing(
     | GoalDocumentAdmissionContextV4
     | GoalDocumentAdmissionContextV5
     | GoalDocumentAdmissionContextV6,
-    batch: GoalExecutionBatchV1 | GoalExecutionBatchV2,
+    batch: GoalExecutionBatchV1 | GoalExecutionBatchV2 | GoalKnowledgeSupplementBatchV1,
     grant: AuthorizedScopeGrantV3,
     route: RoutePlanV3,
     scopes: tuple[GoalKnowledgeScopeV1, ...],

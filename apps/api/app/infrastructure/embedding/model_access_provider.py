@@ -16,6 +16,7 @@ from app.domain.model_access.catalog import provider_for
 from app.domain.model_access.contracts import ConnectionDraftV1, ModelEntryV1, PurposeBindingV1
 from app.domain.network_policy.targets import DestinationPolicy
 from app.domain.tokens.estimator import estimate_messages_tokens
+from app.domain.tokens.embedding_budget import EmbeddingInputBudget, zhipu_input_budget
 from app.infrastructure.embedding.base import EmbeddingError, PUBLISHED_EMBEDDING_FINGERPRINT_PREFIX
 from app.infrastructure.embedding.providers import DEFAULT_EMBEDDING_BATCH_SIZE
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
@@ -85,14 +86,27 @@ class PublishedEmbeddingProvider:
     def embed_query(self, text: str) -> list[float]:
         return self.embed_documents([text])[0]
 
+    @property
+    def input_budget(self) -> EmbeddingInputBudget | None:
+        if self._connection.adapter_id == "glm":
+            return zhipu_input_budget(self._model.model_id, self._model.capabilities.context_tokens)
+        return None
+
+    def _validate_input_size(self, text: str) -> None:
+        budget = self.input_budget
+        if (budget is not None and not budget.fits(text)) or (
+            estimate_messages_tokens([self._input([text])])
+            > self._model.capabilities.context_tokens
+        ):
+            raise EmbeddingError("MODEL_INPUT_TOO_LARGE")
+
     def authorize_cached_query(self, text: str) -> None:
         """Revalidate a request-scoped cache hit without repeating provider inference."""
 
         if not isinstance(text, str) or not text.strip():
             raise EmbeddingError("MODEL_INPUT_INVALID")
         prompt = self._input([text])
-        if estimate_messages_tokens([prompt]) > self._model.capabilities.context_tokens:
-            raise EmbeddingError("MODEL_INPUT_TOO_LARGE")
+        self._validate_input_size(text)
         self._authorize(prompt)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
@@ -102,8 +116,8 @@ class PublishedEmbeddingProvider:
             raise EmbeddingError("MODEL_INPUT_INVALID")
         limit = self._model.capabilities.context_tokens
         # Validate every input before sending any part of a rejected operation.
-        if any(estimate_messages_tokens([self._input([text])]) > limit for text in texts):
-            raise EmbeddingError("MODEL_INPUT_TOO_LARGE")
+        for text in texts:
+            self._validate_input_size(text)
         batches: list[list[str]] = []
         batch: list[str] = []
         for text in texts:

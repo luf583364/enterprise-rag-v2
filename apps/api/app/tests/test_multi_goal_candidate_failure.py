@@ -7,9 +7,7 @@ import pytest
 
 from app.application.query_routing.goal_routing_service import GoalRoutingResult
 from app.application.access.authorized_scope_service import MultiGoalAuthorizationUnavailable
-from app.application.conversation.legacy_execution_intent_adapter import (
-    LegacyExecutionIntentAdapter,
-)
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
@@ -176,9 +174,7 @@ def test_default_multi_goal_grants_use_eligible_scope_but_explicit_and_rollback_
     unready,
 ):
     from dataclasses import replace
-    from app.application.query_routing.eligible_knowledge_base_resolver import (
-        EligibleKnowledgeBaseResolver,
-    )
+    from app.application.query_routing.eligible_knowledge_base_resolver import EligibleKnowledgeBaseResolver
     from app.domain.knowledge_base.registry import KnowledgeBaseClassificationStatus
     from app.tests.test_knowledge_base_eligibility import _Catalog, _Artifacts
     from app.tests.test_multi_goal_document_authorization import _registry_for_documents, _source

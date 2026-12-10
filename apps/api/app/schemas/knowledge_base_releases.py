@@ -12,6 +12,7 @@ from app.domain.knowledge_base.change_jobs import (
     KnowledgeBaseChangeJobLease,
 )
 from app.domain.knowledge_base.releases import KnowledgeBaseProfileDraft
+from app.domain.knowledge_base.business_date_review import ValidityTerm
 from app.domain.query_routing.query_envelope import ContractModel
 
 
@@ -134,6 +135,7 @@ class PublishDocumentBusinessDateBody(_Request):
     revision_id: str = Field(min_length=1, max_length=256)
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     effective_date: date
+    validity_term: ValidityTerm | None = None
 
 
 class PublishDocumentTopicsBody(_Request):

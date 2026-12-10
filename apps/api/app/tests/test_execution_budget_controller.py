@@ -73,6 +73,29 @@ def test_completed_reservation_cannot_be_completed_twice() -> None:
         controller.complete(reservation)
 
 
+def test_restored_calls_and_elapsed_time_do_not_reset_the_original_limits():
+    now = [1_050]
+    controller = ExecutionBudgetController(
+        AgentExecutionBudget(max_calls=2, max_elapsed_ms=100),
+        now_ms=lambda: now[0], started_at_ms=1_000,
+        initial_calls_by_tool={"knowledge_search": 1},
+    )
+    assert controller.snapshot().total_calls == 1 and controller.snapshot().elapsed_ms == 50
+    controller.complete(controller.reserve("knowledge_search"))
+    with pytest.raises(BudgetExceededError):
+        controller.reserve("knowledge_search")
+    assert controller.snapshot().total_calls == 2
+
+
+@pytest.mark.parametrize("prior", [
+    {"knowledge_search": -1}, {"knowledge_search": True},
+    {"knowledge_search": 3}, {"not_a_tool": 1},
+])
+def test_invalid_prior_calls_cannot_create_a_restored_budget(prior):
+    with pytest.raises(ValueError):
+        ExecutionBudgetController(AgentExecutionBudget(max_calls=2), initial_calls_by_tool=prior)
+
+
 def test_execution_cancellation_is_idempotent_and_first_reason_wins() -> None:
     cancellation = ExecutionCancellation()
 
@@ -156,8 +179,7 @@ def test_execution_cancellation_callback_failure_does_not_block_other_callbacks(
 def test_explicit_start_keeps_elapsed_before_controller_construction() -> None:
     controller = ExecutionBudgetController(
         AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
-        now_ms=lambda: 1000,
-        started_at_ms=700,
+        now_ms=lambda: 1000, started_at_ms=700,
     )
     assert controller.snapshot().elapsed_ms == 300
     controller.reserve("knowledge_search")
@@ -168,15 +190,13 @@ def test_explicit_start_rejects_future_or_non_integer_origins(started_at) -> Non
     with pytest.raises(ValueError):
         ExecutionBudgetController(
             AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
-            now_ms=lambda: 1000,
-            started_at_ms=started_at,
+            now_ms=lambda: 1000, started_at_ms=started_at,
         )
 
 
 def test_public_limit_is_terminal_and_first_reason_wins() -> None:
     controller = ExecutionBudgetController(
-        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
-        now_ms=lambda: 1000,
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000), now_ms=lambda: 1000,
     )
     original = controller.limit("MODEL_STEP_LIMIT_EXHAUSTED")
     assert original.state == "limited"
@@ -188,8 +208,7 @@ def test_public_limit_is_terminal_and_first_reason_wins() -> None:
 
 def test_public_limit_preserves_cancellation_and_rejects_blank_reason() -> None:
     controller = ExecutionBudgetController(
-        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
-        now_ms=lambda: 1000,
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000), now_ms=lambda: 1000,
     )
     with pytest.raises(ValueError):
         controller.limit("  ")
@@ -202,8 +221,7 @@ def test_public_limit_preserves_cancellation_and_rejects_blank_reason() -> None:
 def test_expired_explicit_start_refuses_dispatch_and_keeps_actual_elapsed() -> None:
     controller = ExecutionBudgetController(
         AgentExecutionBudget(max_calls=1, max_elapsed_ms=1000),
-        now_ms=lambda: 2000,
-        started_at_ms=700,
+        now_ms=lambda: 2000, started_at_ms=700,
     )
     with pytest.raises(BudgetExceededError):
         controller.reserve("knowledge_search")

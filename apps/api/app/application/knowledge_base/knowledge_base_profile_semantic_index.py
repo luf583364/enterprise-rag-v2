@@ -8,9 +8,7 @@ from typing import Protocol
 
 from pydantic import TypeAdapter, ValidationError
 
-from app.application.knowledge_base.knowledge_base_profile_index_builder import (
-    OpenedProfileIndexArtifact,
-)
+from app.application.knowledge_base.knowledge_base_profile_index_builder import OpenedProfileIndexArtifact
 from app.domain.knowledge_base.documents import KnowledgeBaseId
 from app.domain.knowledge_base.profile_routing import KnowledgeBaseProfileMatch
 from app.domain.network_policy.errors import EgressPolicyDenied

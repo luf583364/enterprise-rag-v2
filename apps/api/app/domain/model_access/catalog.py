@@ -10,7 +10,7 @@ PROVIDERS: Final = (
         provider_key="glm",
         display_name="智谱 AI",
         adapter_ids=("glm",),
-        catalog_discovery="unsupported",
+        catalog_discovery="authenticated",
     ),
     ProviderDescriptorV1(
         provider_key="ollama",
@@ -32,7 +32,7 @@ PROVIDERS: Final = (
             adapter_ids=("openai_compatible",),
             # https://api-docs.deepseek.com/api/list-models/
             # https://platform.kimi.com/docs/api/list-models
-            catalog_discovery="authenticated" if key in {"deepseek", "moonshot"} else "unsupported",
+            catalog_discovery="authenticated" if key in {"deepseek", "moonshot", "gemini", "siliconflow", "openrouter", "doubao"} else "unsupported",
         )
         for key, name in (
             ("deepseek", "DeepSeek"),
@@ -49,7 +49,7 @@ PROVIDERS: Final = (
         provider_key="custom",
         display_name="自定义兼容服务",
         adapter_ids=("openai_compatible", "jina_rerank"),
-        catalog_discovery="unsupported",
+        catalog_discovery="authenticated",
     ),
     ProviderDescriptorV1(
         provider_key="jina",
@@ -85,48 +85,25 @@ _PROTOTYPE_PROVIDERS: Final = (
 
 # Sources checked 2026-09-14. No context/output/capability numbers are inferred.
 BUILTIN_MODELS: Final = {
-    # Official text-model candidates checked 2026-10-22; not account entitlements.
+    # Official text-model candidates; not account entitlements.
     # https://docs.bigmodel.cn/cn/guide/start/model-overview
     "glm": (
-        "glm-5.3",
-        "glm-5.2",
-        "glm-5.1",
-        "glm-5",
-        "glm-5-turbo",
-        "glm-4.7",
-        "glm-4.7-flashx",
-        "glm-4.7-flash",
-        "glm-4.6",
-        "glm-4.5",
-        "glm-4.5-air",
-        "glm-4.5-airx",
-        "glm-4.5-flash",
-        "glm-4-long",
-        "glm-4-flashx-250414",
-        "glm-4-flash-250414",
+        "glm-5.4", "glm-5.3", "glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo",
+        "glm-4.7", "glm-4.7-flashx", "glm-4.7-flash", "glm-4.6",
+        "glm-4.5", "glm-4.5-air", "glm-4.5-airx", "glm-4.5-flash",
+        "glm-4-long", "glm-4-flashx-250414", "glm-4-flash-250414",
     ),
     "ollama": ("qwen3:8b",),  # https://ollama.com/library/qwen3:8b
     "openai": ("gpt-4.1",),  # https://developers.openai.com/api/docs/models/gpt-4.1
     "deepseek": ("deepseek-flash", "deepseek-v4-pro"),
     "moonshot": ("kimi-k2.6",),
 }
-CATALOG_VERSION = "model-catalog.2026-10-26.v1"
+CATALOG_VERSION = "model-catalog.2026-12-09.v1"
 # Conservative decimal K/M budgets from the official overview above. Other
 # capabilities stay unknown; a catalogue entry never proves a successful call.
 GLM_TEXT_BUDGETS: Final = {
     **dict.fromkeys(("glm-5.3", "glm-5.2"), (1_000_000, 128_000)),
-    **dict.fromkeys(
-        (
-            "glm-5.1",
-            "glm-5",
-            "glm-5-turbo",
-            "glm-4.7",
-            "glm-4.7-flashx",
-            "glm-4.7-flash",
-            "glm-4.6",
-        ),
-        (200_000, 128_000),
-    ),
+    **dict.fromkeys(("glm-5.1", "glm-5", "glm-5-turbo", "glm-4.7", "glm-4.7-flashx", "glm-4.7-flash", "glm-4.6"), (200_000, 128_000)),
     **dict.fromkeys(("glm-4.5-air", "glm-4.5-airx", "glm-4.5-flash"), (128_000, 96_000)),
     "glm-4-long": (1_000_000, 4_000),
     "glm-4-flashx-250414": (128_000, 16_000),
@@ -135,45 +112,31 @@ GLM_TEXT_BUDGETS: Final = {
 # https://api-docs.deepseek.com/quick_start/pricing/ and /api/create-chat-completion/, checked 2026-10-25.
 # shortcut: documented fallbacks need review when aliases change; live declared values take precedence.
 DEEPSEEK_DEFAULTS: Final = {
-    model_id: {
-        "context_tokens": 1048576,
-        "max_output_tokens": 393216,
-        "streaming": True,
-        "structured_output": True,
-        "tool_calls": True,
-        "vision": model_id == "deepseek-flash",
-    }
+    model_id: {"context_tokens": 1048576, "max_output_tokens": 393216,
+               "streaming": True, "structured_output": True, "tool_calls": True,
+               "vision": model_id == "deepseek-flash"}
     for model_id in ("deepseek-flash", "deepseek-v4-pro")
 }
 
 
 def documented_model_defaults(provider_key: str, model_id: str) -> dict:
+    if provider_key == "glm" and model_id == "glm-5.4":
+        return {"metadata": {"context_tokens": 1_000_000, "max_output_tokens": 128_000,
+                             "vision": True, "streaming": True, "structured_output": True, "tool_calls": True},
+                "model_kind": "chat",
+                "metadata_source_ref": "https://docs.bigmodel.cn/cn/guide/models/glm-5.4 (checked 2026-12-09)"}
     if provider_key == "moonshot" and model_id == "kimi-k2.6":
         # The documented 32768 default is not a verified maximum output capacity.
-        return {
-            "metadata": {
-                "context_tokens": 262144,
-                "streaming": True,
-                "vision": True,
-                "structured_output": True,
-                "tool_calls": True,
-            },
-            "model_kind": "chat",
-            "metadata_source_ref": "https://platform.kimi.com/docs/guide/kimi-k2-6-quickstart ; https://platform.kimi.com/docs/pricing/chat (checked 2026-10-26)",
-        }
+        return {"metadata": {"context_tokens": 262144, "streaming": True, "vision": True,
+                             "structured_output": True, "tool_calls": True}, "model_kind": "chat",
+                "metadata_source_ref": "https://platform.kimi.com/docs/guide/kimi-k2-6-quickstart ; https://platform.kimi.com/docs/pricing/chat (checked 2026-10-26)"}
     if provider_key == "deepseek" and model_id in DEEPSEEK_DEFAULTS:
-        return {
-            "metadata": dict(DEEPSEEK_DEFAULTS[model_id]),
-            "model_kind": "chat",
-            "metadata_source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)",
-        }
+        return {"metadata": dict(DEEPSEEK_DEFAULTS[model_id]), "model_kind": "chat",
+                "metadata_source_ref": "https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-10-25)"}
     if provider_key == "glm" and model_id in GLM_TEXT_BUDGETS:
         context, output = GLM_TEXT_BUDGETS[model_id]
-        return {
-            "metadata": {"context_tokens": context, "max_output_tokens": output},
-            "model_kind": "chat",
-            "metadata_source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)",
-        }
+        return {"metadata": {"context_tokens": context, "max_output_tokens": output}, "model_kind": "chat",
+                "metadata_source_ref": "https://docs.bigmodel.cn/cn/guide/start/model-overview (checked 2026-10-22)"}
     return {}
 
 
@@ -221,3 +184,7 @@ def builtin_catalog(provider_key: str) -> dict:
         "last_success_at": None,
         "error_code": None,
     }
+
+
+def supports_catalog(provider: ProviderDescriptorV1, adapter_id: str) -> bool:
+    return provider.catalog_discovery != "unsupported" and adapter_id in {"openai_compatible", "glm", "ollama"}

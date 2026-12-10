@@ -91,7 +91,7 @@ export interface RouteEvent {
   type: "route";
   route: RouteName;
   reason: string;
-  flags: Record<string, unknown>;
+  flags: Record<string, unknown> & { answer_view_expected?: boolean };
   clarification?: RouteClarification | null;
   terminal_stage?: RouteTerminalStage | null;
 }
@@ -180,14 +180,59 @@ export interface ExecutionTaskProgressV2 {
   elapsed_ms?: number | null;
   operations?: ExecutionOperationProgressV2[];
   omitted_operation_count?: number;
+  supervisor_plan?: SupervisorTaskPlanProjectionV1 | null;
+  supervisor_state?: SupervisorTaskStateProjectionV1 | null;
   nodes: {
     node_id: string;
     ordinal: number;
     status: "pending" | "running" | "completed" | "failed" | "cancelled" | "blocked";
   }[];
 }
+export interface SupervisorGoalProjectionV1 {
+  schema_version: "supervisor-goal-projection.v1";
+  ordinal: number;
+  goal_id: string;
+  requirement_id: string;
+  goal_type: string;
+  depends_on_goal_ids: string[];
+}
+export interface SupervisorTaskPlanProjectionV1 {
+  schema_version: "supervisor-task-plan-projection.v1";
+  plan_hash: string;
+  plan_revision: 1;
+  goals: SupervisorGoalProjectionV1[];
+}
+export interface SupervisorGoalStateProjectionV1 {
+  schema_version: "supervisor-goal-state-projection.v1";
+  ordinal: number;
+  goal_id: string;
+  requirement_id: string;
+  goal_type: string;
+  depends_on_goal_ids: string[];
+  status: "pending" | "ready" | "running" | "completed" | "empty" | "refused" | "failed" | "cancelled" | "blocked";
+  result_hash?: string | null;
+  reason_code?: string | null;
+}
+export interface SupervisorTaskStateProjectionV1 {
+  schema_version: "supervisor-task-state-projection.v1";
+  request_id: string;
+  agent_run_id: string;
+  attempt: number;
+  plan_hash: string;
+  plan_revision: 1;
+  goals: SupervisorGoalStateProjectionV1[];
+  evidence_status: "pending" | "running" | "completed" | "limited" | "refused" | "failed" | "cancelled";
+  analysis_status: "pending" | "running" | "completed" | "limited" | "refused" | "failed" | "cancelled";
+  delivery_status: "pending" | "running" | "completed" | "limited" | "refused" | "failed" | "cancelled";
+  answer_view_hash?: string | null;
+  content_hash: string;
+}
+export const executionOperationActors = ["supervisor", "sales", "logistics", "rag"] as const;
 export interface ExecutionOperationProgressV2 {
   operation_id: string;
+  actor?: (typeof executionOperationActors)[number] | null;
+  parent_operation_id?: string | null;
+  tool_name?: string | null;
   ordinal: number;
   kind: "read" | "query" | "analyze" | "verify" | "write";
   status: "pending" | "running" | "completed" | "failed" | "cancelled" | "blocked";

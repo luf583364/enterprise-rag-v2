@@ -11,19 +11,11 @@ from app.infrastructure.web_search.browser_common import BrowserSearchBlocked
 from app.infrastructure.web_search.so_browser import SoBrowserSearchProvider
 
 
-@pytest.mark.parametrize(
-    "adapter,provider",
-    [
-        ("bing_browser", BingBrowserSearchProvider),
-        ("so_browser", SoBrowserSearchProvider),
-    ],
-)
-@pytest.mark.parametrize(
-    "outcome", ["passed", "empty", "SEARCH_TIMEOUT", "SEARCH_VERIFICATION_REQUIRED", "forbidden"]
-)
-def test_browser_search_probe_preserves_results_and_authorization(
-    monkeypatch, adapter, provider, outcome
-):
+@pytest.mark.parametrize("adapter,provider", [
+    ("bing_browser", BingBrowserSearchProvider), ("so_browser", SoBrowserSearchProvider),
+])
+@pytest.mark.parametrize("outcome", ["passed", "empty", "SEARCH_TIMEOUT", "SEARCH_VERIFICATION_REQUIRED", "forbidden"])
+def test_browser_search_probe_preserves_results_and_authorization(monkeypatch, adapter, provider, outcome):
     checks = []
 
     def authorize():

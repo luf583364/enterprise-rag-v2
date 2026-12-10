@@ -22,6 +22,7 @@ class RerankResult:
     invocation_count: int = 0
     queue_wait_ms: int = 0
     inference_ms: int = 0
+    applied: bool = False
 
 
 @runtime_checkable

@@ -18,12 +18,14 @@ import type {
   SummaryBlockV1,
 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1; contentMode?: boolean; readingLayout?: boolean; lead?: boolean; documentMode?: boolean; findingStart?: number; continuation?: boolean; actionGroup?: boolean; reportMode?: boolean; citations?: SourceCitation[]; streaming?: boolean; revealText?: boolean }>();
+const props = defineProps<{ block: AnswerBlockV1; knowledgeAnswer?: boolean; contentMode?: boolean; documentMode?: boolean; findingStart?: number; continuation?: boolean; actionGroup?: boolean; reportMode?: boolean; citations?: SourceCitation[]; streaming?: boolean; revealText?: boolean }>();
 const emit = defineEmits<{ openSource: [citation: SourceCitation]; revealing: [value: boolean]; textRevealed: [] }>();
 function citationsFor(ids: string[]): SourceCitation[] {
   return ids.length ? selectBlockCitations(props.citations ?? [], ids) : [];
 }
 const hasOutline = (text: string) => /(?:^|\n)\s*(?:[-*+] |\d+[.)] )/.test(text);
+const hasRichBlock = (text: string) => hasOutline(text)
+  || /(?:^|\n)[ \t]*(?:`{3,}|~{3,}|\$\$|\\\[)/.test(text);
 
 const summary = computed(() =>
   props.block.kind === "summary" ? (props.block as SummaryBlockV1) : null,
@@ -150,18 +152,22 @@ const hasVisibleContent = computed(
       'is-refusal': refusal,
       'is-document': documentMode,
       'is-conclusion': isConclusion,
-      'is-report': reportMode,
+      'is-report': reportMode && !knowledgeAnswer,
       'is-content': contentMode,
-      'is-lead': lead,
       [`summary-tone--${summaryPresentation.tone}`]: summary,
     }"
-    :aria-labelledby="continuation || contentMode && !block.label ? undefined : `${block.block_id}-title`"
+    :aria-labelledby="continuation || (contentMode || knowledgeAnswer) && !block.label ? undefined : `${block.block_id}-title`"
   >
-    <template v-if="contentMode && (summary || findings)">
+    <template v-if="knowledgeAnswer && summary">
       <h2 v-if="block.label" :id="`${block.block_id}-title`">{{ block.label }}</h2>
-      <SafeMarkdownContent v-if="summary" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" topic-layout :reading-layout="readingLayout" />
+      <SafeMarkdownContent :content="summaryText" :streaming="streaming || isRevealing" verified-source />
+      <button v-if="citationsFor(block.citation_ids).length" type="button" class="inline-evidence" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看 {{ citationsFor(block.citation_ids).length }} 项依据</button>
+    </template>
+    <template v-else-if="contentMode && (summary || findings)">
+      <h2 v-if="block.label" :id="`${block.block_id}-title`">{{ block.label }}</h2>
+      <SafeMarkdownContent v-if="summary" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
       <div v-for="item in findings?.items ?? []" :key="item.finding_id" class="content-item">
-        <SafeMarkdownContent :content="item.text" :streaming="streaming" :allow-tables="false" topic-layout :reading-layout="readingLayout" />
+        <SafeMarkdownContent :content="item.text" :streaming="streaming" :allow-tables="!!knowledgeAnswer" :verified-source="knowledgeAnswer" />
         <button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click="emit('openSource', citation)">依据</button>
       </div>
       <button v-if="summary && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看依据</button>
@@ -170,7 +176,7 @@ const hasVisibleContent = computed(
       <p v-if="!documentMode" class="eyebrow">结构化分析</p>
       <h2 :id="`${block.block_id}-title`"><component :is="summaryPresentation.icon" v-if="reportMode" :size="19" aria-hidden="true" />{{ summary.headline || block.label || "摘要" }}</h2>
       <div class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
-        <SafeMarkdownContent v-if="reportMode || revealText || documentMode && hasOutline(summary.body)" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
+        <SafeMarkdownContent v-if="reportMode || revealText || documentMode && hasRichBlock(summary.body)" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
         <SafeInlineText v-else :text="summary.body" />
         <button v-if="(reportMode || documentMode) && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" :aria-label="`查看摘要的 ${citationsFor(block.citation_ids).length} 项依据`" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看 {{ citationsFor(block.citation_ids).length }} 项依据</button>
       </div>
@@ -191,7 +197,7 @@ const hasVisibleContent = computed(
           <component :is="item.collapsible ? 'details' : 'div'" class="finding-copy" :class="{ 'finding-details': item.collapsible }">
             <summary v-if="item.collapsible">{{ item.lead }}<span>查看条款</span></summary>
             <strong v-else-if="item.lead" v-text="item.lead" />
-            <SafeMarkdownContent v-if="documentMode && hasOutline(item.body)" :content="item.body" :allow-tables="false" />
+            <SafeMarkdownContent v-if="documentMode && hasRichBlock(item.body)" :content="item.body" :allow-tables="false" />
             <span v-else class="finding-prose"><SafeInlineText :text="documentMode ? item.body.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, '') : item.body" /></span>
             <template v-if="reportMode || documentMode"><button v-for="citation in citationsFor(item.citation_ids)" :key="citation.citation_id" type="button" class="inline-evidence" :aria-label="`查看依据：${citationSourceTitle(citation)}`" @click.stop="emit('openSource', citation)">依据</button></template>
           </component>
@@ -242,18 +248,14 @@ const hasVisibleContent = computed(
 .narrative-block.is-content { padding: 0; }
 .is-content .content-item + .content-item { margin-top: 12px; }
 .is-content .inline-evidence { margin-top: 5px; }
-.is-content.is-lead :deep(.safe-markdown) { font-size: calc(var(--text-chat) + 1px); font-weight: 500; }
-.is-content.is-lead { padding-block-end: 12px; border-bottom: var(--border-width) solid var(--c-border); }
 .is-content.is-limitation { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .is-content.is-limitation .limitation-summary { margin: 0; flex: 1 1 16em; }
 .is-content.is-limitation .limitation-details { margin: 0; }
 .is-content.is-limitation .limitation-details[open], .is-content.is-limitation .blocking-notice { flex-basis: 100%; }
-.is-content :deep(.topic-prose) { gap: .45em; }
-.is-content :deep(.topic-prose h2), .is-content :deep(.topic-prose h3) {
+.is-content :deep(.safe-markdown h2), .is-content :deep(.safe-markdown h3) {
   margin: 0; color: var(--c-text); font-size: var(--text-section);
   line-height: 1.4; font-weight: var(--weight-semibold); text-wrap: balance;
 }
-.is-content :deep(.topic-prose:has(> :is(h2,h3))) { margin-block-start: .85em; }
 
 .narrative-block + .narrative-block {
   margin-top: 18px;

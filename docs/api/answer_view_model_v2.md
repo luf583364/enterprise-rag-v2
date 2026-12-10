@@ -1,6 +1,6 @@
 # Answer View Model v2
 
-状态：已按 Accepted 主 ADR 实现的后端 Delivery artifact；当前真实 `answer_view` SSE 仍只接受 v1。
+状态：已按 Accepted 主 ADR 实现的后端 Delivery artifact。`answer_view` SSE 和会话历史均支持 v1/v2 视图。
 
 ## 目的
 

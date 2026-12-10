@@ -21,9 +21,7 @@ from app.application.delivery.governed_sales_delivery import (
     ReportDeliveryObserverV1,
     build_report_answer_view,
 )
-from app.application.orchestration.governed_sales_artifact_codecs import (
-    context_packet_artifact_revision,
-)
+from app.application.orchestration.governed_sales_artifact_codecs import context_packet_artifact_revision
 from app.application.evidence.governed_sales_evidence_pipeline import (
     GovernedStandardEvidenceResult,
     build_governed_standard_sales_evidence_pipelines,
@@ -36,10 +34,7 @@ from app.application.data_services.lf_runtime_closure import (
     ExactLfRuntimeClosureProvider,
     ResolvedLfRuntimeClosure,
 )
-from app.application.orchestration.orchestration_runtime import (
-    ExecutionRunOptions,
-    OrchestrationRuntimeV2,
-)
+from app.application.orchestration.orchestration_runtime import ExecutionRunOptions, OrchestrationRuntimeV2
 from app.application.reporting.report_request_resolver import ReportRequestResolver
 from app.application.reporting.report_service import ReportService
 from app.application.delivery.report_snapshot_v4_projection import (

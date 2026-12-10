@@ -4,16 +4,12 @@ import asyncio
 import json
 from types import SimpleNamespace
 
-from app.application.analysis.attachment_full_text_analysis import (
-    AttachmentFullTextAnalysisCoordinator,
-)
+from app.application.analysis.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
 from app.application.orchestration.attachment_primary_dispatcher import (
     AttachmentFullTextPrimaryProfile,
     AttachmentPrimaryDispatcher,
 )
-from app.application.analysis.attachment_semantic_analysis_strategy import (
-    AttachmentSemanticAnalysisStrategy,
-)
+from app.application.analysis.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
 from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
@@ -58,8 +54,7 @@ class _SemanticAnalysis:
             ),
             verifier=ClaimVerifierV2(
                 semantic_verifier=AttachmentSemanticEntailmentVerifier(
-                    _CoverageQueueCompletion(support, support, support),
-                    max_output_tokens=4096,
+                    _CoverageQueueCompletion(support, support, support)
                 )
             ),
         ).analyze(handoff, produced_at=produced_at)

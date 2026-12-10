@@ -1,4 +1,4 @@
-"""Catalog-only Oracle tool for the approved LF analytics InputV2 closure."""
+"""Run approved LF metrics through their bound data adapter."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from functools import partial
 import logging
 import re
 from time import monotonic_ns
-from typing import ClassVar
+from typing import ClassVar, Protocol
 
 import anyio
 
@@ -18,7 +18,7 @@ from app.application.execution.agent_tools import ToolExecutionContextV2
 from app.application.execution.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
 )
-from app.application.data_services.lf_runtime_closure import ExactLfRuntimeClosureProvider
+from app.application.data_services.lf_runtime_closure import ExactLfRuntimeClosureProvider, LfRuntimeClosureError
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.agent_run.execution_result import (
@@ -46,6 +46,7 @@ from app.domain.db.catalog import (
     QueryCatalog,
 )
 from app.domain.db.executor import SqlExecutor, has_precise_datetime_support
+from app.domain.analytics.sales_provider import ADAPTER_ID as SALES_PROVIDER_ID, QUERY_ID, SalesProviderError, SalesReceipt
 from app.domain.db.sql_builder import compile_analytics_query, require_catalog_compiled_query
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
@@ -64,6 +65,13 @@ class GovernedAnalyticsToolError(RuntimeError):
     def __init__(self, code: str) -> None:
         self.code = code
         super().__init__(code)
+
+
+class MonthlySalesProvider(Protocol):
+    def query(
+        self, *, resolved: GovernedAnalyticsExecutionInputV2, node_id: str,
+        start: date, end: date, definition_hash: str, cancellation: ExecutionCancellation,
+    ) -> SalesReceipt: ...
 
 
 class GovernedAnalyticsToolV2:
@@ -88,6 +96,7 @@ class GovernedAnalyticsToolV2:
         clock: Callable[[], datetime] | None = None,
         monotonic_clock_ns: Callable[[], int] = monotonic_ns,
         query_access_guard: Callable[[GovernedAnalyticsExecutionInputV2], None] | None = None,
+        sales_provider: MonthlySalesProvider | None = None,
     ) -> None:
         if (catalog is None) == (request_catalog_factory is None):
             raise ValueError("LF tool requires exactly one catalog source")
@@ -102,6 +111,7 @@ class GovernedAnalyticsToolV2:
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic_clock_ns = monotonic_clock_ns
         self._query_access_guard = query_access_guard
+        self._sales_provider = sales_provider
 
     def attach_query_access_guard(
         self,
@@ -154,22 +164,41 @@ class GovernedAnalyticsToolV2:
                 runtime_lineage_ref=runtime_lineage_ref,
                 now=started_at,
             )
+            provider_call = self._sales_provider is not None and resolved.query_spec.query_id == QUERY_ID
             query, item = self._compile(resolved)
-            _require_precise_time_support(self._executor, resolved, db_slot=query.db_slot)
+            if not provider_call:
+                _require_precise_time_support(self._executor, resolved, db_slot=query.db_slot)
         except GovernedAnalyticsToolError:
             raise
+        except LfRuntimeClosureError as exc:
+            raise GovernedAnalyticsToolError(exc.code) from None
         except Exception:
             logger.exception("governed LF analytics input preflight failed")
             raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_INPUT_REJECTED") from None
         if cancellation.is_cancelled:
             raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_CANCELLED")
         try:
-            raw_rows = await anyio.to_thread.run_sync(
-                partial(self._executor.execute, query, cancellation_token=cancellation),
-                abandon_on_cancel=True,
-            )
+            receipt = None
+            if provider_call:
+                from app.application.data_services.data_platform_runtime import published_sales_query_rules
+                rule = next(r for r in published_sales_query_rules(resolved.data_profile, provider=True)
+                            if r.query_id == QUERY_ID)
+                params = _parameters(resolved)
+                receipt = await anyio.to_thread.run_sync(partial(
+                    self._sales_provider.query, resolved=resolved, node_id=node.node_id,
+                    start=params["period_start"], end=params["period_end_exclusive"],
+                    definition_hash=rule.definition_hash, cancellation=cancellation,
+                ), abandon_on_cancel=True)
+                raw_rows = [(m.month, m.value) for m in receipt.months]
+            else:
+                raw_rows = await anyio.to_thread.run_sync(
+                    partial(self._executor.execute, query, cancellation_token=cancellation),
+                    abandon_on_cancel=True,
+                )
+        except SalesProviderError as exc:
+            raise GovernedAnalyticsToolError(exc.code) from None
         except Exception:
-            logger.exception("governed LF analytics Oracle execution failed")
+            logger.exception("governed LF analytics adapter execution failed")
             raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_EXECUTION_FAILED") from None
         try:
             self._require_query_access(resolved)
@@ -181,8 +210,10 @@ class GovernedAnalyticsToolV2:
                 source_version=resolved.data_profile.profile_version,
                 release_id=runtime_lineage_ref.release_id,
                 snapshot_id=resolved.data_profile.profile_id,
-                connector_id=_ADAPTER_ID,
+                connector_id=SALES_PROVIDER_ID if receipt else _ADAPTER_ID,
                 connector_version="v1",
+                provider_receipt_id=receipt.receipt_id if receipt else None,
+                provider_data_version=receipt.selection.data_version if receipt else None,
                 data_profile_id=resolved.data_profile.profile_id,
                 data_profile_version=resolved.data_profile.profile_version,
                 retrieved_at=retrieved_at,
@@ -329,6 +360,9 @@ class GovernedAnalyticsToolV2:
             request_id=resolved.scope_grant.request_id,
             now=now,
         )
+        if (closure.provider_data_version != resolved.provider_data_version
+                or resolved.provider_data_version is not None and self._sales_provider is None):
+            raise GovernedAnalyticsToolError("SALES_PROVIDER_DATA_VERSION_UNAVAILABLE")
         if (
             closure.source_id != spec.source_id
             or closure.data_profile != resolved.data_profile

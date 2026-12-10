@@ -23,20 +23,14 @@ from app.domain.agent_run.analysis_candidates import (
 from app.domain.agent_run.analysis_strategy_ports import (
     AnalysisScopedSemanticVerifierPort,
     BatchSemanticEntailmentVerifierPort,
+    IncrementalBatchSemanticEntailmentVerifierPort,
     GoalQueryScopedSemanticVerifierPort,
     CalculationVerifierPort,
     SemanticEntailmentVerifierPort,
     RequestCoverageVerifierPort,
 )
-from app.domain.agent_run.attachment_request_coverage import (
-    AttachmentRequestCoverageV1,
-    ATTACHMENT_REQUEST_COVERAGE_VERSION,
-    citation_scope_is_informational,
-)
-from app.domain.agent_run.attachment_analysis_draft import (
-    ATTACHMENT_SELECTED_RANGE_ONLY,
-    ATTACHMENT_CITATION_SCOPE_INFO,
-)
+from app.domain.agent_run.attachment_request_coverage import AttachmentRequestCoverageV1, ATTACHMENT_REQUEST_COVERAGE_VERSION, citation_scope_is_informational
+from app.domain.agent_run.attachment_analysis_draft import ATTACHMENT_SELECTED_RANGE_ONLY, ATTACHMENT_CITATION_SCOPE_INFO
 from app.domain.agent_run.attachment_document_proposal import AttachmentRecordCandidateV1
 from app.domain.agent_run.knowledge_goal_query_binding import KnowledgeGoalQueryBindingV1
 from app.domain.agent_run.analysis_verification import (
@@ -166,42 +160,6 @@ class ClaimVerifierV2:
                     reason_codes=("ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE",),
                 )
 
-        request_coverage = None
-        if require_request_coverage:
-            failure = "ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE"
-            try:
-                remaining = (
-                    None
-                    if deadline_ns is None
-                    else max(0, (deadline_ns - self._clock()) // 1_000_000)
-                )
-                if isinstance(semantic_verifier, RequestCoverageVerifierPort):
-                    request_coverage = semantic_verifier.review_request_coverage(
-                        analysis_input, candidates, timeout_ms=remaining
-                    )
-                    if (
-                        request_coverage.analysis_input_hash != analysis_input.analysis_input_hash
-                        or request_coverage.candidate_set_hash != candidates.candidate_set_hash
-                    ):
-                        raise ValueError("coverage authority mismatch")
-                else:
-                    raise TypeError("coverage review is unavailable")
-            except EgressPolicyDenied:
-                raise
-            except Exception:
-                request_coverage = AttachmentRequestCoverageV1(
-                    schema_version=ATTACHMENT_REQUEST_COVERAGE_VERSION,
-                    analysis_input_hash=analysis_input.analysis_input_hash,
-                    candidate_set_hash=candidates.candidate_set_hash,
-                    failure_code=failure,
-                )
-            if request_coverage.failure_code:
-                logging.getLogger(__name__).warning(
-                    "attachment request coverage unavailable request_id=%s reason=%s",
-                    analysis_input.request_ref.request_id,
-                    request_coverage.failure_code,
-                )
-
         evidence = {item.evidence_id: item for item in analysis_input.evidence.items}
         matrices, matrix_rejections = _verify_matrices(candidates, evidence)
         calculations, calculation_rejections = self._verify_calculations(
@@ -246,25 +204,21 @@ class ClaimVerifierV2:
                     )
                 )
                 if section_consumer is not None and claim.statement_kind == "fact":
-                    section_consumer(
-                        VerifiedAnalysisSectionV1(
-                            analysis_input_ref=ArtifactRef(
-                                artifact_id=analysis_input.analysis_input_id,
-                                revision=1,
-                                artifact_hash=analysis_input.analysis_input_hash,
-                            ),
-                            claim=verified[-1],
-                        )
-                    )
+                    section_consumer(VerifiedAnalysisSectionV1(
+                        analysis_input_ref=ArtifactRef(
+                            artifact_id=analysis_input.analysis_input_id,
+                            revision=1,
+                            artifact_hash=analysis_input.analysis_input_hash,
+                        ),
+                        claim=verified[-1],
+                    ))
             else:
                 rejected.append(_rejection(claim, reason_code, unsupported_summary))
 
         # Transport completion order must not change the final snapshot or its hash.
         candidate_order = {claim.claim_id: index for index, claim in enumerate(candidates.claims)}
         verified.sort(key=lambda claim: candidate_order[claim.claim_id])
-        rejected_claim_order = {
-            claim.claim_id: index for index, claim in enumerate(independent_claims)
-        }
+        rejected_claim_order = {claim.claim_id: index for index, claim in enumerate(independent_claims)}
         rejected.sort(key=lambda claim: rejected_claim_order.get(claim.claim_id, -1))
         verified_by_id = {claim.claim_id: claim for claim in verified}
         while pending_semantic_claims:
@@ -294,12 +248,7 @@ class ClaimVerifierV2:
                         update={"evidence_ids": tuple(sorted(premise_evidence_ids))}
                     )
                 eligible.append(claim)
-            for claim, (
-                accepted,
-                reason_code,
-                refs,
-                unsupported_summary,
-            ) in self._verify_claim_group(
+            for claim, (accepted, reason_code, refs, unsupported_summary) in self._verify_claim_group(
                 eligible,
                 evidence,
                 analysis_input.evidence,
@@ -342,16 +291,36 @@ class ClaimVerifierV2:
             for evidence_id in sorted(used_evidence_ids)
             if evidence_id in evidence
         )
+        # Coverage governs whole-task completion, not delivery of independently verified facts.
+        request_coverage = None
+        if require_request_coverage:
+            failure = 'ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE'
+            try:
+                remaining = (None if deadline_ns is None else max(0, (deadline_ns-self._clock())//1_000_000))
+                if isinstance(semantic_verifier, RequestCoverageVerifierPort):
+                    request_coverage = semantic_verifier.review_request_coverage(
+                        analysis_input, candidates, timeout_ms=remaining)
+                    if (request_coverage.analysis_input_hash != analysis_input.analysis_input_hash
+                            or request_coverage.candidate_set_hash != candidates.candidate_set_hash):
+                        raise ValueError('coverage authority mismatch')
+                else:
+                    raise TypeError('coverage review is unavailable')
+            except EgressPolicyDenied:
+                raise
+            except Exception:
+                request_coverage = AttachmentRequestCoverageV1(
+                    schema_version=ATTACHMENT_REQUEST_COVERAGE_VERSION,
+                    analysis_input_hash=analysis_input.analysis_input_hash,
+                    candidate_set_hash=candidates.candidate_set_hash, failure_code=failure)
+            if request_coverage.failure_code:
+                logging.getLogger(__name__).warning(
+                    'attachment request coverage unavailable request_id=%s reason=%s',
+                    analysis_input.request_ref.request_id, request_coverage.failure_code)
+
         limitations = list(candidates.limitations)
         if ATTACHMENT_SELECTED_RANGE_ONLY in limitations and citation_scope_is_informational(
-            analysis_input.evidence,
-            request_coverage,
-            {claim.claim_id for claim in verified},
-            rejected,
-        ):
-            limitations[limitations.index(ATTACHMENT_SELECTED_RANGE_ONLY)] = (
-                ATTACHMENT_CITATION_SCOPE_INFO
-            )
+                analysis_input.evidence, request_coverage, {claim.claim_id for claim in verified}, rejected):
+            limitations[limitations.index(ATTACHMENT_SELECTED_RANGE_ONLY)] = ATTACHMENT_CITATION_SCOPE_INFO
         if request_coverage is not None:
             limitations.extend(request_coverage.limitations({claim.claim_id for claim in verified}))
         # Exact source premises close the Evidence bundle, but do not answer a
@@ -360,25 +329,15 @@ class ClaimVerifierV2:
         # Both attachment semantic producers create exact claims only as server
         # coverage premises in _candidate_claims; models cannot propose them.
         # Structural/targeted excerpt strategies have a different strategy kind.
-        semantic_ids = {
-            claim.claim_id
-            for claim in candidates.claims
-            if claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}
-        }
-        exact_ids = {
-            claim.claim_id
-            for claim in candidates.claims
-            if claim.verification_mode == "exact_excerpt"
-        }
-        if (
-            candidates.strategy_ref.strategy_kind == "model_proposed_attachment_semantics"
-            and semantic_ids
-            and semantic_ids <= {claim.claim_id for claim in rejected}
-            and verified
-            and {claim.claim_id for claim in verified} <= exact_ids
-            and not matrices
-            and not calculations
-        ):
+        semantic_ids = {claim.claim_id for claim in candidates.claims
+                        if claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}}
+        exact_ids = {claim.claim_id for claim in candidates.claims
+                     if claim.verification_mode == "exact_excerpt"}
+        if (candidates.strategy_ref.strategy_kind == "model_proposed_attachment_semantics"
+                and semantic_ids
+                and semantic_ids <= {claim.claim_id for claim in rejected}
+                and verified and {claim.claim_id for claim in verified} <= exact_ids
+                and not matrices and not calculations):
             limitations.append(ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE)
         if "KNOWLEDGE_DOCUMENT_INVENTORY_FACETS" in analysis_input.directive.reason_codes:
             covered_dimensions = {claim.dimension_id for claim in verified}
@@ -392,16 +351,11 @@ class ClaimVerifierV2:
             if attachment_records:
                 accepted_ids = {claim.claim_id for claim in verified}
                 total_rows = sum(len(record.record_set.rows) for record in attachment_records)
-                verified_rows = sum(
-                    len(record.record_set.rows)
-                    for record in attachment_records
-                    if record.claim_id in accepted_ids
-                )
+                verified_rows = sum(len(record.record_set.rows) for record in attachment_records
+                                    if record.claim_id in accepted_ids)
                 if verified_rows < total_rows:
-                    limitations.append(
-                        f"表格候选共 {total_rows} 行，本次通过核验 {verified_rows} 行，"
-                        f"其余 {total_rows - verified_rows} 行未交付。"
-                    )
+                    limitations.append(f'表格候选共 {total_rows} 行，本次通过核验 {verified_rows} 行，'
+                                       f'其余 {total_rows-verified_rows} 行未交付。')
         incomplete_reasons = tuple(
             dict.fromkeys(
                 item.reason_code
@@ -445,19 +399,8 @@ class ClaimVerifierV2:
             calculations=calculations if has_output else (),
             evidence_refs=evidence_refs if has_output else (),
             limitations=tuple(limitations) if has_output else (),
-            reason_codes=tuple(
-                dict.fromkeys(
-                    (
-                        *reasons,
-                        *incomplete_reasons,
-                        *(
-                            (request_coverage.failure_code,)
-                            if request_coverage and request_coverage.failure_code
-                            else ()
-                        ),
-                    )
-                )
-            ),
+            reason_codes=tuple(dict.fromkeys((*reasons, *incomplete_reasons,
+                *((request_coverage.failure_code,) if request_coverage and request_coverage.failure_code else ())))),
             data_as_of=data_as_of if has_output else None,
             request_coverage=request_coverage,
         )
@@ -473,9 +416,7 @@ class ClaimVerifierV2:
         deadline_ns: int | None,
         semantic_verifier: SemanticEntailmentVerifierPort | None,
         completion_order: bool = False,
-    ) -> Iterable[
-        tuple[CandidateClaimV1, tuple[bool, str, tuple[EvidenceReferenceV2, ...], str | None]]
-    ]:
+    ) -> Iterable[tuple[CandidateClaimV1, tuple[bool, str, tuple[EvidenceReferenceV2, ...], str | None]]]:
         """Check one dependency-ready group without changing its output order.
 
         Every worker goes through the existing scope checks and reads the same
@@ -505,6 +446,30 @@ class ClaimVerifierV2:
             remaining_ms = (
                 None if deadline_ns is None else max(0, (deadline_ns - self._clock()) // 1_000_000)
             )
+            if (completion_order and (remaining_ms is None or remaining_ms > 0)
+                    and isinstance(semantic_verifier, IncrementalBatchSemanticEntailmentVerifierPort)):
+                for claim in claims:
+                    if claim not in semantic_claims:
+                        yield claim, verify(claim)
+                seen = set()
+                try:
+                    for index, decision in semantic_verifier.verify_many_iter(
+                            semantic_claims, bundle, timeout_ms=remaining_ms):
+                        if type(index) is not int or not 0 <= index < len(semantic_claims) or index in seen:
+                            raise ValueError('invalid incremental verification identity')
+                        claim = semantic_claims[index]
+                        checked = self._semantic_decision_result(claim, evidence, decision)
+                        seen.add(index)
+                        yield claim, checked
+                except EgressPolicyDenied:
+                    raise
+                except Exception:
+                    if len(seen) == len(semantic_claims):
+                        raise
+                for index, claim in enumerate(semantic_claims):
+                    if index not in seen:
+                        yield claim, (False, 'ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE', (), None)
+                return
             if remaining_ms is not None and remaining_ms < 1:
                 reason = "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED"
                 decisions = tuple(
@@ -989,18 +954,14 @@ def _verified_claim(
     )
 
 
-def _rejection(
-    claim: CandidateClaimV1, reason_code: str, unsupported_summary: str | None = None
-) -> ClaimRejectionV2:
+def _rejection(claim: CandidateClaimV1, reason_code: str, unsupported_summary: str | None = None) -> ClaimRejectionV2:
     return ClaimRejectionV2(
         claim_id=claim.claim_id,
         statement_kind=claim.statement_kind,
         text=claim.text,
         reason_code=reason_code,
         evidence_ids=claim.evidence_ids,
-        unsupported_summary=(
-            unsupported_summary if reason_code == "ATTACHMENT_SEMANTIC_NOT_ENTAILED" else None
-        ),
+        unsupported_summary=(unsupported_summary if reason_code == 'ATTACHMENT_SEMANTIC_NOT_ENTAILED' else None),
     )
 
 
@@ -1083,11 +1044,7 @@ def _build_result(
             "limitations": limitations,
             "reason_codes": reason_codes,
             "data_as_of": data_as_of.isoformat() if data_as_of is not None else None,
-            **(
-                {"request_coverage": request_coverage.model_dump(mode="json")}
-                if request_coverage
-                else {}
-            ),
+            **({'request_coverage': request_coverage.model_dump(mode='json')} if request_coverage else {}),
         }
     )
     return AnalysisVerificationResultV2(

@@ -66,6 +66,67 @@ async function authenticate(page: Page, capabilities = ["business.analytics.exec
   });
 }
 
+test("period sales ranks update after requery and a week spans Monday through Sunday", async ({ page }) => {
+  await authenticate(page);
+  const volume = { ...rule("period_sales_volume"), display_name: "销售量（按牌号）" };
+  const logistics = { ...rule("period_logistics_overview"), display_name: "发货票数与配送量" };
+  await page.route("**/api/data/query-rules", route => route.fulfill({ json: [volume, logistics, rule()] }));
+  let calls = 0;
+  await page.route("**/api/data/period/query", route => {
+    const input = route.request().postDataJSON();
+    calls++;
+    const weekly = input.granularity === "week";
+    if (weekly) {
+      expect(input.period_start).toBe("2025-12-29");
+      expect(input.period_end_exclusive).toBe("2026-01-05");
+    }
+    const metric = input.rule_id === logistics.rule_id ? logistics : volume;
+    return route.fulfill({ json: { ...input, schema_version: "period-data-result.v1", source_id: volume.source_id,
+      request_id: "r-" + calls, trace_id: "r-" + calls, content_hash: "b".repeat(64), receipt_id: "receipt-" + calls,
+      data_version: "v1", data_as_of: "2025-03-03T12:00:00Z", verified_at: "2025-03-03T12:00:00Z",
+      expires_at: "2025-03-04T12:00:00Z", snapshot_state: calls === 1 ? "created" : "updated",
+      title: metric.display_name, summary: ["合计 10 吨"], columns: [weekly ? "日期" : "牌号", "销量（吨）"],
+      rows: [{ label: weekly ? input.period_start : calls === 1 ? "牌号 A" : "牌号 B", cells: ["6"], bar_percent: 100 }],
+    }});
+  });
+  await page.goto("/sales-bi");
+  await page.getByRole("button", { name: /^业务日期，/ }).click();
+  const calendar = page.getByRole("dialog", { name: /^业务日期/ });
+  await calendar.getByRole("button", { name: "今天", exact: true }).click();
+  await calendar.getByRole("button", { name: "确定", exact: true }).click();
+  const query = page.getByRole("button", { name: "查询数据", exact: true });
+  await query.click();
+  await expect(page.getByRole("rowheader", { name: "牌号 A" })).toBeVisible();
+  await query.click();
+  await expect(page.getByRole("rowheader", { name: "牌号 B" })).toBeVisible();
+  await page.getByRole("button", { name: "周", exact: true }).click();
+  await expect(page.getByRole("rowheader", { name: "牌号 B" })).toHaveCount(0);
+  await selectCrossYearWeek();
+  await expect(page.getByRole("heading", { name: "销售量（按牌号） · 周趋势" })).toBeVisible();
+
+  await page.goto("/logistics-bi");
+  await page.getByRole("button", { name: "周", exact: true }).click();
+  await selectCrossYearWeek();
+  await expect(page.getByRole("heading", { name: "发货票数与配送量 · 周趋势" })).toBeVisible();
+
+  async function selectCrossYearWeek() {
+    await expect(query).toBeDisabled();
+    const weekPicker = page.getByRole("button", { name: /^统计周，/ });
+    await weekPicker.click();
+    const panel = page.getByRole("dialog", { name: /选择整周/ });
+    await panel.getByRole("button", { name: /^\d{4} 年 \d{1,2} 月$/ }).click();
+    await panel.getByRole("spinbutton", { name: "年份" }).fill("2025");
+    await panel.getByRole("button", { name: "12 月", exact: true }).click();
+    const week = panel.getByRole("button", { name: "2025-12-29 至 2026-01-04", exact: true });
+    await week.press("Enter");
+    await expect(week).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", { name: "确定", exact: true }).click();
+    await expect(weekPicker).toHaveText("2025-12-29 至 2026-01-04");
+    await query.click();
+    await expect(page.getByRole("columnheader", { name: "日期" })).toBeVisible();
+  }
+});
+
 async function chooseRange(page: Page, start: string, end: string): Promise<void> {
   await page.getByRole("button", { name: /^统计月份，/ }).click();
   const panel = page.getByRole("dialog", { name: "统计月份", exact: true });
@@ -165,8 +226,7 @@ test("logistics overview presents two exact metrics, monthly charts and tables w
   await expect(page.getByLabel("物流月度明细", { exact: true })).toContainText("5812 票");
   await expect(page.getByLabel("物流月度明细", { exact: true })).not.toContainText("count");
   await expect(page.locator(".logistics-kpi canvas")).toHaveCount(0);
-  await shipmentDetail.locator(".result-table__head").hover();
-  await shipmentDetail.getByRole("button", { name: "展开表格", exact: true }).click();
+  await shipmentDetail.getByRole("button", { name: "展开" }).click();
   await expect(page.getByRole("dialog")).toContainText("5812 票");
   await page.keyboard.press("Escape");
   expect(inputs).toHaveLength(2);
@@ -324,10 +384,10 @@ test("empty and unready sales catalogs show explicit states without report reque
   expect(queries).toEqual([]); await expect(page.locator("iframe")).toHaveCount(0);
 });
 
-test("a role label without analytics capability cannot request sales data", async ({ page, baseURL }) => {
+test("a role label without analytics capability cannot request sales data", async ({ page }) => {
   await authenticate(page, ["report.read"]);
   const requests: string[] = []; page.on("request", request => { if (request.url().includes("/api/data/")) requests.push(request.url()); });
-  await page.goto("/sales-bi"); await expect(page).toHaveURL(new URL("/", baseURL).href); expect(requests).toEqual([]);
+  await page.goto("/sales-bi"); await expect(page).toHaveURL(/127\.0\.0\.1:5173\/$/); expect(requests).toEqual([]);
   await expect(page.getByRole("link", { name: "销售数据库", exact: true })).toHaveCount(0);
 });
 
@@ -344,7 +404,7 @@ test("sales BI renders verified metrics, trends and a table; changed filters cle
   await page.getByRole("button", { name: "查询数据", exact: true }).click();
   await expect(page.getByLabel("销售数据结果")).toContainText("9007199254740993.0100");
   await expect(page.getByRole("table")).toBeVisible();
-  await expect(page.getByRole("region", { name: "数据限制", exact: true })).toBeVisible();
+  await page.getByLabel("销售数据结果").locator(".limitation-details > summary").click();
   await expect(page.getByText("金额单位尚未确认。")).toBeVisible();
   await expect(page.getByLabel("数据范围")).toContainText("lf-2024-2025.synthetic-v1");
   expect(inputs[0]).toEqual({ schema_version: "sales-data-query.v1", rule_id: "sales_amount_total", rule_version: "1", definition_hash: "a".repeat(64), period_start: "2025-01-01", period_end_exclusive: "2026-01-01", granularity: "month" });
@@ -389,7 +449,7 @@ test("sales BI summary follows desktop tokens, keeps exact details and queries c
   await page.screenshot({ path: testInfo.outputPath("sales-bi-summary-full.png"), fullPage: true });
   const original = await hero.evaluate(element => getComputedStyle(element).backgroundColor);
   await page.getByRole("button", { name: /^选择配色，当前：/ }).click();
-  await page.getByRole("dialog", { name: "选择配色" }).getByRole("button", { name: /^木紫米白/ }).click();
+  await page.getByRole("menuitemradio", { name: /^木紫米白/ }).click();
   await expect.poll(() => hero.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(original);
   await page.screenshot({ path: testInfo.outputPath("sales-bi-summary-violet.png"), fullPage: true });
   const disclosure = page.locator(".bi-details > summary"); await disclosure.focus(); await page.keyboard.press("Enter");
@@ -487,7 +547,7 @@ test("sales BI single-month analysis separates the selected month, context and e
   expect(await page.locator(".month-detail").innerText()).toBe(unchanged); expect(inputs).toHaveLength(3);
   comparisonFailure = 503;
   await page.getByRole("button", { name: "查询数据", exact: true }).click();
-  await expect(page.getByLabel("近期趋势对比").getByRole("status")).toContainText("对比数据暂不可用");
+  await expect(page.getByRole("status")).toContainText("对比数据暂不可用");
   await expect(page.locator('[data-metric="month-total"] .month-card__value')).toHaveText("11.58亿元");
   await expect(page.locator('[data-metric="month-change"] .month-card__value')).toHaveText("—");
   await expect(page.locator(".month-detail__trend canvas")).toHaveCount(0);

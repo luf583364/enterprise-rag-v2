@@ -117,6 +117,37 @@ def test_new_routes_require_session_and_flag():
     assert api.get("/api/data/query-rules").status_code == 503
 
 
+@pytest.mark.parametrize("code,status,words", [
+    ("SALES_PROVIDER_SNAPSHOT_NOT_READY", 409, "尚未发布"),
+    ("SALES_PROVIDER_RESPONSE_TIMEOUT", 504, "等待查询结果超时"),
+    ("LF_RUNTIME_SCOPE_FIELD_POLICY_INVALID", 403, "字段访问规则"),
+    ("LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE", 422, "2025年01月至2025年12月"),
+])
+def test_sales_query_returns_specific_public_failure(code, status, words):
+    from datetime import date
+    from app.application.data_services.lf_runtime_closure import LfAnalyticsPeriodOutsideCoverageError, LfRuntimeClosureError
+    from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimaryError
+
+    api, container, context, _ = client()
+    rule = container.data_query_rule_service.require_query(actor=context, rule_id="sales_amount_total")
+    async def fail(*args, **kwargs):
+        if code == "LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE":
+            raise LfAnalyticsPeriodOutsideCoverageError(
+                date(2024, 1, 1), date(2025, 1, 1), date(2025, 1, 1), date(2025, 12, 1)
+            )
+        if code == "SALES_PROVIDER_RESPONSE_TIMEOUT":
+            raise GovernedAnalyticsChatPrimaryError(code)
+        raise LfRuntimeClosureError(code)
+    container.controlled_data_query_service.query = fail
+    response = api.post("/api/data/sales/query", json={
+        "schema_version": "sales-data-query.v1", "rule_id": rule.rule_id, "definition_hash": rule.definition_hash,
+        "period_start": "2024-01-01", "period_end_exclusive": "2025-01-01",
+    })
+    detail = response.json()["detail"]
+    assert response.status_code == status
+    assert detail["code"] == code and words in detail["message"] and detail["request_id"]
+
+
 @pytest.mark.parametrize("metric", ["shipment_count", "delivery_quantity_total"])
 def test_logistics_endpoint_uses_same_rules_definition_and_lifecycle(metric):
     api, container, context, calls = client(logistics=True)
@@ -450,12 +481,13 @@ def test_missing_optional_profile_preserves_rag_startup_and_persisted_restrictio
         ),
     )
     settings = SimpleNamespace(
-        flags=FeatureFlags(_env_file=None).model_copy(
-            update={
-                "data_query_rule_access_v1": rule_access_enabled,
-                "sales_logistics_analytics_v1": lf_enabled,
-                "enterprise_resource_authorization_v1": True,
-            }
+        flags=SimpleNamespace(
+            controlled_data_api_v1=False,
+            data_query_rule_access_v1=rule_access_enabled,
+            sales_logistics_analytics_v1=lf_enabled,
+            enterprise_resource_authorization_v1=True,
+            product_linkage_v1=False,
+            attachment_shipment_continuation_v1=False,
         ),
         canonical_organization_id="org",
     )
@@ -466,6 +498,7 @@ def test_missing_optional_profile_preserves_rag_startup_and_persisted_restrictio
     assert routing_hooks[0][1] == {
         "enable_single_lf_projection": rule_access_enabled and lf_enabled,
         "enable_logistics_projection": False,
+        "goal_analytics_available": False,
     }
     directory = container.data_query_rule_service.list_rules(
         actor=actor(admin, manage=True),
@@ -497,13 +530,13 @@ def test_logistics_uses_independent_source_readiness_and_retains_history_when_di
         governed_analytics_chat_primary=SimpleNamespace(attach_query_access_guard=lambda _: None),
         governed_analytics_tool=SimpleNamespace(attach_query_access_guard=lambda _: None),
     )
-    flags = FeatureFlags(_env_file=None).model_copy(
-        update={
-            "data_query_rule_access_v1": True,
-            "sales_logistics_analytics_v1": True,
-            "enterprise_resource_authorization_v1": True,
-            "controlled_logistics_data_v1": True,
-        }
+    flags = SimpleNamespace(
+        controlled_data_api_v1=False,
+        data_query_rule_access_v1=True,
+        sales_logistics_analytics_v1=True,
+        enterprise_resource_authorization_v1=True,
+        controlled_logistics_data_v1=True,
+        product_linkage_v1=False,
     )
     settings = SimpleNamespace(flags=flags, canonical_organization_id="org")
     config = SimpleNamespace(databases={"sales_db": slot, "express_db": slot})

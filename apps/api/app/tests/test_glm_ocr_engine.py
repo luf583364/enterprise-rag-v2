@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 from app.infrastructure.ocr import glm_ocr_engine
+from app.domain.ingestion.parsers.base import NeedsOcrError
 from app.infrastructure.ocr.glm_ocr_engine import (
     GlmOcrEngine,
     GlmOcrError,
@@ -24,31 +25,19 @@ from app.infrastructure.ocr.glm_ocr_engine import (
 @pytest.mark.parametrize(
     "label",
     [
-        "abstract",
-        "algorithm",
-        "content",
-        "doc_title",
-        "figure_title",
-        "paragraph_title",
-        "reference_content",
-        "vertical_text",
-        "vision_footnote",
-        "seal",
-        "formula_number",
-        "display_formula",
-        "inline_formula",
+        "abstract", "algorithm", "content", "doc_title", "figure_title",
+        "paragraph_title", "reference_content", "vertical_text", "vision_footnote",
+        "seal", "formula_number", "display_formula", "inline_formula",
     ],
 )
 def test_mixed_layout_preserves_provider_text_and_formula_labels(label):
     result = _normalize_response(
         {
             "md_results": "Project details\nOwner: Example; budget: 420",
-            "layout_details": [
-                [
-                    {"label": "text", "content": "Project details"},
-                    {"label": label, "content": "Owner: Example; budget: 420"},
-                ]
-            ],
+            "layout_details": [[
+                {"label": "text", "content": "Project details"},
+                {"label": label, "content": "Owner: Example; budget: 420"},
+            ]],
         },
         requested_start_page=3,
     )
@@ -59,22 +48,49 @@ def test_mixed_layout_preserves_provider_text_and_formula_labels(label):
 
 def test_mixed_layout_keeps_tables_structured_and_image_links_out_of_text():
     result = _normalize_response(
-        {
-            "layout_details": [
-                [
-                    {"label": "doc_title", "content": "Totals"},
-                    {"label": "text", "content": "Approved"},
-                    {"label": "image", "content": "https://example.test/private-image.png"},
-                    {"label": "chart", "content": "https://example.test/private-chart.png"},
-                    {"label": "table", "content": "<table><tr><td>420</td></tr></table>"},
-                ]
-            ]
-        },
+        {"layout_details": [[
+            {"label": "doc_title", "content": "Totals"},
+            {"label": "text", "content": "Approved"},
+            {"label": "image", "content": "https://example.test/private-image.png"},
+            {"label": "chart", "content": "https://example.test/private-chart.png"},
+            {"label": "table", "content": "<table><tr><td>420</td></tr></table>"},
+        ]]},
         requested_start_page=1,
     )
 
     assert result[0].text == "Totals\nApproved"
     assert result[0].tables[0].raw_matrix == [["420"]]
+
+
+@pytest.mark.parametrize("with_layout", [False, True])
+def test_image_placeholder_only_is_not_recognized_text(with_layout):
+    from app.domain.ingestion.parsers.advanced import AdvancedPdfParser, OcrResult
+
+    response = {"md_results": "![](page=0,bbox=[3, 1, 1183, 664])"}
+    if with_layout:
+        response["layout_details"] = [[{"label": "image", "bbox_2d": [3, 1, 1183, 664]}]]
+    pages = _normalize_response(response, requested_start_page=8)
+    assert pages[0].text == ""
+
+    class RecordedOcr:
+        name = "recorded"
+
+        def recognize(self, *args, **kwargs):
+            return OcrResult(pages=pages)
+
+    with pytest.raises(NeedsOcrError) as failure:
+        AdvancedPdfParser(ocr_engine=RecordedOcr())._ocr_parse("unused", "fixture", "fixture.pdf", "application/pdf", pages={8})
+    assert failure.value.pages == (8,)
+
+
+def test_image_placeholder_removal_preserves_fallback_text_and_tables():
+    table = "<table><tr><td>420</td></tr></table>"
+    pages = _normalize_response({
+        "md_results": "Limit: 12 kW\n![](page=0,bbox=[0, 1, 22, 33])\n" + table + "\nNot measured",
+        "layout_details": [[{"label": "table", "content": table}]],
+    }, requested_start_page=5)
+    assert pages[0].text == "Limit: 12 kW\n\n\nNot measured"
+    assert pages[0].tables[0].raw_matrix == [["420"]]
 
 
 def test_html_table_preserves_cells_and_merge_spans():
@@ -97,6 +113,91 @@ def test_html_table_preserves_cells_and_merge_spans():
         {"row_start": 0, "row_end": 1, "col_start": 0, "col_end": 0},
         {"row_start": 0, "row_end": 0, "col_start": 1, "col_end": 2},
     ]
+
+
+@pytest.mark.parametrize("row", ["<td>A</td><td></td><td>42</td>", "<td>A</td>"])
+def test_ocr_inconsistent_columns_require_review_not_invented_fields(row):
+    response = {"layout_details": [[{"label": "table", "content": (
+        "<table><tr><th>Group</th><th>Total</th></tr><tr>" + row + "</tr></table>"
+    )}]]}
+    with pytest.raises(NeedsOcrError, match="OCR_TABLE_GRID_INCONSISTENT") as error:
+        _normalize_response(response, requested_start_page=7)
+    assert error.value.pages == (7,)
+    assert "42" not in str(error.value)
+
+
+def test_ocr_binds_only_adjacent_table_caption_with_matching_position():
+    caption = {"label": "text", "native_label": "figure_title",
+               "content": '<div align="center">表 2-1 用电负荷（kW）</div>',
+               "bbox_2d": [30, 10, 150, 30]}
+    table = {"label": "table", "bbox_2d": [10, 40, 180, 120],
+             "content": "<table><tr><td>A</td><td>42</td></tr></table>"}
+    result = _normalize_response({"layout_details": [[caption, table, table]]}, requested_start_page=4)
+    assert result[0].tables[0].caption == "表 2-1 用电负荷（kW）"
+    assert result[0].tables[1].caption is None
+    assert result[0].tables[0].raw_matrix == [["A", "42"]]
+    for other in (
+        {**caption, "bbox_2d": [200, 10, 300, 30]},
+        {**caption, "bbox_2d": [30, -200, 150, -180]},
+        {**caption, "content": "图 2-1 用电负荷"},
+    ):
+        result = _normalize_response({"layout_details": [[other, table]]}, requested_start_page=4)
+        assert result[0].tables[0].caption is None
+
+
+def test_ocr_explicit_caption_and_page_boundary():
+    caption = {"label": "table_caption", "content": "**Equipment summary**"}
+    table = {"label": "table", "content": "<table><tr><td>42</td></tr></table>"}
+    pages = _normalize_response({"layout_details": [[caption, table], [table]]}, requested_start_page=1)
+    assert pages[0].tables[0].caption == "Equipment summary"
+    assert pages[1].tables[0].caption is None
+
+
+def test_ocr_caption_reaches_final_table_input_with_unit_and_source():
+    from app.domain.ingestion.parsers.advanced import _to_parsed_tables
+    from app.domain.table_facts.preprocess import preprocess_table
+    from app.domain.retrieval.table_text_renderer import render_table_text_records
+    from app.domain.tokens.embedding_budget import zhipu_input_budget
+
+    pages = _normalize_response({"layout_details": [[
+        {"label": "table_caption", "content": "Table 3 Capacity (kW)"},
+        {"label": "table", "content": "<table><tr><th>Equipment</th><th>Capacity</th></tr><tr><td>Pump</td><td>42</td></tr></table>"},
+    ]]}, requested_start_page=8)
+    table = preprocess_table(_to_parsed_tables(pages[0].tables, "ocr", page=8)[0])
+    budget = zhipu_input_budget("embedding-3")
+    records = render_table_text_records(table, kb_id="test", file_id="synthetic", file_name="test.pdf", input_budget=budget)
+    assert records and all("table_title: Table 3 Capacity (kW)" in r.text for r in records)
+    assert any("42" in r.text and "Pump" in r.text for r in records)
+    assert all(r.metadata["page"] == 8 and budget.fits(r.text) for r in records)
+
+
+def test_html_table_rejects_overlapping_merge_ranges():
+    with pytest.raises(GlmOcrError, match="OCR_TABLE_GRID_INCONSISTENT"):
+        _html_table_to_matrix('<table><tr><td>A</td><td rowspan="2">B</td></tr><tr><td colspan="2">C</td></tr></table>')
+
+
+def test_ocr_table_preserves_formula_scripts_through_final_input():
+    from app.domain.ingestion.parsers.advanced import _to_parsed_tables
+    from app.domain.table_facts.preprocess import preprocess_table
+    from app.domain.retrieval.table_text_renderer import render_table_text_records
+    from app.domain.tokens.embedding_budget import zhipu_input_budget
+
+    pages = _normalize_response({"layout_details": [[{"label": "table", "content":
+        '<table><tr><th>item</th><th>m<sup>3</sup></th></tr>'
+        '<tr><td>&alpha;<sub>m</sub>=1</td><td>42</td></tr></table>'
+    }]]}, requested_start_page=2)
+    assert pages[0].tables[0].raw_matrix == [["item", "m^{3}"], ["α_{m}=1", "42"]]
+    table = preprocess_table(_to_parsed_tables(pages[0].tables, "ocr", page=2)[0])
+    budget = zhipu_input_budget("embedding-3")
+    records = render_table_text_records(table, kb_id="test", file_id="synthetic", file_name="test.pdf", input_budget=budget)
+    assert any("α_{m}=1" in row.text and "m^{3}" in row.text for row in records)
+    assert all(budget.fits(row.text) for row in records)
+
+
+@pytest.mark.parametrize("cell", ["x<sub>i", "x</sup>", "x<sub>i</sup>"])
+def test_ocr_table_rejects_unbalanced_formula_script(cell):
+    with pytest.raises(GlmOcrError, match="OCR_TABLE_GRID_INCONSISTENT"):
+        _html_table_to_matrix(f"<table><tr><td>{cell}</td></tr></table>")
 
 
 def test_glm_ocr_renders_only_requested_pdf_pages_as_png_data_uris(tmp_path):

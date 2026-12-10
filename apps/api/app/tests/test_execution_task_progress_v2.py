@@ -124,6 +124,19 @@ def test_stream_failure_preserves_terminal_snapshot_and_original_error():
     asyncio.run(run())
 
 
+def test_stream_permission_refusal_preserves_original_error_without_marking_internal_failure():
+    async def run():
+        async def denied():
+            raise PermissionError("synthetic access revoked")
+
+        updates = [item async for item in stream_execution_progress(denied, request_id="request-1")]
+        assert updates[-2].status == "refused"
+        assert isinstance(updates[-1].error, PermissionError)
+        assert str(updates[-1].error) == "synthetic access revoked"
+
+    asyncio.run(run())
+
+
 def test_closing_stream_cancels_and_joins_its_worker():
     async def run():
         entered, exited = asyncio.Event(), asyncio.Event()

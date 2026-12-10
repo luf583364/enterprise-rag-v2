@@ -41,7 +41,7 @@ HTTP GET 预算 30 秒，单次写 HTTP 预算 120 秒；写入加一次状态�
 
 ## 配置与使用
 
-`FF_V2_MCP_DOCUMENT_OPERATIONS_V1` 在代码和安全模板默认 false，本地 `.env=true`；两份 YAML 已同步意图。依赖 `FF_V2_MCP_READONLY_V1`、UI、table_facts、knowledge_base_release_pipeline、本地 API、有效 API_KEY 及原有 KB 管理权限/存储迁移。MCP 使用现有部署管理员兼容凭据，不新增或绕过权限；这是本地可信操作员接入，多人/远程接入需要另行批准服务身份边界。
+`FF_V2_MCP_DOCUMENT_OPERATIONS_V1` 在代码和安全模板默认 false，本地 `.env=true`。两份 YAML 同步该开关。依赖 `FF_V2_MCP_READONLY_V1`、UI、table_facts、knowledge_base_release_pipeline、本地 API 及原有 KB 管理权限和存储迁移。前置目录检查和结果核验使用 `MCP_READONLY_API_KEY`，四个写请求继续使用受控操作员的部署管理 `API_KEY`。多人或远程接入需要另行批准服务身份边界。
 
 现有全局 `~/.codex/config.toml` 已更新八工具白名单，启动超时 20 秒、工具超时 210 秒；凭据仍只从服务环境/仓库 `.env` 读取。完整配置和安装步骤见 [读取接口说明](mcp_readonly_v1.md)。重连 MCP 或重启 Codex 加载新增工具；无须为适配器重启 API。API 自身依赖配置变化仍遵循原重启要求。
 

@@ -7,6 +7,7 @@ import pytest
 
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.application.execution.plan_executor import PlanExecutor
+from app.application.execution.result_relation_binding import bind_result_relation
 from app.domain.agent_run.execution_result import BusinessRecord, BusinessRecordsPayload
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
 from app.tests.test_multi_goal_result_binding import _dependent_context, CLARIFICATION_NOW
@@ -40,6 +41,12 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
     tmp_path, records, case
 ):
     calls = []
+    now = CLARIFICATION_NOW + timedelta(seconds=2)
+    contract = relation(
+        relation_id="test.orders.shipments", entity_namespace="test.order",
+        source_capability="descriptive_analytics", target_capability="descriptive_analytics",
+        source_fields=("id",), target_fields=("id",), source_grain=("id",), target_grain=("id", "waybill"),
+    )
 
     class SyntheticRecordLookup:
         # Reuse a registered test scope and the real DAG scheduler. The adapter and rows are synthetic.
@@ -47,18 +54,7 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
         output_type = "business_records.v1"
         supports_goal_dependencies = True
         dependency_input_types = ("business_records.v1",)
-        result_relations = (
-            relation(
-                relation_id="test.sales.shipments",
-                entity_namespace="test.sales.order",
-                source_capability=capability_id,
-                target_capability=capability_id,
-                source_fields=("id",),
-                target_fields=("id",),
-                source_grain=("id",),
-                target_grain=("waybill",),
-            ),
-        )
+        result_relations = (contract,)
 
         async def execute_goal(self, invocation, dependencies, cancellation):
             versions = {"fixture": "fixture-v1"}
@@ -70,8 +66,12 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
                 ).fetchall()
                 columns = ("id", "amount")
             else:
-                (upstream,) = dependencies.values()
-                ids = tuple(row.values["id"] for row in upstream.typed_payload.records)
+                node = next(node for node in context.compilation.plan.nodes if node.node_id == invocation.node_id)
+                _, keys = bind_result_relation(
+                    context, None, node, dependencies, relations=self.result_relations,
+                    current_versions=lambda *_: versions, now=now,
+                )
+                ids = tuple(order_id for (order_id,) in keys)
                 calls.append(ids)
                 if case in ("failed", "denied"):
                     return GoalToolResponseV1(
@@ -100,16 +100,19 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
         records.execute("DELETE FROM shipments WHERE id='RD2025060001'")
     tool = SyntheticRecordLookup()
     context, _ = _dependent_context(tmp_path, tool)
+    consumer = context.compilation.plan.nodes[1]
+    assert consumer.inputs[f"relation:{consumer.depends_on[0]}"] == contract.content_hash
     executor = PlanExecutor(
         tools=(),
         goal_tools=(tool,),
         goal_execution_enabled=True,
         goal_result_binding_enabled=True,
-        clock=lambda: CLARIFICATION_NOW + timedelta(seconds=2),
+        clock=lambda: now,
     )
     if case == "denied":
         with pytest.raises(ExecutionScopeViolation, match="PERMISSION_DENIED"):
             await executor.execute_goals(context)
+        assert calls == [("RD2025060001", "RD2025060002")]
         return
     batch = await executor.execute_goals(context)
     sales, logistics = batch.results

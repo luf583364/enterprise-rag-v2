@@ -9,17 +9,19 @@ across rebuilds."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 
 from app.domain.ingestion.parsers.base import ParsedBlock, ParsedDocument
 from app.domain.retrieval.metadata import ProductKnowledgeMetadata, build_chunk_metadata
-from app.infrastructure.vector.base import VectorRecord
+from app.domain.retrieval.quality import PROSE_MIN_CHARS
+from app.domain.retrieval.table_text_renderer import table_row_text
+from app.domain.tokens.embedding_budget import EmbeddingInputBudget, split_embedding_text
+from app.domain.retrieval.vector_store_port import VectorRecord
 
 DEFAULT_MAX_CHARS = 600
-# Embedding-3 accepts at most 3,072 tokens per input. Character count is not a
-# token count, but 2,000 characters is a conservative provider-agnostic guard
-# for Chinese table cells (where a character can approach a token). Prose is
-# already chunked at 600 chars; this additionally protects table-to-text rows.
+# Compatibility limit for callers without a model-bound input budget.
 MAX_EMBEDDING_RECORD_CHARS = 2_000
+_SENTENCE_END = re.compile(r"[。！？!?]|(?<!\d)\.(?=\s|$)")
 
 
 def chunk_document(
@@ -44,8 +46,10 @@ def chunk_document(
             knowledge_metadata=knowledge_metadata,
         ) + _chunk_table_rows(doc, kb_id, knowledge_metadata)
 
-    return _chunk_legacy_blocks(doc, kb_id, max_chars, knowledge_metadata) + _chunk_table_rows(
-        doc, kb_id, knowledge_metadata
+    return (
+        _chunk_legacy_blocks(doc, kb_id, max_chars, knowledge_metadata)
+        + _chunk_pdf_continuations(doc, kb_id, max_chars, knowledge_metadata)
+        + _chunk_table_rows(doc, kb_id, knowledge_metadata)
     )
 
 
@@ -91,12 +95,63 @@ def _chunk_legacy_blocks(
     for block in doc.blocks:
         if not block.text.strip():
             continue
-        if _crosses_page_boundary(buffer, block) or buffer_len + len(block.text) > max_chars:
+        if _crosses_page_boundary(buffer, block):
             flush()
-        buffer.append((block.text, block))
-        buffer_len += len(block.text)
+        pieces = _split_text(block.text, max_chars, prefer_sentences=True)
+        # Do not turn a valid block's final sentence into a tiny, filtered-out tail.
+        if len(pieces) > 1 and len(pieces[-1]) < PROSE_MIN_CHARS:
+            tail = pieces.pop()
+            previous = pieces.pop()
+            boundary = max(
+                (
+                    match.end()
+                    for match in _SENTENCE_END.finditer(previous)
+                    if PROSE_MIN_CHARS <= match.end() <= len(previous) + len(tail) - PROSE_MIN_CHARS
+                ),
+                default=len(previous) + len(tail) - PROSE_MIN_CHARS,
+            )
+            pieces.extend((previous[:boundary], previous[boundary:] + tail))
+        for text in pieces:
+            separator_chars = 1 if buffer else 0
+            if buffer_len + separator_chars + len(text) > max_chars:
+                flush()
+                separator_chars = 0
+            buffer.append((text, block))
+            buffer_len += separator_chars + len(text)
     flush()
 
+    return records
+
+
+def _chunk_pdf_continuations(
+    doc: ParsedDocument,
+    kb_id: str,
+    max_chars: int,
+    knowledge_metadata: ProductKnowledgeMetadata | dict | None,
+) -> list[VectorRecord]:
+    records = []
+    for previous, following in zip(doc.blocks, doc.blocks[1:]):
+        sentence = previous.page_continuation
+        if not sentence or len(sentence) > max_chars or previous.page is None:
+            continue
+        if following.page != previous.page + 1 or following.kind != "paragraph":
+            continue
+        records.append(
+            VectorRecord(
+                id=f"{doc.file_id}:continuation:{previous.page}-{following.page}",
+                text=sentence,
+                metadata=build_chunk_metadata(
+                    kb_id=kb_id,
+                    file_id=doc.file_id,
+                    file_name=doc.file_name,
+                    chunk_type="prose",
+                    source_type="pdf",
+                    block_id=_block_range(previous, following),
+                    source_span=f"pages:{previous.page}-{following.page}",
+                    knowledge_metadata=knowledge_metadata,
+                ),
+            )
+        )
     return records
 
 
@@ -108,7 +163,9 @@ def _chunk_table_rows(
     records: list[VectorRecord] = []
     for table in doc.tables:
         for row in table.rows:
-            row_text = "; ".join(f"{k}={v}" for k, v in row.cells.items())
+            row_text = table_row_text(row)
+            if not row_text:
+                continue
             records.append(
                 VectorRecord(
                     id=f"{doc.file_id}:{table.table_id}:{row.row_id}",
@@ -119,7 +176,7 @@ def _chunk_table_rows(
                         file_name=doc.file_name,
                         chunk_type="table_row",
                         source_type=table.context.source_type if table.context else None,
-                        page=table.page,
+                        page=row.page if row.page is not None else table.page,
                         sheet_name=table.context.sheet_name if table.context else None,
                         table_id=table.table_id,
                         row_id=row.row_id,
@@ -153,6 +210,7 @@ def _chunk_structural_blocks(
     """
 
     records: list[VectorRecord] = []
+    source_type = _source_type(doc.content_type, doc.file_name)
     buffer: list[_StructuralPiece] = []
     active_path: tuple[str, ...] = ()
     part = 0
@@ -164,8 +222,15 @@ def _chunk_structural_blocks(
         if not buffer:
             return
         prefix = _heading_prefix(active_path, max_chars)
-        body = "\n\n".join(piece.text.strip() for piece in buffer if piece.text.strip())
-        text = f"{prefix}\n\n{body}" if prefix else body
+        body_pieces = buffer
+        if (
+            active_path
+            and prefix.endswith(buffer[0].text.strip())
+            and active_path[-1] == buffer[0].text.strip()
+        ):
+            body_pieces = buffer[1:]
+        body = "\n\n".join(piece.text.strip() for piece in body_pieces if piece.text.strip())
+        text = "\n\n".join(filter(None, (prefix, body)))
         first_block = buffer[0].block
         last_block = buffer[-1].block
         records.append(
@@ -177,9 +242,11 @@ def _chunk_structural_blocks(
                     file_id=doc.file_id,
                     file_name=doc.file_name,
                     chunk_type="prose",
-                    source_type=_source_type(doc.content_type, doc.file_name),
+                    source_type=source_type,
                     page=first_block.page,
-                    block_id=_block_range(first_block, last_block),
+                    block_id=first_block.block_id
+                    if source_type == "docx"
+                    else _block_range(first_block, last_block),
                     source_span=_line_span(first_block, last_block),
                     knowledge_metadata=knowledge_metadata,
                 ),
@@ -229,7 +296,11 @@ def _split_structural_text(block: ParsedBlock, max_chars: int) -> list[str]:
         return _split_markdown_table(block.text, max_chars)
     if block.kind == "markdown_code":
         return _split_fenced_code(block.text, max_chars)
-    return [part.strip() for part in _split_text(block.text, max_chars) if part.strip()]
+    return [
+        part.strip()
+        for part in _split_text(block.text, max_chars, prefer_sentences=True)
+        if part.strip()
+    ]
 
 
 def _split_markdown_table(text: str, max_chars: int) -> list[str]:
@@ -290,13 +361,7 @@ def _split_fenced_code(text: str, max_chars: int) -> list[str]:
 def _heading_prefix(path: tuple[str, ...], max_chars: int) -> str:
     if not path:
         return ""
-    prefix = "章节：" + " > ".join(path)
-    max_prefix = max(30, max_chars // 3)
-    if len(prefix) <= max_prefix:
-        return prefix
-    deepest = path[-1]
-    compact = f"章节：… > {deepest}"
-    return compact[:max_prefix]
+    return "章节：" + " > ".join(path)
 
 
 def _buffer_body_length(buffer: list[_StructuralPiece], next_piece: _StructuralPiece) -> int:
@@ -332,11 +397,16 @@ def _block_range(first: ParsedBlock, last: ParsedBlock) -> str:
 def _line_span(first: ParsedBlock, last: ParsedBlock) -> str | None:
     if first.line_start is not None and last.line_end is not None:
         return f"lines:{first.line_start}-{last.line_end}"
+    if first.source_span == first.block_id and last.source_span == last.block_id:
+        return _block_range(first, last)
     return first.source_span
 
 
 def split_records_for_embedding(
-    records: list[VectorRecord], *, max_chars: int = MAX_EMBEDDING_RECORD_CHARS
+    records: list[VectorRecord],
+    *,
+    max_chars: int = MAX_EMBEDDING_RECORD_CHARS,
+    input_budget: EmbeddingInputBudget | None = None,
 ) -> list[VectorRecord]:
     """Split oversized evidence without losing its source provenance.
 
@@ -349,7 +419,11 @@ def split_records_for_embedding(
 
     split_records: list[VectorRecord] = []
     for record in records:
-        parts = _split_text(record.text, max_chars)
+        parts = (
+            _split_embedding_record(record, input_budget)
+            if input_budget is not None
+            else _split_text(record.text, max_chars)
+        )
         if len(parts) == 1:
             split_records.append(record)
             continue
@@ -365,6 +439,20 @@ def split_records_for_embedding(
                 )
             )
     return split_records
+
+
+def _split_embedding_record(record: VectorRecord, budget: EmbeddingInputBudget) -> list[str]:
+    if budget.fits(record.text):
+        return [record.text]
+    context, body = "", record.text
+    if record.metadata.get("chunk_type") == "table_text":
+        before, marker, after = body.partition("\nrow: ")
+        if marker:
+            context, body = before + marker, after
+    elif body.startswith("章节：") and "\n\n" in body:
+        before, marker, after = body.partition("\n\n")
+        context, body = before + marker, after
+    return split_embedding_text(body, budget, context=context)
 
 
 def _source_type(content_type: str, file_name: str):
@@ -389,7 +477,7 @@ def _crosses_page_boundary(buffer: list[tuple[str, object]], block) -> bool:
     return buffered_page is not None and buffered_page != current_page
 
 
-def _split_text(text: str, max_chars: int) -> list[str]:
+def _split_text(text: str, max_chars: int, *, prefer_sentences: bool = False) -> list[str]:
     if len(text) <= max_chars:
         return [text]
 
@@ -398,9 +486,19 @@ def _split_text(text: str, max_chars: int) -> list[str]:
     separators = "\n;；。！？，, "
     while len(remaining) > max_chars:
         boundary = max_chars
-        nearby_break = max(
-            remaining.rfind(separator, max_chars // 2, max_chars) for separator in separators
-        )
+        nearby_break = -1
+        if prefer_sentences:
+            nearby_break = max(
+                (
+                    match.end() - 1
+                    for match in _SENTENCE_END.finditer(remaining, max_chars // 2, max_chars)
+                ),
+                default=-1,
+            )
+        if nearby_break < 0:
+            nearby_break = max(
+                remaining.rfind(separator, max_chars // 2, max_chars) for separator in separators
+            )
         if nearby_break >= max_chars // 2:
             boundary = nearby_break + 1
         parts.append(remaining[:boundary])

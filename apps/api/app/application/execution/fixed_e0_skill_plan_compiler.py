@@ -12,10 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Final, Protocol
 
-from app.application.execution.execution_control_context import (
-    ExecutionScopeViolation,
-    bind_execution_plan,
-)
+from app.application.execution.execution_control_context import ExecutionScopeViolation, bind_execution_plan
 from app.application.skills.skill_catalog_provider import BuiltInSkillCatalogProvider
 from app.core.config import FeatureFlags
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan

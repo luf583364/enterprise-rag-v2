@@ -44,6 +44,38 @@ export interface LogisticsDataQueryResponseV1 extends Omit<SalesDataQueryRespons
 export type DataQueryRequestV1 = SalesDataQueryRequestV1 | LogisticsDataQueryRequestV1;
 export type DataQueryResponseV1 = SalesDataQueryResponseV1 | LogisticsDataQueryResponseV1;
 
+export type PeriodRuleId = "period_sales_volume" | "period_sales_orders" | "period_sales_amount"
+  | "period_sales_payable" | "period_logistics_overview";
+export type PeriodGrain = "day" | "week" | "month";
+
+export interface PeriodDataQuery {
+  schema_version: "period-data-query.v1";
+  rule_id: PeriodRuleId;
+  rule_version: "1";
+  definition_hash: string;
+  period_start: string;
+  period_end_exclusive: string;
+  granularity: PeriodGrain;
+}
+
+export interface PeriodDataResult extends Omit<PeriodDataQuery, "schema_version" | "rule_version"> {
+  schema_version: "period-data-result.v1";
+  source_id: string;
+  request_id: string;
+  trace_id: string;
+  content_hash: string;
+  receipt_id: string;
+  data_version: string;
+  data_as_of: string;
+  verified_at: string;
+  expires_at: string;
+  snapshot_state: "created" | "updated" | "reused";
+  title: string;
+  summary: string[];
+  columns: string[];
+  rows: { label: string; cells: string[]; bar_percent: number | null }[];
+}
+
 export interface DataQueryRule {
   rule_id: string;
   source_id: string;

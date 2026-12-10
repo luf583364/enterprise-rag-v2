@@ -76,7 +76,7 @@ function isActive(to: string): boolean {
   color: var(--console-rail-text);
   border-right: 1px solid var(--console-rail-border);
   overflow: hidden;
-
+  
 }
 .rail.collapsed {
   width: var(--workspace-sidebar-w-collapsed, 60px);

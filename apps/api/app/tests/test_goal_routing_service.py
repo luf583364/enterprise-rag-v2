@@ -13,9 +13,7 @@ from app.application.reporting.report_request_resolver import (
     REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,
     ReportRequestResolver,
 )
-from app.application.conversation.legacy_execution_intent_adapter import (
-    LegacyExecutionIntentAdapter,
-)
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
@@ -190,6 +188,7 @@ def _service(
     relative_time_enabled: bool = False,
     attachment_full_text_analysis_enabled: bool = False,
     attachment_targeted_retrieval_enabled: bool = False,
+    sales_report_specialist_enabled: bool = False,
     temporary_attachment_scope_resolver: _TemporaryAttachmentScopeResolver | None = None,
     governed_standard_reports_v1_enabled: bool = False,
     understanding_version: Literal["v1", "v2"] = "v1",
@@ -204,6 +203,7 @@ def _service(
         relative_time_enabled=relative_time_enabled,
         attachment_full_text_analysis_enabled=attachment_full_text_analysis_enabled,
         attachment_targeted_retrieval_enabled=attachment_targeted_retrieval_enabled,
+        sales_report_specialist_enabled=sales_report_specialist_enabled,
         goal_routing_enabled=goal_enabled,
         authorized_scope_enabled=scope_enabled,
         clock=lambda: NOW,
@@ -286,9 +286,7 @@ def test_calendar_half_comparison_resolves_before_goals_are_constructed() -> Non
         candidate, _packet(query)
     )
     goals = _service(_Model(response))._build_goals(
-        request_id="half-year-comparison",
-        candidate=candidate,
-        resolved=resolved,
+        request_id="half-year-comparison", candidate=candidate, resolved=resolved,
         attachment_refs=(),
     )
 

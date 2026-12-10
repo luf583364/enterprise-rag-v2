@@ -7,15 +7,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.application.analysis.attachment_full_text_analysis import (
-    AttachmentFullTextAnalysisCoordinator,
-)
-from app.application.delivery.attachment_full_text_delivery import (
-    AttachmentFullTextDeliveryCoordinator,
-)
-from app.application.analysis.attachment_semantic_analysis_strategy import (
-    AttachmentSemanticAnalysisStrategy,
-)
+from app.application.analysis.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
+from app.application.delivery.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
+from app.application.analysis.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
 from app.application.delivery.answer_view_projector_v1 import (
     DeterministicAnswerViewProjectorV1,
     attachment_compatibility_text,
@@ -166,33 +160,20 @@ class _DocumentResultVerifier(Verifier):
         # the shared truth-only Verifier must still expose a missing port elsewhere.
         assert analysis_input.directive.resolved_query == _request().directive.resolved_query
         expected = {
-            (
-                AttachmentDocumentContentV2.model_validate(item["document"]).claim_text
-                if item.get("document")
-                else AttachmentRecordSetV1.model_validate(item["record_set"]).claim_text
-            )
-            for item in json.loads(proposal_response(analysis_input.evidence.items[0].evidence_id))[
-                "claims"
-            ]
+            (AttachmentDocumentContentV2.model_validate(item['document']).claim_text
+             if item.get('document') else AttachmentRecordSetV1.model_validate(item['record_set']).claim_text)
+            for item in json.loads(proposal_response(analysis_input.evidence.items[0].evidence_id))['claims']
         }
-        visible = tuple(
-            claim
-            for claim in candidates.claims
-            if claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}
-        )
+        visible = tuple(claim for claim in candidates.claims
+                        if claim.verification_mode in {'semantic_entailment', 'premise_bound_interpretation'})
         assert {claim.text for claim in visible} == expected
         return AttachmentRequestCoverageV1(
             analysis_input_hash=analysis_input.analysis_input_hash,
             candidate_set_hash=candidates.candidate_set_hash,
-            items=tuple(
-                AttachmentRequirementCoverageV1(
-                    requirement_id=key,
-                    requirement=text,
-                    status="answered",
-                    claim_ids=tuple(claim.claim_id for claim in visible),
-                )
-                for key, text in request_coverage_units(analysis_input.directive)
-            ),
+            items=tuple(AttachmentRequirementCoverageV1(
+                requirement_id=key, requirement=text, status='answered',
+                claim_ids=tuple(claim.claim_id for claim in visible))
+                for key, text in request_coverage_units(analysis_input.directive)),
         )
 
 
@@ -206,9 +187,7 @@ def document_result(*, reject_records=False, reject_step=None, projector_templat
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
     assert result.artifact is not None
     delivery = AttachmentFullTextDeliveryCoordinator(
-        projector=DeterministicAnswerViewProjectorV1(
-            attachment_document_template_enabled=projector_template
-        ),
+        projector=DeterministicAnswerViewProjectorV1(attachment_document_template_enabled=projector_template),
     ).deliver(
         request.evidence,
         result.artifact,
@@ -222,11 +201,10 @@ def document_result(*, reject_records=False, reject_step=None, projector_templat
 
 def test_verified_record_table_and_grouped_outline_preserve_all_values_and_order():
     result, view, verifier = document_result()
-    assert view.status == "ready"
+    assert view.status == 'ready'
     assert result.artifact.request_coverage.failure_code is None
     assert not result.artifact.request_coverage.missing(
-        {claim.claim_id for claim in result.artifact.snapshot_result.snapshot.verified_claims}
-    )
+        {claim.claim_id for claim in result.artifact.snapshot_result.snapshot.verified_claims})
     records = AttachmentRecordSetV1.model_validate(RECORDS)
     assert records.claim_text in verifier.claims
     assert len(result.analysis_output.verified_data_views) == 1

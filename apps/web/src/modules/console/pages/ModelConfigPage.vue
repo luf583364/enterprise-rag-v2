@@ -22,6 +22,7 @@ import { modelAccessApi, type ModelDestination } from "@/api/modelAccess";
 import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
 import type { NetworkAvailabilityV1 } from "@shared/networkPolicy";
 import type {
+  CatalogSnapshotV1,
   ConnectionDraftV1,
   ConnectionWriteV1,
   EnvironmentModelConfigurationV1,
@@ -60,6 +61,7 @@ const drawerOpen = ref(false),
 const initialProviderKey = ref<string>();
 const editingMode = computed(() => destinations.value.find(item => item.destination_id === editing.value?.destination_id)?.network_mode ?? "connected");
 const providerSearch = ref("");
+const catalogChecks = ref<Record<string, { revision: number; request: Promise<CatalogSnapshotV1>; snapshot?: CatalogSnapshotV1; failed?: boolean }>>({});
 const tab = ref("services"),
   reason = ref("");
 const selectedMode = ref<ModelNetworkMode>("connected");
@@ -225,6 +227,7 @@ watch(
     drawerOpen.value = false;
     initialProviderKey.value = undefined;
     providerSearch.value = "";
+    catalogChecks.value = {};
     pendingBindings.value = false;
     reason.value = "";
     error.value = "";
@@ -326,12 +329,52 @@ async function load() {
     destinations.value = destinationList;
     releases.value = history.items;
     nextCursor.value = history.next_cursor;
+    checkCloudCatalogs();
     void refreshAvailability();
   } catch (caught) {
     if (current === lifetime) error.value = displayError(caught);
   } finally {
     if (current === lifetime) loading.value = false;
   }
+}
+function checkCloudCatalogs() {
+  if (!canManage.value || !auth.hasCapability("network.external_model.use")) return;
+  const current = lifetime;
+  for (const connection of modelConnections.value) {
+    const id = connection.connection_id;
+    const provider = providers.value.find(item => item.provider_key === connection.provider_key);
+    if (!provider || provider.catalog_discovery === "unsupported" || connection.adapter_id === "jina_rerank" ||
+        (provider.catalog_discovery === "authenticated" && !connection.credential_configured) ||
+        state.value?.disabled_connection_ids.includes(id) ||
+        !destinations.value.some(item => item.destination_id === connection.destination_id &&
+          item.destination_revision === connection.destination_revision && item.network_mode === "connected" &&
+          item.base_url === connection.base_url)) continue;
+    const request = modelAccessApi.refreshCatalog({ connection_id: id, connection_revision: connection.revision });
+    catalogChecks.value[id] = { revision: connection.revision, request };
+    void request.then(snapshot => {
+      if (current !== lifetime || catalogChecks.value[id]?.request !== request) return;
+      catalogChecks.value[id].snapshot = snapshot;
+    }, () => {
+      if (current === lifetime && catalogChecks.value[id]?.request === request)
+        catalogChecks.value[id].failed = true;
+    });
+  }
+}
+function catalogNotice(connection: ConnectionDraftV1) {
+  const check = catalogChecks.value[connection.connection_id];
+  const snapshot = check.snapshot;
+  if (check.failed || (snapshot && snapshot.refresh_state !== "fresh")) return "模型目录检查失败，可在“管理模型”中重试。";
+  if (!snapshot) return "正在检查云端模型目录…";
+  const configured = new Set(modelsOf(connection).map(item => item.model_id));
+  const candidates = snapshot.entries.filter(item => item.account_listed && !configured.has(item.model_id));
+  if (!candidates.length) return "已检查账号目录，暂无待添加模型。";
+  const examples = candidates.slice(0, 3).map(item => modelDisplayName(item, connection.provider_key)).join("、");
+  return `账号目录有 ${candidates.length} 个待添加模型（${examples}），可在“管理模型”中选择。`;
+}
+function acceptCatalog(connection: ConnectionDraftV1, snapshot: CatalogSnapshotV1) {
+  catalogChecks.value[connection.connection_id] = {
+    revision: connection.revision, request: Promise.resolve(snapshot), snapshot,
+  };
 }
 async function perform(action: (isCurrent: () => boolean) => Promise<void>) {
   const current = lifetime;
@@ -874,6 +917,7 @@ async function moreHistory() {
               <button v-if="active?.connections.some(item => item.connection_id === connection.connection_id)" :disabled="!canPublish || busy" @click="toggleConnection(connection)">{{ state.disabled_connection_ids.includes(connection.connection_id) ? '恢复' : '停用' }}</button>
             </div>
           </header>
+          <p v-if="catalogChecks[connection.connection_id]?.revision === connection.revision && !state?.disabled_connection_ids.includes(connection.connection_id)" class="muted" role="status">{{ catalogNotice(connection) }}</p>
           <table class="model-table">
             <caption class="sr-only">{{ connection.display_name }}的模型</caption><colgroup><col class="name-col"><col class="kind-col"><col class="state-col"><col class="action-col"></colgroup>
             <thead><tr><th>模型名称</th><th>模型类型</th><th>配置状态</th><th>操作</th></tr></thead>
@@ -993,6 +1037,8 @@ async function moreHistory() {
     :initial-provider-key="initialProviderKey" :initial-view="drawerView" :initial-model-id="editingModelId"
     :connection="editing" :models="modelsForEdit" :providers="addingSearch ? searchProviders : modelProviders" :destinations="destinations"
     :existing-connections="draft?.connections"
+    :opening-catalog="editing && catalogChecks[editing.connection_id]?.revision === editing.revision ? catalogChecks[editing.connection_id].request : undefined"
+    @catalog-refreshed="acceptCatalog"
     :can-activate="canActivateConnection && !addingSearch" :activation-hint="activationHint"
     :has-default-model="Boolean(editing && bindingFor('answer', editingMode))"
     :default-modes="bindings.filter(binding => binding.purpose_id === 'answer').map(binding => binding.network_mode)"

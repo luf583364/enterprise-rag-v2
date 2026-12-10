@@ -237,9 +237,7 @@ def _p95_metric(today: list[QueryLogRecord], yesterday: list[QueryLogRecord]) ->
 
 
 def _has_runtime_outcome(record: QueryLogRecord) -> bool:
-    return (
-        record.record_source == "runtime" and "REQUEST_OUTCOME_PENDING" not in record.reason_codes
-    )
+    return record.record_source == "runtime" and "REQUEST_OUTCOME_PENDING" not in record.reason_codes
 
 
 def _success_rate(records: list[QueryLogRecord]) -> float:

@@ -646,9 +646,7 @@ def _signals_from_route(
     domains: set[str] = set()
     entity_types: set[str] = set()
     for descriptor in descriptors:
-        equivalent = {
-            _normalize(term) for term in search_terms(effective_query, descriptor.resource_id)
-        }
+        equivalent = {_normalize(term) for term in search_terms(effective_query, descriptor.resource_id)}
         candidates = (
             descriptor.name,
             *descriptor.routing_terms,
@@ -657,9 +655,7 @@ def _signals_from_route(
         )
         for candidate in candidates:
             normalized_candidate = _normalize(candidate)
-            if normalized_candidate and (
-                normalized_candidate in normalized_query or normalized_candidate in equivalent
-            ):
+            if normalized_candidate and (normalized_candidate in normalized_query or normalized_candidate in equivalent):
                 terms.add(candidate)
         domains.update(
             domain

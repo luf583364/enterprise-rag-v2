@@ -36,7 +36,8 @@
   --c-copper-soft: #f5eadc;
   --c-ambient-sage: rgba(164, 203, 183, 0.3);
   --c-ambient-gold: rgba(220, 197, 155, 0.22);
-  --app-canvas: var(--c-bg);
+  --workspace-gradient-base: linear-gradient(116deg, #e5f0e9 0%, #f7f4eb 48%, #eee5d8 100%);
+  --app-canvas: var(--c-surface);
   --border-width: 0.5px;
   --control-height: 36px;
   --overlay-mask: rgb(20 26 34 / 28%);
@@ -115,6 +116,13 @@
   background: var(--app-canvas);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+:root[data-workspace-background="gradient"] {
+  --app-canvas:
+    radial-gradient(var(--workspace-glow-shape, circle) at 8% 18%, var(--c-ambient-sage), transparent var(--workspace-glow-start-fade, 30%)),
+    radial-gradient(var(--workspace-glow-shape, circle) at 91% 12%, var(--c-ambient-gold), transparent var(--workspace-glow-end-fade, 31%)),
+    var(--workspace-gradient-base);
 }
 
 * {

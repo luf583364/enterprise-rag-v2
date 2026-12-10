@@ -296,9 +296,8 @@ class ExportRequest(CamelModel):
     kind: Literal["badcases", "queries", "audit", "operation_snapshot"]
     fmt: Literal["jsonl", "csv", "json"] = "jsonl"
     limit: int = 1000
-    request_id: str | None = Field(
-        default=None, min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,255}$"
-    )
+    request_id: str | None = Field(default=None, min_length=1, max_length=256,
+                                  pattern=r"^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,255}$")
 
     @model_validator(mode="before")
     @classmethod

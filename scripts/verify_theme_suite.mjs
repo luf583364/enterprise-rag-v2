@@ -115,7 +115,7 @@ try {
   await page.locator('.auth-card').waitFor();
   await check('Login: four palettes, form draft and original decoration persist',async()=>{
     assert.equal(await page.locator('.background-toggle').getAttribute('aria-pressed'),'false');
-    assert.equal(await page.locator('.login-background').count(),0);
+    assert.equal(await page.locator('.login-background').count(),1);
     await page.locator('.background-toggle').click();
     await page.getByPlaceholder('请输入账号').fill('theme-preview');
     await page.getByPlaceholder('请输入密码').fill('not-a-real-password');
@@ -329,11 +329,18 @@ try {
     await page.screenshot({path:path.join(output,'people-violet.png')});
   });
   await check('Weak workspace motion honors reduced motion; grid stays static',async()=>{
+    assert.equal(await page.locator('.workspace-atmosphere').count(),0);
+    await page.locator('.theme-picker__trigger').click();
+    await page.getByRole('button',{name:'经典渐变',exact:true}).click();
+    await page.keyboard.press('Escape');
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await page.locator('.workspace-orbit-a').evaluate(el=>getComputedStyle(el).animationName),'none');
     await page.emulateMedia({reducedMotion:'no-preference'});
     assert.equal(await page.locator('.workspace-orbit-a').evaluate(el=>getComputedStyle(el).animationDuration),'56s');
     assert.equal(await page.locator('.workspace-grid').evaluate(el=>getComputedStyle(el).animationName),'none');
+    await page.locator('.theme-picker__trigger').click();
+    await page.getByRole('button',{name:'纯白（默认）',exact:true}).click();
+    await page.keyboard.press('Escape');
   });
   // Owner scope: desktop product only; no mobile adaptation or mobile acceptance gate.
   for(const width of [1440,1680,1920,2560,3840]){

@@ -77,9 +77,7 @@ class P0SalesAnalyticsApprovedEntityFields:
 
     def __init__(self, *, additional_fields=()):
         self._fields = self._APPROVED_FIELDS + tuple(additional_fields)
-        self._approved = frozenset(
-            (item.source_id, item.logical_field_ref) for item in self._fields
-        )
+        self._approved = frozenset((item.source_id, item.logical_field_ref) for item in self._fields)
 
     def is_logical_field_approved(self, source_id: str, logical_field_ref: str) -> bool:
         return (source_id.strip(), logical_field_ref.strip()) in self._approved

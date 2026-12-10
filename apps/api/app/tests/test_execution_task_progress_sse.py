@@ -112,9 +112,7 @@ def test_chat_progress_requires_both_switch_and_client_and_preserves_terminal_or
 
 @pytest.mark.parametrize("failure", [None, "analysis", "delivery"])
 def test_attachment_progress_preserves_profile_and_failure_stage(monkeypatch, failure):
-    from app.application.orchestration.attachment_primary_dispatcher import (
-        AttachmentPrimaryDispatcherError,
-    )
+    from app.application.orchestration.attachment_primary_dispatcher import AttachmentPrimaryDispatcherError
 
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(

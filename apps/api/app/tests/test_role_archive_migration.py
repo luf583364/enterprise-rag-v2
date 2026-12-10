@@ -37,7 +37,6 @@ def test_role_archive_migration_preserves_roles_and_clean_downgrade(tmp_path):
             dict(row)
             for row in connection.execute(text("SELECT * FROM roles ORDER BY role_id")).mappings()
         ]
-    # Isolate the archive revision from later revisions that change role grants.
     command.upgrade(config, "20261019_0056")
     with engine.connect() as connection:
         after = [
@@ -53,6 +52,12 @@ def test_role_archive_migration_preserves_roles_and_clean_downgrade(tmp_path):
     assert not {"archived_at", "deleted_at"} & {
         c["name"] for c in inspect(engine).get_columns("roles")
     }
+    with engine.connect() as connection:
+        assert [
+            dict(row)
+            for row in connection.execute(text("SELECT * FROM roles ORDER BY role_id")).mappings()
+        ] == before
+        assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
 
 @pytest.mark.parametrize("deleted", [False, True])

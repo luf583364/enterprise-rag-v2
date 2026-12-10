@@ -1,71 +1,30 @@
 """Content warnings are scoped metadata, never an automatic publication mutation."""
-
 import pytest
 
-from app.application.knowledge_base.knowledge_base_operations_service import (
-    KnowledgeBaseDocumentCatalog,
-)
+from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseDocumentCatalog
 from app.domain.knowledge_base.documents import DocumentRevision, KnowledgeBaseDocument
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.tests.test_knowledge_base_publish_workflow import (
-    ADMIN_AUTHORIZATION,
-    LATER,
-    NOW,
-    _PublishHarness,
-    _ReleaseReader,
-    _content,
+    ADMIN_AUTHORIZATION, LATER, NOW, _PublishHarness, _ReleaseReader, _content,
 )
 
 
 def catalog_service():
     base = _content(1)
     item = base.manifest[0]
-    items = tuple(
-        item.model_copy(
-            update={
-                "document_id": f"doc-{n}",
-                "revision_id": f"revision-{n}",
-                "display_name": "same-name.pdf",
-                "content_hash": ("b" if n == 4 else "a") * 64,
-                "enabled": n != 3,
-            }
-        )
-        for n in range(1, 5)
-    )
-    content = type(base).model_validate(
-        {
-            **base.model_dump(mode="json"),
-            "manifest": [item.model_dump(mode="json") for item in items],
-        }
-    )
-    service = _PublishHarness(
-        knowledge_base=KnowledgeBase(kb_id="kb-a", name="Synthetic", collection_name="synthetic"),
-        content=content,
-        active_release=None,
-    )
-    service._releases = _ReleaseReader(
-        (content,),
-        revisions=tuple(
-            DocumentRevision(
-                revision_id=i.revision_id,
-                document_id=i.document_id,
-                kb_id="kb-a",
-                revision_number=i.revision_number,
-                content_hash=i.content_hash,
-                byte_size=1,
-                media_type="application/pdf",
-                storage_ref="synthetic/unused",
-                created_at=NOW,
-                retain_until=LATER,
-            )
-            for i in items
-        ),
-        documents=tuple(
-            KnowledgeBaseDocument(document_id=i.document_id, kb_id="kb-a", created_at=NOW)
-            for i in items
-        ),
-    )
+    items = tuple(item.model_copy(update={"document_id": f"doc-{n}", "revision_id": f"revision-{n}",
+        "display_name": "same-name.pdf", "content_hash": ("b" if n == 4 else "a") * 64,
+        "enabled": n != 3}) for n in range(1, 5))
+    content = type(base).model_validate({**base.model_dump(mode="json"),
+        "manifest": [item.model_dump(mode="json") for item in items]})
+    service = _PublishHarness(knowledge_base=KnowledgeBase(kb_id="kb-a", name="Synthetic", collection_name="synthetic"),
+        content=content, active_release=None)
+    service._releases = _ReleaseReader((content,),
+        revisions=tuple(DocumentRevision(revision_id=i.revision_id, document_id=i.document_id, kb_id="kb-a",
+            revision_number=i.revision_number, content_hash=i.content_hash, byte_size=1, media_type="application/pdf",
+            storage_ref="synthetic/unused", created_at=NOW, retain_until=LATER) for i in items),
+        documents=tuple(KnowledgeBaseDocument(document_id=i.document_id, kb_id="kb-a", created_at=NOW) for i in items))
     return service
 
 

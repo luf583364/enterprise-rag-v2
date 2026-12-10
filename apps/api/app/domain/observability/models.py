@@ -145,6 +145,7 @@ class QueryLogRecord(BaseModel):
 
 class AuditRecord(BaseModel):
     request_id: str
+    actor_id: str | None = None
     workspace_trace_id: str | None = None
     ts: str = Field(default_factory=utc_now_iso)
     db_slot: str

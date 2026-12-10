@@ -24,6 +24,7 @@ from app.domain.query_routing.query_envelope import (
     SalesDataQueryV1,
     LogisticsDataQueryV1,
     StructuredDataQueryEnvelopeV1,
+    PeriodDataQueryV1,
 )
 from app.schemas.chat_ingress import ChatIngressRequest, ChatIngressRequestV2, ChatIngressRequestV3
 
@@ -62,7 +63,7 @@ class QueryEnvelopeService:
 
     def build_data_query(
         self,
-        ingress: SalesDataQueryV1 | LogisticsDataQueryV1,
+        ingress: SalesDataQueryV1 | LogisticsDataQueryV1 | PeriodDataQueryV1,
         *,
         principal: IdentityPrincipal,
         authorization_context: AuthorizationContext,

@@ -5,13 +5,9 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.application.execution.governed_analytics_execution_v2 import (
-    dynamic_analytics_execution_budget,
-)
+from app.application.execution.governed_analytics_execution_v2 import dynamic_analytics_execution_budget
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import (
-    GovernedAnalyticsExecutionNodeV4,
-)
+from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import GovernedAnalyticsExecutionNodeV4
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.execution.synthetic_planning_producer import BuiltinSyntheticSalesProducer
 from app.domain.agent_run.execution_loop import (

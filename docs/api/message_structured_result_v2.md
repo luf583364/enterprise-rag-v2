@@ -3,7 +3,7 @@
 ## Purpose
 
 `message-structured-result.v2` is the persisted chat-message projection for a
-final governed `AnswerViewModelV1`. The live SSE path and history hydration path
+final governed `AnswerViewModelV1` or `AnswerViewModelV2`. The live SSE path and history hydration path
 must consume the same model; neither the server nor the frontend may reconstruct
 tables, citations, metrics, or other blocks from Markdown after refresh.
 
@@ -12,12 +12,18 @@ tables, citations, metrics, or other blocks from Markdown after refresh.
 ```text
 MessageStructuredResultV2
   version = "message-structured-result.v2"
-  answer_view_model: AnswerViewModelV1
+  answer_view_model: AnswerViewModelV1 | AnswerViewModelV2
+  attachment_analysis_request?: { message: string, attachment_refs: string[] } | null
+  office_skill_run?: OfficeSkillRunEventV1 | null
+  agent_files?: AgentFilesEvent | null
+  execution_progress?: ExecutionTaskProgressV2 | null
   shipment_followup?: string | null
 ```
 
-The complete `AnswerViewModelV1` contract is defined in
-`docs/api/answer_view_model_v1.md`.
+The view's `schema_version` selects the
+[V1](answer_view_model_v1.md) or [V2](answer_view_model_v2.md) contract. Older
+stored messages can omit optional fields. The HTTP history response may
+serialize absent optional fields as null.
 
 The optional `shipment_followup` field is defined by the
 [attachment/shipment decision](../decisions/2026-11-07-order-shipment-detail-and-resume.md).

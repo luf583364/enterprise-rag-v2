@@ -6,11 +6,11 @@ not contain connection details, physical table names, SQL, or credentials.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_serializer, model_validator
 
 from app.domain.agent_run.versioned_refs import (
     COMPOSITE_DATA_PROFILE_V1_SCHEMA_VERSION,
@@ -27,6 +27,43 @@ LF_VALIDATION_PROFILE_FAMILY = "lf-validation.v1"
 LF_ACCEPTANCE_PROFILE_FAMILY = "lf-acceptance.v1"
 SQLITE_VALIDATION_PROFILE_FAMILY = "sqlite-validation.v1"
 CROSS_SOURCE_NOT_ATOMIC = "CROSS_SOURCE_NOT_ATOMIC"
+LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE = "LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE"
+
+
+class LfPeriodCoverageV1(ContractModel):
+    """Inclusive calendar months verified against the actor's published profile."""
+
+    requested_first_month: date
+    requested_last_month: date
+    covered_first_month: date
+    covered_last_month: date
+
+    @model_validator(mode="after")
+    def _outside_coverage(self):
+        months = (
+            self.requested_first_month, self.requested_last_month,
+            self.covered_first_month, self.covered_last_month,
+        )
+        if any(month.day != 1 for month in months):
+            raise ValueError("coverage bounds must be calendar months")
+        if self.requested_first_month > self.requested_last_month or self.covered_first_month > self.covered_last_month:
+            raise ValueError("coverage bounds must be ordered")
+        if self.covered_first_month <= self.requested_first_month and self.requested_last_month <= self.covered_last_month:
+            raise ValueError("requested period falls inside coverage")
+        return self
+
+
+class OptionalLfPeriodCoverage(ContractModel):
+    period_coverage: LfPeriodCoverageV1 | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_coverage(self, handler):
+        # Existing sealed results/statuses must keep their original canonical hashes.
+        fields = handler(self)
+        if self.period_coverage is None:
+            fields.pop("period_coverage", None)
+        return fields
+
 
 Sha256 = Annotated[
     str,

@@ -11,8 +11,9 @@ import brandSealUrl from "@/assets/dhe-brand-seal-transparent.png";
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
-const username = ref("");
-const password = ref("");
+const demoUser = import.meta.env.VITE_SHOWCASE_VISITOR;
+const username = ref(demoUser || "");
+const password = ref(import.meta.env.VITE_SHOWCASE_PASSPHRASE || "");
 const showPassword = ref(false);
 const canSubmit = computed(() => username.value.trim().length >= 3 && password.value.length > 0 && !auth.loading);
 const backgroundKey = "dhe.login-background";
@@ -49,7 +50,7 @@ async function submitLogin(): Promise<void> {
 
 <template>
   <section class="login-page" :class="{ 'has-gradient': gradientBackground }">
-    <div v-if="gradientBackground" class="login-background" aria-hidden="true">
+    <div class="login-background" aria-hidden="true">
       <div class="ambient-grid" />
       <span class="signal-line signal-line-one" />
       <span class="signal-line signal-line-two" />
@@ -94,7 +95,7 @@ async function submitLogin(): Promise<void> {
         <header>
           <div><p class="eyebrow">ACCOUNT ACCESS</p><h2>登录工作台</h2></div>
         </header>
-        <p class="hint">请输入管理员分配的账号和密码。</p>
+        <p class="hint">{{ demoUser ? "公开只读演示 · 已填入访客账号，直接进入即可体验合成数据。" : "请输入管理员分配的账号和密码。" }}</p>
         <form :aria-busy="auth.loading" @submit.prevent="submitLogin">
           <label>
             <span>账号</span>
@@ -125,8 +126,9 @@ async function submitLogin(): Promise<void> {
     radial-gradient(circle at 88% 10%, rgb(220 197 155 / 27%), transparent 33%),
     linear-gradient(116deg, #e5f0e9 0%, #f7f4eb 48%, #eee5d8 100%);
 }
-.login-background { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.login-background::before {
+.login-background { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: .6; }
+.has-gradient .login-background { opacity: 1; }
+.has-gradient .login-background::before {
   content: "";
   position: absolute;
   inset: -20%;
@@ -161,7 +163,7 @@ async function submitLogin(): Promise<void> {
 @keyframes login-node-pulse { 0%, 100% { opacity: .3; transform: scale(.8); } 50% { opacity: .8; transform: scale(1); } }
 @keyframes login-card-orbit { from { transform: translateY(-50%) rotate(0deg); } to { transform: translateY(-50%) rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .login-background::before, .ambient-grid, .signal-line, .signal-node, .card-aura { animation: none !important; }
+  .has-gradient .login-background::before, .ambient-grid, .signal-line, .signal-node, .card-aura { animation: none !important; }
 }
  .login-shell { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 568px); align-items: center; gap: clamp(64px, 5.2vw, 96px); width: min(1440px, calc(100% - 112px)); min-height: calc(100dvh - 100px); margin: auto; padding: 48px 0 64px; }
 .login-masthead { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 100px; margin: 0 clamp(24px, 4vw, 72px); border-bottom: var(--border-width) solid var(--c-border-strong); }

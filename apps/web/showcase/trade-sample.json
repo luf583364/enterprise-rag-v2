@@ -1,0 +1,3223 @@
+{
+  "asOf": "2025-12-31",
+  "documents": [
+    {
+      "id": "KB-01",
+      "title": "出口订单交接规范",
+      "team": "销售运营",
+      "paragraphs": [
+        "订单确认后，销售应在两个工作日内提交交接单，注明产品、数量、目的港和承诺发运日期。",
+        "出口交接单需要附商业发票、装箱清单及客户确认的规格单。缺少规格单时暂停发运。",
+        "变更目的港需要销售与物流共同确认，并在交接单中记录变更时间。"
+      ]
+    },
+    {
+      "id": "KB-02",
+      "title": "物流异常与签收指引",
+      "team": "物流调度",
+      "paragraphs": [
+        "运输延误超过两个工作日，调度应创建异常记录并通知销售。记录预计到港日期和承运方反馈。",
+        "货物签收后一个工作日内归档签收凭证，并回填订单号和运单号。",
+        "部分签收的批次应分开登记实收数量；剩余数量继续保留在途状态。"
+      ]
+    },
+    {
+      "id": "KB-03",
+      "title": "销售指标口径说明",
+      "team": "经营分析",
+      "paragraphs": [
+        "销售额按订单日期统计，以人民币计价，计算方式为销售数量乘以单价。运费独立核算。",
+        "销售订单数按订单号去重。已签收数量只统计已签收运单；同一订单可以分批发运。",
+        "月度分析按自然月汇总。展示台的销售、物流及外贸明细共享同一批模拟订单。"
+      ]
+    },
+    {
+      "id": "KB-04",
+      "title": "外贸线索复核手册",
+      "team": "外贸运营",
+      "paragraphs": [
+        "外贸采购线索先按目的地和产品筛选，再核对订单批次和公开样本的计量单位。",
+        "采购重量以吨记录。不同市场的样本量应分别统计，不能由单笔采购推断全年需求。",
+        "演示贸易记录由模拟出口订单生成，交易发生日期取订单确认日。"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "question": "出口交接单需要哪些材料？",
+      "docId": "KB-01",
+      "paragraph": 1
+    },
+    {
+      "question": "运输延误怎么处理？",
+      "docId": "KB-02",
+      "paragraph": 0
+    },
+    {
+      "question": "销售额如何计算？",
+      "docId": "KB-03",
+      "paragraph": 0
+    },
+    {
+      "question": "外贸采购线索怎么筛选？",
+      "docId": "KB-04",
+      "paragraph": 0
+    }
+  ],
+  "orders": [
+    {
+      "id": "DEMO-S001",
+      "date": "2025-01-02",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PP 注塑料",
+      "tonnes": 15,
+      "unitPrice": 7250,
+      "amount": 108750
+    },
+    {
+      "id": "DEMO-S002",
+      "date": "2025-01-04",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 22,
+      "unitPrice": 8120,
+      "amount": 178640
+    },
+    {
+      "id": "DEMO-S003",
+      "date": "2025-01-06",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "ABS 通用料",
+      "tonnes": 29,
+      "unitPrice": 10800,
+      "amount": 313200
+    },
+    {
+      "id": "DEMO-S004",
+      "date": "2025-01-08",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PP 注塑料",
+      "tonnes": 36,
+      "unitPrice": 7250,
+      "amount": 261000
+    },
+    {
+      "id": "DEMO-S005",
+      "date": "2025-01-10",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 43,
+      "unitPrice": 8120,
+      "amount": 349160
+    },
+    {
+      "id": "DEMO-S006",
+      "date": "2025-01-12",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 50,
+      "unitPrice": 10800,
+      "amount": 540000
+    },
+    {
+      "id": "DEMO-S007",
+      "date": "2025-01-14",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PP 注塑料",
+      "tonnes": 57,
+      "unitPrice": 7250,
+      "amount": 413250
+    },
+    {
+      "id": "DEMO-S008",
+      "date": "2025-01-16",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 18,
+      "unitPrice": 8120,
+      "amount": 146160
+    },
+    {
+      "id": "DEMO-S009",
+      "date": "2025-02-02",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 18,
+      "unitPrice": 8120,
+      "amount": 146160
+    },
+    {
+      "id": "DEMO-S010",
+      "date": "2025-02-04",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "ABS 通用料",
+      "tonnes": 25,
+      "unitPrice": 10800,
+      "amount": 270000
+    },
+    {
+      "id": "DEMO-S011",
+      "date": "2025-02-06",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PP 注塑料",
+      "tonnes": 32,
+      "unitPrice": 7250,
+      "amount": 232000
+    },
+    {
+      "id": "DEMO-S012",
+      "date": "2025-02-08",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 39,
+      "unitPrice": 8120,
+      "amount": 316680
+    },
+    {
+      "id": "DEMO-S013",
+      "date": "2025-02-10",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 46,
+      "unitPrice": 10800,
+      "amount": 496800
+    },
+    {
+      "id": "DEMO-S014",
+      "date": "2025-02-12",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PP 注塑料",
+      "tonnes": 53,
+      "unitPrice": 7250,
+      "amount": 384250
+    },
+    {
+      "id": "DEMO-S015",
+      "date": "2025-02-14",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 14,
+      "unitPrice": 8120,
+      "amount": 113680
+    },
+    {
+      "id": "DEMO-S016",
+      "date": "2025-02-16",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "ABS 通用料",
+      "tonnes": 21,
+      "unitPrice": 10800,
+      "amount": 226800
+    },
+    {
+      "id": "DEMO-S017",
+      "date": "2025-02-18",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PP 注塑料",
+      "tonnes": 28,
+      "unitPrice": 7250,
+      "amount": 203000
+    },
+    {
+      "id": "DEMO-S018",
+      "date": "2025-03-02",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PE 薄膜料",
+      "tonnes": 21,
+      "unitPrice": 8120,
+      "amount": 170520
+    },
+    {
+      "id": "DEMO-S019",
+      "date": "2025-03-04",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "ABS 通用料",
+      "tonnes": 28,
+      "unitPrice": 10800,
+      "amount": 302400
+    },
+    {
+      "id": "DEMO-S020",
+      "date": "2025-03-06",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 35,
+      "unitPrice": 7250,
+      "amount": 253750
+    },
+    {
+      "id": "DEMO-S021",
+      "date": "2025-03-08",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 42,
+      "unitPrice": 8120,
+      "amount": 341040
+    },
+    {
+      "id": "DEMO-S022",
+      "date": "2025-03-10",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "ABS 通用料",
+      "tonnes": 49,
+      "unitPrice": 10800,
+      "amount": 529200
+    },
+    {
+      "id": "DEMO-S023",
+      "date": "2025-03-12",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 56,
+      "unitPrice": 7250,
+      "amount": 406000
+    },
+    {
+      "id": "DEMO-S024",
+      "date": "2025-03-14",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PE 薄膜料",
+      "tonnes": 17,
+      "unitPrice": 8120,
+      "amount": 138040
+    },
+    {
+      "id": "DEMO-S025",
+      "date": "2025-03-16",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "ABS 通用料",
+      "tonnes": 24,
+      "unitPrice": 10800,
+      "amount": 259200
+    },
+    {
+      "id": "DEMO-S026",
+      "date": "2025-03-18",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 31,
+      "unitPrice": 7250,
+      "amount": 224750
+    },
+    {
+      "id": "DEMO-S027",
+      "date": "2025-03-20",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 38,
+      "unitPrice": 8120,
+      "amount": 308560
+    },
+    {
+      "id": "DEMO-S028",
+      "date": "2025-04-02",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "ABS 通用料",
+      "tonnes": 24,
+      "unitPrice": 10800,
+      "amount": 259200
+    },
+    {
+      "id": "DEMO-S029",
+      "date": "2025-04-04",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 31,
+      "unitPrice": 7250,
+      "amount": 224750
+    },
+    {
+      "id": "DEMO-S030",
+      "date": "2025-04-06",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 38,
+      "unitPrice": 8120,
+      "amount": 308560
+    },
+    {
+      "id": "DEMO-S031",
+      "date": "2025-04-08",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "ABS 通用料",
+      "tonnes": 45,
+      "unitPrice": 10800,
+      "amount": 486000
+    },
+    {
+      "id": "DEMO-S032",
+      "date": "2025-04-10",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 52,
+      "unitPrice": 7250,
+      "amount": 377000
+    },
+    {
+      "id": "DEMO-S033",
+      "date": "2025-04-12",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PE 薄膜料",
+      "tonnes": 13,
+      "unitPrice": 8120,
+      "amount": 105560
+    },
+    {
+      "id": "DEMO-S034",
+      "date": "2025-04-14",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "ABS 通用料",
+      "tonnes": 20,
+      "unitPrice": 10800,
+      "amount": 216000
+    },
+    {
+      "id": "DEMO-S035",
+      "date": "2025-04-16",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 27,
+      "unitPrice": 7250,
+      "amount": 195750
+    },
+    {
+      "id": "DEMO-S036",
+      "date": "2025-04-18",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 34,
+      "unitPrice": 8120,
+      "amount": 276080
+    },
+    {
+      "id": "DEMO-S037",
+      "date": "2025-04-20",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "ABS 通用料",
+      "tonnes": 41,
+      "unitPrice": 10800,
+      "amount": 442800
+    },
+    {
+      "id": "DEMO-S038",
+      "date": "2025-04-22",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 48,
+      "unitPrice": 7250,
+      "amount": 348000
+    },
+    {
+      "id": "DEMO-S039",
+      "date": "2025-05-02",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 27,
+      "unitPrice": 10800,
+      "amount": 291600
+    },
+    {
+      "id": "DEMO-S040",
+      "date": "2025-05-04",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 34,
+      "unitPrice": 7250,
+      "amount": 246500
+    },
+    {
+      "id": "DEMO-S041",
+      "date": "2025-05-06",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PE 薄膜料",
+      "tonnes": 41,
+      "unitPrice": 8120,
+      "amount": 332920
+    },
+    {
+      "id": "DEMO-S042",
+      "date": "2025-05-08",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 48,
+      "unitPrice": 10800,
+      "amount": 518400
+    },
+    {
+      "id": "DEMO-S043",
+      "date": "2025-05-10",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PP 注塑料",
+      "tonnes": 55,
+      "unitPrice": 7250,
+      "amount": 398750
+    },
+    {
+      "id": "DEMO-S044",
+      "date": "2025-05-12",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PE 薄膜料",
+      "tonnes": 16,
+      "unitPrice": 8120,
+      "amount": 129920
+    },
+    {
+      "id": "DEMO-S045",
+      "date": "2025-05-14",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 23,
+      "unitPrice": 10800,
+      "amount": 248400
+    },
+    {
+      "id": "DEMO-S046",
+      "date": "2025-05-16",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 30,
+      "unitPrice": 7250,
+      "amount": 217500
+    },
+    {
+      "id": "DEMO-S047",
+      "date": "2025-05-18",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PE 薄膜料",
+      "tonnes": 37,
+      "unitPrice": 8120,
+      "amount": 300440
+    },
+    {
+      "id": "DEMO-S048",
+      "date": "2025-05-20",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 44,
+      "unitPrice": 10800,
+      "amount": 475200
+    },
+    {
+      "id": "DEMO-S049",
+      "date": "2025-05-22",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PP 注塑料",
+      "tonnes": 51,
+      "unitPrice": 7250,
+      "amount": 369750
+    },
+    {
+      "id": "DEMO-S050",
+      "date": "2025-05-24",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PE 薄膜料",
+      "tonnes": 12,
+      "unitPrice": 8120,
+      "amount": 97440
+    },
+    {
+      "id": "DEMO-S051",
+      "date": "2025-06-02",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 30,
+      "unitPrice": 7250,
+      "amount": 217500
+    },
+    {
+      "id": "DEMO-S052",
+      "date": "2025-06-04",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PE 薄膜料",
+      "tonnes": 37,
+      "unitPrice": 8120,
+      "amount": 300440
+    },
+    {
+      "id": "DEMO-S053",
+      "date": "2025-06-06",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 44,
+      "unitPrice": 10800,
+      "amount": 475200
+    },
+    {
+      "id": "DEMO-S054",
+      "date": "2025-06-08",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PP 注塑料",
+      "tonnes": 51,
+      "unitPrice": 7250,
+      "amount": 369750
+    },
+    {
+      "id": "DEMO-S055",
+      "date": "2025-06-10",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PE 薄膜料",
+      "tonnes": 12,
+      "unitPrice": 8120,
+      "amount": 97440
+    },
+    {
+      "id": "DEMO-S056",
+      "date": "2025-06-12",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 19,
+      "unitPrice": 10800,
+      "amount": 205200
+    },
+    {
+      "id": "DEMO-S057",
+      "date": "2025-06-14",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 26,
+      "unitPrice": 7250,
+      "amount": 188500
+    },
+    {
+      "id": "DEMO-S058",
+      "date": "2025-06-16",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PE 薄膜料",
+      "tonnes": 33,
+      "unitPrice": 8120,
+      "amount": 267960
+    },
+    {
+      "id": "DEMO-S059",
+      "date": "2025-06-18",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 40,
+      "unitPrice": 10800,
+      "amount": 432000
+    },
+    {
+      "id": "DEMO-S060",
+      "date": "2025-06-20",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PP 注塑料",
+      "tonnes": 47,
+      "unitPrice": 7250,
+      "amount": 340750
+    },
+    {
+      "id": "DEMO-S061",
+      "date": "2025-06-22",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PE 薄膜料",
+      "tonnes": 54,
+      "unitPrice": 8120,
+      "amount": 438480
+    },
+    {
+      "id": "DEMO-S062",
+      "date": "2025-06-24",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 15,
+      "unitPrice": 10800,
+      "amount": 162000
+    },
+    {
+      "id": "DEMO-S063",
+      "date": "2025-06-26",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 22,
+      "unitPrice": 7250,
+      "amount": 159500
+    },
+    {
+      "id": "DEMO-S064",
+      "date": "2025-07-02",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PP 注塑料",
+      "tonnes": 33,
+      "unitPrice": 7250,
+      "amount": 239250
+    },
+    {
+      "id": "DEMO-S065",
+      "date": "2025-07-04",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 40,
+      "unitPrice": 8120,
+      "amount": 324800
+    },
+    {
+      "id": "DEMO-S066",
+      "date": "2025-07-06",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "ABS 通用料",
+      "tonnes": 47,
+      "unitPrice": 10800,
+      "amount": 507600
+    },
+    {
+      "id": "DEMO-S067",
+      "date": "2025-07-08",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PP 注塑料",
+      "tonnes": 54,
+      "unitPrice": 7250,
+      "amount": 391500
+    },
+    {
+      "id": "DEMO-S068",
+      "date": "2025-07-10",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 15,
+      "unitPrice": 8120,
+      "amount": 121800
+    },
+    {
+      "id": "DEMO-S069",
+      "date": "2025-07-12",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 22,
+      "unitPrice": 10800,
+      "amount": 237600
+    },
+    {
+      "id": "DEMO-S070",
+      "date": "2025-07-14",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PP 注塑料",
+      "tonnes": 29,
+      "unitPrice": 7250,
+      "amount": 210250
+    },
+    {
+      "id": "DEMO-S071",
+      "date": "2025-08-02",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 36,
+      "unitPrice": 8120,
+      "amount": 292320
+    },
+    {
+      "id": "DEMO-S072",
+      "date": "2025-08-04",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "ABS 通用料",
+      "tonnes": 43,
+      "unitPrice": 10800,
+      "amount": 464400
+    },
+    {
+      "id": "DEMO-S073",
+      "date": "2025-08-06",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PP 注塑料",
+      "tonnes": 50,
+      "unitPrice": 7250,
+      "amount": 362500
+    },
+    {
+      "id": "DEMO-S074",
+      "date": "2025-08-08",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 57,
+      "unitPrice": 8120,
+      "amount": 462840
+    },
+    {
+      "id": "DEMO-S075",
+      "date": "2025-08-10",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 18,
+      "unitPrice": 10800,
+      "amount": 194400
+    },
+    {
+      "id": "DEMO-S076",
+      "date": "2025-08-12",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PP 注塑料",
+      "tonnes": 25,
+      "unitPrice": 7250,
+      "amount": 181250
+    },
+    {
+      "id": "DEMO-S077",
+      "date": "2025-08-14",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 32,
+      "unitPrice": 8120,
+      "amount": 259840
+    },
+    {
+      "id": "DEMO-S078",
+      "date": "2025-08-16",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "ABS 通用料",
+      "tonnes": 39,
+      "unitPrice": 10800,
+      "amount": 421200
+    },
+    {
+      "id": "DEMO-S079",
+      "date": "2025-09-02",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PE 薄膜料",
+      "tonnes": 39,
+      "unitPrice": 8120,
+      "amount": 316680
+    },
+    {
+      "id": "DEMO-S080",
+      "date": "2025-09-04",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "ABS 通用料",
+      "tonnes": 46,
+      "unitPrice": 10800,
+      "amount": 496800
+    },
+    {
+      "id": "DEMO-S081",
+      "date": "2025-09-06",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 53,
+      "unitPrice": 7250,
+      "amount": 384250
+    },
+    {
+      "id": "DEMO-S082",
+      "date": "2025-09-08",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 14,
+      "unitPrice": 8120,
+      "amount": 113680
+    },
+    {
+      "id": "DEMO-S083",
+      "date": "2025-09-10",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "ABS 通用料",
+      "tonnes": 21,
+      "unitPrice": 10800,
+      "amount": 226800
+    },
+    {
+      "id": "DEMO-S084",
+      "date": "2025-09-12",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 28,
+      "unitPrice": 7250,
+      "amount": 203000
+    },
+    {
+      "id": "DEMO-S085",
+      "date": "2025-09-14",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PE 薄膜料",
+      "tonnes": 35,
+      "unitPrice": 8120,
+      "amount": 284200
+    },
+    {
+      "id": "DEMO-S086",
+      "date": "2025-09-16",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "ABS 通用料",
+      "tonnes": 42,
+      "unitPrice": 10800,
+      "amount": 453600
+    },
+    {
+      "id": "DEMO-S087",
+      "date": "2025-09-18",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 49,
+      "unitPrice": 7250,
+      "amount": 355250
+    },
+    {
+      "id": "DEMO-S088",
+      "date": "2025-10-02",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "ABS 通用料",
+      "tonnes": 42,
+      "unitPrice": 10800,
+      "amount": 453600
+    },
+    {
+      "id": "DEMO-S089",
+      "date": "2025-10-04",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 49,
+      "unitPrice": 7250,
+      "amount": 355250
+    },
+    {
+      "id": "DEMO-S090",
+      "date": "2025-10-06",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 56,
+      "unitPrice": 8120,
+      "amount": 454720
+    },
+    {
+      "id": "DEMO-S091",
+      "date": "2025-10-08",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "ABS 通用料",
+      "tonnes": 17,
+      "unitPrice": 10800,
+      "amount": 183600
+    },
+    {
+      "id": "DEMO-S092",
+      "date": "2025-10-10",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 24,
+      "unitPrice": 7250,
+      "amount": 174000
+    },
+    {
+      "id": "DEMO-S093",
+      "date": "2025-10-12",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PE 薄膜料",
+      "tonnes": 31,
+      "unitPrice": 8120,
+      "amount": 251720
+    },
+    {
+      "id": "DEMO-S094",
+      "date": "2025-10-14",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "ABS 通用料",
+      "tonnes": 38,
+      "unitPrice": 10800,
+      "amount": 410400
+    },
+    {
+      "id": "DEMO-S095",
+      "date": "2025-10-16",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 45,
+      "unitPrice": 7250,
+      "amount": 326250
+    },
+    {
+      "id": "DEMO-S096",
+      "date": "2025-10-18",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PE 薄膜料",
+      "tonnes": 52,
+      "unitPrice": 8120,
+      "amount": 422240
+    },
+    {
+      "id": "DEMO-S097",
+      "date": "2025-10-20",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "ABS 通用料",
+      "tonnes": 13,
+      "unitPrice": 10800,
+      "amount": 140400
+    },
+    {
+      "id": "DEMO-S098",
+      "date": "2025-11-02",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 45,
+      "unitPrice": 10800,
+      "amount": 486000
+    },
+    {
+      "id": "DEMO-S099",
+      "date": "2025-11-04",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 52,
+      "unitPrice": 7250,
+      "amount": 377000
+    },
+    {
+      "id": "DEMO-S100",
+      "date": "2025-11-06",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PE 薄膜料",
+      "tonnes": 13,
+      "unitPrice": 8120,
+      "amount": 105560
+    },
+    {
+      "id": "DEMO-S101",
+      "date": "2025-11-08",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 20,
+      "unitPrice": 10800,
+      "amount": 216000
+    },
+    {
+      "id": "DEMO-S102",
+      "date": "2025-11-10",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PP 注塑料",
+      "tonnes": 27,
+      "unitPrice": 7250,
+      "amount": 195750
+    },
+    {
+      "id": "DEMO-S103",
+      "date": "2025-11-12",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PE 薄膜料",
+      "tonnes": 34,
+      "unitPrice": 8120,
+      "amount": 276080
+    },
+    {
+      "id": "DEMO-S104",
+      "date": "2025-11-14",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 41,
+      "unitPrice": 10800,
+      "amount": 442800
+    },
+    {
+      "id": "DEMO-S105",
+      "date": "2025-11-16",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 48,
+      "unitPrice": 7250,
+      "amount": 348000
+    },
+    {
+      "id": "DEMO-S106",
+      "date": "2025-11-18",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PE 薄膜料",
+      "tonnes": 55,
+      "unitPrice": 8120,
+      "amount": 446600
+    },
+    {
+      "id": "DEMO-S107",
+      "date": "2025-11-20",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 16,
+      "unitPrice": 10800,
+      "amount": 172800
+    },
+    {
+      "id": "DEMO-S108",
+      "date": "2025-11-22",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PP 注塑料",
+      "tonnes": 23,
+      "unitPrice": 7250,
+      "amount": 166750
+    },
+    {
+      "id": "DEMO-S109",
+      "date": "2025-12-02",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 48,
+      "unitPrice": 7250,
+      "amount": 348000
+    },
+    {
+      "id": "DEMO-S110",
+      "date": "2025-12-04",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PE 薄膜料",
+      "tonnes": 55,
+      "unitPrice": 8120,
+      "amount": 446600
+    },
+    {
+      "id": "DEMO-S111",
+      "date": "2025-12-06",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 16,
+      "unitPrice": 10800,
+      "amount": 172800
+    },
+    {
+      "id": "DEMO-S112",
+      "date": "2025-12-08",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PP 注塑料",
+      "tonnes": 23,
+      "unitPrice": 7250,
+      "amount": 166750
+    },
+    {
+      "id": "DEMO-S113",
+      "date": "2025-12-10",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PE 薄膜料",
+      "tonnes": 30,
+      "unitPrice": 8120,
+      "amount": 243600
+    },
+    {
+      "id": "DEMO-S114",
+      "date": "2025-12-12",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 37,
+      "unitPrice": 10800,
+      "amount": 399600
+    },
+    {
+      "id": "DEMO-S115",
+      "date": "2025-12-14",
+      "buyer": "青屿制造",
+      "market": "中国",
+      "product": "PP 注塑料",
+      "tonnes": 44,
+      "unitPrice": 7250,
+      "amount": 319000
+    },
+    {
+      "id": "DEMO-S116",
+      "date": "2025-12-16",
+      "buyer": "Atlas 样本商行",
+      "market": "新加坡",
+      "product": "PE 薄膜料",
+      "tonnes": 51,
+      "unitPrice": 8120,
+      "amount": 414120
+    },
+    {
+      "id": "DEMO-S117",
+      "date": "2025-12-18",
+      "buyer": "北岸包装",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 12,
+      "unitPrice": 10800,
+      "amount": 129600
+    },
+    {
+      "id": "DEMO-S118",
+      "date": "2025-12-20",
+      "buyer": "Sora 样本商社",
+      "market": "日本",
+      "product": "PP 注塑料",
+      "tonnes": 19,
+      "unitPrice": 7250,
+      "amount": 137750
+    },
+    {
+      "id": "DEMO-S119",
+      "date": "2025-12-22",
+      "buyer": "Luma 样本公司",
+      "market": "越南",
+      "product": "PE 薄膜料",
+      "tonnes": 26,
+      "unitPrice": 8120,
+      "amount": 211120
+    },
+    {
+      "id": "DEMO-S120",
+      "date": "2025-12-24",
+      "buyer": "湾桥材料",
+      "market": "中国",
+      "product": "ABS 通用料",
+      "tonnes": 33,
+      "unitPrice": 10800,
+      "amount": 356400
+    }
+  ],
+  "shipments": [
+    {
+      "id": "DEMO-L001",
+      "orderId": "DEMO-S001",
+      "port": "新加坡港",
+      "tonnes": 7,
+      "depart": "2025-01-03",
+      "arrival": "2025-01-15",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L002",
+      "orderId": "DEMO-S001",
+      "port": "新加坡港",
+      "tonnes": 8,
+      "depart": "2025-01-06",
+      "arrival": "2025-01-18",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L003",
+      "orderId": "DEMO-S002",
+      "port": "宁波",
+      "tonnes": 22,
+      "depart": "2025-01-05",
+      "arrival": "2025-01-08",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L004",
+      "orderId": "DEMO-S003",
+      "port": "大阪港",
+      "tonnes": 29,
+      "depart": "2025-01-07",
+      "arrival": "2025-01-19",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L005",
+      "orderId": "DEMO-S004",
+      "port": "海防港",
+      "tonnes": 36,
+      "depart": "2025-01-09",
+      "arrival": "2025-01-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L006",
+      "orderId": "DEMO-S005",
+      "port": "杭州",
+      "tonnes": 21,
+      "depart": "2025-01-11",
+      "arrival": "2025-01-14",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L007",
+      "orderId": "DEMO-S005",
+      "port": "杭州",
+      "tonnes": 22,
+      "depart": "2025-01-14",
+      "arrival": "2025-01-17",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L008",
+      "orderId": "DEMO-S006",
+      "port": "苏州",
+      "tonnes": 50,
+      "depart": "2025-01-13",
+      "arrival": "2025-01-16",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L009",
+      "orderId": "DEMO-S007",
+      "port": "新加坡港",
+      "tonnes": 57,
+      "depart": "2025-01-15",
+      "arrival": "2025-01-27",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L010",
+      "orderId": "DEMO-S008",
+      "port": "宁波",
+      "tonnes": 18,
+      "depart": "2025-01-17",
+      "arrival": "2025-01-20",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L011",
+      "orderId": "DEMO-S009",
+      "port": "宁波",
+      "tonnes": 9,
+      "depart": "2025-02-03",
+      "arrival": "2025-02-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L012",
+      "orderId": "DEMO-S009",
+      "port": "宁波",
+      "tonnes": 9,
+      "depart": "2025-02-06",
+      "arrival": "2025-02-09",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L013",
+      "orderId": "DEMO-S010",
+      "port": "大阪港",
+      "tonnes": 25,
+      "depart": "2025-02-05",
+      "arrival": "2025-02-17",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L014",
+      "orderId": "DEMO-S011",
+      "port": "海防港",
+      "tonnes": 32,
+      "depart": "2025-02-07",
+      "arrival": "2025-02-19",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L015",
+      "orderId": "DEMO-S012",
+      "port": "杭州",
+      "tonnes": 39,
+      "depart": "2025-02-09",
+      "arrival": "2025-02-12",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L016",
+      "orderId": "DEMO-S013",
+      "port": "苏州",
+      "tonnes": 23,
+      "depart": "2025-02-11",
+      "arrival": "2025-02-14",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L017",
+      "orderId": "DEMO-S013",
+      "port": "苏州",
+      "tonnes": 23,
+      "depart": "2025-02-14",
+      "arrival": "2025-02-17",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L018",
+      "orderId": "DEMO-S014",
+      "port": "新加坡港",
+      "tonnes": 53,
+      "depart": "2025-02-13",
+      "arrival": "2025-02-25",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L019",
+      "orderId": "DEMO-S015",
+      "port": "宁波",
+      "tonnes": 14,
+      "depart": "2025-02-15",
+      "arrival": "2025-02-18",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L020",
+      "orderId": "DEMO-S016",
+      "port": "大阪港",
+      "tonnes": 21,
+      "depart": "2025-02-17",
+      "arrival": "2025-03-01",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L021",
+      "orderId": "DEMO-S017",
+      "port": "海防港",
+      "tonnes": 14,
+      "depart": "2025-02-19",
+      "arrival": "2025-03-03",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L022",
+      "orderId": "DEMO-S017",
+      "port": "海防港",
+      "tonnes": 14,
+      "depart": "2025-02-22",
+      "arrival": "2025-03-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L023",
+      "orderId": "DEMO-S018",
+      "port": "大阪港",
+      "tonnes": 21,
+      "depart": "2025-03-03",
+      "arrival": "2025-03-15",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L024",
+      "orderId": "DEMO-S019",
+      "port": "海防港",
+      "tonnes": 28,
+      "depart": "2025-03-05",
+      "arrival": "2025-03-17",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L025",
+      "orderId": "DEMO-S020",
+      "port": "杭州",
+      "tonnes": 35,
+      "depart": "2025-03-07",
+      "arrival": "2025-03-10",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L026",
+      "orderId": "DEMO-S021",
+      "port": "苏州",
+      "tonnes": 21,
+      "depart": "2025-03-09",
+      "arrival": "2025-03-12",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L027",
+      "orderId": "DEMO-S021",
+      "port": "苏州",
+      "tonnes": 21,
+      "depart": "2025-03-12",
+      "arrival": "2025-03-15",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L028",
+      "orderId": "DEMO-S022",
+      "port": "新加坡港",
+      "tonnes": 49,
+      "depart": "2025-03-11",
+      "arrival": "2025-03-23",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L029",
+      "orderId": "DEMO-S023",
+      "port": "宁波",
+      "tonnes": 56,
+      "depart": "2025-03-13",
+      "arrival": "2025-03-16",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L030",
+      "orderId": "DEMO-S024",
+      "port": "大阪港",
+      "tonnes": 17,
+      "depart": "2025-03-15",
+      "arrival": "2025-03-27",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L031",
+      "orderId": "DEMO-S025",
+      "port": "海防港",
+      "tonnes": 12,
+      "depart": "2025-03-17",
+      "arrival": "2025-03-29",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L032",
+      "orderId": "DEMO-S025",
+      "port": "海防港",
+      "tonnes": 12,
+      "depart": "2025-03-20",
+      "arrival": "2025-04-01",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L033",
+      "orderId": "DEMO-S026",
+      "port": "杭州",
+      "tonnes": 31,
+      "depart": "2025-03-19",
+      "arrival": "2025-03-22",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L034",
+      "orderId": "DEMO-S027",
+      "port": "苏州",
+      "tonnes": 38,
+      "depart": "2025-03-21",
+      "arrival": "2025-03-24",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L035",
+      "orderId": "DEMO-S028",
+      "port": "海防港",
+      "tonnes": 24,
+      "depart": "2025-04-03",
+      "arrival": "2025-04-15",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L036",
+      "orderId": "DEMO-S029",
+      "port": "杭州",
+      "tonnes": 15,
+      "depart": "2025-04-05",
+      "arrival": "2025-04-08",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L037",
+      "orderId": "DEMO-S029",
+      "port": "杭州",
+      "tonnes": 16,
+      "depart": "2025-04-08",
+      "arrival": "2025-04-11",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L038",
+      "orderId": "DEMO-S030",
+      "port": "苏州",
+      "tonnes": 38,
+      "depart": "2025-04-07",
+      "arrival": "2025-04-10",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L039",
+      "orderId": "DEMO-S031",
+      "port": "新加坡港",
+      "tonnes": 45,
+      "depart": "2025-04-09",
+      "arrival": "2025-04-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L040",
+      "orderId": "DEMO-S032",
+      "port": "宁波",
+      "tonnes": 52,
+      "depart": "2025-04-11",
+      "arrival": "2025-04-14",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L041",
+      "orderId": "DEMO-S033",
+      "port": "大阪港",
+      "tonnes": 6,
+      "depart": "2025-04-13",
+      "arrival": "2025-04-25",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L042",
+      "orderId": "DEMO-S033",
+      "port": "大阪港",
+      "tonnes": 7,
+      "depart": "2025-04-16",
+      "arrival": "2025-04-28",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L043",
+      "orderId": "DEMO-S034",
+      "port": "海防港",
+      "tonnes": 20,
+      "depart": "2025-04-15",
+      "arrival": "2025-04-27",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L044",
+      "orderId": "DEMO-S035",
+      "port": "杭州",
+      "tonnes": 27,
+      "depart": "2025-04-17",
+      "arrival": "2025-04-20",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L045",
+      "orderId": "DEMO-S036",
+      "port": "苏州",
+      "tonnes": 34,
+      "depart": "2025-04-19",
+      "arrival": "2025-04-22",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L046",
+      "orderId": "DEMO-S037",
+      "port": "新加坡港",
+      "tonnes": 20,
+      "depart": "2025-04-21",
+      "arrival": "2025-05-03",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L047",
+      "orderId": "DEMO-S037",
+      "port": "新加坡港",
+      "tonnes": 21,
+      "depart": "2025-04-24",
+      "arrival": "2025-05-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L048",
+      "orderId": "DEMO-S038",
+      "port": "宁波",
+      "tonnes": 48,
+      "depart": "2025-04-23",
+      "arrival": "2025-04-26",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L049",
+      "orderId": "DEMO-S039",
+      "port": "杭州",
+      "tonnes": 27,
+      "depart": "2025-05-03",
+      "arrival": "2025-05-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L050",
+      "orderId": "DEMO-S040",
+      "port": "苏州",
+      "tonnes": 34,
+      "depart": "2025-05-05",
+      "arrival": "2025-05-08",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L051",
+      "orderId": "DEMO-S041",
+      "port": "新加坡港",
+      "tonnes": 20,
+      "depart": "2025-05-07",
+      "arrival": "2025-05-19",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L052",
+      "orderId": "DEMO-S041",
+      "port": "新加坡港",
+      "tonnes": 21,
+      "depart": "2025-05-10",
+      "arrival": "2025-05-22",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L053",
+      "orderId": "DEMO-S042",
+      "port": "宁波",
+      "tonnes": 48,
+      "depart": "2025-05-09",
+      "arrival": "2025-05-12",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L054",
+      "orderId": "DEMO-S043",
+      "port": "大阪港",
+      "tonnes": 55,
+      "depart": "2025-05-11",
+      "arrival": "2025-05-23",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L055",
+      "orderId": "DEMO-S044",
+      "port": "海防港",
+      "tonnes": 16,
+      "depart": "2025-05-13",
+      "arrival": "2025-05-25",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L056",
+      "orderId": "DEMO-S045",
+      "port": "杭州",
+      "tonnes": 11,
+      "depart": "2025-05-15",
+      "arrival": "2025-05-18",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L057",
+      "orderId": "DEMO-S045",
+      "port": "杭州",
+      "tonnes": 12,
+      "depart": "2025-05-18",
+      "arrival": "2025-05-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L058",
+      "orderId": "DEMO-S046",
+      "port": "苏州",
+      "tonnes": 30,
+      "depart": "2025-05-17",
+      "arrival": "2025-05-20",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L059",
+      "orderId": "DEMO-S047",
+      "port": "新加坡港",
+      "tonnes": 37,
+      "depart": "2025-05-19",
+      "arrival": "2025-05-31",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L060",
+      "orderId": "DEMO-S048",
+      "port": "宁波",
+      "tonnes": 44,
+      "depart": "2025-05-21",
+      "arrival": "2025-05-24",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L061",
+      "orderId": "DEMO-S049",
+      "port": "大阪港",
+      "tonnes": 25,
+      "depart": "2025-05-23",
+      "arrival": "2025-06-04",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L062",
+      "orderId": "DEMO-S049",
+      "port": "大阪港",
+      "tonnes": 26,
+      "depart": "2025-05-26",
+      "arrival": "2025-06-07",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L063",
+      "orderId": "DEMO-S050",
+      "port": "海防港",
+      "tonnes": 12,
+      "depart": "2025-05-25",
+      "arrival": "2025-06-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L064",
+      "orderId": "DEMO-S051",
+      "port": "苏州",
+      "tonnes": 30,
+      "depart": "2025-06-03",
+      "arrival": "2025-06-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L065",
+      "orderId": "DEMO-S052",
+      "port": "新加坡港",
+      "tonnes": 37,
+      "depart": "2025-06-05",
+      "arrival": "2025-06-17",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L066",
+      "orderId": "DEMO-S053",
+      "port": "宁波",
+      "tonnes": 22,
+      "depart": "2025-06-07",
+      "arrival": "2025-06-10",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L067",
+      "orderId": "DEMO-S053",
+      "port": "宁波",
+      "tonnes": 22,
+      "depart": "2025-06-10",
+      "arrival": "2025-06-13",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L068",
+      "orderId": "DEMO-S054",
+      "port": "大阪港",
+      "tonnes": 51,
+      "depart": "2025-06-09",
+      "arrival": "2025-06-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L069",
+      "orderId": "DEMO-S055",
+      "port": "海防港",
+      "tonnes": 12,
+      "depart": "2025-06-11",
+      "arrival": "2025-06-23",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L070",
+      "orderId": "DEMO-S056",
+      "port": "杭州",
+      "tonnes": 19,
+      "depart": "2025-06-13",
+      "arrival": "2025-06-16",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L071",
+      "orderId": "DEMO-S057",
+      "port": "苏州",
+      "tonnes": 13,
+      "depart": "2025-06-15",
+      "arrival": "2025-06-18",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L072",
+      "orderId": "DEMO-S057",
+      "port": "苏州",
+      "tonnes": 13,
+      "depart": "2025-06-18",
+      "arrival": "2025-06-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L073",
+      "orderId": "DEMO-S058",
+      "port": "新加坡港",
+      "tonnes": 33,
+      "depart": "2025-06-17",
+      "arrival": "2025-06-29",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L074",
+      "orderId": "DEMO-S059",
+      "port": "宁波",
+      "tonnes": 40,
+      "depart": "2025-06-19",
+      "arrival": "2025-06-22",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L075",
+      "orderId": "DEMO-S060",
+      "port": "大阪港",
+      "tonnes": 47,
+      "depart": "2025-06-21",
+      "arrival": "2025-07-03",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L076",
+      "orderId": "DEMO-S061",
+      "port": "海防港",
+      "tonnes": 27,
+      "depart": "2025-06-23",
+      "arrival": "2025-07-05",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L077",
+      "orderId": "DEMO-S061",
+      "port": "海防港",
+      "tonnes": 27,
+      "depart": "2025-06-26",
+      "arrival": "2025-07-08",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L078",
+      "orderId": "DEMO-S062",
+      "port": "杭州",
+      "tonnes": 15,
+      "depart": "2025-06-25",
+      "arrival": "2025-06-28",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L079",
+      "orderId": "DEMO-S063",
+      "port": "苏州",
+      "tonnes": 22,
+      "depart": "2025-06-27",
+      "arrival": "2025-06-30",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L080",
+      "orderId": "DEMO-S064",
+      "port": "新加坡港",
+      "tonnes": 33,
+      "depart": "2025-07-03",
+      "arrival": "2025-07-15",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L081",
+      "orderId": "DEMO-S065",
+      "port": "宁波",
+      "tonnes": 20,
+      "depart": "2025-07-05",
+      "arrival": "2025-07-08",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L082",
+      "orderId": "DEMO-S065",
+      "port": "宁波",
+      "tonnes": 20,
+      "depart": "2025-07-08",
+      "arrival": "2025-07-11",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L083",
+      "orderId": "DEMO-S066",
+      "port": "大阪港",
+      "tonnes": 47,
+      "depart": "2025-07-07",
+      "arrival": "2025-07-19",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L084",
+      "orderId": "DEMO-S067",
+      "port": "海防港",
+      "tonnes": 54,
+      "depart": "2025-07-09",
+      "arrival": "2025-07-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L085",
+      "orderId": "DEMO-S068",
+      "port": "杭州",
+      "tonnes": 15,
+      "depart": "2025-07-11",
+      "arrival": "2025-07-14",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L086",
+      "orderId": "DEMO-S069",
+      "port": "苏州",
+      "tonnes": 11,
+      "depart": "2025-07-13",
+      "arrival": "2025-07-16",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L087",
+      "orderId": "DEMO-S069",
+      "port": "苏州",
+      "tonnes": 11,
+      "depart": "2025-07-16",
+      "arrival": "2025-07-19",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L088",
+      "orderId": "DEMO-S070",
+      "port": "新加坡港",
+      "tonnes": 29,
+      "depart": "2025-07-15",
+      "arrival": "2025-07-27",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L089",
+      "orderId": "DEMO-S071",
+      "port": "宁波",
+      "tonnes": 36,
+      "depart": "2025-08-03",
+      "arrival": "2025-08-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L090",
+      "orderId": "DEMO-S072",
+      "port": "大阪港",
+      "tonnes": 43,
+      "depart": "2025-08-05",
+      "arrival": "2025-08-17",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L091",
+      "orderId": "DEMO-S073",
+      "port": "海防港",
+      "tonnes": 25,
+      "depart": "2025-08-07",
+      "arrival": "2025-08-19",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L092",
+      "orderId": "DEMO-S073",
+      "port": "海防港",
+      "tonnes": 25,
+      "depart": "2025-08-10",
+      "arrival": "2025-08-22",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L093",
+      "orderId": "DEMO-S074",
+      "port": "杭州",
+      "tonnes": 57,
+      "depart": "2025-08-09",
+      "arrival": "2025-08-12",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L094",
+      "orderId": "DEMO-S075",
+      "port": "苏州",
+      "tonnes": 18,
+      "depart": "2025-08-11",
+      "arrival": "2025-08-14",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L095",
+      "orderId": "DEMO-S076",
+      "port": "新加坡港",
+      "tonnes": 25,
+      "depart": "2025-08-13",
+      "arrival": "2025-08-25",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L096",
+      "orderId": "DEMO-S077",
+      "port": "宁波",
+      "tonnes": 16,
+      "depart": "2025-08-15",
+      "arrival": "2025-08-18",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L097",
+      "orderId": "DEMO-S077",
+      "port": "宁波",
+      "tonnes": 16,
+      "depart": "2025-08-18",
+      "arrival": "2025-08-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L098",
+      "orderId": "DEMO-S078",
+      "port": "大阪港",
+      "tonnes": 39,
+      "depart": "2025-08-17",
+      "arrival": "2025-08-29",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L099",
+      "orderId": "DEMO-S079",
+      "port": "大阪港",
+      "tonnes": 39,
+      "depart": "2025-09-03",
+      "arrival": "2025-09-15",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L100",
+      "orderId": "DEMO-S080",
+      "port": "海防港",
+      "tonnes": 46,
+      "depart": "2025-09-05",
+      "arrival": "2025-09-17",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L101",
+      "orderId": "DEMO-S081",
+      "port": "杭州",
+      "tonnes": 26,
+      "depart": "2025-09-07",
+      "arrival": "2025-09-10",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L102",
+      "orderId": "DEMO-S081",
+      "port": "杭州",
+      "tonnes": 27,
+      "depart": "2025-09-10",
+      "arrival": "2025-09-13",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L103",
+      "orderId": "DEMO-S082",
+      "port": "苏州",
+      "tonnes": 14,
+      "depart": "2025-09-09",
+      "arrival": "2025-09-12",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L104",
+      "orderId": "DEMO-S083",
+      "port": "新加坡港",
+      "tonnes": 21,
+      "depart": "2025-09-11",
+      "arrival": "2025-09-23",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L105",
+      "orderId": "DEMO-S084",
+      "port": "宁波",
+      "tonnes": 28,
+      "depart": "2025-09-13",
+      "arrival": "2025-09-16",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L106",
+      "orderId": "DEMO-S085",
+      "port": "大阪港",
+      "tonnes": 17,
+      "depart": "2025-09-15",
+      "arrival": "2025-09-27",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L107",
+      "orderId": "DEMO-S085",
+      "port": "大阪港",
+      "tonnes": 18,
+      "depart": "2025-09-18",
+      "arrival": "2025-09-30",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L108",
+      "orderId": "DEMO-S086",
+      "port": "海防港",
+      "tonnes": 42,
+      "depart": "2025-09-17",
+      "arrival": "2025-09-29",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L109",
+      "orderId": "DEMO-S087",
+      "port": "杭州",
+      "tonnes": 49,
+      "depart": "2025-09-19",
+      "arrival": "2025-09-22",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L110",
+      "orderId": "DEMO-S088",
+      "port": "海防港",
+      "tonnes": 42,
+      "depart": "2025-10-03",
+      "arrival": "2025-10-15",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L111",
+      "orderId": "DEMO-S089",
+      "port": "杭州",
+      "tonnes": 24,
+      "depart": "2025-10-05",
+      "arrival": "2025-10-08",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L112",
+      "orderId": "DEMO-S089",
+      "port": "杭州",
+      "tonnes": 25,
+      "depart": "2025-10-08",
+      "arrival": "2025-10-11",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L113",
+      "orderId": "DEMO-S090",
+      "port": "苏州",
+      "tonnes": 56,
+      "depart": "2025-10-07",
+      "arrival": "2025-10-10",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L114",
+      "orderId": "DEMO-S091",
+      "port": "新加坡港",
+      "tonnes": 17,
+      "depart": "2025-10-09",
+      "arrival": "2025-10-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L115",
+      "orderId": "DEMO-S092",
+      "port": "宁波",
+      "tonnes": 24,
+      "depart": "2025-10-11",
+      "arrival": "2025-10-14",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L116",
+      "orderId": "DEMO-S093",
+      "port": "大阪港",
+      "tonnes": 15,
+      "depart": "2025-10-13",
+      "arrival": "2025-10-25",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L117",
+      "orderId": "DEMO-S093",
+      "port": "大阪港",
+      "tonnes": 16,
+      "depart": "2025-10-16",
+      "arrival": "2025-10-28",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L118",
+      "orderId": "DEMO-S094",
+      "port": "海防港",
+      "tonnes": 38,
+      "depart": "2025-10-15",
+      "arrival": "2025-10-27",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L119",
+      "orderId": "DEMO-S095",
+      "port": "杭州",
+      "tonnes": 45,
+      "depart": "2025-10-17",
+      "arrival": "2025-10-20",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L120",
+      "orderId": "DEMO-S096",
+      "port": "苏州",
+      "tonnes": 52,
+      "depart": "2025-10-19",
+      "arrival": "2025-10-22",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L121",
+      "orderId": "DEMO-S097",
+      "port": "新加坡港",
+      "tonnes": 6,
+      "depart": "2025-10-21",
+      "arrival": "2025-11-02",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L122",
+      "orderId": "DEMO-S097",
+      "port": "新加坡港",
+      "tonnes": 7,
+      "depart": "2025-10-24",
+      "arrival": "2025-11-05",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L123",
+      "orderId": "DEMO-S098",
+      "port": "杭州",
+      "tonnes": 45,
+      "depart": "2025-11-03",
+      "arrival": "2025-11-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L124",
+      "orderId": "DEMO-S099",
+      "port": "苏州",
+      "tonnes": 52,
+      "depart": "2025-11-05",
+      "arrival": "2025-11-08",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L125",
+      "orderId": "DEMO-S100",
+      "port": "新加坡港",
+      "tonnes": 13,
+      "depart": "2025-11-07",
+      "arrival": "2025-11-19",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L126",
+      "orderId": "DEMO-S101",
+      "port": "宁波",
+      "tonnes": 10,
+      "depart": "2025-11-09",
+      "arrival": "2025-11-12",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L127",
+      "orderId": "DEMO-S101",
+      "port": "宁波",
+      "tonnes": 10,
+      "depart": "2025-11-12",
+      "arrival": "2025-11-15",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L128",
+      "orderId": "DEMO-S102",
+      "port": "大阪港",
+      "tonnes": 27,
+      "depart": "2025-11-11",
+      "arrival": "2025-11-23",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L129",
+      "orderId": "DEMO-S103",
+      "port": "海防港",
+      "tonnes": 34,
+      "depart": "2025-11-13",
+      "arrival": "2025-11-25",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L130",
+      "orderId": "DEMO-S104",
+      "port": "杭州",
+      "tonnes": 41,
+      "depart": "2025-11-15",
+      "arrival": "2025-11-18",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L131",
+      "orderId": "DEMO-S105",
+      "port": "苏州",
+      "tonnes": 24,
+      "depart": "2025-11-17",
+      "arrival": "2025-11-20",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L132",
+      "orderId": "DEMO-S105",
+      "port": "苏州",
+      "tonnes": 24,
+      "depart": "2025-11-20",
+      "arrival": "2025-11-23",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L133",
+      "orderId": "DEMO-S106",
+      "port": "新加坡港",
+      "tonnes": 55,
+      "depart": "2025-11-19",
+      "arrival": "2025-12-01",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L134",
+      "orderId": "DEMO-S107",
+      "port": "宁波",
+      "tonnes": 16,
+      "depart": "2025-11-21",
+      "arrival": "2025-11-24",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L135",
+      "orderId": "DEMO-S108",
+      "port": "大阪港",
+      "tonnes": 23,
+      "depart": "2025-11-23",
+      "arrival": "2025-12-05",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L136",
+      "orderId": "DEMO-S109",
+      "port": "苏州",
+      "tonnes": 24,
+      "depart": "2025-12-03",
+      "arrival": "2025-12-06",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L137",
+      "orderId": "DEMO-S109",
+      "port": "苏州",
+      "tonnes": 24,
+      "depart": "2025-12-06",
+      "arrival": "2025-12-09",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L138",
+      "orderId": "DEMO-S110",
+      "port": "新加坡港",
+      "tonnes": 55,
+      "depart": "2025-12-05",
+      "arrival": "2025-12-17",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L139",
+      "orderId": "DEMO-S111",
+      "port": "宁波",
+      "tonnes": 16,
+      "depart": "2025-12-07",
+      "arrival": "2025-12-10",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L140",
+      "orderId": "DEMO-S112",
+      "port": "大阪港",
+      "tonnes": 23,
+      "depart": "2025-12-09",
+      "arrival": "2025-12-21",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L141",
+      "orderId": "DEMO-S113",
+      "port": "海防港",
+      "tonnes": 15,
+      "depart": "2025-12-11",
+      "arrival": "2025-12-23",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L142",
+      "orderId": "DEMO-S113",
+      "port": "海防港",
+      "tonnes": 15,
+      "depart": "2025-12-14",
+      "arrival": "2025-12-26",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L143",
+      "orderId": "DEMO-S114",
+      "port": "杭州",
+      "tonnes": 37,
+      "depart": "2025-12-13",
+      "arrival": "2025-12-16",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L144",
+      "orderId": "DEMO-S115",
+      "port": "苏州",
+      "tonnes": 44,
+      "depart": "2025-12-15",
+      "arrival": "2025-12-18",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L145",
+      "orderId": "DEMO-S116",
+      "port": "新加坡港",
+      "tonnes": 51,
+      "depart": "2025-12-17",
+      "arrival": "2025-12-29",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L146",
+      "orderId": "DEMO-S117",
+      "port": "宁波",
+      "tonnes": 6,
+      "depart": "2025-12-19",
+      "arrival": "2025-12-22",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L147",
+      "orderId": "DEMO-S117",
+      "port": "宁波",
+      "tonnes": 6,
+      "depart": "2025-12-22",
+      "arrival": "2025-12-25",
+      "status": "已签收"
+    },
+    {
+      "id": "DEMO-L148",
+      "orderId": "DEMO-S118",
+      "port": "大阪港",
+      "tonnes": 19,
+      "depart": "2025-12-21",
+      "arrival": "2026-01-02",
+      "status": "在途"
+    },
+    {
+      "id": "DEMO-L149",
+      "orderId": "DEMO-S119",
+      "port": "海防港",
+      "tonnes": 26,
+      "depart": "2025-12-23",
+      "arrival": "2026-01-04",
+      "status": "在途"
+    },
+    {
+      "id": "DEMO-L150",
+      "orderId": "DEMO-S120",
+      "port": "杭州",
+      "tonnes": 33,
+      "depart": "2025-12-25",
+      "arrival": "2025-12-28",
+      "status": "已签收"
+    }
+  ],
+  "trades": [
+    {
+      "id": "DEMO-T001",
+      "orderId": "DEMO-S001",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PP 注塑料",
+      "date": "2025-01-02",
+      "tonnes": 15
+    },
+    {
+      "id": "DEMO-T002",
+      "orderId": "DEMO-S003",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "ABS 通用料",
+      "date": "2025-01-06",
+      "tonnes": 29
+    },
+    {
+      "id": "DEMO-T003",
+      "orderId": "DEMO-S004",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PP 注塑料",
+      "date": "2025-01-08",
+      "tonnes": 36
+    },
+    {
+      "id": "DEMO-T004",
+      "orderId": "DEMO-S007",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PP 注塑料",
+      "date": "2025-01-14",
+      "tonnes": 57
+    },
+    {
+      "id": "DEMO-T005",
+      "orderId": "DEMO-S010",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "ABS 通用料",
+      "date": "2025-02-04",
+      "tonnes": 25
+    },
+    {
+      "id": "DEMO-T006",
+      "orderId": "DEMO-S011",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PP 注塑料",
+      "date": "2025-02-06",
+      "tonnes": 32
+    },
+    {
+      "id": "DEMO-T007",
+      "orderId": "DEMO-S014",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PP 注塑料",
+      "date": "2025-02-12",
+      "tonnes": 53
+    },
+    {
+      "id": "DEMO-T008",
+      "orderId": "DEMO-S016",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "ABS 通用料",
+      "date": "2025-02-16",
+      "tonnes": 21
+    },
+    {
+      "id": "DEMO-T009",
+      "orderId": "DEMO-S017",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PP 注塑料",
+      "date": "2025-02-18",
+      "tonnes": 28
+    },
+    {
+      "id": "DEMO-T010",
+      "orderId": "DEMO-S018",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PE 薄膜料",
+      "date": "2025-03-02",
+      "tonnes": 21
+    },
+    {
+      "id": "DEMO-T011",
+      "orderId": "DEMO-S019",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "ABS 通用料",
+      "date": "2025-03-04",
+      "tonnes": 28
+    },
+    {
+      "id": "DEMO-T012",
+      "orderId": "DEMO-S022",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "ABS 通用料",
+      "date": "2025-03-10",
+      "tonnes": 49
+    },
+    {
+      "id": "DEMO-T013",
+      "orderId": "DEMO-S024",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PE 薄膜料",
+      "date": "2025-03-14",
+      "tonnes": 17
+    },
+    {
+      "id": "DEMO-T014",
+      "orderId": "DEMO-S025",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "ABS 通用料",
+      "date": "2025-03-16",
+      "tonnes": 24
+    },
+    {
+      "id": "DEMO-T015",
+      "orderId": "DEMO-S028",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "ABS 通用料",
+      "date": "2025-04-02",
+      "tonnes": 24
+    },
+    {
+      "id": "DEMO-T016",
+      "orderId": "DEMO-S031",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "ABS 通用料",
+      "date": "2025-04-08",
+      "tonnes": 45
+    },
+    {
+      "id": "DEMO-T017",
+      "orderId": "DEMO-S033",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PE 薄膜料",
+      "date": "2025-04-12",
+      "tonnes": 13
+    },
+    {
+      "id": "DEMO-T018",
+      "orderId": "DEMO-S034",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "ABS 通用料",
+      "date": "2025-04-14",
+      "tonnes": 20
+    },
+    {
+      "id": "DEMO-T019",
+      "orderId": "DEMO-S037",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "ABS 通用料",
+      "date": "2025-04-20",
+      "tonnes": 41
+    },
+    {
+      "id": "DEMO-T020",
+      "orderId": "DEMO-S041",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PE 薄膜料",
+      "date": "2025-05-06",
+      "tonnes": 41
+    },
+    {
+      "id": "DEMO-T021",
+      "orderId": "DEMO-S043",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PP 注塑料",
+      "date": "2025-05-10",
+      "tonnes": 55
+    },
+    {
+      "id": "DEMO-T022",
+      "orderId": "DEMO-S044",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PE 薄膜料",
+      "date": "2025-05-12",
+      "tonnes": 16
+    },
+    {
+      "id": "DEMO-T023",
+      "orderId": "DEMO-S047",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PE 薄膜料",
+      "date": "2025-05-18",
+      "tonnes": 37
+    },
+    {
+      "id": "DEMO-T024",
+      "orderId": "DEMO-S049",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PP 注塑料",
+      "date": "2025-05-22",
+      "tonnes": 51
+    },
+    {
+      "id": "DEMO-T025",
+      "orderId": "DEMO-S050",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PE 薄膜料",
+      "date": "2025-05-24",
+      "tonnes": 12
+    },
+    {
+      "id": "DEMO-T026",
+      "orderId": "DEMO-S052",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PE 薄膜料",
+      "date": "2025-06-04",
+      "tonnes": 37
+    },
+    {
+      "id": "DEMO-T027",
+      "orderId": "DEMO-S054",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PP 注塑料",
+      "date": "2025-06-08",
+      "tonnes": 51
+    },
+    {
+      "id": "DEMO-T028",
+      "orderId": "DEMO-S055",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PE 薄膜料",
+      "date": "2025-06-10",
+      "tonnes": 12
+    },
+    {
+      "id": "DEMO-T029",
+      "orderId": "DEMO-S058",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PE 薄膜料",
+      "date": "2025-06-16",
+      "tonnes": 33
+    },
+    {
+      "id": "DEMO-T030",
+      "orderId": "DEMO-S060",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PP 注塑料",
+      "date": "2025-06-20",
+      "tonnes": 47
+    },
+    {
+      "id": "DEMO-T031",
+      "orderId": "DEMO-S061",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PE 薄膜料",
+      "date": "2025-06-22",
+      "tonnes": 54
+    },
+    {
+      "id": "DEMO-T032",
+      "orderId": "DEMO-S064",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PP 注塑料",
+      "date": "2025-07-02",
+      "tonnes": 33
+    },
+    {
+      "id": "DEMO-T033",
+      "orderId": "DEMO-S066",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "ABS 通用料",
+      "date": "2025-07-06",
+      "tonnes": 47
+    },
+    {
+      "id": "DEMO-T034",
+      "orderId": "DEMO-S067",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PP 注塑料",
+      "date": "2025-07-08",
+      "tonnes": 54
+    },
+    {
+      "id": "DEMO-T035",
+      "orderId": "DEMO-S070",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PP 注塑料",
+      "date": "2025-07-14",
+      "tonnes": 29
+    },
+    {
+      "id": "DEMO-T036",
+      "orderId": "DEMO-S072",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "ABS 通用料",
+      "date": "2025-08-04",
+      "tonnes": 43
+    },
+    {
+      "id": "DEMO-T037",
+      "orderId": "DEMO-S073",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PP 注塑料",
+      "date": "2025-08-06",
+      "tonnes": 50
+    },
+    {
+      "id": "DEMO-T038",
+      "orderId": "DEMO-S076",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PP 注塑料",
+      "date": "2025-08-12",
+      "tonnes": 25
+    },
+    {
+      "id": "DEMO-T039",
+      "orderId": "DEMO-S078",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "ABS 通用料",
+      "date": "2025-08-16",
+      "tonnes": 39
+    },
+    {
+      "id": "DEMO-T040",
+      "orderId": "DEMO-S079",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PE 薄膜料",
+      "date": "2025-09-02",
+      "tonnes": 39
+    },
+    {
+      "id": "DEMO-T041",
+      "orderId": "DEMO-S080",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "ABS 通用料",
+      "date": "2025-09-04",
+      "tonnes": 46
+    },
+    {
+      "id": "DEMO-T042",
+      "orderId": "DEMO-S083",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "ABS 通用料",
+      "date": "2025-09-10",
+      "tonnes": 21
+    },
+    {
+      "id": "DEMO-T043",
+      "orderId": "DEMO-S085",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PE 薄膜料",
+      "date": "2025-09-14",
+      "tonnes": 35
+    },
+    {
+      "id": "DEMO-T044",
+      "orderId": "DEMO-S086",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "ABS 通用料",
+      "date": "2025-09-16",
+      "tonnes": 42
+    },
+    {
+      "id": "DEMO-T045",
+      "orderId": "DEMO-S088",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "ABS 通用料",
+      "date": "2025-10-02",
+      "tonnes": 42
+    },
+    {
+      "id": "DEMO-T046",
+      "orderId": "DEMO-S091",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "ABS 通用料",
+      "date": "2025-10-08",
+      "tonnes": 17
+    },
+    {
+      "id": "DEMO-T047",
+      "orderId": "DEMO-S093",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PE 薄膜料",
+      "date": "2025-10-12",
+      "tonnes": 31
+    },
+    {
+      "id": "DEMO-T048",
+      "orderId": "DEMO-S094",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "ABS 通用料",
+      "date": "2025-10-14",
+      "tonnes": 38
+    },
+    {
+      "id": "DEMO-T049",
+      "orderId": "DEMO-S097",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "ABS 通用料",
+      "date": "2025-10-20",
+      "tonnes": 13
+    },
+    {
+      "id": "DEMO-T050",
+      "orderId": "DEMO-S100",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PE 薄膜料",
+      "date": "2025-11-06",
+      "tonnes": 13
+    },
+    {
+      "id": "DEMO-T051",
+      "orderId": "DEMO-S102",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PP 注塑料",
+      "date": "2025-11-10",
+      "tonnes": 27
+    },
+    {
+      "id": "DEMO-T052",
+      "orderId": "DEMO-S103",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PE 薄膜料",
+      "date": "2025-11-12",
+      "tonnes": 34
+    },
+    {
+      "id": "DEMO-T053",
+      "orderId": "DEMO-S106",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PE 薄膜料",
+      "date": "2025-11-18",
+      "tonnes": 55
+    },
+    {
+      "id": "DEMO-T054",
+      "orderId": "DEMO-S108",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PP 注塑料",
+      "date": "2025-11-22",
+      "tonnes": 23
+    },
+    {
+      "id": "DEMO-T055",
+      "orderId": "DEMO-S110",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PE 薄膜料",
+      "date": "2025-12-04",
+      "tonnes": 55
+    },
+    {
+      "id": "DEMO-T056",
+      "orderId": "DEMO-S112",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PP 注塑料",
+      "date": "2025-12-08",
+      "tonnes": 23
+    },
+    {
+      "id": "DEMO-T057",
+      "orderId": "DEMO-S113",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PE 薄膜料",
+      "date": "2025-12-10",
+      "tonnes": 30
+    },
+    {
+      "id": "DEMO-T058",
+      "orderId": "DEMO-S116",
+      "market": "新加坡",
+      "port": "新加坡港",
+      "buyer": "Atlas 样本商行",
+      "product": "PE 薄膜料",
+      "date": "2025-12-16",
+      "tonnes": 51
+    },
+    {
+      "id": "DEMO-T059",
+      "orderId": "DEMO-S118",
+      "market": "日本",
+      "port": "大阪港",
+      "buyer": "Sora 样本商社",
+      "product": "PP 注塑料",
+      "date": "2025-12-20",
+      "tonnes": 19
+    },
+    {
+      "id": "DEMO-T060",
+      "orderId": "DEMO-S119",
+      "market": "越南",
+      "port": "海防港",
+      "buyer": "Luma 样本公司",
+      "product": "PE 薄膜料",
+      "date": "2025-12-22",
+      "tonnes": 26
+    }
+  ]
+}

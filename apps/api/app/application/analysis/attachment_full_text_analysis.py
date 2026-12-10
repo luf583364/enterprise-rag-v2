@@ -22,7 +22,7 @@ from app.domain.agent_run.attachment_document_proposal import (
 )
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.analysis_output import AnalysisOutputEnvelopeV1
-from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort
+from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort, CalculationVerifierPort
 from app.domain.agent_run.analysis_verification import (
     AnalysisSnapshotBuildResultV2,
     AnalysisVerificationResultV2,
@@ -41,11 +41,8 @@ def attachment_verification_deadline(started_ns, analysis_input, produced_at, *,
     # Keep the real authorization expiry; legacy completion also has its own
     # configured Analysis time allowance.
     scope_ns = int((analysis_input.scope_grant_ref.expires_at - produced_at).total_seconds() * 1e9)
-    return started_ns + (
-        scope_ns
-        if published_limits
-        else min(scope_ns, analysis_input.budget.max_duration_ms * 1_000_000)
-    )
+    return started_ns + (scope_ns if published_limits else
+                         min(scope_ns, analysis_input.budget.max_duration_ms * 1_000_000))
 
 
 @dataclass(frozen=True)
@@ -86,6 +83,7 @@ class AttachmentFullTextAnalysisCoordinator:
         *,
         produced_at: datetime,
         strategy: AnalysisStrategyPort | None = None,
+        calculation_verifier: CalculationVerifierPort | None = None,
     ) -> AttachmentFullTextAnalysisRunResult:
         started_ns = self._clock()
         attachment_refs = _validate_attachment_request(request)
@@ -113,9 +111,12 @@ class AttachmentFullTextAnalysisCoordinator:
             else None
         )
         candidates = (
-            document_proposal.candidates if document_proposal else strategy.propose(analysis_input)
+            document_proposal.candidates
+            if document_proposal
+            else strategy.propose(analysis_input)
         )
-        verification = self._verifier.verify(
+        verifier = ClaimVerifierV2(calculation_verifier=calculation_verifier) if calculation_verifier else self._verifier
+        verification = verifier.verify(
             analysis_input,
             candidates,
             attachment_records=document_proposal.records if document_proposal else (),
@@ -123,14 +124,12 @@ class AttachmentFullTextAnalysisCoordinator:
                 candidates.strategy_ref.strategy_kind == "model_proposed_attachment_semantics"
             ),
             deadline_ns=attachment_verification_deadline(
-                started_ns,
-                analysis_input,
-                produced_at,
-                published_limits=self._published_verification_limits,
+                started_ns, analysis_input, produced_at, published_limits=self._published_verification_limits,
             ),
-            section_consumer=self._section_consumer_factory(analysis_input)
-            if self._section_consumer_factory
-            else None,
+            # A document's overview, tables and findings share one reading order;
+            # verification completion order is not a partial document layout.
+            section_consumer=(self._section_consumer_factory(analysis_input)
+                              if self._section_consumer_factory and document_proposal is None else None),
         )
         if verification.rejected_claims:
             logger.warning(

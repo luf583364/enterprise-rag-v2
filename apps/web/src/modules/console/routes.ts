@@ -4,7 +4,6 @@ import ConsoleLayout from "@/modules/console/layout/ConsoleLayout.vue";
 import { allNavItems } from "@/modules/console/nav";
 
 const REAL_PAGES: Record<string, () => Promise<RouteComponent>> = {
-  "/admin/managed-skills": () => import("@/views/ManagedSkillsPage.vue"),
   "/admin/data-services": () => import("@/modules/console/pages/DataServicesPage.vue"),
   "/admin/overview": () => import("@/modules/console/pages/OverviewPage.vue"),
   "/admin/traces": () => import("@/modules/console/pages/TracesPage.vue"),

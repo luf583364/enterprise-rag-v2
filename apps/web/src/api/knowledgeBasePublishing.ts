@@ -1,6 +1,7 @@
 import type {
   KnowledgeBaseChangeJob,
   KnowledgeBaseDocumentCatalog,
+  KnowledgeBaseDocumentTopicSuggestions,
   KnowledgeBaseLegacyImportPreview,
   KnowledgeBaseLegacyImportResult,
   KnowledgeBaseProfileSuggestion,
@@ -21,6 +22,20 @@ async function parseJson<T>(response: Response): Promise<T> {
     throw new Error(`${response.status} ${body}`);
   }
   return (await response.json()) as T;
+}
+
+export function publishDocumentError(error: string): string | undefined {
+  const start = error.indexOf("{");
+  if (start < 0) return undefined;
+  try {
+    const detail = JSON.parse(error.slice(start)).detail;
+    if (!["KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE", "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED"]
+      .includes(detail?.code)) return undefined;
+    return typeof detail.message === "string" && detail.message !== "knowledge base operation rejected"
+      ? detail.message : "有文件的文字识别未完成。请检查文件解析结果后重试。";
+  } catch {
+    return undefined;
+  }
 }
 
 export const knowledgeBasePublishingApi = {
@@ -65,6 +80,29 @@ export const knowledgeBasePublishingApi = {
       headers: authHeaders(apiKey),
     });
     return parseJson<KnowledgeBaseProfileSuggestion>(response);
+  },
+
+  topicSuggestions: async (
+    apiKey: string, kbId: string,
+    request: {
+      content_version_id: string;
+      expected_content_manifest_hash: string;
+      expected_active_release_id: string | null;
+      expected_row_version: number;
+      model_access_snapshot_id: string;
+      network_mode: PublishKnowledgeBaseRequest["network_mode"];
+    },
+    offset: number,
+    signal: AbortSignal,
+  ): Promise<KnowledgeBaseDocumentTopicSuggestions> => {
+    const response = await fetch(`${PREFIX}/kb/${encodeURIComponent(kbId)}/topic-suggestions?offset=${offset}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...authHeaders(apiKey) },
+      body: JSON.stringify(request),
+      signal,
+    });
+    return parseJson<KnowledgeBaseDocumentTopicSuggestions>(response);
   },
 
   legacyImportPreview: async (

@@ -344,9 +344,9 @@ def test_fixed_e0_cockpit_switch_is_present_in_every_required_configuration_surf
 
 
 def test_primary_does_not_import_the_executor_or_a_shadow_runtime() -> None:
-    source = (
-        Path(__file__).parents[1] / "application" / "orchestration" / "fixed_e0_primary_runtime.py"
-    ).read_text(encoding="utf-8")
+    source = (Path(__file__).parents[1] / "application" / "orchestration" / "fixed_e0_primary_runtime.py").read_text(
+        encoding="utf-8"
+    )
 
     assert "from app.application.execution.plan_executor import" not in source
     assert "ExecutionEvidenceShadow" not in source
@@ -390,9 +390,9 @@ def test_cockpit_adapter_binds_shared_context_by_request_and_route_lineage(monke
 
 
 def test_cockpit_adapter_has_no_direct_tool_or_executor_import() -> None:
-    source = (
-        Path(__file__).parents[1] / "application" / "orchestration" / "fixed_e0_chat_primary.py"
-    ).read_text(encoding="utf-8")
+    source = (Path(__file__).parents[1] / "application" / "orchestration" / "fixed_e0_chat_primary.py").read_text(
+        encoding="utf-8"
+    )
 
     assert "from app.application.execution.agent_tools import" not in source
     assert "from app.application.execution.plan_executor import" not in source

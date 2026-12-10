@@ -65,6 +65,8 @@ shared-types 的通用版本引用无需改形状。见[兼容修复决策](../d
 | `answer_method` | `intranet / cloud / web_search` | 偏好，不能赋权 |
 | `expected_network_binding_revision` | 非负整数 | 必须等于服务端当前会话网络绑定版本 |
 
+发送显式模式偏好时，字段缺失或为 null 返回 `409 network_context_required`，网络模式或 QueryEnvelope 未启用返回 `503 network_modes_unavailable`。有界聊天在登记任务前执行相同校验。已登记任务执行或恢复时，仍核对当前会话、运行版本和授权。
+
 V3 继承 V1 的合法字段，并允许可选 `requested_analysis_output_ref`；有引用时仍只允许 report。禁止客户端传入发布版本、实际模型、目的地授权、资料分类、外发许可或服务端上下文。HTTP 模式分支也必须拒绝未知字段，不能依赖现有 `ChatRequest` 默认忽略额外字段。
 
 服务端 V3 新增唯一 `network_context: ResolvedNetworkContextV1`；其身份、运行时和资源语义继承现有 envelope。`answer_method` 不改写业务槽、RoutePlan Goal 或资源授权结果。
@@ -131,6 +133,8 @@ OCR 每次调用只携带一页 `EgressCallV1.media: OcrPageMediaV1`：`source` 
 `EgressDecisionV1 = {schema_version: "egress-decision.v1", outcome: allow|deny, reason_code, policy_revision, checked_at, call_id}`。决定仅适用于当前调用和当前许可复核，不能当成可无限重放的 bearer token。拒绝产生已脱敏的审计与类型化错误，不包含输入正文、地址凭据或模型异常原文。
 
 检查顺序固定：身份/当前能力 → 原请求资源范围与当前资源权 → 模式/用途绑定 → 目的地/当前状态 → 每项来源版本许可 → 输入明显凭据检查 → 既有预算 → 记录必要审计 → 调用。任一步失败均为该调用外网次数零。网络连接、重试、fallback、目录刷新、健康检查和后台任务使用同一检查语义。
+
+知识库详情的混合试检索使用独立的短时请求绑定。显式提交当前库的对照引用后，按登录会话、现行查询权、已发布索引、冻结 Embedding 接收方、精确问题哈希和期限校验；云端还校验外部模型权限。发送前写入必需出网审计，仅提交测试问题。详情和回退见 [知识库试检索合同](knowledge_retrieval_preview_v1.md#同版本混合对照)。
 
 ## 5. 资料外发许可
 

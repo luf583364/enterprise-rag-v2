@@ -21,6 +21,8 @@ describe("DynamicResultTable", () => {
 
     expect(html).toContain("结构化结果");
     expect(html).toContain("2 行");
+    expect(html).toMatch(/<div class="result-table__actions" data-copy-omit\b/);
+    expect(html).toMatch(/<caption class="sr-only" data-copy-omit[^>]*>结构化结果<\/caption>/);
     expect(html).toContain("RD0792504250068");
     expect(html).toContain("-");
     expect(html).toContain("&quot;source&quot;:&quot;db&quot;");

@@ -4,10 +4,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.orchestration.answer_service import (
-    AnswerService,
-    AuthorizedResourceRetrievalError,
-)
+from app.application.orchestration.answer_service import AnswerService, AuthorizedResourceRetrievalError
 from app.application.orchestration.artifact_resolver import (
     KnowledgeBaseSnapshotDocumentLineageInspection,
     ResolvedKnowledgeBaseRetrievalArtifacts,

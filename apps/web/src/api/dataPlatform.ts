@@ -1,7 +1,7 @@
 import { requestIdentityJson as request } from "@/api/identity";
 import type {
   DataQueryRule, DataQueryRuleGrant, DataQueryRuleGrantInput,
-  DataQueryRequestV1, DataQueryResponseV1,
+  DataQueryRequestV1, DataQueryResponseV1, PeriodDataQuery, PeriodDataResult,
 } from "@shared/dataPlatform";
 export type { DataQueryRule, DataQueryRuleGrant, DataQueryRuleGrantInput } from "@shared/dataPlatform";
 
@@ -12,6 +12,9 @@ export const dataPlatformApi = {
   query: (input: DataQueryRequestV1, signal?: AbortSignal) => request<DataQueryResponseV1>(
     input.schema_version === "logistics-data-query.v1" ? "/api/data/logistics/query" : "/api/data/sales/query",
     { method: "POST", body: JSON.stringify(input), signal },
+  ),
+  period: (input: PeriodDataQuery, signal?: AbortSignal) => request<PeriodDataResult>(
+    "/api/data/period/query", { method: "POST", body: JSON.stringify(input), signal },
   ),
   adminRules: (signal?: AbortSignal) => request<DataQueryRule[]>(adminPath, { signal }),
   setEnabled: (rule: DataQueryRule, enabled: boolean, reason: string, signal?: AbortSignal) => request<DataQueryRule>(

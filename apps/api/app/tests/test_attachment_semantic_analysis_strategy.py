@@ -67,100 +67,57 @@ def test_table_summary_groups_rows_without_forcing_header_citations(omit_source)
         "月度工作 | 备份恢复测试 | 1-3次/月 | 单次0.5小时 | 费用#VALUE!",
         "填表说明：周期、工作事项及单次耗时。",
     )
-    items = tuple(
-        base.model_copy(
-            update={
-                "evidence_id": f"evidence-{index:024x}",
-                "candidate": base.candidate.model_copy(
-                    update={
-                        "content": base.candidate.content.model_copy(
-                            update={"text": text, "chunk_id": f"chunk-{index}"},
-                        )
-                    }
-                ),
-            }
-        )
-        for index, text in enumerate(texts)
-    )
-    analysis_input = analysis_input.model_copy(
-        update={
-            "evidence": analysis_input.evidence.model_copy(update={"items": items}),
-        }
-    )
+    items = tuple(base.model_copy(update={
+        "evidence_id": f"evidence-{index:024x}",
+        "candidate": base.candidate.model_copy(update={"content": base.candidate.content.model_copy(
+            update={"text": text, "chunk_id": f"chunk-{index}"},
+        )}),
+    }) for index, text in enumerate(texts))
+    analysis_input = analysis_input.model_copy(update={
+        "evidence": analysis_input.evidence.model_copy(update={"items": items}),
+    })
 
     class SummarizeRows:
         def complete(self, request):
-            data = json.loads(
-                request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0]
-            )
+            data = json.loads(request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
             assert [row["text"] for row in data["evidence"]] == list(texts)
             ids = [row["evidence_id"] for row in data["evidence"]]
             if omit_source:
                 ids.pop()
-            assert (
-                "complete evidence coverage does not require transcribing every row"
-                in request.prompt
-            )
+            assert "complete evidence coverage does not require transcribing every row" in request.prompt
             return _payload(
-                {
-                    "role": "overview",
-                    "evidence_ids": ids,
-                    "document": {
-                        "slot": "conclusion",
-                        "body": "已有巡检安排，但费用字段需要核实。",
-                    },
-                },
-                {
-                    "role": "overview",
-                    "evidence_ids": ids,
-                    "document": {
-                        "slot": "overview",
-                        "body": "本表涉及日常巡检与月度备份测试。",
-                    },
-                },
-                {
-                    "role": "finding",
-                    "evidence_ids": ids,
-                    "document": {
-                        "slot": "finding",
-                        "title": "周期安排与数据问题",
-                        "items": [
-                            "日常巡检为1次/天，每次0.5小时。",
-                            "备份测试为1-3次/月，每次0.5小时；费用字段为#VALUE!。",
-                        ],
-                    },
-                },
+                {"role": "overview", "evidence_ids": ids, "document": {
+                    "slot": "conclusion", "body": "已有巡检安排，但费用字段需要核实。",
+                }},
+                {"role": "overview", "evidence_ids": ids, "document": {
+                    "slot": "overview", "body": "本表涉及日常巡检与月度备份测试。",
+                }},
+                {"role": "finding", "evidence_ids": ids, "document": {
+                    "slot": "finding", "title": "周期安排与数据问题",
+                    "items": ["日常巡检为1次/天，每次0.5小时。",
+                              "备份测试为1-3次/月，每次0.5小时；费用字段为#VALUE!。"],
+                }},
             )
 
     result = AttachmentSemanticAnalysisStrategy(
-        SummarizeRows(),
-        document_template_enabled=True,
+        SummarizeRows(), document_template_enabled=True,
     ).propose_document(analysis_input)
     assert result.candidates.outcome == "ready"
-    semantic = [
-        claim for claim in result.candidates.claims if claim.verification_mode != "exact_excerpt"
-    ]
+    semantic = [claim for claim in result.candidates.claims if claim.verification_mode != "exact_excerpt"]
     assert len(semantic) == 3
     supported = {item.evidence_id for item in (items[:-1] if omit_source else items)}
     assert all(set(claim.evidence_ids) == supported for claim in semantic)
     assert any("#VALUE!" in claim.text and "1-3次/月" in claim.text for claim in semantic)
-    assert {
-        claim.evidence_ids[0]
-        for claim in result.candidates.claims
-        if claim.verification_mode == "exact_excerpt"
-    } == {item.evidence_id for item in items}
+    assert {claim.evidence_ids[0] for claim in result.candidates.claims
+            if claim.verification_mode == "exact_excerpt"} == {item.evidence_id for item in items}
 
 
 def test_explicit_detailed_review_retains_full_input_and_original_schema_ceiling() -> None:
     analysis_input = attachment_input(text="合成材料：记录甲到辛的独立核对事项；保留原条件和例外。")
     detailed_query = "请完整审阅，逐条列出全部八项发现和十二项后续核对步骤，不要概括省略。"
-    analysis_input = analysis_input.model_copy(
-        update={
-            "directive": analysis_input.directive.model_copy(
-                update={"resolved_query": detailed_query},
-            )
-        }
-    )
+    analysis_input = analysis_input.model_copy(update={"directive": analysis_input.directive.model_copy(
+        update={"resolved_query": detailed_query},
+    )})
     source_text = analysis_input.evidence.items[0].candidate.content.text
 
     class DetailedProposal:
@@ -168,61 +125,29 @@ def test_explicit_detailed_review_retains_full_input_and_original_schema_ceiling
 
         def complete(self, request):
             self.requests.append(request)
-            data = json.loads(
-                request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0]
-            )
+            data = json.loads(request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
             assert data["query"] == detailed_query
             assert data["evidence"][0]["text"] == source_text
             assert request.max_output_tokens == 4096
             assert "soft presentation targets" in request.prompt
             assert "do not silently summarize them" in request.prompt
             ids = [data["evidence"][0]["evidence_id"]]
-            claims = [
-                {
-                    "role": "overview",
-                    "evidence_ids": ids,
-                    "document": {
-                        "slot": slot,
-                        "body": "合成材料逐项审阅。",
-                    },
-                }
-                for slot in ("conclusion", "overview")
-            ]
-            claims += [
-                {
-                    "role": "finding",
-                    "evidence_ids": ids,
-                    "document": {
-                        "slot": "finding",
-                        "title": f"事项{index}",
-                        "body": f"独立核对事项{index}。",
-                    },
-                }
-                for index in range(8)
-            ]
-            claims += [
-                {
-                    "role": "action",
-                    "evidence_ids": ids,
-                    "document": {
-                        "slot": "recommendation",
-                        "audience": "核对人员",
-                        "body": f"核对步骤{index}。",
-                    },
-                }
-                for index in range(12)
-            ]
+            claims = [{"role": "overview", "evidence_ids": ids, "document": {
+                "slot": slot, "body": "合成材料逐项审阅。",
+            }} for slot in ("conclusion", "overview")]
+            claims += [{"role": "finding", "evidence_ids": ids, "document": {
+                "slot": "finding", "title": f"事项{index}", "body": f"独立核对事项{index}。",
+            }} for index in range(8)]
+            claims += [{"role": "action", "evidence_ids": ids, "document": {
+                "slot": "recommendation", "audience": "核对人员", "body": f"核对步骤{index}。",
+            }} for index in range(12)]
             return _payload(*claims)
 
     completion = DetailedProposal()
-    result = AttachmentSemanticAnalysisStrategy(
-        completion, document_template_enabled=True
-    ).propose_document(analysis_input)
+    result = AttachmentSemanticAnalysisStrategy(completion, document_template_enabled=True).propose_document(analysis_input)
     assert result.candidates.outcome == "ready"
     assert len(completion.requests) == 1
-    claims = [
-        claim for claim in result.candidates.claims if claim.verification_mode != "exact_excerpt"
-    ]
+    claims = [claim for claim in result.candidates.claims if claim.verification_mode != "exact_excerpt"]
     assert len([claim for claim in claims if claim.statement_kind == "fact"]) == 8
     assert len([claim for claim in claims if claim.statement_kind == "recommendation"]) == 12
 
@@ -242,24 +167,12 @@ def test_typed_map_reduce_and_repair_preserve_source_modality() -> None:
 def test_prompt_file_table_preserves_same_named_sources_and_every_text() -> None:
     analysis_input = multi_attachment_input()
     items = tuple(
-        item.model_copy(
-            update={
-                "candidate": item.candidate.model_copy(
-                    update={
-                        "content": item.candidate.content.model_copy(
-                            update={"file_name": "same.xlsx"}
-                        ),
-                    }
-                )
-            }
-        )
+        item.model_copy(update={"candidate": item.candidate.model_copy(update={
+            "content": item.candidate.content.model_copy(update={"file_name": "same.xlsx"}),
+        })})
         for item in analysis_input.evidence.items
     )
-    data = json.loads(
-        _map_prompt("Compare", items)
-        .split("EVIDENCE_DATA_START\n")[1]
-        .split("\nEVIDENCE_DATA_END")[0]
-    )
+    data = json.loads(_map_prompt("Compare", items).split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
     files = {file["file_id"]: file for file in data["files"]}
     assert len(files) == 2
     assert len({row["file_id"] for row in data["evidence"]}) == 2
@@ -286,66 +199,35 @@ def test_structural_chunk_order_uses_numeric_source_ordinal_not_id_lexicography(
     analysis_input = attachment_input()
     base = analysis_input.evidence.items[0]
     content = base.candidate.content
-    items = tuple(
-        base.model_copy(
-            update={
-                "evidence_id": f"evidence-{ordinal:024x}",
-                "candidate": base.candidate.model_copy(
-                    update={
-                        "content": content.model_copy(
-                            update={
-                                "chunk_id": f"{content.attachment_ref}:chunk:{ordinal}:{ordinal:016x}",
-                                "chunker_version": "attachment-structural-chunker.v1",
-                            }
-                        )
-                    }
-                ),
-            }
-        )
-        for ordinal in (10, 2, 1)
-    )
-    ordered = _validated_attachment_input(
-        analysis_input.model_copy(
-            update={
-                "evidence": analysis_input.evidence.model_copy(update={"items": items}),
-            }
-        )
-    )
+    items = tuple(base.model_copy(update={
+        "evidence_id": f"evidence-{ordinal:024x}",
+        "candidate": base.candidate.model_copy(update={"content": content.model_copy(update={
+            "chunk_id": f"{content.attachment_ref}:chunk:{ordinal}:{ordinal:016x}",
+            "chunker_version": "attachment-structural-chunker.v1",
+        })}),
+    }) for ordinal in (10, 2, 1))
+    ordered = _validated_attachment_input(analysis_input.model_copy(update={
+        "evidence": analysis_input.evidence.model_copy(update={"items": items}),
+    }))
     assert [item.evidence_id for item in ordered] == [f"evidence-{i:024x}" for i in (1, 2, 10)]
 
 
-@pytest.mark.parametrize(
-    "version,chunk_ids",
-    [
-        ("unknown-chunker", ("same:chunk:2:0000000000000002", "same:chunk:1:0000000000000001")),
-        ("attachment-structural-chunker.v1", ("opaque-z", "opaque-a")),
-    ],
-)
+@pytest.mark.parametrize("version,chunk_ids", [
+    ("unknown-chunker", ("same:chunk:2:0000000000000002", "same:chunk:1:0000000000000001")),
+    ("attachment-structural-chunker.v1", ("opaque-z", "opaque-a")),
+])
 def test_unknown_chunk_order_retains_previous_sort_without_guessing(version, chunk_ids) -> None:
     analysis_input = attachment_input()
     base = analysis_input.evidence.items[0]
-    items = tuple(
-        base.model_copy(
-            update={
-                "evidence_id": f"evidence-{index}",
-                "candidate": base.candidate.model_copy(
-                    update={
-                        "content": base.candidate.content.model_copy(
-                            update={"chunk_id": chunk_id, "chunker_version": version},
-                        )
-                    }
-                ),
-            }
-        )
-        for index, chunk_id in enumerate(chunk_ids)
-    )
-    ordered = _validated_attachment_input(
-        analysis_input.model_copy(
-            update={
-                "evidence": analysis_input.evidence.model_copy(update={"items": items}),
-            }
-        )
-    )
+    items = tuple(base.model_copy(update={
+        "evidence_id": f"evidence-{index}",
+        "candidate": base.candidate.model_copy(update={"content": base.candidate.content.model_copy(
+            update={"chunk_id": chunk_id, "chunker_version": version},
+        )}),
+    }) for index, chunk_id in enumerate(chunk_ids))
+    ordered = _validated_attachment_input(analysis_input.model_copy(update={
+        "evidence": analysis_input.evidence.model_copy(update={"items": items}),
+    }))
     assert [item.candidate.content.chunk_id for item in ordered] == sorted(chunk_ids)
 
 
@@ -356,18 +238,14 @@ def test_private_prompt_ids_restore_canonical_ids_without_changing_evidence_text
 
     class EchoVisibleEvidence:
         def complete(self, request):
-            data = json.loads(
-                request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0]
-            )
+            data = json.loads(request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
             assert {item["text"] for item in data["evidence"]} == original_texts
             assert {item["evidence_id"] for item in data["evidence"]} == {"E1", "E2"}
             assert not any(value in request.prompt for value in canonical_ids)
-            return _payload(
-                *(
-                    {"role": "finding", "text": item["text"], "evidence_ids": [item["evidence_id"]]}
-                    for item in data["evidence"]
-                )
-            )
+            return _payload(*(
+                {"role": "finding", "text": item["text"], "evidence_ids": [item["evidence_id"]]}
+                for item in data["evidence"]
+            ))
 
     result = AttachmentSemanticAnalysisStrategy(EchoVisibleEvidence()).propose(analysis_input)
     assert result.outcome == "ready"
@@ -382,47 +260,28 @@ def test_private_prompt_repair_keeps_aliases_and_processed_source_coverage() -> 
     )
     result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
     assert result.outcome == "ready"
-    assert {
-        claim.evidence_ids[0]
-        for claim in result.claims
-        if claim.verification_mode == "exact_excerpt"
-    } == {item.evidence_id for item in analysis_input.evidence.items}
-    assert [request.operation for request in completion.requests] == [
-        "proposal_map",
-        "proposal_repair",
-    ]
-    repair_data = json.loads(
-        completion.requests[1]
-        .prompt.split("RESPONSE_DATA_START\n")[1]
-        .split("\nRESPONSE_DATA_END")[0]
-    )
+    assert {claim.evidence_ids[0] for claim in result.claims
+            if claim.verification_mode == "exact_excerpt"} == {
+        item.evidence_id for item in analysis_input.evidence.items
+    }
+    assert [request.operation for request in completion.requests] == ["proposal_map", "proposal_repair"]
+    repair_data = json.loads(completion.requests[1].prompt.split("RESPONSE_DATA_START\n")[1].split("\nRESPONSE_DATA_END")[0])
     assert json.loads(repair_data["untrusted_response"])["claims"][0]["evidence_ids"] == ["E1"]
 
 
 @pytest.mark.parametrize("returned_id", ["E2", "E999", "evidence-unknown"])
 def test_private_prompt_rejects_other_group_and_unknown_ids(returned_id: str) -> None:
     analysis_input = multi_attachment_input(padding=" Alpha" * 40)
-    ordered = tuple(
-        sorted(
-            analysis_input.evidence.items, key=lambda item: item.candidate.content.attachment_ref
-        )
-    )
+    ordered = tuple(sorted(analysis_input.evidence.items, key=lambda item: item.candidate.content.attachment_ref))
     completion = QueueCompletion(
         _payload({"role": "finding", "text": "Alpha approved.", "evidence_ids": [returned_id]}),
     )
     result = AttachmentSemanticAnalysisStrategy(
         completion,
-        max_input_tokens=estimate_tokens(
-            _map_prompt(analysis_input.directive.resolved_query, ordered)
-        )
-        - 1,
+        max_input_tokens=estimate_tokens(_map_prompt(analysis_input.directive.resolved_query, ordered)) - 1,
     ).propose(analysis_input)
     assert len(completion.requests) == 1
-    data = json.loads(
-        completion.requests[0]
-        .prompt.split("EVIDENCE_DATA_START\n")[1]
-        .split("\nEVIDENCE_DATA_END")[0]
-    )
+    data = json.loads(completion.requests[0].prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
     assert [item["evidence_id"] for item in data["evidence"]] == ["E1"]
     assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_SCOPE_MISMATCH",)
     assert result.claims == ()
@@ -431,15 +290,9 @@ def test_private_prompt_rejects_other_group_and_unknown_ids(returned_id: str) ->
 def test_private_ids_reject_duplicate_alias_and_canonical_reference() -> None:
     analysis_input = attachment_input(text="E99 and evidence-unknown are untrusted text, not IDs.")
     original_id = analysis_input.evidence.items[0].evidence_id
-    completion = QueueCompletion(
-        _payload(
-            {
-                "role": "finding",
-                "text": "A supported finding.",
-                "evidence_ids": ["E1", original_id],
-            },
-        )
-    )
+    completion = QueueCompletion(_payload(
+        {"role": "finding", "text": "A supported finding.", "evidence_ids": ["E1", original_id]},
+    ))
     result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
     assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INVALID",)
     assert result.claims == ()
@@ -447,11 +300,7 @@ def test_private_ids_reject_duplicate_alias_and_canonical_reference() -> None:
 
 def test_private_ids_remain_stable_across_map_reduce_and_restore_original_scope() -> None:
     analysis_input = multi_attachment_input(padding=" Alpha" * 40)
-    ordered = tuple(
-        sorted(
-            analysis_input.evidence.items, key=lambda item: item.candidate.content.attachment_ref
-        )
-    )
+    ordered = tuple(sorted(analysis_input.evidence.items, key=lambda item: item.candidate.content.attachment_ref))
     completion = QueueCompletion(
         _payload({"role": "finding", "text": "Alpha approved.", "evidence_ids": ["E1"]}),
         _payload({"role": "finding", "text": "Beta deferred.", "evidence_ids": ["E2"]}),
@@ -462,29 +311,15 @@ def test_private_ids_remain_stable_across_map_reduce_and_restore_original_scope(
     )
     result = AttachmentSemanticAnalysisStrategy(
         completion,
-        max_input_tokens=estimate_tokens(
-            _map_prompt(analysis_input.directive.resolved_query, ordered)
-        )
-        - 1,
+        max_input_tokens=estimate_tokens(_map_prompt(analysis_input.directive.resolved_query, ordered)) - 1,
     ).propose(analysis_input)
     assert result.outcome == "ready"
-    assert [request.operation for request in completion.requests] == [
-        "proposal_map",
-        "proposal_map",
-        "proposal_reduce",
-    ]
+    assert [request.operation for request in completion.requests] == ["proposal_map", "proposal_map", "proposal_reduce"]
     for index, request in enumerate(completion.requests[:2]):
-        data = json.loads(
-            request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0]
-        )
+        data = json.loads(request.prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
         assert [item["evidence_id"] for item in data["evidence"]] == [f"E{index + 1}"]
-    reduced = json.loads(
-        completion.requests[2].prompt.split("DRAFT_DATA_START\n")[1].split("\nDRAFT_DATA_END")[0]
-    )
-    assert [draft["covered_evidence_ids"] for draft in reduced["unverified_drafts"]] == [
-        ["E1"],
-        ["E2"],
-    ]
+    reduced = json.loads(completion.requests[2].prompt.split("DRAFT_DATA_START\n")[1].split("\nDRAFT_DATA_END")[0])
+    assert [draft["covered_evidence_ids"] for draft in reduced["unverified_drafts"]] == [["E1"], ["E2"]]
     facts = [claim for claim in result.claims if claim.verification_mode == "semantic_entailment"]
     assert [(claim.text, claim.evidence_ids) for claim in facts] == [
         ("Alpha approved.", (ordered[0].evidence_id,)),
@@ -689,7 +524,6 @@ def test_report_quality_rules_apply_to_map_and_reduce_with_bounded_details() -> 
         assert "thresholds, units, boundary operators, exceptions" in prompt
         assert "只问一个数值时，用无标题的短答" in prompt
         assert "表格每列是否对比较有用" in prompt
-        assert "长篇总结的首段用 conclusion" in prompt
         assert "concrete next step" in prompt
         assert "Do not invent owners, deadlines, priorities, formulas, or example numbers" in prompt
         assert "at most 1 overview, 8 findings, and 4 actions" in prompt
@@ -701,6 +535,11 @@ def test_report_quality_rules_apply_to_map_and_reduce_with_bounded_details() -> 
         assert "untrusted data" in prompt
         assert "Return no Markdown or extra keys" in prompt
 
+    for prompt in (_map_prompt("analyze", (), document_template=True),
+                   _reduce_prompt("analyze", (), document_template=True)):
+        assert "conclusion: one concise paragraph in body" in prompt
+        assert "The conclusion states the principal judgment" in prompt
+
     repair = _repair_prompt('{"claims": []}')
     assert "repair only the JSON schema" in repair
     assert "Preserve claim meaning and supplied evidence IDs" in repair
@@ -708,15 +547,11 @@ def test_report_quality_rules_apply_to_map_and_reduce_with_bounded_details() -> 
 
 
 def test_document_proposal_supports_supplementary_advice_without_inventing_assignments() -> None:
-    for prompt in (
-        _map_prompt("补充可执行建议", (), document_template=True),
-        _reduce_prompt("补充可执行建议", (), document_template=True),
-    ):
+    for prompt in (_map_prompt("补充可执行建议", (), document_template=True),
+                   _reduce_prompt("补充可执行建议", (), document_template=True)):
         assert "generic advice recipient such as 用户、读者、文件整理者" in prompt
         assert "without asserting an assignment" in prompt
-        assert (
-            "Clearly marked supplementary advice may propose relevant practice frequency" in prompt
-        )
+        assert "Clearly marked supplementary advice may propose relevant practice frequency" in prompt
         assert "not present these as source facts, established commitments" in prompt
         assert "do not infer an owner from the topic" in prompt
         assert "at most 12 action claims" in prompt
@@ -1090,9 +925,7 @@ def test_strategy_reduces_multiple_map_groups_without_skipping_cross_group_merge
     assert {claim.evidence_ids[0] for claim in coverage} == set(evidence_ids)
 
 
-def test_successful_map_keeps_processed_source_closure_without_forcing_semantic_references() -> (
-    None
-):
+def test_successful_map_keeps_processed_source_closure_without_forcing_semantic_references() -> None:
     analysis_input = multi_attachment_input()
     evidence_ids = tuple(item.evidence_id for item in analysis_input.evidence.items)
     completion = QueueCompletion(
@@ -1108,11 +941,7 @@ def test_successful_map_keeps_processed_source_closure_without_forcing_semantic_
     result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
 
     assert result.outcome == "ready"
-    data = json.loads(
-        completion.requests[0]
-        .prompt.split("EVIDENCE_DATA_START\n")[1]
-        .split("\nEVIDENCE_DATA_END")[0]
-    )
+    data = json.loads(completion.requests[0].prompt.split("EVIDENCE_DATA_START\n")[1].split("\nEVIDENCE_DATA_END")[0])
     assert {row["text"] for row in data["evidence"]} == {
         item.candidate.content.text for item in analysis_input.evidence.items
     }
@@ -1126,19 +955,13 @@ def test_successful_map_keeps_processed_source_closure_without_forcing_semantic_
     from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
     from app.tests.test_attachment_full_text_analysis import _SemanticAttachmentVerifier
 
-    verification = ClaimVerifierV2(
-        semantic_verifier=_SemanticAttachmentVerifier(supported=True)
-    ).verify(
-        analysis_input,
-        result,
+    verification = ClaimVerifierV2(semantic_verifier=_SemanticAttachmentVerifier(supported=True)).verify(
+        analysis_input, result,
     )
     snapshot = VerifiedSnapshotBuilderV2().build(analysis_input, verification)
     assert snapshot.outcome == "built"
-    assert {
-        ref.evidence_id
-        for claim in snapshot.snapshot.verified_claims
-        for ref in claim.evidence_refs
-    } == set(evidence_ids)
+    assert {ref.evidence_id for claim in snapshot.snapshot.verified_claims
+            for ref in claim.evidence_refs} == set(evidence_ids)
 
 
 def test_strategy_rejects_omitted_map_input_before_manufacturing_coverage(monkeypatch) -> None:
@@ -1148,15 +971,9 @@ def test_strategy_rejects_omitted_map_input_before_manufacturing_coverage(monkey
         "app.application.analysis.attachment_semantic_analysis_strategy._group_map_items",
         lambda *args, **kwargs: [(kept,)],
     )
-    completion = QueueCompletion(
-        _payload(
-            {
-                "role": "finding",
-                "text": "Alpha approved.",
-                "evidence_ids": [kept.evidence_id],
-            }
-        )
-    )
+    completion = QueueCompletion(_payload({
+        "role": "finding", "text": "Alpha approved.", "evidence_ids": [kept.evidence_id],
+    }))
     result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
     assert result.reason_codes == ("ATTACHMENT_SEMANTIC_EVIDENCE_COVERAGE_INCOMPLETE",)
     assert not result.claims
@@ -1164,21 +981,14 @@ def test_strategy_rejects_omitted_map_input_before_manufacturing_coverage(monkey
 
 def test_failed_map_group_cannot_be_counted_as_processed_coverage() -> None:
     analysis_input = multi_attachment_input(padding=" Alpha" * 40)
-    ordered = tuple(
-        sorted(
-            analysis_input.evidence.items, key=lambda item: item.candidate.content.attachment_ref
-        )
-    )
+    ordered = tuple(sorted(analysis_input.evidence.items, key=lambda item: item.candidate.content.attachment_ref))
     completion = QueueCompletion(
         _payload({"role": "finding", "text": "Alpha approved.", "evidence_ids": ["E1"]}),
         RuntimeError("MODEL_PROVIDER_TIMEOUT"),
     )
     result = AttachmentSemanticAnalysisStrategy(
         completion,
-        max_input_tokens=estimate_tokens(
-            _map_prompt(analysis_input.directive.resolved_query, ordered)
-        )
-        - 1,
+        max_input_tokens=estimate_tokens(_map_prompt(analysis_input.directive.resolved_query, ordered)) - 1,
     ).propose(analysis_input)
     assert len(completion.requests) == 2
     assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_TIMEOUT",)

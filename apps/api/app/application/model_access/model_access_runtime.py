@@ -74,7 +74,10 @@ class PublishedModelSnapshot:
                 ),
                 None,
             )
-            if selected is None or default_model is None:
+            if (
+                selected is None
+                or default_model is None
+            ):
                 raise PurposeModelUnavailable()
             binding = binding.model_copy(
                 update={

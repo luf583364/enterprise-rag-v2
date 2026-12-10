@@ -3,9 +3,7 @@ from datetime import timedelta
 import pytest
 
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-from app.application.conversation.legacy_execution_intent_adapter import (
-    LegacyExecutionIntentAdapter,
-)
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.domain.agent_run.goal_execution_resolution import ExecutionResolutionError
 from app.tests import test_route_plan_cutover as cutover
 from app.tests.test_route_plan_fixtures import NOW, _env, _validator

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import DeliveryTableBlock from "./DeliveryTableBlock.vue";
 import DeliveryChartBlock from "./DeliveryChartBlock.vue";
 import DeliveryNarrativeBlock from "./DeliveryNarrativeBlock.vue";
 import DeliveryMetricGridBlock from "./DeliveryMetricGridBlock.vue";
 import AnswerViewRenderer from "./AnswerViewRenderer.vue";
+import { isGoalAnswerSummary } from "./blockRegistry";
 import { businessDisplayLabel } from "./businessDisplay";
 import {
   draftBlockContent,
@@ -26,6 +27,8 @@ const props = defineProps<{
 }>();
 const demandOutput = computed(() => props.draft.manifest.capabilities?.some(c =>
   c.capability_id === ATTACHMENT_DEMAND_OUTPUT_CAPABILITY && c.enabled) ?? false);
+const revealSummary = ref(Boolean(props.active));
+watch(() => props.active, active => { if (active) revealSummary.value = true; });
 const narrativeCitations = computed(() => demandOutput.value && props.finalView ? [] : props.draft.manifest.citations);
 const emit = defineEmits<{ openSource: [citation: SourceCitation]; revealing: [value: boolean]; textRevealed: [] }>();
 const revealingBlocks = new Set<string>();
@@ -64,7 +67,8 @@ function received(block: DeliveryDraftBlock): number {
         {{ businessDisplayLabel(block.header.label, "查看详情") }}
       </summary>
       <template v-if="block.header.kind === 'summary'">
-        <DeliveryNarrativeBlock :block="blockProps(block)" :streaming="!block.complete && !interrupted" :reveal-text="Boolean(draft.manifest.view_schema_version !== 'answer-view-model.v2' && active && !interrupted)" :citations="narrativeCitations" :content-mode="demandOutput" :report-mode="!demandOutput"
+        <DeliveryNarrativeBlock :block="blockProps(block)" :streaming="!block.complete && !interrupted" :reveal-text="Boolean(draft.manifest.view_schema_version !== 'answer-view-model.v2' && revealSummary && !interrupted)" :citations="narrativeCitations" :content-mode="demandOutput" :report-mode="!demandOutput"
+          :knowledge-answer="isGoalAnswerSummary(draft.viewModelId, block.header)"
           @open-source="emit('openSource', $event)" @revealing="setRevealing(block.header.block_id, $event)" @text-revealed="emit('textRevealed')" />
       </template>
       <DeliveryMetricGridBlock v-else-if="block.header.kind === 'metric_grid'" :block="blockProps(block)" :schema-version="draft.manifest.view_schema_version" :pending-items="block.header.items" :receiving="!block.complete && !interrupted" :interrupted="interrupted && !block.complete" />
@@ -75,9 +79,11 @@ function received(block: DeliveryDraftBlock): number {
         </p>
         <DeliveryTableBlock
           :block="blockProps(block)"
+          :citations="draft.manifest.citations"
           :receiving="!block.complete"
           :schema-version="draft.manifest.view_schema_version"
           report-mode
+          @open-source="emit('openSource', $event)"
         />
       </template>
       <template v-else-if="block.header.kind === 'chart'">

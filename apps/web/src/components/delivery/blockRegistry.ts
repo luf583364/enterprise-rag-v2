@@ -8,6 +8,10 @@ import DeliveryResourceBlock from "./DeliveryResourceBlock.vue";
 import DeliveryTableBlock from "./DeliveryTableBlock.vue";
 import UnknownDeliveryBlock from "./UnknownDeliveryBlock.vue";
 
+export function isGoalAnswerSummary(viewId: string | undefined, block: { kind: string; block_id: string }): boolean {
+  return block.kind === "summary" && Boolean(viewId?.startsWith("goal-answer-")) && block.block_id.startsWith("goal-summary-");
+}
+
 export const DELIVERY_BLOCK_KINDS = [
   "summary",
   "key_findings",

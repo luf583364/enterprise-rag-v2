@@ -1,7 +1,7 @@
 """RapidOCR-backed scanned PDF / image OCR (TM-3).
 
-The engine converts OCR tokens into page text and a conservative raw table
-matrix heuristic. It does not infer business columns; noisy/low-confidence
+The engine converts OCR tokens into page text and physically supported raw table
+matrices. It does not infer business columns; noisy/low-confidence
 tables still go through TM-1's alias dictionary and confidence gate.
 """
 
@@ -9,11 +9,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from importlib import import_module
+from io import BytesIO
+from math import ceil, floor
 from pathlib import Path
 from statistics import median
 from typing import Any
 
+from PIL import Image
+
 from app.domain.ingestion.parsers.advanced import OcrPage, OcrResult, RawTable
+from app.domain.network_policy.contracts import MAX_OCR_IMAGE_PIXELS
+from app.infrastructure.ocr.ruled_table_alignment import _lines, ruled_body_occupancy
 
 _PDF_TYPES = {"application/pdf"}
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
@@ -80,7 +86,7 @@ class RapidOcrEngine:
         tokens = _normalize_ocr_output(self._ocr(image))
         lines = _group_lines(tokens)
         text = "\n".join(" ".join(token.text for token in line) for line in lines)
-        tables = _tables_from_lines(lines, page_number=page_number)
+        tables = _tables_from_lines(lines, image=image, page_number=page_number)
         return OcrPage(page=page_number, text=text, tables=tables)
 
 
@@ -91,9 +97,11 @@ def _is_pdf(path: str, content_type: str) -> bool:
 def _pixmap_to_array(pixmap):
     numpy = import_module("numpy")
     channels = pixmap.n
-    return numpy.frombuffer(pixmap.samples, dtype=numpy.uint8).reshape(
+    rgb = numpy.frombuffer(pixmap.samples, dtype=numpy.uint8).reshape(
         pixmap.height, pixmap.width, channels
     )
+    # PyMuPDF renders RGB; RapidOCR interprets array inputs as OpenCV BGR.
+    return rgb[:, :, ::-1].copy()
 
 
 def _normalize_ocr_output(raw: Any) -> list[_OcrToken]:
@@ -161,20 +169,79 @@ def _line_y_center(line: list[_OcrToken]) -> float:
     return sum(token.y_center for token in line) / len(line)
 
 
-def _tables_from_lines(lines: list[list[_OcrToken]], *, page_number: int) -> list[RawTable]:
+def _tables_from_lines(
+    lines: list[list[_OcrToken]], *, image: Any, page_number: int
+) -> list[RawTable]:
     tables: list[RawTable] = []
-    current: list[list[str]] = []
+    current: list[list[_OcrToken]] = []
     for line in lines:
-        row = [token.text for token in line]
-        if len(row) >= _MIN_TABLE_COLS:
-            current.append(row)
+        if len(line) >= _MIN_TABLE_COLS:
+            current.append(line)
             continue
-        _flush_table(tables, current, page_number)
+        _flush_table(tables, current, image, page_number)
         current = []
-    _flush_table(tables, current, page_number)
+    _flush_table(tables, current, image, page_number)
     return tables
 
 
-def _flush_table(tables: list[RawTable], rows: list[list[str]], page_number: int) -> None:
-    if len(rows) >= _MIN_TABLE_ROWS:
-        tables.append(RawTable(page=page_number, raw_matrix=rows))
+def _flush_table(
+    tables: list[RawTable], rows: list[list[_OcrToken]], image: Any, page_number: int
+) -> None:
+    if len(rows) < _MIN_TABLE_ROWS or len({len(row) for row in rows}) != 1:
+        return
+    # shortcut: only fully ruled, unmerged grids are inferred; ambiguous layouts
+    # retain OCR text until a calibrated structure recognizer is available.
+    if not _has_matching_grid(rows, image):
+        return
+    tables.append(RawTable(page=page_number, raw_matrix=[[t.text for t in row] for row in rows]))
+
+
+def _has_matching_grid(rows: list[list[_OcrToken]], image: Any) -> bool:
+    tokens = [token for row in rows for token in row]
+    x_margin = max(b.x_min - a.x_min for row in rows for a, b in zip(row, row[1:]))
+    y_margin = median(_line_y_center(b) - _line_y_center(a) for a, b in zip(rows, rows[1:]))
+    try:
+        source = (
+            Image.open(image)
+            if isinstance(image, (str, Path))
+            else Image.fromarray(image[:, :, ::-1])
+        )
+        with source:
+            if not 0 < source.width * source.height <= MAX_OCR_IMAGE_PIXELS:
+                return False
+            left = max(0, floor(min(t.x_min for t in tokens) - x_margin))
+            top = max(0, floor(min(t.y_min for t in tokens) - y_margin))
+            crop = source.crop(
+                (
+                    left,
+                    top,
+                    min(source.width, ceil(max(t.x_max for t in tokens) + x_margin)),
+                    min(source.height, ceil(max(t.y_max for t in tokens) + y_margin)),
+                )
+            )
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False
+    ink = crop.convert("L").point(lambda p: 255 if p < 210 else 0)
+    xs = _lines(ink.resize((ink.width, 1), Image.Resampling.BOX), 0.6)
+    ys = _lines(ink.resize((1, ink.height), Image.Resampling.BOX), 0.6)
+    if len(xs) != len(rows[0]) + 1 or len(ys) != len(rows) + 1:
+        return False
+    for r, row in enumerate(rows):
+        for c, token in enumerate(row):
+            if not (
+                xs[c] < token.x_min - left < token.x_max - left < xs[c + 1]
+                and ys[r] < token.y_min - top < token.y_max - top < ys[r + 1]
+            ):
+                return False
+    encoded = BytesIO()
+    crop.save(encoded, format="PNG")
+    return (
+        ruled_body_occupancy(
+            encoded.getvalue(),
+            image_size=crop.size,
+            box=[xs[0], ys[0], xs[-1] + 1, ys[-1] + 1],
+            columns=len(rows[0]),
+            body_rows=len(rows) - 1,
+        )
+        is not None
+    )

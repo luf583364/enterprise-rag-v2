@@ -11,12 +11,8 @@ from app.application.access.authorized_scope_service import (
 )
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.application.execution.multi_goal_execution_context import GoalAgentTool
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
-from app.application.query_routing.route_clarification_service import (
-    MultiGoalClarificationTransition,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.route_clarification_service import MultiGoalClarificationTransition
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.goal_execution_plan import (
     GoalCompilationDecisionV1,
@@ -172,26 +168,17 @@ class MultiGoalExecutionPlanCompiler:
             relation_contracts = getattr(tool, "result_relations", ())
             if self._result_binding_enabled and goal.depends_on_goal_ids:
                 from app.domain.entity_registry.relations import select_result_relation
-
                 try:
                     for dependency in goal.depends_on_goal_ids:
                         source_tool = tools_by_goal[dependency]
                         if source_tool.output_type != "business_records.v1":
                             continue
-                        relation = select_result_relation(
-                            relation_contracts, source_tool.capability_id, capability_id
-                        )
+                        relation = select_result_relation(relation_contracts, source_tool.capability_id, capability_id)
                         inputs[f"relation:{scheduled[dependency]}"] = relation.content_hash
                 except ValueError as exc:
-                    decisions.append(
-                        GoalCompilationDecisionV1(
-                            goal_id=goal.goal_id,
-                            requirement_id=goal.requirement_id,
-                            ordinal=goal.ordinal,
-                            disposition="unavailable",
-                            reason_code=str(exc),
-                        )
-                    )
+                    decisions.append(GoalCompilationDecisionV1(goal_id=goal.goal_id,
+                        requirement_id=goal.requirement_id, ordinal=goal.ordinal, disposition="unavailable",
+                        reason_code=str(exc)))
                     continue
             from app.domain.db.order_range_query import (
                 ORDER_RANGE_CAPABILITY,

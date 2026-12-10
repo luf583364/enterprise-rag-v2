@@ -13,6 +13,7 @@ from app.application.delivery.goal_delivery_projection import (
     project_goal_delivery,
     render_goal_delivery_entry,
 )
+from app.application.delivery.knowledge_answer_blocks import knowledge_answer_blocks
 from app.domain.agent_run.goal_business_delivery import (
     GoalBusinessDeliveryProjectionV1,
     GoalBusinessDeliveryProjectionV2,
@@ -28,6 +29,13 @@ from app.domain.agent_run.goal_delivery import (
     GoalDeliveryRequestV2,
     GoalDeliveryRequestV3,
 )
+from app.domain.agent_run.answer_view_model import (
+    AnswerViewModelV1,
+    CitationItemV2,
+    ContentBindingV1,
+    RefusalBlockV1,
+)
+from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.agent_run.goal_analysis_result import has_limited_answer
 from app.domain.agent_run.goal_catalog_analysis_request import GoalDeliveryRequestV4
 from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES
@@ -47,9 +55,7 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
     route_plan: RoutePlanV3 | RoutePlanV4 | RoutePlanV5
     grant: AuthorizedScopeGrantV3
     status: GoalEvidenceStatusBatchV1
-    knowledge_request: (
-        GoalDeliveryRequestV6 | GoalDeliveryRequestV4 | GoalDeliveryRequestV2 | None
-    ) = None
+    knowledge_request: GoalDeliveryRequestV6 | GoalDeliveryRequestV4 | GoalDeliveryRequestV2 | None = None
     catalog: GoalCatalogDeliveryProjectionV2 | None = None
     business: GoalBusinessDeliveryProjectionV1 | GoalBusinessDeliveryProjectionV2 | None = None
     report_enabled: bool = False
@@ -60,20 +66,18 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
     @classmethod
-    @observe_result(
-        "delivery.goal_composite", lambda result: stage_result("delivery", result.outcome)
-    )
+    @observe_result("delivery.goal_composite", lambda result: stage_result("delivery", result.outcome))
     def build(cls, **values):
         payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
         draft = cls.model_construct(**payload)
-        outcome, text, _ = _compose(draft)
+        outcome, text, _, _ = _compose(draft)
         payload.update(outcome=outcome, text=text)
         normalized = cls.model_construct(**payload).model_dump(mode="json")
         return cls(**payload, content_hash=canonical_sha256(normalized))
 
     @model_validator(mode="after")
     def _closed(self):
-        outcome, text, _ = _compose(self)
+        outcome, text, _, _ = _compose(self)
         if (self.outcome, self.text) != (outcome, text) or self.content_hash != canonical_sha256(
             self.model_dump(mode="json", exclude={"content_hash"})
         ):
@@ -95,6 +99,79 @@ class GoalCompositeDeliveryProjectionV2(GoalCompositeDeliveryProjectionV1):
     )
     knowledge_request: GoalDeliveryRequestV3
     outcome: Literal["ready", "partial", "insufficient", "refused", "failed"]
+
+
+def project_goal_composite_answer_view(
+    projection: GoalCompositeDeliveryProjectionV1,
+    *,
+    locale: str,
+    timezone: str,
+    document_narrative: bool = False,
+) -> AnswerViewModelV1:
+    """Expose the sealed composite Delivery through the existing AnswerView boundary."""
+
+    _, body, catalog, knowledge_entries = _compose(projection, document_narrative=document_narrative)
+    business_evidence_ids = {
+        citation.citation_id: evidence_id
+        for entry in (projection.business.analysis.entries if projection.business else ())
+        for evidence_id, citation in zip(entry.evidence_ids, entry.citations, strict=True)
+    }
+    citations = tuple(
+        CitationItemV2.model_validate(
+            {
+                **item.model_dump(mode="json", exclude={"shipment_number"}),
+                **(
+                    {"evidence_id": item.evidence_id}
+                    if hasattr(item, "evidence_id")
+                    else {"evidence_id": business_evidence_ids[item.citation_id]}
+                ),
+            }
+        )
+        for item in catalog
+    )
+    delivery_ref = ArtifactRef(
+        artifact_id=f"goal-delivery-{projection.content_hash[:24]}",
+        revision=1,
+        artifact_hash=projection.content_hash,
+    )
+    if projection.outcome == "refused":
+        blocks = (
+            RefusalBlockV1(
+                block_id=f"goal-refusal-{projection.content_hash[:24]}",
+                label=None,
+                order=0,
+                binding=ContentBindingV1(),
+                citation_ids=(),
+                title="当前结果无法交付",
+                message=projection.text,
+                reason_code=projection.reason_codes[0],
+                recoverable=True,
+            ),
+        )
+    else:
+        blocks = knowledge_answer_blocks(body, knowledge_entries, citations, projection.content_hash)
+    status = (
+        "ready"
+        if projection.outcome == "ready"
+        else "refused"
+        if projection.outcome == "refused"
+        else "failed"
+        if projection.outcome == "failed"
+        else "partial"
+    )
+    return AnswerViewModelV1.create(
+        view_model_id=f"goal-answer-{projection.content_hash[:24]}",
+        delivery_plan_ref=delivery_ref,
+        request_id=projection.grant.request_id,
+        trace_id=projection.grant.trace_id,
+        status=status,
+        locale=locale,
+        timezone=timezone,
+        blocks=blocks,
+        citations=citations,
+        reason_codes=projection.reason_codes,
+        created_at=projection.projected_at,
+    )
 
 
 def render_goal_composite_delivery_text(
@@ -165,8 +242,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
     ):
         raise ValueError("GOAL_COMPOSITE_DELIVERY_CATALOG_PROOF_MISMATCH")
     if type(request.knowledge_request) is GoalDeliveryRequestV6 and (
-        request.business is None
-        or request.business.analysis.evidence_hash
+        request.business is None or request.business.analysis.evidence_hash
         != request.knowledge_request.analysis_request.evidence_view.product_evidence.content_hash
     ):
         raise ValueError("GOAL_COMPOSITE_DELIVERY_PRODUCT_PROOF_MISMATCH")
@@ -187,7 +263,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             if knowledge.outcome in {"ready", "partial", "insufficient"}
             else "\n\n".join(render_goal_delivery_entry(e, {}) for e in knowledge.entries)
         )
-        return knowledge.outcome, text, knowledge.citation_catalog
+        return knowledge.outcome, text, knowledge.citation_catalog, knowledge.entries
     for projection in (request.catalog, request.business):
         if projection and (
             (
@@ -208,6 +284,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             "refused",
             "\n\n".join(render_goal_delivery_entry(entry, {}) for entry in knowledge.entries),
             (),
+            (),
         )
     if (
         status.outcome == "refused"
@@ -225,7 +302,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
         or request.catalog
         and request.catalog.outcome == "refused"
     ):
-        return "refused", "本次请求未通过证据核验，不交付目录或事实内容。", ()
+        return "refused", "本次请求未通过证据核验，不交付目录或事实内容。", (), ()
     citations = knowledge.citation_catalog if knowledge else ()
     if request.business:
         citations = (*citations, *request.business.citations)
@@ -278,15 +355,14 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
                 continue
             if (
                 goal is None
-                or goal.goal_type != goal_type
-                and not (projection is request.business and goal.goal_type in DETAIL_GOAL_RULES)
+                or goal.goal_type != goal_type and not (
+                    projection is request.business and goal.goal_type in DETAIL_GOAL_RULES
+                )
                 or intent
                 and goal.output_intent != intent
-                or goal.depends_on_goal_ids
-                and not (
+                or goal.depends_on_goal_ids and not (
                     projection is request.business
-                    and set(goal.depends_on_goal_ids)
-                    == {proof.source_goal_id for proof in entry.relation_proofs}
+                    and set(goal.depends_on_goal_ids) == {proof.source_goal_id for proof in entry.relation_proofs}
                 )
                 or by_status[entry.goal_id].execution_disposition != "scheduled"
                 or by_status[entry.goal_id].outcome != "unsupported"
@@ -321,15 +397,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             )
             if projection is request.business and goal.goal_type == "business.order_shipments":
                 from app.domain.agent_run.goal_business_delivery import render_order_shipments
-
-                parent = next(
-                    (
-                        p
-                        for p in projection.analysis.entries
-                        if p.goal_id in goal.depends_on_goal_ids
-                    ),
-                    None,
-                )
+                parent = next((p for p in projection.analysis.entries if p.goal_id in goal.depends_on_goal_ids), None)
                 rendered[entry.goal_id] = render_order_shipments(parent, entry, numbers)
             if projection is request.business and entry.has_known_gaps:
                 limited.add(entry.goal_id)
@@ -373,20 +441,10 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             sections.append(rendered[item.goal_id])
             continue
         goal = goals.get(item.goal_id)
-        if (
-            goal
-            and goal.goal_type == "business.order_shipments"
-            and item.reason_code == "GOAL_DEPENDENCY_INPUT_EMPTY"
-            and request.business
-            and len(goal.depends_on_goal_ids) == 1
-            and any(
-                e.goal_id == goal.depends_on_goal_ids[0] and e.outcome == "empty"
-                for e in request.business.analysis.entries
-            )
-        ):
-            sections.append(
-                f"### {item.ordinal}. 关联运单\n\n没有符合条件的销售订单，无须查询运单。"
-            )
+        if (goal and goal.goal_type == "business.order_shipments" and item.reason_code == "GOAL_DEPENDENCY_INPUT_EMPTY"
+                and request.business and len(goal.depends_on_goal_ids) == 1
+                and any(e.goal_id == goal.depends_on_goal_ids[0] and e.outcome == "empty" for e in request.business.analysis.entries)):
+            sections.append(f"### {item.ordinal}. 关联运单\n\n没有符合条件的销售订单，无须查询运单。")
             completed.add(item.goal_id)
             continue
         title = goal.standalone_query if goal else "未支持的需求"
@@ -431,4 +489,4 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
         if len(completed) == len(status.entries)
         else "partial"
     )
-    return outcome, "\n\n".join(sections), citations
+    return outcome, "\n\n".join(sections), citations, knowledge.entries if knowledge else ()

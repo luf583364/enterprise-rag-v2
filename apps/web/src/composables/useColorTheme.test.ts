@@ -10,7 +10,7 @@ import {
 } from "./useColorTheme";
 
 describe("color theme preference", () => {
-  const getItem = vi.fn<[], string | null>();
+  const getItem = vi.fn<[key: string], string | null>();
   const setItem = vi.fn();
   const setAttribute = vi.fn();
   const reload = vi.fn();
@@ -27,9 +27,31 @@ describe("color theme preference", () => {
 
   it("starts with the original palette and does not overwrite browser storage", () => {
     expect(useColorTheme().colorTheme.value).toBe("original");
+    expect(useColorTheme().workspaceBackground.value).toBe("white");
+    expect(setAttribute).toHaveBeenCalledWith("data-workspace-background", "white");
     expect(setAttribute).toHaveBeenLastCalledWith("data-color-theme", "original");
     expect(getItem).toHaveBeenCalledWith(COLOR_THEME_STORAGE_KEY);
     expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("restores the workspace background independently of the saved accent palette", () => {
+    const stored = new Map([[COLOR_THEME_STORAGE_KEY, "apricot"]]);
+    getItem.mockImplementation((key: string) => stored.get(key) ?? null);
+    setItem.mockImplementation((key: string, value: string) => stored.set(key, value));
+    const appearance = useColorTheme();
+
+    appearance.setWorkspaceBackground("gradient");
+    initializeColorTheme();
+
+    expect(appearance.workspaceBackground.value).toBe("gradient");
+    expect(appearance.colorTheme.value).toBe("apricot");
+    expect(setAttribute).toHaveBeenCalledWith("data-workspace-background", "gradient");
+
+    appearance.setWorkspaceBackground("white");
+    initializeColorTheme();
+
+    expect(appearance.workspaceBackground.value).toBe("white");
+    expect(appearance.colorTheme.value).toBe("apricot");
   });
 
   it.each(COLOR_THEMES)("restores the persisted $id palette before mount", ({ id }) => {

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.schemas.chat import ChatTurn
 
 QueryAction = Literal["pass_through", "rewrite", "memory_read", "clarify"]
+EXPLICIT_CONDITION_EDIT = "explicit_condition_edit"
 RelationType = Literal[
     "standalone",
     "recent_context_followup",
@@ -44,6 +45,29 @@ _ASSISTANT_RECALL_RE = re.compile(r"你刚才回答了什么")
 _RECENT_USER_RECALL_RE = re.compile(
     r"(?:刚才|刚刚).{0,4}(?:问|提).{0,3}(?:是什么(?:问题|啊|呀)?|什么问题|问了什么)"
 )
+_PERSONAL_PRONOUN = r"[他她它]们?"
+_REFERENT_KIND = r"公司|企业|产品|设备|方案|项目|资料|报告|作者|人物|记录|对象"
+_EXPLICIT_REFERENT_RE = re.compile(
+    r"(?:^|[\s，,。！？：:]|那么|那|请问|想知道|想了解|关于|介绍)"
+    rf"(?:{_PERSONAL_PRONOUN}|[这那](?:家|款|台|套|项|份|位|个)(?:{_REFERENT_KIND})?"
+    rf"|[该此](?:{_REFERENT_KIND}))"
+)
+_ANSWER_REFERENT = r"[一-龥A-Za-z][一-龥A-Za-z·・ .-]{1,63}"
+_REFERENCE_INSTRUCTION_RE = re.compile(r"^(?:不|别|仅|只|按|再|也)|查询|检索|生成|导出|执行|[；;。！？\n]")
+
+
+def has_explicit_referent(query: str, *, at_end: bool = False) -> bool:
+    return any(not at_end or match.end() == len(query) for match in _EXPLICIT_REFERENT_RE.finditer(query))
+
+
+def _single_insertion(original: str, candidate: str) -> tuple[int, str] | None:
+    extra = len(candidate) - len(original)
+    if extra <= 0:
+        return None
+    position = next((i for i, (old, new) in enumerate(zip(original, candidate)) if old != new), len(original))
+    if candidate[position + extra:] != original[position:]:
+        return None
+    return position, candidate[position:position + extra]
 
 
 class MemoryTarget(BaseModel):
@@ -115,23 +139,65 @@ class QueryPlan(BaseModel):
             raise ValueError("clarify requires the clarify conversation_action")
         if self.action == "rewrite" and self.conversation_action == "new_question":
             self.conversation_action = "continue_topic"
+        if self.action == "rewrite" and self.conversation_action not in {
+            "continue_topic", "verify_previous_answer", "correct_previous_answer",
+        }:
+            raise ValueError("rewrite requires a continuation or answer feedback")
         if self.action == "pass_through" and self.conversation_action != "new_question":
             raise ValueError("pass_through only supports a new_question conversation_action")
         return self
 
 
-def preserves_rewrite_query(original: str, rewritten: str) -> bool:
-    """Allow context insertion, but retain the current non-deictic request in order."""
+def preserves_rewrite_query(
+    original: str, rewritten: str, *, history: list[ChatTurn] | None = None,
+) -> bool:
+    """Preserve the question; assistant text may name a pronoun's referent only."""
 
+    text = original.strip()
+    edge = "呢吗吧？?。！!，, "
     core = re.sub(
-        r"^(?:(?:我)?(?:最开始|第一个)(?:问的)?(?:那个|这个)?|"
-        r"(?:那么|那|[他她它]们?|这个|那个|上述)(?:的)?)",
+        r"^(?:(?:我)?(?:最开始|第一个)(?:问的)?(?:那个|这个)?(?:产品|公司)?|"
+        rf"(?:那么|那|{_PERSONAL_PRONOUN}|这个|那个|上述)(?:的)?)",
         "",
-        original.strip(),
+        text,
         count=1,
-    ).strip("呢吗吧？?。！!，, ")
+    ).strip(edge)
     if not core:
         return False
+    if history is not None:
+        text = text.strip(edge)
+        candidate = rewritten.strip(edge)
+        if candidate == text:
+            return True
+        previous_answer = next((turn for turn in reversed(history) if turn.role == "assistant"), None)
+        insertion = _single_insertion(text, candidate)
+        if previous_answer is not None and insertion is not None:
+            position, annotation = insertion
+            if (
+                re.fullmatch(rf"（{_ANSWER_REFERENT}）|\({_ANSWER_REFERENT}\)", annotation)
+                and has_explicit_referent(text[:position], at_end=True)
+            ):
+                label = annotation[1:-1]
+                if not _REFERENCE_INSTRUCTION_RE.search(label) and label in previous_answer.content:
+                    return True
+        pronoun = re.match(_PERSONAL_PRONOUN, text)
+        if pronoun is not None:
+            candidate = candidate.removeprefix(pronoun.group())
+        insertion = _single_insertion(core, candidate)
+        if insertion is None:
+            return False
+        prefix, reference = insertion
+        reference = reference.strip("（）()【】[]：:，, ")
+        if prefix == 0:
+            reference = reference.removesuffix("的").strip("（）()【】[]：:，, ")
+        if len(reference) < 2 or _REFERENCE_INSTRUCTION_RE.search(reference):
+            return False
+        if any(turn.role == "user" and reference in turn.content for turn in history):
+            return True
+        # A named object can come from the last answer; numbers and task conditions cannot.
+        return bool(pronoun and prefix == 0 and previous_answer is not None
+                    and re.fullmatch(_ANSWER_REFERENT, reference)
+                    and reference in previous_answer.content)
     remaining = iter(rewritten)
     return all(char in remaining for char in core)
 

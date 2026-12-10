@@ -26,6 +26,27 @@ describe("published outcome recovery guidance", () => {
   it("keeps permission denial ahead of source repair advice", () => {
     expect(messageRecovery("permission_denied", ["RECORD_ORDER_DATE_FIELD_MISSING"]).hint).toContain("不会自动获得授权");
   });
+  it.each(["egress_source_denied", "ATTACHMENT_SOURCE_EGRESS_DENIED", "KNOWLEDGE_SEMANTIC_SOURCE_EGRESS_DENIED"])(
+    "explains the scope of document egress for %s even under a generic denial", code => {
+      const { title, hint } = messageRecovery("permission_denied", ["permission_denied", code]);
+      expect(title).toContain("外发许可");
+      for (const field of ["文档版本", "处理目的", "模型接收方"]) expect(hint).toContain(field);
+      expect(hint).not.toContain("业务权限");
+    },
+  );
+  it.each([
+    ["network_permission_denied", "回答方式", "可用的回答方式"],
+    ["source_not_readable", "无法读取", "读取权限"],
+    ["source_version_changed", "版本已变化", "重新选择"],
+    ["GOAL_EXECUTION_PERMISSION_DENIED", "业务权限", "业务操作"],
+    ["permission_denied", "业务权限", "业务操作"],
+  ])("preserves the specific action for %s", (code, title, hint) => {
+    for (const status of ["failed", "permission_denied"] as const) {
+      const result = messageRecovery(status, [code]);
+      expect(result.title).toContain(title);
+      expect(result.hint).toContain(hint);
+    }
+  });
   it.each(["no_data", "capability_not_ready", "source_binding_not_ready", "source_unavailable"] as const)(
     "keeps %s distinct from an unknown failure", status => {
       expect(messageRecovery(status).title).not.toBe(messageRecovery("failed").title);

@@ -401,9 +401,7 @@ def test_v4_continuation_grant_binds_new_request_not_original(tmp_path) -> None:
     assert route.request_ref.request_id == current.request_context.request_id
     assert route.continuation_context.original_request_id == original.request_context.request_id
     assert [item.requirement_id for item in route.goals] == ["req:1", "req:2"]
-    from app.application.query_routing.multi_goal_route_plan_validator import (
-        MultiGoalRoutePlanValidator,
-    )
+    from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
     from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
     from app.tests.test_multi_goal_execution_plan_compiler import _compiler
 

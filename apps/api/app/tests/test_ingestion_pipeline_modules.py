@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from app import __version__
 from app.application.ingestion.ingestion_retrieval_verifier import (
     PublishedDocumentNotRetrievable,
     RetrievalVerificationRequest,
@@ -407,7 +408,7 @@ def test_prose_only_parser_has_stable_identity_without_table_metadata():
     expected_name = f"{_ProseOnlyParser.__module__}.{_ProseOnlyParser.__qualname__}"
     assert result.job.status is IngestionStatus.ready
     assert result.artifact_identity.parser_name == expected_name
-    assert result.artifact_identity.parser_version == "0.0.0"
+    assert result.artifact_identity.parser_version == __version__
     record = store.list_by_file("kb", "file-1")[0]
     assert record.metadata["parser_name"] == expected_name
-    assert record.metadata["parser_version"] == "0.0.0"
+    assert record.metadata["parser_version"] == __version__

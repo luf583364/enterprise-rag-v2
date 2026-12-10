@@ -20,13 +20,9 @@ from app.application.execution.goal_knowledge_search_tool import (
     GoalKnowledgeCatalogTool,
     GoalKnowledgeSearchTool,
 )
-from app.application.knowledge_base.knowledge_revision_full_text import (
-    KnowledgeRevisionFullTextReader,
-)
+from app.application.knowledge_base.knowledge_revision_full_text import KnowledgeRevisionFullTextReader
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.knowledge_revision_full_text import KnowledgeRevisionFullTextV1

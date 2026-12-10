@@ -42,12 +42,41 @@ class MergedRange(BaseModel):
     col_end: int
 
 
+class XlsxTableRange(BaseModel):
+    """Excel's declared table rectangle in zero-based, inclusive coordinates."""
+
+    row_start: int
+    row_end: int
+    col_start: int
+    col_end: int
+    has_header: bool
+
+
+class XlsxTableBoundaryReview(BaseModel):
+    file_name: str
+    sheet_name: str
+    cell_range: str
+
+    def message(self) -> str:
+        return (
+            f"《{self.file_name}》的 {self.sheet_name}!{self.cell_range} 表格边界需要人工确认。"
+            "请在 Excel 中分别选中各表，使用「插入 → 表格」标记范围后重新上传。"
+        )
+
+
+class XlsxTableBoundaryError(ValueError):
+    def __init__(self, review: XlsxTableBoundaryReview) -> None:
+        self.review = review
+        super().__init__(review.message())
+
+
 class ParsedTableRow(BaseModel):
     """One table row as an ordered header→cell map plus its provenance, so a
     citation can point at exactly this row (TF06 granularity = table_row)."""
 
     row_id: str
     cells: dict[str, str]
+    unnamed_cells: dict[int, str] = Field(default_factory=dict)
     source_span: str | None = None
     page: int | None = None
 
@@ -90,6 +119,8 @@ class ParsedTable(BaseModel):
     # --- raw structural view (matrix-first parsers: openpyxl / OCR) ---
     raw_matrix: list[list[str]] = Field(default_factory=list)
     merged_ranges: list[MergedRange] = Field(default_factory=list)
+    xlsx_table_ranges: list[XlsxTableRange] = Field(default_factory=list, exclude=True)
+    xlsx_bold_columns: dict[int, frozenset[int]] = Field(default_factory=dict, exclude=True)
     title_candidates: list[str] = Field(default_factory=list)
     context: DocumentContext | None = None
     preview_html: str | None = None
@@ -116,6 +147,7 @@ class ParsedBlock(BaseModel):
     heading_path: list[str] = Field(default_factory=list)
     line_start: int | None = None
     line_end: int | None = None
+    page_continuation: str | None = None
 
 
 class ParsedDocument(BaseModel):
@@ -125,16 +157,21 @@ class ParsedDocument(BaseModel):
     blocks: list[ParsedBlock] = Field(default_factory=list)
     tables: list[ParsedTable] = Field(default_factory=list)
     xlsx_diagnostics: XlsxWorkbookDiagnostics | None = None
+    pdf_ocr_pages: frozenset[int] = Field(default_factory=frozenset, exclude=True)
 
 
 class NeedsOcrError(RuntimeError):
-    """Raised when a PDF opens but has no usable embedded text."""
+    """A source still requires OCR before its evidence can be published."""
 
     code = "NEEDS_OCR"
 
     def __init__(
-        self, message: str = "NEEDS_OCR: no usable embedded text; OCR is required"
+        self, message: str = "NEEDS_OCR: no usable embedded text; OCR is required",
+        *, pages: set[int] | frozenset[int] = frozenset(),
     ) -> None:
+        self.pages = tuple(sorted(pages))
+        if self.pages:
+            message += f"（页码：{'、'.join(map(str, self.pages))}）"
         super().__init__(message)
 
 

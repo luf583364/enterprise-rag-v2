@@ -6,9 +6,7 @@ import pytest
 
 from app.application.conversation.chat_service import run_chat_stream
 from app.application.query_routing.goal_routing_service import GoalRoutingResult
-from app.application.conversation.legacy_execution_intent_adapter import (
-    LegacyExecutionIntentAdapter,
-)
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.context.query_plan import QueryPlan
 from app.domain.query_routing.query_envelope import RequestedResources
@@ -87,9 +85,7 @@ class _ForbiddenDocumentRuntime:
     ],
 )
 def test_direct_answer_calls_only_the_plain_generator(monkeypatch, tmp_path, query: str) -> None:
-    monkeypatch.setattr(
-        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
-    )
+    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
         "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
@@ -207,9 +203,7 @@ class _InterruptedGenerator:
 
 
 def _enable_direct_context(monkeypatch):
-    monkeypatch.setattr(
-        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
-    )
+    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
         "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,

@@ -87,23 +87,14 @@ class DeliveryShadowV1:
             )
         self._record_best_effort(handoff, projection, observed_at)
         if view_model_consumer is not None:
-            record_operation_stage(
-                stage_result(
-                    "delivery",
-                    {
-                        "projected": "ready",
-                        "planned_degraded": "partial",
-                        "not_deliverable": "blocked",
-                    }.get(projection.outcome, projection.outcome),
-                    (
-                        ("delivery.section_count", projection.section_count),
-                        ("delivery.block_count", projection.block_count),
-                        ("delivery.citation_count", projection.citation_count),
-                    ),
-                ),
-                started_at=started_at,
-                duration_ms=projection.duration_ms,
-            )
+            record_operation_stage(stage_result("delivery", {
+                "projected": "ready", "planned_degraded": "partial",
+                "not_deliverable": "blocked",
+            }.get(projection.outcome, projection.outcome), (
+                ("delivery.section_count", projection.section_count),
+                ("delivery.block_count", projection.block_count),
+                ("delivery.citation_count", projection.citation_count),
+            )), started_at=started_at, duration_ms=projection.duration_ms)
         return projection
 
     def _observe(

@@ -8,9 +8,9 @@ retrieval chunk sizes. The downstream deterministic chunker owns that budget.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from app.domain.ingestion.parsers.base import ParsedBlock, ParsedDocument
+from app.domain.ingestion.parsers.text_parser import read_document_text
 
 _MARKDOWN_TYPES = {"text/markdown", "text/x-markdown", "application/x-markdown"}
 _ATX_HEADING_RE = re.compile(r"^[ \t]{0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
@@ -31,7 +31,7 @@ class MarkdownParser:
     def parse(
         self, path: str, *, file_id: str, file_name: str, content_type: str
     ) -> ParsedDocument:
-        text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+        text = read_document_text(path)
         blocks = parse_markdown_blocks(text)
         return ParsedDocument(
             file_id=file_id,

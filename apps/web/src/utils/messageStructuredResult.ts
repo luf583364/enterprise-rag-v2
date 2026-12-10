@@ -4,13 +4,17 @@ import type { MessageStructuredResultDTO, MessageStructuredResultV1DTO } from "@
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { ChatMessageAttachmentsBlockV1 } from "@shared/chat-attachments";
 import { validateAgentFiles, validateTaskProgress } from "@/utils/sseParser";
+import type {
+  SupervisorTaskPlanProjectionV1,
+  SupervisorTaskStateProjectionV1,
+} from "@shared/events";
 
 /**
  * Persisted structured results are a shared wire contract. Keep their
  * projection independent from whichever Pinia store renders a chat surface.
  */
 export function structuredResultFromMessage(
-  message: Pick<ChatMessage, "answerView" | "table" | "attachmentRefs" | "officeSkillRun" | "agentFiles" | "executionProgress" | "shipmentFollowup">,
+  message: Pick<ChatMessage, "answerView" | "table" | "attachmentRefs" | "officeSkillRun" | "agentFiles" | "executionProgress" | "shipmentFollowup" | "supervisorPlan" | "supervisorState">,
 ): MessageStructuredResultDTO | null {
   if (message.answerView) {
     return {
@@ -20,6 +24,8 @@ export function structuredResultFromMessage(
       ...(message.officeSkillRun ? { office_skill_run: message.officeSkillRun } : {}),
       ...(message.agentFiles ? { agent_files: message.agentFiles } : {}),
       ...(message.executionProgress ? { execution_progress: message.executionProgress } : {}),
+      ...(message.supervisorPlan ? { supervisor_plan: message.supervisorPlan } : {}),
+      ...(message.supervisorState ? { supervisor_state: message.supervisorState } : {}),
     };
   }
   const blocks: MessageStructuredResultV1DTO["blocks"] = [];
@@ -30,13 +36,16 @@ export function structuredResultFromMessage(
   if (message.table) {
     blocks.push({ kind: "table", payload: message.table });
   }
-  return blocks.length || message.officeSkillRun || message.agentFiles || message.executionProgress
+  return blocks.length || message.officeSkillRun || message.agentFiles || message.executionProgress ||
+    message.supervisorPlan || message.supervisorState
     ? {
         version: "message-structured-result.v1",
         blocks,
         ...(message.officeSkillRun ? { office_skill_run: message.officeSkillRun } : {}),
         ...(message.agentFiles ? { agent_files: message.agentFiles } : {}),
         ...(message.executionProgress ? { execution_progress: message.executionProgress } : {}),
+        ...(message.supervisorPlan ? { supervisor_plan: message.supervisorPlan } : {}),
+        ...(message.supervisorState ? { supervisor_state: message.supervisorState } : {}),
       }
     : null;
 }
@@ -46,6 +55,37 @@ export function executionProgressFromStructuredResult(result: MessageStructuredR
   if (!progress || !requestId || progress.request_id !== requestId) return undefined;
   try { validateTaskProgress({ type: "task_progress", progress }); return progress; }
   catch { return undefined; }
+}
+
+export function supervisorProjectionsFromStructuredResult(
+  result: MessageStructuredResultDTO | null | undefined,
+): {
+  supervisorPlan?: SupervisorTaskPlanProjectionV1;
+  supervisorState?: SupervisorTaskStateProjectionV1;
+} {
+  const plan = result?.supervisor_plan ?? undefined;
+  const state = result?.supervisor_state ?? undefined;
+  if (!plan && !state) return {};
+
+  const syntheticProgress = result?.execution_progress ?? {
+    schema_version: "execution-task-progress.v2" as const,
+    request_id: state?.request_id ?? "history",
+    agent_run_id: state?.agent_run_id ?? null,
+    sequence: 1,
+    plan_revision: state?.plan_revision ?? plan?.plan_revision ?? 0,
+    phase: "planning" as const,
+    status: "running" as const,
+    nodes: [],
+    ...(plan ? { supervisor_plan: plan } : {}),
+    ...(state ? { supervisor_state: state } : {}),
+  };
+  try {
+    validateTaskProgress({ type: "task_progress", progress: syntheticProgress });
+    if (plan && state && plan.plan_hash !== state.plan_hash) return {};
+    return { supervisorPlan: plan, supervisorState: state };
+  } catch {
+    return {};
+  }
 }
 
 export function agentFilesFromStructuredResult(result: MessageStructuredResultDTO | null | undefined, sessionId: string) {

@@ -42,6 +42,9 @@ def build_sql_executor(
     active_query_catalog = query_catalog or build_query_catalog(config)
     executors: dict[str, SqlExecutor] = {}
     for slot, database in config.databases.items():
+        if slot == "sales_db" and getattr(settings.flags, "sales_provider_v1", False):
+            executors[slot] = UnavailableGovernedSqlExecutor()
+            continue
         if not database.enabled:
             continue
         if not database.is_complete:
@@ -57,6 +60,15 @@ def build_sql_executor(
             _resolve_database_password(database, provider), active_query_catalog
         )
     return RoutingSqlExecutor(executors)
+
+
+def build_sales_publication_executor(config: AppConfig, *, slot_name: str = "sales_db") -> OracleSqlExecutor:
+    if slot_name not in {"sales_db", "express_db"}:
+        raise ValueError("unknown business publication slot")
+    slot = config.databases[slot_name]
+    if slot.driver != "oracle+oracledb" or not (slot.enabled and slot.is_complete and slot.readonly):
+        raise ValueError("business publication requires a configured read-only Oracle source")
+    return _build_oracle_executor(_resolve_database_password(slot, EnvSecretProvider()), build_query_catalog(config))
 
 
 def _resolve_database_password(

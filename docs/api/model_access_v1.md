@@ -1,6 +1,6 @@
 # Model Access v1（候选合同）
 
-2026-11-04 推理等级补充：模型草稿/发布条目增加可选 `reasoning_effort: none|low|high|max|null`，null 保留原策略。服务端按供应商与精确型号校验；目录及回答模型选项返回 `reasoning_levels`，回答模型选项同时返回已发布默认值。当前支持 DeepSeek flash/v4-pro 四档、GLM-5.3 三档（无 none）。修改默认值递增模型修订，仍须按原流程发布。
+2026-11-04 推理等级补充：模型草稿/发布条目增加可选 `reasoning_effort: none|low|high|max|null`，null 保留原策略。服务端按供应商与精确型号校验；目录及回答模型选项返回 `reasoning_levels`，回答模型选项同时返回已发布默认值。当前支持 DeepSeek flash/v4-pro 四档、GLM-5.3 / GLM-5.4 三档（无 none）。修改默认值递增模型修订，仍须按原流程发布。
 
 `ChatRequest.reasoning_effort` 同为可选字段，仅覆盖该请求当前回答模型；null 使用模型发布默认值。该字段属于原任务语义绑定，恢复不可更换。其他用途不继承聊天覆盖。受控工具消息增加有长度限制、仅 assistant 可携带的 `reasoning_content`；仅显式启用推理的模型响应保留该字段以续接工具调用，不向用户答案、SSE 或普通历史暴露。原来源授权及上下文/输出/超时预算保持。实现与验收见[推理等级报告](../reports/reasoning-selection-20261104/report.md)。
 
@@ -189,6 +189,12 @@ model_id?,purpose_id?,latency_ms?,error_code?}`。fingerprint 为不透明服务
 没有读回完整密钥的路由；一次性输入提交/取消后清空，禁止浏览器持久化或埋点。
 
 目录发现按适配器声明决定是否需要认证，不支持时返回 unsupported 和现有目录。
+打开模型配置页时，有模型管理及外部模型权限的管理员会触发已登记且启用的云连接目录检查。模型卡片提示本账号列出的待添加型号，管理抽屉复用同一结果。OpenAI、GLM、DeepSeek、Moonshot、Gemini 兼容端点、硅基流动、火山方舟请求服务地址下的 `/models`；OpenRouter 请求 `/models/user`。调用始终使用目录返回的完整 ID。
+
+使用 OpenAI 兼容协议的自定义网关也可通过已登记地址下的 `/models` 提供目录。目录接受标准 `data[]` 和以 ID 为键的 `models` 对象。账号接口提供的容量优先。启用 `FF_V2_CLOUD_CATALOG_METADATA_V1` 后，智谱官方连接可匿名读取固定的模型概览，其余缺失参数可按官方服务地址、供应商及完整 ID 从 models.dev 公开目录补齐。`metadata_source_ref` 记录实际使用的来源。公开目录只补充账号已列出的型号，不携带密钥、提示词或业务数据；读取失败时保留账号结果，缺少容量的型号提示核对。发现不会触发推理、用途绑定或发布。
+智谱连接使用已批准的服务地址，以现有凭据请求 `GET /models`。接口返回的 ID 可直接加入候选，
+未列出的内置型号继续标为待测试。GLM-5.4 的容量与能力建议来自[官方模型说明](https://docs.bigmodel.cn/cn/guide/models/glm-5.4)，
+支持与 GLM-5.3 相同的 low / high / max 推理等级。
 限制候选为每次 10 秒、最多 1000 条、响应 1 MiB、ID 256 字符、显示名 120 字符；超限拒绝新快照，
 保留最后成功目录并标 stale。远程值为不可信文本。目录消失仅标 needs_review，不删除配置、不切换
 用途、不覆盖发布预算；手动 ID 经过相同测试/兼容校验。刷新不提供任意 endpoint 后缀或请求头。
@@ -243,6 +249,7 @@ stale/failed 目录不提供预填；编辑模式读取既有目录并按原权�
 
 1. 草稿 revision 与 activation_revision 双重 CAS；冲突返回 409，不覆盖他人修改。相同 revision
    重试不能再次发布；返回冲突后客户端重新读取 state，核对实际结果。校验失败保留旧 active release。
+   回退先核对 activation_revision，再重探历史快照。若修订在探测期间变化，提交时的 CAS 仍返回 409。
 2. 配置快照、active pointer、审计写入同一持久化事务。每个进程在请求开始从同一权威状态读取 release，
    不依赖进程内可变默认值。现有工厂按 `(release_id,purpose_id,network_mode)` 解析客户端；无需重建整个 container。
 3. 请求和后台任务固定 release、model revision、credential revision、预算、模式、上下文及来源；
@@ -276,7 +283,7 @@ OCR 已有 GLM `/layout_parsing` 适配与固定合成 PNG 探针，复用现有
 
 Embedding 运行适配复用既有 provider port，空间指纹绑定协议、规范服务地址、实际 model ID、管理员确认的空间 ID 和维度；凭据轮换或显示名变化不更改空间。迁移 `20260914_0046` 独立保存每条向量的实际指纹，不给旧向量补造来源；`20260916_0049` 扩展文档索引 fingerprint 字段，以容纳不可变发布指纹。检索在发送 query 前核对候选记录空间；更换空间、旧记录空间未知或回退后不匹配均拒绝，需从原资料重建。
 
-Embedding 切换使用两步管理 API：`POST /api/model-access/v1/embedding-snapshots/freeze` 按草稿 revision 冻结已探针验证的配置，但不修改 active pointer；`POST /api/model-access/v1/embedding-snapshots/activate` 必须提交冻结 snapshot、network mode、activation revision、变更原因，以及至少一个显式 `{kb_id,document_index_version_id}` 目标。激活前逐目标检查 `knowledge.release.manage`、ready 版本、artifact、fingerprint 与 snapshot 精确绑定，任何拒绝或冲突均不改变活动版本。当前还没有携带该冻结 snapshot 和网络披露上下文的知识库重建入口，因此不能对真实业务索引执行重建或激活。
+Embedding 切换使用两步管理 API：`POST /api/model-access/v1/embedding-snapshots/freeze` 按草稿 revision 冻结已探针验证的配置，但不修改 active pointer。内网模式的候选快照仅冻结已验证的内网 Embedding 绑定及对应型号和连接，可供知识库显式候选构建使用。`POST /api/model-access/v1/embedding-snapshots/activate` 必须提交冻结 snapshot、network mode、activation revision、变更原因，以及至少一个显式 `{kb_id,document_index_version_id}` 目标。激活前逐目标检查 `knowledge.release.manage`、ready 版本、artifact、fingerprint 与 snapshot 精确绑定，并继续校验活动模型配置所需用途。
 
 沿用现有 FastAPI/`requestIdentityJson` 的错误投影 `{detail:{code,message,request_id,field_path?}}`；message 为受控中文文案，
 不包含上游原始 response、URL 凭据、授权头、模型输入、堆栈或密文。

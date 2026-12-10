@@ -11,14 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas.events import (
-    AnswerViewEvent,
-    AnswerViewModel,
-    DoneEvent,
-    ErrorEvent,
-    WarningEvent,
-    VerifiedSectionEvent,
-)
+from app.schemas.events import AnswerViewEvent, AnswerViewModel, DoneEvent, ErrorEvent, WarningEvent, VerifiedSectionEvent
 from app.application.delivery.delivery_incremental_stream_v1 import delivery_chunks
 
 
@@ -27,13 +20,8 @@ class DeliveryViewConflict(RuntimeError):
 
 
 class DeliveryViewCollectorV1:
-    def __init__(
-        self,
-        expected_request_id: str,
-        *,
-        incremental: bool = False,
-        stream_version: Literal["delivery-stream.v1", "delivery-stream.v2"] = "delivery-stream.v1",
-    ) -> None:
+    def __init__(self, expected_request_id: str, *, incremental: bool = False,
+                 stream_version: Literal["delivery-stream.v1", "delivery-stream.v2"] = "delivery-stream.v1") -> None:
         self._expected_request_id = expected_request_id
         self._view_model: AnswerViewModel | None = None
         self._attempted = False

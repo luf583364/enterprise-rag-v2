@@ -46,23 +46,17 @@ def test_calendar_half_comparison_basis_uses_deterministic_query(
         source_binding_registry=_Bindings(), reference_date=date(2025, 12, 31)
     )
     fields = dict(
-        candidate_id="comparison",
-        ordinal=1,
-        goal_type="business.comparison",
-        objective="Compare sales",
-        standalone_query=query,
+        candidate_id="comparison", ordinal=1, goal_type="business.comparison",
+        objective="Compare sales", standalone_query=query,
         slot_candidates=(SlotCandidate(slot_type="comparison_basis", value="model proposal"),),
         confidence=0.95,
     )
     delivery = DeliverableSpec(response_mode="inline_analysis")
     if version == "v1":
         candidate = UnderstandingCandidate(
-            workspace_candidate="business",
-            task_candidate="comparison",
+            workspace_candidate="business", task_candidate="comparison",
             goal_candidates=(GoalUnderstandingCandidate(**fields),),
-            desired_output="analysis",
-            deliverable_spec=delivery,
-            confidence=0.95,
+            desired_output="analysis", deliverable_spec=delivery, confidence=0.95,
         )
         result = resolver.resolve(candidate, _packet(query))
         scope = result.time_range
@@ -70,20 +64,13 @@ def test_calendar_half_comparison_basis_uses_deterministic_query(
         comparison_range = result.comparison_time_range
     else:
         candidate = UnderstandingCandidateV2(
-            workspace_candidate="business",
-            task_candidate="comparison",
-            goal_candidates=(
-                GoalUnderstandingCandidateV2(
-                    **fields,
-                    requirement_span=RequirementSpanV1(
-                        start=0, end=len(query), text_sha256=sha256(query.encode()).hexdigest()
-                    ),
-                    output_intent="comparison",
+            workspace_candidate="business", task_candidate="comparison",
+            goal_candidates=(GoalUnderstandingCandidateV2(
+                **fields, requirement_span=RequirementSpanV1(
+                    start=0, end=len(query), text_sha256=sha256(query.encode()).hexdigest()
                 ),
-            ),
-            desired_output="analysis",
-            deliverable_spec=delivery,
-            confidence=0.95,
+                output_intent="comparison",
+            ),), desired_output="analysis", deliverable_spec=delivery, confidence=0.95,
         )
         registry = GoalRegistry.from_yaml(
             Path(__file__).resolve().parents[2] / "config/goal_registry.example.yaml"
@@ -95,11 +82,7 @@ def test_calendar_half_comparison_basis_uses_deterministic_query(
         comparison_range = None
         assert ("comparison_basis" not in local.missing_requirements) is expected_basis
     assert any(ref.startswith("slot:comparison_basis:") for ref in refs) is expected_basis
-    if (
-        query.startswith(("对比2025年上半年", "比较2025年下半年"))
-        and "上半年" in query
-        and "下半年" in query
-    ):
+    if query.startswith(("对比2025年上半年", "比较2025年下半年")) and "上半年" in query and "下半年" in query:
         assert scope is not None
         assert (scope.start, scope.end) == (date(2025, 1, 1), date(2025, 12, 31))
         assert comparison_range is None

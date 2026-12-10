@@ -33,31 +33,20 @@ CONNECTION = {
     "provider_key",
     ["deepseek", "qwen", "doubao", "moonshot", "minimax", "siliconflow", "gemini", "openrouter"],
 )
-def test_compatible_provider_directory_preserves_candidates_without_account_entitlements(
-    provider_key,
-):
+def test_compatible_provider_directory_preserves_candidates_without_account_entitlements(provider_key):
     provider = provider_for(provider_key)
     assert provider in PROVIDERS
     assert provider.adapter_ids == ("openai_compatible",)
-    assert provider.catalog_discovery == (
-        "authenticated" if provider_key in {"deepseek", "moonshot"} else "unsupported"
-    )
+    assert provider.catalog_discovery == ("unsupported" if provider_key in {"qwen", "minimax"} else "authenticated")
     entries = builtin_catalog(provider_key)["entries"]
     if provider_key == "deepseek":
         assert {entry["model_id"] for entry in entries} == {"deepseek-flash", "deepseek-v4-pro"}
-        assert all(
-            entry["source"] == "builtin" and entry["needs_review"] and not entry["account_listed"]
-            for entry in entries
-        )
+        assert all(entry["source"] == "builtin" and entry["needs_review"] and not entry["account_listed"] for entry in entries)
     elif provider_key == "moonshot":
         assert [entry["model_id"] for entry in entries] == ["kimi-k2.6"]
         assert entries[0]["metadata"]["context_tokens"] == 262144
         assert "max_output_tokens" not in entries[0]["metadata"]
-        assert (
-            entries[0]["source"] == "builtin"
-            and entries[0]["needs_review"]
-            and not entries[0]["account_listed"]
-        )
+        assert entries[0]["source"] == "builtin" and entries[0]["needs_review"] and not entries[0]["account_listed"]
     else:
         assert entries == []
 
@@ -65,12 +54,16 @@ def test_compatible_provider_directory_preserves_candidates_without_account_enti
 def test_glm_candidates_are_not_account_permissions_or_verified_capabilities():
     entries = builtin_catalog("glm")["entries"]
     assert {"glm-5.1", "glm-4.7", "glm-4.5-flash"} <= {entry["model_id"] for entry in entries}
-    assert provider_for("glm").catalog_discovery == "unsupported"
+    assert provider_for("glm").catalog_discovery == "authenticated"
     assert all(entry["source"] == "builtin" and entry["needs_review"] for entry in entries)
     assert all(not entry["account_listed"] for entry in entries)
     glm51 = next(entry for entry in entries if entry["model_id"] == "glm-5.1")
     assert glm51["metadata"] == {"context_tokens": 200_000, "max_output_tokens": 128_000}
-    assert all("streaming" not in (entry.get("metadata") or {}) for entry in entries)
+    glm54 = next(entry for entry in entries if entry["model_id"] == "glm-5.4")
+    assert glm54["model_kind"] == "chat"
+    assert glm54["metadata"] == {"context_tokens": 1_000_000, "max_output_tokens": 128_000,
+                                 "vision": True, "streaming": True, "structured_output": True, "tool_calls": True}
+    assert all("streaming" not in (entry.get("metadata") or {}) for entry in entries if entry != glm54)
 
 
 def test_public_provider_catalog_hides_the_retired_search_prototype():

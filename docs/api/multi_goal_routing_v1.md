@@ -392,6 +392,8 @@ P1 已批准上面的职责与失败语义，但不是允许把新结果强转�
 
 新 Goal 文档候选仅在当前活跃 KB Release、记录哈希、候选内容 manifest、文档 revision/content hash 及实时文档状态均匹配时，把日期投影为已知时效；Evidence 准入前再次按当前活跃 Release 读取并比较。任何错配整体安全停止，缺条目保持 unknown。业务日期按日存储，现有 `Freshness.data_as_of` 以该日 UTC 00:00 作技术投影；这不声明文件在该时刻上传或审核。旧 Evidence/Analysis/Delivery/SSE 合同不变。本地存储与合成候选测试不构成真实文档质量验收，也不批准切流。
 
+**文件有效期**　发布时，每项 `business_dates` 可选填 `validity_term`，取值为 `one_year`、`two_years` 或 `permanent`。显式期限随文档身份、生效日和发布清单封存在 `release-document-review.v3`。按北京时间，自生效日当日起有效，一年和两年到周年日当天失效，闰日周年取当年二月最后一天。永久有效从生效日起无截止日。未生效或到期的材料不能为现行制度提供已审核日期。仅日期或主题的旧审核沿用原规则。管理目录返回 reviewed_effective_date 和 reviewed_validity_term，供相同修订和内容的文件再次发布时沿用。批量设置和单文件调整均按实际候选修订提交。
+
 **P6c 逐文档主题审核增量（所有者已批准）**：在同一待激活 Release 的不可变审核表中，以 `release-document-review.v2` 保存可选 `topic_entries[]`；每项绑定 `document_id/revision_id/content_hash`、非空且排序唯一的主题标签、当前审核 actor 和服务端审核时间。可同时记录日期，也可只记录主题；旧 `release-business-date-review.v1` 仍可读。`FF_V2_KB_DOCUMENT_TOPICS_V1` 默认关闭，关闭时拒绝新标签提交且普通主题来源仍未知。读取主题须核当前活跃 Release、清单 hash、文档身份及实时可用性。标签只有**精确匹配**才可作为主题归属候选，不能以标题、chunk 文本或模型猜测补标签。新内部 `goal-document-admission-context.v3` 在普通 KB 文档候选上封存 `(candidate_id, review_hash, topic_entry)`；Evidence 准入前重读当前记录，按候选实际命中标签生成来源主题，逐主题 Coverage 不允许借用同 Goal 的其他文档。旧 v1/v2 准入证明与公开 SSE 不变；目录工具/交付仍待版本化接线。
 
 **P6c 目录合同与受限交付（默认关闭）**：`document_catalog` 输出用途仅在知识 Goal 中选择独立 `knowledge_catalog` 能力，原 `PlanExecutor` 编译和调度它；普通 `list` 仍选原知识检索。`FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1` 默认关闭，启用依赖多目标执行和受审主题标签。工具重用请求内 KB/来源/文档授权、实时访问检查与授权活跃 Release 快照，执行时再核当前清单，返回内部 `document_catalog.v1(snapshot_hash, items[], total_count)`；`items` 仅含授权活跃文档身份、显示名及精确审核主题，按 `(kb_id, document_id)` 排序。来源注册限制的文档集合也必须与活跃 Release 求交；超过 1000 项明确失败，不截断后声称完整。
@@ -406,7 +408,7 @@ P1 已批准上面的职责与失败语义，但不是允许把新结果强转�
 
 现有 `CurrentOrchestrationRuntime.execute_goal_handoff` 重验上述证明，使用同一 PlanExecutor 发布的 Goal 工具集合编译节点，返回内部 `GoalExecutionOutcomeV1(compilation, batch, checkpoint_ref)`。无可执行节点时 batch 为空，所有目标的不可用/缺项/受阻/Analysis-only/Delivery-only 状态保留。每请求一次总预算，不使用旧 ScopeGrantRef 转换或 AnswerService；同请求幂等回执校验编译/引用 hash，返回前重新检查真实来源版本，完成请求后 release 清理。
 
-2026-09-28 P5 补齐：Goal 模式中的预算耗尽是执行失败，不是权限拒绝；工具自身抛出的超时仅使该 Goal 为 timeout、依赖为 blocked，不取消其他独立目标。只有请求总截止时间耗尽才整体取消，权限拒绝依旧整体终止。获得请求锁、完成请求绑定、执行结果返回及 checkpoint 保存后均复核取消与当前节点授权有效期，幂等回执也不能绕过；异常撤销该请求内回执。现有字段/版本不变，旧 V1/V2 行为不变。
+2026-09-28 P5 补齐：Goal 模式中的预算耗尽是执行失败，不是权限拒绝；工具自身抛出的超时仅使该 Goal 为 timeout、依赖为 blocked，不取消其他独立目标。只有请求总截止时间耗尽才整体取消。当前 Supervisor 多 Goal 批次中，单个独立 Goal 的节点级拒权保留为 denied 回执，依赖它的节点为 blocked，其他独立 Goal 可继续并以 partial 批次进入 Evidence；仅请求级身份、Grant、来源或绑定失效仍整体 fail-closed。获得请求锁、完成请求绑定、执行结果返回及 checkpoint 保存后均复核取消与当前节点授权有效期，幂等回执也不能绕过；异常撤销该请求内回执。现有字段/版本不变，旧 V1/V2 行为不变。
 
 真实 `GoalKnowledgeSearchTool` 由原 KnowledgeSearchTool 适配，按节点精确绑定当前来源注册版本/活跃 KB Release/文档版本与行列策略；不生成新授权。文档范围先作为召回条件下发，候选越界在重排之前失败；仍执行实时访问复核与 Evidence membership。输出只是原类型化 document_excerpts，并不证明资料目录完整、全文总结或答案已核验。其它原工具未完成实例级适配前不能自动发布为可用。
 
@@ -591,6 +593,12 @@ Analysis 仅接受 GoalAnalysisRequestV4 完整版本证据，保持 grounded_an
 没有这些标记不证明全集完整；旧 v1 没有统一总数/分页证明的缺口继续明确保留。
 没有新字段、开关、工具或模型调用；下一批跨层字段及阅读投影见
 [待审差异](../decisions/2026-10-17-evidence-completeness-and-reading-view-v1.md)。
+
+### 开放式主体介绍的要点与返工
+
+开放式主体介绍还可在候选和 GoalSpecV2 中携带 `overview_points`。规划器选择至多三个角度，服务端核对原文、主体与目标类型，空值从序列化中省略以保留历史哈希。核验按每个适用要点核对已验证陈述，`missing_dimension_ids` 可引用原 Goal 固定的要点。主 Agent 在一次返工中接收事实错误和遗漏，材料缺失仍须通过原单次补检、权限和版本校验。部分交付仅标出尚未核实的要点。
+
+补检使用已校验材料中的原计划、执行批次与授权。累计证据进入 Analysis 后重新生成候选并逐条核验。内部 `goal-delivery-request.v7` 按分析批次的版本接受 v2 或带主体结果的 v3，`knowledge-agent-finalization.v1` 同时支持对应的交付投影 v3，恢复时沿用原引用标识。
 
 ### 2026-10-17 完整文档的内容用途与业务时效（已批准）
 

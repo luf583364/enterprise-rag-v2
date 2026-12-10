@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { formatElapsedTime } from "@/utils/dateTime";
 import { failureReason } from "./requestDiagnostics";
 
 import type {
@@ -149,7 +150,7 @@ function reasonSummary(reasonCodes: string[]): string {
           >
           <span class="duration">{{
             stageByLayer[layer]?.durationMs != null
-              ? `${stageByLayer[layer]!.durationMs.toLocaleString("zh-CN")} ms`
+              ? formatElapsedTime(stageByLayer[layer]!.durationMs!)
               : "—"
           }}</span>
         </button>

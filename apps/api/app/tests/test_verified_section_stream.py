@@ -27,7 +27,6 @@ from app.schemas.chat import ChatRequest
 from app.schemas.events import VerifiedSectionEvent, DoneEvent, ErrorEvent
 from app.tests._analysis_v2_fixtures import attachment_input
 from app.tests.test_claim_verifier_v2 import _candidate_set, _semantic_claim
-from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def _case(monkeypatch):
@@ -63,8 +62,9 @@ class Verifier:
         )
 
 
+@pytest.mark.parametrize('batch', [False, True])
 def test_actual_sse_adapter_delivers_fast_fact_before_slow_verification_and_keeps_final_hash(
-    monkeypatch,
+    monkeypatch, batch,
 ):
     source, candidates = _case(monkeypatch)
     monkeypatch.setattr(
@@ -74,7 +74,15 @@ def test_actual_sse_adapter_delivers_fast_fact_before_slow_verification_and_keep
         ),
     )
     release = Event()
-    verifier = ClaimVerifierV2(semantic_verifier=Verifier(release), max_semantic_concurrency=3)
+    class BatchVerifier(Verifier):
+        def verify_many(self, claims, evidence, *, timeout_ms=None):
+            return tuple(self.verify(claim, evidence) for claim in claims)
+
+        def verify_many_iter(self, claims, evidence, *, timeout_ms=None):
+            for index in (1, 0, 2):
+                yield index, self.verify(claims[index], evidence)
+
+    verifier = ClaimVerifierV2(semantic_verifier=(BatchVerifier if batch else Verifier)(release), max_semantic_concurrency=3)
     request = ChatRequest(
         message="分析",
         session_id="session",
@@ -115,6 +123,43 @@ def test_actual_sse_adapter_delivers_fast_fact_before_slow_verification_and_keep
             await stream.aclose()
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('failure', ['missing', 'duplicate', 'unknown_index', 'technical', 'denied', 'cancelled'])
+def test_incremental_verifier_preserves_completed_facts_without_inventing_missing_results(monkeypatch, failure):
+    from app.domain.network_policy.errors import EgressPolicyDenied
+
+    source, candidates = _case(monkeypatch)
+
+    class IncompleteVerifier(Verifier):
+        def verify_many(self, claims, evidence, *, timeout_ms=None):
+            raise AssertionError('the incremental path should be used')
+
+        def verify_many_iter(self, claims, evidence, *, timeout_ms=None):
+            decision = self.verify(claims[1], evidence)
+            yield 1, decision
+            if failure == 'duplicate':
+                yield 1, decision
+            elif failure == 'unknown_index':
+                yield len(claims), decision
+            elif failure == 'technical':
+                raise RuntimeError('provider failed')
+            elif failure == 'denied':
+                raise EgressPolicyDenied('egress_source_denied')
+            elif failure == 'cancelled':
+                raise asyncio.CancelledError()
+
+    sections = []
+    verifier = ClaimVerifierV2(semantic_verifier=IncompleteVerifier())
+    if failure in {'denied', 'cancelled'}:
+        with pytest.raises(EgressPolicyDenied if failure == 'denied' else asyncio.CancelledError):
+            verifier.verify(source, candidates, section_consumer=sections.append)
+    else:
+        result = verifier.verify(source, candidates, section_consumer=sections.append)
+        assert [claim.claim_id for claim in result.verified_claims] == ['fast']
+        assert {claim.claim_id for claim in result.rejected_claims} == {'slow', 'rejected'}
+        assert {claim.reason_code for claim in result.rejected_claims} == {'ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE'}
+    assert [section.claim.claim_id for section in sections] == ['fast']
 
 
 @pytest.mark.parametrize("enabled,negotiated", [(False, False), (False, True), (True, False)])
@@ -303,9 +348,9 @@ def test_new_flag_default_off_dependencies_and_mirrors():
         encoding="utf-8"
     )
     for filename in ("application.local.yaml", "application.example.yaml"):
-        assert "verified_section_sse_v1: false" in configuration_surface_path(
-            root, f"apps/api/config/{filename}"
-        ).read_text(encoding="utf-8")
+        assert "verified_section_sse_v1: false" in (root / "apps/api/config" / filename).read_text(
+            encoding="utf-8"
+        )
 
 
 def test_normal_knowledge_chat_uses_real_five_layer_path_and_delivery_guard(monkeypatch):
@@ -314,8 +359,7 @@ def test_normal_knowledge_chat_uses_real_five_layer_path_and_delivery_guard(monk
     cockpit, kwargs, retrieval = _cockpit(monkeypatch)
     cockpit._runtime._analysis_service._section_consumer_factory = verified_section_consumer
     monkeypatch.setattr(
-        "app.application.delivery.verified_section_delivery.datetime",
-        SimpleNamespace(now=lambda _: NOW),
+        "app.application.delivery.verified_section_delivery.datetime", SimpleNamespace(now=lambda _: NOW)
     )
     request_id = kwargs["grant"].request_id
 

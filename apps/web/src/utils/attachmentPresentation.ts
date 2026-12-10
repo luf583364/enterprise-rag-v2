@@ -68,3 +68,4 @@ export function saveAttachmentBlob(blob: Blob, name: string): void {
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+

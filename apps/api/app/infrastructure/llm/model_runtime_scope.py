@@ -25,6 +25,7 @@ from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.retrieval.evidence import EvidenceItem
 from app.domain.retrieval.rerank import Reranker, RerankResult
+from app.domain.tokens.embedding_budget import EmbeddingInputBudget
 from app.infrastructure.embedding.base import EmbeddingProvider, embedding_fingerprint
 
 if TYPE_CHECKING:
@@ -274,6 +275,10 @@ class PurposeEmbeddingProxy:
 
     legacy: EmbeddingProvider | None = None
 
+    @property
+    def input_budget(self) -> EmbeddingInputBudget | None:
+        return getattr(self._resolve(), "input_budget", None)
+
     def _resolve(self) -> EmbeddingProvider:
         scope = _scope.get()
         if isinstance(scope, _PublishedScope):
@@ -353,6 +358,7 @@ class PurposeRerankProxy:
             items=reranked,
             invocation_count=1 if items else 0,
             inference_ms=max(0, int((time.monotonic() - started) * 1000)),
+            applied=bool(items),
         )
 
 

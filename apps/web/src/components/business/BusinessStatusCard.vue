@@ -3,14 +3,18 @@ import { AlertCircle, Ban, DatabaseZap, Info } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { BusinessExecutionStatus } from "@shared/business";
-import { messageRecovery } from "@/utils/messageRecovery";
+import { accessRecovery, messageRecovery } from "@/utils/messageRecovery";
 
 const props = defineProps<{
   status: BusinessExecutionStatus;
   message: string;
   reasonCode?: string | null;
+  reasonCodes?: string[];
 }>();
-const recovery = computed(() => messageRecovery(props.status, props.reasonCode ? [props.reasonCode] : []));
+const codes = computed(() => props.reasonCodes ?? (props.reasonCode ? [props.reasonCode] : []));
+const recovery = computed(() => accessRecovery(props.status, codes.value) ?? {
+  title: presentation.value.title, hint: messageRecovery(props.status, codes.value).hint,
+});
 
 const presentation = computed(() => {
   if (props.status === "permission_denied") {
@@ -36,7 +40,7 @@ const presentation = computed(() => {
   <section class="status-card" :class="`status-card--${presentation.tone}`" role="status">
     <component :is="presentation.icon" :size="18" aria-hidden="true" />
     <div>
-      <strong>{{ presentation.title }}</strong>
+      <strong>{{ recovery.title }}</strong>
       <p>{{ message }}</p>
       <p>{{ recovery.hint }}</p>
     </div>

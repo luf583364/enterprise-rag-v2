@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Annotated, Literal
+from math import isfinite
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
@@ -86,6 +88,23 @@ class DocumentSupportContent(ContractModel):
         if lineage.source_kind != self.source_type:
             raise ValueError("knowledge base lineage source kind mismatch")
         return self
+
+
+def document_reading_key(content: Mapping[str, Any], *, char_start: int | None = None) -> tuple:
+    """Rank admitted passages for reading without request-local IDs or admission hashes."""
+    lineage = content.get("knowledge_base_lineage") or content.get("source_revision") or {}
+    score = content.get("retrieval_score")
+    ranked = score is not None and isfinite(score)
+    return (
+        not ranked, -score if ranked else 0,
+        content.get("knowledge_base_id") or lineage.get("kb_id") or "",
+        content.get("file_id") or "", lineage.get("document_revision_id") or "",
+        char_start if char_start is not None else -1,
+        content.get("page") or 0, content.get("source_span") or "",
+        content.get("sheet_name") or "", content.get("table_id") or "", content.get("row_id") or "",
+        lineage.get("chunk_id") or lineage.get("table_fact_id") or "",
+        content.get("text") or "",
+    )
 
 
 class PublicWebSupportContentV1(ContractModel):

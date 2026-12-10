@@ -48,7 +48,7 @@ describe("KnowledgeBaseAccessControl", () => {
   it("validates confirmed ownership and exposes the current grant status", () => {
     expect(source).toContain('classificationStatus.value === "CONFIRMED"');
     expect(source).toContain("已确认知识库必须设置归属部门");
-    expect(source).toContain("当前 Grant");
+    expect(source).toContain("已配置的查询权限");
     expect(source).toContain("已启用");
     expect(source).toContain("已停用");
     expect(source).toContain("toggleGrant(grant)");

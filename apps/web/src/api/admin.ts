@@ -91,8 +91,13 @@ export const adminApi = {
     send<ActionResult>(`/api/admin/kb/${kbId}`, "DELETE", apiKey),
   listFiles: (apiKey: string, kbId: string) =>
     getJson<AdminFile[]>(`/api/admin/kb/${kbId}/files`, apiKey),
-  fileChunks: (apiKey: string, fileId: string, kbId?: string) =>
-    getJson<FileChunksResponse>(fileOperationUrl(fileId, "/chunks", kbId), apiKey),
+  fileChunks: (apiKey: string, fileId: string, kbId?: string, candidateRevisionId?: string) => {
+    const url = fileOperationUrl(fileId, "/chunks", kbId);
+    const revision = candidateRevisionId
+      ? `${kbId ? "&" : "?"}candidate_revision_id=${encodeURIComponent(candidateRevisionId)}`
+      : "";
+    return getJson<FileChunksResponse>(url + revision, apiKey);
+  },
   summary: (apiKey: string) => getJson<AdminSummary>("/api/admin/summary", apiKey),
   vectorCollections: (apiKey: string) =>
     getJson<CollectionStat[]>("/api/admin/vector/collections", apiKey),

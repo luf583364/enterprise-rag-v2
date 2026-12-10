@@ -11,20 +11,18 @@ from io import BytesIO
 from urllib.parse import urlencode, urlsplit
 from pydantic import ValidationError
 
-from app.domain.model_access.catalog import (
-    STRUCTURED_PURPOSES,
-    documented_model_defaults,
-    provider_for,
-)
+from app.domain.model_access.catalog import STRUCTURED_PURPOSES, documented_model_defaults, provider_for, supports_catalog
 from app.domain.model_access.contracts import CatalogEntryV1, ModelCapabilitiesV1
 from app.domain.network_policy.targets import DestinationPolicy
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
 from app.infrastructure.llm.generator import _apply_chat_protocol
+from app.infrastructure.llm.cloud_model_metadata import enrich_cloud_catalog
 
 
 class ModelAccessProbe:
-    def __init__(self, client: GovernedHttpClient | None = None) -> None:
+    def __init__(self, client: GovernedHttpClient | None = None, *, cloud_catalog_metadata: bool = False) -> None:
         self.client = client or GovernedHttpClient()
+        self.cloud_catalog_metadata = cloud_catalog_metadata
 
     def test(
         self,
@@ -82,11 +80,7 @@ class ModelAccessProbe:
             from app.infrastructure.web_search.browser_common import BrowserSearchBlocked
             from app.infrastructure.web_search.so_browser import SoBrowserSearchProvider
 
-            provider = (
-                BingBrowserSearchProvider()
-                if adapter == "bing_browser"
-                else SoBrowserSearchProvider()
-            )
+            provider = BingBrowserSearchProvider() if adapter == "bing_browser" else SoBrowserSearchProvider()
             try:
                 result = provider.search(
                     WebSearchQueryV1(query="Python official documentation", limit=1),
@@ -240,19 +234,26 @@ class ModelAccessProbe:
         authorize: Callable[[], None],
     ) -> list[CatalogEntryV1] | None:
         provider = provider_for(connection["provider_key"])
-        if provider.catalog_discovery == "unsupported":
+        if not supports_catalog(provider, connection["adapter_id"]):
             return None
         ollama = connection["adapter_id"] == "ollama"
-        # Only declared providers use their official /api/tags or /models API;
-        # OpenAI compatibility alone does not establish enumeration support.
+        deadline = time.monotonic() + 10
+        endpoint = {"ollama": "/api/tags", "openrouter": "/models/user"}.get(provider.provider_key, "/models")
+        catalog_url = connection["base_url"].rstrip("/") + endpoint
         response = self.client.request_json(
             policy,
-            connection["base_url"].rstrip("/") + ("/api/tags" if ollama else "/models"),
+            catalog_url,
             authorize=authorize,
             method="GET",
             headers={"Authorization": f"Bearer {secret}"} if secret else {},
         )
         rows = response.get("models" if ollama else "data")
+        if not ollama and "data" not in response and isinstance(response.get("models"), dict):
+            mapping = response["models"]
+            if len(mapping) > 1000 or any(not isinstance(item, dict) or item.get("id", key) != key
+                                          for key, item in mapping.items()):
+                raise ProviderRequestFailed()
+            rows = [dict(item, id=key) for key, item in mapping.items()]
         if not isinstance(rows, list) or len(rows) > 1000:
             raise ProviderRequestFailed()
         entries: dict[str, CatalogEntryV1] = {}
@@ -262,73 +263,90 @@ class ModelAccessProbe:
                 raise ProviderRequestFailed()
             if any(ord(char) < 32 or ord(char) == 127 for char in name):
                 raise ProviderRequestFailed()
-            label = None if ollama else row.get("name")
+            label = None if ollama else row.get("display_name", row.get("name"))
             if label is not None and (
-                not isinstance(label, str)
-                or len(label) > 120
+                not isinstance(label, str) or len(label) > 120
                 or any(ord(char) < 32 or ord(char) == 127 for char in label)
             ):
                 raise ProviderRequestFailed()
             if name not in entries:
                 defaults = documented_model_defaults(connection["provider_key"], name)
+                if provider.provider_key == "doubao" and row.get("domain") in ("LLM", "VLM", "Embedding"):
+                    defaults["model_kind"] = "embedding" if row["domain"] == "Embedding" else "chat"
                 metadata = dict(defaults.pop("metadata", {}))
-                if connection["provider_key"] == "deepseek":
-                    for remote, local in (
-                        ("context_window", "context_tokens"),
-                        ("max_output_tokens", "max_output_tokens"),
-                    ):
-                        if remote in row:
-                            if row[remote] is not None and (
-                                type(row[remote]) is not int or not 0 < row[remote] <= 2**53 - 1
-                            ):
-                                raise ProviderRequestFailed()
-                            metadata[local] = row[remote]
-                    if "input_modalities" in row:
-                        modalities = row["input_modalities"]
-                        if (
-                            not isinstance(modalities, list)
-                            or not modalities
-                            or len(modalities) > 2
-                            or any(value not in ("text", "image") for value in modalities)
-                        ):
-                            raise ProviderRequestFailed()
-                        metadata["vision"] = "image" in modalities
-                    if any(
-                        key in row
-                        for key in ("context_window", "max_output_tokens", "input_modalities")
-                    ):
-                        defaults["metadata_source_ref"] = (
-                            connection["base_url"].rstrip("/")
-                            + "/models"
-                            + (
-                                "; " + defaults["metadata_source_ref"]
-                                if defaults.get("metadata_source_ref")
-                                else ""
-                            )
-                        )
+                fields = {} if ollama else _catalog_fields(row, provider.provider_key)
+                if fields:
+                    metadata.update(fields)
+                    defaults["metadata_source_ref"] = "; ".join(filter(None, (catalog_url, defaults.get("metadata_source_ref"))))
                 if len(defaults.get("metadata_source_ref", "")) > 2048:
                     raise ProviderRequestFailed()
                 try:
-                    capabilities = (
-                        ModelCapabilitiesV1.model_validate(metadata) if metadata else None
-                    )
+                    capabilities = ModelCapabilitiesV1.model_validate(metadata) if metadata else None
                 except ValidationError:
                     raise ProviderRequestFailed() from None
-                if (
-                    capabilities
-                    and capabilities.context_tokens
-                    and capabilities.max_output_tokens
-                    and capabilities.max_output_tokens >= capabilities.context_tokens
-                ):
-                    raise ProviderRequestFailed()
+                if capabilities and capabilities.context_tokens and capabilities.max_output_tokens and capabilities.max_output_tokens >= capabilities.context_tokens:
+                    if provider.provider_key == "deepseek":
+                        raise ProviderRequestFailed()
+                    # Some catalogs allow the full window for output; publication needs room for input.
+                    capabilities = capabilities.model_copy(update={"max_output_tokens": None})
                 entries[name] = CatalogEntryV1(
-                    provider_key=connection["provider_key"],
-                    model_id=name,
+                    provider_key=connection["provider_key"], model_id=name,
                     display_name=(label.strip() if label else "") or name[:120],
-                    source="discovered",
-                    account_listed=True,
-                    needs_review=False,
-                    metadata=capabilities,
-                    **defaults,
+                    source="discovered", account_listed=True,
+                    needs_review=not bool(capabilities and capabilities.context_tokens and capabilities.max_output_tokens),
+                    metadata=capabilities, **defaults,
                 )
+        if self.cloud_catalog_metadata and policy.network_mode == "connected":
+            enrich_cloud_catalog(entries, connection, self.client, authorize, deadline)
         return list(entries.values())
+
+
+def _catalog_fields(row: dict, provider: str) -> dict:
+    # Normalize documented wire fields without using the model name to infer capacity.
+    fields = {}
+    for container, names, target in (
+        (row, ("context_window", "context_length", "contextWindow"), "context_tokens"),
+        (row, ("max_output_tokens", "maxOutputTokens"), "max_output_tokens"),
+        (row.get("top_provider"), ("context_length",), "context_tokens"),
+        (row.get("top_provider"), ("max_completion_tokens",), "max_output_tokens"),
+        (row.get("limit"), ("context",), "context_tokens"),
+        (row.get("limit"), ("output",), "max_output_tokens"),
+        (row.get("token_limits"), ("context_window",), "context_tokens"),
+        (row.get("token_limits"), ("max_output_token_length",), "max_output_tokens"),
+    ):
+        if not isinstance(container, dict) or target in fields:
+            continue
+        for key in names:
+            if key not in container:
+                continue
+            value = container[key]
+            if provider == "doubao" and type(value) is int and value == 0:
+                continue
+            if value is not None and (type(value) is not int or not 0 < value <= 2**53 - 1):
+                raise ProviderRequestFailed()
+            fields[target] = value
+            break
+    modalities = row.get("architecture") or row.get("modalities") or row
+    if isinstance(modalities, dict) and "input_modalities" in modalities:
+        inputs = modalities["input_modalities"]
+        if not isinstance(inputs, list) or not inputs or not all(isinstance(value, str) for value in inputs):
+            raise ProviderRequestFailed()
+        if provider == "deepseek" and (len(inputs) > 2 or any(value not in ("text", "image") for value in inputs)):
+            raise ProviderRequestFailed()
+        fields["vision"] = "image" in inputs
+    params = row.get("supported_parameters")
+    if provider == "openrouter" and isinstance(params, list) and all(isinstance(p, str) for p in params):
+        fields.update(tool_calls="tools" in params, structured_output="response_format" in params)
+    features = row.get("features")
+    if provider == "doubao" and isinstance(features, dict):
+        for group, key, target in (("tools", "function_calling", "tool_calls"),
+                                   ("structured_outputs", "json_object", "structured_output")):
+            options = features.get(group)
+            if isinstance(options, dict) and type(options.get(key)) is bool:
+                fields[target] = options[key]
+    declared = row.get("capabilities")
+    if isinstance(declared, dict):
+        for key in ("streaming", "vision", "tool_calls", "structured_output"):
+            if type(declared.get(key)) is bool:
+                fields.setdefault(key, declared[key])
+    return fields

@@ -7,15 +7,9 @@ from itertools import groupby
 
 from app.domain.agent_run.analysis_output import VerifiedDataViewV1
 from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
-from app.domain.agent_run.attachment_document_proposal import (
-    AttachmentRecordSetV1,
-    attachment_record_from_view,
-)
+from app.domain.agent_run.attachment_document_proposal import AttachmentRecordSetV1, attachment_record_from_view
 from app.domain.agent_run.attachment_document_template import document_content
-from app.domain.agent_run.attachment_analysis_draft import (
-    ATTACHMENT_CITATION_SCOPE_INFO,
-    ATTACHMENT_SELECTED_RANGE_ONLY,
-)
+from app.domain.agent_run.attachment_analysis_draft import ATTACHMENT_CITATION_SCOPE_INFO, ATTACHMENT_SELECTED_RANGE_ONLY
 from app.domain.agent_run.claims import VerifiedAnalysisSnapshotV2, VerifiedClaimV2
 from app.domain.agent_run.delivery_v1 import (
     ActionOptionsV1,
@@ -51,10 +45,11 @@ _NON_MATERIAL_PUBLIC_WEB_LIMITATIONS = {
 }
 _PARTIAL_CONTENT_LIMITATIONS = frozenset(
     {
+        "SALES_REPORT_EVIDENCE_LIMITED",
         ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE,
         ATTACHMENT_SELECTED_RANGE_ONLY,
-        "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE",
-        "ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE",
+        'ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE',
+        'ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE',
         "KNOWLEDGE_SOURCE_UNAVAILABLE",
         "KNOWLEDGE_SOURCES_PARTIALLY_UNAVAILABLE",
         "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
@@ -157,9 +152,7 @@ class DeterministicDeliveryPlannerV1:
                 record = attachment_record_from_view(view)
                 if record is None:
                     continue
-                available = tuple(
-                    c for c in semantic_attachment_claims if c.claim_id not in record_views
-                )
+                available = tuple(c for c in semantic_attachment_claims if c.claim_id not in record_views)
                 matches = _attachment_record_claims(view, record, available)
                 if not matches:
                     return _result(
@@ -167,7 +160,15 @@ class DeterministicDeliveryPlannerV1:
                     )
                 record_claim_ids[view.data_view_id] = tuple(claim.claim_id for claim in matches)
                 record_views.update((claim.claim_id, view) for claim in matches)
-        if temporary_attachment_source_profile and len(exact_attachment_claims) + len(
+        sales_calculations = {c.calculation_id: c for c in snapshot.calculations
+                              if c.formula_id in {"sales.focused.v1", "sales.investigation.v1"}}
+        sales_claims = tuple(claim for claim in claims
+            if claim.statement_kind == "calculation"
+            and claim.verification_reason_code == "ANALYSIS_REGISTERED_CALCULATION_VERIFIED"
+            and (calc := sales_calculations.get(claim.calculation_ref)) is not None
+            and claim.text == calc.result
+            and {item.evidence_id for item in claim.evidence_refs} == set(calc.input_evidence_ids))
+        if temporary_attachment_source_profile and len(sales_claims) + len(exact_attachment_claims) + len(
             semantic_attachment_claims
         ) != len(claims):
             return _result(
@@ -227,11 +228,8 @@ class DeterministicDeliveryPlannerV1:
             finding_candidates = ()
         # Typed document sections are already bounded by Analysis and the inline
         # block budget; table rows must not consume the generic highlights quota.
-        finding_claims = tuple(
-            claim
-            for index, claim in enumerate(finding_candidates)
-            if fixed_document or index < findings_limit or claim.claim_id in record_views
-        )
+        finding_claims = tuple(claim for index, claim in enumerate(finding_candidates)
+                              if fixed_document or index < findings_limit or claim.claim_id in record_views)
         action_limit = 12 if fixed_document else min(4, findings_limit)
         action_claims = semantic_action_candidates[:action_limit]
         if temporary_attachment_source_profile and (
@@ -300,6 +298,7 @@ class DeterministicDeliveryPlannerV1:
                     )
         elif (
             not temporary_attachment_exact_excerpt_profile
+            and not sales_claims
             and not mixed_record_rules
             and not inventory_profile
             and summary_binding.claim_ids
@@ -313,6 +312,12 @@ class DeterministicDeliveryPlannerV1:
                     SummaryOptionsV1(max_claims=summary_limit),
                 )
             )
+
+        if not temporary_attachment_source_profile:
+            # A summary and its findings select the same verified claims, not two analyses.
+            summarized = {claim_id for section in sections if section.kind == "summary"
+                          for claim_id in section.binding.claim_ids[:section.options.max_claims]}
+            finding_claims = tuple(claim for claim in finding_claims if claim.claim_id not in summarized)
 
         comparison_views = tuple(item for item in views if item.kind == "comparison_matrix")
         if (record_views or fixed_document) and temporary_attachment_semantic_profile:
@@ -339,9 +344,7 @@ class DeterministicDeliveryPlannerV1:
                     sections.append(
                         _section(
                             "key_findings",
-                            "delivery.answer"
-                            if fixed_document
-                            else "delivery.attachment_core_findings",
+                            "delivery.answer" if fixed_document else "delivery.attachment_core_findings",
                             _claim_binding_from_claims((claim,)),
                             KeyFindingsOptionsV1(max_items=1),
                             suffix=claim.claim_id,
@@ -393,14 +396,8 @@ class DeterministicDeliveryPlannerV1:
 
         if fixed_document and action_claims:
             action_ids = {claim.claim_id for claim in action_claims}
-            for audience, group in groupby(
-                semantic_attachment_claims,
-                key=lambda claim: (
-                    document_profiles[claim.claim_id].audience
-                    if claim.claim_id in action_ids
-                    else None
-                ),
-            ):
+            for audience, group in groupby(semantic_attachment_claims, key=lambda claim:
+                document_profiles[claim.claim_id].audience if claim.claim_id in action_ids else None):
                 if audience is None:
                     continue
                 selected = tuple(group)
@@ -462,15 +459,11 @@ class DeterministicDeliveryPlannerV1:
             )
 
         if fixed_document:
-            claim_order = {
-                claim.claim_id: index for index, claim in enumerate(semantic_attachment_claims)
-            }
-            sections.sort(
-                key=lambda section: min(
-                    (claim_order.get(cid, len(claim_order)) for cid in section.binding.claim_ids),
-                    default=len(claim_order),
-                )
-            )
+            claim_order = {claim.claim_id: index for index, claim in enumerate(semantic_attachment_claims)}
+            sections.sort(key=lambda section: min(
+                (claim_order.get(cid, len(claim_order)) for cid in section.binding.claim_ids),
+                default=len(claim_order),
+            ))
 
         presented_attachment_claims = (
             _unique_claims(
@@ -501,29 +494,30 @@ class DeterministicDeliveryPlannerV1:
             output.limitations,
             suppress_attachment_internals=temporary_attachment_semantic_profile,
             suppress_public_web_internals=public_web_source_profile,
+            document_content=bool(presented_evidence) and all(
+                citation_by_evidence[item].source_type in {"chunk", "table_fact"}
+                for item in presented_evidence),
         )
         # Analysis has decided there is no semantic answer. Keep that decision
         # separate from incidental warnings so Delivery cannot bury it in details.
         if attachment_answer_unavailable:
             answer_limitations = tuple(
-                item
-                for item in presentable_limitations
+                item for item in presentable_limitations
                 if item.code == ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
             )
             sections.append(
                 _section(
                     "limitations",
                     "delivery.limitations",
-                    ContentBindingV1(
-                        limitation_ids=tuple(item.limitation_id for item in answer_limitations)
-                    ),
+                    ContentBindingV1(limitation_ids=tuple(
+                        item.limitation_id for item in answer_limitations
+                    )),
                     LimitationsOptionsV1(),
                     suffix="answer-unavailable",
                 )
             )
             presentable_limitations = tuple(
-                item
-                for item in presentable_limitations
+                item for item in presentable_limitations
                 if item.code != ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
             )
             degraded_reasons.append("DELIVERY_ANALYSIS_LIMITATIONS_PRESENT")
@@ -533,11 +527,7 @@ class DeterministicDeliveryPlannerV1:
             sections.append(
                 _section(
                     "limitations",
-                    "delivery.citation_scope"
-                    if all(
-                        item.code == ATTACHMENT_CITATION_SCOPE_INFO
-                        for item in presentable_limitations
-                    )
+                    "delivery.citation_scope" if all(item.code == ATTACHMENT_CITATION_SCOPE_INFO for item in presentable_limitations)
                     else "delivery.limitations",
                     ContentBindingV1(
                         limitation_ids=tuple(
@@ -561,11 +551,8 @@ class DeterministicDeliveryPlannerV1:
                 )
             )
 
-        if not attachment_answer_unavailable and request.delivery_request.surface in {
-            "artifact",
-            "report_preview",
-            "export",
-        }:
+        if (not attachment_answer_unavailable
+                and request.delivery_request.surface in {"artifact", "report_preview", "export"}):
             sections.append(
                 _section(
                     "artifact",
@@ -654,7 +641,7 @@ def _attachment_record_claims(
     """Bind whole verified row groups, including merged fact/advice records."""
     candidates = []
     for claim in claims:
-        if claim.statement_kind not in {"fact", "recommendation"}:
+        if claim.statement_kind not in {'fact', 'recommendation'}:
             continue
         if set(view.subject_refs) != set(claim.scope.subject_refs):
             continue
@@ -669,17 +656,11 @@ def _attachment_record_claims(
     while offset < len(record.rows):
         matches = []
         for claim, original in candidates:
-            if (
-                claim in matched
-                or record.rows[offset : offset + len(original.rows)] != original.rows
-            ):
+            if claim in matched or record.rows[offset:offset + len(original.rows)] != original.rows:
                 continue
             evidence_ids = {ref.evidence_id for ref in claim.evidence_refs}
-            if all(
-                set(cell.evidence_ids) == evidence_ids
-                for row in view.rows[offset : offset + len(original.rows)]
-                for cell in row.cells
-            ):
+            if all(set(cell.evidence_ids) == evidence_ids
+                   for row in view.rows[offset:offset + len(original.rows)] for cell in row.cells):
                 matches.append((claim, original))
         if not matches or len({claim.text for claim, _ in matches}) != 1:
             return ()
@@ -786,10 +767,6 @@ def _content_evidence_ids(
     return evidence_ids
 
 
-def _claim_binding(snapshot: VerifiedAnalysisSnapshotV2) -> ContentBindingV1:
-    return _claim_binding_from_claims(snapshot.verified_claims)
-
-
 def _claim_binding_from_claims(
     claims: Iterable[VerifiedClaimV2],
     *,
@@ -827,11 +804,26 @@ def _presentable_limitations(
     *,
     suppress_attachment_internals: bool,
     suppress_public_web_internals: bool,
+    document_content: bool = False,
 ) -> tuple:
+    limitations = tuple(limitations)
+    # Consolidate global document metadata only; scoped and blocking limits remain distinct.
+    global_codes = {item.code for item in limitations if item.severity != "blocking"
+                    and not (item.related_claim_ids or item.related_data_view_ids or item.evidence_ids)}
+    document_details = {"DELTA_BUDGET_UNAVAILABLE"}
+    if global_codes - {"CANDIDATE_LIMITATIONS_PRESENT", "DELTA_BUDGET_UNAVAILABLE"}:
+        document_details.add("CANDIDATE_LIMITATIONS_PRESENT")
+    if "FRESHNESS_UNKNOWN_NOT_COVERED" in global_codes:
+        document_details.update({"SOURCE_FRESHNESS_NOT_EXPOSED", "ANALYSIS_DATA_AS_OF_UNKNOWN"})
+    elif "SOURCE_FRESHNESS_NOT_EXPOSED" in global_codes:
+        document_details.add("ANALYSIS_DATA_AS_OF_UNKNOWN")
     presented = []
     seen: set[tuple[str, str, str]] = set()
     for item in limitations:
         if suppress_attachment_internals and is_non_material_attachment_limitation(item):
+            continue
+        if (document_content and item.code in document_details and item.severity != "blocking"
+                and not (item.related_claim_ids or item.related_data_view_ids or item.evidence_ids)):
             continue
         code = item.message if item.code == "ANALYSIS_LIMITATION_LEGACY_TEXT" else item.code
         if suppress_public_web_internals and code in _NON_MATERIAL_PUBLIC_WEB_LIMITATIONS:

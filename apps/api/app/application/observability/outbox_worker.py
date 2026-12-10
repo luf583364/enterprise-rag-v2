@@ -1,4 +1,4 @@
-"""P7-1 outbox drain worker (skeleton — Codex implements).
+"""Deliver durable outbox records at startup and after request enqueues.
 
 Single-process delivery loop: no message queue (iron law #6). Trigger points
 (both, per the plan doc): once at container init to clear any backlog a crash
@@ -10,12 +10,15 @@ path.
 from __future__ import annotations
 
 import logging
+from threading import Lock
 from typing import Any
 
 from app.domain.observability.models import AuditRecord
 from app.domain.observability.sink import require_audit_sink
 
 logger = logging.getLogger(__name__)
+# Pending rows remain visible until acknowledgement, even after the sink writes them.
+_delivery_lock = Lock()
 
 
 def drain(outbox: Any, sink: Any, *, batch: int = 100) -> int:
@@ -27,9 +30,28 @@ def drain(outbox: Any, sink: Any, *, batch: int = 100) -> int:
       kind raises KeyError — loud, matching the enqueue-side contract)
     Unknown kind → KeyError (never silently drop a must-not-lose row).
     Per-row try/except: delivery failure → mark_failed, continue with the
-    rest. Returns the number of rows successfully delivered."""
+    rest. Prefer fewer attempts so repeat failures cannot occupy every slot
+    ahead of new records. Returns the number of rows successfully delivered."""
+    with _delivery_lock:
+        return _deliver_batch(outbox, sink, outbox.pending(limit=batch, least_attempted_first=True))
+
+
+def drain_startup(outbox: Any, sink: Any) -> None:
+    """Attempt the startup backlog once, including rows behind persistent failures."""
+    with _delivery_lock:
+        last_id = outbox.latest_pending_id()
+        after_id = 0
+        while after_id < last_id:
+            rows = [row for row in outbox.pending(after_id=after_id) if row["id"] <= last_id]
+            if not rows:
+                break
+            _deliver_batch(outbox, sink, rows)
+            after_id = rows[-1]["id"]
+
+
+def _deliver_batch(outbox: Any, sink: Any, rows: list[dict[str, Any]]) -> int:
     delivered = 0
-    for row in outbox.pending(limit=batch):
+    for row in rows:
         row_id = int(row["id"])
         try:
             _deliver(row["kind"], row["payload"], sink)

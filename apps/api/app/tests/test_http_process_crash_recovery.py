@@ -149,8 +149,7 @@ def _worker(directory: Path, phase: str) -> None:
     engine = make_engine(f"sqlite:///{database.as_posix()}")
     init_db(engine)
     store = SqliteSessionMessageStore(
-        make_session_factory(engine),
-        turn_lease_seconds=_LEASE_SECONDS,
+        make_session_factory(engine), turn_lease_seconds=_LEASE_SECONDS,
     )
     calls = 0
 
@@ -248,7 +247,9 @@ def _wait_json(path, process, timeout=20):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_real_http_process_crash_reads_expiry_without_resubmitting(tmp_path, record_property):
+def test_real_http_process_crash_reads_expiry_without_resubmitting(
+    tmp_path, record_property
+):
     directory = tmp_path.resolve(strict=True)
     assert not (directory / "synthetic.db").exists()
     (directory / "empty.env").write_text("", encoding="utf-8")

@@ -25,9 +25,12 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from app.domain.agent_run.models import ContextPacket
+from app.domain.context.query_plan import EXPLICIT_CONDITION_EDIT
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.query_routing.goal_registry import DocumentAnswerPurpose, GoalOutputIntent
+from app.domain.query_routing.knowledge_overview import OverviewPoints, is_subject_overview
 from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
+from app.domain.query_routing.lf_metric_intent import file_generation_forbidden
 from app.domain.query_routing.query_envelope import DeliveryPreference
 
 # Explicit document slots remain untrusted names until the authorized catalog binds them.
@@ -54,6 +57,8 @@ class DeliverableSpec(BaseModel):
 
 
 def requested_export_formats(query: str) -> tuple[str, ...]:
+    if file_generation_forbidden(query):
+        return ()
     formats = []
     for clause in re.split(r"[，。；,;！!？?]", query):
         if not re.search(r"导出|输出|生成|保存|下载|做成|转成|制作", clause):
@@ -66,26 +71,22 @@ def requested_export_formats(query: str) -> tuple[str, ...]:
     return tuple(formats)
 
 
-def resolved_candidate_delivery(
-    candidate: UnderstandingCandidateV2, preference: DeliveryPreference, query: str
-) -> DeliveryPreference:
+def resolved_candidate_delivery(candidate: UnderstandingCandidateV2, preference: DeliveryPreference,
+                                query: str) -> DeliveryPreference:
     """Bind candidate delivery to verified request text; this grants no execution capability."""
-    formats = tuple(candidate.deliverable_spec.export_formats)
+    if file_generation_forbidden(query):
+        preference = preference.model_copy(update={"export_formats": ()})
+        formats = ()
+    else:
+        formats = tuple(candidate.deliverable_spec.export_formats)
     if not set(formats).issubset({*requested_export_formats(query), *preference.export_formats}):
         raise MultiGoalUnderstandingError("DELIVERY_INTENT_SOURCE_MISMATCH")
     report = any(g.goal_type == "delivery.report_request" for g in candidate.goal_candidates)
-    mode = (
-        "report"
-        if report
-        else (candidate.desired_output if preference.mode == "answer" else preference.mode)
-    )
+    mode = "report" if report else (candidate.desired_output if preference.mode == "answer" else preference.mode)
     if mode == "report" and not report:
         mode = "analysis" if candidate.desired_output == "analysis" else "answer"
-    return DeliveryPreference(
-        mode=mode,
-        stream=preference.stream,
-        export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))),
-    )
+    return DeliveryPreference(mode=mode, stream=preference.stream,
+                              export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))))
 
 
 class SlotCandidate(BaseModel):
@@ -168,6 +169,7 @@ class SharedConstraintCandidateV1(BaseModel):
 
 
 class GoalUnderstandingCandidateV2(GoalUnderstandingCandidate):
+    overview_points: OverviewPoints = ()
     document_answer_purpose: DocumentAnswerPurpose | None = None
     requirement_span: RequirementSpanV1
     subject_mentions: tuple[SubjectMentionV1, ...] = Field(default_factory=tuple, max_length=16)
@@ -181,6 +183,8 @@ class GoalUnderstandingCandidateV2(GoalUnderstandingCandidate):
         values = handler(self)
         if self.document_answer_purpose is None:
             values.pop("document_answer_purpose", None)
+        if not self.overview_points:
+            values.pop("overview_points", None)
         return values
 
     @model_validator(mode="after")
@@ -373,6 +377,7 @@ class SemanticUnderstander(Protocol):
         *,
         attachment_context: bool = False,
         semantic_goals: tuple[str, ...] | None = None,
+        knowledge_context: bool = False,
     ) -> str: ...
 
 
@@ -420,28 +425,32 @@ class SemanticUnderstanding:
         *,
         attachment_context: bool = False,
         semantic_goals: tuple[str, ...] | None = None,
+        knowledge_context: bool = False,
     ) -> UnderstandingCandidate | UnderstandingCandidateV2:
         if self._understander is None:
             if self._contract_version == "v2":
                 raise MultiGoalUnderstandingError("SEMANTIC_UNDERSTANDING_UNAVAILABLE")
             return UnderstandingCandidate.empty()
         try:
+            # The resolved user text already includes the active conditions. Older edits are provenance.
+            memory = [] if packet.query_plan.rule_hit == EXPLICIT_CONDITION_EDIT else packet.selected_turns
             raw = (
                 self._understander.generate(
                     packet.effective_query,
-                    packet.selected_turns,
+                    memory,
                     semantic_goals=semantic_goals,
+                    **({"knowledge_context": True} if knowledge_context else {}),
                     **({"attachment_context": True} if attachment_context else {}),
                 )
                 if semantic_goals is not None
                 else (
                     self._understander.generate(
                         packet.effective_query,
-                        packet.selected_turns,
+                        memory,
                         attachment_context=True,
                     )
                     if attachment_context
-                    else self._understander.generate(packet.effective_query, packet.selected_turns)
+                    else self._understander.generate(packet.effective_query, memory)
                 )
             )
         except EgressPolicyDenied:
@@ -656,6 +665,12 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
     for index, goal in enumerate(candidate.goal_candidates):
         target = normalized["goal_candidates"][index]
         target["requirement_span"]["text_sha256"] = verified_hash(goal.requirement_span)
+        question = effective_query[goal.requirement_span.start : goal.requirement_span.end]
+        if (goal.goal_type == "knowledge.question_answer" and goal.output_intent in {"answer", "summary"}
+                and is_subject_overview(question, tuple(s.label for s in goal.subject_mentions))):
+            target["overview_points"] = tuple(dict.fromkeys(goal.overview_points)) or ("主体定位", "主要内容")
+        else:
+            target.pop("overview_points", None)
         for field, values in (
             ("subject_mentions", goal.subject_mentions),
             ("per_goal_constraints", goal.per_goal_constraints),

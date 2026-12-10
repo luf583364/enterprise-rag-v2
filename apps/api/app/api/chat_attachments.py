@@ -174,9 +174,7 @@ async def get_chat_attachment_capability(
             )
         ):
             raise HTTPException(503, detail={"code": "attachment_original_processing_unavailable"})
-        return ChatAttachmentCapabilityResponse(
-            mode="original_job_v1", allow_csv=flags.office_table_processing_v1
-        )
+        return ChatAttachmentCapabilityResponse(mode="original_job_v1", allow_csv=flags.office_table_processing_v1)
     mode = (
         "async_job_v1"
         if getattr(container, "chat_attachment_job_service", None) is not None
@@ -297,9 +295,7 @@ async def preview_chat_attachment(
     try:
         return await anyio.to_thread.run_sync(
             lambda: _attachment_service(container).preview_text(
-                attachment_ref,
-                actor_id=principal.user_id,
-                session_id=session_id,
+                attachment_ref, actor_id=principal.user_id, session_id=session_id,
             )
         )
     except ChatAttachmentNotFound as exc:

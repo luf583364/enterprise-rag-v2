@@ -17,12 +17,11 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { renderedAnswerText } from "@/utils/copyPlainText";
 import { formatDateTime24 } from "@/utils/dateTime";
-import { parseSafeMarkdown } from "@/utils/safeMarkdown";
-import { resolveDeliveryBlockComponent } from "./blockRegistry";
+import { isGoalAnswerSummary, resolveDeliveryBlockComponent } from "./blockRegistry";
 import { citationPresentation } from "./citationPresentation";
 import { ATTACHMENT_DEMAND_OUTPUT_CAPABILITY } from "@shared/answer-view-model";
 import { businessDisplayLabel } from "./businessDisplay";
-import { attachmentReadingTitle } from "./attachmentReading";
+import { answerStatusLabel } from "./answerStatus";
 import type { SourceCitation } from "@/utils/citationSources";
 import type {
   AnswerBlockV1,
@@ -94,18 +93,10 @@ const bodyBlocks = computed(() => orderedBlocks.value.flatMap<AnswerBlockV1 | An
   return [block];
 }));
 const showStatus = computed(() => !props.externalStatus && !isAttachmentDocument.value && !props.resourcesOnly);
-const readingTitle = computed(() => props.resourcesOnly ? "" : attachmentReadingTitle(props.viewModel));
-function compactTopic(block: AnswerBlockV1 | AnswerBlockV2) {
-  if (block.kind !== "key_findings" || block.visibility === "details" || block.items.length !== 1) return false;
-  const item = block.items[0];
-  if (item.statement_kind !== "fact" || item.text.length > 180) return false;
-  const [title, body, ...more] = parseSafeMarkdown(item.text);
-  return title?.type === "heading" && body?.type === "paragraph" && !more.length;
-}
 const statusLabel = computed(() => {
-  if (props.viewModel?.status === "partial") return "部分交付";
-  if (props.viewModel?.status === "refused") return "已拒绝";
-  if (props.viewModel?.status === "failed") return "交付失败";
+  if (props.viewModel && props.viewModel.status !== "ready") {
+    return answerStatusLabel(props.viewModel.status, props.viewModel.reason_codes);
+  }
   return "已验证交付";
 });
 const dataAsOf = computed(() => props.viewModel?.data_as_of
@@ -134,10 +125,11 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
 }
 
 function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
+  if (isGoalAnswerSummary(props.viewModel?.view_model_id, block)) {
+    return { knowledgeAnswer: true };
+  }
   if (demandOutput.value) {
-    const readingBlocks = bodyBlocks.value.filter(b => ["summary", "key_findings", "data_table"].includes(b.kind));
-    return { contentMode: true, readingLayout: Boolean(readingTitle.value), compact: props.compactSources,
-      ...(block.kind === "summary" ? { lead: readingBlocks.length > 1 && readingBlocks[0] === block } : {}) };
+    return { contentMode: true, compact: props.compactSources };
   }
   if (props.reportMode && !isAttachmentDocument.value) return {
     reportMode: true,
@@ -268,7 +260,7 @@ async function waitForArtifact(
     ref="answerElement"
     class="answer-view"
     :data-resources-only="resourcesOnly ? '' : undefined"
-    :class="{ 'is-document': isAttachmentDocument, 'is-report': reportMode && !demandOutput, 'is-reading': readingTitle }"
+    :class="{ 'is-document': isAttachmentDocument, 'is-content': demandOutput, 'is-report': reportMode && !demandOutput }"
     :aria-label="isAttachmentDocument ? '附件分析报告' : '结构化交付结果'"
   >
     <div v-if="state === 'loading'" class="renderer-state" role="status" aria-live="polite">
@@ -340,10 +332,6 @@ async function waitForArtifact(
         </ul>
       </section>
 
-      <header v-if="readingTitle" class="reading-head">
-        <h2>{{ readingTitle }}</h2>
-        <span v-if="externalStatus && viewModel.status === 'partial'">部分交付</span>
-      </header>
       <div class="block-stack">
         <div v-if="failedReportArtifact" class="report-retry" role="status">
           <span>分析结果已保留，报告文件未生成。</span>
@@ -352,7 +340,7 @@ async function waitForArtifact(
         </div>
         <component :is="isDisclosure(block) ? 'details' : 'div'"
           v-for="block in bodyBlocks" :key="block.block_id" class="delivery-section"
-          :class="{ 'document-disclosure': isDisclosure(block), 'reading-topic': readingTitle && compactTopic(block), 'delivery-section--sources': compactSources && block.kind === 'citations' }">
+          :class="{ 'document-disclosure': isDisclosure(block), 'delivery-section--sources': compactSources && block.kind === 'citations' }">
           <summary v-if="isDisclosure(block)">{{ businessDisplayLabel(block.label, "查看详情") }}</summary>
           <component
             :is="resolveDeliveryBlockComponent(renderableBlockKind(block), viewModel.schema_version)"
@@ -545,25 +533,7 @@ async function waitForArtifact(
   gap: 0;
 }
 
-.is-reading { container-type: inline-size; }
-.reading-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0 0 12px; }
-.reading-head h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--c-text); font-size: clamp(1.5rem, 3.2cqi, 2.1rem); line-height: 1.35; }
-.reading-head span { flex: none; background: var(--c-warning-soft); color: var(--c-warning); padding: 3px 10px; border-radius: var(--r-pill); font-size: var(--text-caption); }
-.is-reading .block-stack { gap: 24px 32px; }
-.is-reading .delivery-section { min-width: 0; margin: 0; }
-.is-reading :deep(.topic-prose h3) { font-size: var(--text-section); }
-.is-reading :deep(.is-lead) { border: 0; padding: 0; }
-.is-reading :deep(.is-lead .safe-markdown) { font-size: calc(var(--text-chat) + 2px); line-height: 1.7; }
-.is-reading :deep(.topic-prose strong) { color: var(--c-brand-deep); font-weight: var(--weight-semibold); }
-.is-reading :deep(.result-table) { margin: 0; border: 0; border-radius: 0; background: transparent; }
-.is-reading :deep(.result-table__head) { padding: 0 0 10px; background: transparent; }
-.is-reading :deep(.result-table__head strong) { color: var(--c-text); font-size: var(--text-section); }
-.is-reading :deep(.result-table thead th) { background: var(--c-brand-soft); }
-@container (min-width: 680px) {
-  .is-reading .block-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .is-reading .delivery-section { grid-column: 1 / -1; }
-  .is-reading .reading-topic:has(+ .reading-topic), .is-reading .reading-topic + .reading-topic { grid-column: auto; border-top: var(--border-width) solid var(--c-border); padding-top: 10px; }
-}
+.is-content .block-stack { gap: 22px; }
 
 .is-document .block-stack {
   gap: 24px;

@@ -7,6 +7,7 @@ externally managed config file.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from functools import lru_cache
@@ -15,7 +16,7 @@ from typing import Any, Literal
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _API_CONFIG_DIR = _REPO_ROOT / "apps" / "api" / "config"
@@ -91,6 +92,7 @@ class GoalRegistryConfig(BaseModel):
 
 
 class AppConfig(BaseModel):
+    _source_file_hashes: dict[str, str] = PrivateAttr(default_factory=dict)
     version: int = 1
     app: dict[str, Any] = Field(default_factory=dict)
     api: dict[str, Any] = Field(default_factory=dict)
@@ -121,11 +123,14 @@ class AppConfig(BaseModel):
 
 
 def load_app_config(path: Path | str | None = None) -> AppConfig:
-    data = _read_yaml(_EXAMPLE_CONFIG)
+    source_hashes: dict[str, str] = {}
+    data = _read_yaml(_EXAMPLE_CONFIG, source_hashes)
     override = Path(path) if path else _runtime_config_path()
     if override and override.exists():
-        data = _deep_merge(data, _read_yaml(override))
-    return AppConfig.model_validate(_expand_env(data, _env_values()))
+        data = _deep_merge(data, _read_yaml(override, source_hashes))
+    config = AppConfig.model_validate(_expand_env(data, _env_values()))
+    config._source_file_hashes = source_hashes
+    return config
 
 
 @lru_cache
@@ -140,12 +145,14 @@ def _runtime_config_path() -> Path | None:
     return _LOCAL_CONFIG if _LOCAL_CONFIG.exists() else None
 
 
-def _read_yaml(path: Path) -> dict[str, Any]:
+def _read_yaml(path: Path, source_hashes: dict[str, str]) -> dict[str, Any]:
     if not path.exists():
         return {}
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    content = path.read_bytes()
+    data = yaml.safe_load(content.decode("utf-8")) or {}
     if not isinstance(data, dict):
         raise ValueError(f"config root must be a mapping: {path}")
+    source_hashes[str(path.resolve())] = hashlib.sha256(content).hexdigest()
     return data
 
 

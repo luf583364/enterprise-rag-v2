@@ -5,9 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from pydantic import ValidationError
 
-from app.application.execution.standard_sales_report_plan_compiler import (
-    compile_standard_sales_report_plan,
-)
+from app.application.execution.standard_sales_report_plan_compiler import compile_standard_sales_report_plan
 from app.domain.agent_run.understanding import DeliverableSpec
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256
@@ -166,6 +164,34 @@ def test_raw_period_and_explicit_delivery_negation_outrank_rewritten_context():
         envelope=_envelope("不要生成销售报告，直接回答"), context_query="生成2025年6月销售报告"
     )
     assert declined.status == "not_report"
+
+
+@pytest.mark.parametrize("interaction_enabled", [False, True])
+@pytest.mark.parametrize("month", ["7月", "七月份"])
+def test_named_month_without_year_never_becomes_previous_completed_report(
+    interaction_enabled, month
+):
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
+    from app.tests.test_goal_routing_service import _envelope
+
+    resolver = ReportRequestResolver(sales_interaction_enabled=interaction_enabled)
+    result = resolver.resolve(envelope=_envelope(f"生成{month}销售月报"))
+    assert result.status == "clarify"
+    assert result.missing_requirement == "time_scope"
+    assert result.request is None
+
+
+@pytest.mark.parametrize("interaction_enabled", [False, True])
+@pytest.mark.parametrize("month", ["去年7月", "2025年七月份", "2025年7月"])
+def test_report_month_uses_year_from_request(interaction_enabled, month):
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
+    from app.tests.test_goal_routing_service import _envelope
+
+    result = ReportRequestResolver(sales_interaction_enabled=interaction_enabled).resolve(
+        envelope=_envelope(f"生成{month}销售月报")
+    )
+    assert result.status == "resolved"
+    assert result.request.main_period.period_start.isoformat() == "2025-07-01"
 
 
 def test_v2_exact_windows_reach_evidence_analysis_and_presentation(monkeypatch):

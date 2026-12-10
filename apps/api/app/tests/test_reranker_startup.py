@@ -12,6 +12,25 @@ from app.domain.retrieval.evidence import EvidenceItem
 from app.infrastructure.rerank.cross_encoder import CrossEncoderConfig, CrossEncoderReranker
 
 
+@pytest.mark.parametrize("local", [True, False])
+def test_preview_reuses_only_the_live_local_reranker(monkeypatch, tmp_path, local):
+    from app.application.bootstrap import container as wiring
+    from app.infrastructure.storage.file_store import FileStore
+    from app.infrastructure.llm.model_runtime_scope import PurposeRerankProxy
+
+    configured = wiring.get_app_config().model_copy(update={
+        "retrieval": {"reranker": {"enabled": True, "shadow": False}},
+    })
+    reranker = (CrossEncoderReranker(CrossEncoderConfig(model_path="unused"), scorer=lambda _: [])
+                if local else PurposeRerankProxy())
+    monkeypatch.setattr(wiring, "get_app_config", lambda: configured)
+    monkeypatch.setattr(wiring, "build_reranker", lambda *_: reranker)
+    monkeypatch.setattr(wiring, "FileStore", lambda: FileStore(tmp_path / "raw"))
+    container = wiring.Container()
+    assert container.live_reranker is reranker
+    assert container.local_retrieval_preview_reranker is (reranker if local else None)
+
+
 @pytest.mark.parametrize("dotenv_exists", [False, True])
 def test_original_api_entry_loads_local_secrets_without_overriding_deployment(
     monkeypatch: pytest.MonkeyPatch,
@@ -80,26 +99,24 @@ def test_lifespan_loads_and_warms_live_reranker_before_first_request(
     events: list[str] = []
     reranker = CrossEncoderReranker(CrossEncoderConfig(model_path="unused-local-model"))
 
-    def score(pairs):
+    def score(pairs, *, timeout):
         events.append("warmup" if pairs == [("warmup", "warmup")] else "request")
         return list(range(len(pairs)))
 
-    def load():
-        events.append("load")
-        return score
-
-    monkeypatch.setattr(reranker, "_load_scorer", load)
+    monkeypatch.setattr(reranker._worker, "score", score)
+    monkeypatch.setattr(reranker._worker, "close", lambda: events.append("close"))
     monkeypatch.setattr(main, "get_container", lambda: SimpleNamespace(live_reranker=reranker))
     app = main.create_app(start_background_workers=start_workers)
     assert events == []
 
     async def run():
         async with app.router.lifespan_context(app):
-            assert events == ["load", "warmup"]
+            assert events == ["warmup"]
             reranker.warmup()
             result = reranker.rerank("question", _items())
             assert [item.text for item in result] == ["second", "first"]
-            assert events == ["load", "warmup", "request"]
+            assert events == ["warmup", "request"]
+        assert events == ["warmup", "request", "close"]
 
     asyncio.run(run())
 
@@ -114,17 +131,14 @@ def test_failed_startup_warmup_is_isolated_and_never_retried_by_requests(
     events: list[str] = []
     reranker = CrossEncoderReranker(CrossEncoderConfig(model_path="unused-local-model"))
 
-    def score(_pairs):
-        events.append("predict")
-        raise RuntimeError("synthetic first inference failure")
-
-    def load():
+    def score(_pairs, *, timeout):
         events.append("load")
         if failure_stage == "load":
             raise RuntimeError("synthetic model load failure")
-        return score
+        events.append("predict")
+        raise RuntimeError("synthetic first inference failure")
 
-    monkeypatch.setattr(reranker, "_load_scorer", load)
+    monkeypatch.setattr(reranker._worker, "score", score)
     monkeypatch.setattr(main, "get_container", lambda: SimpleNamespace(live_reranker=reranker))
     app = main.create_app()
 
@@ -169,13 +183,14 @@ def test_disabled_or_shadow_reranker_is_not_loaded_by_api_startup(
         ),
     )
 
-    def forbidden_load(_self):
+    def forbidden_score(*_args, **_kwargs):
         pytest.fail("disabled/shadow model must stay unloaded")
 
-    monkeypatch.setattr(CrossEncoderReranker, "_load_scorer", forbidden_load)
+    monkeypatch.setattr(wiring.CrossEncoderReranker, "_score", forbidden_score)
     container = wiring.Container()
     assert (container.reranker is not None) is enabled
     assert container.live_reranker is None
+    assert container.local_retrieval_preview_reranker is None
     monkeypatch.setattr(main, "get_container", lambda: container)
     app = main.create_app()
 

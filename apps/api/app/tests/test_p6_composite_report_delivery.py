@@ -6,16 +6,12 @@ from datetime import datetime
 from app.core.config import FeatureFlags
 
 from app.application.evidence.goal_business_evidence import build_goal_business_evidence
-from app.application.delivery.goal_composite_delivery_projection import (
-    GoalCompositeDeliveryProjectionV1,
-)
+from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
 from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.goal_business_analysis import analyze_goal_business
 from app.domain.agent_run.goal_business_delivery import project_goal_business
@@ -214,11 +210,13 @@ def test_two_orders_and_dependent_report_chat_sse(monkeypatch, report_enabled, f
     citations = next(event for event in events if isinstance(event, CitationsEvent))
     assert len(sink.records) == 2 and len(citations.items) == (1 if failed_dependency else 2)
     assert all(item.source_type == "db_row" for item in citations.items)
-    assert "- ORDERNUM：RD0792504250068" in answer
+    assert answer.splitlines().count("- ORDERNUM：RD0792504250068") == 1
     assert answer.count("【1】") == 1
     assert answer.count("【2】") == (0 if failed_dependency else 1)
     assert ("依赖目标未完成" if failed_dependency else "能力尚未就绪") in answer
     assert answer.index("### 1.") < answer.index("### 2.") < answer.index("### 3.")
     if failed_dependency:
         assert "依赖目标未完成" in answer
-        assert "- ORDERNUM：RD87654321" not in answer
+        assert "- ORDERNUM：RD87654321" not in answer.splitlines()
+    else:
+        assert answer.splitlines().count("- ORDERNUM：RD87654321") == 1

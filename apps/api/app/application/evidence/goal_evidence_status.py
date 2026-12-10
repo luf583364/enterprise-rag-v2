@@ -11,6 +11,8 @@ from app.application.evidence.evidence_assembler import EvidenceAssembler, Evide
 from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
+from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.db.catalog import LF_ANALYTICS_EXECUTION_FAILURE_CODES, LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE
 from app.domain.evidence.goal_admission import GoalDocumentAdmissionResultV1
 from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV1,
@@ -22,11 +24,11 @@ from app.domain.evidence.goal_admission_context import (
 )
 from app.domain.evidence.goal_documents import GoalDocumentProcessingV1
 from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV1, GoalEvidenceStatusV1
-from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV2
-from app.domain.agent_run.goal_selection import (
-    GoalExecutionSelectionBatchV1,
-    SelectionCoverageContextV1,
+from app.domain.evidence.goal_evidence_status import (
+    GoalEvidenceStatusBatchV2,
+    GoalEvidenceStatusBatchV3,
 )
+from app.domain.agent_run.goal_selection import GoalExecutionSelectionBatchV1, SelectionCoverageContextV1
 from app.domain.agent_run.goal_selection_analysis import GoalDocumentEvidenceViewV6
 from app.domain.evidence.goal_selection_coverage import require_selection_coverage
 from app.domain.evidence.goal_evidence_view import (
@@ -46,6 +48,7 @@ from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
 from app.domain.agent_run.goal_revision_analysis_request import GoalDocumentEvidenceViewV4
 from app.domain.agent_run.goal_catalog_analysis_request import GoalDocumentEvidenceViewV5
+from app.domain.evidence.goal_supplement_evidence import GoalDocumentEvidenceViewV8
 
 
 @observe_result("evidence.goal_status", goal_evidence_status)
@@ -81,23 +84,13 @@ def build_goal_evidence_status_batch(
         raise EvidenceIngressError("GOAL_STATUS_ROUTE_VERSION_UNSUPPORTED")
     route = type(route).model_validate(route.model_dump(mode="json"))
     compilation = GoalExecutionPlanCompilationV1.model_validate(compilation.model_dump(mode="json"))
-    if type(batch) not in {
-        GoalExecutionBatchV1,
-        GoalExecutionBatchV2,
-        GoalExecutionSelectionBatchV1,
-    }:
+    if type(batch) not in {GoalExecutionBatchV1, GoalExecutionBatchV2, GoalExecutionSelectionBatchV1}:
         raise EvidenceIngressError("GOAL_STATUS_BATCH_VERSION_UNSUPPORTED")
     batch = type(batch).model_validate(batch.model_dump(mode="json"))
     grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump(mode="json"))
     if type(batch) is GoalExecutionSelectionBatchV1:
-        require_selection_coverage(
-            route,
-            grant,
-            selection_context,
-            compilation=compilation,
-            batch=batch,
-            assessed_at=assessed_at,
-        )
+        require_selection_coverage(route, grant, selection_context, compilation=compilation,
+                                   batch=batch, assessed_at=assessed_at)
     elif selection_context is not None:
         raise EvidenceIngressError("GOAL_SELECTION_UNEXPECTED_COVERAGE")
     selected = set(selection_context.selected_goal_ids) if selection_context is not None else None
@@ -107,7 +100,6 @@ def build_goal_evidence_status_batch(
     if (
         grant.scope_outcome != "full"
         or batch.disposition == "denied"
-        or any(item.status == "denied" for item in batch.results)
     ):
         raise EvidenceIngressError("GOAL_STATUS_PERMISSION_DENIED")
     if (
@@ -158,11 +150,8 @@ def build_goal_evidence_status_batch(
         or route.unmapped_requirements != resolution.unmapped_requirements
         or compilation.plan is None
         or {item.node_id for item in batch.results}
-        != {
-            item.node_id
-            for item in compilation.decisions
-            if item.node_id is not None and (selected is None or item.goal_id in selected)
-        }
+        != {item.node_id for item in compilation.decisions
+            if item.node_id is not None and (selected is None or item.goal_id in selected)}
     ):
         raise EvidenceIngressError("GOAL_STATUS_LINEAGE_MISMATCH")
     evidence_parts = (processing, admission, admission_context, governance)
@@ -246,32 +235,15 @@ def build_goal_evidence_status_batch(
                 raise EvidenceIngressError("GOAL_SELECTION_VIEW_CONTEXT_MISMATCH")
             view = GoalDocumentEvidenceViewV6.model_validate(view.model_dump(mode="json"))
             preliminary = build_goal_evidence_status_batch(
-                route,
-                compilation,
-                batch,
-                grant,
-                assessed_at=view.built_at,
-                processing=processing,
-                admission=admission,
-                admission_context=admission_context,
-                governance=governance,
-                scopes=scopes,
-                selection_context=selection_context,
+                route, compilation, batch, grant, assessed_at=view.built_at,
+                processing=processing, admission=admission, admission_context=admission_context,
+                governance=governance, scopes=scopes, selection_context=selection_context,
             )
-            eligible = tuple(
-                item.goal_id for item in preliminary.entries if item.outcome == "covered_not_ready"
-            )
+            eligible = tuple(item.goal_id for item in preliminary.entries if item.outcome == "covered_not_ready")
             expected_view = EvidenceAssembler._build_goal_document_evidence_view(
-                processing,
-                admission,
-                admission_context,
-                route,
-                governance,
-                grant,
-                built_at=view.built_at,
-                eligible_goal_ids=eligible,
-                view_type=GoalDocumentEvidenceViewV6,
-                selection_context=selection_context,
+                processing, admission, admission_context, route, governance, grant,
+                built_at=view.built_at, eligible_goal_ids=eligible,
+                view_type=GoalDocumentEvidenceViewV6, selection_context=selection_context,
             )
         elif type(view) is GoalDocumentEvidenceViewV3:
             view = GoalDocumentEvidenceViewV3.model_validate(view.model_dump(mode="json"))
@@ -368,6 +340,10 @@ def build_goal_evidence_status_batch(
                 execution_disposition=decision.disposition,
                 outcome=outcome,
                 reason_code=reason,
+                period_coverage=(
+                    result.period_coverage if result is not None and outcome == "failed"
+                    and reason == LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE else None
+                ),
                 result_hash=result.content_hash if result is not None else None,
                 evidence_ids=tuple(item.evidence_id for item in cited),
                 citation_ids=tuple(item.citation.citation_id for item in cited),
@@ -397,9 +373,7 @@ def build_goal_evidence_status_batch(
                 for dependency in goal.depends_on_goal_ids
             )
         ):
-            entry_index = next(
-                position for position, entry in enumerate(entries) if entry.goal_id == goal.goal_id
-            )
+            entry_index = next(position for position, entry in enumerate(entries) if entry.goal_id == goal.goal_id)
             entries[entry_index] = GoalEvidenceStatusV1(
                 ordinal=goal.ordinal,
                 goal_id=goal.goal_id,
@@ -415,9 +389,7 @@ def build_goal_evidence_status_batch(
         if "insufficient" in outcomes
         else ("ready" if outcomes == {"ready"} else "not_ready")
     )
-    batch_type = (
-        GoalEvidenceStatusBatchV2 if selection_context is not None else GoalEvidenceStatusBatchV1
-    )
+    batch_type = GoalEvidenceStatusBatchV2 if selection_context is not None else GoalEvidenceStatusBatchV1
     return batch_type.build(
         request_id=grant.request_id,
         trace_id=grant.trace_id,
@@ -432,6 +404,91 @@ def build_goal_evidence_status_batch(
         outcome=overall,
         entries=tuple(entries),
         **({"selection_context": selection_context} if selection_context is not None else {}),
+    )
+
+
+def build_goal_supplement_evidence_status_batch(
+    parent_status: GoalEvidenceStatusBatchV1,
+    view: GoalDocumentEvidenceViewV8,
+) -> GoalEvidenceStatusBatchV3:
+    """Reproject the original status onto one cumulative Evidence revision."""
+    parent_status = type(parent_status).model_validate(
+        parent_status.model_dump(mode="json")
+    )
+    view = GoalDocumentEvidenceViewV8.model_validate(view.model_dump(mode="json"))
+    parent_revision = (
+        parent_status.revision
+        if isinstance(parent_status, GoalEvidenceStatusBatchV3)
+        else 1
+    )
+    if (
+        parent_status.evidence_view_hash != view.parent_ref.artifact_hash
+        or (
+            parent_status.request_id,
+            parent_status.trace_id,
+            parent_status.actor_id,
+            parent_status.release_id,
+            parent_status.route_hash,
+            parent_status.grant_hash,
+        )
+        != (
+            view.request_id,
+            view.trace_id,
+            view.actor_id,
+            view.release_id,
+            view.route_hash,
+            view.grant_hash,
+        )
+        or view.revision != parent_revision + 1
+        or view.parent_ref.revision != parent_revision
+        or view.eligible_goal_ids
+        != tuple(
+            entry.goal_id for entry in parent_status.entries if entry.goal_id is not None
+        )
+        or any(entry.outcome != "ready" for entry in parent_status.entries)
+    ):
+        raise EvidenceIngressError("GOAL_SUPPLEMENT_STATUS_PARENT_MISMATCH")
+    view_by_goal = {goal_id: [] for goal_id in view.eligible_goal_ids}
+    for item in view.items:
+        if item.goal_id not in view_by_goal:
+            raise EvidenceIngressError("GOAL_SUPPLEMENT_STATUS_SCOPE_MISMATCH")
+        view_by_goal[item.goal_id].append(item)
+    entries = []
+    for entry in parent_status.entries:
+        items = view_by_goal.get(entry.goal_id, [])
+        if not items or any(item.requirement_id != entry.requirement_id for item in items):
+            raise EvidenceIngressError("GOAL_SUPPLEMENT_STATUS_SCOPE_MISMATCH")
+        entries.append(
+            entry.model_copy(
+                update={
+                    "evidence_ids": tuple(item.evidence_id for item in items),
+                    "citation_ids": tuple(item.citation.citation_id for item in items),
+                }
+            )
+        )
+    if view.revision != parent_revision + 1:
+        raise EvidenceIngressError("GOAL_SUPPLEMENT_STATUS_REVISION_MISMATCH")
+    return GoalEvidenceStatusBatchV3.build(
+        request_id=parent_status.request_id,
+        trace_id=parent_status.trace_id,
+        actor_id=parent_status.actor_id,
+        release_id=parent_status.release_id,
+        route_hash=parent_status.route_hash,
+        grant_hash=parent_status.grant_hash,
+        compilation_hash=parent_status.compilation_hash,
+        execution_batch_hash=parent_status.execution_batch_hash,
+        governance_hash=view.governance_hash,
+        evidence_view_hash=view.content_hash,
+        outcome=parent_status.outcome,
+        entries=tuple(entries),
+        revision=view.revision,
+        parent_ref=ArtifactRef(
+            artifact_id="goal-evidence-status-batch",
+            revision=parent_revision,
+            artifact_hash=parent_status.content_hash,
+        ),
+        parent_view_ref=view.parent_ref,
+        supplement_attempt_ref=view.attempt_ref,
     )
 
 
@@ -456,28 +513,22 @@ def _status_for_goal(goal, disposition, result, governance, cited):
         if result.error_code == "DEPENDENCY_INPUT_EMPTY":
             return "blocked", "GOAL_DEPENDENCY_INPUT_EMPTY"
         return "blocked", "GOAL_DEPENDENCY_BLOCKED"
+    if result.status == "denied":
+        return "failed", result.error_code or "GOAL_EXECUTION_PERMISSION_DENIED"
     if result.status in {"failed", "timeout", "cancelled"}:
+        if result.capability_id == "descriptive_analytics" and result.error_code in LF_ANALYTICS_EXECUTION_FAILURE_CODES:
+            return "failed", result.error_code
         if result.status == "failed" and result.error_code in {
-            "PRODUCT_SELECTION_REQUIRED",
-            "PRODUCT_BINDING_MISSING",
-            "PRODUCT_BINDING_AMBIGUOUS",
-            "PRODUCT_BINDING_NOT_ENABLED",
-            "RELATION_KEY_MISSING",
-            "RELATION_KEY_LIMIT",
-            "RELATION_CARDINALITY_VIOLATION",
-            "RELATION_SOURCE_IDENTITY_CONFLICT",
+            "PRODUCT_SELECTION_REQUIRED", "PRODUCT_BINDING_MISSING", "PRODUCT_BINDING_AMBIGUOUS",
+            "PRODUCT_BINDING_NOT_ENABLED", "RELATION_KEY_MISSING", "RELATION_KEY_LIMIT",
+            "RELATION_CARDINALITY_VIOLATION", "RELATION_SOURCE_IDENTITY_CONFLICT",
             "RELATION_TARGET_IDENTITY_CONFLICT",
             "CAPABILITY_GRAIN_UNAVAILABLE",
         }:
             return "failed", result.error_code
         from app.domain.db.lf_order_detail import PROTECTED_DETAIL_RULES
-
         if result.capability_id in PROTECTED_DETAIL_RULES and result.status == "failed":
-            if result.error_code in {
-                "LF_DETAIL_RESULT_LIMIT",
-                "LF_DETAIL_ORDER_SET_LIMIT",
-                "LF_DETAIL_QUALITY_UNVERIFIED",
-            }:
+            if result.error_code in {"LF_DETAIL_RESULT_LIMIT", "LF_DETAIL_ORDER_SET_LIMIT", "LF_DETAIL_QUALITY_UNVERIFIED"}:
                 return "failed", result.error_code
             return "failed", "LF_DETAIL_READ_FAILED"
         from app.domain.retrieval.errors import RetrievalOperationalError

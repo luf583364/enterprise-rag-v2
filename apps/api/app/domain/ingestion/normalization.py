@@ -11,9 +11,9 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field
 
-from app.domain.ingestion.parsers.base import ParsedDocument, XlsxWorkbookDiagnostics
+from app.domain.ingestion.parsers.base import ParsedDocument, ParsedTable, XlsxWorkbookDiagnostics
 from app.domain.ingestion.table_continuation import link_continued_tables
-from app.domain.table_facts.preprocess import preprocess_table
+from app.domain.table_facts.preprocess import preprocess_table, preprocess_xlsx_sheet
 
 NORMALIZED_DOCUMENT_SCHEMA_VERSION = "normalized-document.v1"
 DETERMINISTIC_NORMALIZER_NAME = "deterministic-document-normalizer"
@@ -61,10 +61,13 @@ class DeterministicDocumentNormalizer:
         parser_name: str | None = None,
         parser_version: str | None = None,
     ) -> NormalizedDocumentV1:
-        tables = link_continued_tables(
-            [preprocess_table(table) for table in document.tables],
-            document.blocks,
-        )
+        tables: list[ParsedTable] = []
+        for table in document.tables:
+            if table.context and table.context.source_type == "xlsx":
+                tables.extend(preprocess_xlsx_sheet(table))
+            else:
+                tables.append(preprocess_table(table))
+        tables = link_continued_tables(tables, document.blocks)
         normalized = document.model_copy(update={"tables": tables})
         detected_name, detected_version = _parser_identity(normalized)
         return NormalizedDocumentV1(

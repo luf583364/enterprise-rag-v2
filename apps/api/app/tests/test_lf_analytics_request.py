@@ -4,47 +4,9 @@ import pytest
 
 from app.application.data_services.lf_analytics_request import (
     LfAnalyticsRequestRejected,
-    is_lf_two_month_comparison_request,
     select_lf_analytics_request,
     select_lf_fixed_sales_monthly_report,
 )
-
-
-@pytest.mark.parametrize(
-    "query",
-    [
-        "为什么后半年的销售发生变化",
-        "解释全年的销售额变化",
-        "说明物流运单数的月度变化",
-        "explain annual sales changes",
-        "2025年1月到12月各月的销售额变化",
-    ],
-)
-def test_general_changes_do_not_select_two_month_calculation(query):
-    assert is_lf_two_month_comparison_request(query) is False
-
-
-@pytest.mark.parametrize(
-    "query",
-    [
-        "2025年1月和2月的销售额变化",
-        "2025-01与2025-02运单数变化",
-        "两个月销售额变化",
-        "本月和上月运单数变化",
-        "比较两个月的销售额",
-        "销售额环比",
-        "销售额增长率",
-    ],
-)
-def test_explicit_comparisons_keep_existing_two_month_contract(query):
-    assert is_lf_two_month_comparison_request(query) is True
-
-
-@pytest.mark.parametrize("query", ["解释全年的销售额变化", "说明物流运单数的月度变化"])
-def test_metric_selection_uses_the_same_change_predicate(query):
-    selection = select_lf_analytics_request(query)
-    assert selection is not None
-    assert selection.comparison_requested is False
 
 
 def test_two_month_comparison_uses_one_approved_metric_selection() -> None:
@@ -56,15 +18,12 @@ def test_two_month_comparison_uses_one_approved_metric_selection() -> None:
     assert selection.comparison_requested is True
 
 
-@pytest.mark.parametrize(
-    "query",
-    [
-        "分析2025年全年销售额变化",
-        "解读2025年销售订单数变化趋势",
-        "查看全年物流运单数变化",
-        "sales change，2025年销售额按月展示",
-    ],
-)
+@pytest.mark.parametrize("query", [
+    "分析2025年全年销售额变化",
+    "解读2025年销售订单数变化趋势",
+    "查看全年物流运单数变化",
+    "sales change，2025年销售额按月展示",
+])
 def test_general_change_is_not_an_explicit_two_period_comparison(query: str) -> None:
     selection = select_lf_analytics_request(query)
     assert selection is not None

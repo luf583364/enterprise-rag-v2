@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 SessionFactory = sessionmaker[Session]
 
-_REQUIRED_ALEMBIC_REVISION = "20261107_0061"
+_REQUIRED_ALEMBIC_REVISION = "20261209_0062"
 
 
 class Base(DeclarativeBase):
@@ -65,15 +65,17 @@ def init_db(engine: Engine) -> None:
 
     # Keep the pre-notification schema usable while the new capability is off.
     from app.core.config import get_settings
-
     flags = get_settings().flags
     notification_enabled = flags.notification_center_v1
     accepted_revisions = {_REQUIRED_ALEMBIC_REVISION}
     optional_tables = set()
-    if not flags.entity_associations_v1:
+    if not flags.period_data_snapshots_v1:
+        optional_tables.add("period_data_snapshots")
+        accepted_revisions.add("20261107_0061")
+    if not flags.entity_associations_v1 and not flags.period_data_snapshots_v1:
         accepted_revisions.add("20261107_0060")
         optional_tables.add("entity_registry_association_drafts")
-    if not notification_enabled and not flags.entity_associations_v1:
+    if not notification_enabled and not flags.entity_associations_v1 and not flags.period_data_snapshots_v1:
         accepted_revisions.add("20261022_0059")
         optional_tables.update({"system_announcements", "notification_receipts"})
 

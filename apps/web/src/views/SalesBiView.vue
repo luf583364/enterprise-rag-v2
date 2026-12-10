@@ -7,6 +7,9 @@ import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import SalesBiDashboard from "@/components/delivery/SalesBiDashboard.vue";
 import SalesBiMonthlyDetail from "@/components/delivery/SalesBiMonthlyDetail.vue";
 import LogisticsBiDashboard from "@/components/delivery/LogisticsBiDashboard.vue";
+import PeriodDataDashboard from "@/components/delivery/PeriodDataDashboard.vue";
+import BiQueryButton from "@/components/delivery/BiQueryButton.vue";
+import type { PeriodGrain } from "@shared/dataPlatform";
 import SalesMonthRangePicker from "@/components/delivery/SalesMonthRangePicker.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import AppDatePicker from "@/components/ui/AppDatePicker.vue";
@@ -18,7 +21,14 @@ const props = defineProps<{ domain?: "sales" | "logistics" }>();
 const logistics = computed(() => props.domain === "logistics");
 const domainLabel = computed(() => logistics.value ? "物流" : "销售");
 const auth = useAuthStore();
-const rules = ref<DataQueryRule[]>([]);
+const entries = ref<DataQueryRule[]>([]);
+const rules = computed(() => entries.value.filter(r => domainRules.value.includes(r.rule_id)));
+const periodRules = computed(() => entries.value.filter(r => logistics.value ? r.rule_id === "period_logistics_overview" : r.rule_id.startsWith("period_sales_")));
+const mode = ref<PeriodGrain | "legacy">("day");
+const modes = [{ id: "day", label: "日" }, { id: "week", label: "周" }, { id: "month", label: "月" }, { id: "legacy", label: "原月报" }] as const;
+const showPeriod = computed(() => periodRules.value.length > 0 && mode.value !== "legacy");
+const periodKey = computed(() => JSON.stringify([auth.identityRevision, auth.accessContext?.authorization_revision, periodRules.value]));
+
 const selectedId = ref("");
 // Existing LF query contract bounds; the picker derives its years and shortcuts from these.
 const periodMin = "2024-01", periodMax = "2025-12";
@@ -77,6 +87,9 @@ function clearResult(): void {
 }
 
 function message(caught: unknown): string {
+  if (caught instanceof IdentityApiError && /^(?:SALES_PROVIDER_|LF_RUNTIME_|LF_ANALYTICS_|GOVERNED_ANALYTICS_)/.test(caught.code ?? "")) {
+    return caught.message;
+  }
   if (caught instanceof IdentityApiError && [401, 403].includes(caught.status)) {
     return "登录已失效或当前账号没有此规则的查询权限，请重新登录或联系管理员。";
   }
@@ -91,16 +104,18 @@ async function loadRules(): Promise<void> {
   accessController?.abort(); accessController = undefined; checkingAccess.value = false;
   listController?.abort();
   clearResult();
-  rules.value = [];
+  entries.value = [];
   selectedId.value = "";
   loading.value = false;
   if (!canRead.value) return;
   const controller = listController = new AbortController();
   loading.value = true;
   try {
-    const entries = await dataPlatformApi.rules(controller.signal);
+    const freshRules = await dataPlatformApi.rules(controller.signal);
     if (controller.signal.aborted) return;
-    rules.value = entries.filter(rule => domainRules.value.includes(rule.rule_id));
+    entries.value = freshRules;
+    if (!periodRules.value.some(rule => rule.can_execute)) mode.value = "legacy";
+    else if (mode.value === "legacy" && !rules.value.some(rule => rule.can_execute)) mode.value = "day";
     selectedId.value = rules.value.find(rule => rule.rule_id === (logistics.value ? "delivery_quantity_total" : "sales_amount_total") && rule.can_execute)?.rule_id
       ?? rules.value.find(rule => rule.can_execute)?.rule_id ?? "";
   } catch (caught) {
@@ -185,21 +200,21 @@ async function recheckAccess(): Promise<void> {
     await auth.loadAccessContext({ signal: controller.signal, silent: true });
     if (controller.signal.aborted || disposed) return;
     if (identity !== auth.identityRevision || !canRead.value) {
-      clearResult(); rules.value = []; selectedId.value = "";
+      clearResult(); entries.value = []; selectedId.value = "";
       error.value = "当前登录身份或查询权限已变化，请重新登录或联系管理员。";
       return;
     }
-    const entries = await dataPlatformApi.rules(controller.signal);
+    const freshRules = await dataPlatformApi.rules(controller.signal);
     if (controller.signal.aborted || disposed) return;
-    const fresh = entries.find(rule => rule.rule_id === selectedId.value);
+    const fresh = freshRules.find(rule => rule.rule_id === selectedId.value);
     const unchanged = previousRules.length > 0 && previousRules.every(previous => {
-      const current = entries.find(rule => rule.rule_id === previous.rule_id);
+      const current = freshRules.find(rule => rule.rule_id === previous.rule_id);
       return current?.can_execute && previous.definition_hash === current.definition_hash
         && previous.rule_version === current.rule_version && previous.revision === current.revision
         && previous.source_id === current.source_id && previous.source_version === current.source_version;
     })
       && authority === auth.accessContext?.authorization_revision;
-    rules.value = entries.filter(rule => domainRules.value.includes(rule.rule_id));
+    entries.value = freshRules;
     if (!unchanged) {
       clearResult();
       if (!fresh) selectedId.value = "";
@@ -207,14 +222,14 @@ async function recheckAccess(): Promise<void> {
     }
   } catch (caught) {
     if (!controller.signal.aborted && !disposed) {
-      clearResult(); rules.value = []; selectedId.value = ""; error.value = message(caught);
+      clearResult(); entries.value = []; selectedId.value = ""; error.value = message(caught);
     }
   } finally {
     clearTimeout(timeout);
     if (accessController === controller) {
       checkingAccess.value = false;
       if (timedOut && !disposed) {
-        clearResult(); rules.value = []; selectedId.value = "";
+        clearResult(); entries.value = []; selectedId.value = "";
         error.value = "查询权限复核超时，原结果已清除，请刷新规则列表后重试。";
       }
     }
@@ -247,10 +262,17 @@ onBeforeUnmount(() => {
     <header class="sales-bi__header">
       <div>
         <p class="eyebrow">知识与数据 / {{ domainLabel }}数据库</p><h1 id="sales-bi-title">{{ logistics ? '物流运营总览' : '销售分析' }}</h1>
-        <p>{{ logistics ? '按实际出库月份查看发货票数与配送量（吨）。' : '查看销售规模、阶段变化与值得关注的月份。' }}</p>
+        <p>{{ showPeriod ? (logistics ? '按实际出库日查看发货票数和配送量。' : '按订单日期查看销售规模与牌号分布。') : (logistics ? '按实际出库月份查看发货票数与配送量（吨）。' : '查看销售规模、阶段变化与值得关注的月份。') }}</p>
       </div>
       <ConsoleRefreshButton :disabled="!canRead || loading" :loading="loading" label="刷新规则列表" @refresh="loadRules" />
     </header>
+    <nav v-if="canRead && periodRules.length" aria-label="分析期间" class="period-modes">
+      <button v-for="item in modes" :key="item.id" type="button" :aria-pressed="mode === item.id"
+        @click="mode = item.id; clearResult()">{{ item.label }}</button>
+    </nav>
+    <PeriodDataDashboard v-if="showPeriod && canRead && mode !== 'legacy'" :key="periodKey"
+      :rules="periodRules" :grain="mode" :checking="checkingAccess" />
+    <template v-else>
     <form v-if="canRead" class="sales-bi__controls" :aria-label="`${domainLabel}数据筛选`" @submit.prevent="queryData">
       <label v-if="!logistics" class="sales-bi__rule">查询规则<AppSelect v-model="selectedId" :options="options" aria-label="查询规则" placeholder="暂无可查询规则" :disabled="loading || !rules.length" /></label>
       <SalesMonthRangePicker
@@ -261,7 +283,7 @@ onBeforeUnmount(() => {
         <label class="sales-bi__month">开始月份<AppDatePicker v-model="startMonth" month-only :min="periodMin" :max="periodMax" aria-label="开始月份" /></label>
         <label class="sales-bi__month">结束月份（含当月）<AppDatePicker v-model="endMonth" month-only :min="periodMin" :max="periodMax" aria-label="结束月份（含当月）" /></label>
       </template>
-      <button type="submit" class="sales-bi__query" :disabled="!canQuery">{{ querying ? "查询中…" : logistics ? "查询总览" : "查询数据" }}</button>
+      <BiQueryButton :disabled="!canQuery">{{ querying ? "查询中…" : logistics ? "查询总览" : "查询数据" }}</BiQueryButton>
       <div v-if="logistics" class="sales-bi__shortcuts" aria-label="快捷期间"><button type="button" :disabled="querying || !selected?.can_execute" @click="selectPeriod(`${startMonth.slice(0, 4)}-01`, `${startMonth.slice(0, 4)}-12`)">全年</button><button type="button" :disabled="querying || !selected?.can_execute" @click="selectPeriod(`${startMonth.slice(0, 4)}-01`, `${startMonth.slice(0, 4)}-06`)">上半年</button><button type="button" :disabled="querying || !selected?.can_execute" @click="selectPeriod(`${startMonth.slice(0, 4)}-07`, `${startMonth.slice(0, 4)}-12`)">下半年</button></div>
     </form>
     <p v-if="!canRead" class="sales-bi__state" role="alert">当前账号无权查询{{ domainLabel }}数据，请联系管理员。</p>
@@ -292,10 +314,13 @@ onBeforeUnmount(() => {
       <SalesBiDashboard v-else-if="hasMonthlySummary" :view="result.answer_view" :metric-id="selectedId" :start-month="startMonth" :end-month="endMonth" @select-period="selectPeriod" />
       <AnswerViewRenderer v-else :view-model="result.answer_view" />
     </section>
+    </template>
   </main>
 </template>
 
 <style scoped>
+.period-modes { display: flex; gap: var(--sp-2); }
+.period-modes button[aria-pressed="true"] { background: var(--c-brand-link); color: white; }
 .sales-bi { display: flex; flex-direction: column; gap: var(--sp-5); min-height: 100%; padding: var(--workspace-pad-y) var(--workspace-pad-x); background: transparent; }
 .sales-bi__header, .sales-bi__controls { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
 .sales-bi__header h1 { margin: var(--sp-1) 0 var(--sp-2); font-size: var(--text-title); }
@@ -306,7 +331,6 @@ input { min-height: 40px; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); cursor: pointer; white-space: nowrap; } button:disabled { opacity: .55; cursor: default; }
 button:focus-visible { outline: var(--focus-outline); outline-offset: 3px; }
 .sales-bi__controls { flex-wrap: wrap; align-items: end; justify-content: flex-start; border: var(--panel-border); border-radius: var(--r-lg); background: var(--panel-bg); padding: var(--sp-4) var(--sp-5); }.sales-bi__controls label { display: grid; gap: var(--sp-2); font-size: var(--text-label); color: var(--c-text-sub); }.sales-bi__rule { flex: 1 1 240px; max-width: 420px; }
-.sales-bi__query { background: var(--c-brand); color: var(--c-on-brand); border-color: var(--c-brand); }
 .sales-bi__shortcuts { display: flex; gap: var(--sp-1); margin-left: auto; }.sales-bi__shortcuts button { border-color: transparent; background: transparent; padding-inline: var(--sp-3); font-size: var(--text-label); }.sales-bi__shortcuts button:hover:not(:disabled) { color: var(--c-brand-link); background: var(--c-brand-soft); }
 .sales-bi__range { flex: 0 1 360px; }
 .sales-bi__month { flex: 0 0 164px; }

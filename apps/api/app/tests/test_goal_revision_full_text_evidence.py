@@ -11,9 +11,7 @@ import yaml
 from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.evidence.goal_revision_full_text_evidence import (
-    build_goal_revision_full_text_evidence,
-)
+from app.application.evidence.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
 from app.core.config import FeatureFlags
 from app.domain.evidence.goal_revision_full_text import GoalRevisionFullTextEvidenceBatchV1
 from app.domain.knowledge_base.business_date_review import DocumentBusinessDateReviewV1

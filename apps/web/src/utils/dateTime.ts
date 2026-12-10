@@ -1,6 +1,16 @@
 const DEFAULT_TIME_ZONE = "Asia/Shanghai";
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1_000;
 
+export function formatElapsedTime(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  const total = Math.floor(ms / 1000);
+  if (total < 60) return `${total} 秒`;
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes < 60) return `${minutes} 分钟${seconds ? ` ${seconds} 秒` : ""}`;
+  return `${Math.floor(minutes / 60)} 小时${minutes % 60 ? ` ${minutes % 60} 分钟` : ""}${seconds ? ` ${seconds} 秒` : ""}`;
+}
+
 export function formatDateTime24(
   value: string | null | undefined,
   timeZone = DEFAULT_TIME_ZONE,

@@ -30,6 +30,8 @@ def test_enabled_configuration_surface_never_reads_private_runtime_files(monkeyp
     assert mirror["feature_flags"]["resource_authorization_v2"] is True
     assert mirror["feature_flags"]["resource_authorization_runtime_mode"] == "enforce"
     assert mirror["feature_flags"]["multi_goal_execution_v1"] is True
+    assert mirror["feature_flags"]["sales_provider_v1"] is True
+    assert "FF_V2_SALES_PROVIDER_V1=true" in text
     assert mirror["feature_flags"]["governed_logistics_reports_v1"] is False
     assert configuration_surface_path(root, ".env").parent != root
     assert (
@@ -43,6 +45,7 @@ def test_runtime_fixture_stays_default_off_and_uses_controlled_configuration():
     assert settings.app_env == "test"
     assert settings.persistence_backend == "memory"
     assert settings.flags.multi_goal_execution_v1 is False
+    assert settings.flags.sales_provider_v1 is False
     assert settings.flags.resource_authorization_v2 is False
     assert settings.flags.resource_authorization_runtime_mode == "legacy"
     assert Path(config.Settings.model_config["env_file"]) != root / ".env"

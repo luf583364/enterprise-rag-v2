@@ -12,11 +12,7 @@ def matches_vector_metadata(metadata: dict[str, Any], where: dict[str, Any] | No
         return True
     for key, value in where.items():
         if key == "source_span_in":
-            if (
-                not isinstance(value, (list, tuple))
-                or not value
-                or metadata.get("source_span") not in value
-            ):
+            if not isinstance(value, (list, tuple)) or not value or metadata.get("source_span") not in value:
                 return False
             continue
         if key == "document_date_range":

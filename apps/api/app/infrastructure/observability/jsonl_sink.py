@@ -16,6 +16,7 @@ from app.domain.observability.span import SpanRecord
 class JsonlSink:
     def __init__(self, log_dir: Path | str, *, durable: bool = False) -> None:
         self.durable = durable
+        self.build_id: str | None = None
         self._log_dir = Path(log_dir)
         self._log_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
@@ -30,7 +31,10 @@ class JsonlSink:
         self._append(self._audit_path, record.model_dump(mode="json"), durable=True)
 
     def record_span(self, record: SpanRecord) -> None:
-        self._append(self._spans_path, record.model_dump(mode="json"), durable=self.durable)
+        payload = record.model_dump(mode="json", exclude={"build_id"})
+        if self.build_id is not None:
+            payload["build_id"] = self.build_id
+        self._append(self._spans_path, payload, durable=self.durable)
 
     def read_queries(
         self,
@@ -90,23 +94,15 @@ class JsonlSink:
 
     def read_request_audit(self, request_id: str) -> list[AuditRecord]:
         # Filter before limiting: unrelated newer requests cannot hide retained audit facts.
-        return [
-            AuditRecord.model_validate(item)
-            for item in self._read_tail(self._audit_path)
-            if item.get("request_id") == request_id
-        ]
+        return [AuditRecord.model_validate(item) for item in self._read_tail(self._audit_path)
+                if item.get("request_id") == request_id]
 
     def read_request_spans(self, request_id: str) -> list[SpanRecord]:
-        return [
-            SpanRecord.model_validate(item)
-            for item in self._read_tail(self._spans_path)
-            if item.get("trace_id") == request_id
-        ]
+        return [SpanRecord.model_validate(item) for item in self._read_tail(self._spans_path)
+                if item.get("trace_id") == request_id]
 
     def _append(self, path: Path, payload: dict[str, Any], *, durable: bool = False) -> None:
-        encoded = (json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode(
-            "utf-8"
-        )
+        encoded = (json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._lock:
             with path.open("a+b") as handle:
                 if handle.tell():
@@ -127,7 +123,7 @@ class JsonlSink:
         if content and not content.endswith(b"\n"):
             # A torn append must not hide earlier records or become an acknowledged outcome.
             logging.getLogger(__name__).warning("Incomplete diagnostic tail in %s", path.name)
-            content = content[: content.rfind(b"\n") + 1]
+            content = content[:content.rfind(b"\n") + 1]
         for line in content.decode("utf-8").splitlines():
             if line.strip():
                 items.append(json.loads(line))

@@ -295,10 +295,6 @@ function jobLabel(status: ReportExportJob["status"]): string {
   return { ready: "可下载", queued: "排队中", running: "生成中", failed: "生成失败", denied: "无权导出" }[status];
 }
 
-function jobTitle(job: ReportExportJob): string {
-  const group = groups.value.find((group) => group.versions.some((version) => version.report_id === job.report_id));
-  return group ? reportTitle(group.title) : `报告 ${job.report_id}`;
-}
 </script>
 
 <template>
@@ -477,7 +473,7 @@ function jobTitle(job: ReportExportJob): string {
       <div v-else class="job-list">
         <div v-for="job in visibleJobs" :key="job.artifact_id" class="job-row">
           <span class="job-format">{{ job.format.toUpperCase() }}</span>
-          <div class="job-copy"><strong>{{ jobTitle(job) }}</strong><small>版本 r{{ job.report_revision ?? "-" }} · {{ job.artifact_id }}</small><small v-if="job.error_message" class="danger">{{ job.error_message }}</small></div>
+          <div class="job-copy"><strong>{{ job.report_title || "报告名称暂不可用" }}</strong><small>版本 r{{ job.report_revision ?? "-" }} · {{ job.artifact_id }}</small><small v-if="job.error_message" class="danger">{{ job.error_message }}</small></div>
           <StatusBadge :tone="jobTone(job.status)">{{ jobLabel(job.status) }}</StatusBadge>
           <small>{{ formatTime(job.created_at) }}</small>
           <button v-if="job.status === 'ready'" type="button" :disabled="Boolean(activeAction)" @click="downloadJob(job)"><Download :size="14" />{{ activeAction === job.artifact_id ? '下载中…' : '下载' }}</button>

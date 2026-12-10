@@ -1,7 +1,7 @@
 // Display labels only; never change the model ID sent to a provider.
 // https://docs.bigmodel.cn/cn/guide/start/model-overview
 const glmNames: Record<string, string> = Object.fromEntries([
-  "GLM-5.3", "GLM-5.2", "GLM-5.1", "GLM-5", "GLM-5-Turbo",
+  "GLM-5.4", "GLM-5.3", "GLM-5.2", "GLM-5.1", "GLM-5", "GLM-5-Turbo",
   "GLM-4.7", "GLM-4.7-FlashX", "GLM-4.7-Flash", "GLM-4.6",
   "GLM-4.5", "GLM-4.5-Air", "GLM-4.5-AirX", "GLM-4.5-Flash",
   "GLM-4-Long", "GLM-4-FlashX-250414", "GLM-4-Flash-250414",

@@ -226,6 +226,41 @@ def test_candidate_embedding_scope_authorizes_exact_document_without_chat_sessio
     assert store.decisions[0].reason_code == "egress_allowed"
 
 
+def test_topic_model_uses_its_own_document_grant() -> None:
+    task = _task()
+    binding = _binding().model_copy(update={"purpose": "knowledge_base_profile"})
+    factory, _ = _factory(task=task)
+    with pytest.raises(EgressPolicyDenied, match="egress_source_denied"):
+        factory.authorize_profile(task, "suggest topics", binding)
+    assert factory.profile_tasks_with_grant((task,), binding) == ()
+
+    topic_grant = _grant().model_copy(update={"purpose": "knowledge_base_profile"})
+    factory, store = _factory(task=task, grant=topic_grant)
+    assert factory.profile_tasks_with_grant((task,), binding) == (task,)
+    factory.authorize_profile(task, "suggest topics", binding)
+    assert store.decisions[0].outcome == "allow"
+
+
+def test_intranet_candidate_embedding_checks_source_without_requesting_external_grants() -> None:
+    task = _task()
+    factory, store = _factory(
+        task=task,
+        actor=_actor(capability_keys=frozenset({"knowledge.release.manage"})),
+        binding=_binding().model_copy(update={"network_mode": "intranet"}),
+    )
+
+    def unexpected_grant_read(*_args, **_kwargs):
+        pytest.fail("intranet embedding must not look for an external grant")
+
+    store.list_grants = unexpected_grant_read
+    with factory(task):
+        assert PurposeEmbeddingProxy().embed_documents(["candidate text"]) == [[1.0]]
+    with factory(replace(task, content_manifest_hash="c" * 64)):
+        with pytest.raises(EgressPolicyDenied, match="source_version_changed"):
+            PurposeEmbeddingProxy().embed_documents(["candidate text"])
+    assert [decision.outcome for decision in store.decisions] == ["allow", "deny"]
+
+
 @pytest.mark.parametrize(
     ("change", "reason"),
     [

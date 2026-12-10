@@ -40,12 +40,7 @@ async def chat_history_stream(
 ) -> AsyncIterator[BaseModel]:
     """Defer history selection until inside the governed model/error scope."""
     query_plan = None
-    if request.skill_selection is not None:
-        from app.application.conversation.office_skill_chat import office_query_plan
-
-        request = request.model_copy(update={"history": []})
-        query_plan = office_query_plan(request.message)
-    elif sources is not None:
+    if sources is not None:
         history = await to_thread.run_sync(
             sources.select_history, query_rewriter, prepare_subject_reply
         )
@@ -69,11 +64,12 @@ async def chat_history_stream(
 
 def model_policy_error_event(code: str) -> ErrorEvent:
     messages = {
-        "egress_source_denied": "本次问题或历史对话涉及的资料未通过当前服务的访问或用途许可检查。请联系管理员核对资料权限与用途许可。",
+        "egress_source_denied": "本次问题或历史对话引用的资料未通过外发许可检查。请管理员核对文档版本、本次处理目的和模型接收方。",
         "egress_destination_denied": "模型服务的网络连接未通过安全检查，请联系管理员检查网络及服务地址配置。",
         "network_permission_denied": "当前账号未获准使用此回答方式，请联系管理员或选择其他可用方式。",
         "purpose_model_unavailable": "本次处理所需模型尚未配置或暂时不可用，请联系管理员检查模型配置。",
         "source_version_changed": "资料版本已变化，请重新选择资料后提问。",
+        "source_not_readable": "当前无法读取所选资料，请确认来源仍可访问，并请资料负责人核对当前账号的读取权限。",
         "network_context_changed": "本次处理期间，会话的回答方式或模型配置已变化。请确认当前回答方式后重新发送问题。",
     }
     return ErrorEvent(

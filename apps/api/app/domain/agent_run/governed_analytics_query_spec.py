@@ -729,12 +729,6 @@ def _unique_by_id(refs: Iterable[tuple[str, str]], label: str) -> None:
         raise ValueError(f"query spec {label} must close each id to one version")
 
 
-def _unique_scalars(values: Iterable[str], label: str) -> None:
-    materialized = tuple(values)
-    if len(materialized) != len(set(materialized)):
-        raise ValueError(f"query spec {label} must be unique")
-
-
 def _unique_artifacts(values: Iterable[VersionedArtifactRefV1], label: str) -> None:
     artifact_ids = tuple(value.artifact_id for value in values)
     if len(artifact_ids) != len(set(artifact_ids)):

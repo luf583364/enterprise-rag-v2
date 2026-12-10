@@ -119,26 +119,17 @@ def list_audit(
 
 
 @router.get("/answer-feedback", dependencies=[Depends(require_flag("message_feedback_v1"))])
-def feedback_reviews(
-    response: Response,
-    days: int = Query(7, ge=1, le=90),
-    value: FeedbackValue | None = None,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(20, ge=1, le=100),
-    actor: AuthorizationContext = Depends(require_badcase_manage),
-    container: Container = Depends(get_container),
-) -> FeedbackReviewPage:
+def feedback_reviews(response: Response, days: int = Query(7, ge=1, le=90),
+                     value: FeedbackValue | None = None, offset: int = Query(0, ge=0),
+                     limit: int = Query(20, ge=1, le=100),
+                     actor: AuthorizationContext = Depends(require_badcase_manage),
+                     container: Container = Depends(get_container)) -> FeedbackReviewPage:
     response.headers.update({"Cache-Control": "no-store", "Vary": "Cookie"})
     reader = getattr(container.badcase_store, "feedback_reviews", None)
     if reader is None:
         raise HTTPException(503, detail="反馈存储暂不可用")
-    return reader(
-        days=days,
-        value=value,
-        offset=offset,
-        limit=limit,
-        include_question=LEGACY_AUTHORIZATION_POLICY.can_read_restricted_observability(actor),
-    )
+    return reader(days=days, value=value, offset=offset, limit=limit,
+                  include_question=LEGACY_AUTHORIZATION_POLICY.can_read_restricted_observability(actor))
 
 
 @router.get("/badcases")
@@ -394,7 +385,7 @@ def spans_for_request(
         return []
     records = {(record.trace_id, record.span_id): record for record in reader(request_id)}
     return [
-        record.model_dump(mode="json")
+        record.model_dump(mode="json", exclude={"build_id"} if record.build_id is None else None)
         for record in sorted(records.values(), key=lambda r: r.start_ts)
     ]
 

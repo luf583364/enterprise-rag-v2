@@ -25,9 +25,30 @@ const binding: ContentBindingV1 = {
   evidence_ids: [],
 };
 
-it("renders a long attachment summary with a lead, paired rows and compact peer topics", async () => {
+it.each([false, true])("renders verified knowledge structure with a date-only limitation=%s", async dateOnly => {
+  const model = view("partial", [{
+    ...summaryBlock, block_id: "goal-summary-1", headline: null, label: null,
+    body: "#### 【办理流程】\n\n- 提交申请\n  - 填表\n- 等待批准\n  - 留存回执\n\n**特别说明**\n\n单位：按下表计量。\n\n### 计量单位\n\n|category|单位|\n|---|---|\n|事假|小时|\n\n〔1〕",
+  }]);
+  model.view_model_id = "goal-answer-1";
+  model.reason_codes = dateOnly ? ["GOAL_DELIVERY_PARTIAL", "GOAL_DELIVERY_DOCUMENT_DATE_ONLY"] : ["GOAL_DELIVERY_PARTIAL"];
+  const html = await renderToString(h(AnswerViewRenderer, { viewModel: model, reportMode: true }));
+  expect(html).toContain(dateOnly ? "已按文档作答 · 有效性待确认" : "部分交付");
+  expect(html).not.toContain(">摘要<");
+  expect(html).toMatch(/<h4\b[^>]*>[\s\S]*?【办理流程】[\s\S]*?<\/h4>/);
+  expect(html.match(/<h3\b/g)).toHaveLength(1);
+  expect(html.match(/<ul\b/g)).toHaveLength(3);
+  expect(html).toMatch(/<strong\b[^>]*>特别说明<\/strong>/);
+  expect(html).not.toMatch(/<strong\b[^>]*>单位：/);
+  expect(html).toContain("category");
+  expect(html).toMatch(/<table\b/);
+  expect(html).toContain('aria-label="引用 1"');
+});
+
+it("preserves attachment paragraphs, nested lists and supplied order without inventing a report layout", async () => {
+  const paragraph = "这是同一段中的限定条件。".repeat(30);
   const model = view("partial", [
-    { kind: "summary", body: "三项规则有差异。", block_id: "lead", binding, citation_ids: [], visibility: "primary", order: 0 },
+    { kind: "summary", body: paragraph, block_id: "lead", binding, citation_ids: [], visibility: "primary", order: 0 },
     ...["### 规则差异\n\n- 配置\n  - 使用默认值\n- 上传\n  - 保留两份记录", "### 存储\n\n保留业务记录。", "### 审计\n\n记录访问。"].map((text, i) => ({
       kind: "key_findings" as const, block_id: "topic-" + i, binding, citation_ids: [], visibility: "primary" as const, order: i + 1,
       items: [{ finding_id: "f" + i, claim_id: "c" + i, text, statement_kind: "fact" as const, evidence_ids: [], citation_ids: [] }],
@@ -35,11 +56,18 @@ it("renders a long attachment summary with a lead, paired rows and compact peer 
   ]);
   model.capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
   const html = await renderToString(h(AnswerViewRenderer, { viewModel: model, externalStatus: true }));
-  expect(html).toContain("附件总结");
-  expect(html).toContain("部分交付");
-  expect(html).toContain("reading-pairs");
+  expect(html).not.toContain("附件总结");
+  expect(html).not.toContain("reading-pairs");
+  expect(html).not.toContain("reading-topic");
+  expect(html).not.toContain("is-lead");
+  expect(html).toContain(paragraph);
+  expect(html.match(/<ul\b/g)?.length).toBe(3);
   expect(html).toContain("使用默认值");
-  expect(html).toContain("reading-topic");
+  expect(html.indexOf(paragraph)).toBeLessThan(html.indexOf("规则差异"));
+  expect(html.indexOf("规则差异")).toBeLessThan(html.indexOf("存储"));
+  expect(html).toBe(await renderToString(h(AnswerViewRenderer, {
+    viewModel: JSON.parse(JSON.stringify(model)), externalStatus: true,
+  })));
 });
 
 it("reflows dense explanations without breaking code, quotes or exact text", () => {
@@ -122,7 +150,7 @@ it("renders the entire topical finding before any interaction and keeps its sent
   expect(html).not.toContain("<details");
   expect(html.indexOf(sentences[0])).toBeGreaterThan(0);
   expect(html.indexOf(sentences[1])).toBeGreaterThan(html.indexOf(sentences[0]));
-  expect(html).not.toContain(sentences.join(""));
+  expect(html).toContain(sentences.join(""));
 });
 
 it.each(["pending", "failed", "ready"] as const)("retains %s file status and offers only a supported ready operation", async status => {
@@ -178,7 +206,7 @@ function view(
     status,
     locale: "zh-CN",
     timezone: "Asia/Shanghai",
-    data_as_of: "2026-07-27T12:00:00+08:00",
+    data_as_of: "2026-07-27 12:00:00",
     blocks,
     citations: [],
     artifacts: [],

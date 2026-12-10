@@ -26,31 +26,16 @@ from app.infrastructure.vector.base import (
     VectorRecord,
     VectorRecordArtifactInspection,
     VectorStore,
+    limit_identifier_candidates,
     term_candidates,
 )
 from app.domain.retrieval.metadata_filter import matches_vector_metadata as _matches
 from app.domain.retrieval.identifiers import identifier_match_fraction
+from app.domain.retrieval.lexical import lexical_scores
 from app.domain.retrieval.request_context import (
     RetrievalRequestContext,
     normalize_retrieval_query,
 )
-
-
-def _tokens(text: str) -> set[str]:
-    return {t for t in text.lower().split() if t}
-
-
-def _overlap_score(query: str, text: str) -> float:
-    q, t = _tokens(query), _tokens(text)
-    if not q or not t:
-        # fall back to substring containment for CJK / unspaced text
-        return 1.0 if query and query in text else 0.0
-    score = len(q & t) / len(q)
-    if score == 0.0 and query and query in text:
-        return 1.0
-    if score == 0.0 and any(qt in tt or tt in qt for qt in q for tt in t):
-        return 1.0 / len(q)
-    return score
 
 
 class InMemoryVectorStore(VectorStore):
@@ -190,11 +175,8 @@ class InMemoryVectorStore(VectorStore):
         )
 
     def query_terms(self, collection, query, terms, *, top_k, where):
-        records = (
-            record
-            for record in self._collections.get(collection, {}).values()
-            if _matches(record.metadata, where)
-        )
+        records = (record for record in self._collections.get(collection, {}).values()
+                   if _matches(record.metadata, where))
         return term_candidates(records, query, terms, top_k)
 
     def query_identifiers(
@@ -204,6 +186,7 @@ class InMemoryVectorStore(VectorStore):
         *,
         top_k: int = 5,
         where: dict[str, Any] | None = None,
+        diversify_sources: bool = False,
     ) -> list[ScoredRecord]:
         if top_k <= 0:
             return []
@@ -213,7 +196,7 @@ class InMemoryVectorStore(VectorStore):
             if _matches(record.metadata, where) and identifier_match_fraction(text, record.text) > 0
         ]
         scored.sort(key=lambda item: (-item.score, item.record.id))
-        return scored[:top_k]
+        return limit_identifier_candidates(scored, top_k, diversify_sources=diversify_sources)
 
     def delete_by_file(self, collection: str, file_id: str, *, kb_id: str | None = None) -> int:
         bucket = self._collections.get(collection, {})
@@ -288,6 +271,12 @@ class InMemoryVectorStore(VectorStore):
             key=lambda record: (_metadata_kb_id(record.metadata), record.id),
         )[:limit]
 
+    def list_by_ids(
+        self, collection: str, record_ids: tuple[str, ...], *, kb_id: str
+    ) -> list[VectorRecord]:
+        records = self._collections.get(collection, {})
+        return [records[(kb_id, record_id)] for record_id in record_ids if (kb_id, record_id) in records]
+
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
         embeddings = self._embeddings.get(collection, {})
         records = tuple(
@@ -333,11 +322,10 @@ class InMemoryVectorStore(VectorStore):
         where: dict[str, Any] | None,
     ) -> list[ScoredRecord]:
         bucket = self._collections.get(collection, {})
-        scored = [
-            ScoredRecord(record=record, score=_overlap_score(text, record.text))
-            for record in bucket.values()
-            if _matches(record.metadata, where)
-        ]
+        records = [record for record in bucket.values() if _matches(record.metadata, where)]
+        scored = [ScoredRecord(record=record, score=score) for record, score in zip(
+            records, lexical_scores(text, [record.text for record in records]), strict=True,
+        )]
         scored = [item for item in scored if item.score > 0]
         scored.sort(key=lambda item: item.score, reverse=True)
         return scored[:top_k]

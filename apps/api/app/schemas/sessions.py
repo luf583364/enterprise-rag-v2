@@ -14,6 +14,10 @@ from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.network_policy.contracts import NetworkPreferenceV1, SessionNetworkBindingV1
 from app.schemas.events import AgentFilesEvent, OfficeSkillRunEventV1
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
+from app.domain.agent_run.supervisor_progress import (
+    SupervisorTaskPlanProjectionV1,
+    SupervisorTaskStateProjectionV1,
+)
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -89,6 +93,8 @@ class StructuredResultBlockDTO(BaseModel):
 
 class MessageStructuredResultV1DTO(BaseModel):
     execution_progress: ExecutionTaskProgressV2 | None = None
+    supervisor_plan: SupervisorTaskPlanProjectionV1 | None = None
+    supervisor_state: SupervisorTaskStateProjectionV1 | None = None
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v1"]
@@ -106,6 +112,8 @@ class AttachmentAnalysisRequestDTO(BaseModel):
 class MessageStructuredResultV2DTO(BaseModel):
     shipment_followup: str | None = Field(default=None, max_length=200000)
     execution_progress: ExecutionTaskProgressV2 | None = None
+    supervisor_plan: SupervisorTaskPlanProjectionV1 | None = None
+    supervisor_state: SupervisorTaskStateProjectionV1 | None = None
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v2"]
@@ -129,9 +137,7 @@ class MessageDTO(BaseModel):
     session_id: str
     role: Literal["user", "assistant"]
     content: str
-    citations: list[dict[str, Any]] | None = (
-        None  # Preserve canonical legacy or versioned citation objects.
-    )
+    citations: list[dict[str, Any]] | None = None  # Preserve canonical legacy or versioned citation objects.
     structured_result: MessageStructuredResultDTO | None = None
     request_id: str | None = None  # joins a message to its observability trace
     ordinal: int | None = None

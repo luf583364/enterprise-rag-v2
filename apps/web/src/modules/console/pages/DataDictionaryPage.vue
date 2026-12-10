@@ -1062,7 +1062,7 @@ tbody tr:hover td {
   place-items: center;
   padding: 24px;
   background: rgba(26, 28, 25, 0.42);
-
+  
 }
 .confirm-dialog {
   display: grid;

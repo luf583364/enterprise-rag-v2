@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from enum import Enum
 from collections.abc import Callable
@@ -12,6 +11,7 @@ from pydantic import BaseModel
 
 from app.domain.reporting.csv_writer import render_csv, snapshot_row_count
 from app.domain.reporting.markdown_renderer import render_html, render_markdown
+from app.domain.reporting.report_naming import report_filename
 from app.domain.reporting.snapshot import (
     ReportSnapshot,
     report_governance_snapshot,
@@ -110,26 +110,21 @@ class ExportRenderer:
             raise ExportLimitExceeded("导出行数超过上限，请缩小范围后重试")
 
         renderers = {
-            ExportFormat.markdown: (render_markdown, "md", "text/markdown; charset=utf-8"),
-            ExportFormat.html: (self._html_renderer, "html", "text/html; charset=utf-8"),
-            ExportFormat.csv: (render_csv, "csv", "text/csv; charset=utf-8"),
+            ExportFormat.markdown: (render_markdown, "text/markdown; charset=utf-8"),
+            ExportFormat.html: (self._html_renderer, "text/html; charset=utf-8"),
+            ExportFormat.csv: (render_csv, "text/csv; charset=utf-8"),
             ExportFormat.xlsx: (
                 self._xlsx_renderer,
-                "xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             ),
         }
-        renderer, extension, media_type = renderers[export_format]
+        renderer, media_type = renderers[export_format]
         content = renderer(snapshot)
         if len(content) > self.max_file_size_bytes:
             raise ExportLimitExceeded("导出文件超过大小上限，请缩小范围后重试")
         return RenderedExport(
             format=export_format,
-            filename=_filename(
-                snapshot,
-                extension,
-                suffix="_审计快照" if export_format is ExportFormat.csv else "",
-            ),
+            filename=report_filename(snapshot, export_format.value),
             content=content,
             media_type=media_type,
             row_count=row_count,
@@ -155,23 +150,3 @@ def media_type_for(export_format: ExportFormat) -> str:
         ExportFormat.xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ExportFormat.pdf: "application/pdf",
     }[export_format]
-
-
-def _filename(snapshot: ReportSnapshot, extension: str, *, suffix: str = "") -> str:
-    report_names = {"sales_summary": "销售经营报告"}
-    period_names = {
-        "day": "日报",
-        "week": "周报",
-        "month": "月报",
-        "quarter": "季报",
-        "half_year": "半年报",
-        "year": "年报",
-    }
-    name = report_names.get(snapshot.report_type, snapshot.report_type)
-    period = period_names.get(snapshot.period_type, snapshot.period_type)
-    raw = (
-        f"{name}{period}_{snapshot.period_start.isoformat()}_"
-        f"{snapshot.period_end.isoformat()}{suffix}"
-    )
-    safe = re.sub(r'[<>:"/\\|?*]', "_", raw).strip(" .")
-    return f"{safe}.{extension}"

@@ -8,9 +8,7 @@ import yaml
 import pytest
 
 from app.application.conversation.chat_service import run_chat_stream
-from app.application.conversation.legacy_execution_intent_adapter import (
-    LegacyExecutionIntentAdapter,
-)
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.core import config
 from app.core.config import FeatureFlags
 from app.domain.context.agent import ConversationQueryAgent
@@ -30,33 +28,20 @@ from app.tests.test_route_plan_fixtures import NOW, _env, _validator
 from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
-@pytest.mark.parametrize(
-    "query",
-    [
-        "换个话题，只回答当前年份的四位数字。",
-        "按当前日期写一个通用提醒，不查询企业资料。",
-    ],
-)
-def test_ordinary_model_prompt_has_frozen_server_time_without_replacing_user_intent(
-    monkeypatch, query
-):
+@pytest.mark.parametrize("query", [
+    "换个话题，只回答当前年份的四位数字。", "按当前日期写一个通用提醒，不查询企业资料。",
+])
+def test_ordinary_model_prompt_has_frozen_server_time_without_replacing_user_intent(monkeypatch, query):
     _enable_direct_context(monkeypatch)
     generator = _CountingGenerator()
     envelope = _env("request-1")
-    asyncio.run(
-        _collect(
-            ChatRequest(message=query),
-            query_envelope=envelope,
-            route_plan_service=_FixedRoutePlanService(_direct_answer_plan(query)),
-            legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
-                _validator(), clock=lambda: NOW
-            ),
-            generator=generator,
-            answer_service=_ForbiddenAnswerService(),
-            db_service=_ForbiddenDbService(),
-            business_service=_ForbiddenBusinessService(),
-        )
-    )
+    asyncio.run(_collect(
+        ChatRequest(message=query), query_envelope=envelope,
+        route_plan_service=_FixedRoutePlanService(_direct_answer_plan(query)),
+        legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(_validator(), clock=lambda: NOW),
+        generator=generator, answer_service=_ForbiddenAnswerService(),
+        db_service=_ForbiddenDbService(), business_service=_ForbiddenBusinessService(),
+    ))
     assert generator.calls == 1 and generator.evidence_sizes == [0]
     assert envelope.request_context.received_at.isoformat() in generator.prompts[0]
     assert envelope.query_input.timezone in generator.prompts[0]
@@ -84,9 +69,7 @@ def test_current_time_reply_does_not_claim_business_queries() -> None:
 
 def test_current_time_direct_answer_bypasses_model_with_request_timestamp(monkeypatch) -> None:
     monkeypatch.setenv("FF_V2_CURRENT_TIME_DIRECT_ANSWER_V1", "true")
-    monkeypatch.setattr(
-        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
-    )
+    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
         "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,
@@ -114,9 +97,7 @@ def test_current_time_direct_answer_bypasses_model_with_request_timestamp(monkey
 
 def test_current_time_direct_answer_rolls_back_to_plain_chat_when_disabled(monkeypatch) -> None:
     monkeypatch.setenv("FF_V2_CURRENT_TIME_DIRECT_ANSWER_V1", "false")
-    monkeypatch.setattr(
-        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
-    )
+    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
         "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,

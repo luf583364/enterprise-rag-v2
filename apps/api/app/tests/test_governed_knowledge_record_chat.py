@@ -79,8 +79,7 @@ def _chat(
 ):
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
-        "app.application.conversation.chat_service._sales_logistics_primary_interlock_required",
-        lambda _: False,
+        "app.application.conversation.chat_service._sales_logistics_primary_interlock_required", lambda _: False
     )
     runtime, request, sql, retrieval, completion, audit, state = _runtime(
         failure=failure, revoke=revoke

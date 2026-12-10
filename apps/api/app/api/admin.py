@@ -25,6 +25,7 @@ from app.application.observability.outbox_worker import drain
 from app.application.bootstrap.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.ingestion.parsers.base import NeedsOcrError
 from app.domain.knowledge_base.errors import KnowledgeBaseReleaseError
 from app.domain.knowledge_base.documents import is_live_document_revision_binding
 from app.domain.knowledge_base.registry import KnowledgeBase
@@ -319,11 +320,19 @@ def _reprocess_legacy_job_action(container: Container, job: IngestionJob) -> Act
 @router.get("/files/{file_id}/chunks", response_model=FileChunksResponse)
 def file_chunks(
     file_id: str,
+    response: Response,
     kb_id: str | None = Query(default=None, min_length=1, max_length=64),
+    candidate_revision_id: str | None = Query(default=None, min_length=1, max_length=128),
     container: Container = Depends(get_container),
 ) -> FileChunksResponse:
     if _release_pipeline_enabled(container):
-        return _release_file_chunks(container, _require_release_read_scope(kb_id), file_id)
+        scoped_kb_id = _require_release_read_scope(kb_id)
+        if candidate_revision_id is not None:
+            response.headers["Cache-Control"] = "no-store"
+            return _candidate_file_chunks(container, scoped_kb_id, file_id, candidate_revision_id)
+        return _release_file_chunks(container, scoped_kb_id, file_id)
+    if candidate_revision_id is not None:
+        raise _release_document_not_found()
 
     job = _job_by_file(container, file_id)
     records = _records_for_file(container, job)
@@ -568,11 +577,47 @@ def _release_file_chunks(
     )
 
 
-def _admin_chunks(records: Iterable[Any]) -> list[AdminChunk]:
+def _candidate_file_chunks(
+    container: Container, kb_id: str, file_id: str, revision_id: str,
+) -> FileChunksResponse:
+    item, revision = _current_release_document(container, kb_id, file_id)
+    if item.revision_id != revision_id:
+        raise _release_document_not_found()
+    content = _read_release_revision(container, kb_id, revision)
+    job = IngestionJob(
+        job_id=revision_id, kb_id=kb_id, file_id=file_id,
+        file_name=item.display_name, content_type=revision.media_type,
+        content_hash=revision.content_hash,
+    )
+    try:
+        evidence = container.ingestion_service.preview_chunks(
+            job, content, local_parser_router=container.candidate_chunk_preview_parser,
+        )
+    except NeedsOcrError as exc:
+        raise HTTPException(409, detail={
+            "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_REQUIRES_OCR",
+            "message": "文件需要完成 OCR 后才能查看切片。预览仅处理可在本地解析的内容。",
+            "pages": exc.pages,
+        }) from None
+    except Exception:
+        raise HTTPException(422, detail={
+            "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_FAILED",
+            "message": "当前文件无法生成切片预览，请检查原文件后重试。",
+        }) from None
+    current, _ = _current_release_document(container, kb_id, file_id)
+    if current != item:
+        raise _release_document_not_found()
+    return FileChunksResponse(
+        file_id=file_id, chunks=_admin_chunks(evidence.records, full_text=True),
+        quality_stats=evidence.quality_stats,
+    )
+
+
+def _admin_chunks(records: Iterable[Any], *, full_text: bool = False) -> list[AdminChunk]:
     return [
         AdminChunk(
             chunk_id=record.id,
-            text_preview=" ".join(record.text.split())[:240],
+            text_preview=record.text if full_text else " ".join(record.text.split())[:240],
             chunk_type=str(record.metadata.get("chunk_type") or ""),
             page=record.metadata.get("page"),
             source_span=record.metadata.get("source_span"),

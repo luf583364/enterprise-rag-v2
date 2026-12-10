@@ -1,8 +1,27 @@
+from types import SimpleNamespace
+
 from app.core.app_config import AppConfig
 from app.core.config import Settings
 from app.domain.context.rewriter import LlmSemanticUnderstander
 from app.infrastructure.llm.factory import build_semantic_understander
 from app.infrastructure.llm.generator import GLMGenerator
+from app.infrastructure.llm.model_runtime_scope import published_model_scope
+
+
+def test_published_understanding_passes_a_bounded_output_request():
+    settings = SimpleNamespace(flags=SimpleNamespace(
+        network_modes_v1=True, record_range_lookup_v1=False, lf_order_shipment_detail_v1=False,
+    ))
+    requests = []
+
+    class Published:
+        def generate(self, prompt, evidence, *, max_tokens, usage_sink):
+            requests.append((evidence.query, max_tokens))
+            return "{}"
+
+    with published_model_scope(lambda purpose, _: Published() if purpose == "query_understanding" else None):
+        build_semantic_understander(settings).generate("把前面的结果改成表格。", [])
+    assert requests == [("把前面的结果改成表格。", 8192)]
 
 
 def test_query_understanding_uses_a_dedicated_glm_51_instance():

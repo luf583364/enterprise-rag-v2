@@ -138,12 +138,12 @@ def test_glm_thinking_disabled_is_sent_in_request(monkeypatch, model_id):
 
     monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
     generator = GLMGenerator(
-        GLMConfig(api_key="k", model=model_id, base_url="http://glm.test", thinking_type="disabled")
+        GLMConfig(
+            api_key="k", model=model_id, base_url="http://glm.test", thinking_type="disabled"
+        )
     )
     list(generator.stream_generate("prompt", EvidencePack(query="q")))
-    assert captured["body"]["thinking"] == {
-        "type": "enabled" if model_id == "glm-5.3" else "disabled"
-    }
+    assert captured["body"]["thinking"] == {"type": "enabled" if model_id == "glm-5.3" else "disabled"}
     assert captured["body"].get("reasoning_effort") == ("low" if model_id == "glm-5.3" else None)
 
 

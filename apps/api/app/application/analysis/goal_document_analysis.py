@@ -18,6 +18,8 @@ from app.application.analysis.knowledge_semantic_analysis import (
     require_goal_candidate_binding,
 )
 from app.domain.agent_run.analysis import AnalysisBudget
+from app.domain.agent_run.knowledge_coverage_feedback import KnowledgeCoverageFeedbackV1
+from app.domain.agent_run.knowledge_evidence_gap import RetainedEvidenceAssessmentV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.agent_run.analysis_candidates import CandidateClaimV1
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
@@ -88,6 +90,10 @@ def analyze_goal_documents(
     document_synthesis_v1: bool = False,
     check_active: Callable[[], None] | None = None,
     section_consumer: Callable[[GoalAnalysisResultV1], None] | None = None,
+    coverage_consumer: Callable[[KnowledgeCoverageFeedbackV1], None] | None = None,
+    evidence_gap_consumer: Callable[
+        [KnowledgeCoverageFeedbackV1, RetainedEvidenceAssessmentV1], None
+    ] | None = None,
 ) -> GoalAnalysisBatchV1 | GoalAnalysisBatchV2 | GoalAnalysisBatchV4:
     """Produce verified per-Goal Claims without Delivery or a second orchestrator."""
     request = require_goal_analysis_request(request)
@@ -123,10 +129,7 @@ def analyze_goal_documents(
         if type(request) is GoalAnalysisRequestV6:
             original_goals = sorted(request.route_plan.goals, key=lambda goal: goal.ordinal)
             allocations = split_goal_analysis_budget(request.budget, len(original_goals))
-            by_goal = {
-                goal.goal_id: budget
-                for goal, budget in zip(original_goals, allocations, strict=True)
-            }
+            by_goal = {goal.goal_id: budget for goal, budget in zip(original_goals, allocations, strict=True)}
             budgets = tuple(by_goal[entry.goal.goal_id] for entry in ready_entries)
         else:
             budgets = split_goal_analysis_budget(request.budget, len(ready_entries))
@@ -189,6 +192,8 @@ def analyze_goal_documents(
                     monotonic_clock_ns=monotonic_clock_ns,
                     quality_v1=quality_v1,
                     check_active=check_active,
+                    coverage_consumer=coverage_consumer,
+                    evidence_gap_consumer=evidence_gap_consumer,
                 )
             )
         else:
@@ -207,6 +212,8 @@ def analyze_goal_documents(
                     monotonic_clock_ns=monotonic_clock_ns,
                     quality_v1=quality_v1,
                     check_active=check_active,
+                    coverage_consumer=coverage_consumer,
+                    evidence_gap_consumer=evidence_gap_consumer,
                 )
             )
         if section_consumer is not None:
@@ -352,6 +359,8 @@ def _analyze_goal_entry_impl(
     subject_id=None,
     quality_v1=False,
     document_synthesis=False,
+    coverage_consumer=None,
+    evidence_gap_consumer=None,
     monotonic_clock_ns=time.monotonic_ns,
 ):
     results = []
@@ -440,12 +449,24 @@ def _analyze_goal_entry_impl(
         reasons = (*reasons, "KNOWLEDGE_SUBJECT_ANSWER_INCOMPLETE")
     coverage_limitations = ()
     if quality_v1 and verified:
+        missing_codes = []
+
+        def report_coverage(feedback):
+            missing_codes.extend(point.missing_code for point in entry.goal.overview_points
+                                 if point in feedback.missing_dimension_ids)
+            if coverage_consumer is not None:
+                coverage_consumer(feedback)
+
         coverage_reason = verifier.assess_goal_coverage(
             request,
             entry,
             tuple(verified),
             subject_id=subject_id,
             **({"document_synthesis": True} if document_synthesis else {}),
+            **({"feedback_consumer": report_coverage}
+               if entry.goal.overview_points or (coverage_consumer is not None and not rejected) else {}),
+            **({"evidence_gap_consumer": evidence_gap_consumer}
+               if evidence_gap_consumer is not None and (not rejected or entry.goal.overview_points) else {}),
         )
         if coverage_reason:
             reasons = tuple(dict.fromkeys((*reasons, coverage_reason)))
@@ -453,7 +474,8 @@ def _analyze_goal_entry_impl(
                 coverage_reason == "KNOWLEDGE_ANSWER_INCOMPLETE"
                 and entry.directive.completeness_policy == "allow_limited"
             ):
-                coverage_limitations = (coverage_reason,)
+                coverage_limitations = (coverage_reason, *missing_codes)
+                reasons = (*reasons, *missing_codes)
             else:
                 verified = []
     if verified:
@@ -518,6 +540,8 @@ def _analyze_subjects(
     monotonic_clock_ns,
     quality_v1=False,
     check_active=None,
+    coverage_consumer=None,
+    evidence_gap_consumer=None,
 ):
     """Reuse the same proposal/verification path with disjoint subject budgets."""
     started = monotonic_clock_ns()
@@ -537,6 +561,8 @@ def _analyze_subjects(
             monotonic_clock_ns=monotonic_clock_ns,
             quality_v1=quality_v1,
             check_active=check_active,
+            coverage_consumer=coverage_consumer,
+            evidence_gap_consumer=evidence_gap_consumer,
         )
         parts.append(part)
         # Only the explicit no-fact result is insufficiency. A rejected Claim,
@@ -635,9 +661,7 @@ def _rejection(claim: CandidateClaimV1, reason: str) -> ClaimRejectionV2:
 
 
 def _result_entry(request, entry, budget, candidate_hash, **values) -> GoalAnalysisResultV1:
-    status = next(
-        item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id
-    )
+    status = next(item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id)
     return GoalAnalysisResultV1(
         ordinal=entry.goal.ordinal,
         goal_id=entry.goal.goal_id,
@@ -676,9 +700,7 @@ def _terminal_entry(
 
 
 def _budget_failed_entry(request, entry) -> GoalAnalysisResultV1:
-    status = next(
-        item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id
-    )
+    status = next(item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id)
     return GoalAnalysisResultV1(
         ordinal=entry.goal.ordinal,
         goal_id=entry.goal.goal_id,
@@ -781,11 +803,7 @@ def _batch(request, entries, *, elapsed_ms, fact_partial_delivery_v1=False) -> G
         outcome=outcome,
         entries=entries,
         elapsed_ms=elapsed_ms,
-        **(
-            {"selection_context": request.selection_context}
-            if batch_type is GoalAnalysisBatchV4
-            else {}
-        ),
+        **({"selection_context": request.selection_context} if batch_type is GoalAnalysisBatchV4 else {}),
     )
 
 

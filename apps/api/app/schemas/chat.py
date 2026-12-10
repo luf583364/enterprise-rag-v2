@@ -5,9 +5,8 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
-from app.domain.model_access.reasoning import ReasoningEffort
 from app.domain.workspace.models import WorkspaceMode
 from app.domain.network_policy.contracts import AnswerMethod
 from app.domain.query_routing.pending_state import PendingRouteResume
@@ -20,8 +19,7 @@ from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
 
 
 class OfficeSkillSelectionV1(ContractModel):
-    """Untrusted task-local selection; the server revalidates pin, grant and input."""
-
+    """Legacy request shape retained so the retired feature can return an explicit rejection."""
     pin: SkillPinV1
     output_format: OfficeFormat = "docx"
     title: str = Field(default="会议纪要", min_length=1, max_length=200)
@@ -38,6 +36,10 @@ class InstructionSkillSelectionV1(ContractModel):
 class ChatTurn(BaseModel):
     role: str
     content: str
+    _knowledge_citations: tuple[dict, ...] = PrivateAttr(default=())
+
+
+from app.domain.model_access.reasoning import ReasoningEffort
 
 
 class ChatRequest(BaseModel):
@@ -99,17 +101,11 @@ class ChatRequest(BaseModel):
     @model_validator(mode="after")
     def _validate_resource_scope(self) -> "ChatRequest":
         if self.instruction_skill_selection is not None and (
-            self.skill_selection is not None
-            or self.attachment_refs
-            or self.resource_ids
-            or self.kb_id
-            or self.collection_name
-            or self.resource_scope_mode == "scoped"
+            self.skill_selection is not None or self.attachment_refs or self.resource_ids
+            or self.kb_id or self.collection_name or self.resource_scope_mode == "scoped"
             or self.requested_analysis_output_ref is not None
-            or self.delivery_preference != "answer"
-            or self.workspace_mode == "business"
-            or self.answer_method == "web_search"
-            or self.clarification_resume is not None
+            or self.delivery_preference != "answer" or self.workspace_mode == "business"
+            or self.answer_method == "web_search" or self.clarification_resume is not None
         ):
             raise ValueError("instruction skills accept current chat text only")
         if (

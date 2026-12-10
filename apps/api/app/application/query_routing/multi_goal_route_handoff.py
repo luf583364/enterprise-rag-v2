@@ -8,9 +8,7 @@ from app.application.access.authorized_scope_service import (
     GoalDocumentAuthorizationDecisionV2,
     GoalDocumentSubjectFinalAuthorizationV1,
 )
-from app.application.query_routing.route_clarification_service import (
-    MultiGoalClarificationTransition,
-)
+from app.application.query_routing.route_clarification_service import MultiGoalClarificationTransition
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.resolver import ResolvedGoalsV1
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
@@ -20,7 +18,7 @@ from app.domain.query_routing.pending_state import (
     PendingRouteStateV4,
     PendingRouteStateV5,
 )
-from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2, QueryEnvelopeV3
 from app.domain.query_routing.route_plan import RoutePlanV3
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 
@@ -29,7 +27,7 @@ from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 class MultiGoalRouteHandoffV1:
     route: RoutePlanV3 | RoutePlanV4
     grant: AuthorizedScopeGrantV3
-    envelope: QueryEnvelope
+    envelope: QueryEnvelopeV3 | QueryEnvelopeV2 | QueryEnvelope
     packet: ContextPacket
     resolved: ResolvedGoalsV1
     goal_ids: dict[str, str]

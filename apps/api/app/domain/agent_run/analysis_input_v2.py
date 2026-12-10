@@ -430,11 +430,8 @@ def _upstream_limitation_codes(
     for coverage in bundle.requirement_coverage:
         if coverage.status != "covered":
             codes.update(coverage.reason_codes)
-    source_items = (
-        bundle.original_items
-        if bundle.schema_version == "governed-evidence-bundle.v3"
-        else bundle.items
-    )
+    source_items = (bundle.original_items if bundle.schema_version == "governed-evidence-bundle.v3"
+                    else bundle.items)
     for item in source_items:
         codes.update(item.candidate.warning_codes)
         codes.update(item.candidate.limitation_codes)

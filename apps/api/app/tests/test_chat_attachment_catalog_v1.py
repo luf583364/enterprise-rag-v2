@@ -11,9 +11,7 @@ from sqlalchemy import select
 
 from app.api.auth import require_authenticated_or_api_key
 from app.api.chat_attachment_assets import router, service as api_service
-from app.application.conversation.chat_attachment_catalog_service import (
-    ChatAttachmentCatalogService,
-)
+from app.application.conversation.chat_attachment_catalog_service import ChatAttachmentCatalogService
 from app.application.conversation.chat_attachment_job_service import ChatAttachmentJobService
 from app.application.conversation.chat_attachment_service import ChatAttachmentService
 from app.core.flags import require_flag

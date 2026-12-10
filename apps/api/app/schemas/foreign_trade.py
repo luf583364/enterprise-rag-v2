@@ -1,5 +1,4 @@
 """Offline observation artifact, distinct from verified runtime analysis outputs."""
-
 from datetime import date, datetime
 from typing import Literal
 
@@ -46,12 +45,7 @@ class TradeBuyer(TradeModel):
 
 
 class TradeCohort(TradeModel):
-    id: Literal[
-        "raw_material_candidate",
-        "finished_product_candidate",
-        "review_required",
-        "outside_pp_default",
-    ]
+    id: Literal["raw_material_candidate", "finished_product_candidate", "review_required", "outside_pp_default"]
     label: str
     records: int = Field(ge=0)
     missing_date: int = Field(ge=0)
@@ -94,10 +88,7 @@ class ForeignTradeSnapshot(TradeModel):
 
     @model_validator(mode="after")
     def reconciles(self):
-        if (
-            len({group.id for group in self.cohorts}) != 4
-            or sum(group.records for group in self.cohorts) != self.records
-        ):
+        if len({group.id for group in self.cohorts}) != 4 or sum(group.records for group in self.cohorts) != self.records:
             raise ValueError("trade partitions do not reconcile")
         return self
 

@@ -26,6 +26,14 @@ export function monthValue(date: Date): string {
   return dateValue(date).slice(0, 7);
 }
 
+export function weekRange(date: Date) {
+  const monday = date.getDate() - (date.getDay() + 6) % 7;
+  return {
+    start: dateValue(localDate(date.getFullYear(), date.getMonth(), monday)),
+    end: dateValue(localDate(date.getFullYear(), date.getMonth(), monday + 6)),
+  };
+}
+
 export function monthInRange(value: string, min = "", max = ""): boolean {
   return Boolean(parseDateValue(`${value}-01`)
     && (!min || (parseDateValue(`${min}-01`) && value >= min))

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { formatElapsedTime } from "@/utils/dateTime";
 import type { OperationLayer, OperationReviewV1 } from "@shared";
 
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
@@ -54,7 +55,7 @@ function assessmentLabel(value: string): string {
       <div><span>请求 ID</span><strong class="mono">{{ review.request_id }}</strong></div>
       <div><span>Route</span><strong>{{ review.query.route }}</strong></div>
       <div><span>终止阶段</span><strong>{{ review.query.terminal_stage }}</strong></div>
-      <div><span>耗时</span><strong>{{ review.query.latency_ms }} ms</strong></div>
+      <div><span>耗时</span><strong>{{ formatElapsedTime(review.query.latency_ms) }}</strong></div>
     </div>
 
     <div class="comparison-table">

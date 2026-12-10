@@ -16,10 +16,7 @@ from app.application.analysis.analysis_strategy_selection import select_analysis
 from app.domain.observability.operation_result_projection import stage_result
 from app.domain.observability.sink import record_operation_stage
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
-from app.application.delivery.verified_section_delivery import (
-    verified_section_consumer,
-    SectionCatalogGuard,
-)
+from app.application.delivery.verified_section_delivery import verified_section_consumer, SectionCatalogGuard
 from app.application.evidence.evidence_bundle_reader import EvidenceBundleReader
 from app.application.analysis.document_table_data_view_projector_v1 import (
     DocumentTableDataViewProjectorV1,
@@ -176,22 +173,13 @@ class AnalysisShadowRunner:
         if delivery_view_consumer is not None:
             # The same runner also powers passive shadow: only a primary consumer joins the snapshot.
             output = result.shadow
-            record_operation_stage(
-                stage_result(
-                    "analysis",
-                    {
-                        "verified_with_limitations": "partial",
-                        "budget_exceeded": "failed",
-                    }.get(output.outcome, output.outcome),
-                    (
-                        ("analysis.verified_claim_count", output.verified_claim_count),
-                        ("analysis.rejected_claim_count", output.rejected_claim_count),
-                        ("analysis.limitation_count", output.limitation_count),
-                    ),
-                ),
-                started_at=started_at,
-                duration_ms=max(0, (perf_counter_ns() - started_ns) // 1_000_000),
-            )
+            record_operation_stage(stage_result("analysis", {
+                "verified_with_limitations": "partial", "budget_exceeded": "failed",
+            }.get(output.outcome, output.outcome), (
+                ("analysis.verified_claim_count", output.verified_claim_count),
+                ("analysis.rejected_claim_count", output.rejected_claim_count),
+                ("analysis.limitation_count", output.limitation_count),
+            )), started_at=started_at, duration_ms=max(0, (perf_counter_ns() - started_ns) // 1_000_000))
         return result
 
     def _run(
@@ -384,14 +372,9 @@ class AnalysisShadowRunner:
         )
         verification, elapsed = _timed(
             lambda: verifier.verify(
-                analysis_input,
-                candidates,
-                deadline_ns=deadline_ns,
-                section_consumer=verified_section_consumer(
-                    analysis_input, catalog_guard=section_catalog_guard
-                )
-                if section_catalog_guard is not None
-                else None,
+                analysis_input, candidates, deadline_ns=deadline_ns,
+                section_consumer=verified_section_consumer(analysis_input, catalog_guard=section_catalog_guard)
+                if section_catalog_guard is not None else None,
             )
         )
         verification_status = {

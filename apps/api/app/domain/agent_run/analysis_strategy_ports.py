@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
+from collections.abc import Iterator
 
 from app.domain.agent_run.analysis import AnalysisInputV1
 from app.domain.agent_run.knowledge_goal_query_binding import KnowledgeGoalQueryBindingV1
@@ -65,6 +66,20 @@ class BatchSemanticEntailmentVerifierPort(Protocol):
 
 
 @runtime_checkable
+class IncrementalBatchSemanticEntailmentVerifierPort(Protocol):
+    """Analysis-local batch completion; indices identify original claims, once each.
+
+    Keep verify_many for consumers requiring a complete ordered receipt. Each
+    yielded decision has already passed the same complete batch validation.
+    """
+
+    def verify_many_iter(
+        self, claims: tuple[CandidateClaimV1, ...], evidence: GovernedEvidenceBundle,
+        *, timeout_ms: int | None = None,
+    ) -> Iterator[tuple[int, SemanticVerificationDecisionV1]]: ...
+
+
+@runtime_checkable
 class AnalysisScopedSemanticVerifierPort(Protocol):
     """Optional Analysis-local binding; returned verifier must not mutate shared state."""
 
@@ -76,11 +91,8 @@ class RequestCoverageVerifierPort(Protocol):
     """Review completeness against the same approved request, without changing its plan."""
 
     def review_request_coverage(
-        self,
-        analysis_input: AnalysisInputV1,
-        candidates: AnalysisCandidateSetV1,
-        *,
-        timeout_ms: int | None = None,
+        self, analysis_input: AnalysisInputV1, candidates: AnalysisCandidateSetV1,
+        *, timeout_ms: int | None = None,
     ) -> AttachmentRequestCoverageV1: ...
 
 

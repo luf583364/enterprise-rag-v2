@@ -75,13 +75,9 @@ class ModelCallSources(ModelAccessDTO):
     )
     conversation_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1000)
     analytics_summaries: tuple[AnalyticsSummaryInputV1, ...] = Field(default=(), max_length=2)
-    synthetic_planning_inputs: tuple[SyntheticPlanningInputV1, ...] = Field(
-        default=(), max_length=1
-    )
+    synthetic_planning_inputs: tuple[SyntheticPlanningInputV1, ...] = Field(default=(), max_length=1)
     synthetic_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1)
-    business_planning_permits: tuple[BusinessPlanningPermitV1, ...] = Field(
-        default=(), max_length=1
-    )
+    business_planning_permits: tuple[BusinessPlanningPermitV1, ...] = Field(default=(), max_length=1)
     business_sources: tuple[SourceAuthorizationV1, ...] = Field(default=(), max_length=1)
     skill_sources: tuple[SkillPackageSourceV1, ...] = Field(default=(), max_length=32)
 
@@ -176,17 +172,12 @@ class ModelRequestRuntime:
                 attachment_bindings=current.attachment_bindings,
                 conversation_sources=current.conversation_sources,
                 synthetic_sources=current.synthetic_sources,
-                **(
-                    {"business_sources": current.business_sources}
-                    if current.business_sources
-                    else {}
-                ),
+                **({"business_sources": current.business_sources} if current.business_sources else {}),
                 **({"skill_sources": current.skill_sources} if current.skill_sources else {}),
             )
 
         def authorize(prompt: str) -> None:
             from app.domain.observability.sink import require_recording_available
-
             require_recording_available()
             # Destination and source reads recur even after DNS resolution.
             # The adapter separately reserves output + safety against this
@@ -203,33 +194,21 @@ class ModelRequestRuntime:
                 deadline=deadline,
                 analytics_summary=(
                     AnalyticsSummaryPermitV1(
-                        summary=trusted.analytics_summaries[0],
-                        context=self.context,
+                        summary=trusted.analytics_summaries[0], context=self.context,
                         binding=policy_binding,
-                    )
-                    if trusted.analytics_summaries
-                    else None
+                    ) if trusted.analytics_summaries else None
                 ),
                 synthetic_planning=(
                     SyntheticPlanningPermitV1(
-                        input=trusted.synthetic_planning_inputs[0],
-                        context=self.context,
+                        input=trusted.synthetic_planning_inputs[0], context=self.context,
                         binding=policy_binding,
-                    )
-                    if trusted.synthetic_planning_inputs
-                    else None
+                    ) if trusted.synthetic_planning_inputs else None
                 ),
-                business_planning=(
-                    trusted.business_planning_permits[0]
-                    if trusted.business_planning_permits
-                    else None
-                ),
+                business_planning=(trusted.business_planning_permits[0] if trusted.business_planning_permits else None),
                 skill_packages=(
-                    SkillPackagePermitV1(
-                        sources=trusted.skill_sources, context=self.context, binding=policy_binding
-                    )
-                    if trusted.skill_sources
-                    else None
+                    SkillPackagePermitV1(sources=trusted.skill_sources, context=self.context,
+                                         binding=policy_binding)
+                    if trusted.skill_sources else None
                 ),
             )
             try:
@@ -264,7 +243,6 @@ class ModelRequestRuntime:
 
             def authorize_image(image: OcrImageInput) -> None:
                 from app.domain.observability.sink import require_recording_available
-
                 require_recording_available()
                 call = EgressCallV1(
                     call_id=uuid4().hex,
@@ -315,7 +293,6 @@ class ModelRequestRuntime:
             )
         if purpose == "answer" and self.reasoning_effort is not None:
             from app.domain.model_access.reasoning import validate_reasoning
-
             try:
                 validate_reasoning(connection.provider_key, model.model_id, self.reasoning_effort)
             except ValueError:

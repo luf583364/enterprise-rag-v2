@@ -20,16 +20,6 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
 
-class EvidenceAssemblyContext(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    plan_id: str
-    permission_scope: str
-    entity_refs: list[str] = Field(default_factory=list)
-    period_start: date | None = None
-    period_end: date | None = None
-
-
 class EvidenceBundleItem(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

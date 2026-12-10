@@ -33,4 +33,27 @@ describe("conversation controls", () => {
     expect(html).not.toMatch(/<textarea[^>]*disabled/);
     expect(html).toMatch(/<button[^>]*type="button"[^>]*aria-label="取消当前任务"/);
   });
+
+  it.each([false, true])("shows the pending question above the main input, expired=%s", async expired => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      continuingTask: true,
+      clarification: { messageId: "clarify", expiresAt: expired ? "2000-01-01T00:00:00Z" : "2099-01-01T00:00:00Z",
+        question: "请选择公司" },
+      subjectChoice: { schema_version: "subject-choice.v1", pendingId: "pending", question: "请选择公司",
+        all_option_id: "all", options: [{ option_id: "one", label: "样本科技有限公司" }] },
+    }));
+    expect(html.indexOf('class="composer-clarification"')).toBeLessThan(html.indexOf('class="composer-card'));
+    expect(html).not.toContain("aria-modal");
+    if (expired) {
+      expect(html).toContain("本次补充已过期");
+      expect(html).not.toContain('aria-label="你的补充"');
+      expect(html).not.toContain("都看一下");
+    } else {
+      expect(html).toContain("请选择公司");
+      expect(html).toContain("样本科技有限公司");
+      expect(html).toContain("都看一下");
+      expect(html).toContain('aria-label="你的补充"');
+      expect(html).toContain("取消当前任务");
+    }
+  });
 });

@@ -45,9 +45,7 @@ class PublishEntityRegistryRequest(_StrictWireModel):
     idempotency_key: str = Field(min_length=1, max_length=128)
     expected_draft_revisions: dict[_EntityId, _Revision] = Field(max_length=5_000)
     expected_active_release_id: str | None = Field(min_length=1, max_length=128)
-    expected_association_revisions: dict[_EntityId, _Revision] = Field(
-        default_factory=dict, max_length=5000
-    )
+    expected_association_revisions: dict[_EntityId, _Revision] = Field(default_factory=dict, max_length=5000)
 
 
 class SaveAssociationRequest(_StrictWireModel):
@@ -128,9 +126,7 @@ class EntityRegistryPublicationPreviewResponse(_StrictWireModel):
     changed_entity_ids: tuple[str, ...]
     removed_entity_ids: tuple[str, ...]
     changed_association_ids: tuple[str, ...] = ()
-    association_revisions: dict[_EntityId, _Revision] = Field(
-        default_factory=dict, max_length=5_000
-    )
+    association_revisions: dict[_EntityId, _Revision] = Field(default_factory=dict, max_length=5_000)
 
 
 class EntityRegistryOverviewResponse(_StrictWireModel):

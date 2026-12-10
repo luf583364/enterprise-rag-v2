@@ -97,6 +97,7 @@ class ReportExportJobResponse(BaseModel):
 
     artifact_id: str
     report_id: str
+    report_title: str
     report_revision: int | None = Field(default=None, ge=1)
     format: str
     status: Literal["queued", "running", "ready", "denied", "failed"]

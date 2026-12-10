@@ -116,7 +116,7 @@ const formattedDataAsOf = computed(() => {
   display: flex;
   justify-content: flex-end;
   background: rgba(25, 29, 26, 0.38);
-
+  
 }
 
 .report-preview-drawer {

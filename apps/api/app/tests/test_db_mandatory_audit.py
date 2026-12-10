@@ -1,17 +1,20 @@
 """Inject audit persistence/delivery failures without business DB or model I/O."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import logging
+from threading import Event
 
 import pytest
 
 from app.application.data_services.db_service import DbService
 from app.application.execution.agent_tools import BusinessLookupTool
-from app.application.observability.outbox_worker import drain
+from app.application.observability.outbox_worker import drain, drain_startup
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.db.catalog import build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor
+from app.domain.observability.models import AuditRecord
 from app.domain.observability.sink import AuditPersistenceError, NullSink
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.infrastructure.observability.outbox import SqliteOutboxStore
@@ -112,6 +115,95 @@ def test_committed_outbox_survives_sink_failure_restart_and_retry(tmp_path, capl
     assert restarted.pending() == []
     assert working_sink.read_audit()[0].request_id == "req-retained"
     assert drain(restarted, working_sink) == 0
+
+
+def test_startup_drains_past_unavailable_exports_and_leaves_new_rows_for_next_pass(tmp_path):
+    outbox = _outbox(tmp_path / "state.db")
+    for index in range(100):
+        outbox.enqueue("trace_export", {"request_id": f"export-{index}"})
+
+    def audit(request_id):
+        return AuditRecord(request_id=request_id, db_slot="test", query_id="test", query_type="test",
+                           outcome="ok", reason="synthetic", latency_ms=0).model_dump(mode="json")
+
+    outbox.enqueue("audit", audit("queued"))
+
+    class EnqueueOnWrite(RecordingAuditSink):
+        def record_audit(self, record):
+            super().record_audit(record)
+            if record.request_id == "queued":
+                outbox.enqueue("audit", audit("new"))
+
+    sink = EnqueueOnWrite()
+    drain_startup(outbox, sink)
+    assert [row.request_id for row in sink.records] == ["queued"]
+    assert all(row["attempts"] == 1 for row in outbox.pending())
+    assert [row["payload"]["request_id"] for row in outbox.pending(after_id=101)] == ["new"]
+    drain_startup(outbox, sink)
+    assert [row.request_id for row in sink.records] == ["queued", "new"]
+    assert all(row["attempts"] == 2 for row in outbox.pending())
+
+
+def test_request_batch_delivers_audit_past_attempted_backlog(tmp_path):
+    outbox = _outbox(tmp_path / "state.db")
+    blocked = [outbox.enqueue("trace_export", {"request_id": f"export-{index}"}) for index in range(10)]
+    sink = JsonlSink(tmp_path / "logs")
+    assert drain(outbox, sink, batch=10) == 0
+
+    result = _service(sink=sink, outbox=outbox).query(QUERY, request_id="req-past-backlog")
+
+    assert result.rows == [[ORDER]]
+    assert [row.request_id for row in sink.read_audit()] == ["req-past-backlog"]
+    pending = outbox.pending()
+    assert [row["id"] for row in pending] == blocked
+    assert sorted(row["attempts"] for row in pending) == [1] + [2] * 9
+
+
+def test_concurrent_queries_deliver_each_committed_audit_once(tmp_path, monkeypatch):
+    outbox = _outbox(tmp_path / "state.db")
+    first_append = Event()
+    second_committed = Event()
+    second_pending_read = Event()
+    release_first = Event()
+    enqueue = outbox.enqueue
+    pending = outbox.pending
+
+    def observed_enqueue(kind, payload):
+        row_id = enqueue(kind, payload)
+        if payload["request_id"] == "req-second":
+            second_committed.set()
+        return row_id
+
+    def observed_pending(**kwargs):
+        rows = pending(**kwargs)
+        if second_committed.is_set():
+            second_pending_read.set()
+        return rows
+
+    class PausingSink(JsonlSink):
+        def record_audit(self, record):
+            super().record_audit(record)
+            if record.request_id == "req-first" and not first_append.is_set():
+                first_append.set()
+                assert release_first.wait(10)
+
+    monkeypatch.setattr(outbox, "enqueue", observed_enqueue)
+    monkeypatch.setattr(outbox, "pending", observed_pending)
+    sink = PausingSink(tmp_path / "logs")
+    service = _service(sink=sink, outbox=outbox)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(service.query, QUERY, request_id="req-first")
+        try:
+            assert first_append.wait(5)
+            second = executor.submit(service.query, QUERY, request_id="req-second")
+            assert second_committed.wait(5)
+            second_pending_read.wait(1)
+        finally:
+            release_first.set()
+        assert first.result(timeout=5).rows == second.result(timeout=5).rows == [[ORDER]]
+
+    assert outbox.pending() == []
+    assert [record.request_id for record in sink.read_audit()] == ["req-first", "req-second"]
 
 
 @pytest.mark.parametrize("method", ["pending", "mark_failed", "mark_delivered"])

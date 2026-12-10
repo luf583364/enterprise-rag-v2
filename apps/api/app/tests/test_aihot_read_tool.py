@@ -7,11 +7,7 @@ from types import SimpleNamespace
 import pytest
 import anyio
 
-from app.application.execution.aihot_read_tool import (
-    AIHotReadError,
-    AIHotReadTool,
-    decode_aihot_result,
-)
+from app.application.execution.aihot_read_tool import AIHotReadError, AIHotReadTool, decode_aihot_result
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.evidence.external_news_evidence import build_external_news_evidence
 from app.application.delivery.delivery_planner_v1 import DeterministicDeliveryPlannerV1

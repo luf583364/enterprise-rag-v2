@@ -64,11 +64,8 @@ def project_rules(rules) -> CatalogPart:
             revision=item.revision,
             metric_id=item.metric_id or None,
             input_summary=("参数范围以原查询规则合同为准",),
-            output_summary=(
-                f"已发布指标：{item.metric_id}"
-                if item.metric_id
-                else "已发布查询；输出字段以查询规则合同为准",
-            ),
+            output_summary=(f"已发布指标：{item.metric_id}" if item.metric_id else
+                            "已发布查询；输出字段以查询规则合同为准",),
             limitations=(
                 UNVERIFIED,
                 "目录管理可见性不授予业务查询权限。",
@@ -245,11 +242,8 @@ def project_mappings(
 
 
 def build_catalog(
-    readers: tuple[Callable[[], CatalogPart], ...],
-    mapping_reader,
-    reauthorize,
-    *,
-    reader_authorities: tuple[str, ...] | None = None,
+    readers: tuple[Callable[[], CatalogPart], ...], mapping_reader, reauthorize,
+    *, reader_authorities: tuple[str, ...] | None = None,
 ) -> HubCatalog:
     """Re-read each authority before delivery; withhold the entire changed partition."""
     reauthorize()
@@ -272,9 +266,7 @@ def build_catalog(
                 "foreign_trade_audit_unavailable": "CATALOG_AUDIT_UNAVAILABLE",
             }.get(detail if isinstance(detail, str) else "", "CATALOG_DEPENDENCY_UNAVAILABLE")
             error = CatalogSourceError(reason=reason)
-        issues.append(
-            CatalogReadIssue(authority=authority, status=error.status, reason_code=error.reason)
-        )
+        issues.append(CatalogReadIssue(authority=authority, status=error.status, reason_code=error.reason))
         return error
 
     for authority, reader in zip(authorities, readers, strict=True):

@@ -87,9 +87,7 @@ def catalog(
         return project_mappings(container.entity_registry_service, sources, metrics)
 
     result = build_catalog(
-        (rules, knowledge, trade),
-        mappings,
-        reauthorize,
+        (rules, knowledge, trade), mappings, reauthorize,
         reader_authorities=("queries", "knowledge", "foreign_trade"),
     )
     if result.resources.status == "unavailable" and result.resources.reason_code not in (

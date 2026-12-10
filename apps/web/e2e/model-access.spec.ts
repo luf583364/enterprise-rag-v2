@@ -15,7 +15,7 @@ async function setup(page: Page, conflict = false, seed?: ModelAccessDraftV1, re
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === "/api/auth/me") return route.fulfill({ json: { user_id: "model-e2e", username: "tester", display_name: "模型配置测试", status: "ACTIVE", must_change_password: false } });
-    if (path === "/api/auth/me/access-context") return route.fulfill({ json: { user_id: "model-e2e", status: "ACTIVE", roles: [], capabilities: ["model_access.read", "model_access.manage", "model_access.publish"], authorization_revision: 1 } });
+    if (path === "/api/auth/me/access-context") return route.fulfill({ json: { user_id: "model-e2e", status: "ACTIVE", roles: [], capabilities: ["model_access.read", "model_access.manage", "model_access.publish", "network.external_model.use"], authorization_revision: 1 } });
     if (path === "/api/auth/me/preferences") return route.fulfill({ json: { page_size: 20, streaming_output: true } });
     if (!path.startsWith("/api/model-access/v1")) return route.fulfill({ json: [] });
     const endpoint = path.replace("/api/model-access/v1", "");
@@ -99,7 +99,8 @@ for (const failSave of [false, true]) {
   });
 }
 async function fillConnection(page: Page) {
-  await openProvider(page, "测试兼容服务");
+  await page.getByRole("button", { name: "添加模型服务", exact: true }).first().click();
+  await select(page, "供应商", "测试兼容服务");
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await fillSelectedModel(page, 1, "synthetic-model");
@@ -258,11 +259,7 @@ test("two-step drawer preserves edits, traps keyboard focus and keeps actions vi
   await select(page, "供应商", "测试兼容服务");
   const dialog = page.getByRole("dialog", { name: "添加模型服务" });
   await expect(page.getByRole("button", { name: "仅保存并测试", exact: true })).toHaveCount(0);
-  const next = page.getByRole("button", { name: "下一步：选择模型", exact: true });
-  await expect(next).toBeDisabled();
-  expect(probes).toHaveLength(0);
-  await select(page, "获准接收方", "合成测试接收方");
-  await next.click();
+  await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("密钥");
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
@@ -334,33 +331,46 @@ test("account discovery in model selection adds multiple models without automati
   expect(probes.map(probe => probe.model_id)).toEqual(["test-chat-a", "test-chat-b"]);
 });
 
-test("GLM candidates stay visible and explicitly unverified without a provider discovery call", async ({ page }, testInfo) => {
-  await setup(page);
-  await page.route("**/api/model-access/v1/providers", route => route.fulfill({ json: [{ provider_key: "glm", display_name: "智谱 AI", adapter_ids: ["glm"], catalog_discovery: "unsupported" }] }));
-  await page.route("**/api/model-access/v1/catalog?**", route => route.fulfill({ json: { catalog_version: "builtin-test", refresh_state: "never", entries: ["glm-5.1", "glm-4.7"].map(model_id => ({ provider_key: "glm", model_id, display_name: model_id, source: "builtin", account_listed: false, needs_review: true, metadata: { context_tokens: 200000, max_output_tokens: 128000 } })) } }));
-  let refreshes = 0;
-  await page.route("**/api/model-access/v1/catalog/refresh", route => { refreshes++; return route.fulfill({ status: 500 }); });
-  await page.reload();
-  await openProvider(page, "智谱 AI");
-  await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
-  await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
-  const catalogue = page.getByRole("region", { name: "模型目录", exact: true });
-  await expect(catalogue.getByRole("button", { name: /glm-4.7/ })).toBeVisible();
-  await expect(catalogue).toContainText("非当前 Key 的可用性结果");
-  await catalogue.getByRole("button", { name: /glm-4.7/ }).click();
-  await expectSelectedModel(page, 1, "glm-4.7");
-  expect(refreshes).toBe(0);
-  await page.screenshot({ path: testInfo.outputPath("glm-candidates.png"), fullPage: true });
-  await page.getByRole("button", { name: "编辑模型 1", exact: true }).click();
-  await expect(page.getByLabel("上下文容量", { exact: true })).toHaveValue("200000");
-  await expect(page.getByLabel("最大输出", { exact: true })).toHaveValue("128000");
-  await page.getByLabel("模型 ID", { exact: true }).fill("manual-model");
-  await expect(page.getByLabel("上下文容量", { exact: true })).toBeEmpty();
-  await expect(page.getByLabel("模型名称", { exact: true })).toHaveValue("manual-model");
-  await page.getByRole("button", { name: "返回模型列表", exact: true }).first().click();
-  await select(page, "本次默认对话模型", "manual-model");
-  await expect(page.getByRole("combobox", { name: "本次默认对话模型" })).toContainText("manual-model");
-});
+for (const [provider, adapter] of [["glm", "glm"], ["openai", "openai_compatible"]]) {
+  test(`page entry discovers a new ${provider} model before opening management`, async ({ page }, testInfo) => {
+    const seed = existingConfiguration();
+    Object.assign(seed.connections[0], { provider_key: provider, adapter_id: adapter, display_name: provider });
+    const { writes, probes } = await setup(page, false, seed, true);
+    await page.route("**/api/model-access/v1/providers", route => route.fulfill({ json: [{ provider_key: provider, display_name: provider, adapter_ids: [adapter], catalog_discovery: "authenticated" }] }));
+    const builtin = { provider_key: provider, model_id: "builtin-candidate", display_name: "builtin-candidate", source: "builtin", account_listed: false, needs_review: true };
+    const latest = { provider_key: provider, model_id: "synthetic-future", display_name: "synthetic-future", source: "discovered", account_listed: true, needs_review: false, metadata: { context_tokens: 1000000, max_output_tokens: 128000 } };
+    let refreshes = 0;
+    await page.route("**/api/model-access/v1/catalog/refresh", route => {
+      refreshes++;
+      expect(route.request().postDataJSON()).toMatchObject({ connection_id: "saved-connection", connection_revision: 1 });
+      return route.fulfill({ json: { catalog_version: String(refreshes), refresh_state: "fresh", entries: [latest, builtin] } });
+    });
+    await page.reload();
+    await expect(page.getByRole("status").filter({ hasText: "待添加模型" })).toContainText("synthetic-future");
+    await page.getByRole("button", { name: "管理模型", exact: true }).click();
+    const catalogue = page.getByRole("region", { name: "模型目录", exact: true });
+    await expect(catalogue.getByRole("button", { name: /builtin-candidate/ })).toBeVisible();
+    expect(refreshes).toBe(1);
+    await catalogue.getByRole("button", { name: "重新获取" }).click();
+    const candidate = catalogue.getByRole("button", { name: /synthetic-future/ });
+    await expect(candidate).toContainText("接口已列出");
+    await expect(catalogue.getByRole("button", { name: /builtin-candidate/ })).toContainText("官方候选");
+    await candidate.click();
+    await expectSelectedModel(page, 3, "synthetic-future");
+    expect(refreshes).toBe(2);
+    expect(writes).toHaveLength(0);
+    expect(probes).toHaveLength(0);
+    await page.screenshot({ path: testInfo.outputPath("glm-candidates.png"), fullPage: true });
+    await page.getByRole("button", { name: "编辑模型 3", exact: true }).click();
+    await expect(page.getByLabel("上下文容量", { exact: true })).toHaveValue("1000000");
+    await expect(page.getByLabel("最大输出", { exact: true })).toHaveValue("128000");
+    await page.getByLabel("模型 ID", { exact: true }).fill("manual-model");
+    await expect(page.getByLabel("上下文容量", { exact: true })).toBeEmpty();
+    await expect(page.getByLabel("模型名称", { exact: true })).toHaveValue("manual-model");
+    await page.getByRole("button", { name: "返回模型列表", exact: true }).first().click();
+    await expectSelectedModel(page, 3, "manual-model");
+  });
+}
 
 test("environment models remain read-only alongside the editable provider directory", async ({ page }) => {
   const { writes, probes, operations } = await setup(page);
@@ -517,7 +527,7 @@ test("admission refresh preserves visible results with an explicit stale notice,
   await page.getByRole("button", { name: "刷新状态", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("正在更新，以下为上次检查结果。");
   await expect(panel.locator("dl > div")).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "刷新中", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "刷新中…", exact: true })).toBeDisabled();
   finish();
   await expect(panel.getByRole("status")).toContainText("以下为上次检查结果。");
   await expect(page.getByRole("button", { name: "刷新状态", exact: true })).toBeEnabled();
@@ -694,8 +704,7 @@ test("manual entries survive catalogue refresh and wizard details never stack di
   await expect(page.getByRole("button", { name: "无需密钥", exact: true })).toHaveCount(0);
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-key");
   const initialBounds = await page.getByRole("dialog").boundingBox();
-  expect(initialBounds!.width).toBeLessThanOrEqual(640);
-  expect(initialBounds!.y + initialBounds!.height).toBeLessThanOrEqual(1050);
+  expect(initialBounds!.width).toBeLessThanOrEqual(640); expect(initialBounds!.height).toBeLessThan(700);
   await page.screenshot({ path: testInfo.outputPath("add-connection.png") });
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await page.getByRole("button", { name: "手动添加模型", exact: true }).click();

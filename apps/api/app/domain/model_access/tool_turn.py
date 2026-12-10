@@ -70,9 +70,7 @@ def tool_arguments(value: str, *, allow_fence: bool = False) -> dict:
         # A duplicate can precede a hidden policy failure. Inspect every original
         # pair without resolving duplicates; only an otherwise valid object may
         # be classified for correction. Nothing from this parse is executable.
-        rejected = json.loads(
-            value, object_pairs_hook=_JSONObjectPairs, parse_constant=_invalid_constant
-        )
+        rejected = json.loads(value, object_pairs_hook=_JSONObjectPairs, parse_constant=_invalid_constant)
         if not isinstance(rejected, _JSONObjectPairs):
             raise ValueError("tool arguments must be a JSON object") from None
         _bounded_json(rejected)

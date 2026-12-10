@@ -174,10 +174,7 @@ class SqliteResourceAuthorizationStore:
                     )
                     or (
                         kind is ResourceType.DATA_QUERY_RULE
-                        and (
-                            resource_id not in self._data_query_rule_ids
-                            or resource_id in PROTECTED_DETAIL_RULES
-                        )
+                        and (resource_id not in self._data_query_rule_ids or resource_id in PROTECTED_DETAIL_RULES)
                     )
                 ):
                     continue

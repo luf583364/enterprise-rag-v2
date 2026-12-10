@@ -14,9 +14,7 @@ from app.application.execution.execution_control_context import ExecutionScopeVi
 from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.evidence.goal_revision_full_text_evidence import (
-    build_goal_revision_full_text_evidence,
-)
+from app.application.evidence.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
 from app.domain.evidence.goal_revision_full_text import (
     GoalRevisionBlobProofV2,
     GoalRevisionBlobProofV3,

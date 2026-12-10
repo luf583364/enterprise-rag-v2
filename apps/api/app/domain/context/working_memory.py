@@ -7,10 +7,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from app.domain.context.query_plan import has_explicit_referent
+
 from app.domain.context.resolver import (
     _ENTITY_PREFIX_RE,
     _GREETING_RE,
-    _SUBJECT_PREDICATE_RE,
+    has_independent_subject_predicate,
     _is_subjectless_followup,
     _condition_edit,
     _replacement_query,
@@ -158,7 +160,7 @@ def _select_relevant_rounds(
 
     history_entities = set().union(*(memory_round.entities for memory_round in rounds))
     overlapping = {entity for entity in history_entities if entity in current_query}
-    if _SUBJECT_PREDICATE_RE.search(current_query) and not overlapping:
+    if not overlapping and has_independent_subject_predicate(current_query):
         return [], "topic_switch", "new_subject_without_overlap"
     if overlapping:
         matched = [
@@ -168,7 +170,7 @@ def _select_relevant_rounds(
         ]
         if matched:
             return matched, "entity", "entity_overlap"
-    if any(pronoun in current_query for pronoun in _PRONOUNS):
+    if has_explicit_referent(current_query) or any(pronoun in current_query for pronoun in _PRONOUNS):
         return _latest_user_edit_chain(rounds), "pronoun", "pronoun_uses_latest_round"
     if _is_subjectless_followup(current_query):
         return _latest_user_edit_chain(rounds), "continuation", "subjectless_followup"
@@ -180,8 +182,7 @@ def _latest_user_edit_chain(rounds: list[_MemoryRound]) -> list[_MemoryRound]:
     while start > 0:
         previous = rounds[start].turns[0].content
         if not (
-            _condition_edit(previous, None)[0]
-            or _replacement_query(previous, None)[0]
+            _condition_edit(previous, None)[0] or _replacement_query(previous, None)[0]
             or is_metric_only_reply(previous)
         ):
             break

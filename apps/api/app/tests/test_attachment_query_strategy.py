@@ -2,11 +2,9 @@ from app.domain.context.attachment_query_strategy import select_attachment_query
 import pytest
 
 
-@pytest.mark.parametrize(
-    "query", ["哪些客户贡献了变化？", "比较两个季度，合计多少？", "核验下降的前提，再说明原因"]
-)
+@pytest.mark.parametrize('query',['哪些客户贡献了变化？','比较两个季度，合计多少？','核验下降的前提，再说明原因'])
 def test_collection_comparisons_require_full_source(query):
-    assert select_attachment_query_strategy(query).strategy == "full_text"
+    assert select_attachment_query_strategy(query).strategy=='full_text'
 
 
 def test_explicit_clause_locator_routes_to_targeted_retrieval() -> None:

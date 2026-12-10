@@ -17,13 +17,8 @@ from app.application.bootstrap.container import (
     select_query_understanding_runtime,
     validate_query_routing_runtime_dependencies,
 )
-from app.application.data_services.entity_registry_service import (
-    EntityDraftChange,
-    EntityRegistryService,
-)
-from app.application.data_services.entity_registry_approval_catalog import (
-    DenyAllEntityRegistryFields,
-)
+from app.application.data_services.entity_registry_service import EntityDraftChange, EntityRegistryService
+from app.application.data_services.entity_registry_approval_catalog import DenyAllEntityRegistryFields
 from app.domain.entity_registry.models import EntityAlias, EntitySourceBinding
 from app.application.knowledge_base.knowledge_scope_registry_provider import (
     StaticScopeRegistryProvider,
@@ -46,40 +41,28 @@ from app.infrastructure.persistence.sqlite_knowledge_base_change_store import (
     SqliteKnowledgeBaseChangeStore,
 )
 from app.application.knowledge_base.knowledge_base_change_service import KnowledgeBaseChangeService
-from app.application.knowledge_base.knowledge_base_operations_service import (
-    KnowledgeBaseOperationsService,
-)
+from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseOperationsService
 from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import (
     FileSystemProfileIndexArtifactStore,
 )
 from app.application.knowledge_base.knowledge_base_profile_index_builder import (
     KnowledgeBaseProfileIndexBuilder,
 )
-from app.application.query_routing.knowledge_base_semantic_selector import (
-    KnowledgeBaseSemanticSelector,
-)
+from app.application.query_routing.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
 from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuilder
 from app.application.knowledge_base.embedding_snapshot_readiness import (
     KnowledgeBaseEmbeddingSnapshotReadiness,
 )
-from app.application.knowledge_base.knowledge_base_release_builder import (
-    KnowledgeBaseReleaseBuilder,
-)
-from app.application.knowledge_base.knowledge_base_release_service import (
-    KnowledgeBaseReleaseService,
-)
-from app.application.knowledge_base.knowledge_base_release_validator import (
-    KnowledgeBaseReleaseValidator,
-)
+from app.application.knowledge_base.knowledge_base_release_builder import KnowledgeBaseReleaseBuilder
+from app.application.knowledge_base.knowledge_base_release_service import KnowledgeBaseReleaseService
+from app.application.knowledge_base.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
 from app.infrastructure.persistence.sqlite_knowledge_base_version_store import (
     SqliteKnowledgeBaseVersionStore,
 )
 from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.query_routing.eligible_knowledge_base_resolver import (
-    EligibleKnowledgeBaseResolver,
-)
+from app.application.query_routing.eligible_knowledge_base_resolver import EligibleKnowledgeBaseResolver
 from app.application.knowledge_base.knowledge_base_snapshot_artifact_resolver import (
     DescriptorKnowledgeBaseSnapshotArtifactResolver,
 )
@@ -867,10 +850,7 @@ def test_semantic_routing_wires_builder_and_reader_without_profile_chat_rerank(
 
     with (
         patch("app.application.bootstrap.container.get_settings", return_value=runtime_settings),
-        patch(
-            "app.application.bootstrap.container.FileStore",
-            return_value=FileStore(tmp_path / "raw"),
-        ),
+        patch("app.application.bootstrap.container.FileStore", return_value=FileStore(tmp_path / "raw")),
         patch(
             "app.application.bootstrap.container.build_embedding_provider",
             return_value=embedding,
