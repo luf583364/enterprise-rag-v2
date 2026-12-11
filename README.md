@@ -34,6 +34,15 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 
 ## Version history
 
+[Browse the GitHub version tags](https://github.com/luf583364/enterprise-rag-v2/tags).
+
+### v0.5.2 — 2026-12-11 · release candidate
+
+- Adds Supervisor task orchestration, delegated report generation, and traceable answer evidence.
+- Updates sales and logistics snapshot queries, knowledge-base publishing and recovery, and model configuration.
+- Expands the public demo with cross-library Q&A, multi-agent reports, and simulated model selection.
+- [Candidate source](https://github.com/luf583364/enterprise-rag-v2/tree/codex/v0.5.2-integration) · [Candidate changelog](https://github.com/luf583364/enterprise-rag-v2/blob/codex/v0.5.2-integration/CHANGELOG.md#052--2026-12-11--release-candidate)
+
 ### v0.5.1 — 2026-10-10 · current public release
 
 - Added reviewed Skill-package ingress and a default-off read-only AIHOT adapter.
