@@ -818,6 +818,42 @@ def test_topic_suggestions_endpoint_prefills_exact_candidate_without_publication
     assert len(generated) == 1
     assert "受控的休假摘录" not in response.text and service.calls == []
 
+    from app.application.knowledge_base.knowledge_base_operations_service import CandidateTopicDisclosure
+    confirmations = []
+    def confirm(_request, task, content, item, current, confirmation_id):
+        assert current() and task.source.version == pending.revision_id
+        assert content == service.content and item == pending
+        if confirmation_id is None:
+            return CandidateTopicDisclosure(
+                document_id=pending.document_id, revision_id=pending.revision_id, model="test-model",
+                recipient="test.invalid", full_text="本修订完整正文", confirmation_id="a" * 32,
+            )
+        confirmations.append(confirmation_id)
+        return {pending.document_id: ("测试主题",)}
+
+    review = {"content_scope": "parsed_full_text", "document_id": pending.document_id, "revision_id": pending.revision_id}
+    with TestClient(app) as client:
+        assert client.post(path, json={**body, "review": review}).status_code == 403
+        service._confirmed_topic_generator = confirm
+        assert client.post(path, json={**body, "review": {"document_id": pending.document_id,
+            "revision_id": pending.revision_id}}).status_code == 422
+        assert client.post(path, json=body).json()["document_topics"] == [] and len(generated) == 1
+        assert client.post(path, json={**body, "review": review}).status_code == 403
+        from dataclasses import replace
+        app.dependency_overrides[get_authorization_context_or_api_key] = lambda: replace(
+            ADMIN_AUTHORIZATION, capability_keys=ADMIN_AUTHORIZATION.capability_keys
+            | {"network.egress_grant.manage", "network.external_model.use"},
+        )
+        stale = {**review, "revision_id": "previous"}
+        assert client.post(path, json={**body, "review": stale}).status_code == 409
+        preview = client.post(path, json={**body, "review": review})
+        assert preview.status_code == 200, preview.text
+        disclosure = preview.json()["disclosure"]
+        assert disclosure["full_text"] == "本修订完整正文" and not confirmations
+        confirmed = client.post(path, json={**body, "review": {**review, "confirmation_id": disclosure["confirmation_id"]}})
+        assert confirmed.status_code == 200 and confirmed.json()["document_topics"][0]["topics"] == ["测试主题"]
+        assert confirmations == ["a" * 32] and service.calls == []
+
 
 def test_update_reuses_active_profile_and_only_builds_new_content_release() -> None:
     active_content = _content(1)

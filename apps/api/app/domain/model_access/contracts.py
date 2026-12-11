@@ -42,6 +42,7 @@ PurposeId = Literal[
     "knowledge_analysis",
     "knowledge_base_rerank",
     "knowledge_base_profile",
+    "document_topics",
     "document_rerank",
     "embedding",
     "ocr",
@@ -291,7 +292,7 @@ class ConnectionWriteV1(ModelAccessDTO):
 class ModelAccessDraftWriteV1(ModelAccessRequestV1):
     expected_revision: InitialRevision
     connections: tuple[ConnectionWriteV1, ...] = Field(max_length=100)
-    purpose_bindings: tuple[PurposeBindingWriteV1, ...] = Field(max_length=28)
+    purpose_bindings: tuple[PurposeBindingWriteV1, ...] = Field(max_length=30)
     search_service: SearchServiceWriteV1 | None = None
 
 
@@ -301,7 +302,7 @@ class ModelAccessDraftV1(ModelAccessDTO):
     base_release_id: ObjectId | None = None
     connections: tuple[ConnectionDraftV1, ...] = Field(default=(), max_length=100)
     models: tuple[ModelEntryV1, ...] = Field(default=(), max_length=1000)
-    purpose_bindings: tuple[PurposeBindingV1, ...] = Field(default=(), max_length=28)
+    purpose_bindings: tuple[PurposeBindingV1, ...] = Field(default=(), max_length=30)
     search_service: SearchServiceConfigV1 | None = None
     validation_state: ValidationState
     updated_at: AwareDatetime
@@ -315,7 +316,7 @@ class ModelAccessReleaseV1(ModelAccessDTO):
     previous_release_id: ObjectId | None = None
     connections: tuple[ConnectionDraftV1, ...] = Field(max_length=100)
     models: tuple[ModelEntryV1, ...] = Field(max_length=1000)
-    purpose_bindings: tuple[PurposeBindingV1, ...] = Field(max_length=28)
+    purpose_bindings: tuple[PurposeBindingV1, ...] = Field(max_length=30)
     search_service: SearchServiceConfigV1 | None = None
     change_reason: Reason
 

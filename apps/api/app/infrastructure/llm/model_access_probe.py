@@ -224,6 +224,8 @@ class ModelAccessProbe:
                 if not isinstance(value, dict) or value.get("ok") is not True:
                     raise ValueError()
         except (KeyError, IndexError, TypeError, ValueError):
+            if structured:
+                raise ProviderRequestFailed("MODEL_PROBE_INVALID_JSON_REPLY") from None
             raise ProviderRequestFailed() from None
 
     def discover(

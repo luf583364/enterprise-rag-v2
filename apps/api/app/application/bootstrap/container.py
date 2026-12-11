@@ -1705,7 +1705,9 @@ class Container:
                 from app.infrastructure.db.sales_provider import ProviderBinding, SalesProviderClient
                 try:
                     self.sales_provider_client = SalesProviderClient(
-                        ProviderBinding.model_validate_json(settings.sales_provider_config.read_bytes())
+                        ProviderBinding.model_validate_json(settings.sales_provider_config.read_bytes()),
+                        publication_state=(settings.sales_provider_config.with_suffix(".publication.json")
+                                           if settings.flags.sales_publication_refresh_v1 else None),
                     ) if settings.sales_provider_config else None
                 except (OSError, ValueError):
                     logging.getLogger(__name__).error("Sales business endpoint configuration is unavailable")
@@ -1726,6 +1728,8 @@ class Container:
                     "" if settings.flags.sales_provider_v1 else None
                 ),
                 sales_data_version=self.sales_provider_client.binding.data_version if self.sales_provider_client else None,
+                current_sales_version=(self.sales_provider_client.current_data_version
+                                       if self.sales_provider_client and settings.flags.sales_publication_refresh_v1 else None),
             )
             lf_tool = GovernedAnalyticsToolV2(
                 request_catalog_factory=request_catalog_for_execution_input,
@@ -3062,26 +3066,42 @@ class Container:
                     clock=lambda: datetime.now(UTC),
                 )
 
-            def topic_generator(request, tasks, candidate_is_current):
+            def topic_model_context(request, candidate_is_current, *, connected=False):
                 snapshot = frozen_embedding_snapshots.resolve(
                     request.model_access_snapshot_id, request.network_mode,
                 )
-                publication = candidate_model_runtime.load(request.model_access_snapshot_id)
-                method = "intranet" if request.network_mode == "intranet" else "cloud"
-                connection, model, purpose = publication.model_binding("knowledge_base_profile", method)
-                binding = next(item for item in publication.policy_bindings(method)
-                               if item.purpose == "knowledge_base_profile")
+                publication = candidate_model_runtime.freeze()
+                method = "cloud" if connected or request.network_mode == "connected" else "intranet"
+                try:
+                    connection, model, purpose = publication.model_binding("document_topics", method)
+                except PurposeModelUnavailable as exc:
+                    from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_MODEL_REQUIRED") from exc
+                binding = next(item for item in publication.policy_bindings(method, include_document_topics=True)
+                               if item.purpose == "document_topics")
                 guard = candidate_document_scope(snapshot.binding, snapshot)
 
                 def require_current_context():
+                    candidate_model_runtime.destination(connection)
                     if (
                         not frozen_embedding_snapshots.allows_kb_publish(
                             request.model_access_snapshot_id, request.network_mode,
-                        ) or not candidate_is_current()
+                        ) or candidate_model_runtime.store.get_state(candidate_model_runtime.scope)["active_release_id"]
+                        != publication.release.release_id or not candidate_is_current()
                     ):
                         raise EgressPolicyDenied("source_version_changed")
 
                 require_current_context()
+                def generator(authorize):
+                    return PublishedModelGenerator(
+                        connection, model, purpose, candidate_model_runtime.destination(connection),
+                        secret=lambda: candidate_model_runtime.secret(publication, connection),
+                        authorize=authorize,
+                    )
+                return guard, binding, connection, model, require_current_context, generator
+
+            def topic_generator(request, tasks, candidate_is_current):
+                guard, binding, _, _, require_current_context, generator = topic_model_context(request, candidate_is_current)
                 allowed_tasks = guard.profile_tasks_with_grant(tasks, binding)
 
                 def authorize(prompt):
@@ -3089,12 +3109,59 @@ class Container:
                     for task in allowed_tasks:
                         guard.authorize_profile(task, prompt, binding)
 
-                generator = PublishedModelGenerator(
-                    connection, model, purpose, candidate_model_runtime.destination(connection),
-                    secret=lambda: candidate_model_runtime.secret(publication, connection),
-                    authorize=authorize,
-                )
-                return generator, allowed_tasks
+                return generator(authorize), allowed_tasks
+
+            def confirmed_topic_generator(request, task, content, item, candidate_is_current, confirmation_id):
+                from urllib.parse import urlsplit
+                from app.application.knowledge_base.knowledge_base_operations_service import CandidateTopicDisclosure
+                from app.application.knowledge_base.knowledge_base_profile_suggester import document_topic_prompt, suggest_document_topics
+                from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
+                from app.infrastructure.persistence.sqlite_network_policy_store import NetworkPolicyStoreError
+                from app.domain.ingestion.parsers.full_revision import candidate_topic_full_text
+                from app.domain.network_policy.contracts import MAX_EGRESS_WIRE_BYTES
+                from app.infrastructure.llm.generator import LLMGenerationError
+
+                guard, binding, connection, model, current, generator = topic_model_context(request, candidate_is_current, connected=True)
+                payload, revision = self._candidate_topic_blob(content, item)
+                try:
+                    body = candidate_topic_full_text(payload, file_id=item.document_id, file_name=item.display_name,
+                        content_type=revision.media_type, local_router=self.candidate_chunk_preview_parser)
+                except Exception as exc:
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE") from exc
+                if not body.strip():
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE")
+                documents = {item.document_id: [body]}
+                prompt = document_topic_prompt(documents, full_text=True)
+                if len(prompt.encode("utf-8")) > MAX_EGRESS_WIRE_BYTES:
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE")
+
+                def check_send(actual_prompt):
+                    current()
+                    if authorize is None:
+                        raise EgressPolicyDenied("egress_source_denied")
+                    authorize(actual_prompt)
+
+                authorize = None
+                selected_generator = generator(check_send)
+                try:
+                    selected_generator.check_prompt_budget(prompt, 1200, structured=True)
+                    event, authorize = guard.review_topic_send(task, prompt, binding, confirmation_id)
+                except LLMGenerationError as exc:
+                    if str(exc) == "MODEL_INPUT_TOO_LARGE":
+                        raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE") from exc
+                    raise
+                except NetworkPolicyStoreError as exc:
+                    if exc.code == "topic_confirmation_stale":
+                        raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT") from exc
+                    raise
+                if authorize is None:
+                    return CandidateTopicDisclosure(
+                        document_id=task.document_id, revision_id=task.revision_id,
+                        model=model.model_id, recipient=urlsplit(connection.base_url).netloc,
+                        full_text=body, confirmation_id=event,
+                    )
+
+                return suggest_document_topics(selected_generator, documents, full_text=True)
 
             self.knowledge_base_candidate_index_builder_factory = (
                 FrozenSnapshotCandidateIndexBuilderFactory(
@@ -3150,6 +3217,7 @@ class Container:
                 profile_suggester=self.knowledge_base_profile_suggester,
                 topic_evidence_reader=self.knowledge_base_profile_evidence,
                 topic_generator_factory=topic_generator,
+                confirmed_topic_generator=(confirmed_topic_generator if settings.flags.kb_topic_send_confirmation_v1 else None),
                 legacy_baseline_importer=self.knowledge_base_legacy_import_service,
                 document_artifact_reader=self.knowledge_base_candidate_artifact_reader,
                 business_date_review_store=self.knowledge_base_business_date_review_store,
@@ -3172,7 +3240,7 @@ class Container:
 
         configure_data_platform(self, settings, app_config)
 
-    def _candidate_records_for_topics(
+    def _candidate_topic_blob(
         self, content: KnowledgeBaseContentVersion, item: ContentVersionManifestItem,
     ):
         kb_id = content.kb_id
@@ -3182,12 +3250,19 @@ class Container:
             kb_id=kb_id, item=item, document=store.get_document(kb_id, item.document_id),
             revision=revision,
         ):
-            return ()
+            raise ValueError("candidate document revision changed")
         payload = self.file_store.read_revision_blob(
             kb_id, revision.storage_ref, expected_content_hash=item.content_hash,
         )
         if len(payload) != revision.byte_size:
-            return ()
+            raise ValueError("candidate document size changed")
+        return payload, revision
+
+    def _candidate_records_for_topics(
+        self, content: KnowledgeBaseContentVersion, item: ContentVersionManifestItem,
+    ):
+        kb_id = content.kb_id
+        payload, revision = self._candidate_topic_blob(content, item)
         return self.ingestion_service.preview_chunks(
             IngestionJob(
                 job_id=item.revision_id, kb_id=kb_id, file_id=item.document_id,

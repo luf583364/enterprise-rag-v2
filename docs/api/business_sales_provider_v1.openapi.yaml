@@ -7,6 +7,44 @@ info:
     本版实现销售额。每次请求固定一个已发布定义和一份快照，期间为 1 至 120 个连续完整自然月。
     鉴权、请求与凭据绑定、跨字段校验及子 Agent 状态映射见同目录 business_sales_provider_v1.md。
 paths:
+  /v1/sales/publications/prepare:
+    post:
+      operationId: prepareMonthlySalesPublication
+      summary: 获准管理员从业务侧只读来源准备一个不可变的月度销售额快照
+      security:
+        - serviceIdentity: []
+          delegatedQuery: []
+      parameters:
+        - { name: X-Request-ID, in: header, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object, additionalProperties: false } }
+      responses:
+        '200':
+          description: 返回供 DHE 核验的版本元数据，操作委托的受众为 business-sales-publication。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data_version, schema_fingerprint, data_as_of, source_id, binding_version, definition_hash, refreshed_at, request_id]
+                properties:
+                  data_version: { $ref: '#/components/schemas/Digest' }
+                  schema_fingerprint: { $ref: '#/components/schemas/Digest' }
+                  definition_hash: { $ref: '#/components/schemas/Digest' }
+                  source_id: { $ref: '#/components/schemas/Id' }
+                  binding_version: { $ref: '#/components/schemas/Id' }
+                  request_id: { $ref: '#/components/schemas/Id' }
+                  data_as_of: { type: string, format: date-time }
+                  refreshed_at: { type: string, format: date-time }
+        '400': { description: 无效请求 }
+        '401': { description: 委托或服务身份无效 }
+        '403': { description: 账号没有业务端发布授权 }
+        '404': { description: 业务端未启用准备操作 }
+        '409': { description: 已有更新进行中 }
+        '503': { description: 来源或快照生成不可用 }
+        '504': { description: 超过委托期限 }
   /v1/sales/metrics/query:
     post:
       operationId: queryMonthlySalesMetric

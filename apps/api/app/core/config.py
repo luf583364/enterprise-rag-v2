@@ -171,6 +171,7 @@ class FeatureFlags(BaseSettings):
     # preserves the existing SQLite/legacy business compatibility paths.
     sales_logistics_analytics_v1: bool = False
     sales_provider_v1: bool = False
+    sales_publication_refresh_v1: bool = False
     # Shared typed LF query ingress; the existing five-layer execution stays authoritative.
     controlled_data_api_v1: bool = False
     period_data_snapshots_v1: bool = False
@@ -333,6 +334,7 @@ class FeatureFlags(BaseSettings):
     # Reviewed document topics are sealed to the same active KB Release;
     # off keeps ordinary subject attribution unknown.
     kb_document_topics_v1: bool = False
+    kb_topic_send_confirmation_v1: bool = False
     # Full active-Release document catalog through the existing Goal executor.
     # Requires reviewed topics for subject filtering; off removes this tool.
     kb_document_catalog_goal_v1: bool = False
@@ -444,6 +446,8 @@ class FeatureFlags(BaseSettings):
     @model_validator(mode="after")
     def validate_resource_authorization_runtime_mode(self) -> "FeatureFlags":
         """Reject contradictory authorization and external E0 deployments."""
+        if self.sales_publication_refresh_v1 and not (self.sales_provider_v1 and self.controlled_data_api_v1):
+            raise ValueError("sales publication refresh requires the sales provider and controlled data API")
         if self.sales_provider_v1 and not (
             self.sales_logistics_analytics_v1 and self.data_query_rule_access_v1
             and self.enterprise_resource_authorization_v1 and self.authorized_scope_grant
@@ -727,6 +731,8 @@ class FeatureFlags(BaseSettings):
             )
         if self.kb_document_topics_v1 and not self.knowledge_base_release_pipeline:
             raise ValueError("FF_V2_KB_DOCUMENT_TOPICS_V1 requires knowledge_base_release_pipeline")
+        if self.kb_topic_send_confirmation_v1 and not self.kb_document_topics_v1:
+            raise ValueError("FF_V2_KB_TOPIC_SEND_CONFIRMATION_V1 requires kb_document_topics_v1")
         if self.kb_document_catalog_goal_v1 and not (
             self.multi_goal_execution_v1 and self.kb_document_topics_v1
         ):

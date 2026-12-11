@@ -62,6 +62,7 @@ export default defineConfig({
     "import.meta.env.VITE_SHOWCASE_VISITOR": JSON.stringify("visitor"),
     "import.meta.env.VITE_SHOWCASE_PASSPHRASE": JSON.stringify("TradeDemo26"),
     "import.meta.env.VITE_SHOWCASE_BUSINESS_DAY": JSON.stringify("2025-12-22"),
+    "import.meta.env.VITE_SHOWCASE_SCENARIOS": JSON.stringify(JSON.stringify(JSON.parse(read("./trade-sample.json")).scenarios)),
   },
   plugins: [
     vue(),

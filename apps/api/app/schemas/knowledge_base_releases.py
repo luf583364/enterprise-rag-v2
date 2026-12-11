@@ -188,6 +188,7 @@ class KnowledgeBaseChangeJobResponse(ContractModel):
         "rename_document",
         "set_document_enabled",
         "delete_document",
+        "restore_document",
     ]
     attempt_count: int = Field(ge=0, le=20)
     max_attempts: int = Field(ge=1, le=20)

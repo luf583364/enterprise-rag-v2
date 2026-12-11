@@ -127,6 +127,12 @@ for (const [code, expected] of [
   });
 }
 
+async function openHistory(page: Page): Promise<void> {
+  const toggle = page.getByRole("button", { name: "历史记录", exact: true });
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+}
+
 async function mockAuthenticatedUser(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.localStorage.setItem("enterprise-rag-v2:session-present", "1");
@@ -330,7 +336,7 @@ test("a failed bounded chat stops the timer and sends the same question again af
 
   reopened = true;
   await page.reload();
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   await page.locator("#dialogue-history").getByText("回流管线说明", { exact: true }).click();
   await expect(page.locator(".conversation-title")).toHaveText("回流管线说明");
   await expect(page.getByText("这条提问未完成", { exact: true })).toBeVisible();
@@ -364,36 +370,93 @@ for (const width of [1440, 390]) {
   test(`new chat has a single entry as history opens and closes at ${width}px`, async ({ page }) => {
     await mockConcurrentDialogue(page);
     await page.setViewportSize({ width, height: 860 });
-    await page.goto("/dialogue");
+    const compact = width === 390;
+    await page.goto(compact ? "/dialogue" : "/");
+    if (!compact) await page.getByRole("link", { name: "智能对话", exact: true }).click();
+    const card = page.locator(".main-panel.is-dialogue");
+    await expect(card).toHaveCSS("border-top-left-radius", compact ? "12px" : "20px");
+    await expect(card).toHaveCSS("border-bottom-right-radius", "0px");
+    const frame = await card.boundingBox();
+    expect(frame!.y).toBeGreaterThan(0);
+    expect(frame!.x + frame!.width).toBeCloseTo(width, 0);
+    expect(frame!.y + frame!.height).toBeCloseTo(860, 0);
+    await expect(card.locator(".app-topbar")).toBeVisible();
+    await expect(card.locator(".dialogue-main")).toBeVisible();
     const header = page.locator("#dialogue-header-start");
     const history = header.getByRole("button", { name: "历史记录" });
     const create = page.getByRole("button", { name: "新建对话", exact: true });
+    const primaryToggle = page.getByRole("button", { name: "折叠侧边栏", exact: true });
     await expect(create).toHaveCount(1);
-    await expect(header.getByRole("button", { name: "新建对话" })).toBeEnabled();
-    await history.click();
+    await expect(history).toHaveAttribute("aria-expanded", String(!compact));
+    if (!compact) await expect(primaryToggle).toHaveAttribute("aria-expanded", "true");
+    if (compact) await expect(header.getByRole("button", { name: "新建对话" })).toBeEnabled();
+    await openHistory(page);
     const panel = page.locator("#dialogue-history");
     await expect(history).toHaveAttribute("aria-expanded", "true");
     await expect(create).toHaveCount(1);
-    await expect(panel.getByRole("button", { name: "新建对话" })).toBeFocused();
+    await expect(panel.getByRole("button", { name: "新建对话" })).toBeEnabled();
+    await expect(create.locator("svg.lucide-message-circle-plus")).toBeVisible();
+    if (!compact) {
+      await page.mouse.move(900, 500);
+      const normalColor = await create.evaluate(el => getComputedStyle(el).backgroundColor);
+      await create.hover();
+      await expect(create).not.toHaveCSS("background-color", normalColor);
+    }
     await expect(panel.locator(".rail-head button")).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await create.press("Escape");
     await expect(history).toBeFocused();
     await expect(panel).toBeHidden();
-    if (width === 390) await history.click();
+    await expect(header.getByRole("button", { name: "新建对话" }).locator("svg.lucide-message-circle-plus")).toBeVisible();
+    await openHistory(page);
     const created = page.waitForResponse(r => new URL(r.url()).pathname === "/api/sessions" && r.request().method() === "POST");
     await create.click();
     expect((await created).ok()).toBeTruthy();
-    await expect(history).toHaveAttribute("aria-expanded", "false");
+    await expect(history).toHaveAttribute("aria-expanded", String(!compact));
+    if (!compact) await expect(primaryToggle).toHaveAttribute("aria-expanded", "true");
     await expect(create).toHaveCount(1);
     await expect(page.locator(".welcome-title")).toBeFocused();
     await expect(page.getByLabel("输入对话问题", { exact: true })).toBeEnabled();
   });
 }
 
-test("conversation marks preview and jump to questions and history opens beside New chat", async ({ page }) => {
+test("history emphasizes the hovered or focused row without moving the current selection", async ({ page }) => {
+  await mockConcurrentDialogue(page);
+  await page.addInitScript(() => localStorage.setItem("dhe.color-theme", "apricot"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dialogue");
+  await openHistory(page);
+
+  const rows = page.locator("#dialogue-history .session-item");
+  const selected = rows.filter({ has: page.locator(".session-main[aria-current='true']") });
+  const row = rows.filter({ has: page.getByText("会话 B", { exact: true }) });
+  const target = row.locator(".session-main");
+  const menu = row.getByRole("button", { name: "更多会话操作" });
+  await expect(selected).toHaveCount(1);
+  await expect(row).not.toHaveClass(/\bactive\b/);
+  const selectedColor = await selected.evaluate(el => getComputedStyle(el).backgroundColor);
+  const restingColor = await row.evaluate(el => getComputedStyle(el).backgroundColor);
+
+  await row.hover();
+  await expect(row).not.toHaveCSS("background-color", restingColor);
+  await expect(row).not.toHaveCSS("background-color", selectedColor);
+  await expect(menu).toHaveCSS("opacity", "1");
+  await expect(selected).toHaveCSS("background-color", selectedColor);
+  await expect(row).not.toHaveClass(/\bactive\b/);
+
+  await page.mouse.move(1000, 400);
+  await expect(row).toHaveCSS("background-color", restingColor);
+  await target.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(target).toBeFocused();
+  await expect(row).not.toHaveCSS("background-color", restingColor);
+  await expect(menu).toHaveCSS("opacity", "1");
+});
+
+test("conversation marks preview and jump to questions with history manually collapsed", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockAuthenticatedUser(page);
+  await page.addInitScript(() => localStorage.setItem("app_workspace_sidebar_width:collapsed", "true"));
   await page.route("**/api/sessions/session-e2e/messages", route => route.fulfill({ json:
     Array.from({ length: 32 }, (_, index) => ({
       message_id: `question-${index}`, session_id: "session-e2e", role: "user",
@@ -405,15 +468,9 @@ test("conversation marks preview and jump to questions and history opens beside 
   }));
   await page.goto("/dialogue?notification_session=session-e2e");
   const history = page.getByRole("button", { name: "历史记录", exact: true });
-  const newChat = page.getByRole("button", { name: "新建对话", exact: true });
   await expect(history).toHaveAttribute("aria-expanded", "false");
   await expect(history).toHaveText("");
-  const [historyBox, newChatBox] = await Promise.all([history.boundingBox(), newChat.boundingBox()]);
-  expect(historyBox!.x + historyBox!.width).toBeLessThan(newChatBox!.x);
-  await history.click();
-  await expect(page.locator("#dialogue-history")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(history).toBeFocused();
+  await expect(page.locator("#dialogue-history")).toBeHidden();
 
   const directory = page.getByRole("navigation", { name: "对话目录", exact: true });
   const list = directory.getByRole("list");
@@ -453,7 +510,7 @@ test("chat ellipsis is centered and the answer menu opens to the right without m
   await page.getByText("测试会话", { exact: true }).first().click();
   const trigger = page.getByRole("button", { name: "更多回答操作", exact: true });
   const menu = page.getByRole("menu", { name: "更多回答操作", exact: true });
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   for (const width of [1440, 1920]) {
     await page.setViewportSize({ width, height: 1080 });
     await page.locator(".session-item").first().hover();
@@ -585,7 +642,7 @@ test("screenshots and pasted images remain on the user message after transcript 
   await page.route("**/api/sessions/A/messages", route => route.fulfill({ json: history }));
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const input = page.getByLabel("输入对话问题", { exact: true });
   await expect(page.getByRole("button", { name: "截图", exact: true })).toHaveCount(0);
@@ -683,7 +740,7 @@ test("document card opens the stored attachment excerpt on its user message", as
     request_id: "request-A", delivery_status: "complete", created_at: "2026-10-16T00:00:00Z",
   }] }));
   await page.goto("/dialogue");
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const card = page.locator(".message--user").getByRole("button", { name: `预览文档 ${name}` });
   await expect(card).toContainText("产品说明");
@@ -815,7 +872,7 @@ test("PC conversation controls stop the active response and preserve drafts and 
   page.on("pageerror", error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1080 });
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("读取资料并归纳"); await editor.press("Enter");
@@ -860,7 +917,7 @@ test("PC pending-task cancellation uses its credential and leaves the next draft
 test("PC clarification pauses the queue and accepts a supplement through the composer", async ({ page }) => {
   await mockConcurrentDialogue(page);
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("查询资料"); await editor.press("Enter");
@@ -909,7 +966,7 @@ test("an untitled network conversation summarizes its first question and retains
   });
   await page.goto("/dialogue");
   await page.getByRole("button", { name: "新建对话", exact: true }).click();
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
 
   const textarea = page.getByLabel("输入对话问题", { exact: true });
   await textarea.fill("介绍一下东华能源");
@@ -924,7 +981,7 @@ test("an untitled network conversation summarizes its first question and retains
   expect(questions).toEqual(["介绍一下东华能源"]);
   await expect.poll(() => session.title).toBe("东华能源概况");
   await page.reload();
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   await expect(titles.filter({ hasText: "东华能源概况" })).toHaveCount(1);
   expect(questions).toHaveLength(1);
 });
@@ -934,7 +991,7 @@ test("thinking motion continues in the progress row and stops at a terminal outc
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const textarea = page.getByLabel("输入对话问题", { exact: true });
   await textarea.fill("介绍一下测试公司");
@@ -995,7 +1052,7 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   const rail = page.getByLabel("会话列表", { exact: true });
   const item = (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` });
   const textarea = page.getByLabel("输入对话问题", { exact: true });
@@ -1026,7 +1083,7 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "新建对话", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "新建对话", exact: true }).click();
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
 
   await expect(textarea).toHaveValue("");
   await textarea.fill("C 的问题");
@@ -1062,7 +1119,7 @@ test("dialogue buffers editable text and dispatches it in its original session",
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dialogue");
   const textarea = page.getByLabel("输入对话问题", { exact: true });
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   const rail = page.getByLabel("会话列表", { exact: true });
   const select = (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
   const finish = (id: string) => page.evaluate(id =>
@@ -1378,7 +1435,7 @@ test(`first message keeps its composer and transitions into chat (${reducedMotio
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion });
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const input = page.getByLabel("输入对话问题", { exact: true });
   await expect(page.locator(".dialogue-main")).toHaveClass(/is-welcome/);
@@ -1470,7 +1527,7 @@ test("chat tables keep bold headers and copy their own displayed cells", async (
   });
   await page.setViewportSize({ width: 1680, height: 1050 });
   await page.goto("/dialogue");
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 B", { exact: true }).first().click();
   await page.getByRole("button", { name: "历史记录", exact: true }).click();
   const tables = page.locator(".message--assistant .result-table");
@@ -1544,7 +1601,7 @@ test.describe(`contextual chat controls (touch=${touch})`, () => {
       delivery_status: "complete", error_code: null, created_at: "2026-11-07T00:00:00Z", structured_result: null,
     })) }));
     await page.goto("/dialogue");
-    await page.getByRole("button", { name: "历史记录", exact: true }).click();
+    await openHistory(page);
     await page.getByText("会话 B", { exact: true }).first().click();
     await page.getByRole("button", { name: "历史记录", exact: true }).click();
     const user = page.locator(".message--user");
@@ -1611,7 +1668,7 @@ test("new and historical conversations share the selected theme canvas", async (
   await page.goto("/dialogue");
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   const main = page.locator(".dialogue-main");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   const rail = page.getByLabel("会话列表", { exact: true });
   const selectSession = async (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
   const canvas = () => page.locator(".main-panel").evaluate(element => {
@@ -1640,7 +1697,7 @@ test("new and historical conversations share the selected theme canvas", async (
   }
   expect(new Set(backgrounds.map(background => background.backgroundImage)).size).toBe(backgrounds.length);
   await page.getByRole("button", { name: "新建对话", exact: true }).click();
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
 
   await expect(main).toHaveClass(/is-welcome/);
   await page.reload();
@@ -1789,20 +1846,21 @@ for (const width of [1440, 1920]) {
     await expect(page.getByRole('heading', { name: '今天有什么需要一起完成？' })).toBeVisible();
     await expect(page.getByRole('group', { name: '提问起点' })).toHaveCount(0);
     await expect(page.locator('.attachment-policy-notice')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: '会话列表', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: '会话列表', exact: true })).toBeVisible();
     await expect(page.getByLabel('回答方式', { exact: true })).toContainText('云端 · 1 个服务');
     await page.screenshot({ path: testInfo.outputPath('welcome.png') });
     await page.getByLabel('回答方式', { exact: true }).click();
-    await expect(page.getByText('将发送至 智谱 GLM', { exact: true })).toBeVisible();
+    await expect(page.getByText('智谱 GLM · open.bigmodel.cn', { exact: true })).toBeHidden();
+    await page.locator('.method-recipients > summary').click();
     await expect(page.getByText('智谱 GLM · open.bigmodel.cn', { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('recipients.png') });
     await page.getByLabel('回答方式', { exact: true }).press('Escape');
     const history = page.getByRole('button', { name: '历史记录', exact: true });
-    await history.click();
+    await openHistory(page);
     await expect(page.getByRole('region', { name: '会话列表', exact: true })).toBeVisible();
     await expect.poll(async () => (await page.locator('#dialogue-history').boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(244);
     await page.screenshot({ path: testInfo.outputPath('history.png') });
-    await page.keyboard.press('Escape');
+    await page.getByRole('searchbox', { name: '搜索已加载的对话' }).press('Escape');
     await expect(history).toBeFocused();
     await expect(history).toHaveAttribute('aria-expanded', 'false');
     await page.getByLabel('输入对话问题', { exact: true }).fill('保留的草稿');
@@ -1931,9 +1989,9 @@ test("answer method stays independent and a single published model remains visib
   await expect(uploadButton).toBeEnabled();
   await expect(methodPicker).toContainText("云端 · 1 个服务");
   await expect(composer.getByRole("button", { name: "发送消息" })).toBeVisible();
-  await expect(composer.getByText("将发送至 智谱 GLM", { exact: true })).not.toBeVisible();
   await methodPicker.click();
-  await expect(composer.getByText("将发送至 智谱 GLM", { exact: true })).toBeVisible();
+  await expect(composer.getByText("智谱 GLM · open.bigmodel.cn", { exact: true })).toBeHidden();
+  await expect(composer.getByText("查看接收方", { exact: true })).toBeVisible();
   const menu = composer.getByLabel("选择回答方式");
   await expect(menu.getByRole("button")).toHaveCount(3);
   await expect(menu.getByText("内网问答", { exact: true })).toBeVisible();

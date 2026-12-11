@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import AppDatePicker from "@/components/ui/AppDatePicker.vue";
+import AppSelect from "@/components/ui/AppSelect.vue";
 import { dateValue } from "@/components/ui/calendar";
 import type { DocumentValidityTerm, KnowledgeBaseDocumentCatalogItem, PublishKnowledgeBaseRequest } from "@/types/knowledgeBasePublishing";
 
@@ -11,6 +12,15 @@ const emit = defineEmits<{ change: [value: NonNullable<PublishKnowledgeBaseReque
 type Term = DocumentValidityTerm | "" | "date_only";
 type Setting = { start: string; term: Term };
 const terms = { one_year: "一年", two_years: "两年", permanent: "永久" } as const;
+const fileTermOptions = computed(() => [
+  { value: "", label: "暂不审核" },
+  { value: "date_only", label: "仅审核生效日" },
+  ...(supportsTerms.value ? Object.entries(terms).map(([value, label]) => ({ value, label })) : []),
+]);
+const bulkTermOptions = computed(() => [
+  { value: "keep", label: supportsTerms.value ? "沿用已有设置" : "请选择", disabled: !supportsTerms.value },
+  ...fileTermOptions.value,
+]);
 const start = ref(dateValue(new Date()));
 const term = ref<Term | "keep">("keep");
 const overrides = ref<Record<string, Setting>>({});
@@ -23,9 +33,6 @@ function setting(doc: KnowledgeBaseDocumentCatalogItem): Setting {
 }
 function change(doc: KnowledgeBaseDocumentCatalogItem, patch: Partial<Setting>) {
   overrides.value[doc.revision_id] = { ...setting(doc), ...patch };
-}
-function selectedTerm(event: Event): Term {
-  return (event.target as HTMLSelectElement).value as Term;
 }
 const reviews = computed(() => props.documents.flatMap(doc => {
   const value = setting(doc);
@@ -43,14 +50,10 @@ watch(reviews, value => emit("change", value), { immediate: true, flush: "sync" 
     <p>{{ supportsTerms ? "选好生效日和有效期即可应用到整批文件。" : "当前服务支持批量审核生效日，固定期限待服务更新后可选。" }}单独调整的文件保留自己的设置。</p>
     <div class="date-controls">
       <div><span>批量生效日</span><AppDatePicker v-model="start" aria-label="批量生效日" /></div>
-      <label>批量有效期
-        <select v-model="term" :disabled="!start" aria-label="批量有效期">
-          <option value="keep" :disabled="!supportsTerms">{{ supportsTerms ? "沿用已有设置" : "请选择" }}</option>
-          <option value="">暂不审核</option>
-          <option value="date_only">仅审核生效日</option>
-          <template v-if="supportsTerms"><option v-for="(label, key) in terms" :key="key" :value="key">{{ label }}</option></template>
-        </select>
-      </label>
+      <div><span>批量有效期</span>
+        <AppSelect :model-value="term" :options="bulkTermOptions" :disabled="!start" aria-label="批量有效期"
+          @update:model-value="term = $event as Term | 'keep'" />
+      </div>
     </div>
     <p role="status">已设置 {{ reviews.length }} / {{ documents.length }} 个文件。未审核的文件可发布，回答现行制度时仍需核实日期。</p>
     <details>
@@ -60,14 +63,10 @@ watch(reviews, value => emit("change", value), { immediate: true, flush: "sync" 
         <div class="date-controls">
           <div><span>生效日</span><AppDatePicker :model-value="setting(doc).start" :aria-label="doc.display_name + ' 生效日'"
             @update:model-value="change(doc, { start: $event, term: $event ? setting(doc).term || 'date_only' : '' })" /></div>
-          <label>有效期
-            <select :value="setting(doc).term" :disabled="!setting(doc).start" :aria-label="doc.display_name + ' 有效期'"
-              @change="change(doc, { term: selectedTerm($event) })">
-              <option value="">暂不审核</option>
-              <option value="date_only">仅审核生效日</option>
-              <template v-if="supportsTerms"><option v-for="(label, key) in terms" :key="key" :value="key">{{ label }}</option></template>
-            </select>
-          </label>
+          <div><span>有效期</span>
+            <AppSelect :model-value="setting(doc).term" :options="fileTermOptions" :disabled="!setting(doc).start"
+              :aria-label="doc.display_name + ' 有效期'" @update:model-value="change(doc, { term: $event as Term })" />
+          </div>
         </div>
         <button v-if="overrides[doc.revision_id]" class="ghost-btn" type="button" @click="delete overrides[doc.revision_id]">恢复整批设置</button>
       </div>
@@ -81,7 +80,6 @@ watch(reviews, value => emit("change", value), { immediate: true, flush: "sync" 
 .publication-dates p, .file-name small { color: var(--c-text-sub); font-size: var(--text-label); }
 .date-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
 .date-controls > * { display: grid; align-content: start; gap: 5px; font-size: var(--text-label); }
-select { min-height: 40px; padding: 0 10px; font: inherit; color: var(--c-text); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-sm); }
 summary { cursor: pointer; padding: 8px 0; }
 .file-setting { border-top: 1px solid var(--c-border); padding: 12px 0; }
 .file-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }

@@ -2750,10 +2750,10 @@ async def _stream_multi_goal_handoff(
             GOAL_EXECUTION_REFUSED_REASON
             if isinstance(exc, PermissionError)
             else exc.code
-            if isinstance(exc, KnowledgeBaseSnapshotError)
+            if isinstance(exc, (KnowledgeBaseSnapshotError, KnowledgeBaseRealtimeAccessDenied))
             else f"MULTI_GOAL_{stage.upper()}_FAILED"
         )
-        if isinstance(exc, PermissionError):
+        if isinstance(exc, (PermissionError, KnowledgeBaseRealtimeAccessDenied)):
             terminal_progress = "refused"
             terminal_authorization = "denied"
         message = _goal_stage_terminal_message(handoff.route, reason)
@@ -2765,9 +2765,7 @@ async def _stream_multi_goal_handoff(
             request_id,
             stage,
             type(exc).__name__,
-            str(exc)
-            if str(exc)
-            in {
+            str(exc) if isinstance(exc, KnowledgeBaseRealtimeAccessDenied) or str(exc) in {
                 "GOAL_FULLTEXT_SUBJECT_COVERAGE_INCOMPLETE",
                 "GOAL_FULLTEXT_SUBJECT_DOCUMENT_MISMATCH",
                 "GOAL_FULLTEXT_DOCUMENT_DERIVATION_INVALID",
@@ -5303,6 +5301,10 @@ def _record_knowledge_base_snapshot_lineage(
 def _resource_routing_error_text(code: str) -> str:
     """Explain a typed failure without exposing catalog data or changing scope."""
 
+    if code == "KNOWLEDGE_BASE_RESOURCE_UNAVAILABLE":
+        return "当前发布版本包含已停用或不可用的资料。请联系知识库管理员核对变更并发布可用版本。"
+    if code in {"KNOWLEDGE_BASE_ACCESS_REVOKED", "KNOWLEDGE_BASE_SCOPE_EXPIRED"}:
+        return "本次检索的知识库授权已变化或过期，请重新确认账号权限。"
     if code in {
         "KNOWLEDGE_BASE_SEMANTIC_SELECTION_UNAVAILABLE",
         "MODEL_RESOURCE_SELECTION_UNAVAILABLE",

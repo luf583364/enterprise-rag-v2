@@ -121,3 +121,9 @@ export interface DataQueryRuleGrantInput {
   valid_until: string | null;
   expected_revision: number;
 }
+
+export interface SalesPublicationStatus {
+  enabled: boolean;
+  data_version: string | null;
+  refreshed_at: string | null;
+}

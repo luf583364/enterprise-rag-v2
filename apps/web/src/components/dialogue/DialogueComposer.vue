@@ -134,12 +134,6 @@ const selectedMethod = computed(() =>
   props.answerMethods.find((method) => method.answer_method === props.answerMethod),
 );
 const recipientCount = computed(() => new Set(selectedMethod.value?.recipients.map(item => item.destination_id)).size);
-const selectedMethodScope = computed(() => {
-  if (!selectedMethod.value?.available) return "";
-  if (selectedMethod.value.answer_method === "intranet") return "仅使用内网服务";
-  const names = [...new Set(selectedMethod.value.recipients.map((item) => item.display_name))];
-  return names.length ? `将发送至 ${names.join("、")}` : "";
-});
 const canOpenMethodMenu = computed(() => !props.networkBusy && !props.busy && props.answerMethods.length > 0);
 const methodSwitchUnavailable = computed(() => !props.networkError && props.answerMethods.length > 0 &&
   props.answerMethods.every(method => !method.available && method.reason_code === "network_modes_unavailable"));
@@ -508,7 +502,6 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
             <summary
               aria-label="回答方式"
               :aria-disabled="!canOpenMethodMenu"
-              :title="selectedMethodScope"
               @click="guardMethodMenu"
             >
               <component :is="answerMethod === 'cloud' ? Cloud : answerMethod === 'web_search' ? Globe : LockKeyhole" :size="16" />
@@ -516,11 +509,6 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
               <AppIcon name="chevronDown" :size="14" />
             </summary>
             <div class="answer-method-menu" aria-label="选择回答方式">
-              <div v-if="selectedMethodScope" class="method-recipients">
-                <strong>{{ selectedMethodScope }}</strong>
-                <p>{{ answerMethod ? methodHints[answerMethod] : '' }}</p>
-                <p v-for="recipient in selectedMethod?.recipients" :key="recipient.destination_id">{{ recipient.display_name }} · {{ recipient.service_host }}</p>
-              </div>
               <strong>回答方式</strong>
               <p v-if="methodSwitchUnavailable">回答方式切换未开放。</p>
               <button
@@ -536,6 +524,14 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
                 <AppIcon v-if="answerMethod === method.answer_method" name="check" :size="16" />
               </button>
               <p>{{ answerModels.length > 1 ? "已选择的回答模型从下一次发送开始生效。" : "模型由管理员配置，按任务自动选择。" }}</p>
+              <details v-if="selectedMethod?.available && recipientCount" class="method-recipients">
+                <summary>查看接收方</summary>
+                <ul>
+                  <li v-for="recipient in selectedMethod.recipients" :key="recipient.destination_id">
+                    {{ recipient.display_name }} · {{ recipient.service_host }}
+                  </li>
+                </ul>
+              </details>
             </div>
           </details>
         </div>
@@ -769,9 +765,9 @@ textarea {
 
 .paperclip-btn:has(span) { display: flex; width: auto; gap: 7px; white-space: nowrap; font-size: var(--text-caption); }
 .answer-method-picker { position: relative; }
-.answer-method-picker summary { display: flex; align-items: center; gap: 7px; height: 36px; list-style: none; cursor: pointer; border: var(--border-width) solid var(--c-border); border-radius: 8px; padding: 5px 8px; color: var(--c-text); font-size: var(--text-caption); white-space: nowrap; }
-.answer-method-picker summary::-webkit-details-marker { display: none; }
-.answer-method-picker.disabled summary { cursor: default; color: var(--c-text-muted); }
+.answer-method-picker > summary { display: flex; align-items: center; gap: 7px; height: 36px; list-style: none; cursor: pointer; border: var(--border-width) solid var(--c-border); border-radius: 8px; padding: 5px 8px; color: var(--c-text); font-size: var(--text-caption); white-space: nowrap; }
+.answer-method-picker > summary::-webkit-details-marker { display: none; }
+.answer-method-picker.disabled > summary { cursor: default; color: var(--c-text-muted); }
 .answer-method-menu { position: absolute; z-index: 25; bottom: calc(100% + 14px); left: 0; width: min(350px, 70vw); max-height: 65vh; overflow-y: auto; padding: 12px; border: var(--border-width) solid var(--c-border); border-radius: 16px; background: var(--c-surface); box-shadow: var(--elevation-panel); }
 .answer-method-menu > strong { display: block; margin: 0 7px 9px; font-size: var(--text-label); }
 .answer-method-option { display: flex; align-items: start; text-align: left; width: 100%; gap: 10px; padding: 11px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--c-text); }
@@ -782,9 +778,9 @@ textarea {
 .answer-method-option b { font-size: var(--text-label); }
 .answer-method-option small { font-size: var(--text-caption); line-height: 1.5; color: var(--c-text-sub); }
 .answer-method-menu p { border-top: var(--border-width) solid var(--c-border); padding-top: 9px; margin: 8px 0; font-size: var(--text-caption); line-height: 1.6; color: var(--c-text-muted); }
-.method-recipients { padding: 4px 7px 12px; overflow-wrap: anywhere; }
-.method-recipients strong { font-size: var(--text-label); }
-.answer-method-menu .method-recipients p { border: 0; padding: 0; margin: 5px 0; }
+.method-recipients { font-size: var(--text-caption); color: var(--c-text-sub); overflow-wrap: anywhere; }
+.method-recipients summary { cursor: pointer; padding: 4px 0; }
+.method-recipients ul { padding-inline-start: 20px; margin-block: 4px 0; }
 .network-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--c-danger); font-size: var(--text-caption); }
 
 .remove-attachment {

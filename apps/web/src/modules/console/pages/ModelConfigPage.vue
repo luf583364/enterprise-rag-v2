@@ -39,6 +39,7 @@ import type {
 } from "@shared/modelAccess";
 
 const auth = useAuthStore();
+const showcaseMode = Boolean(import.meta.env.VITE_SHOWCASE_VISITOR);
 const dialogue = useDialogueStore();
 const canRead = computed(() => auth.hasCapability("model_access.read"));
 const canManage = computed(() => canRead.value && auth.hasCapability("model_access.manage"));
@@ -64,7 +65,7 @@ const providerSearch = ref("");
 const catalogChecks = ref<Record<string, { revision: number; request: Promise<CatalogSnapshotV1>; snapshot?: CatalogSnapshotV1; failed?: boolean }>>({});
 const tab = ref("services"),
   reason = ref("");
-const selectedMode = ref<ModelNetworkMode>("connected");
+const selectedMode = ref<ModelNetworkMode>(showcaseMode ? "intranet" : "connected");
 const availability = ref<NetworkAvailabilityV1 | null>();
 const availabilityLoading = ref(false), availabilityError = ref("");
 let availabilityRequest = 0;
@@ -91,6 +92,7 @@ const purposes: { id: ModelPurposeId; label: string; kind: string }[] = [
   { id: "knowledge_analysis", label: "知识分析", kind: "chat" },
   { id: "knowledge_base_rerank", label: "知识库重排", kind: "chat" },
   { id: "knowledge_base_profile", label: "知识库画像", kind: "chat" },
+  { id: "document_topics", label: "文档标签生成", kind: "chat" },
   { id: "document_rerank", label: "文档重排", kind: "rerank" },
   { id: "embedding", label: "向量化", kind: "embedding" },
   { id: "ocr", label: "文字识别", kind: "ocr" },
@@ -103,6 +105,7 @@ const structuredPurposes = new Set<ModelPurposeId>([
   "knowledge_analysis",
   "knowledge_base_rerank",
   "knowledge_base_profile",
+  "document_topics",
 ]);
 const modes: { id: ModelNetworkMode; label: string }[] = [
   { id: "connected", label: "云端问答" },
@@ -234,7 +237,7 @@ watch(
     message.value = "";
     busy.value = false;
     loading.value = false;
-    selectedMode.value = "connected";
+    selectedMode.value = showcaseMode ? "intranet" : "connected";
     tab.value = "services";
     detailPanel.value = null;
     selectedPurpose.value = "answer";
@@ -566,6 +569,24 @@ async function saveBindings(successMessage = "用途分配已保存为草稿，�
 function bindingFor(purpose: ModelPurposeId, mode: ModelNetworkMode) {
   return bindings.value.find((item) => item.purpose_id === purpose && item.network_mode === mode);
 }
+const publishedEmbeddings = computed(() => active.value?.purpose_bindings.filter(b => b.purpose_id === "embedding") ?? []);
+const embeddingAssignmentChanged = computed(() => Boolean(active.value) && modes.some(mode =>
+  bindingFor("embedding", mode.id)?.model_entry_id !== publishedEmbeddings.value.find(b => b.network_mode === mode.id)?.model_entry_id));
+function restorePublishedEmbeddings() {
+  if (!canManage.value || busy.value || !embeddingAssignmentChanged.value) return;
+  if (publishedEmbeddings.value.some(b => !modelOptions("embedding", b.network_mode).some(option => option.value === b.model_entry_id))) {
+    error.value = "已发布的向量模型在草稿中不可用，请先恢复对应的模型服务。";
+    return;
+  }
+  bindings.value = [
+    ...bindings.value.filter(b => b.purpose_id !== "embedding"),
+    ...publishedEmbeddings.value.map(({ purpose_id, network_mode, model_entry_id, timeout_seconds, max_output_tokens }) =>
+      ({ purpose_id, network_mode, model_entry_id, timeout_seconds, max_output_tokens })),
+  ];
+  pendingBindings.value = true;
+  error.value = "";
+  message.value = "已恢复两个模式的向量化分配，保存并发布后生效。";
+}
 function setDefaultModel(mode: ModelNetworkMode, selected: string | number) {
   if (!canManage.value || busy.value) return false;
   const id = String(selected);
@@ -686,9 +707,10 @@ function statusOf(connection: ConnectionDraftV1) {
 function validationMessage(issues: { field_path: string; code: string }[]) {
   const grouped = new Map<string, Set<string>>();
   for (const issue of issues) {
-    const part = issue.field_path.split(".").at(-1);
+    const parts = issue.field_path.split(".");
+    const part = parts.at(-1);
     const binding = /^purpose_bindings\.\d+$/.test(issue.field_path)
-      ? bindings.value[Number(part)]
+      ? draft.value?.purpose_bindings[Number(part)]
       : undefined;
     const label = issue.field_path === "purpose_bindings"
       ? "默认模型"
@@ -706,8 +728,10 @@ function validationMessage(issues: { field_path: string; code: string }[]) {
           egress_destination_denied: "服务地址未获准",
         } as Record<string, string>
       )[issue.code] ?? "请检查配置";
-    if (!grouped.has(hint)) grouped.set(hint, new Set());
-    grouped.get(hint)!.add(label);
+    const mode = modes.find(item => item.id === (binding?.network_mode ?? parts[1]));
+    const heading = mode ? `${mode.label} · ${hint}` : hint;
+    if (!grouped.has(heading)) grouped.set(heading, new Set());
+    grouped.get(heading)!.add(label);
   }
   return `暂不能发布：${[...grouped.entries()]
     .map(([hint, labels]) => `${hint}（${[...labels].join("、")}）`)
@@ -735,8 +759,10 @@ async function publishDraft(isCurrent: () => boolean, tested = new Set<string>()
       error.value = validationMessage(issues);
       return;
     }
-    message.value = "正在检查模型连接…";
-    for (const binding of bindings.value) {
+    const requiredTests = new Set(checked.issues.map(item => item.field_path));
+    message.value = requiredTests.size ? "正在检查模型连接…" : "正在发布已核验的配置…";
+    for (const [index, binding] of draft.value!.purpose_bindings.entries()) {
+      if (!requiredTests.has(`purpose_bindings.${index}`)) continue;
       const model = draft.value!.models.find(
         (item) => item.model_entry_id === binding.model_entry_id,
       );
@@ -755,14 +781,15 @@ async function publishDraft(isCurrent: () => boolean, tested = new Set<string>()
         purpose_id: purpose,
       });
       if (!isCurrent()) return;
-      if (result.status !== "passed" && result.error_code === "MODEL_PROVIDER_TIMEOUT")
-        throw new Error(`${purposes.find((item) => item.id === binding.purpose_id)?.label ?? "模型"}测试超时，服务未在测试时限内响应，请稍后重试。`);
-      if (result.status !== "passed")
-        throw new Error(
-          `${purposes.find((item) => item.id === binding.purpose_id)?.label ?? "模型"}测试失败，请检查连接。`,
-        );
+      if (result.status !== "passed") {
+        const label = purposes.find(item => item.id === binding.purpose_id)?.label ?? "模型";
+        const check = purpose === "query_understanding" ? "结构化 JSON 回复" : label;
+        if (result.error_code === "MODEL_PROVIDER_TIMEOUT")
+          throw new Error(`${check}测试超时，服务未在测试时限内响应，请稍后重试。`);
+        throw new Error(`${model.model_id} 的${check}测试失败（${result.error_code ?? "未返回结果"}）。请在模型服务中复测该能力。`);
+      }
     }
-    if (search.value) {
+    if (search.value && requiredTests.has("search_service")) {
       const connection = draft.value!.connections.find(
         (item) => item.connection_id === search.value!.connection_id,
       );
@@ -851,9 +878,12 @@ async function moreHistory() {
         <button class="primary" :disabled="!canManage || busy || loading || !draft" @click="openConnection()"><Plus :size="16" />添加模型服务</button>
       </template>
     </ConsolePageHeader>
+    <p v-if="showcaseMode" class="muted">
+      合成演示 · 用途分配草稿保存在当前标签页。模型连接、探测和发布在演示中停用。
+    </p>
     <p v-if="!canRead" class="empty" role="status">当前账号没有模型配置读取权限，请联系管理员。</p>
     <p v-if="error && !drawerOpen && !detailPanel" class="error" role="alert">{{ error }}</p>
-    <p v-if="message" class="notice" role="status">{{ message }}</p>
+    <p v-if="message && !error" class="notice" :class="{ 'notice-success': !busy && !loading }" role="status">{{ message }}</p>
     <p v-if="loading" class="empty" role="status">正在加载模型配置…</p>
     <template v-if="draft && state && canRead">
       <section class="admission-bar" aria-label="当前账号检查结果">
@@ -943,7 +973,10 @@ async function moreHistory() {
             <button :disabled="!bindingFor(purpose.id, selectedMode) || busy" :aria-label="`${purpose.label}调用参数`" @click="openBudget(purpose.id)">调用参数</button>
           </div>
         </div>
-        <div class="actions"><button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings()">保存用途分配</button></div>
+        <p v-if="embeddingAssignmentChanged" class="muted">向量化分配已更改。继续使用现有知识库向量模型时，可恢复已发布的分配；启用新的向量空间需先构建兼容索引。</p>
+        <div class="actions"><button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings()">保存用途分配</button>
+          <button v-if="embeddingAssignmentChanged" :disabled="!canManage || busy" @click="restorePublishedEmbeddings">恢复已发布的向量化分配</button>
+        </div>
       </section>
       <section v-if="tab === 'search'" id="model-panel-search" class="service-panel tab-content" role="tabpanel" aria-labelledby="model-tab-search">
         <header class="settings-heading"><div><h2>搜索服务</h2><p class="muted">独立连接和凭据，仅发送获准的搜索关键词。</p></div><button :disabled="!canManage || busy || !searchProviders.length" @click="openConnection(undefined, undefined, 'connection', undefined, true)"><Plus :size="16" />添加搜索服务</button></header>
@@ -1140,7 +1173,10 @@ label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-heig
 .search-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .publish-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; margin-top: 20px; padding-block: 16px; border-top: var(--border-width) solid var(--console-border); }
 .publish-panel > div:first-child { grid-column: 1; grid-row: 1; } .publish-panel h2 { margin-bottom: 5px; font-size: var(--text-body); font-weight: var(--weight-medium); } .publish-panel > details { grid-column: 1; grid-row: 2; color: var(--console-text-secondary); } .publish-panel > details label { margin-top: 10px; } .actions { display: flex; gap: 9px; } .publish-panel > .actions { grid-column: 2; grid-row: 1 / 3; }
-.empty { padding: 24px; color: var(--console-text-secondary); text-align: center; } .notice { border-radius: 8px; background: var(--console-neutral-soft); padding: 12px 16px; font-size: var(--text-label); } .error { border: 1px solid currentColor; border-radius: 8px; padding: 12px 16px; color: var(--c-danger); font-size: var(--text-label); }
+.empty { padding: 24px; color: var(--console-text-secondary); text-align: center; }
+.notice { border-radius: 8px; background: var(--console-neutral-soft); padding: 12px 16px; font-size: var(--text-label); }
+.notice-success { color: var(--c-success); background: var(--c-success-bg); }
+.error { border: 1px solid currentColor; border-radius: 8px; padding: 12px 16px; color: var(--c-danger); background: var(--c-danger-bg); font-size: var(--text-label); }
 .release-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; } .release-row > div { min-width: 0; }
 @media (max-width: 760px) {
   .search-fields { grid-template-columns: minmax(0, 1fr); }

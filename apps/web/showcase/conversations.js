@@ -1,6 +1,8 @@
 import sample from "./trade-sample.json";
-import { at, search } from "./knowledge.js";
-const key = "showcase.local.conversations.v1";
+import { at } from "./knowledge.js";
+import { answerOptions } from "./models.js";
+import { describeRun, replay, scenarioFor } from "./scenarioRuns.js";
+const key = "showcase.local.conversations.v2";
 const stamp = () => new Date().toISOString();
 function message(session_id, role, content, ordinal, citations = null) {
   return {
@@ -20,22 +22,25 @@ function message(session_id, role, content, ordinal, citations = null) {
   };
 }
 function initial() {
-  return sample.questions.map((q, i) => {
-    const id = "demo-session-" + i,
-      hit = search(q.question)[0];
+  return [...sample.questions, ...sample.scenarios].map((q, i) => {
+    const id = "demo-session-" + i;
+    const run = describeRun(q.question, q.id);
+    const request = crypto.randomUUID();
+    const { final } = replay(run, request, answerOptions[0], null);
     return {
       session: {
         session_id: id,
         session_type: "dialogue",
         network_binding: bind(id, 1),
-        title: q.question,
+        title: q.label ? `演示 · ${q.label}` : q.question,
         message_revision: 2,
         created_at: at,
         updated_at: at,
       },
       messages: [
         message(id, "user", q.question, 1),
-        message(id, "assistant", hit.preview_text, 2, [hit]),
+        { ...message(id, "assistant", run.answer, 2, run.items), request_id: request,
+          structured_result: { version: "message-structured-result.v1", blocks: [], execution_progress: final } },
       ],
     };
   });
@@ -48,29 +53,23 @@ function load() {
   }
 }
 const sessions = load();
+export function recordedQuestion(requestId) {
+  for (const row of sessions) {
+    const index = row.messages.findIndex((item) => item.request_id === requestId);
+    if (index > 0) return row.messages[index - 1].content;
+  }
+}
 function save() {
   sessionStorage.setItem(key, JSON.stringify(sessions));
 }
-export const availability = {
-  contract_version: "model-access.v1",
-  availability_revision: "demo-local-v1",
-  default_answer_method: "intranet",
-  methods: ["intranet", "cloud", "web_search"].map((answer_method) => ({
-    answer_method,
-    available: answer_method === "intranet",
-    reason_code: answer_method === "intranet" ? null : "purpose_model_unavailable",
-    recipients: [],
-    model_summary:
-      answer_method === "intranet" ? [{ purpose_id: "answer", display_name: "离线合成样本" }] : [],
-  })),
-};
-function bind(id, rev) {
+function bind(id, rev, modelId) {
   return {
     session_id: id,
     actor_id: "visitor",
     workspace_id: "showcase",
     data_profile_version: "demo-v1",
     answer_method: "intranet",
+    answer_model_entry_id: answerOptions.find((item) => item.model_entry_id === modelId)?.model_entry_id ?? answerOptions[0].model_entry_id,
     revision: rev,
     recipient_set_hash: "0".repeat(64),
     created_at: stamp(),
@@ -78,32 +77,7 @@ function bind(id, rev) {
 }
 export function conversation(path, method, input, params) {
   if (path === "/api/chat" && method === "POST") {
-    const id = crypto.randomUUID(),
-      q = String(input.message ?? ""),
-      hits = search(q),
-      top = hits[0];
-    let answer = top
-      ? top.preview_text
-      : "这批合成资料没有匹配的内容。可以试问“运输延误怎么处理？”或“销售额如何计算？”。";
-    let items = top ? [top] : [];
-    if (/全年|总共|合计|总计/.test(q) && /销售|运单|外贸/.test(q)) {
-      const data = q.includes("外贸")
-        ? sample.trades
-        : q.includes("运单")
-          ? sample.shipments
-          : sample.orders;
-      answer = `2025 年合成样本共 ${data.length} 条记录。`;
-      if (data === sample.orders)
-        answer += `销售金额合计 ${data.reduce((s, r) => s + r.amount, 0).toLocaleString("zh-CN")} 元。`;
-      items = [
-        {
-          citation_id: "demo-dataset",
-          source_type: "db_row",
-          file_name: "trade-sample.json",
-          preview_text: answer,
-        },
-      ];
-    }
+    const id = crypto.randomUUID(), q = String(input.message ?? "");
     const row = sessions.find((r) => r.session.session_id === input.session_id);
     if (!row) return Response.json({ detail: "演示会话不存在" }, { status: 404 });
     if (
@@ -111,29 +85,53 @@ export function conversation(path, method, input, params) {
       row.session.message_revision !== input.expected_session_revision
     )
       return Response.json({ detail: { code: "session_revision_conflict" } }, { status: 409 });
-    row.messages.push(message(input.session_id, "user", q, row.messages.length + 1), {
-      ...message(input.session_id, "assistant", answer, row.messages.length + 2, items),
-      request_id: id,
-    });
-    row.session.message_revision = row.messages.length;
-    row.session.updated_at = stamp();
-    save();
+    const previous = row.messages.at(-2)?.content;
+    const scenario = scenarioFor(q, previous);
+    const run = describeRun(q, scenario);
+    const clarification = scenario === "missing-period" ? {
+      pending_route_state_id: id, resume_token: "showcase-" + id, attempt: 1,
+      max_attempts: 2, expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    } : null;
+    const model = answerOptions.find((item) => item.model_entry_id === row.session.network_binding.answer_model_entry_id)
+      ?? answerOptions[0];
+    const { events: progress, final } = replay(run, id, model, input.reasoning_effort);
     const events = [
       { type: "start", request_id: id, session_id: input.session_id, timestamp: stamp() },
       {
         type: "route",
-        route: items.length ? "doc" : "clarify",
+        route: run.route,
         reason: "offline_sample",
         flags: {},
+        clarification,
       },
-      { type: "answer_delta", content: answer },
-      { type: "citations", items },
-      { type: "done", request_id: id, latency_ms: 0 },
+      ...progress,
+      { type: "citations", items: run.items },
+      ...run.answer.split(/(?<=\n)/).map((content) => ({ type: "answer_delta", content })),
+      { type: "task_progress", progress: final },
+      { type: "done", request_id: id, latency_ms: final.elapsed_ms },
     ];
-    return new Response(
-      events.map((e) => "event: " + e.type + "\ndata: " + JSON.stringify(e) + "\n\n").join(""),
-      { headers: { "Content-Type": "text/event-stream" } },
-    );
+    const encoder = new TextEncoder();
+    let timer, index = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        const event = events[index++];
+        if (event.type === "done") {
+          row.messages.push(message(input.session_id, "user", q, row.messages.length + 1), {
+            ...message(input.session_id, "assistant", run.answer, row.messages.length + 2, run.items),
+            request_id: id,
+            structured_result: { version: "message-structured-result.v1", blocks: [], execution_progress: final },
+          });
+          row.session.message_revision = row.messages.length;
+          row.session.updated_at = stamp();
+          save();
+        }
+        controller.enqueue(encoder.encode("event: " + event.type + "\ndata: " + JSON.stringify(event) + "\n\n"));
+        if (index === events.length) controller.close();
+        else return new Promise((resolve) => { timer = setTimeout(resolve, event.type === "task_progress" ? 320 : 30); });
+      },
+      cancel() { clearTimeout(timer); },
+    });
+    return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
   }
   if (path === "/api/sessions") {
     if (method === "GET")
@@ -154,7 +152,7 @@ export function conversation(path, method, input, params) {
         message_revision: 0,
         created_at: stamp(),
         updated_at: stamp(),
-        network_binding: bind(id, 1),
+        network_binding: bind(id, 1, input.network_preference?.answer_model_entry_id),
       };
       sessions.unshift({ session, messages: [] });
       save();
@@ -183,7 +181,7 @@ export function conversation(path, method, input, params) {
         expected_revision_required: true,
       };
     if (op === "pending-task") return { session_id: id, pending_task: null };
-    if (op.endsWith("/feedback")) return { enabled: true, feedback: null };
+    if (op?.endsWith("/feedback")) return { enabled: true, feedback: null };
   }
   if (method === "POST" && op === "title-suggestion")
     return { title: String(input.first_message || "新对话").slice(0, 24), source: "fallback" };
@@ -197,7 +195,7 @@ export function conversation(path, method, input, params) {
     op === "network-binding" &&
     input.network_preference?.answer_method === "intranet"
   ) {
-    session.network_binding = bind(id, (session.network_binding?.revision ?? 0) + 1);
+    session.network_binding = bind(id, (session.network_binding?.revision ?? 0) + 1, input.network_preference.answer_model_entry_id);
     save();
     return session;
   }

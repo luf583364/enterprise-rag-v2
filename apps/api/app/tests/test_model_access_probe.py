@@ -148,7 +148,7 @@ def test_structured_probe_requests_and_checks_fixed_json(adapter):
 )
 def test_structured_probe_rejects_malformed_or_noncompliant_result(content):
     probe, connection, policy, _ = setup_probe("glm", reply_with_content("glm", content))
-    with pytest.raises(ProviderRequestFailed):
+    with pytest.raises(ProviderRequestFailed, match="MODEL_PROBE_INVALID_JSON_REPLY"):
         probe.test(connection, policy, None, "model-id", "query_understanding", lambda: None)
 
 

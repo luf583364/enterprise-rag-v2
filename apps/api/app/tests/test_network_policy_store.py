@@ -60,6 +60,32 @@ def _session(store, *, session_id=None):
     )
 
 
+def test_topic_confirmation_single_use_scope_and_no_chat_grant(storage, monkeypatch):
+    store, sessions, _, _ = storage
+    args = dict(actor_id="admin", document_id="doc-7", proof=HASH, destination_id="model-1")
+    token = store.topic_confirmation(SCOPE, **args, confirmation_id=None)
+    for changed in ({"actor_id": "other"}, {"proof": "b" * 64}):
+        with pytest.raises(NetworkPolicyStoreError, match="topic_confirmation_stale"):
+            store.topic_confirmation(SCOPE, **{**args, **changed}, confirmation_id=token)
+    def consume(_):
+        try:
+            store.topic_confirmation(SCOPE, **args, confirmation_id=token)
+            return True
+        except NetworkPolicyStoreError:
+            return False
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        assert sorted(workers.map(consume, range(2))) == [False, True]
+    with sessions() as session:
+        assert list(session.scalars(select(EgressGrantRow))) == []
+    expired = store.topic_confirmation(SCOPE, **args, confirmation_id=None)
+    from unittest.mock import Mock
+    clock = Mock(wraps=datetime)
+    clock.now.return_value = datetime.now(UTC) + timedelta(minutes=6)
+    monkeypatch.setattr("app.infrastructure.persistence.sqlite_network_policy_store.datetime", clock)
+    with pytest.raises(NetworkPolicyStoreError, match="topic_confirmation_stale"):
+        store.topic_confirmation(SCOPE, **args, confirmation_id=expired)
+
+
 def _grant_payload(**changes):
     return EgressGrantCreateV1.model_validate(
         {

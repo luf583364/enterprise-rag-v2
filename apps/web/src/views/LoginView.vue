@@ -119,7 +119,7 @@ async function submitLogin(): Promise<void> {
 </template>
 
 <style scoped>
- .login-page { position: relative; isolation: isolate; overflow: hidden; min-height: 100dvh; color: var(--c-text); background: var(--c-surface); }
+ .login-page { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; color: var(--c-text); background: var(--c-surface); }
 .login-page.has-gradient {
   background-image:
     radial-gradient(circle at 12% 20%, rgb(164 203 183 / 34%), transparent 31%),
@@ -165,7 +165,7 @@ async function submitLogin(): Promise<void> {
 @media (prefers-reduced-motion: reduce) {
   .has-gradient .login-background::before, .ambient-grid, .signal-line, .signal-node, .card-aura { animation: none !important; }
 }
- .login-shell { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 568px); align-items: center; gap: clamp(64px, 5.2vw, 96px); width: min(1440px, calc(100% - 112px)); min-height: calc(100dvh - 100px); margin: auto; padding: 48px 0 64px; }
+ .login-shell { position: relative; z-index: 1; display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) minmax(400px, 568px); align-items: center; gap: clamp(64px, 5.2vw, 96px); width: min(1440px, calc(100% - 112px)); margin: 0 auto; padding: 48px 0 64px; }
 .login-masthead { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 100px; margin: 0 clamp(24px, 4vw, 72px); border-bottom: var(--border-width) solid var(--c-border-strong); }
 .login-appearance { display: flex; flex: none; align-items: center; gap: var(--sp-2); }
 .background-toggle {

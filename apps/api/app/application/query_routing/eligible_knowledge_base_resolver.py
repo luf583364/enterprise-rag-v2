@@ -72,6 +72,10 @@ class EligibleKnowledgeBaseResolver:
                 snapshot_ref, _metadata = validate_authorized_knowledge_base_snapshot_record(
                     records[0]
                 )
+                removed = records[0].tombstoned_manifest_documents
+                if removed and (not grant.document_ids or not set(removed).isdisjoint(grant.document_ids)):
+                    exclusions.append(_exclusion(kb_id, "RELEASE_CONTAINS_DELETED_DOCUMENTS"))
+                    continue
             except KnowledgeBaseSnapshotError as exc:
                 if exc.code == "KNOWLEDGE_BASE_SNAPSHOT_RELEASE_NOT_READY":
                     exclusions.append(_exclusion(kb_id, "RELEASE_NOT_READY"))

@@ -2,8 +2,9 @@ import seed from "virtual:showcase-seed";
 import { fixtureFor } from "../../../scripts/fixtures/theme-suite-api.mjs";
 import { fixture as services } from "../../../scripts/fixtures/data-services-catalog-sample.mjs";
 import { groups, jobs, analyses } from "../../../scripts/fixtures/report-center-sample.mjs";
-import { kb, at, knowledge, search } from "./knowledge.js";
-import { conversation, availability } from "./conversations.js";
+import { kb, at, knowledge, search, libraries } from "./knowledge.js";
+import { conversation, recordedQuestion } from "./conversations.js";
+import { modelReads, saveModelAssignments } from "./models.js";
 import { rules, query, tradeSnapshot } from "./businessData.js";
 import sample from "./trade-sample.json";
 const username = import.meta.env.VITE_SHOWCASE_VISITOR,
@@ -54,7 +55,7 @@ const announcement = {
   id: "demo-welcome",
   kind: "update",
   title: "演示样本已就绪",
-  body: "可查询 2025 年合成销售和物流数据，或在知识库试检索出口交接与签收规则。",
+  body: "在智能对话选择合成场景，可体验跨库检索、多 Agent 经营报告、模型切换及问题澄清。",
   published_at: at,
 };
 const notice = {
@@ -130,8 +131,8 @@ const attachments = sample.documents.map((doc, i) => ({
   source_type: "document",
   size_bytes: new TextEncoder().encode(doc.paragraphs.join("\n\n")).length,
   created_at: at,
-  source_session_id: "demo-session-" + i,
-  source_session_title: sample.questions[i].question,
+  source_session_id: "demo-session-" + Math.min(i, sample.questions.length - 1),
+  source_session_title: sample.questions[i]?.question ?? "演示资料",
   status: "ready",
 }));
 function operation(record, review) {
@@ -156,7 +157,7 @@ function operation(record, review) {
       query: {
         ...record,
         standalone_query: record.answer_preview,
-        answer_preview: hit.preview_text,
+        answer_preview: hit?.preview_text ?? record.answer_preview,
         disposition: "proceed",
         terminal_stage: "delivery",
         execution_invoked: true,
@@ -180,9 +181,9 @@ function operation(record, review) {
       quality: {
         verdict: "not_assessable",
         checks: [],
-        evidence_count: 1,
-        citation_count: 1,
-        evidence: [hit],
+        evidence_count: hit ? 1 : 0,
+        citation_count: hit ? 1 : 0,
+        evidence: hit ? [hit] : [],
         linked_bad_case: null,
         reason_codes: ["synthetic_example"],
       },
@@ -220,11 +221,11 @@ const reads = {
     user_id: user.user_id,
     status: "ACTIVE",
     roles: [role],
-    capabilities: seed.capabilities,
+    capabilities: seed.capabilities.filter((item) => item !== "model_access.publish"),
     authorization_revision: 1,
   },
-  "/api/model-access/v1/availability": availability,
   "/api/data/query-rules": rules,
+  "/api/admin/sales/publication": { enabled: false, data_version: null, refreshed_at: null },
   "/api/admin/knowledge-base-operations/jobs": [],
   "/api/admin/data-services/catalog": services,
   "/api/chat/agent-runs": [],
@@ -242,16 +243,16 @@ const reads = {
     items: [],
     model_access_release_id: "demo-local-v1",
   },
-  ["/api/admin/knowledge-bases/" + kb + "/access-control"]: {
+  ...Object.fromEntries(libraries.map(({ kb_id, name }) => ["/api/admin/knowledge-bases/" + kb_id + "/access-control", {
     knowledge_base: {
-      kb_id: kb,
-      name: "贸易运营知识库（合成）",
+      kb_id,
+      name,
       owner_department_id: null,
       classification_status: "CONFIRMED",
       governance_revision: 1,
     },
     grants: [],
-  },
+  }])),
   "/api/admin/data-query-rules": rules,
   "/api/admin/database-sources": dbSources,
   "/api/admin/datasources": dbSources.map((s) => ({
@@ -355,6 +356,8 @@ function respond(path, method, input, params) {
   }
   if (sessionStorage.getItem(sessionKey) !== "1")
     return Response.json({ detail: "请先登录演示账号" }, { status: 401 });
+  if (path === "/api/model-access/v1/draft" && method === "PUT") return saveModelAssignments(input);
+  if (method === "GET" && Object.hasOwn(modelReads, path)) return modelReads[path];
   const chat = conversation(path, method, input, params);
   if (chat !== undefined) return chat;
   const corpus = knowledge(path, method, input);
@@ -362,7 +365,7 @@ function respond(path, method, input, params) {
   if (path === "/api/admin/authorization/explain" && method === "POST") {
     const known =
       input.resource_type === "KNOWLEDGE_BASE"
-        ? input.resource_id === kb
+        ? libraries.some((item) => item.kb_id === input.resource_id)
         : input.resource_type === "DATABASE_SOURCE"
           ? dbSources.some((s) => s.source_id === input.resource_id)
           : input.resource_type === "DATA_QUERY_RULE" &&
@@ -482,6 +485,8 @@ function respond(path, method, input, params) {
   if (trace) {
     const record = logs.find((r) => r.request_id === trace[1]);
     if (record) return operation(record, trace[2]);
+    const question = recordedQuestion(trace[1]);
+    if (question) return operation({ ...logs[0], request_id: trace[1], answer_preview: question }, trace[2]);
   }
   if (path === "/api/reports/center") {
     const items = groups.filter(

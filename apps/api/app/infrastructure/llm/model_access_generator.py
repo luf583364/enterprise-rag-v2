@@ -131,18 +131,7 @@ class PublishedModelGenerator:
             and self._model.capabilities.structured_output is True
         )
 
-    def _prepare(
-        self,
-        prompt: str,
-        max_tokens: int | None,
-        *,
-        stream: bool,
-        structured: bool,
-        timeout: float | None = None,
-    ) -> tuple[str, dict, dict, float, int]:
-        started = time.monotonic()
-        remaining = remaining_model_request_seconds()
-        self._authorize(prompt)
+    def check_prompt_budget(self, prompt: str, max_tokens: int | None, *, structured: bool) -> tuple[int, int]:
         caps = self._model.capabilities
         if not caps.context_tokens or not caps.max_output_tokens:
             raise LLMGenerationError("MODEL_CAPABILITY_MISSING")
@@ -164,6 +153,16 @@ class PublishedModelGenerator:
         estimated = estimate_messages_tokens([prompt])
         if estimated + output + limits.safety_margin_tokens > caps.context_tokens:
             raise LLMGenerationError("MODEL_INPUT_TOO_LARGE")
+        return output, estimated
+
+    def _prepare(
+        self, prompt: str, max_tokens: int | None, *, stream: bool, structured: bool,
+        timeout: float | None = None,
+    ) -> tuple[str, dict, dict, float, int]:
+        started = time.monotonic()
+        remaining = remaining_model_request_seconds()
+        self._authorize(prompt)
+        output, estimated = self.check_prompt_budget(prompt, max_tokens, structured=structured)
         call_timeout = float(self._binding.timeout_seconds)
         if remaining is not None:
             call_timeout = min(call_timeout, remaining)
@@ -182,7 +181,7 @@ class PublishedModelGenerator:
         headers = {"Authorization": f"Bearer {secret}"} if secret else {}
         if self.provider_id == "ollama":
             path = "/api/chat"
-            payload["options"] = {"num_ctx": caps.context_tokens, "num_predict": output}
+            payload["options"] = {"num_ctx": self._model.capabilities.context_tokens, "num_predict": output}
             payload["think"] = False
             if structured:
                 payload["format"] = "json"

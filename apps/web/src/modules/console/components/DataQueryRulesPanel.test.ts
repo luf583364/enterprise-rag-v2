@@ -30,7 +30,7 @@ const grant = (ruleId = rule.rule_id, revision = 8): DataQueryRuleGrant => ({ gr
 interface State {
   rules: Ref<DataQueryRule[]>; selectedId: Ref<string>; grants: Ref<DataQueryRuleGrant[]>;
   subjectType: Ref<"USER" | "DEPARTMENT">; subjectId: Ref<string>; reason: Ref<string>; until: Ref<string>;
-  error: Ref<string>; notice: Ref<string>; canSave: Ref<boolean>;
+  error: Ref<string>; notice: Ref<string>; canSave: Ref<boolean>; validity: Ref<string>; customReason: Ref<string>;
   ruleStatus: Ref<string>;
   explanation: Ref<AuthorizationExplainResponse | null>; explainUser: () => Promise<void>;
   loadRules: () => Promise<void>; saveGrant: () => Promise<void>; changeState: () => Promise<void>;
@@ -67,7 +67,9 @@ describe("query rule administration", () => {
     expect(dataPlatformApi.revoke).not.toHaveBeenCalled();
   });
   it("changes a published rule using its exact revision and definition hash", async () => {
-    const state = await panel(); state.reason.value = "暂停销售规则验证";
+    const state = await panel(); state.reason.value = "other"; state.customReason.value = "  ";
+    await state.changeState(); expect(dataPlatformApi.setEnabled).not.toHaveBeenCalled();
+    state.customReason.value = " 暂停销售规则验证 ";
     await state.changeState();
     expect(dataPlatformApi.setEnabled).toHaveBeenCalledWith(rule, false, "暂停销售规则验证", expect.any(AbortSignal));
     expect(state.rules.value[0].revision).toBe(5); expect(state.notice.value).toContain("已停用");
@@ -85,7 +87,8 @@ describe("query rule administration", () => {
     const state = await panel(); state.subjectType.value = "USER"; await flush();
     state.subjectId.value = "person-1"; state.reason.value = " 个人销售分析 ";
     await state.saveGrant(); expect(dataPlatformApi.grant).not.toHaveBeenCalled();
-    state.until.value = "2000-01-01T12:00"; await state.saveGrant(); expect(state.error.value).toContain("未来");
+    state.validity.value = "custom";
+    state.until.value = "2000-01-01T12:00"; await state.saveGrant(); expect(state.error.value).toContain("晚于当前时间");
     state.until.value = "2099-01-01T12:00"; await state.saveGrant();
     expect(dataPlatformApi.grant).toHaveBeenCalledWith(rule.rule_id, {
       subject_type: "USER", subject_id: "person-1", grant_reason: "个人销售分析",

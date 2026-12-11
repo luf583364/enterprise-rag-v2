@@ -38,6 +38,7 @@ const labels: Record<string, string> = {
   answer: "回答", question_decompose: "问题拆解", query_rewrite: "问题改写", conversation_title: "会话标题",
   query_understanding: "问题理解", workspace_intent: "任务理解", attachment_analysis: "附件分析",
   knowledge_analysis: "知识分析", knowledge_base_rerank: "知识排序", knowledge_base_profile: "知识画像",
+  document_topics: "文档标签生成",
   document_rerank: "文档排序", embedding: "语义检索", ocr: "文字识别", web_search: "网页搜索",
 };
 const canCreate = computed(() => Boolean(canManage.value && !loading.value && !saving.value

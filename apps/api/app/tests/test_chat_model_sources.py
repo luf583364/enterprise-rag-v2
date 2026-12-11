@@ -1380,7 +1380,7 @@ def test_same_request_id_foreign_actor_bundle_is_rejected(chat, monkeypatch):
         selected.for_model("answer", None)
 
 
-@pytest.mark.parametrize("purpose", ["knowledge_base_rerank", "knowledge_base_profile"])
+@pytest.mark.parametrize("purpose", ["knowledge_base_rerank", "knowledge_base_profile", "document_topics"])
 def test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage(chat, purpose):
     with pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"):
         collector(chat).for_model(purpose, None)

@@ -29,8 +29,20 @@ def generate():
             "外贸采购线索先按目的地和产品筛选，再核对订单批次和公开样本的计量单位。",
             "采购重量以吨记录。不同市场的样本量应分别统计，不能由单笔采购推断全年需求。",
             "演示贸易记录由模拟出口订单生成，交易发生日期取订单确认日。"]),
+        ("KB-05", "经营月报核验指引", "报告治理", [
+            "经营月报应列明统计期间、数据截止日和来源版本。销售按订单日汇总，物流按发运日汇总。",
+            "报告生成前核对金额单位、记录数和期间。报告同时交付业务发现、异常跟进和数据限制。",
+            "尚未到期或仍在途的批次需单列。缺少签收日期时不得将计划到货日当成实际签收日。"]),
+        ("KB-06", "资料分级与发布指引", "报告治理", [
+            "模拟经营数据只供演示。含客户名称明细的正式报告依照授权范围交付。",
+            "业务事实应引用已发布版本。发现快照结构变化或缺少期间时，应确认后再生成正式报告。",
+            "初稿必须保留核对说明和证据引用。正式发布由负责人确认，历史版本可以回查。"]),
     ]
-    docs = [dict(id=key, title=title, team=team, paragraphs=paras) for key, title, team, paras in documents]
+    docs = [
+        dict(id=key, title=title, team=team, paragraphs=paras,
+             kb="demo-reporting" if team == "报告治理" else "demo-trade")
+        for key, title, team, paras in documents
+    ]
     passages = [(doc["id"], i, p) for doc in docs for i, p in enumerate(doc["paragraphs"])]
     suggestions = []
     for question in ["出口交接单需要哪些材料？", "运输延误怎么处理？", "销售额如何计算？", "外贸采购线索怎么筛选？"]:
@@ -46,12 +58,12 @@ def generate():
     orders, shipments, trades = [], [], []
     until = date(2025, 12, 31)
     for month in range(1, 13):
-        for n in range(7 + month % 7):
+        for n in range(25 + month % 7):
             i = len(orders)
             buyer, market, port = buyers[(n + month) % len(buyers)]
             product, price = products[(n + month // 2) % len(products)]
             quantity = 12 + (n * 7 + month * 3) % 46
-            placed = date(2025, month, 2 + 2 * n)
+            placed = date(2025, month, 1 + (n * 3 + n // 9) % 28)
             order_id = f"DEMO-S{i + 1:03}"
             orders.append(dict(id=order_id, date=str(placed), buyer=buyer, market=market,
                                product=product, tonnes=quantity, unitPrice=price, amount=quantity * price))
@@ -66,7 +78,17 @@ def generate():
                 trades.append(dict(id=f"DEMO-T{len(trades) + 1:03}", orderId=order_id,
                                    market=market, port=port, buyer=buyer, product=product,
                                    date=str(placed), tonnes=quantity))
-    return dict(asOf=str(until), documents=docs, questions=suggestions,
+    scenarios = [
+        dict(id="cross-library", label="跨库知识问答",
+             question="运输延误超过两天怎么处理？经营月报里又该怎么记录？"),
+        dict(id="quarter-report", label="多 Agent 生成报告",
+             question="汇总 2025 年第四季度销售和发运，参考月报指引生成经营报告。"),
+        dict(id="sales-comparison", label="业务指标比较",
+             question="比较 2025 年第三季度和第四季度的销售额，说明指标口径。"),
+        dict(id="missing-period", label="缺少期间时先澄清",
+             question="帮我查一下销售额。"),
+    ]
+    return dict(asOf=str(until), documents=docs, questions=suggestions, scenarios=scenarios,
                 orders=orders, shipments=shipments, trades=trades)
 
 

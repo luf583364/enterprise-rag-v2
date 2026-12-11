@@ -28,6 +28,7 @@ from app.infrastructure.persistence.tables import (
     IndexVersionRow,
     KnowledgeBaseContentManifestItemRow,
     KnowledgeBaseContentVersionRow,
+    KnowledgeBaseDocumentRow,
     KnowledgeBaseProfileIndexMemberRow,
     KnowledgeBaseProfileIndexVersionRow,
     KnowledgeBaseProfileVersionRow,
@@ -188,7 +189,21 @@ class SqliteAuthorizedKnowledgeBaseSnapshotSource:
         )
         if content.manifest_hash != content_row.manifest_hash:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_INVALID")
+        tombstones = session.scalars(
+            select(KnowledgeBaseDocumentRow.document_id).where(
+                KnowledgeBaseDocumentRow.kb_id == kb_id,
+                KnowledgeBaseDocumentRow.tombstoned_at.is_not(None),
+                KnowledgeBaseDocumentRow.document_id.in_(
+                    select(KnowledgeBaseContentManifestItemRow.document_id).where(
+                        KnowledgeBaseContentManifestItemRow.kb_id == kb_id,
+                        KnowledgeBaseContentManifestItemRow.content_version_id == release.content_version_id,
+                        KnowledgeBaseContentManifestItemRow.enabled.is_(True),
+                    )
+                ),
+            ).order_by(KnowledgeBaseDocumentRow.document_id)
+        ).all()
         return AuthorizedKnowledgeBaseSnapshotRecord(
+            tombstoned_manifest_documents=tuple(tombstones),
             knowledge_base=KnowledgeBase(
                 kb_id=kb_id,
                 name=kb_row.name,

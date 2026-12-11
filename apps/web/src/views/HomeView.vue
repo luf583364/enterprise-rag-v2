@@ -531,6 +531,7 @@ function openDialogue(question = quickQuestion.value): void {
   background: transparent;
 }
 .home-content {
+  container-type: inline-size;
   width: 100%;
   padding: var(--workspace-pad-y) var(--workspace-pad-x) 38px;
 }
@@ -1181,6 +1182,12 @@ time {
   .kpi-card:first-child {
     border-left: 0;
     padding-left: 0;
+  }
+}
+
+@container (max-width: 820px) {
+  .home-workspace {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

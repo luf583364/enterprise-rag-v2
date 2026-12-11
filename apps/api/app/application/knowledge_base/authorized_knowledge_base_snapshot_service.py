@@ -46,6 +46,7 @@ class AuthorizedKnowledgeBaseSnapshotRecord:
     table_fact_index_version: KnowledgeBaseTableFactIndexVersion
     profile_version: KnowledgeBaseProfileVersion
     profile_index_version: KnowledgeBaseProfileIndexVersion
+    tombstoned_manifest_documents: tuple[str, ...] = ()
 
 
 class AuthorizedKnowledgeBaseSnapshotSource(Protocol):

@@ -12,7 +12,8 @@ export type KnowledgeBaseChangeType =
   | "replace_document"
   | "rename_document"
   | "set_document_enabled"
-  | "delete_document";
+  | "delete_document"
+  | "restore_document";
 
 export interface KnowledgeBaseChangeJobError {
   code: string;
@@ -51,6 +52,7 @@ export interface KnowledgeBasePublishReadiness {
   profile_required: boolean;
   business_date_review_enabled: boolean;
   document_topic_suggestion_enabled?: boolean;
+  document_topic_confirmation_enabled?: boolean;
   document_topic_review_enabled: boolean;
 }
 
@@ -136,6 +138,14 @@ export interface KnowledgeBaseDocumentTopicSuggestions {
   content_manifest_hash: string;
   document_topics: NonNullable<PublishKnowledgeBaseRequest["document_topics"]>;
   unapproved_document_ids?: string[];
+  disclosure?: {
+    document_id: string;
+    revision_id: string;
+    model: string;
+    recipient: string;
+    full_text: string;
+    confirmation_id: string;
+  } | null;
   next_offset: number | null;
 }
 

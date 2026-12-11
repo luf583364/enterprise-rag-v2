@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { LoaderCircle, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "@lucide/vue";
+import { LoaderCircle, MessageCirclePlus, MoreHorizontal, Pencil, Search, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 import { formatHistoryTime, groupSessionHistory } from "@/utils/sessionHistory";
 
@@ -288,7 +288,7 @@ onBeforeUnmount(() => {
 
     <button type="button" class="rail-create"
       :disabled="actionsLocked" :title="createLabel" :aria-label="createLabel" @click="emit('create')">
-      <Plus :size="16" aria-hidden="true" /><span>{{ createLabel }}</span>
+      <MessageCirclePlus :size="17" aria-hidden="true" /><span>{{ createLabel }}</span>
     </button>
     <div class="rail-search field-shell">
       <Search :size="16" aria-hidden="true" />
@@ -424,7 +424,8 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
-.rail-create { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 40px; width: 100%; border: 1px solid var(--c-brand); border-radius: 8px; background: var(--c-brand); color: var(--c-on-brand); font: inherit; font-size: var(--text-label); }
+.rail-create { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 40px; width: 100%; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--c-text); font: inherit; font-size: var(--text-label); }
+.rail-create:is(:hover, :focus-visible):not(:disabled) { border-color: var(--c-brand); background: var(--c-brand-soft); color: var(--c-brand-link); }
 .rail-create:disabled { opacity: .5; cursor: not-allowed; }
 .rail-create span { white-space: nowrap; }
 .rail-search { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 10px; color: var(--c-text-sub); }
@@ -542,7 +543,6 @@ onBeforeUnmount(() => {
 .is-grouped .session-title-row { flex: 1; min-width: 0; }
 .is-grouped .session-title { font-size: var(--text-label); }
 .is-grouped .session-main small { flex: none; font-size: 11px; color: var(--c-text-muted); }
-.is-grouped .session-item.active, .is-grouped .session-item:hover { border-color: transparent; background: color-mix(in srgb, var(--c-brand-soft) 60%, var(--c-surface)); }
 
 .session-item {
   position: relative;
@@ -559,12 +559,27 @@ onBeforeUnmount(() => {
     background 0.14s ease;
 }
 
-.session-item:hover,
-.session-item.active,
-.session-item.menu-open {
-  border-color: rgba(var(--c-brand-rgb), 0.12);
+.session-item.active {
   background: var(--c-brand-soft);
   color: var(--c-brand-deep);
+}
+
+.session-item.active::before {
+  content: "";
+  position: absolute;
+  inset: 9px auto 9px 2px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--c-brand-link);
+  pointer-events: none;
+}
+
+.session-item:hover,
+.session-item:has(:focus-visible),
+.session-item.menu-open {
+  border-color: rgba(var(--c-brand-rgb), 0.32);
+  background: color-mix(in srgb, var(--c-brand) 19%, var(--c-surface));
+  color: var(--c-text);
 }
 
 .session-item.menu-open {
@@ -588,6 +603,12 @@ onBeforeUnmount(() => {
 .session-main:disabled {
   cursor: not-allowed;
   opacity: 0.62;
+}
+
+.session-main:focus-visible,
+.more-btn:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
 }
 
 .session-title-row,
@@ -653,10 +674,10 @@ onBeforeUnmount(() => {
   width: 26px;
   height: 26px;
   padding: 0;
-  border: 1px solid rgba(31, 35, 32, 0.1);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.23);
   border-radius: 8px;
-  background: var(--panel-bg);
-  color: var(--c-text-sub);
+  background: var(--c-surface);
+  color: var(--c-text);
   opacity: 0;
   transform: translateX(2px);
   transition:
@@ -666,10 +687,15 @@ onBeforeUnmount(() => {
 }
 
 .session-item:hover .more-btn,
-.session-item.menu-open .more-btn,
-.more-btn:focus-visible {
+.session-item:has(:focus-visible) .more-btn,
+.session-item.menu-open .more-btn {
   opacity: 1;
   transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-item,
+  .more-btn { transition: none; }
 }
 
 .more-btn:hover:not(:disabled) {

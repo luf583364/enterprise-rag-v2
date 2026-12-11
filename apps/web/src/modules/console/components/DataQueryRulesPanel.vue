@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { dataPlatformApi, type DataQueryRule, type DataQueryRuleGrant } from "@/api/dataPlatform";
 import { identityApi, IdentityApiError } from "@/api/identity";
 import AppSelect from "@/components/ui/AppSelect.vue";
-import AppDatePicker from "@/components/ui/AppDatePicker.vue";
+import GrantExpirySelect from "./authorization/GrantExpirySelect.vue";
+import { useQueryGrantFields } from "./authorization/useQueryGrantFields";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { useAuthStore } from "@/stores/auth";
 import type { Department, UserDirectoryItem } from "@/types/identity";
@@ -36,8 +37,8 @@ const users = ref<UserDirectoryItem[]>([]);
 const subjectType = ref<"DEPARTMENT" | "USER">("DEPARTMENT");
 const subjectId = ref("");
 const query = ref("");
-const reason = ref("");
-const until = ref("");
+const { reason, customReason, reasonOptions, grantReason, until, validity, validityOptions, hasValidity, resetValidity, resolveExpiry }
+  = useQueryGrantFields(subjectType, ["规则维护", "查询口径调整"]);
 const loading = ref(false);
 const grantsLoading = ref(false);
 const saving = ref(false);
@@ -59,13 +60,12 @@ const subjectOptions = computed(() => subjectType.value === "DEPARTMENT"
   ? departments.value.map(item => ({ value: item.department_id, label: item.display_name }))
   : users.value.map(item => ({ value: item.user_id, label: `${item.display_name}（${item.username}）` })));
 const canSave = computed(() => canManage.value && selected.value && !loading.value && !grantsLoading.value && !saving.value
-  && Boolean(subjectId.value && reason.value.trim().length >= 3)
-  && (subjectType.value !== "USER" || Boolean(until.value)));
+  && Boolean(subjectId.value && grantReason.value.length >= 3) && hasValidity.value);
 
 function clearSelection(): void {
   grantsController?.abort(); saveController?.abort();
   grants.value = []; saving.value = false; grantsLoading.value = false;
-  subjectId.value = ""; reason.value = ""; until.value = "";
+  subjectId.value = ""; reason.value = ""; customReason.value = ""; resetValidity();
   error.value = ""; notice.value = "";
   userGeneration++; findingUsers.value = false;
   clearExplanation();
@@ -128,13 +128,13 @@ async function findUsers(): Promise<void> {
 }
 async function changeState(): Promise<void> {
   const rule = selected.value;
-  if (!canManage.value || !rule || saving.value || loading.value || reason.value.trim().length < 3 || (nextEnabled.value && !rule.source_ready)) return;
+  if (!canManage.value || !rule || saving.value || loading.value || grantReason.value.length < 3 || (nextEnabled.value && !rule.source_ready)) return;
   const identity = auth.identityRevision;
   const authority = auth.accessContext?.authorization_revision;
   clearExplanation();
   const controller = saveController = new AbortController(); saving.value = true; error.value = ""; notice.value = "";
   try {
-    const updated = await dataPlatformApi.setEnabled(rule, nextEnabled.value, reason.value.trim(), controller.signal);
+    const updated = await dataPlatformApi.setEnabled(rule, nextEnabled.value, grantReason.value, controller.signal);
     if (controller.signal.aborted) return;
     rules.value = rules.value.map(item => item.rule_id === updated.rule_id ? updated : item);
     notice.value = `规则已${updated.enabled ? "启用" : "停用"}，Agent 与 BI 的后续查询按新状态执行。`;
@@ -147,16 +147,16 @@ async function changeState(): Promise<void> {
 }
 async function saveGrant(): Promise<void> {
   if (!canSave.value || !selected.value) return;
-  const expires = until.value ? new Date(until.value) : null;
-  if (expires && (!Number.isFinite(expires.getTime()) || expires.getTime() <= Date.now())) { error.value = "请选择未来的到期时间。"; return; }
+  const expiry = resolveExpiry();
+  if ("error" in expiry) { error.value = expiry.error; return; }
   const rule = selected.value;
   const existing = grants.value.find(grant => grant.subject_type === subjectType.value && grant.subject_id === subjectId.value);
   clearExplanation();
   const controller = saveController = new AbortController(); saving.value = true; error.value = ""; notice.value = "";
   try {
     await dataPlatformApi.grant(rule.rule_id, {
-      subject_type: subjectType.value, subject_id: subjectId.value, grant_reason: reason.value.trim(),
-      valid_until: expires?.toISOString() ?? null, expected_revision: existing?.revision ?? -1,
+      subject_type: subjectType.value, subject_id: subjectId.value, grant_reason: grantReason.value,
+      valid_until: expiry.validUntil, expected_revision: existing?.revision ?? -1,
     }, controller.signal);
     if (controller.signal.aborted) return;
     await loadGrants();
@@ -224,12 +224,18 @@ onBeforeUnmount(() => { listController?.abort(); clearSelection(); });
       <form v-if="canManage" @submit.prevent="saveGrant">
         <fieldset :disabled="loading || saving || grantsLoading">
           <legend>规则启停与查询授权</legend>
-          <label class="reason">操作原因<input v-model="reason" minlength="3" maxlength="256" required placeholder="说明规则调整或授权的工作用途"></label>
-          <button type="button" :disabled="reason.trim().length < 3 || (nextEnabled && !selected.source_ready)" @click="changeState">{{ selected.reason_code === 'data_query_rule_definition_conflict' ? '确认当前定义并启用' : selected.enabled ? '停用规则' : '启用规则' }}</button>
+          <label class="reason" for="query-rule-reason">操作原因
+            <AppSelect id="query-rule-reason" v-model="reason" :options="reasonOptions" :disabled="saving || loading || grantsLoading" aria-label="操作原因" placeholder="请选择操作原因" />
+          </label>
+          <label v-if="reason === 'other'" class="reason">补充原因<input v-model="customReason" minlength="3" maxlength="256" required placeholder="简要说明用途（至少 3 个字）"></label>
+          <button type="button" :disabled="grantReason.length < 3 || (nextEnabled && !selected.source_ready)" @click="changeState">{{ selected.reason_code === 'data_query_rule_definition_conflict' ? '确认当前定义并启用' : selected.enabled ? '停用规则' : '启用规则' }}</button>
           <label>授权对象类型<AppSelect v-model="subjectType" :options="[{ value: 'DEPARTMENT', label: '部门' }, { value: 'USER', label: '个人' }]" :disabled="saving || grantsLoading" aria-label="规则授权对象类型" /></label>
           <template v-if="subjectType === 'USER'"><label>搜索人员<input v-model="query" placeholder="姓名或账号"></label><button type="button" :disabled="findingUsers || !auth.hasCapability('identity.user.read')" @click="findUsers">{{ findingUsers ? '搜索中…' : '搜索人员' }}</button></template>
           <label>授权对象<AppSelect v-model="subjectId" :options="subjectOptions" :disabled="saving || grantsLoading || findingUsers || !subjectOptions.length" aria-label="规则授权对象" :placeholder="subjectType === 'DEPARTMENT' ? '请选择部门' : '请选择搜索到的人员'" /></label>
-          <label>到期时间{{ subjectType === 'USER' ? '（必填）' : '（可选）' }}<AppDatePicker v-model="until" with-time aria-label="规则授权到期时间" :disabled="saving || grantsLoading" /></label>
+          <label for="query-rule-validity">授权有效期
+            <AppSelect id="query-rule-validity" v-model="validity" :options="validityOptions" :disabled="saving || loading || grantsLoading" aria-label="规则授权有效期" placeholder="请选择有效期" />
+          </label>
+          <GrantExpirySelect v-if="validity === 'custom'" v-model="until" :disabled="saving || loading || grantsLoading" />
           <button type="submit" :disabled="!canSave">{{ saving ? '保存中…' : '保存规则授权' }}</button>
           <button v-if="subjectType === 'USER'" type="button" :disabled="!subjectId || explaining || saving" @click="explainUser">{{ explaining ? '解释中…' : '查看此人员有效权限' }}</button>
         </fieldset>

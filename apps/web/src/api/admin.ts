@@ -121,7 +121,7 @@ export const adminApi = {
     send<ActionResult>(fileOperationUrl(fileId, "/reprocess", kbId), "POST", apiKey),
   downloadFile: (apiKey: string, fileId: string, kbId?: string) =>
     downloadBlob(fileOperationUrl(fileId, "/download", kbId), apiKey),
-  uploadDocument: (apiKey: string, kbId: string, file: File, docCompany: string, asyncMode = true) =>
+  uploadDocument: (apiKey: string, kbId: string, file: File, docCompany = "", asyncMode = true) =>
     uploadMultipart(`/api/knowledge-bases/${kbId}/documents`, apiKey, file, docCompany, asyncMode),
 
   // P1-1: async upload polling (documents.py is not admin-gated server-side).

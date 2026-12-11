@@ -77,7 +77,8 @@ def provider(tmp_path):
     publication.write_bytes(data)
     config = ServiceConfig(address="127.0.0.1", port=8443, server_cert=tmp_path/"server.crt",
                            server_key=tmp_path/"server.key", client_ca=tmp_path/"ca.crt",
-                           issuer_public_key=tmp_path/"issuer.pub", grants_file=acl, publication=publication)
+                           issuer_public_key=tmp_path/"issuer.pub", grants_file=acl, publication=publication,
+                           publication_admins=(grant.actor,))
     with build_server(config.model_copy(update={"port":0})) as http:
         binding = ProviderBinding(endpoint=f"https://127.0.0.1:{http.server_port}{PATH}",
             client_cert=tmp_path/"client.crt", client_key=tmp_path/"client.key", ca_file=tmp_path/"ca.crt",
@@ -132,6 +133,79 @@ def test_real_mtls_amount_scope_period_and_publication(provider, sales_query):
         query(date(2019,1,1),date(2020,1,1))
 
 
+def test_refresh_switches_only_verified_versions_and_keeps_last_success(provider, sales_query, tmp_path, monkeypatch):
+    client, cfg, original, grant = provider
+    client.publication_state = tmp_path / "client.publication.json"
+    replacement = original.model_copy(update={"months": (
+        SalesMonth(month="2024-01", state="value", value="42.00"), *original.months[1:])})
+    data = replacement.model_dump_json(exclude_none=True).encode()
+    def generate(directory):
+        directory.mkdir(exist_ok=True)
+        file = directory / (hashlib.sha256(data).hexdigest() + ".json")
+        file.write_bytes(data)
+        return file
+    monkeypatch.setattr("app.cli.sales_provider.publish_oracle", generate)
+    args = dict(actor_id=grant.actor, request_id="refresh-1", source_id=original.source_id,
+                binding_version=original.binding_version, definition_hash=original.definition_hash, authorize=lambda: None)
+    # Only the business operator can prepare, and a bad receipt cannot activate.
+    for override, code in [({"actor_id": "another-actor"}, "ACCESS_DENIED"),
+                           ({"definition_hash": "0"*64}, "INVALID_RECEIPT")]:
+        with pytest.raises(SalesProviderError, match=code):
+            client.refresh(**(args | override))
+        assert client.current_data_version() == client.binding.data_version
+    version = client.refresh(**args)
+    assert version == client.active_publication() and version.data_version == hashlib.sha256(data).hexdigest()
+    assert SalesProviderClient(client.binding, publication_state=client.publication_state).current_data_version() == version.data_version
+    resolved, query = sales_query
+    with pytest.raises(SalesProviderError, match="DATA_VERSION_UNAVAILABLE"):
+        query()
+    resolved.provider_data_version = version.data_version
+    assert query().months[0].value == "42.00"
+    calls = []
+    def revoke():
+        calls.append(1)
+        if len(calls) == 2:
+            raise PermissionError
+    with pytest.raises(PermissionError):
+        client.refresh(**(args | {"request_id": "revoked", "authorize": revoke}))
+    from app.infrastructure.storage.file_lock import exclusive_file_lock
+    with exclusive_file_lock(client.publication_state.with_suffix(".lock")):
+        with pytest.raises(SalesProviderError, match="REFRESH_IN_PROGRESS"):
+            client.refresh(**args)
+    def source_unavailable(_directory):
+        raise OSError("synthetic source unavailable")
+    monkeypatch.setattr("app.cli.sales_provider.publish_oracle", source_unavailable)
+    with pytest.raises(SalesProviderError, match="SERVICE_UNAVAILABLE"):
+        client.refresh(**args)
+    assert client.active_publication() == version
+    assert query().months[0].value == "42.00"
+    assert cfg.publication.read_bytes() == original.model_dump_json(exclude_none=True).encode()
+    assert SalesProviderClient(client.binding).current_data_version() == client.binding.data_version
+
+
+def test_refresh_flag_has_explicit_mirrors_and_requires_governed_provider(monkeypatch):
+    import yaml
+    from app.core.config import FeatureFlags
+    from pydantic import ValidationError
+    root = Path(__file__).resolve().parents[4]
+    key = "sales_publication_refresh_v1"
+    monkeypatch.delenv("FF_V2_SALES_PUBLICATION_REFRESH_V1", raising=False)
+    assert getattr(FeatureFlags(_env_file=None), key) is False
+    with pytest.raises(ValidationError, match="requires the sales provider"):
+        FeatureFlags(_env_file=None, sales_publication_refresh_v1=True, sales_provider_v1=False)
+    assert FeatureFlags(_env_file=None, sales_publication_refresh_v1=True, controlled_data_api_v1=True,
+        sales_provider_v1=True, sales_logistics_analytics_v1=True, data_query_rule_access_v1=True,
+        query_envelope_v1=True, route_plan_v1=True, analysis_directive_v1=True, delivery_view_model_v1=True,
+        enterprise_resource_authorization_v1=True, authorized_scope_grant=True,
+        resource_authorization_v2=True, resource_authorization_runtime_mode="enforce").sales_publication_refresh_v1
+    assert "FF_V2_SALES_PUBLICATION_REFRESH_V1=false" in (root/".env.example").read_text(encoding="utf-8")
+    for profile in ("example", "local"):
+        flags = yaml.safe_load((root/f"apps/api/config/application.{profile}.yaml").read_text(encoding="utf-8"))["feature_flags"]
+        assert key in flags
+        if profile == "example":
+            assert flags[key] is False
+
+
 def test_timeout_stages_and_cancelled_wait(monkeypatch, sales_query):
     from app.infrastructure.db import sales_provider
 
@@ -155,7 +229,8 @@ def test_timeout_stages_and_cancelled_wait(monkeypatch, sales_query):
     connection.sock.shutdown.assert_called_once()
 
 
-def test_goal_runs_registered_sales_provider_without_oracle(tmp_path, monkeypatch, provider):
+@pytest.mark.parametrize("managed", [False, True])
+def test_goal_runs_registered_sales_provider_without_oracle(tmp_path, monkeypatch, provider, managed):
     from app.application.data_services.data_platform_runtime import published_sales_query_rules
     from app.application.execution.goal_descriptive_analytics_tool import GoalDescriptiveAnalyticsTool, _lf_node_execution_grant
     from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
@@ -190,6 +265,21 @@ def test_goal_runs_registered_sales_provider_without_oracle(tmp_path, monkeypatc
     client = SalesProviderClient(client.binding.model_copy(update={
         "data_version": closure._sales_data_version, "data_as_of": profile.data_as_of,
         "schema_fingerprint": profile.schema_fingerprint}))
+    expected_version = closure._sales_data_version
+    if managed:
+        client = SalesProviderClient(client.binding.model_copy(update={"data_version": None}),
+                                     publication_state=tmp_path / "client.publication.json")
+        closure._sales_data_version = None
+        closure._current_sales_version = client.current_data_version
+        assert client.current_data_version() is None
+        def stage(directory):
+            directory.mkdir()
+            path = directory / (expected_version + ".json")
+            path.write_bytes(data)
+            return path
+        monkeypatch.setattr("app.cli.sales_provider.publish_oracle", stage)
+        client.refresh(actor_id="test-actor", request_id="first-publication", source_id=rule.source_id,
+                       binding_version=pub.binding_version, definition_hash=rule.definition_hash, authorize=lambda: None)
     tool = GovernedAnalyticsToolV2(request_catalog_factory=request_catalog_for_execution_input,executor=object(),
                                   runtime_closure_provider=closure,clock=lambda:now,sales_provider=client)
     adapter = GoalDescriptiveAnalyticsTool(tool,closure_provider=closure,clock=lambda:now)
@@ -202,7 +292,7 @@ def test_goal_runs_registered_sales_provider_without_oracle(tmp_path, monkeypatc
     total = next(m for m in result.typed_payload.metrics if m.metric_id=="sales_amount_total")
     assert Decimal(str(total.value)) == Decimal("210.00")
     assert len(result.typed_payload.provider_receipt_ids) == 1
-    assert result.source_versions["provider_data_version"] == closure._sales_data_version
+    assert result.source_versions["provider_data_version"] == expected_version
     assert not probes
 
 

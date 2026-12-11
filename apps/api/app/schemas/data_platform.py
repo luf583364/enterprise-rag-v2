@@ -15,6 +15,12 @@ SalesDataQueryRequestV1 = SalesDataQueryV1
 LogisticsDataQueryRequestV1 = LogisticsDataQueryV1
 
 
+class SalesPublicationStatusV1(ContractModel):
+    enabled: bool
+    data_version: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    refreshed_at: datetime | None = None
+
+
 class SalesDataQueryResponseV1(ContractModel):
     schema_version: Literal["sales-data-result.v1"] = "sales-data-result.v1"
     request_id: str

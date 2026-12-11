@@ -105,7 +105,7 @@ def test_every_purpose_can_have_two_modes_without_relaxing_the_capacity(contract
         for purpose in get_args(PurposeId)
         for mode in ("connected", "intranet")
     ]
-    assert len(bindings) == 28
+    assert len(bindings) == 30
     if contract is ModelAccessDraftWriteV1:
         value = {
             "schema_version": "model-access.v1",
@@ -133,7 +133,7 @@ def test_every_purpose_can_have_two_modes_without_relaxing_the_capacity(contract
     else:
         value = {**base, "purpose_bindings": bindings}
     result = contract.model_validate(value)
-    assert len(result.purpose_bindings) == 28
+    assert len(result.purpose_bindings) == len(bindings)
     with pytest.raises(ValidationError):
         contract.model_validate(
             {
@@ -150,6 +150,19 @@ def test_old_release_without_planning_keeps_answer_and_does_not_fallback():
     assert tuple(item.purpose for item in old.policy_bindings("cloud")) == ("answer",)
     with pytest.raises(PurposeModelUnavailable):
         old.model_binding("analysis_planning", "cloud", "alternate")
+    with pytest.raises(PurposeModelUnavailable):
+        old.model_binding("document_topics", "cloud")
+
+
+def test_document_topics_has_separate_binding_and_no_chat_recipient():
+    old = snapshot(planning=True)
+    payload = old.release.model_dump()
+    topic = dict(payload["purpose_bindings"][-1], purpose_id="document_topics", model_entry_id="alternate")
+    payload["purpose_bindings"] = (*payload["purpose_bindings"], topic)
+    bound = PublishedModelSnapshot(ModelAccessReleaseV1.model_validate(payload), 1, ())
+    assert bound.model_binding("document_topics", "cloud")[1].model_entry_id == "alternate"
+    assert "document_topics" not in {b.purpose for b in bound.policy_bindings("cloud")}
+    assert "document_topics" in {b.purpose for b in bound.policy_bindings("cloud", include_document_topics=True)}
 
 
 def test_answer_selection_and_other_mode_cannot_change_the_planning_binding():

@@ -43,7 +43,17 @@ async function setup(page: Page, conflict = false, seed?: ModelAccessDraftV1, re
       return route.fulfill({ json: draft });
     }
     if (endpoint === "/draft") return route.fulfill({ json: draft });
-    if (endpoint === "/draft/validate") { operations.push("validate"); return route.fulfill({ json: { status: "ready", draft_revision: draft.revision, issues: [] } }); }
+    if (endpoint === "/draft/validate") {
+      operations.push("validate");
+      const issues = draft.purpose_bindings.flatMap((binding, index) => {
+        if (binding.purpose_id !== "answer" && binding.purpose_id !== "query_understanding") return [];
+        const model = draft.models.find(item => item.model_entry_id === binding.model_entry_id);
+        const passed = probes.some(probe => probe.model_id === model?.model_id &&
+          probe.connection_id === model?.connection_id && probe.purpose_id === binding.purpose_id);
+        return passed ? [] : [{ code: "MODEL_TEST_REQUIRED", field_path: `purpose_bindings.${index}` }];
+      });
+      return route.fulfill({ json: { status: issues.length ? "validation_failed" : "ready", draft_revision: draft.revision, issues } });
+    }
     if (endpoint === "/connection-tests") { probes.push(request.postDataJSON()); operations.push("test"); return route.fulfill({ json: { test_id: "test-1", status: "passed", checked_at: "2026-09-14T00:00:00Z", expires_at: "2026-09-14T00:15:00Z", connection_fingerprint: "test-fingerprint" } }); }
     if (endpoint === "/releases" && request.method() === "POST") {
       operations.push("publish");
@@ -99,8 +109,7 @@ for (const failSave of [false, true]) {
   });
 }
 async function fillConnection(page: Page) {
-  await page.getByRole("button", { name: "添加模型服务", exact: true }).first().click();
-  await select(page, "供应商", "测试兼容服务");
+  await openProvider(page, "测试兼容服务");
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await fillSelectedModel(page, 1, "synthetic-model");
@@ -230,7 +239,7 @@ for (const outcome of ["passed", "test-failed", "validation-failed"] as const) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(writes).toHaveLength(2);
     if (outcome === "passed") {
-      await expect(page.getByText("新配置已发布；网络服务开放后，新会话将使用该版本。")).toBeVisible();
+      await expect(page.locator(".notice-success")).toHaveText("新配置已发布；网络服务开放后，新会话将使用该版本。");
       expect(operations).toEqual(["save", "save", "validate", "test", "test", "validate", "test", "publish"]);
       expect(probes.filter(probe => probe.model_id === "glm-5.1" && probe.purpose_id === "answer")).toHaveLength(1);
       for (const width of [1280, 1600, 1920]) {
@@ -244,6 +253,8 @@ for (const outcome of ["passed", "test-failed", "validation-failed"] as const) {
       await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText("GLM-5.1");
     } else {
       await expect(page.getByRole("alert")).toContainText(outcome === "test-failed" ? "保存版本核验失败" : "暂不能发布");
+      await expect(page.getByRole("alert")).toHaveClass("error");
+      await expect(page.locator(".notice-success")).toHaveCount(0);
       expect(operations).not.toContain("publish");
       await expect(page.getByText("有待启用的修改", { exact: true })).toBeVisible();
       if (outcome === "validation-failed") expect(probes).toHaveLength(0);
@@ -326,7 +337,7 @@ test("account discovery in model selection adds multiple models without automati
   await expectSelectedModel(page, 2, "test-chat-b");
   await page.screenshot({ path: testInfo.outputPath("model-discovery.png"), fullPage: true });
   await page.getByRole("button", { name: "仅保存并测试", exact: true }).click();
-  await expect(page.getByText("保存版本连接测试通过，尚未发布。")).toBeVisible();
+  await expect(page.locator(".notice-success")).toHaveText("保存版本连接测试通过，尚未发布。");
   expect(writes[0].connections[0].models.map(model => model.model_id)).toEqual(["test-chat-a", "test-chat-b"]);
   expect(probes.map(probe => probe.model_id)).toEqual(["test-chat-a", "test-chat-b"]);
 });
@@ -429,7 +440,7 @@ test("simple model setup saves and tests once, then publishes the default model"
   expect(writes).toHaveLength(2);
   expect(writes[1].purpose_bindings.length).toBeGreaterThan(1);
   expect(writes[1].purpose_bindings.every(binding => binding.network_mode === "connected" && binding.model_entry_id === "model-0-0")).toBe(true);
-  expect(operations).toEqual(["save", "test", "save", "validate", "test", "test", "publish"]);
+  expect(operations).toEqual(["save", "test", "save", "validate", "test", "publish"]);
   expect(new Set(probes.filter(probe => probe.purpose_id).map(probe => probe.purpose_id))).toEqual(new Set(["answer", "query_understanding"]));
   await expect(page.locator(".service-name")).toContainText("配置已发布");
   await expect(page.getByRole('button', { name: '保存并发布', exact: true })).toHaveCount(0);
@@ -455,6 +466,21 @@ test("conflict retains inputs only in the open form and restores focus on cancel
   await page.getByLabel("API Key", { exact: true }).press("Escape");
   await expect(page.getByRole("dialog", { name: "添加模型服务" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "添加模型服务", exact: true }).first()).toBeFocused();
+});
+
+test("restoring published embeddings leaves the planning model and live release intact", async ({ page }) => {
+  const { writes, operations } = await setup(page, false, existingConfiguration(), true);
+  await page.getByRole("tab", { name: "用途分配", exact: true }).click();
+  const embedding = page.getByRole("combobox", { name: "向量化 云端问答", exact: true });
+  const original = await embedding.textContent();
+  await select(page, "向量化 云端问答", "未配置");
+  await page.getByRole("button", { name: "恢复已发布的向量化分配" }).click();
+  await expect(embedding).toHaveText(original!);
+  await page.getByRole("button", { name: "保存用途分配", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].purpose_bindings.find(b => b.purpose_id === "analysis_planning")?.timeout_seconds).toBe(120);
+  expect(writes[0].purpose_bindings.find(b => b.purpose_id === "embedding")?.model_entry_id).toBe("saved-embedding");
+  expect(operations).not.toContain("publish");
 });
 
 test("viewing another scenario does not dirty configuration and publishing waits for the drawer to close", async ({ page }) => {

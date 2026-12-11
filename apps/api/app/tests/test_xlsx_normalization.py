@@ -46,6 +46,10 @@ def test_attachment_formula_projection_preserves_types_without_changing_kb_value
     assert kb_before.tables[0].raw_matrix[1] == ['', '0', '=1+1', '7']
     assert attachment.tables[0].raw_matrix[1] == [
         '[公式：=SUM(1,2)；缓存缺失，未计算]', '[公式：=1-1；缓存值：0]', '[文本：=1+1]', '7']
+    from app.domain.ingestion.parsers.full_revision import candidate_topic_full_text
+    from app.domain.ingestion.parsers.router import ParserRouter
+    body = candidate_topic_full_text(path.read_bytes(), **args, local_router=ParserRouter([parser]))
+    assert "\t".join(attachment.tables[0].raw_matrix[1]) in body
     assert parser.parse(str(path), **args) == kb_before
 
 

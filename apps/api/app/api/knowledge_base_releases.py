@@ -14,6 +14,7 @@ from app.api.auth import (
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.knowledge_base.knowledge_base_operations_service import (
     CreateKnowledgeBaseProfileDraftRequest,
+    CandidateTopicReviewRequest,
     KnowledgeBaseCandidateIndexBuildOperationRequest,
     KnowledgeBaseFirstReleaseProfile,
     KnowledgeBaseDocumentCatalog,
@@ -486,20 +487,25 @@ def build_candidate_indexes(
     )
 
 
+class TopicSuggestionsBody(BuildKnowledgeBaseCandidateIndexesBody):
+    review: CandidateTopicReviewRequest | None = None
+
+
 @router.post(
     "/kb/{kb_id}/topic-suggestions",
     response_model=KnowledgeBaseDocumentTopicSuggestions,
 )
 def suggest_document_topics(
     kb_id: str,
-    request: BuildKnowledgeBaseCandidateIndexesBody,
+    request: TopicSuggestionsBody,
     service: OperationsService,
     principal: Principal,
     authorization: Authorization,
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> KnowledgeBaseDocumentTopicSuggestions:
     return _invoke(lambda: service.suggest_topics(
-        KnowledgeBaseCandidateIndexBuildOperationRequest(kb_id=kb_id, **request.model_dump()),
+        KnowledgeBaseCandidateIndexBuildOperationRequest(kb_id=kb_id, **request.model_dump(exclude={"review"})),
+        review=request.review,
         offset=offset, actor_id=principal.user_id, role=authorization,
         credential_kind=principal.credential_kind, auth_session_id=_auth_session_id(principal),
     ))
@@ -625,7 +631,7 @@ def _invoke(operation: Callable[[], _T]) -> _T:
     except KnowledgeBaseOperationsError as exc:
         raise _operation_http_error(
             exc.code, ocr_pages=exc.ocr_pages, xlsx_boundary_review=exc.xlsx_boundary_review,
-            document_name=exc.document_name,
+            document_name=exc.document_name, document_id=exc.document_id,
         ) from None
     except HTTPException:
         raise
@@ -640,7 +646,7 @@ def _auth_session_id(principal: IdentityPrincipal) -> str | None:
 def _operation_http_error(
     code: str, *, ocr_pages: tuple[int, ...] = (),
     xlsx_boundary_review: XlsxTableBoundaryReview | None = None,
-    document_name: str | None = None,
+    document_name: str | None = None, document_id: str | None = None,
 ) -> HTTPException:
     safe_code = KnowledgeBaseOperationsError(code).code
     status_code = {
@@ -652,6 +658,9 @@ def _operation_http_error(
         "KNOWLEDGE_BASE_CHANGE_RETRY_EXHAUSTED": 409,
         "KNOWLEDGE_BASE_RELEASE_CONFLICT": 409,
         "KNOWLEDGE_BASE_WORKFLOW_CONFLICT": 409,
+        "KNOWLEDGE_BASE_TOPIC_MODEL_REQUIRED": 409,
+        "KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE": 422,
+        "KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE": 413,
         "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE": 409,
         "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED": 409,
         "KNOWLEDGE_BASE_TEXT_DECODE_FAILED": 409,
@@ -667,9 +676,15 @@ def _operation_http_error(
         "KNOWLEDGE_BASE_OPERATION_UNAVAILABLE": 503,
     }.get(safe_code, 503)
     message = "knowledge base operation rejected"
-    if safe_code == "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE" and ocr_pages:
+    if safe_code == "KNOWLEDGE_BASE_TOPIC_MODEL_REQUIRED":
+        message = "请先在模型管理中为「文档标签生成」选择云端模型并发布配置。"
+    elif safe_code == "KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE":
+        message = "无法取得本次修订的完整正文，请核对文件解析和 OCR 状态。"
+    elif safe_code == "KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE":
+        message = "完整正文超出所选模型的上下文或单次外发大小限制。可更换长上下文模型或拆分文件。"
+    elif safe_code == "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE" and ocr_pages:
         pages = "、".join(map(str, ocr_pages))
-        source = f"《{document_name}》" if document_name else "PDF"
+        source = f"《{document_name}》" if document_name else "候选文件"
         message = f"{source} 第 {pages} 页的 OCR 未完成，无法构建完整索引。"
     elif safe_code in {"KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE", "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED"}:
         source = f"《{document_name}》" if document_name else "候选文件"
@@ -684,5 +699,6 @@ def _operation_http_error(
         detail={
             "code": safe_code,
             "message": message,
+            **({"document_id": document_id} if document_id else {}),
         },
     )

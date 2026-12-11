@@ -11,6 +11,7 @@ from threading import Timer
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
@@ -20,8 +21,9 @@ from pydantic import AwareDatetime, ValidationError
 
 from app.domain.analytics.sales_provider import (
     ADAPTER_ID, PATH, Contract, Digest, SalesDelegation, SalesProviderError, SalesReceipt,
-    SalesSelection, sales_scope_ref,
+    REFRESH_PATH, SalesPublicationVersion, SalesRefreshDelegation, SalesSelection, sales_scope_ref,
 )
+from app.infrastructure.storage.file_lock import exclusive_file_lock
 
 WIRE_ERRORS = {
     400: {"INVALID_REQUEST"}, 401: {"INVALID_CREDENTIAL"}, 403: {"ACCESS_DENIED", "SCOPE_UNSUPPORTED"},
@@ -49,7 +51,7 @@ def _decode(value):
     return base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True)
 
 
-def sign_delegation(claim: SalesDelegation, key: Ed25519PrivateKey) -> str:
+def sign_delegation(claim: SalesDelegation | SalesRefreshDelegation, key: Ed25519PrivateKey) -> str:
     raw = claim.model_dump_json().encode()
     return _encode(raw) + "." + _encode(key.sign(raw))
 
@@ -70,8 +72,9 @@ def verify_delegation(token: str, key: Ed25519PublicKey, peer_der: bytes, now: d
 
 
 class SalesProviderClient:
-    def __init__(self, binding: ProviderBinding):
+    def __init__(self, binding: ProviderBinding, *, publication_state: Path | None = None):
         self.binding = binding
+        self.publication_state = publication_state
         self.url = urlsplit(binding.endpoint)
         if (self.url.scheme != "https" or not self.url.hostname or self.url.username is not None
                 or self.url.path != PATH or self.url.query or self.url.fragment):
@@ -84,11 +87,80 @@ class SalesProviderClient:
         if not isinstance(self.key, Ed25519PrivateKey):
             raise ValueError("expected an Ed25519 delegation key")
 
+    def active_publication(self) -> SalesPublicationVersion | None:
+        if self.publication_state is None:
+            return None
+        try:
+            version = SalesPublicationVersion.model_validate_json(self.publication_state.read_bytes())
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):
+            raise SalesProviderError("SALES_PROVIDER_INVALID_RECEIPT") from None
+        if version.schema_fingerprint != self.binding.schema_fingerprint or version.data_as_of != self.binding.data_as_of:
+            raise SalesProviderError("SALES_PROVIDER_DEFINITION_CHANGED")
+        return version
+
+    def current_data_version(self) -> str | None:
+        active = self.active_publication()
+        return active.data_version if active else self.binding.data_version
+
+    def refresh(self, *, actor_id, request_id, source_id, binding_version, definition_hash, authorize):
+        state = self.publication_state
+        if state is None:
+            raise SalesProviderError("SALES_PROVIDER_REFRESH_DISABLED", status=503)
+        lock = exclusive_file_lock(state.with_suffix(".lock"))
+        try:
+            with lock:
+                authorize()
+                version = self._prepare_publication(actor_id, request_id)
+                if (version.request_id != request_id or version.source_id != source_id
+                        or version.binding_version != binding_version or version.definition_hash != definition_hash
+                        or version.schema_fingerprint != self.binding.schema_fingerprint
+                        or version.data_as_of != self.binding.data_as_of):
+                    raise SalesProviderError("SALES_PROVIDER_INVALID_RECEIPT")
+                temp = state.with_name(state.name + "." + uuid4().hex + ".tmp")
+                try:
+                    temp.write_text(version.model_dump_json(), encoding="utf-8")
+                    authorize()
+                    temp.replace(state)
+                finally:
+                    temp.unlink(missing_ok=True)
+                return version
+        except BlockingIOError:
+            raise SalesProviderError("SALES_PROVIDER_REFRESH_IN_PROGRESS", status=409) from None
+
+    def _prepare_publication(self, actor_id, request_id):
+        now = datetime.now(UTC)
+        claim = SalesRefreshDelegation(iss="dhe", aud="business-sales-publication", sub=actor_id,
+            request_id=request_id, certificate_sha256=self.fingerprint, issued_at=now, expires_at=now + timedelta(seconds=60))
+        conn = http.client.HTTPSConnection(self.url.hostname, self.url.port, timeout=60, context=self.tls)
+        try:
+            conn.request("POST", REFRESH_PATH, b"{}", {"Content-Type": "application/json", "X-Request-ID": request_id,
+                "Authorization": "Bearer " + sign_delegation(claim, self.key)})
+            response = conn.getresponse()
+            raw = response.read(8193)
+            if len(raw) > 8192:
+                raise SalesProviderError("SALES_PROVIDER_INVALID_RECEIPT")
+            if response.status != 200:
+                code = {403: "ACCESS_DENIED", 404: "REFRESH_DISABLED", 409: "REFRESH_IN_PROGRESS",
+                        504: "QUERY_TIMEOUT"}.get(response.status, "SERVICE_UNAVAILABLE")
+                raise SalesProviderError("SALES_PROVIDER_" + code, status=response.status if response.status in {403,409,504} else 503)
+            if datetime.now(UTC) >= claim.expires_at:
+                raise SalesProviderError("SALES_PROVIDER_QUERY_TIMEOUT", status=504)
+            return SalesPublicationVersion.model_validate_json(raw)
+        except (OSError, http.client.HTTPException):
+            raise SalesProviderError("SALES_PROVIDER_SERVICE_UNAVAILABLE") from None
+        except ValueError:
+            raise SalesProviderError("SALES_PROVIDER_INVALID_RECEIPT") from None
+        finally:
+            conn.close()
+
     def query(self, *, resolved, node_id, start, end, definition_hash, cancellation):
         grant = resolved.scope_grant
-        if self.binding.data_version is None:
+        version = self.current_data_version()
+        if version is None:
             raise SalesProviderError("SALES_PROVIDER_SNAPSHOT_NOT_READY")
-        if resolved.provider_data_version != self.binding.data_version:
+        if resolved.provider_data_version != version:
             raise SalesProviderError("SALES_PROVIDER_DATA_VERSION_UNAVAILABLE")
         if grant.authorized_entity_ids or resolved.resolved_policies.entity_ids or resolved.report_window is not None:
             raise SalesProviderError("SALES_PROVIDER_SCOPE_UNSUPPORTED")

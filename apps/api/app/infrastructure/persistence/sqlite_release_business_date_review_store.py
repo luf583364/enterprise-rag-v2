@@ -178,22 +178,27 @@ class SqliteReleaseBusinessDateReviewStore:
     def publication_dates(
         self, kb_id: str, release_id: str, release_hash: str, content_id: str, content_hash: str,
     ) -> dict[tuple[str, str, str], tuple[date, ValidityTerm | None]]:
+        review = self._publication_review(kb_id, release_id, release_hash, content_id, content_hash)
+        terms = review.validity_terms if isinstance(review, ReleaseDocumentReviewV3) else {}
+        return {(e.document_id, e.revision_id, e.content_hash): (e.effective_date, terms.get(e.document_id))
+                for e in review.entries} if review is not None else {}
+
+    def publication_topics(self, kb_id: str, release_id: str, release_hash: str, content_id: str, content_hash: str):
+        review = self._publication_review(kb_id, release_id, release_hash, content_id, content_hash)
+        return {(e.document_id, e.revision_id, e.content_hash): e.topics for e in review.topic_entries
+                } if isinstance(review, ReleaseDocumentReviewV2) else {}
+
+    def _publication_review(self, kb_id, release_id, release_hash, content_id, content_hash):
         with self._sessions() as session:
             kb = session.get(KnowledgeBaseRow, kb_id)
             if kb is None or kb.active_release_id != release_id:
                 raise ValueError("BUSINESS_DATE_REVIEW_RELEASE_MISMATCH")
             row = session.get(ReleaseBusinessDateReviewRow, (kb_id, release_id))
             if row is None:
-                return {}
+                return None
             if (row.release_manifest_hash, row.content_version_id, row.content_manifest_hash) != (release_hash, content_id, content_hash):
                 raise ValueError("BUSINESS_DATE_REVIEW_CONTENT_MISMATCH")
-            review = self._sealed_review(row)
-            terms = review.validity_terms if isinstance(review, ReleaseDocumentReviewV3) else {}
-            return {
-                (entry.document_id, entry.revision_id, entry.content_hash):
-                    (entry.effective_date, terms.get(entry.document_id))
-                for entry in review.entries
-            }
+            return self._sealed_review(row)
 
     @staticmethod
     def _sealed_review(row: ReleaseBusinessDateReviewRow) -> ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2:

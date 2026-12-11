@@ -401,6 +401,7 @@ class ExactLfRuntimeClosureProvider:
         schema_preflight: LfOracleSchemaFingerprintPreflight,
         published_sales_fingerprint: str | None = None,
         sales_data_version: str | None = None,
+        current_sales_version: Callable[[], str | None] | None = None,
     ) -> None:
         if type(profile_registry) is not FileSystemAnalyticsDataProfileRegistry:
             raise TypeError("LF runtime requires the filesystem DataProfile registry")
@@ -414,6 +415,7 @@ class ExactLfRuntimeClosureProvider:
         self._preflight = schema_preflight
         self._sales_fingerprint = published_sales_fingerprint
         self._sales_data_version = sales_data_version
+        self._current_sales_version = current_sales_version
 
     def resolve(
         self,
@@ -447,13 +449,20 @@ class ExactLfRuntimeClosureProvider:
                     raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_CONTRACT_INVALID")
                 if start.replace(day=1) < first_month or (end - timedelta(days=1)).replace(day=1) > last_month:
                     raise LfAnalyticsPeriodOutsideCoverageError(start, end, first_month, last_month)
+        data_version = self._sales_data_version if policy.source_id == LF_SALES_SOURCE_ID else None
         if provider_backed:
             from app.domain.analytics.sales_provider import QUERY_ID
             if query_id != QUERY_ID:
                 raise LfRuntimeClosureError("SALES_PROVIDER_SCOPE_UNSUPPORTED")
             if not self._sales_fingerprint:
                 raise LfRuntimeClosureError("SALES_PROVIDER_SERVICE_UNAVAILABLE")
-            if not self._sales_data_version:
+            if self._current_sales_version:
+                from app.domain.analytics.sales_provider import SalesProviderError
+                try:
+                    data_version = self._current_sales_version()
+                except SalesProviderError as exc:
+                    raise LfRuntimeClosureError(exc.code) from None
+            if not data_version:
                 raise LfRuntimeClosureError("SALES_PROVIDER_SNAPSHOT_NOT_READY")
             fingerprint = self._sales_fingerprint
         else:
@@ -467,7 +476,7 @@ class ExactLfRuntimeClosureProvider:
             schema_fingerprint=fingerprint,
             row_policy_refs=row_policy_refs,
             field_policy_refs=field_policy_refs,
-            provider_data_version=self._sales_data_version if policy.source_id == LF_SALES_SOURCE_ID else None,
+            provider_data_version=data_version,
         )
 
     def published_profile(self, query_id: str) -> SingleSourceDataProfileV1:

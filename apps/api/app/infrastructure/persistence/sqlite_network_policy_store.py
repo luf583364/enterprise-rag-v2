@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import uuid4
 from hashlib import sha256
@@ -713,6 +713,37 @@ class SQLiteNetworkPolicyStore:
                     if len(result) > 1000:
                         raise NetworkPolicyStoreError("egress_source_denied")
         return tuple(result)
+
+    def topic_confirmation(self, scope: NetworkPolicyScope, *, actor_id: str, proof: str,
+                           document_id: str, destination_id: str, confirmation_id: str | None) -> str:
+        """Persist the disclosure and atomically consume it once, including across workers."""
+        now = datetime.now(UTC)
+        with self._sessions.begin() as session:
+            revision = self._ensure_state(session, scope).revision
+            if confirmation_id is None:
+                event_id = uuid4().hex
+                operation = "kb_topic_disclosure"
+            else:
+                preview = session.get(NetworkPolicyAuditRow, confirmation_id)
+                if (preview is None or preview.operation != "kb_topic_disclosure"
+                        or preview.workspace_id != scope.workspace_id or preview.data_profile_version != scope.data_profile_version
+                        or preview.actor_id != actor_id or preview.object_id != proof
+                        or preview.policy_revision != revision
+                        or not now - timedelta(minutes=5) <= datetime.fromisoformat(preview.created_at) <= now):
+                    raise NetworkPolicyStoreError("topic_confirmation_stale")
+                event_id = sha256(("kb-topic-confirm:" + confirmation_id).encode()).hexdigest()[:32]
+                operation = "kb_topic_confirmed"
+            result = session.execute(insert(NetworkPolicyAuditRow).values(
+                event_id=event_id, workspace_id=scope.workspace_id, data_profile_version=scope.data_profile_version,
+                actor_id=actor_id, request_id=confirmation_id or event_id, trace_id=document_id,
+                operation=operation, object_id=proof, policy_revision=revision,
+                outcome="completed", created_at=now.isoformat(),
+            ).on_conflict_do_nothing(index_elements=["event_id"]))
+            if result.rowcount != 1:
+                raise NetworkPolicyStoreError("topic_confirmation_stale")
+            self._audit(session, scope, actor_id, confirmation_id or event_id, document_id,
+                        "kb_topic_recipient", destination_id, revision)
+            return event_id
 
     def record_decision(
         self,

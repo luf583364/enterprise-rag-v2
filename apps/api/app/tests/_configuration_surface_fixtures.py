@@ -119,6 +119,7 @@ _ENABLED_FLAGS = (
     "multi_goal_report_delivery_v1",
     "multi_goal_report_artifact_v1",
     "kb_document_topics_v1",
+    "kb_topic_send_confirmation_v1",
     "attachment_document_template_v1",
     "attachment_analysis_reuse_v1",
     "conversation_title_generation_v1",

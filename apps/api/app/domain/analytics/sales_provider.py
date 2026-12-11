@@ -10,6 +10,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 
 QUERY_ID = "sales_amount_total_by_month"
 PATH = "/v1/sales/metrics/query"
+REFRESH_PATH = "/v1/sales/publications/prepare"
 ADAPTER_ID = "business-sales-provider"
 PROVIDER_ERROR_MESSAGES = {
     "SALES_PROVIDER_ACCESS_DENIED": "业务数据服务拒绝了此次销售额查询，请核对账号的有效数据范围",
@@ -129,6 +130,27 @@ class SalesDelegation(Contract):
     selection: SalesSelection
     issued_at: AwareDatetime
     expires_at: AwareDatetime
+
+
+class SalesRefreshDelegation(Contract):
+    iss: Literal["dhe"]
+    aud: Literal["business-sales-publication"]
+    sub: Identifier
+    request_id: Identifier
+    certificate_sha256: Digest
+    issued_at: AwareDatetime
+    expires_at: AwareDatetime
+
+
+class SalesPublicationVersion(Contract):
+    data_version: Digest
+    schema_fingerprint: Digest
+    data_as_of: AwareDatetime
+    source_id: Identifier
+    binding_version: Identifier
+    definition_hash: Digest
+    refreshed_at: AwareDatetime
+    request_id: Identifier
 
 
 class SalesProviderError(RuntimeError):

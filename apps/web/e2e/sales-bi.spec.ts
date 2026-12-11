@@ -66,6 +66,39 @@ async function authenticate(page: Page, capabilities = ["business.analytics.exec
   });
 }
 
+test("sales administrator refreshes the monthly publication and sees its last successful update", async ({ page }) => {
+  await authenticate(page, ["business.analytics.execute", "system.platform.manage"]);
+  await page.route("**/api/data/query-rules", route => route.fulfill({ json: [rule()] }));
+  const initial = { enabled: true, data_version: null, refreshed_at: null };
+  const updated = { enabled: true, data_version: "d".repeat(64), refreshed_at: "2026-12-09T01:02:03Z" };
+  let attempts = 0, queries = 0;
+  await page.route("**/api/admin/sales/publication", route => route.fulfill({ json: attempts ? updated : initial }));
+  await page.route("**/api/admin/sales/publication/refresh", route => {
+    expect(route.request().method()).toBe("POST");
+    attempts += 1;
+    return attempts === 1 ? route.fulfill({ json: updated }) : route.fulfill({ status: 503, json: { detail: "SALES_PROVIDER_SERVICE_UNAVAILABLE" } });
+  });
+  await page.route("**/api/data/sales/query", route => {
+    queries += 1;
+    return route.fulfill({ json: { ...route.request().postDataJSON(), schema_version: "sales-data-result.v1",
+      source_id: "synthetic-lf", request_id: "demo", trace_id: "demo", answer_view: answerView() } });
+  });
+  await page.goto("/sales-bi");
+  const button = page.getByRole("button", { name: "更新销售数据" });
+  await expect(page.getByText("尚无已发布的销售额快照")).toBeVisible();
+  await button.click();
+  const timestamp = page.getByText(/上次成功更新/);
+  await expect(timestamp).toBeVisible();
+  await expect.poll(() => queries).toBeGreaterThan(0);
+  const display = await timestamp.textContent();
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("业务端未完成更新");
+  await expect(timestamp).toHaveText(display!);
+  await page.getByRole("button", { name: "重新读取状态" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(attempts).toBe(2);
+});
+
 test("period sales ranks update after requery and a week spans Monday through Sunday", async ({ page }) => {
   await authenticate(page);
   const volume = { ...rule("period_sales_volume"), display_name: "销售量（按牌号）" };
@@ -226,6 +259,7 @@ test("logistics overview presents two exact metrics, monthly charts and tables w
   await expect(page.getByLabel("物流月度明细", { exact: true })).toContainText("5812 票");
   await expect(page.getByLabel("物流月度明细", { exact: true })).not.toContainText("count");
   await expect(page.locator(".logistics-kpi canvas")).toHaveCount(0);
+  await shipmentDetail.locator(".result-table__head").hover();
   await shipmentDetail.getByRole("button", { name: "展开" }).click();
   await expect(page.getByRole("dialog")).toContainText("5812 票");
   await page.keyboard.press("Escape");
@@ -599,6 +633,43 @@ test("sales BI stays unchanged while idle and rechecks permission without remoun
   expect(queries).toBe(1);
 });
 
+for (const isRule of [false, true]) {
+  test(`custom grant expiry can be selected and saved on ${isRule ? "query catalog" : "data sources"}`, async ({ page }) => {
+    await authenticate(page, ["system.runtime.read", "authorization.grant.read", "authorization.grant.manage", "identity.department.read"]);
+    await page.route("**/api/admin/departments", route => route.fulfill({ json: [{ department_id: "finance", display_name: "财务部", status: "ACTIVE" }] }));
+    const grants = isRule ? "**/api/admin/data-query-rules/sales_amount_total/grants" : "**/api/admin/database-sources/synthetic/grants";
+    await page.route(isRule ? "**/api/admin/query-catalog" : "**/api/admin/datasources", route => route.fulfill({ json: [] }));
+    await page.route(isRule ? "**/api/admin/data-query-rules" : "**/api/admin/database-sources", route => route.fulfill({
+      json: isRule ? [rule()] : [{ source_id: "synthetic", display_name: "测试来源", status: "enabled", source_kind: "analytics_source", capabilities: [] }],
+    }));
+    await page.route(grants, route => route.fulfill({ json: route.request().method() === "POST" ? route.request().postDataJSON() : [] }));
+    await page.goto(isRule ? "/admin/query-catalog" : "/admin/datasources");
+    async function choose(name: string, option: string) {
+      await page.getByRole("combobox", { name, exact: true }).click();
+      await page.getByRole("option", { name: option, exact: true }).click();
+    }
+    await choose(isRule ? "规则授权对象" : "授权对象", "财务部");
+    await choose(isRule ? "操作原因" : "授权原因", "业务数据核对");
+    await choose(isRule ? "规则授权有效期" : "授权有效期", "指定截止时间");
+    const save = page.getByRole("button", { name: isRule ? "保存规则授权" : "保存查询授权", exact: true });
+    await expect(save).toBeDisabled();
+    const year = await page.evaluate(() => new Date().getFullYear() + 1);
+    await choose("截止年份", year + "年");
+    await choose("截止月份", "01月");
+    await choose("截止日", "31日");
+    await choose("截止月份", "02月");
+    await expect(save).toBeDisabled();
+    await choose("截止日", "28日");
+    await choose("截止小时", "09时");
+    await choose("截止分钟", "07分");
+    const expected = await page.evaluate(y => new Date(y, 1, 28, 9, 7).toISOString(), year);
+    const post = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/grants"));
+    await save.click();
+    expect((await post).postDataJSON()).toMatchObject({ valid_until: expected, grant_reason: "业务数据核对", subject_id: "finance" });
+    await expect(page.getByRole("status")).toContainText("授权已保存");
+  });
+}
+
 test("query catalog manages rule state and department and personal grants with revisions", async ({ page }) => {
   await authenticate(page, ["authorization.grant.read", "authorization.grant.manage", "identity.department.read", "identity.user.read"]);
   await page.route("**/api/admin/query-catalog", route => route.fulfill({ status: 403, json: { detail: "旧查询目录无权读取" } }));
@@ -623,9 +694,11 @@ test("query catalog manages rule state and department and personal grants with r
   });
   await page.goto("/admin/query-catalog");
   await expect(page.getByRole("heading", { name: "数据查询规则与权限" })).toBeVisible();
-  await page.getByLabel("操作原因").fill("开发阶段规则验证"); await page.getByRole("button", { name: "停用规则", exact: true }).click();
+  await page.getByRole("combobox", { name: "操作原因", exact: true }).click();
+  await page.getByRole("option", { name: "规则维护", exact: true }).click();
+  await page.getByRole("button", { name: "停用规则", exact: true }).click();
   await expect(page.getByLabel("规则状态")).toContainText("已停用");
-  expect(writes[0]).toMatchObject({ enabled: false, expected_revision: 4, definition_hash: "a".repeat(64), reason: "开发阶段规则验证" });
+  expect(writes[0]).toMatchObject({ enabled: false, expected_revision: 4, definition_hash: "a".repeat(64), reason: "规则维护" });
   await page.getByRole("combobox", { name: "规则授权对象", exact: true }).click(); await page.getByRole("option", { name: "销售部" }).click();
   await page.getByRole("button", { name: "保存规则授权", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("规则授权已保存"); expect(writes[1]).toMatchObject({ subject_type: "DEPARTMENT", subject_id: "dept-sales", expected_revision: -1, valid_until: null });
@@ -635,13 +708,9 @@ test("query catalog manages rule state and department and personal grants with r
   await page.getByLabel("搜索人员", { exact: true }).fill("验证"); await page.getByRole("button", { name: "搜索人员", exact: true }).click();
   await page.getByRole("combobox", { name: "规则授权对象", exact: true }).click(); await page.getByRole("option", { name: "验证人员（synthetic-person）", exact: true }).click();
   await expect(page.getByRole("button", { name: "保存规则授权", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "规则授权到期时间，未选择", exact: true }).click();
-  const calendar = page.getByRole("dialog", { name: "规则授权到期时间 · 选择日期与时间", exact: true });
-  await calendar.locator(".date-picker__month").click(); await calendar.getByLabel("年份").fill("2099");
-  await calendar.getByRole("button", { name: "1 月", exact: true }).click();
-  await calendar.getByRole("button", { name: "2099年1月1日", exact: true }).click();
-  await calendar.getByLabel("小时", { exact: true }).fill("12"); await calendar.getByLabel("分钟", { exact: true }).fill("00");
-  await calendar.getByRole("button", { name: "确定", exact: true }).click();
+  await page.getByRole("combobox", { name: "规则授权有效期", exact: true }).click();
+  await expect(page.getByRole("option", { name: "长期有效", exact: true })).toHaveCount(0);
+  await page.getByRole("option", { name: "自保存起 7 天", exact: true }).click();
   await page.getByRole("button", { name: "保存规则授权", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("规则授权已保存"); expect(writes[3]).toMatchObject({ subject_type: "USER", subject_id: "person-1", expected_revision: -1 }); expect(writes[3].valid_until).toBeTruthy();
 });
@@ -686,7 +755,9 @@ test("a new rule definition can be explicitly confirmed and the existing authori
   });
   await page.goto("/admin/query-catalog");
   await expect(page.getByLabel("规则状态")).toContainText("来源就绪");
-  await page.getByLabel("操作原因").fill("已核对当前规则口径并确认启用");
+  await page.getByRole("combobox", { name: "操作原因", exact: true }).click();
+  await page.getByRole("option", { name: "其他原因", exact: true }).click();
+  await page.getByLabel("补充原因").fill("已核对当前规则口径并确认启用");
   await page.getByRole("button", { name: "确认当前定义并启用", exact: true }).click();
   expect(confirmation).toMatchObject({ enabled: true, expected_revision: 4, definition_hash: "a".repeat(64) });
   await page.getByRole("combobox", { name: "规则授权对象类型", exact: true }).click(); await page.getByRole("option", { name: "个人", exact: true }).click();

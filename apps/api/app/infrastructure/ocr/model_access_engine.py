@@ -57,7 +57,7 @@ def _long_image_parts(image: bytes, width: int, height: int):
     """Cut only at full-width white gutters, preserving every source pixel in order."""
     from PIL import Image, ImageOps
 
-    target = max(width * 2, (height + 7) // 8)
+    target = max(width, (height + 7) // 8)
     with Image.open(BytesIO(image)) as original:
         # Use the original colors for the crops; the mask only locates white rows.
         gray = original.convert("L")
@@ -68,15 +68,23 @@ def _long_image_parts(image: bytes, width: int, height: int):
                 rows = list(indices)
                 if rows[0] and rows[-1] < height - 1 and len(rows) >= max(4, width // 100):
                     gutters.append((len(rows), (rows[0] + rows[-1]) // 2))
-        cuts = [0]
-        while height - cuts[-1] > target * 1.5 and len(cuts) < 8:
-            options = [(size, y) for size, y in gutters if target // 2 <= y - cuts[-1] <= target * 1.25]
+        cuts = [0, height]
+        while len(cuts) < 9:
+            # Split the longest remaining region at a wide interior gutter first.
+            options = []
+            for top, bottom in zip(cuts, cuts[1:]):
+                span = bottom - top
+                if span > target * 1.5:
+                    options.extend(
+                        (span, size, -abs(2 * y - top - bottom), y)
+                        for size, y in gutters if top + span // 4 < y < bottom - span // 4
+                    )
             if not options:
                 break
-            cuts.append(max(options)[1])
-        if len(cuts) == 1:
+            cuts.append(max(options)[-1])
+            cuts.sort()
+        if len(cuts) == 2:
             return
-        cuts.append(height)
         for top, bottom in zip(cuts, cuts[1:]):
             buffer = BytesIO()
             original.crop((0, top, width, bottom)).save(buffer, format="PNG")

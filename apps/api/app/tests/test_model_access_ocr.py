@@ -7,6 +7,7 @@ import struct
 import zlib
 import sys
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from types import SimpleNamespace
 
 import fitz
@@ -123,7 +124,8 @@ def test_long_candidate_image_keeps_all_parts_on_one_source_page(tmp_path, empty
         return
     (page,) = h.engine.recognize(str(path), content_type="image/png").pages
     parts = h.calls[::2]
-    assert len(parts) > 1 and sum(part.height for part in parts) == img.height
+    assert 1 < len(parts) <= 8 and max(part.height for part in parts) <= img.width * 1.5
+    assert b"".join(Image.open(BytesIO(part.image)).tobytes() for part in parts) == img.tobytes()
     assert page.page == 1 and page.text.splitlines() == [str(i + 1) for i in range(len(parts))]
     assert all(part.width == img.width and part.page_number == 1 for part in parts)
     assert all(part.source.content_hash == hashlib.sha256(path.read_bytes()).hexdigest() for part in parts)

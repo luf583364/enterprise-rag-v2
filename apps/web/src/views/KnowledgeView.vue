@@ -38,6 +38,7 @@ import type { AdminFile, AdminKb, FileChunksResponse, IngestionJob } from "@/typ
 import type {
   KnowledgeBaseChangeJob,
   KnowledgeBaseDocumentCatalog,
+  KnowledgeBaseDocumentTopicSuggestions,
   KnowledgeBaseLegacyImportPreview,
   KnowledgeBaseProfileSuggestion,
   KnowledgeBasePublishReadiness,
@@ -90,7 +91,6 @@ interface UploadQueueItem {
   id: string;
   kbId: string;
   file: File;
-  company: string;
   status: UploadQueueStatus;
   jobId: string | null;
   error: string | null;
@@ -138,7 +138,6 @@ const publishedKnowledgeProfiles = ref<Record<string, ReadableKnowledgeBase>>({}
 
 const newKbId = ref("");
 const newKbName = ref("");
-const docCompany = ref("");
 const uploadInputRef = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
 const uploadItems = ref<UploadQueueItem[]>([]);
@@ -161,7 +160,7 @@ const legacyImportLoading = ref(false);
 const publishLoading = ref(false);
 const publishError = ref<string | null>(null);
 const publishResult = ref<KnowledgeBasePublishResult | null>(null);
-const publishEmbeddingOptions = ref<ActiveEmbeddingSelection[]>([]);
+const publishEmbeddingOptions = ref<(ActiveEmbeddingSelection & { modelLabel: string })[]>([]);
 const publishEmbeddingNetworkMode = ref<ActiveEmbeddingSelection["network_mode"] | "">("");
 function selectPublishEmbeddingNetworkMode(value: AppSelectValue): void {
   const selection = publishEmbeddingOptions.value.find((item) => item.network_mode === value);
@@ -183,6 +182,10 @@ const unapprovedTopicDocuments = ref(new Set<string>());
 const topicSuggestionLoading = ref(false);
 const topicSuggestionError = ref(false);
 const topicSuggestionRetry = ref(0);
+const topicDisclosure = ref<KnowledgeBaseDocumentTopicSuggestions["disclosure"]>(null);
+const topicReviewBusy = ref(false);
+const topicReviewNotice = ref("");
+let topicReviewController: AbortController | undefined;
 const candidateReviewDocuments = computed(() =>
   documentCatalog.value?.content_version_id === publishReadiness.value?.candidate_content_version_id
     ? documentCatalog.value?.documents ?? []
@@ -438,10 +441,14 @@ watch([
   showPublishDialog, () => store.selectedKbId,
   () => publishReadiness.value?.candidate_content_version_id,
   () => publishReadiness.value?.candidate_content_manifest_hash,
-  publishEmbeddingNetworkMode, topicSuggestionRetry,
+  publishEmbeddingNetworkMode, topicSuggestionRetry, () => publishEmbeddingSelection.value?.model_access_snapshot_id,
 ], (_, previous, onCleanup) => {
   const controller = new AbortController();
   onCleanup(() => controller.abort());
+  onCleanup(() => topicReviewController?.abort());
+  topicDisclosure.value = null;
+  topicReviewNotice.value = "";
+  topicReviewBusy.value = false;
   suggestedTopics.value = {};
   unapprovedTopicDocuments.value.clear();
   topicSuggestionLoading.value = false;
@@ -745,17 +752,13 @@ async function loadActiveEmbeddingOptions(): Promise<void> {
       return;
     }
     const release = await modelAccessApi.release(activeReleaseId);
-    const modes = [
-      ...new Set(
-        release.purpose_bindings
-          .filter((binding) => binding.purpose_id === "embedding")
-          .map((binding) => binding.network_mode),
-      ),
-    ];
-    publishEmbeddingOptions.value = modes.map((network_mode) => ({
-      model_access_snapshot_id: activeReleaseId,
-      network_mode,
-    }));
+    publishEmbeddingOptions.value = release.purpose_bindings
+      .filter((binding) => binding.purpose_id === "embedding")
+      .map(binding => {
+        const model = release.models.find(item => item.model_entry_id === binding.model_entry_id);
+        return { model_access_snapshot_id: activeReleaseId, network_mode: binding.network_mode,
+          modelLabel: model?.display_name || model?.model_id || binding.model_entry_id };
+      });
     if (publishEmbeddingOptions.value.length === 1) {
       publishEmbeddingNetworkMode.value = publishEmbeddingOptions.value[0].network_mode;
     } else if (publishEmbeddingOptions.value.length === 0) {
@@ -781,19 +784,63 @@ function documentTopicText(documentId: string): string {
   return publishDocumentTopics.value[documentId] ?? suggestedTopics.value[documentId] ?? "";
 }
 
-async function loadTopicSuggestions(signal: AbortSignal): Promise<void> {
-  const kbId = store.selectedKbId;
+function topicRequest() {
   const readiness = publishReadiness.value;
   const embedding = publishEmbeddingSelection.value;
-  if (!kbId || !embedding || !readiness?.document_topic_suggestion_enabled
+  if (!embedding || !readiness?.document_topic_suggestion_enabled
     || !readiness.candidate_content_version_id || !readiness.candidate_content_manifest_hash) return;
-  const request = {
-    ...embedding,
+  return {
+    model_access_snapshot_id: embedding.model_access_snapshot_id,
+    network_mode: embedding.network_mode,
     content_version_id: readiness.candidate_content_version_id,
     expected_content_manifest_hash: readiness.candidate_content_manifest_hash,
     expected_active_release_id: readiness.expected_active_release_id,
     expected_row_version: readiness.expected_row_version,
   };
+}
+
+async function reviewDocumentTopics(documentId: string, revisionId: string, confirmationId?: string) {
+  const request = topicRequest();
+  const kbId = store.selectedKbId;
+  if (!request || !kbId || topicReviewBusy.value || publishLoading.value) return;
+  const controller = new AbortController();
+  topicReviewController = controller;
+  topicReviewBusy.value = true;
+  const previousEdit = publishDocumentTopics.value[documentId];
+  topicDisclosure.value = null;
+  topicReviewNotice.value = "";
+  try {
+    const result = await knowledgeBasePublishingApi.topicSuggestions(store.apiKey, kbId, {
+      ...request, review: { content_scope: "parsed_full_text", document_id: documentId, revision_id: revisionId, confirmation_id: confirmationId },
+    }, 0, controller.signal);
+    if (controller.signal.aborted) return;
+    if (result.content_version_id !== request.content_version_id
+      || result.content_manifest_hash !== request.expected_content_manifest_hash) throw new Error();
+    if (!confirmationId && result.disclosure?.document_id === documentId && result.disclosure.revision_id === revisionId) {
+      topicDisclosure.value = result.disclosure;
+      return;
+    }
+    const item = result.document_topics.find(doc => doc.document_id === documentId && doc.revision_id === revisionId);
+    if (confirmationId && item?.topics.length) {
+      suggestedTopics.value[documentId] = item.topics.join("，");
+      if (publishDocumentTopics.value[documentId] === previousEdit) delete publishDocumentTopics.value[documentId];
+      unapprovedTopicDocuments.value.delete(documentId);
+      topicReviewNotice.value = "模型已返回本次修订的建议标签。";
+    } else {
+      topicReviewNotice.value = confirmationId ? "模型未返回主题标签。" : "本次修订没有可供制标签的正文。";
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) topicReviewNotice.value = publishDocumentError(String(error))
+      ?? "本次制标签未完成，请重新预览全文后再试。";
+  } finally {
+    if (!controller.signal.aborted) topicReviewBusy.value = false;
+  }
+}
+
+async function loadTopicSuggestions(signal: AbortSignal): Promise<void> {
+  const request = topicRequest();
+  const kbId = store.selectedKbId;
+  if (!request || !kbId) return;
   topicSuggestionLoading.value = true;
   try {
     let offset: number | null = 0;
@@ -886,7 +933,7 @@ function retryProfileSuggestion(): void {
 async function publishKnowledgeBase(): Promise<void> {
   const kbId = store.selectedKbId;
   const readiness = publishReadiness.value;
-  if (!kbId || !readiness || publishLoading.value || profileSuggestionLoading.value || topicSuggestionLoading.value) return;
+  if (!kbId || !readiness || publishLoading.value || profileSuggestionLoading.value || topicSuggestionLoading.value || topicReviewBusy.value) return;
   const embeddingSelection = publishEmbeddingSelection.value;
   if (!embeddingSelection) {
     publishError.value =
@@ -1054,7 +1101,6 @@ async function startUploadBatch(files: File[]): Promise<void> {
     store.error = "请先选择知识库。";
     return;
   }
-  const company = docCompany.value.trim();
   const kbId = store.selectedKbId;
   const items = files.map<UploadQueueItem>((file) => {
     const error = validateUploadFile(file);
@@ -1062,7 +1108,6 @@ async function startUploadBatch(files: File[]): Promise<void> {
       id: `upload-${Date.now()}-${(uploadSequence += 1)}`,
       kbId,
       file,
-      company,
       status: error ? "failed" : "queued",
       jobId: null,
       error,
@@ -1070,7 +1115,6 @@ async function startUploadBatch(files: File[]): Promise<void> {
   });
   uploadItems.value = [...uploadItems.value.filter((item) => item.kbId !== kbId), ...items];
   await submitUploadItems(items.filter((item) => item.status === "queued"));
-  if (docCompany.value.trim() === company) docCompany.value = "";
 }
 
 async function submitUploadItems(items: UploadQueueItem[]): Promise<void> {
@@ -1084,7 +1128,7 @@ async function submitUploadItems(items: UploadQueueItem[]): Promise<void> {
   const results = await mapWithConcurrency(items, UPLOAD_CONCURRENCY, async (item) => {
     patchUploadItem(item.id, { status: "uploading", error: null });
     try {
-      const job = await adminApi.uploadDocument(store.apiKey, kbId, item.file, item.company);
+      const job = await adminApi.uploadDocument(store.apiKey, kbId, item.file);
       patchUploadItem(item.id, { status: "submitted", jobId: job.job_id });
       upsertJob(job);
       void pollJobUntilDone(job.job_id);
@@ -1302,6 +1346,7 @@ function changeJobStage(changeType: KnowledgeBaseChangeJob["change_type"]): stri
     rename_document: "重命名文件",
     set_document_enabled: "调整文件状态",
     delete_document: "删除文件",
+    restore_document: "恢复文件",
   }[changeType];
 }
 
@@ -1683,19 +1728,19 @@ function sleep(ms: number): Promise<void> {
         <button
           class="upload-area"
           type="button"
+          :aria-label="uploading ? '正在上传文件' : '选择文件'"
+          aria-describedby="knowledge-upload-formats"
+          :aria-busy="uploading"
           :disabled="!store.selectedKbId || uploading"
           @click="openUploadPicker"
         >
-          <span><Upload :size="26" /></span>
-          <strong>{{
-            uploading ? "正在批量上传并提交处理..." : "拖拽多个文件到这里，或点击批量上传"
-          }}</strong>
-          <small>支持多选；txt、md、pdf、docx、xlsx、png、jpg、jpeg（图片自动 OCR）</small>
+          <span class="upload-icon" aria-hidden="true"><Upload :size="22" /></span>
+          <span class="upload-copy">
+            <strong>{{ dragging && !uploading ? "松开以上传文件" : "拖拽文件到这里" }}</strong>
+            <small id="knowledge-upload-formats">支持多选 · TXT、MD、PDF、DOCX、XLSX、PNG、JPG、JPEG（图片自动识别文字）</small>
+          </span>
+          <span class="upload-action">{{ uploading ? "正在上传…" : "选择文件" }}</span>
         </button>
-        <label>
-          来源公司
-          <input v-model="docCompany" type="text" placeholder="可选">
-        </label>
 
         <section v-if="uploadQueue.length" class="upload-queue" aria-live="polite">
           <header>
@@ -2128,18 +2173,36 @@ function sleep(ms: number): Promise<void> {
           </p>
           <p v-else-if="!topicSuggestionLoading">可修改标签，多个标签使用逗号分隔。确认发布会保存当前的标签。</p>
           <p v-if="unapprovedTopicDocuments.size" role="status">
-            {{ unapprovedTopicDocuments.size }} 份文件缺少主题模型的外发授权，可手动填写标签。
+            {{ unapprovedTopicDocuments.size }} 份文件尚未授权自动发送摘录，可手动填写标签。
           </p>
-          <label v-for="item in candidateReviewDocuments" :key="item.document_id">
-            <span>{{ item.display_name }} · 修订 {{ item.revision_number }} · 主题标签</span>
-            <input :value="documentTopicText(item.document_id)" type="text" maxlength="1024"
-              :placeholder="unapprovedTopicDocuments.has(item.document_id) ? '缺少外发授权，可手动填写'
-                : topicSuggestionLoading ? '正在识别…' : '暂无标签，可手动填写'"
-              @input="publishDocumentTopics[item.document_id] = ($event.target as HTMLInputElement).value">
-          </label>
+          <p v-if="topicReviewNotice" role="status">{{ topicReviewNotice }}</p>
+          <div v-for="item in candidateReviewDocuments" :key="item.document_id">
+            <label>
+              <span>{{ item.display_name }} · 修订 {{ item.revision_number }} · 主题标签</span>
+              <input :value="documentTopicText(item.document_id)" type="text" maxlength="1024"
+                :placeholder="unapprovedTopicDocuments.has(item.document_id) ? '尚未授权自动识别，可手动填写'
+                  : topicSuggestionLoading ? '正在读取标签…' : '暂无标签，可手动填写'"
+                @input="publishDocumentTopics[item.document_id] = ($event.target as HTMLInputElement).value">
+            </label>
+            <template v-if="publishReadiness.document_topic_confirmation_enabled
+              && auth.hasCapability('network.egress_grant.manage') && auth.hasCapability('network.external_model.use')
+              && !topicSuggestionLoading">
+              <section v-if="topicDisclosure?.document_id === item.document_id" aria-label="制标签外发确认">
+                <p>将本修订的完整解析正文和文件 ID 发给 {{ topicDisclosure.recipient }} 的 {{ topicDisclosure.model }}，仅用于本次制标签。确认五分钟内有效。</p>
+                <pre class="topic-full-text" tabindex="0" aria-label="本次发送的完整正文">{{ topicDisclosure.full_text }}</pre>
+                <button type="button" class="ghost-btn" :disabled="topicReviewBusy || publishLoading"
+                  @click="reviewDocumentTopics(item.document_id, item.revision_id, topicDisclosure.confirmation_id)">确认发送全文并生成标签</button>
+                <button type="button" class="ghost-btn" @click="topicDisclosure = null">取消</button>
+              </section>
+              <button v-else type="button" class="ghost-btn" :disabled="topicReviewBusy || publishLoading"
+                @click="reviewDocumentTopics(item.document_id, item.revision_id)">预览制标签全文</button>
+            </template>
+          </div>
         </details>
-        <p v-if="topicSuggestionLoading" role="status">正在识别文件主题，完成后可确认发布。</p>
+        <p v-if="topicSuggestionLoading" role="status">{{ publishReadiness?.document_topic_confirmation_enabled
+          ? '正在读取已审核标签…' : '正在识别文件主题，完成后可确认发布。' }}</p>
 
+        <p v-if="publishEmbeddingSelection">本次索引使用{{ publishEmbeddingSelection.network_mode === "intranet" ? "内网" : "联网" }}向量模型 · {{ publishEmbeddingSelection.modelLabel }}</p>
         <div v-if="publishEmbeddingOptions.length > 1" class="profile-form">
           <label>
             <span>Embedding 网络模式</span>
@@ -2293,7 +2356,7 @@ function sleep(ms: number): Promise<void> {
           <button
             class="primary-btn"
             type="button"
-            :disabled="publishLoading || profileSuggestionLoading || topicSuggestionLoading || publishEmbeddingLoading || !publishEmbeddingSelection"
+            :disabled="publishLoading || profileSuggestionLoading || topicSuggestionLoading || topicReviewBusy || publishEmbeddingLoading || !publishEmbeddingSelection"
             @click="publishKnowledgeBase"
           >
             <RotateCw v-if="publishLoading" class="spin" :size="15" />
@@ -2400,6 +2463,7 @@ function sleep(ms: number): Promise<void> {
 </template>
 
 <style scoped>
+.topic-full-text { max-height: 18rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .knowledge-page {
   --kb-bg: var(--c-bg);
   --kb-surface: var(--c-surface-soft);
@@ -2493,11 +2557,6 @@ function sleep(ms: number): Promise<void> {
 
 .create-top-btn {
   min-width: 154px;
-}
-
-.upload-panel input {
-  width: 100%;
-  min-width: 0;
 }
 
 .kb-summary {
@@ -3075,14 +3134,6 @@ function sleep(ms: number): Promise<void> {
   height: 38px;
 }
 
-.upload-panel label {
-  height: 38px;
-  border: 1px solid var(--kb-border);
-  border-radius: 8px;
-  background: var(--c-surface);
-  padding: 0 11px;
-}
-
 .create-space-card button,
 .primary-btn,
 .ghost-btn,
@@ -3145,9 +3196,8 @@ function sleep(ms: number): Promise<void> {
 
 .upload-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 14px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   margin-bottom: 16px;
 }
 
@@ -3157,11 +3207,10 @@ function sleep(ms: number): Promise<void> {
 
 .upload-area {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  column-gap: 12px;
-  row-gap: 3px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
   align-items: center;
-  min-height: 86px;
+  min-height: 80px;
   border: 1px dashed rgba(var(--c-brand-rgb, 47, 109, 85), 0.34);
   border-radius: 8px;
   background: var(--kb-surface);
@@ -3170,34 +3219,45 @@ function sleep(ms: number): Promise<void> {
   text-align: left;
 }
 
-.upload-area span {
-  grid-row: span 2;
+.upload-icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
   background: var(--kb-green-soft);
   color: var(--c-brand-link);
 }
 
-.upload-area small {
+.upload-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.upload-copy small {
   color: var(--kb-muted);
+}
+
+.upload-action {
+  justify-self: start;
+  border: 1px solid var(--kb-border-strong);
+  border-radius: 8px;
+  background: var(--c-surface);
+  color: var(--kb-text);
+  padding: 8px 12px;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
 }
 
 .upload-panel.dragging .upload-area,
 .upload-area:hover:not(:disabled) {
   border-color: var(--kb-green);
-  box-shadow: 0 0 0 4px rgba(var(--c-brand-rgb, 47, 109, 85), 0.08);
+  background: var(--kb-green-soft);
 }
 
-.upload-panel label {
-  display: grid;
-  align-content: center;
-  gap: 4px;
-  height: auto;
-  color: var(--kb-muted);
-  font-size: var(--text-caption);
+.upload-area:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 3px;
 }
 
 .upload-panel.disabled .upload-area {
@@ -3205,7 +3265,6 @@ function sleep(ms: number): Promise<void> {
 }
 
 .upload-queue {
-  grid-column: 1 / -1;
   min-width: 0;
   border: 1px solid var(--kb-border);
   border-radius: 10px;
@@ -3215,6 +3274,7 @@ function sleep(ms: number): Promise<void> {
 
 .upload-queue > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -4134,7 +4194,6 @@ td small {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .upload-panel,
   .workbench-grid:has(.chunk-card) {
     grid-template-columns: 1fr;
   }
@@ -4144,5 +4203,15 @@ td small {
   }
 }
 
+@media (max-width: 560px) {
+  .upload-area {
+    grid-template-columns: 44px minmax(0, 1fr);
+    padding: 12px;
+  }
+
+  .upload-action {
+    grid-column: 2;
+  }
+}
 
 </style>

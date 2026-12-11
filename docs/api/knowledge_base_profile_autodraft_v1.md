@@ -43,10 +43,10 @@ Schema：`knowledge-base-profile-suggestion.v1`
 
 ## 发布前的文档主题建议
 
-发布窗口通过 `POST /api/admin/knowledge-base-operations/kb/{kb_id}/topic-suggestions?offset=0` 读取候选文件的主题建议。此操作复用画像草稿及文档主题开关、候选索引请求和知识库发布授权。每页最多分析 20 份已启用的文件，响应含候选内容版本、清单哈希、绑定到文档修订的 `document_topics` 和下一页 `next_offset`。只使用与候选修订精确匹配的片段，未变化的文件可取自已核验的当前索引。模型调用沿用已发布的 `knowledge_base_profile` 用途，在外发前逐份校验当前文档授权并留审计记录。
+发布窗口调用 `POST /api/admin/knowledge-base-operations/kb/{kb_id}/topic-suggestions?offset=0`。开启 `FF_V2_KB_TOPIC_SEND_CONFIRMATION_V1` 后，打开窗口只读取当前已发布版本中审核过的标签。每页最多 20 份候选文件，仅复用文档 ID、修订 ID 和内容哈希均吻合的标签。新修订可由管理员生成或填写，发布时保存审核结果。
 
-新上传或替换的修订缺少匹配的索引片段时，主题建议复用本地切片预览，从校验过的候选原件提取少量摘录。此步骤跳过 OCR 服务、向量写入与表格映射。需要 OCR 且尚无可用片段的文件可手动填写主题。
+逐份预览时请求带上 `review: {document_id, revision_id, content_scope: "parsed_full_text"}`。服务端在本地读取和验证候选原件，返回接收方、已发布模型、完整解析正文 `full_text` 和五分钟有效的 `confirmation_id`。管理员确认后在相同请求中附上该 ID。服务端复核当前修订、接收方、权限、提示词和模型版本，原子消费确认后发送正文。模型返回最多八个候选主题，管理员可修改或留空。模型未绑定、正文无法完整提取或超出容量时返回对应原因。
 
-主题建议先逐份检查模型授权。缺少外发许可的文档 ID 通过可选的 `unapproved_document_ids` 返回，其摘录不进入模型请求。已获授权的文档仍按原批次生成建议，发送前继续复核实际请求及其来源许可。
+此操作要求登录会话、知识库发布权限、云模型使用和资料外发审批权限。使用模型配置中独立发布的云端用途 `document_topics`。一次确认仅适用于该次建库制标签操作，问答继续执行自己的授权。审计记录标识和摘要。
 
-建议可清空或修改，仅由管理员点击确认发布后随既有 `document_topics` 保存。候选清单变化时丢弃旧建议，识别失败时可按当前编辑结果继续发布。通过关闭画像草稿开关可关闭自动建议，已有审核主题继续随其 Release 使用。
+关闭确认开关并重启 API 后恢复原有的按文档授权生成摘录建议流程，同样使用 `document_topics` 模型绑定。画像生成继续使用 `knowledge_base_profile`。

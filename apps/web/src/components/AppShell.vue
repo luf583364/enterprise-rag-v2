@@ -251,13 +251,15 @@ async function signOut(): Promise<void> {
 </script>
 
 <template>
-  <main v-if="isAuthRoute" class="auth-panel">
-    <RouterView v-slot="{ Component, route: renderedRoute }">
-      <Transition name="route-page" mode="out-in" appear>
-        <component :is="Component" :key="renderedRoute.path" />
-      </Transition>
-    </RouterView>
-  </main>
+  <div v-if="isAuthRoute" class="auth-screen">
+    <main class="workspace-card auth-panel">
+      <RouterView v-slot="{ Component, route: renderedRoute }">
+        <Transition name="route-page" mode="out-in" appear>
+          <component :is="Component" :key="renderedRoute.path" />
+        </Transition>
+      </RouterView>
+    </main>
+  </div>
 
   <div
     v-else-if="auth.isAuthenticated"
@@ -431,7 +433,7 @@ async function signOut(): Promise<void> {
       @pointerdown="startPrimaryResize"
     />
 
-    <main class="main-panel" :class="{ 'is-dialogue': route.name === 'dialogue' }">
+    <main class="main-panel workspace-card" :class="{ 'is-dialogue': route.name === 'dialogue' }">
       <div v-if="workspaceBackground === 'gradient'" class="workspace-atmosphere" aria-hidden="true">
         <div class="workspace-grid" />
         <span class="workspace-orbit workspace-orbit-a" />
@@ -454,7 +456,7 @@ async function signOut(): Promise<void> {
       <div class="route-stage" :class="{ 'is-workspace': route.name === 'dialogue' }">
         <RouterView v-slot="{ Component, route: renderedRoute }">
           <Transition name="route-page" mode="out-in" appear>
-            <component :is="Component" :key="renderedRoute.path" @welcome="collapsed = true" />
+            <component :is="Component" :key="renderedRoute.path" />
           </Transition>
         </RouterView>
       </div>
@@ -465,12 +467,22 @@ async function signOut(): Promise<void> {
 <style scoped>
 .dialogue-header-start { display: flex; align-items: center; gap: var(--sp-1); margin-right: auto; }
 @media (max-width: 600px) {
+  .workspace-card {
+    --workspace-card-gap: var(--sp-1);
+    --workspace-card-radius: var(--r-md);
+  }
   .main-panel.is-dialogue .app-topbar { padding-inline: 8px; gap: 4px; }
   .main-panel.is-dialogue .topbar-actions { gap: 2px; }
 }
-.auth-panel {
+.auth-screen {
+  display: grid;
   min-height: 100dvh;
-  background: var(--c-bg);
+}
+
+.auth-panel {
+  display: grid;
+  min-width: 0;
+  background: var(--app-canvas);
 }
 
 .app-shell {
@@ -503,8 +515,8 @@ async function signOut(): Promise<void> {
   gap: 24px;
   width: var(--chat-sidebar-w);
   height: 100dvh;
-  border-right: var(--border-width) solid var(--c-border);
-  background: var(--c-surface);
+  border-inline-end: var(--border-width) solid transparent;
+  background: var(--c-bg);
   color: var(--side-ink);
   padding: 20px 16px 16px;
   transition:
@@ -539,13 +551,22 @@ async function signOut(): Promise<void> {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 100dvh;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   isolation: isolate;
   background: var(--app-canvas);
+}
+
+.workspace-card {
+  margin-block: var(--workspace-card-gap, var(--sp-3)) 0;
+  margin-inline: var(--workspace-card-gap, var(--sp-3)) 0;
+  border: var(--panel-border);
+  border-block-end: 0;
+  border-inline-end: 0;
+  border-start-start-radius: var(--workspace-card-radius, var(--r-xl));
+  box-shadow: var(--sh-1);
+  overflow: hidden;
 }
 
 .workspace-atmosphere {

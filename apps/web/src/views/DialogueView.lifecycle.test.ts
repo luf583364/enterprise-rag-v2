@@ -8,7 +8,6 @@ const dependencies = vi.hoisted(() => ({
   sessions: null as unknown,
   dialogue: null as unknown,
   sendMessage: vi.fn(),
-  emit: vi.fn(),
 }));
 vi.mock("vue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue")>()),
@@ -84,9 +83,9 @@ function workspace() {
   return scope.run(() =>
     (
       DialogueView as unknown as {
-        setup(props: object, context: { expose: () => void; emit: typeof dependencies.emit }): SetupBindings;
+        setup(props: object, context: { expose: () => void }): SetupBindings;
       }
-    ).setup({}, { expose: () => {}, emit: dependencies.emit }),
+    ).setup({}, { expose: () => {} }),
   )!;
 }
 
@@ -145,7 +144,6 @@ describe("DialogueView delayed submission lifecycle", () => {
   it.each([false, true])("preserves sidebar state while switching and restoring history (collapsed=%s)", async collapsed => {
     const view = workspace();
     view.workspaceRail.collapsed.value = collapsed;
-    dependencies.emit.mockClear();
     const sessions = dependencies.sessions as { activeDialogueSessionId: string };
     const dialogue = dependencies.dialogue as { messages: unknown[]; historyLoadError: string | null };
     for (const id of ["B", "C", "A"]) {
@@ -160,20 +158,17 @@ describe("DialogueView delayed submission lifecycle", () => {
       await nextTick();
       expect(view.workspaceRail.collapsed.value).toBe(collapsed);
     }
-    expect(dependencies.emit).not.toHaveBeenCalled();
   });
 
 
-  it.each([false, true])("collapses for a successful new conversation only (accepted=%s)", async accepted => {
+  it.each([false, true])("keeps desktop history open after creating a conversation (accepted=%s)", async accepted => {
     Object.assign(dependencies.dialogue as object, { networkState: "ready", networkBinding: { answer_method: "cloud" } });
     const view = workspace();
     view.workspaceRail.collapsed.value = false;
-    dependencies.emit.mockClear();
     const dialogue = dependencies.dialogue as { createConversation: ReturnType<typeof vi.fn> };
     dialogue.createConversation.mockResolvedValueOnce(accepted);
     await view.createNewSession();
-    expect(view.workspaceRail.collapsed.value).toBe(accepted);
-    expect(dependencies.emit).toHaveBeenCalledTimes(accepted ? 1 : 0);
+    expect(view.workspaceRail.collapsed.value).toBe(false);
   });
 
   afterEach(() => {

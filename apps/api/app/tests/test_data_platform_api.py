@@ -117,6 +117,41 @@ def test_new_routes_require_session_and_flag():
     assert api.get("/api/data/query-rules").status_code == 503
 
 
+def test_sales_publication_admin_entry_points():
+    from dataclasses import replace
+    from app.api.data_platform import publication_actor
+    url = "/api/admin/sales/publication"
+    unauth, *_ = client(authenticate=False)
+    assert unauth.get(url).status_code == 401
+    api, container, actor, _ = client()
+    admin = replace(actor, capability_keys=actor.capability_keys | {"system.platform.manage"})
+    api.app.dependency_overrides[publication_actor] = lambda: admin
+    assert api.get(url).json()["enabled"] is False
+    assert api.post(url + "/refresh").status_code == 503
+    api.app.dependency_overrides[get_settings] = lambda: SimpleNamespace(flags=SimpleNamespace(sales_publication_refresh_v1=True))
+    session = SimpleNamespace(user_id=admin.actor_id, revoked_at=None, expires_at=datetime.now(UTC) + timedelta(minutes=5))
+    api.app.dependency_overrides[get_identity_service] = lambda: SimpleNamespace(
+        store=SimpleNamespace(get_session=lambda _: session), authorization=SimpleNamespace(resolve=lambda _: admin))
+    active = []
+    def refresh(**args):
+        args["authorize"]()
+        version = SimpleNamespace(data_version="b"*64, refreshed_at=datetime.now(UTC))
+        active.append(version)
+        return version
+    container.sales_provider_client = SimpleNamespace(active_publication=lambda: active[-1] if active else None,
+        binding=SimpleNamespace(data_version=None), refresh=refresh)
+    container.governed_analytics_closure = SimpleNamespace(published_profile=lambda _: SimpleNamespace(source_binding_version="v1"))
+    audits = []
+    container.data_query_audit = lambda **kw: audits.append(kw)
+    assert api.get(url).json() == {"enabled": True, "data_version": None, "refreshed_at": None}
+    refreshed = api.post(url + "/refresh")
+    assert refreshed.status_code == 200 and refreshed.json() == api.get(url).json()
+    assert [a["outcome"] for a in audits] == ["started", "activated"]
+    session.revoked_at = datetime.now(UTC)
+    assert api.post(url + "/refresh").status_code == 403
+    assert len(active) == 1 and audits[-1]["outcome"] == "denied"
+
+
 @pytest.mark.parametrize("code,status,words", [
     ("SALES_PROVIDER_SNAPSHOT_NOT_READY", 409, "尚未发布"),
     ("SALES_PROVIDER_RESPONSE_TIMEOUT", 504, "等待查询结果超时"),

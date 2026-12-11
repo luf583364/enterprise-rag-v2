@@ -156,6 +156,7 @@ feature_flags:
   # 销售物流五层受治理分析；依赖 QuerySpec、ScopeGrant、真实 DataProfile/SourceBinding、Oracle 只读执行与 Evidence/Delivery；安全模板默认关闭，关闭后保留 SQLite/Legacy 兼容路径且不跨 Profile 回退。
   sales_logistics_analytics_v1: false
   sales_provider_v1: false
+  sales_publication_refresh_v1: false
   # 共享销售API；依赖规则权限、LF只读源及enforce；仅授权聚合，关闭拒绝新入口。
   controlled_data_api_v1: false
   # 期间快照依赖受控查询和业务端双向 TLS，仅复用同一授权范围的核验数据；关闭后回退月报。
@@ -273,6 +274,8 @@ feature_flags:
   kb_business_date_review_v1: false
   # 发布审核逐文档主题标签；依赖 Release 管线、0053 清单及精确版本校验；安全默认关闭，关闭后普通主题归属未知。
   kb_document_topics_v1: false
+  # 依赖文件主题标签及已发布的文档标签生成模型。管理员逐份确认发送完整解析正文，关闭后按原授权处理摘录。
+  kb_topic_send_confirmation_v1: false
   # 普通用户完整文档目录 Goal；依赖多目标执行及审核主题，只读授权活跃 Release；关闭不发布目录工具。
   kb_document_catalog_goal_v1: false
   # 文档全文归纳与请求内范围派生；依赖多目标执行、KB QUERY 权限及日期审核，只绑定授权活跃 Release 的精确文档/版本，不改全局注册表；PDF/Word 还需二进制开关，关闭并重启撤销全文工具与派生入口。

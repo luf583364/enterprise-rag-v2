@@ -91,7 +91,8 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain("云端 · 1 个服务");
     expect(html).not.toContain('class="method-scope"');
     expect(html).not.toContain("回答、会话标题");
-    expect(html).toContain("将发送至 已批准服务");
+    expect(html).toMatch(/<details class="method-recipients"[^>]*><summary[^>]*>查看接收方<\/summary>/);
+    expect(html).not.toContain("将发送至");
     expect(html).toContain("联网搜索尚未开放");
     expect(html).toContain("模型由管理员配置，按任务自动选择。");
     expect(html).toContain('aria-pressed="true"');

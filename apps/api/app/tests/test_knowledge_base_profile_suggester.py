@@ -9,7 +9,9 @@ import pytest
 from app.application.knowledge_base.knowledge_base_profile_suggester import (
     KnowledgeBaseProfileSuggester,
     VectorStoreProfileEvidenceReader,
+    suggest_document_topics,
 )
+from app.domain.ingestion.parsers.full_revision import candidate_topic_full_text
 from app.domain.knowledge_base.documents import (
     ContentVersionManifestItem,
     KnowledgeBaseContentVersion,
@@ -20,6 +22,22 @@ from app.application.model_access.model_profile_source_scope import current_mode
 from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy, published_model_scope
 
 NOW = datetime(2026, 8, 28, tzinfo=UTC)
+
+
+def test_full_text_topics_include_entire_revision_and_use_model_result():
+    source = "# 总则\n" + "业务范围\n" * 6000 + "附录：受理流程"
+    body = candidate_topic_full_text(
+        source.encode(), file_id="candidate", file_name="rules.md", content_type="text/markdown", local_router=None,
+    )
+
+    class CheckingGenerator:
+        def generate(self, prompt, _evidence, *, max_tokens):
+            assert json.loads(prompt.split("\n正文：", 1)[1]) == {"candidate": [source]}
+            return '{"candidate":["受理流程"]}'
+
+    assert suggest_document_topics(CheckingGenerator(), {"candidate": [body]}, full_text=True) == {
+        "candidate": ("受理流程",),
+    }
 
 
 def test_profile_policy_denial_never_returns_local_suggestion() -> None:

@@ -4,6 +4,7 @@ export type ModelPurposeId =
   | "answer" | "question_decompose" | "query_rewrite" | "conversation_title"
   | "query_understanding" | "workspace_intent" | "attachment_analysis"
   | "knowledge_analysis" | "knowledge_base_rerank" | "knowledge_base_profile"
+  | "document_topics"
   | "document_rerank" | "embedding" | "ocr";
 export type ModelKind = "chat" | "embedding" | "rerank" | "ocr";
 export type ModelNetworkMode = "intranet" | "connected";

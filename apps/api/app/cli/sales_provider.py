@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 from pathlib import Path
+from threading import Lock
 import ssl
 from uuid import uuid4
 
@@ -19,7 +20,7 @@ from pydantic import AwareDatetime, Field, TypeAdapter, ValidationError
 
 from app.domain.analytics.sales_provider import (
     PATH, QUERY_ID, Contract, Digest, Identifier, SalesMonth, SalesProviderError,
-    SalesPublication, SalesReceipt, SalesSelection,
+    REFRESH_PATH, SalesPublication, SalesPublicationVersion, SalesReceipt, SalesRefreshDelegation, SalesSelection,
 )
 from app.infrastructure.db.sales_provider import verify_delegation
 
@@ -45,11 +46,14 @@ class ServiceConfig(Contract):
     grants_file: Path
     publication: Path
     period_grants_file: Path | None = None
+    publication_admins: tuple[Identifier, ...] = ()
 
 
 class MonthlySalesService:
     def __init__(self, config: ServiceConfig):
         self.config = config
+        self.versions = config.publication.with_name(config.publication.name + ".versions")
+        self.refresh_lock = Lock()
         self.key = serialization.load_pem_public_key(config.issuer_public_key.read_bytes())
         if not isinstance(self.key, Ed25519PublicKey):
             raise ValueError("expected an Ed25519 issuer public key")
@@ -60,6 +64,41 @@ class MonthlySalesService:
                    and g.scope_ref == claim.scope_ref and g.source_id == claim.selection.source_id
                    and g.authorization_revision == claim.authorization_revision for g in grants):
             raise SalesProviderError("ACCESS_DENIED", status=403)
+
+    def prepare(self, headers, raw, peer_der):
+        prefix, _, token = headers.get("Authorization", "").partition(" ")
+        if prefix != "Bearer" or not token:
+            raise SalesProviderError("INVALID_CREDENTIAL", status=401)
+        claim = verify_delegation(token, self.key, peer_der, datetime.now(UTC), claim_type=SalesRefreshDelegation)
+        if claim.sub not in self.config.publication_admins or claim.request_id != headers.get("X-Request-ID"):
+            raise SalesProviderError("ACCESS_DENIED", status=403)
+        try:
+            body = json.loads(raw)
+        except (ValueError, UnicodeError):
+            raise SalesProviderError("INVALID_REQUEST", status=400) from None
+        if body != {}:
+            raise SalesProviderError("INVALID_REQUEST", status=400)
+        if not self.refresh_lock.acquire(blocking=False):
+            raise SalesProviderError("REFRESH_IN_PROGRESS", status=409)
+        try:
+            path = publish_oracle(self.versions)
+            data = path.read_bytes()
+            version = hashlib.sha256(data).hexdigest()
+            if path.stem != version:
+                raise ValueError("publication digest mismatch")
+            publication = SalesPublication.model_validate_json(data)
+            now = datetime.now(UTC)
+            if now >= claim.expires_at:
+                raise SalesProviderError("PROVIDER_QUERY_TIMEOUT", status=504)
+            return SalesPublicationVersion(data_version=version, refreshed_at=now, request_id=claim.request_id,
+                **publication.model_dump(include={"source_id", "binding_version", "definition_hash", "schema_fingerprint", "data_as_of"}))
+        except SalesProviderError:
+            raise
+        except Exception:
+            logger.warning("sales publication preparation failed request=%s", claim.request_id)
+            raise SalesProviderError("SERVICE_UNAVAILABLE", status=503) from None
+        finally:
+            self.refresh_lock.release()
 
     def query(self, headers, raw, peer_der):
         now = datetime.now(UTC)
@@ -79,7 +118,8 @@ class MonthlySalesService:
             raise SalesProviderError("PROVIDER_QUERY_TIMEOUT", status=504)
         self._authorize(claim, now)
         try:
-            data = self.config.publication.read_bytes()
+            version_file = self.versions / (selection.data_version + ".json")
+            data = (version_file if version_file.is_file() else self.config.publication).read_bytes()
         except FileNotFoundError:
             raise SalesProviderError("SNAPSHOT_NOT_READY", status=409) from None
         if hashlib.sha256(data).hexdigest() != selection.data_version:
@@ -114,7 +154,8 @@ class SalesRequestHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         from app.domain.analytics.period_dataset import PERIOD_PATH
         is_period = self.path == PERIOD_PATH and self.server.period_service is not None
-        if self.path != PATH and not is_period:
+        is_refresh = self.path == REFRESH_PATH and bool(self.server.service.config.publication_admins)
+        if self.path != PATH and not is_period and not is_refresh:
             self.send_error(404)
             return
         request_id = self.headers.get("X-Request-ID", "")[:256] or uuid4().hex
@@ -125,8 +166,8 @@ class SalesRequestHandler(BaseHTTPRequestHandler):
                     or self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json"):
                 raise SalesProviderError("INVALID_REQUEST", status=400)
             service = self.server.period_service if is_period else self.server.service
-            receipt = service.query(self.headers, self.rfile.read(int(length)),
-                                                self.connection.getpeercert(binary_form=True))
+            operation = service.prepare if is_refresh else service.query
+            receipt = operation(self.headers, self.rfile.read(int(length)), self.connection.getpeercert(binary_form=True))
             status, body = 200, receipt.model_dump(mode="json", exclude_none=True)
         except SalesProviderError as exc:
             status, body = exc.status, {"request_id": request_id, "code": exc.code, **exc.details}
@@ -228,8 +269,11 @@ def publish_oracle(directory: Path):
     path = directory / (version + ".json")
     if not path.exists():
         temp = directory / (uuid4().hex + ".tmp")
-        temp.write_bytes(data)
-        temp.replace(path)
+        try:
+            temp.write_bytes(data)
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
     if path.read_bytes() != data:
         raise ValueError("published sales file differs from its version")
     return path

@@ -3,7 +3,7 @@ import { saveAttachmentBlob } from "@/utils/attachmentPresentation";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { CircleAlert, History, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, X } from "@lucide/vue";
+import { CircleAlert, History, MessageCirclePlus, PanelLeftClose, PanelLeftOpen, Paperclip, X } from "@lucide/vue";
 import "@/styles/floatingDrawer.css";
 import "@/styles/agentConversation.css";
 
@@ -47,7 +47,9 @@ import { dialogueTitle } from "@/utils/dialogueTitle";
 import { chatAttachmentJobError } from "@/utils/chatAttachmentJobPresentation";
 import { validateUploadFile } from "@/utils/uploadFileValidation";
 
-const emit = defineEmits<{ welcome: [] }>();
+const showcaseScenarios: { id: string; label: string; question: string }[] =
+  import.meta.env.VITE_SHOWCASE_SCENARIOS ? JSON.parse(import.meta.env.VITE_SHOWCASE_SCENARIOS) : [];
+
 const dialogue = useDialogueStore();
 const auth = useAuthStore();
 const sessions = useSessionsStore();
@@ -127,13 +129,26 @@ const workspaceRail = useResizableRail({
   maxWidth: 320,
   collapsedWidth: 0,
 });
-workspaceRail.collapsed.value = true;
+const historyMedia = typeof window === "undefined" ? undefined : window.matchMedia("(max-width: 600px)");
+const compactHistory = ref(historyMedia?.matches ?? false);
+const compactHistoryOpen = ref(false);
+const historyExpanded = computed(() =>
+  compactHistory.value ? compactHistoryOpen.value : !workspaceRail.collapsed.value,
+);
+function updateHistoryViewport(event: MediaQueryListEvent): void {
+  compactHistory.value = event.matches;
+  compactHistoryOpen.value = false;
+}
+historyMedia?.addEventListener("change", updateHistoryViewport);
+onBeforeUnmount(() => historyMedia?.removeEventListener("change", updateHistoryViewport));
+
 const headerReady = ref(false);
 const historyButton = ref<HTMLButtonElement | null>(null);
 async function toggleHistory(): Promise<void> {
-  workspaceRail.toggleCollapsed();
+  if (compactHistory.value) compactHistoryOpen.value = !compactHistoryOpen.value;
+  else workspaceRail.toggleCollapsed();
   await nextTick();
-  if (workspaceRail.collapsed.value) historyButton.value?.focus();
+  if (!historyExpanded.value) historyButton.value?.focus();
   else document.querySelector<HTMLElement>('#dialogue-history :is(button, input):enabled')?.focus();
 }
 
@@ -175,16 +190,6 @@ const sessionActionsLocked = computed(() => attachmentUploadBusy.value || sessio
 const historySyncBlocked = computed(
   () => sessions.isHydrating || Boolean(sessions.hydrationError || dialogue.historyLoadError),
 );
-let initialSidebarPending = true;
-watch(() => sessions.isHydrating, (hydrating) => {
-  if (hydrating || !initialSidebarPending) return;
-  initialSidebarPending = false;
-  if (!hasMessages.value && !historySyncBlocked.value) enterWelcome();
-}, { immediate: true });
-function enterWelcome(): void {
-  workspaceRail.collapsed.value = true;
-  emit("welcome");
-}
 const historySyncMessage = computed(
   () => sessions.hydrationError || dialogue.historyLoadError,
 );
@@ -320,7 +325,7 @@ async function createNewSession(): Promise<void> {
     dialogue.selectSession(session.id);
     selectedHistoricalAnalysisRef.value = null;
   }
-  enterWelcome();
+  compactHistoryOpen.value = false;
   await nextTick();
   welcomeTitle.value?.focus();
 }
@@ -1099,17 +1104,17 @@ watch(() => [route.query.notification_session, route.query.notification_message,
   <section class="dialogue-page agent-report" :style="workspaceRail.style.value">
   <Teleport v-if="headerReady" to="#dialogue-header-start">
     <button ref="historyButton" class="dialogue-header-button history-button" type="button"
-      aria-label="历史记录" :title="workspaceRail.collapsed.value ? '展开历史记录' : '收起历史记录'"
-      :aria-expanded="!workspaceRail.collapsed.value" aria-controls="dialogue-history" @click="toggleHistory">
-      <PanelLeftOpen v-if="workspaceRail.collapsed.value" :size="18" aria-hidden="true" />
+      aria-label="历史记录" :title="historyExpanded ? '收起历史记录' : '展开历史记录'"
+      :aria-expanded="historyExpanded" aria-controls="dialogue-history" @click="toggleHistory">
+      <PanelLeftOpen v-if="!historyExpanded" :size="18" aria-hidden="true" />
       <PanelLeftClose v-else :size="18" aria-hidden="true" />
     </button>
-    <button v-if="workspaceRail.collapsed.value" class="dialogue-header-button new-dialogue" type="button"
+    <button v-if="!historyExpanded" class="dialogue-header-button new-dialogue" type="button"
       :disabled="sessionActionsLocked" @click="createNewSession">
-      <Plus :size="18" aria-hidden="true" />新建对话
+      <MessageCirclePlus :size="18" aria-hidden="true" />新建对话
     </button>
   </Teleport>
-    <div v-if="!workspaceRail.collapsed.value" id="dialogue-history" class="history-panel" @keydown.esc.stop.prevent="toggleHistory">
+    <div v-if="historyExpanded" id="dialogue-history" class="history-panel" @keydown.esc.stop.prevent="toggleHistory">
     <SessionRail
       group-by-date
       title="对话记录"
@@ -1127,7 +1132,7 @@ watch(() => [route.query.notification_session, route.query.notification_message,
     />
     </div>
     <div
-      v-if="!workspaceRail.collapsed.value"
+      v-if="historyExpanded && !compactHistory"
       class="workspace-rail-resizer"
       role="separator"
       aria-orientation="vertical"
@@ -1249,6 +1254,17 @@ watch(() => [route.query.notification_session, route.query.notification_message,
           @retry-attachment="retryComposerAttachment"
           @send-message="submitWithAttachments"
         />
+        <section v-if="!hasMessages && showcaseScenarios.length" class="showcase-examples" aria-label="合成演示场景">
+          <div class="showcase-examples__heading">
+            <strong>合成演示</strong>
+            <RouterLink to="/admin/model-config">查看模型配置</RouterLink>
+          </div>
+          <div class="showcase-examples__actions">
+            <button v-for="scene in showcaseScenarios" :key="scene.id" type="button"
+              @click="draft = scene.question; composerRef?.focus()">{{ scene.label }}</button>
+          </div>
+          <p>选择场景并发送，展开回答上方的处理记录，可查看选库、任务分工和证据。</p>
+        </section>
         <p v-if="attachmentPolicyNotice && composerAttachments.length" class="welcome-note attachment-policy-notice" role="status">{{ attachmentPolicyNotice }}</p>
         <div v-if="!hasMessages && sessionAttachments.length" class="welcome-start">
           <button v-if="sessionAttachments.length" type="button" class="session-attachment-trigger welcome-attachments"
@@ -1318,6 +1334,7 @@ watch(() => [route.query.notification_session, route.query.notification_message,
 .history-button { justify-content: center; width: 36px; height: 36px; color: var(--c-text-sub); }
 .history-button[aria-expanded="true"] { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .new-dialogue { font-weight: 600; }
+.new-dialogue:is(:hover, :focus-visible):not(:disabled) { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .welcome-heading { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .welcome-heading .welcome-emblem { width: 40px; height: 40px; flex: none; }
 .dialogue-main { grid-column: 2; }
@@ -1514,6 +1531,31 @@ h1 {
   padding: 16px 18px 12px;
 }
 .empty-dialogue-composer :deep(.composer-input) { min-height: 52px; }
+.showcase-examples {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 800px);
+  padding: 14px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface-soft);
+  font-size: var(--text-label);
+}
+.showcase-examples__heading, .showcase-examples__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.showcase-examples__heading { justify-content: space-between; }
+.showcase-examples button {
+  min-height: 35px;
+  padding: 4px 10px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  font: inherit;
+  cursor: pointer;
+}
+.showcase-examples button:hover { background: var(--c-brand-soft); border-color: var(--c-brand); }
+.showcase-examples a { color: var(--c-brand-link); }
+.showcase-examples p { margin: 0; color: var(--c-text-sub); }
 .empty-dialogue-composer :deep(.answer-method-picker summary) {
   border-color: transparent;
   color: var(--c-text-sub);

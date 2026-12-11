@@ -21,12 +21,12 @@ describe("admin api", () => {
     });
   });
 
-  it("keeps the upload contract single-file and asynchronous for batch reuse", async () => {
+  it.each([undefined, "示例公司"])("uploads a single file asynchronously with optional legacy company %s", async (company) => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ job_id: "job-1" })));
     vi.stubGlobal("fetch", fetchMock);
     const file = new File(["hello"], "one.md", { type: "text/markdown" });
 
-    await adminApi.uploadDocument("secret-key", "kb-1", file, "东华能源");
+    await adminApi.uploadDocument("secret-key", "kb-1", file, company);
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -35,7 +35,7 @@ describe("admin api", () => {
     expect(init.body).toBeInstanceOf(FormData);
     const form = init.body as FormData;
     expect(form.get("file")).toBe(file);
-    expect(form.get("doc_company")).toBe("东华能源");
+    expect(form.get("doc_company")).toBe(company ?? null);
     expect(form.get("async_mode")).toBe("true");
   });
 });

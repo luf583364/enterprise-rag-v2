@@ -23,6 +23,7 @@ from fastapi import (
     Form,
     Header,
     HTTPException,
+    Query,
     Response,
     UploadFile,
 )
@@ -38,11 +39,13 @@ from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal, UserStatus
 from app.domain.ingestion.models import IngestionJob, IngestionStatus, progress_for_status
 from app.domain.knowledge_base.change_jobs import KnowledgeBaseChangeJob
+from app.domain.knowledge_base.documents import DeletedKnowledgeBaseFile
 from app.domain.knowledge_base.errors import KnowledgeBaseChangeError
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.retrieval.metadata import ProductKnowledgeMetadata
 from app.domain.table_facts.models import TableFact
 from app.schemas.documents import DocumentWriteResponse, RenameFileRequest
+from app.schemas.knowledge_base_releases import KnowledgeBaseChangeJobResponse
 
 router = APIRouter(tags=["documents"], dependencies=[Depends(require_flag("table_facts"))])
 
@@ -70,6 +73,46 @@ _CHANGE_ERROR_STATUS: dict[str, int] = {
     "KNOWLEDGE_BASE_CHANGE_TEMPORARY_FAILURE": 503,
 }
 _CHANGE_RESPONSE_MODEL = IngestionJob | DocumentWriteResponse
+
+
+@router.get("/api/knowledge-bases/{kb_id}/deleted-files", response_model=list[DeletedKnowledgeBaseFile])
+def list_deleted_files(
+    kb_id: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+    identity_service: IdentityService = Depends(get_identity_service),
+) -> tuple[DeletedKnowledgeBaseFile, ...]:
+    _authorize_release_kb(container, kb_id, principal, identity_service.authorization.resolve)
+    if not _release_pipeline_enabled(container):
+        raise HTTPException(404, detail="versioned files unavailable")
+    try:
+        return _change_service(container, None).list_deleted_files(kb_id, offset=offset, limit=limit)
+    except KnowledgeBaseChangeError:
+        raise _change_unavailable(None) from None
+
+
+@router.post("/api/knowledge-bases/{kb_id}/files/{file_id}/restore", response_model=KnowledgeBaseChangeJobResponse)
+def restore_file(
+    kb_id: str, file_id: str, response: Response,
+    source_content_version_id: str = Query(min_length=1, max_length=256),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+    identity_service: IdentityService = Depends(get_identity_service),
+) -> KnowledgeBaseChangeJobResponse:
+    _authorize_release_kb(container, kb_id, principal, identity_service.authorization.resolve)
+    if not _release_pipeline_enabled(container):
+        raise HTTPException(404, detail="versioned files unavailable")
+    key = _prepare_idempotency_key(idempotency_key)
+    response.headers["Idempotency-Key"] = key
+    service = _change_service(container, key)
+    job = _invoke_change(
+        lambda: service.restore_document(kb_id, file_id, source_content_version_id=source_content_version_id, idempotency_key=key),
+        key, kb_id=kb_id, change_type="restore_document", document_id=file_id,
+    )
+    if job.status != "succeeded":
+        raise _change_job_failure(job)
+    return KnowledgeBaseChangeJobResponse.from_domain(job)
 
 
 @router.post(
@@ -458,7 +501,7 @@ def _reject_release_pipeline_metadata(
     )
 
 
-def _change_service(container: Container, idempotency_key: str) -> Any:
+def _change_service(container: Container, idempotency_key: str | None) -> Any:
     service = getattr(container, "knowledge_base_change_service", None)
     if service is None:
         raise _change_unavailable(idempotency_key)

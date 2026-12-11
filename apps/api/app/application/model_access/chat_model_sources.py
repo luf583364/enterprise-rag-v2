@@ -553,7 +553,7 @@ class ChatModelSources:
         bundle = current_model_evidence()
         if scoped is not None:
             bundle = scoped.snapshot.analysis_input.evidence
-        if purpose in {"knowledge_base_rerank", "knowledge_base_profile"}:
+        if purpose in {"knowledge_base_rerank", "knowledge_base_profile", "document_topics"}:
             raise NetworkPolicyError("source_lineage_unresolved")
         selected = self._evidence(evidence, bundle)
         with self._lock:

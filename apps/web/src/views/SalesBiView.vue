@@ -5,6 +5,7 @@ import { dataPlatformApi, type DataQueryRule } from "@/api/dataPlatform";
 import { IdentityApiError } from "@/api/identity";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import SalesBiDashboard from "@/components/delivery/SalesBiDashboard.vue";
+import SalesPublicationControl from "@/components/business/SalesPublicationControl.vue";
 import SalesBiMonthlyDetail from "@/components/delivery/SalesBiMonthlyDetail.vue";
 import LogisticsBiDashboard from "@/components/delivery/LogisticsBiDashboard.vue";
 import PeriodDataDashboard from "@/components/delivery/PeriodDataDashboard.vue";
@@ -294,6 +295,8 @@ onBeforeUnmount(() => {
     <p v-else-if="!selected" class="sales-bi__state" role="status">{{ domainLabel }}规则暂未就绪或未启用，请联系管理员核对来源和规则状态。</p>
     <p v-else-if="!validPeriod" class="sales-bi__state is-error" role="alert">请选择 2024 年至 2025 年内的有效月份范围，开始月份不能晚于结束月份。</p>
     <p v-else-if="!result" class="sales-bi__state" role="status">请选择查询条件，点击“{{ logistics ? '查询总览' : '查询数据' }}”后显示结果。</p>
+    <SalesPublicationControl v-if="!logistics && !showPeriod && canRead && auth.hasCapability('system.platform.manage') && selected?.rule_id === 'sales_amount_total' && selected.can_execute"
+      :key="periodKey" @updated="clearResult(); queryData()" />
     <LogisticsBiDashboard
       v-if="logistics && canRead" :results="logisticsResults" :rules="rules"
       :start-month="startMonth" :end-month="endMonth" :loading="loading || querying" :error="error"

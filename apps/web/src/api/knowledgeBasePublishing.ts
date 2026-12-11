@@ -29,7 +29,8 @@ export function publishDocumentError(error: string): string | undefined {
   if (start < 0) return undefined;
   try {
     const detail = JSON.parse(error.slice(start)).detail;
-    if (!["KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE", "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED"]
+    if (!["KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE", "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED",
+      "KNOWLEDGE_BASE_TOPIC_MODEL_REQUIRED", "KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE", "KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE"]
       .includes(detail?.code)) return undefined;
     return typeof detail.message === "string" && detail.message !== "knowledge base operation rejected"
       ? detail.message : "有文件的文字识别未完成。请检查文件解析结果后重试。";
@@ -91,6 +92,7 @@ export const knowledgeBasePublishingApi = {
       expected_row_version: number;
       model_access_snapshot_id: string;
       network_mode: PublishKnowledgeBaseRequest["network_mode"];
+      review?: { content_scope: "parsed_full_text"; document_id: string; revision_id: string; confirmation_id?: string };
     },
     offset: number,
     signal: AbortSignal,

@@ -150,6 +150,7 @@ STRUCTURED_PURPOSES: Final = frozenset(
         "knowledge_analysis",
         "knowledge_base_rerank",
         "knowledge_base_profile",
+        "document_topics",
     }
 )
 PURPOSE_KINDS: Final = {"document_rerank": "rerank", "embedding": "embedding", "ocr": "ocr"}

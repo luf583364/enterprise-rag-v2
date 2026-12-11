@@ -139,6 +139,9 @@ def test_business_date_review_flag_is_default_off_and_mirrored():
     root = Path(__file__).resolve().parents[4]
     assert FeatureFlags(_env_file=None).kb_business_date_review_v1 is False
     assert FeatureFlags(_env_file=None).kb_document_topics_v1 is False
+    assert FeatureFlags(_env_file=None).kb_topic_send_confirmation_v1 is False
+    with pytest.raises(ValueError, match="requires kb_document_topics_v1"):
+        FeatureFlags(_env_file=None, kb_topic_send_confirmation_v1=True)
     assert FeatureFlags(_env_file=None).kb_document_catalog_goal_v1 is False
     assert FeatureFlags(
         _env_file=None, knowledge_base_release_pipeline=True, kb_business_date_review_v1=True
@@ -169,6 +172,7 @@ def test_business_date_review_flag_is_default_off_and_mirrored():
         for name in (
             "FF_V2_KB_BUSINESS_DATE_REVIEW_V1",
             "FF_V2_KB_DOCUMENT_TOPICS_V1",
+            "FF_V2_KB_TOPIC_SEND_CONFIRMATION_V1",
             "FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1",
         ):
             assert f"{name}={str(enabled).lower()}" in content
@@ -181,6 +185,7 @@ def test_business_date_review_flag_is_default_off_and_mirrored():
         for name in (
             "kb_business_date_review_v1",
             "kb_document_topics_v1",
+            "kb_topic_send_confirmation_v1",
             "kb_document_catalog_goal_v1",
         ):
             assert data["feature_flags"][name] is (variant == "local")
@@ -232,6 +237,9 @@ def test_reviewed_topics_require_active_exact_document_revision(tmp_path):
         )
     assert store.active_topics_for(proof) == ("碳纤维", "聚丙烯")
     assert store.active_topic_review_for(proof) == (review.topic_entries[0], review.review_hash)
+    assert store.publication_topics("kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash) == {
+        ("doc-1", "revision-1", "1" * 64): ("碳纤维", "聚丙烯"),
+    }
     ref = KnowledgeBaseSnapshotRef(
         kb_id="kb-1",
         release_id="release-1",

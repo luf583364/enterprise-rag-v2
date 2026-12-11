@@ -105,6 +105,55 @@ try {
     .filter({ visible: true })
     .first()
     .waitFor();
+  await page.goto(origin + "/dialogue?new=1");
+  await page.getByRole("button", { name: "跨库知识问答", exact: true }).click();
+  await question.press("Enter");
+  const progress = page.getByRole("region", { name: "任务处理进度" }).last();
+  await progress.getByRole("button", { name: "已完成", exact: true }).click();
+  await progress.getByRole("button", { name: "从授权目录自动选择知识库", exact: true }).click();
+  await progress.getByText(/选中贸易运营知识库.*报告治理知识库/).waitFor();
+  await page.getByRole("heading", { name: "月报怎么记录" }).waitFor();
+
+  await page.goto(origin + "/dialogue?new=1");
+  const picker = page.getByRole("button", { name: "回答模型", exact: true });
+  await picker.click();
+  await page.getByRole("menuitem", { name: /模型/ }).click();
+  await page.getByRole("menuitemradio", { name: "示例 Planner" }).click();
+  await picker.getByText("示例 Planner").waitFor();
+  await picker.click();
+  await page.getByRole("menuitem", { name: /推理等级/ }).click();
+  await page.getByRole("menuitemradio", { name: "增强 High" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "多 Agent 生成报告", exact: true }).click();
+  await question.press("Enter");
+  await progress.getByRole("button", { name: "已完成", exact: true }).click();
+  await progress.getByRole("button", { name: "主 Agent 拆分任务与选择模型", exact: true }).click();
+  await progress.getByText(/回答生成使用示例 Planner，推理等级为增强 High/).waitFor();
+  await progress.getByRole("button", { name: "委派报表子助手生成经营报告", exact: true }).waitFor();
+  await progress.getByRole("button", { name: "销售子助手计算期间指标", exact: true }).waitFor();
+  await progress.getByRole("button", { name: "物流子助手汇总发运与在途", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "2025 年第四季度经营报告" }).waitFor();
+
+  await page.goto(origin + "/dialogue?new=1");
+  await page.getByRole("button", { name: "缺少期间时先澄清", exact: true }).click();
+  await question.press("Enter");
+  await page.getByText(/你想查哪个期间的销售额/).first().waitFor();
+  const clarification = page.getByRole("textbox", { name: "你的补充" });
+  await clarification.fill("2025 年第四季度");
+  await clarification.press("Enter");
+  await page.getByText(/2025 年第四季度销售额合计/).first().waitFor();
+
+  await page.goto(origin + "/admin/model-config");
+  await page.getByText("本地合成服务", { exact: true }).first().waitFor();
+  await page.getByRole("tab", { name: "用途分配", exact: true }).click();
+  const analysisModel = page.getByRole("combobox", { name: "分析规划 内网问答" });
+  await analysisModel.click();
+  await page.getByRole("option", { name: /示例 Flash/ }).click();
+  await page.getByRole("button", { name: "保存用途分配", exact: true }).click();
+  await page.getByText("用途分配已保存为草稿，尚未发布。", { exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("tab", { name: "用途分配", exact: true }).click();
+  await analysisModel.getByText("示例 Flash", { exact: true }).waitFor();
   for (const path of ["/sales-bi", "/logistics-bi"]) {
     await page.goto(origin + path);
     await page.getByRole("button", { name: "查询数据", exact: true }).click();
