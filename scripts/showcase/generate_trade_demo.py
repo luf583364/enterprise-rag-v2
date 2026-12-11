@@ -54,7 +54,7 @@ def generate():
     buyers = [("青屿制造", "中国", "苏州"), ("Atlas 样本商行", "新加坡", "新加坡港"),
               ("北岸包装", "中国", "宁波"), ("Sora 样本商社", "日本", "大阪港"),
               ("Luma 样本公司", "越南", "海防港"), ("湾桥材料", "中国", "杭州")]
-    products = [("PP 注塑料", 7250), ("PE 薄膜料", 8120), ("ABS 通用料", 10800)]
+    products = [("PP 注塑料", 7250), ("PP 编织制品", 9600), ("PE 薄膜料", 8120), ("ABS 通用料", 10800)]
     orders, shipments, trades = [], [], []
     until = date(2025, 12, 31)
     for month in range(1, 13):
@@ -63,7 +63,7 @@ def generate():
             buyer, market, port = buyers[(n + month) % len(buyers)]
             product, price = products[(n + month // 2) % len(products)]
             quantity = 12 + (n * 7 + month * 3) % 46
-            placed = date(2025, month, 1 + (n * 3 + n // 9) % 28)
+            placed = date(2025, month, 1 + (n * 5 + month) % 28)
             order_id = f"DEMO-S{i + 1:03}"
             orders.append(dict(id=order_id, date=str(placed), buyer=buyer, market=market,
                                product=product, tonnes=quantity, unitPrice=price, amount=quantity * price))
@@ -88,6 +88,9 @@ def generate():
         dict(id="missing-period", label="缺少期间时先澄清",
              question="帮我查一下销售额。"),
     ]
+    orders.sort(key=lambda row: (row["date"], row["id"]))
+    shipments.sort(key=lambda row: (row["depart"], row["id"]))
+    trades.sort(key=lambda row: (row["date"], row["id"]))
     return dict(asOf=str(until), documents=docs, questions=suggestions, scenarios=scenarios,
                 orders=orders, shipments=shipments, trades=trades)
 

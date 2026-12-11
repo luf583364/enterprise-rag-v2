@@ -12,7 +12,7 @@ import type {
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
-import { Cloud, CornerDownRight, FileText, Globe, LockKeyhole, Paperclip, Pencil, Square, Trash2 } from "@lucide/vue";
+import { Cloud, CornerDownRight, Globe, LockKeyhole, Paperclip, Pencil, Square, Trash2 } from "@lucide/vue";
 import { networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
 import type { QueuedDialogueMessage } from "@/stores/dialogue";

@@ -153,7 +153,7 @@ try {
   await page.getByText("用途分配已保存为草稿，尚未发布。", { exact: true }).waitFor();
   await page.reload();
   await page.getByRole("tab", { name: "用途分配", exact: true }).click();
-  await analysisModel.getByText("示例 Flash", { exact: true }).waitFor();
+  await analysisModel.getByText("示例 Flash · showcase-flash", { exact: true }).waitFor();
   for (const path of ["/sales-bi", "/logistics-bi"]) {
     await page.goto(origin + path);
     await page.getByRole("button", { name: "查询数据", exact: true }).click();

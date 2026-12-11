@@ -175,10 +175,9 @@ export function tradeSnapshot() {
     "review_required",
     "outside_pp_default",
   ];
+  const productCohorts = { "PP 注塑料": 0, "PP 编织制品": 1, "ABS 通用料": 2, "PE 薄膜料": 3 };
   snapshot.cohorts = snapshot.cohorts.map((cohort, i) => {
-    const rows = sample.trades.filter(
-      (r) => (r.product.startsWith("PP") ? 0 : r.product.startsWith("PE") ? 3 : 2) === i,
-    );
+    const rows = sample.trades.filter((r) => productCohorts[r.product] === i);
     const buyers = [...group(rows, (r) => r.buyer)].map(([name, items], j) => ({
       key: types[i] + "-" + j,
       name,

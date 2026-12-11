@@ -1,7 +1,6 @@
 import { effectScope, nextTick, onBeforeUnmount, reactive, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatAttachmentDraft, ChatAttachmentJobV1 } from "@/types/chatAttachments";
-import { IdentityApiError } from "@/api/identity";
 
 const dependencies = vi.hoisted(() => ({
   auth: null as unknown,
