@@ -21,6 +21,24 @@ def saved(book):
     return output.getvalue()
 
 
+def saved_candidate(book, original):
+    # openpyxl updates the workbook's modification timestamp on every save.
+    output = BytesIO()
+    with (
+        ZipFile(BytesIO(original)) as source,
+        ZipFile(BytesIO(saved(book))) as candidate,
+        ZipFile(output, "w") as target,
+    ):
+        for info in candidate.infolist():
+            data = (
+                source.read(info.filename)
+                if info.filename == "docProps/core.xml"
+                else candidate.read(info)
+            )
+            target.writestr(info, data)
+    return output.getvalue()
+
+
 def sample():
     book = Workbook()
     sheet = book.active
@@ -39,7 +57,7 @@ def test_copy_checks_actual_bytes_and_preserves_hidden_formula_and_style():
     original, changes = sample()
     book = load_workbook(BytesIO(original))
     book["台账"]["B2"] = 12
-    candidate = saved(book)
+    candidate = saved_candidate(book, original)
     result = check_workbook_copy(
         original, candidate, original_sha256=sha256(original).hexdigest(), changes=changes
     )
@@ -69,9 +87,20 @@ def test_copy_rejects_drift_and_unapproved_changes(mutation):
     with pytest.raises(ValueError, match="copy_"):
         check_workbook_copy(
             original,
-            saved(book),
+            saved_candidate(book, original),
             changes=changes,
             original_sha256="0" * 64 if mutation == "version" else sha256(original).hexdigest(),
+        )
+
+
+def test_copy_rejects_changes_to_document_properties():
+    original, changes = sample()
+    book = load_workbook(BytesIO(original))
+    book["台账"]["B2"] = 12
+    book.properties.title = "Unapproved metadata change"
+    with pytest.raises(ValueError, match="^copy_unmodified_package_part_changed$"):
+        check_workbook_copy(
+            original, saved(book), original_sha256=sha256(original).hexdigest(), changes=changes
         )
 
 
@@ -79,7 +108,7 @@ def test_old_cached_value_is_not_misreported_as_recalculated():
     original, changes = sample()
     book = load_workbook(BytesIO(original))
     book["台账"]["B2"] = 12
-    candidate = saved(book)
+    candidate = saved_candidate(book, original)
     output = BytesIO()
     ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     with ZipFile(BytesIO(candidate)) as source, ZipFile(output, "w") as target:
@@ -118,7 +147,7 @@ def test_existing_but_unmaterialized_blank_cell_is_explicitly_unsupported():
     with pytest.raises(ValueError, match="copy_new_cell_unsupported"):
         check_workbook_copy(
             original,
-            saved(book),
+            saved_candidate(book, original),
             original_sha256=sha256(original).hexdigest(),
             changes=(CopyCellChange("台账", "D2", None, 1),),
         )
