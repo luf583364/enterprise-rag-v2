@@ -4,6 +4,35 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## Integration history since v0.5.1
+
+### Main branch
+
+| Date | Change and impact | Source |
+| --- | --- | --- |
+| 2026-10-10 | Made the browser test locate the chat input by its accessible label so it follows the current interface. | [`56003534`](https://github.com/luf583364/enterprise-rag-v2/commit/56003534) |
+| 2026-10-17 | Displayed environment-provided models in settings, simplified the conversation home and sidebar, and integrated order-range query updates. | [PR #2](https://github.com/luf583364/enterprise-rag-v2/pull/2) |
+| 2026-10-21 | Integrated authorized sales and logistics querying, an offline trade dashboard for administrators, and chat and identity updates. Routed general trend questions to the trend view and hardened immutable document publishing on Windows long paths. | [PR #3](https://github.com/luf583364/enterprise-rag-v2/pull/3) |
+| 2026-11-11 | Integrated Supervisor task resumption, attachment reading and verification feedback, governed business queries, and related data. Updated the chat workspace, administration console, and desktop launcher, and synchronized API consumers with the backend package layout. | [PR #4](https://github.com/luf583364/enterprise-rag-v2/pull/4) |
+| 2026-11-12 | Fixed intermittent navigation test failures by observing the animation before asserting its final state. | [PR #5](https://github.com/luf583364/enterprise-rag-v2/pull/5) |
+| 2026-12-10 to 2026-12-11 | Added the public demo link to the repository homepage and documented which synthetic conversations, reports, and model settings visitors can try. | [Demo link](https://github.com/luf583364/enterprise-rag-v2/commit/644c6a35) · [Homepage guide](https://github.com/luf583364/enterprise-rag-v2/commit/24e1ef96) |
+| 2026-12-11 | Made workbook-copy test fixtures independent of save timestamps and added a regression check for unapproved metadata edits. The API, Web, and end-to-end workflows passed on the fix. | [`810804fd`](https://github.com/luf583364/enterprise-rag-v2/commit/810804fd) · [API run](https://github.com/luf583364/enterprise-rag-v2/actions/runs/48716733865) |
+
+[Compare v0.5.1 with main](https://github.com/luf583364/enterprise-rag-v2/compare/v0.5.1...main).
+
+### v0.5.2 candidate
+
+| Date | Change and impact | Source |
+| --- | --- | --- |
+| 2026-12-10 | Synchronized application source for an offline Vue demo that uses synthetic data. | [`51356f1a`](https://github.com/luf583364/enterprise-rag-v2/commit/51356f1a) |
+| 2026-12-11 | Consolidated Supervisor workflows, delegated reports, evidence-linked answers, sales and logistics snapshot queries, knowledge-base publishing and recovery, and model configuration feedback. | [`dd20fce3`](https://github.com/luf583364/enterprise-rag-v2/commit/dd20fce3) |
+| 2026-12-11 | Expanded synthetic sales, logistics, trade, and knowledge data. Verified that simulated model-purpose drafts survive a reload within the same browser tab and added scenarios for cross-library Q&A, report delegation, and clarification. | [`adc7f4e0`](https://github.com/luf583364/enterprise-rag-v2/commit/adc7f4e0) |
+
+The candidate includes the October and November integrations above. The December
+homepage and workbook test commits are tracked on `main`.
+[Candidate source](https://github.com/luf583364/enterprise-rag-v2/tree/codex/v0.5.2-integration) ·
+[Compare v0.5.1 with the candidate](https://github.com/luf583364/enterprise-rag-v2/compare/v0.5.1...adc7f4e0).
+
 ## [0.5.1] — 2026-10-10
 
 Development release consolidating the recent governed runtime, attachment,
@@ -408,3 +437,12 @@ of a connection error.
   architectural decisions, with verification evidence.
 - `docs/learning/troubleshooting-playbook.md` — real production bugs, root
   causes, and reusable fixes.
+
+[0.5.1]: https://github.com/luf583364/enterprise-rag-v2/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/luf583364/enterprise-rag-v2/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/luf583364/enterprise-rag-v2/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/luf583364/enterprise-rag-v2/compare/v0.2.4...v0.3.0
+[0.2.4]: https://github.com/luf583364/enterprise-rag-v2/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/luf583364/enterprise-rag-v2/compare/v0.2.0...v0.2.3
+[0.2.0]: https://github.com/luf583364/enterprise-rag-v2/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/luf583364/enterprise-rag-v2/tree/v0.1.0

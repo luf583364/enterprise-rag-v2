@@ -34,7 +34,8 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 
 ## Version history
 
-[Browse the GitHub version tags](https://github.com/luf583364/enterprise-rag-v2/tags).
+[Browse the GitHub version tags](https://github.com/luf583364/enterprise-rag-v2/tags) ·
+[Integration history since v0.5.1](CHANGELOG.md#integration-history-since-v051).
 
 ### v0.5.2 — 2026-12-11 · release candidate
 
@@ -42,6 +43,13 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 - Updates sales and logistics snapshot queries, knowledge-base publishing and recovery, and model configuration.
 - Expands the public demo with cross-library Q&A, multi-agent reports, and simulated model selection.
 - [Candidate source](https://github.com/luf583364/enterprise-rag-v2/tree/codex/v0.5.2-integration) · [Candidate changelog](https://github.com/luf583364/enterprise-rag-v2/blob/codex/v0.5.2-integration/CHANGELOG.md#052--2026-12-11--release-candidate)
+
+### Main branch integration milestones since v0.5.1
+
+- **2026-10-17** · Made environment-provided models visible in settings and simplified the conversation home and sidebar. [PR #2](https://github.com/luf583364/enterprise-rag-v2/pull/2)
+- **2026-10-21** · Integrated authorized sales and logistics queries, an offline trade dashboard for administrators, and chat and identity updates. [PR #3](https://github.com/luf583364/enterprise-rag-v2/pull/3)
+- **2026-11-11** · Integrated Agent task resumption, attachment reading and verification, governed business queries, and updates to the chat, admin, and desktop workspaces. [PR #4](https://github.com/luf583364/enterprise-rag-v2/pull/4)
+- **2026-11-12 to 2026-12-11** · Stabilized navigation and workbook regression tests and added the public demo entry to the project homepage. [Changes and verification](CHANGELOG.md#main-branch)
 
 ### v0.5.1 — 2026-10-10 · current public release
 
