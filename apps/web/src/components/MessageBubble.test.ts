@@ -72,11 +72,26 @@ it("tells an interrupted user turn to check its result before submitting again",
 });
 
 it.each([false, true])("keeps the recorded partial result visible with progress=%s after history restore", async withProgress => {
-  const history = JSON.parse(readFileSync(fileURLToPath(new URL(
-    "../../../../docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams52-recheck-1-history.json",
-    import.meta.url,
-  )), "utf8"));
-  const saved = history.body.find((m: { role: string }) => m.role === "assistant");
+  // Reproduce a persisted partial delivery without private conversation logs.
+  const block = { binding: {}, citation_ids: [], visibility: "primary" };
+  const saved = {
+    message_id: "partial", content: "",
+    structured_result: {
+      answer_view_model: {
+        schema_version: "answer-view-model.v1", status: "partial", request_id: "r",
+        citations: [], artifacts: [], capabilities: [], reason_codes: ["DELIVERY_PLAN_DEGRADED"],
+        blocks: [
+          { ...block, kind: "summary", block_id: "overview", label: "文件概览", order: 0,
+            headline: null, body: "已读原文提要：项目进度" },
+          { ...block, kind: "limitations", block_id: "limits", label: "限制说明", order: 1,
+            visibility: "secondary", items: [{ limitation_id: "l1", severity: "warning",
+              code: "ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE", message: "本次未能完成请求覆盖核对。" }] },
+        ],
+      },
+      execution_progress: { schema_version: "execution-task-progress.v2", request_id: "r",
+        agent_run_id: "run", sequence: 2, plan_revision: 1, phase: "delivery", status: "limited", nodes: [] },
+    },
+  };
   const result = JSON.parse(JSON.stringify(saved.structured_result));
   // The same persisted result also supports historical messages without progress snapshots.
   const html = await renderToString(h(MessageBubble, { message: {
