@@ -57,7 +57,11 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
             isinstance(self.payload, BusinessRecordsPayload) and self.payload.missing_fields
         )
         return missing or (
-            bool({"RESULT_TRUNCATED", "LF_ORDER_GRADE_UNREGISTERED"}.intersection(self.limitation_codes))
+            bool(
+                {"RESULT_TRUNCATED", "LF_ORDER_GRADE_UNREGISTERED"}.intersection(
+                    self.limitation_codes
+                )
+            )
         )
 
     @model_validator(mode="after")

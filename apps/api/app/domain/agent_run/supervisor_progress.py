@@ -9,9 +9,7 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 
 
 class SupervisorGoalProjectionV1(ContractModel):
-    schema_version: Literal["supervisor-goal-projection.v1"] = (
-        "supervisor-goal-projection.v1"
-    )
+    schema_version: Literal["supervisor-goal-projection.v1"] = "supervisor-goal-projection.v1"
     ordinal: int = Field(ge=1, le=128)
     goal_id: ContractId
     requirement_id: ContractId
@@ -29,9 +27,7 @@ class SupervisorTaskPlanProjectionV1(ContractModel):
 
     @model_validator(mode="after")
     def _goals_are_ordered_and_bound(self) -> "SupervisorTaskPlanProjectionV1":
-        if tuple(goal.ordinal for goal in self.goals) != tuple(
-            range(1, len(self.goals) + 1)
-        ):
+        if tuple(goal.ordinal for goal in self.goals) != tuple(range(1, len(self.goals) + 1)):
             raise ValueError("supervisor goal ordinals must be consecutive")
         goal_ids = {goal.goal_id for goal in self.goals}
         if len(goal_ids) != len(self.goals):
@@ -76,7 +72,10 @@ class SupervisorGoalStateProjectionV1(ContractModel):
             raise ValueError("supervisor goal dependencies must be unique")
         if self.status in {"completed", "empty"} and self.result_hash is None:
             raise ValueError("completed Supervisor Goal requires a result hash")
-        if self.status in {"pending", "ready", "running", "blocked"} and self.result_hash is not None:
+        if (
+            self.status in {"pending", "ready", "running", "blocked"}
+            and self.result_hash is not None
+        ):
             raise ValueError("unresolved Supervisor Goal cannot expose a result hash")
         return self
 
@@ -116,9 +115,7 @@ class SupervisorTaskStateProjectionV1(ContractModel):
 
     @model_validator(mode="after")
     def _state_is_closed(self) -> "SupervisorTaskStateProjectionV1":
-        if tuple(item.ordinal for item in self.goals) != tuple(
-            range(1, len(self.goals) + 1)
-        ):
+        if tuple(item.ordinal for item in self.goals) != tuple(range(1, len(self.goals) + 1)):
             raise ValueError("supervisor goal state ordinals must be consecutive")
         if len({item.goal_id for item in self.goals}) != len(self.goals):
             raise ValueError("supervisor goal state ids must be unique")

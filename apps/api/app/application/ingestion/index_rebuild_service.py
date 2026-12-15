@@ -415,9 +415,13 @@ class CandidateIndexBuildError(ValueError):
     """Typed fail-closed candidate build error safe for persisted failure_code."""
 
     def __init__(
-        self, code: str, *, ocr_pages: tuple[int, ...] = (),
+        self,
+        code: str,
+        *,
+        ocr_pages: tuple[int, ...] = (),
         xlsx_boundary_review: XlsxTableBoundaryReview | None = None,
-        document_name: str | None = None, document_id: str | None = None,
+        document_name: str | None = None,
+        document_id: str | None = None,
     ) -> None:
         self.code = code
         self.ocr_pages = ocr_pages
@@ -980,8 +984,10 @@ class KnowledgeBaseCandidateIndexBuilder:
                 result_job = getattr(result, "job", job)
                 if getattr(result_job, "status", None) == IngestionStatus.needs_ocr:
                     raise CandidateIndexBuildError(
-                        "DOCUMENT_INDEX_OCR_INCOMPLETE", ocr_pages=getattr(result, "ocr_pages", ()),
-                        document_name=item.display_name, document_id=item.document_id,
+                        "DOCUMENT_INDEX_OCR_INCOMPLETE",
+                        ocr_pages=getattr(result, "ocr_pages", ()),
+                        document_name=item.display_name,
+                        document_id=item.document_id,
                     )
                 if getattr(result, "text_decode_failed", False):
                     raise CandidateIndexBuildError("DOCUMENT_INDEX_TEXT_DECODE_FAILED")
@@ -994,7 +1000,11 @@ class KnowledgeBaseCandidateIndexBuilder:
                     IngestionStatus.pending_activation,
                     IngestionStatus.ready,
                 }:
-                    raise CandidateIndexBuildError("DOCUMENT_INDEX_INGESTION_FAILED", document_name=item.display_name, document_id=item.document_id)
+                    raise CandidateIndexBuildError(
+                        "DOCUMENT_INDEX_INGESTION_FAILED",
+                        document_name=item.display_name,
+                        document_id=item.document_id,
+                    )
                 if int(getattr(result, "chunk_count", 0)) <= 0:
                     raise CandidateIndexBuildError("DOCUMENT_INDEX_EMPTY_DOCUMENT")
                 error = str(getattr(result, "error", "") or "")

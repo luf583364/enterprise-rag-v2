@@ -123,8 +123,15 @@ def test_startup_drains_past_unavailable_exports_and_leaves_new_rows_for_next_pa
         outbox.enqueue("trace_export", {"request_id": f"export-{index}"})
 
     def audit(request_id):
-        return AuditRecord(request_id=request_id, db_slot="test", query_id="test", query_type="test",
-                           outcome="ok", reason="synthetic", latency_ms=0).model_dump(mode="json")
+        return AuditRecord(
+            request_id=request_id,
+            db_slot="test",
+            query_id="test",
+            query_type="test",
+            outcome="ok",
+            reason="synthetic",
+            latency_ms=0,
+        ).model_dump(mode="json")
 
     outbox.enqueue("audit", audit("queued"))
 
@@ -146,7 +153,9 @@ def test_startup_drains_past_unavailable_exports_and_leaves_new_rows_for_next_pa
 
 def test_request_batch_delivers_audit_past_attempted_backlog(tmp_path):
     outbox = _outbox(tmp_path / "state.db")
-    blocked = [outbox.enqueue("trace_export", {"request_id": f"export-{index}"}) for index in range(10)]
+    blocked = [
+        outbox.enqueue("trace_export", {"request_id": f"export-{index}"}) for index in range(10)
+    ]
     sink = JsonlSink(tmp_path / "logs")
     assert drain(outbox, sink, batch=10) == 0
 

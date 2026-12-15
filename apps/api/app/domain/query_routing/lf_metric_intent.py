@@ -224,8 +224,10 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     metric_id = matches[0]
     is_sales = metric_id.startswith("sales_")
     trend = any(term in normalized for term in ("趋势", "按月", "月度"))
-    comparison_requested = (is_lf_two_month_comparison_request(normalized)
-                            or calendar_half_comparison_year(normalized) is not None)
+    comparison_requested = (
+        is_lf_two_month_comparison_request(normalized)
+        or calendar_half_comparison_year(normalized) is not None
+    )
     return LfMetricIntent(
         metric_id=metric_id,
         subject_ref="sales_order" if is_sales else "logistics_shipment",
@@ -250,26 +252,32 @@ def calendar_half_comparison_year(query: str) -> int | None:
 
 def file_generation_forbidden(query: str) -> bool:
     """An explicit refusal constrains effects, regardless of model tool arguments."""
-    chat_only = r'(?:只|仅)(?:需要|需|要)?在(?:当前|本次)?(?:聊天|对话)(?:中|里|内|窗口中)?(?:展示|显示|呈现|回答|输出)'
-    text = re.sub(r'\s+', '', query)
+    chat_only = r"(?:只|仅)(?:需要|需|要)?在(?:当前|本次)?(?:聊天|对话)(?:中|里|内|窗口中)?(?:展示|显示|呈现|回答|输出)"
+    text = re.sub(r"\s+", "", query)
     # A negated chat-only requirement permits an explicit file request.
-    text = re.sub(r'(?:不要|不用|无需|不需要|别|禁止|不)' + chat_only, '', text)
+    text = re.sub(r"(?:不要|不用|无需|不需要|别|禁止|不)" + chat_only, "", text)
     if re.search(chat_only, text):
         return True
-    return bool(re.search(r'(?:不要|不用|无需|不需要|别|禁止|不)(?:再|另外|额外|给我|帮我|为我|任何|新|的|\s)*(?:(?:生成|导出|创建|制作|输出)(?:任何|新|的|\s)*)?(?:文件|excel|xlsx|工作簿)', query, re.IGNORECASE))
+    return bool(
+        re.search(
+            r"(?:不要|不用|无需|不需要|别|禁止|不)(?:再|另外|额外|给我|帮我|为我|任何|新|的|\s)*(?:(?:生成|导出|创建|制作|输出)(?:任何|新|的|\s)*)?(?:文件|excel|xlsx|工作簿)",
+            query,
+            re.IGNORECASE,
+        )
+    )
 
 
 def lf_chat_total_only(query: str) -> bool:
-    text = ''.join(query.split()).lower()
-    target=r'(?:只要|只看|仅需|仅要|只需|仅看|仅返回|只返回)(?:本期|当前|期间|本月|本年|全年|的)*(?:总额|总数|合计|汇总值)'
-    text=re.sub(r'(?:不要|不用|不需要|无需|别)'+target,'',text)
-    return bool(re.search(target,text))
+    text = "".join(query.split()).lower()
+    target = r"(?:只要|只看|仅需|仅要|只需|仅看|仅返回|只返回)(?:本期|当前|期间|本月|本年|全年|的)*(?:总额|总数|合计|汇总值)"
+    text = re.sub(r"(?:不要|不用|不需要|无需|别)" + target, "", text)
+    return bool(re.search(target, text))
 
 
 def lf_chat_concise_answer(query: str) -> bool:
-    text = ''.join(query.split()).lower()
-    text = re.sub(r'(?:不要|不用|无需|不需要|别)(?:只用|只要|用)?(?:一句话|简短回答)', '', text)
-    return lf_chat_total_only(text) or any(term in text for term in ('一句话', '简短回答'))
+    text = "".join(query.split()).lower()
+    text = re.sub(r"(?:不要|不用|无需|不需要|别)(?:只用|只要|用)?(?:一句话|简短回答)", "", text)
+    return lf_chat_total_only(text) or any(term in text for term in ("一句话", "简短回答"))
 
 
 def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
@@ -277,15 +285,51 @@ def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
     text = "".join(query.split()).lower()
     if lf_chat_concise_answer(query):
         return ("answer",)
-    analysis = any(term in text for term in (
-        "分析", "情况", "表现", "怎么样", "趋势", "按月", "月度", "为什么", "原因",
-        "对比", "比较", "环比", "变化", "同比", "分布", "占比",
-    ))
-    no_table = bool(re.search(r"(?:不要|不用|无需|不需要|别|不生成|不做|不出).{0,6}(?:表格|数据表|列表)|(?:无表格|纯文字|仅文字|只用文字)", text))
-    table = not no_table and (analysis or any(term in text for term in (
-        "表格", "明细", "列表", "每月", "每个月", "逐月", "各月",
-    )))
-    chart = table and analysis and not any(term in text for term in ("不要图", "不用图", "不需要图"))
+    analysis = any(
+        term in text
+        for term in (
+            "分析",
+            "情况",
+            "表现",
+            "怎么样",
+            "趋势",
+            "按月",
+            "月度",
+            "为什么",
+            "原因",
+            "对比",
+            "比较",
+            "环比",
+            "变化",
+            "同比",
+            "分布",
+            "占比",
+        )
+    )
+    no_table = bool(
+        re.search(
+            r"(?:不要|不用|无需|不需要|别|不生成|不做|不出).{0,6}(?:表格|数据表|列表)|(?:无表格|纯文字|仅文字|只用文字)",
+            text,
+        )
+    )
+    table = not no_table and (
+        analysis
+        or any(
+            term in text
+            for term in (
+                "表格",
+                "明细",
+                "列表",
+                "每月",
+                "每个月",
+                "逐月",
+                "各月",
+            )
+        )
+    )
+    chart = (
+        table and analysis and not any(term in text for term in ("不要图", "不用图", "不需要图"))
+    )
     return ("answer",) + (("table",) if table else ()) + (("chart",) if chart else ())
 
 
@@ -297,9 +341,10 @@ def requests_lf_fixed_sales_monthly_report(query: str) -> bool:
         return False
     if not any(term in normalized for term in _SALES_MONTHLY_REPORT_TERMS):
         return False
-    return explicit_report_work_intent(
-        _DOCUMENT_NAME.sub("", query), delivery="report"
-    ).work_mode == "standard"
+    return (
+        explicit_report_work_intent(_DOCUMENT_NAME.sub("", query), delivery="report").work_mode
+        == "standard"
+    )
 
 
 def classify_lf_report_intent(

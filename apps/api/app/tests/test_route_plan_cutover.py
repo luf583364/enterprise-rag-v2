@@ -7,7 +7,10 @@ from types import SimpleNamespace
 import pytest
 
 from app.application.orchestration.answer_service import AnswerResult
-from app.application.conversation.chat_service import _capture_system_terminal_badcase, run_chat_stream
+from app.application.conversation.chat_service import (
+    _capture_system_terminal_badcase,
+    run_chat_stream,
+)
 from app.application.conversation.legacy_execution_intent_adapter import (
     LegacyExecutionIntentAdapter,
     LegacyExecutionIntentDenied,
@@ -188,7 +191,9 @@ def test_main_cutover_uses_route_plan_execution_intent(monkeypatch) -> None:
     def forbidden_legacy_route(*_args, **_kwargs):
         raise AssertionError("authoritative RoutePlan must not recompute the old route")
 
-    monkeypatch.setattr("app.application.conversation.chat_service.decide_route", forbidden_legacy_route)
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service.decide_route", forbidden_legacy_route
+    )
     result = _planned_proceed()
     answers = _AnswerService()
 
@@ -695,7 +700,9 @@ def test_main_route_plan_build_failure_is_terminal_without_legacy_execution(
 
 def test_main_path_records_route_plan_and_adapter_once_on_the_same_trace(monkeypatch) -> None:
     _enable_shared_context(monkeypatch)
-    monkeypatch.setattr("app.application.conversation.chat_service._trace_lineage_enabled", lambda: True)
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._trace_lineage_enabled", lambda: True
+    )
     sink = _CaptureSink()
     service = RoutePlanService(
         goal_routing=_FakeGoalRouting(_proceed()),
@@ -1278,7 +1285,9 @@ def _reject():
 
 
 def _enable_shared_context(monkeypatch) -> None:
-    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
+    )
     monkeypatch.setattr(
         "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,

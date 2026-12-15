@@ -14,7 +14,10 @@ from app.domain.agent_run.goal_business_analysis import (
     GoalBusinessAnalysisEntryV1,
     GoalBusinessAnalysisBatchV2,
 )
-from app.domain.agent_run.execution_result import AggregateMetricsPayload, OrderRangeRecordsPayloadV1
+from app.domain.agent_run.execution_result import (
+    AggregateMetricsPayload,
+    OrderRangeRecordsPayloadV1,
+)
 from app.domain.db.order_range_query import FIELD_LABELS
 from app.domain.agent_run.goal_catalog_delivery import _safe_markdown
 from app.domain.evidence.citation_mapper import CitationProjection
@@ -23,9 +26,16 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel
 from app.domain.query_routing.route_plan import AuthorizedScopeGrantRefV3
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 
-BUSINESS_FIELD_LABELS = {"order_num": "销售订单号", "order_day": "订单日期", "state_name": "登记状态",
-                         "express_num": "运单号", "product_name": "牌号", "month": "月份",
-                         "order_count": "订单数", "sales_tonnes": "销售数量（吨）"}
+BUSINESS_FIELD_LABELS = {
+    "order_num": "销售订单号",
+    "order_day": "订单日期",
+    "state_name": "登记状态",
+    "express_num": "运单号",
+    "product_name": "牌号",
+    "month": "月份",
+    "order_count": "订单数",
+    "sales_tonnes": "销售数量（吨）",
+}
 ANALYTICS_METRIC_LABELS = {
     "sales_amount_total": "销售额",
     "sales_order_count": "销售订单数",
@@ -117,7 +127,8 @@ def render_goal_business_entry(
         monthly = [
             (item, cite_item)
             for item, cite_item in zip(entry.payload.metrics[1:], entry.citations[1:], strict=True)
-            if "@" in item.metric_id and not item.metric_id.startswith(f"{primary.metric_id}@baseline:")
+            if "@" in item.metric_id
+            and not item.metric_id.startswith(f"{primary.metric_id}@baseline:")
         ]
         if monthly:
             lines += [
@@ -131,18 +142,27 @@ def render_goal_business_entry(
                     f"| {_safe_markdown(month_label)} | {_format_metric_number(item.value, item.unit)} | 【{numbers[cite_item.citation_id]}】 |"
                 )
     elif len(entry.payload.records) == 1 and not entry.trend_insights:
-        row, = entry.payload.records
+        (row,) = entry.payload.records
         for column in entry.payload.columns:
             value = row.values[column]
-            lines.append(f"- {_safe_markdown(BUSINESS_FIELD_LABELS.get(column, column))}："
-                         + (_safe_markdown(str(value)) if value is not None
-                            else "未登记" if column == "product_name" else "未提供"))
+            lines.append(
+                f"- {_safe_markdown(BUSINESS_FIELD_LABELS.get(column, column))}："
+                + (
+                    _safe_markdown(str(value))
+                    if value is not None
+                    else "未登记"
+                    if column == "product_name"
+                    else "未提供"
+                )
+            )
         lines.append(f"- 来源：【{numbers[entry.citations[0].citation_id]}】")
     else:
         columns = entry.payload.columns[:4] if entry.trend_insights else entry.payload.columns
         lines += [
             "| "
-            + " | ".join(_safe_markdown(BUSINESS_FIELD_LABELS.get(column, column)) for column in columns)
+            + " | ".join(
+                _safe_markdown(BUSINESS_FIELD_LABELS.get(column, column)) for column in columns
+            )
             + " | 来源 |",
             "| " + " | ".join("---" for _ in columns) + " | --- |",
         ]
@@ -150,7 +170,9 @@ def render_goal_business_entry(
             cells = [
                 _safe_markdown(str(row.values[column]))
                 if row.values[column] is not None
-                else "未登记" if column == "product_name" else "未提供"
+                else "未登记"
+                if column == "product_name"
+                else "未提供"
                 for column in columns
             ]
             lines.append("| " + " | ".join(cells) + f" | 【{numbers[citation.citation_id]}】 |")
@@ -185,12 +207,26 @@ def _render_business(analysis: GoalBusinessAnalysisBatchV1) -> str:
 
 def render_order_shipments(sales, shipments, numbers):
     """Present the verified order grain. Only a successful logistics read can prove no match."""
-    if (sales is not None and sales.outcome != "ready") or shipments.outcome not in {"ready", "empty"}:
+    if (sales is not None and sales.outcome != "ready") or shipments.outcome not in {
+        "ready",
+        "empty",
+    }:
         raise ValueError("LF_DETAIL_VERIFIED_PARENT_REQUIRED")
     from app.domain.db.slots import extract_order_identifiers
-    order_cells = ({r.values["order_num"]: f"{_safe_markdown(r.values['order_num'])}【{numbers[c.citation_id]}】"
-                    for r, c in zip(sales.payload.records, sales.citations, strict=True)} if sales is not None else
-                   {key: _safe_markdown(key) for key in extract_order_identifiers(shipments.standalone_query)})
+
+    order_cells = (
+        {
+            r.values[
+                "order_num"
+            ]: f"{_safe_markdown(r.values['order_num'])}【{numbers[c.citation_id]}】"
+            for r, c in zip(sales.payload.records, sales.citations, strict=True)
+        }
+        if sales is not None
+        else {
+            key: _safe_markdown(key)
+            for key in extract_order_identifiers(shipments.standalone_query)
+        }
+    )
     rows_by_order = {key: [] for key in order_cells}
     if shipments.payload:
         for row, citation in zip(shipments.payload.records, shipments.citations, strict=True):
@@ -198,8 +234,12 @@ def render_order_shipments(sales, shipments, numbers):
             if order not in rows_by_order:
                 raise ValueError("LF_DETAIL_RESULT_OUTSIDE_SELECTION")
             rows_by_order[order].append((row, citation))
-    lines = [f"### {shipments.ordinal}. 订单与关联运单", "", "| 销售订单 | 关联运单 | 登记状态 |",
-             "| --- | --- | --- |"]
+    lines = [
+        f"### {shipments.ordinal}. 订单与关联运单",
+        "",
+        "| 销售订单 | 关联运单 | 登记状态 |",
+        "| --- | --- | --- |",
+    ]
     for key, cell in order_cells.items():
         if not rows_by_order[key]:
             lines.append(f"| {cell} | 本次可见范围内无匹配 | — |")

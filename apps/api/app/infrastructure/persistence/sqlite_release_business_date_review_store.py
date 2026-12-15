@@ -145,7 +145,9 @@ class SqliteReleaseBusinessDateReviewStore:
         ref: KnowledgeBaseSnapshotRef,
     ) -> tuple[DocumentBusinessDateReviewV1, str] | None:
         """Revision blobs use the same exact active Release review, without chunk lineage."""
-        return self._date_entry(self._active_review_for_identity(identity, ref), identity.document_id)
+        return self._date_entry(
+            self._active_review_for_identity(identity, ref), identity.document_id
+        )
 
     @staticmethod
     def _date_entry(review, document_id: str) -> tuple[DocumentBusinessDateReviewV1, str] | None:
@@ -153,7 +155,9 @@ class SqliteReleaseBusinessDateReviewStore:
             return None
         item = next((entry for entry in review.entries if entry.document_id == document_id), None)
         if item and isinstance(review, ReleaseDocumentReviewV3):
-            if not review.in_validity_window(item, datetime.now(timezone(timedelta(hours=8))).date()):
+            if not review.in_validity_window(
+                item, datetime.now(timezone(timedelta(hours=8))).date()
+            ):
                 return None
         return (item, review.review_hash) if item is not None else None
 
@@ -176,17 +180,36 @@ class SqliteReleaseBusinessDateReviewStore:
         return self._active_review_for(lookup)
 
     def publication_dates(
-        self, kb_id: str, release_id: str, release_hash: str, content_id: str, content_hash: str,
+        self,
+        kb_id: str,
+        release_id: str,
+        release_hash: str,
+        content_id: str,
+        content_hash: str,
     ) -> dict[tuple[str, str, str], tuple[date, ValidityTerm | None]]:
         review = self._publication_review(kb_id, release_id, release_hash, content_id, content_hash)
         terms = review.validity_terms if isinstance(review, ReleaseDocumentReviewV3) else {}
-        return {(e.document_id, e.revision_id, e.content_hash): (e.effective_date, terms.get(e.document_id))
-                for e in review.entries} if review is not None else {}
+        return (
+            {
+                (e.document_id, e.revision_id, e.content_hash): (
+                    e.effective_date,
+                    terms.get(e.document_id),
+                )
+                for e in review.entries
+            }
+            if review is not None
+            else {}
+        )
 
-    def publication_topics(self, kb_id: str, release_id: str, release_hash: str, content_id: str, content_hash: str):
+    def publication_topics(
+        self, kb_id: str, release_id: str, release_hash: str, content_id: str, content_hash: str
+    ):
         review = self._publication_review(kb_id, release_id, release_hash, content_id, content_hash)
-        return {(e.document_id, e.revision_id, e.content_hash): e.topics for e in review.topic_entries
-                } if isinstance(review, ReleaseDocumentReviewV2) else {}
+        return (
+            {(e.document_id, e.revision_id, e.content_hash): e.topics for e in review.topic_entries}
+            if isinstance(review, ReleaseDocumentReviewV2)
+            else {}
+        )
 
     def _publication_review(self, kb_id, release_id, release_hash, content_id, content_hash):
         with self._sessions() as session:
@@ -196,12 +219,18 @@ class SqliteReleaseBusinessDateReviewStore:
             row = session.get(ReleaseBusinessDateReviewRow, (kb_id, release_id))
             if row is None:
                 return None
-            if (row.release_manifest_hash, row.content_version_id, row.content_manifest_hash) != (release_hash, content_id, content_hash):
+            if (row.release_manifest_hash, row.content_version_id, row.content_manifest_hash) != (
+                release_hash,
+                content_id,
+                content_hash,
+            ):
                 raise ValueError("BUSINESS_DATE_REVIEW_CONTENT_MISMATCH")
             return self._sealed_review(row)
 
     @staticmethod
-    def _sealed_review(row: ReleaseBusinessDateReviewRow) -> ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2:
+    def _sealed_review(
+        row: ReleaseBusinessDateReviewRow,
+    ) -> ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2:
         review_type = {
             "release-business-date-review.v1": ReleaseBusinessDateReviewV1,
             "release-document-review.v2": ReleaseDocumentReviewV2,

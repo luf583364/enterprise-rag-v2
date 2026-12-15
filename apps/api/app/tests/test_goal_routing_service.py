@@ -13,7 +13,9 @@ from app.application.reporting.report_request_resolver import (
     REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,
     ReportRequestResolver,
 )
-from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+from app.application.conversation.legacy_execution_intent_adapter import (
+    LegacyExecutionIntentAdapter,
+)
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
@@ -286,7 +288,9 @@ def test_calendar_half_comparison_resolves_before_goals_are_constructed() -> Non
         candidate, _packet(query)
     )
     goals = _service(_Model(response))._build_goals(
-        request_id="half-year-comparison", candidate=candidate, resolved=resolved,
+        request_id="half-year-comparison",
+        candidate=candidate,
+        resolved=resolved,
         attachment_refs=(),
     )
 

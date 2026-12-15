@@ -446,7 +446,9 @@ class AgentRunStatePatchV3(ContractModel):
 
     @model_validator(mode="after")
     def _patch_is_closed(self) -> "AgentRunStatePatchV3":
-        changes = tuple(getattr(self, field) is not None for field in _scalar_patch_fields(self)) + (
+        changes = tuple(
+            getattr(self, field) is not None for field in _scalar_patch_fields(self)
+        ) + (
             bool(self.append_execution_batch_refs),
             bool(self.append_reason_codes),
             bool(self.append_safe_errors),
@@ -890,7 +892,9 @@ def _evidence_contracts(
     )
     if handoff is not None or loop_patch:
         if any(ref is not None for ref in refs) and any(ref is None for ref in refs):
-            raise ValueError("Execution loop Evidence requires Bundle, Catalog and Analysis Input together")
+            raise ValueError(
+                "Execution loop Evidence requires Bundle, Catalog and Analysis Input together"
+            )
         if isinstance(value, AgentRunStateV3) and handoff is not None:
             if (
                 value.execution_plan_ref is None

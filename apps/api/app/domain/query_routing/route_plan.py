@@ -70,7 +70,9 @@ class EvidenceRequirement(ContractModel):
 
 
 class GoalSpec(ContractModel):
-    attachment_sales_question: AttachmentSalesQuestion | None = Field(default=None, exclude_if=lambda v: v is None)
+    attachment_sales_question: AttachmentSalesQuestion | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     goal_id: ContractId
     ordinal: int = Field(ge=1)
     domain: GoalDomain
@@ -89,7 +91,10 @@ class GoalSpec(ContractModel):
 
     @model_validator(mode="after")
     def _sales_question_is_attachment_scoped(self):
-        if self.attachment_sales_question and self.goal_type != "knowledge.attachment_full_text_analysis":
+        if (
+            self.attachment_sales_question
+            and self.goal_type != "knowledge.attachment_full_text_analysis"
+        ):
             raise ValueError("ATTACHMENT_SALES_GOAL_MISMATCH")
         return self
 
@@ -410,9 +415,12 @@ class GoalSpecV2(GoalSpec):
     @model_validator(mode="after")
     def _overview_scope(self):
         if self.overview_points and (
-            self.goal_type != "knowledge.question_answer" or self.output_intent not in {"answer", "summary"}
+            self.goal_type != "knowledge.question_answer"
+            or self.output_intent not in {"answer", "summary"}
             or len(set(self.overview_points)) != len(self.overview_points)
-            or not is_subject_overview(self.standalone_query, tuple(s.display_label for s in self.subjects))
+            or not is_subject_overview(
+                self.standalone_query, tuple(s.display_label for s in self.subjects)
+            )
         ):
             raise ValueError("KNOWLEDGE_OVERVIEW_SCOPE_MISMATCH")
         return self

@@ -7,8 +7,15 @@ from pydantic import Field
 
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.observability.operation_snapshot import (
-    AvailabilityV1, OperationLayer, OperationSnapshotV1, OverallStatus,
-    RuntimeVersionProjectionV1, SafeIdentifier, SafeMetricV1, SafeReasonCode, StageStatus,
+    AvailabilityV1,
+    OperationLayer,
+    OperationSnapshotV1,
+    OverallStatus,
+    RuntimeVersionProjectionV1,
+    SafeIdentifier,
+    SafeMetricV1,
+    SafeReasonCode,
+    StageStatus,
 )
 
 
@@ -33,18 +40,46 @@ class OperationDiagnosticExportV1(ContractModel):
     @classmethod
     def from_snapshot(cls, snapshot: OperationSnapshotV1):
         return cls(
-            request_id=snapshot.request_id, trace_id=snapshot.trace_id, generated_at=snapshot.generated_at,
+            request_id=snapshot.request_id,
+            trace_id=snapshot.trace_id,
+            generated_at=snapshot.generated_at,
             overall_status=snapshot.overall_status,
-            runtime=RuntimeVersionProjectionV1.model_validate(snapshot.runtime.model_dump(include={
-                "release_id", "configuration_version", "capability_registry_version", "data_profile_version",
-                "source_binding_version", "policy_snapshot_version", "index_versions",
-            })),
-            stages=tuple(DiagnosticStageV1(
-                layer=s.layer, status=s.status, duration_ms=s.duration_ms, reason_codes=s.reason_codes,
-                metrics=tuple(SafeMetricV1.model_validate(m.model_dump(include={"name", "value", "unit"}))
-                              for m in s.metrics),
-            ) for s in snapshot.stages),
-            availability=tuple(AvailabilityV1.model_validate(a.model_dump(include={
-                "source_kind", "status", "reason_codes",
-            })) for a in snapshot.availability),
+            runtime=RuntimeVersionProjectionV1.model_validate(
+                snapshot.runtime.model_dump(
+                    include={
+                        "release_id",
+                        "configuration_version",
+                        "capability_registry_version",
+                        "data_profile_version",
+                        "source_binding_version",
+                        "policy_snapshot_version",
+                        "index_versions",
+                    }
+                )
+            ),
+            stages=tuple(
+                DiagnosticStageV1(
+                    layer=s.layer,
+                    status=s.status,
+                    duration_ms=s.duration_ms,
+                    reason_codes=s.reason_codes,
+                    metrics=tuple(
+                        SafeMetricV1.model_validate(m.model_dump(include={"name", "value", "unit"}))
+                        for m in s.metrics
+                    ),
+                )
+                for s in snapshot.stages
+            ),
+            availability=tuple(
+                AvailabilityV1.model_validate(
+                    a.model_dump(
+                        include={
+                            "source_kind",
+                            "status",
+                            "reason_codes",
+                        }
+                    )
+                )
+                for a in snapshot.availability
+            ),
         )

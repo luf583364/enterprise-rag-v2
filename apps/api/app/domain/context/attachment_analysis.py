@@ -112,16 +112,19 @@ def project_attachment_manifest(
         if not text:
             continue
         positioned.append(
-            (index, AttachmentSegmentV1(
-                segment_id=f"block:{block.block_id}",
-                kind="text",
-                text=text,
-                locator=AttachmentSourceLocatorV1(
-                    page=block.page,
-                    heading_path=tuple(block.heading_path),
-                    source_span=block.source_span,
+            (
+                index,
+                AttachmentSegmentV1(
+                    segment_id=f"block:{block.block_id}",
+                    kind="text",
+                    text=text,
+                    locator=AttachmentSourceLocatorV1(
+                        page=block.page,
+                        heading_path=tuple(block.heading_path),
+                        source_span=block.source_span,
+                    ),
                 ),
-            ))
+            )
         )
     for table in document.tables:
         sheet_name = table.context.sheet_name if table.context is not None else None
@@ -134,19 +137,22 @@ def project_attachment_manifest(
                 continue
             text = " | ".join(cells)
             positioned.append(
-                (position, AttachmentSegmentV1(
-                    segment_id=f"table:{table.table_id}:row:{row_index}",
-                    kind="table_row",
-                    text=text,
-                    locator=AttachmentSourceLocatorV1(
-                        page=table.page,
-                        sheet_name=sheet_name,
-                        table_id=table.table_id,
-                        row_start=row_index,
-                        row_end=row_index,
-                        source_span=f"table:{table.table_id}:row:{row_index}",
+                (
+                    position,
+                    AttachmentSegmentV1(
+                        segment_id=f"table:{table.table_id}:row:{row_index}",
+                        kind="table_row",
+                        text=text,
+                        locator=AttachmentSourceLocatorV1(
+                            page=table.page,
+                            sheet_name=sheet_name,
+                            table_id=table.table_id,
+                            row_start=row_index,
+                            row_end=row_index,
+                            source_span=f"table:{table.table_id}:row:{row_index}",
+                        ),
                     ),
-                ))
+                )
             )
     # Stable ordering keeps consecutive tables and their rows together after
     # the preceding paragraph. Older parsers supply no position and keep their order.

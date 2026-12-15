@@ -43,10 +43,21 @@ def stack(*, logistics=False, details=False):
     sources = ("sales_db",)
     if details:
         from app.domain.db.lf_order_detail import GRADE_DETAIL, SALES_DETAIL
-        rules += tuple(DataQueryRuleDefinition(rule_id=rule, source_id="sales_db", display_name="销售明细",
-                                              metric_id="", query_id=rule) for rule in (SALES_DETAIL, GRADE_DETAIL))
+
+        rules += tuple(
+            DataQueryRuleDefinition(
+                rule_id=rule,
+                source_id="sales_db",
+                display_name="销售明细",
+                metric_id="",
+                query_id=rule,
+            )
+            for rule in (SALES_DETAIL, GRADE_DETAIL)
+        )
     if logistics:
-        from app.application.data_services.data_platform_runtime import published_logistics_query_rules
+        from app.application.data_services.data_platform_runtime import (
+            published_logistics_query_rules,
+        )
         from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID
 
         rules += published_logistics_query_rules()
@@ -91,11 +102,21 @@ def actor(user, *, manage=False):
 def test_detail_uses_current_protected_role_even_if_ordinary_user_has_explicit_grants(rule_id):
     _, identities, admin, user, grants, resolver, _, service = stack(details=True)
     now = datetime.now(UTC)
-    for kind, resource in ((ResourceType.DATABASE_SOURCE, "sales_db"), (ResourceType.DATA_QUERY_RULE, rule_id)):
-        grants.upsert_grant(resource, actor_id=admin.user_id, subject_type=GrantSubjectType.USER,
-                            subject_id=user.user_id, resource_type=kind, status=GrantStatus.ACTIVE,
-                            valid_until=now + timedelta(days=1),
-                            grant_reason="Synthetic historical direct grant", expected_revision=-1)
+    for kind, resource in (
+        (ResourceType.DATABASE_SOURCE, "sales_db"),
+        (ResourceType.DATA_QUERY_RULE, rule_id),
+    ):
+        grants.upsert_grant(
+            resource,
+            actor_id=admin.user_id,
+            subject_type=GrantSubjectType.USER,
+            subject_id=user.user_id,
+            resource_type=kind,
+            status=GrantStatus.ACTIVE,
+            valid_until=now + timedelta(days=1),
+            grant_reason="Synthetic historical direct grant",
+            expected_revision=-1,
+        )
     with pytest.raises(PermissionError):
         service.require_query(actor=actor(user), rule_id=rule_id)
     assert rule_id not in resolver.resolve(actor_id=user.user_id).data_query_rule_ids()
@@ -103,11 +124,22 @@ def test_detail_uses_current_protected_role_even_if_ordinary_user_has_explicit_g
     with pytest.raises(KnowledgeBaseGovernanceValidationError, match="protected_role_only"):
         grant(service, admin, user, rule_id)
     identities.roles.assign_role(
-        user_id=user.user_id, role_id="builtin:super_admin", valid_from=now,
-        valid_until=now + timedelta(hours=1), expected_role_version=1,
-        actor_user_id=admin.user_id, reason="Temporary detail test", now=now)
+        user_id=user.user_id,
+        role_id="builtin:super_admin",
+        valid_from=now,
+        valid_until=now + timedelta(hours=1),
+        expected_role_version=1,
+        actor_user_id=admin.user_id,
+        reason="Temporary detail test",
+        now=now,
+    )
     assert service.require_query(actor=actor(user), rule_id=rule_id).can_execute
-    assert rule_id not in resolver.resolve(actor_id=user.user_id, evaluated_at=now + timedelta(hours=2)).data_query_rule_ids()
+    assert (
+        rule_id
+        not in resolver.resolve(
+            actor_id=user.user_id, evaluated_at=now + timedelta(hours=2)
+        ).data_query_rule_ids()
+    )
 
 
 def grant(service, admin, user, rule_id="sales_amount_total", **kwargs):

@@ -4,8 +4,12 @@ import asyncio
 from pathlib import Path
 
 from app.application.execution.plan_executor import PlanExecutor
-from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
-from app.application.execution.temporary_attachment_targeted_tool import TemporaryAttachmentTargetedTool
+from app.application.query_routing.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
+from app.application.execution.temporary_attachment_targeted_tool import (
+    TemporaryAttachmentTargetedTool,
+)
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.agent_run.execution_result import AttachmentTargetedRetrievalPayloadV1
 from app.domain.context.attachment_analysis import project_attachment_manifest

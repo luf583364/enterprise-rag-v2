@@ -6,7 +6,9 @@ from hashlib import sha256
 import pytest
 
 from app.application.access.network_policy_service import NetworkPolicyError
-from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.query_routing.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
 from app.domain.network_policy.contracts import EgressGrantStatusWriteV1
 from app.infrastructure.storage.catalog_chat_attachment_store import CatalogChatAttachmentStore
 from app.tests.test_network_grants_api import (

@@ -813,7 +813,8 @@ def list_report_export_jobs(
             _export_job_response(artifact, version)
             for artifact in artifacts
             if artifact.snapshot_content_hash in (None, artifact.content_hash)
-            and (version := visible_versions.get((artifact.report_id, artifact.content_hash))) is not None
+            and (version := visible_versions.get((artifact.report_id, artifact.content_hash)))
+            is not None
         )
     )
 
@@ -1744,9 +1745,8 @@ def _artifact_from_row(row: ExportArtifactRow) -> ExportArtifact:
 def _artifact_report_revision(container, artifact: ExportArtifact) -> int | None:
     for result in container.report_service.list_report_results((artifact.report_id,)):
         snapshot = result.snapshot
-        if (
-            isinstance(snapshot, ReportSnapshotV4)
-            and snapshot.content_hash == (artifact.snapshot_content_hash or artifact.content_hash)
+        if isinstance(snapshot, ReportSnapshotV4) and snapshot.content_hash == (
+            artifact.snapshot_content_hash or artifact.content_hash
         ):
             return snapshot.revision
     return None

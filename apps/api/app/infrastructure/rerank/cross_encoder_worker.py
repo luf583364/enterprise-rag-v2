@@ -33,8 +33,14 @@ class CrossEncoderWorker:
             config = self._config
             process = self._process = subprocess.Popen(
                 [
-                    sys.executable, "-u", "-X", "faulthandler", str(Path(__file__).resolve()),
-                    config.model_path, config.device or "", str(config.max_length),
+                    sys.executable,
+                    "-u",
+                    "-X",
+                    "faulthandler",
+                    str(Path(__file__).resolve()),
+                    config.model_path,
+                    config.device or "",
+                    str(config.max_length),
                     str(config.batch_size),
                 ],
                 stdin=subprocess.PIPE,

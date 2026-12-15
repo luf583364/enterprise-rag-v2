@@ -9,7 +9,11 @@ from app.application.ingestion.ingestion_service import IngestionService
 from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.pdf_layout_noise import PdfTextLine
-from app.domain.ingestion.parsers.pdf_parser import PdfTextParser, _continuation_sentence, _extract_page_text
+from app.domain.ingestion.parsers.pdf_parser import (
+    PdfTextParser,
+    _continuation_sentence,
+    _extract_page_text,
+)
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository
@@ -143,10 +147,13 @@ def test_identical_pdf_passages_keep_each_page_location(tmp_path: Path):
     }
 
 
-@pytest.mark.parametrize("next_line", [
-    "twenty-five millimetres after the final thermal exposure test.",
-    "2. Inspection requirements for specimens after exposure",
-])
+@pytest.mark.parametrize(
+    "next_line",
+    [
+        "twenty-five millimetres after the final thermal exposure test.",
+        "2. Inspection requirements for specimens after exposure",
+    ],
+)
 def test_pdf_ingestion_only_indexes_continuous_cross_page_sentences(tmp_path: Path, next_line):
     path = tmp_path / "boundary.pdf"
     previous_line = "During the thermal exposure test the sample thickness shall be at least"
@@ -170,7 +177,9 @@ def test_pdf_ingestion_only_indexes_continuous_cross_page_sentences(tmp_path: Pa
 def test_pdf_parallel_columns_do_not_supply_cross_page_continuation():
     left = PdfTextLine("The operating limit for each unit is", 1, (25, 750, 380, 765), 800, 842)
     right = PdfTextLine("The calibration procedure applies when", 1, (410, 750, 770, 765), 800, 842)
-    next_right = PdfTextLine("twenty-five millimetres is required.", 2, (410, 80, 768, 95), 800, 842)
+    next_right = PdfTextLine(
+        "twenty-five millimetres is required.", 2, (410, 80, 768, 95), 800, 842
+    )
     assert _continuation_sentence([right], [next_right]) is not None
     assert _continuation_sentence([left, right], [next_right]) is None
 
@@ -210,7 +219,9 @@ def test_docx_ingestion_separates_headings_and_preserves_question_context(tmp_pa
     document.add_paragraph("Never connect an external supply during inspection.")
     question = "How is current measured?"
     document.add_paragraph(question)
-    document.add_paragraph("Answer: " + "Use the internal meter with the insulated terminals. " * 28)
+    document.add_paragraph(
+        "Answer: " + "Use the internal meter with the insulated terminals. " * 28
+    )
     document.add_paragraph("Can this manual replace a calibration certificate?")
     document.add_paragraph("Answer: The certificate remains an independent measurement record.")
     document.save(path)

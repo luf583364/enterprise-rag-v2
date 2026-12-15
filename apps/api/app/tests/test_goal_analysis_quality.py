@@ -191,16 +191,21 @@ def test_semantic_coverage_feedback_only_quotes_original_question(request_case, 
     def coverage(call):
         payload = json.loads(call.prompt.splitlines()[-1])
         assert "does not prove missing evidence" in call.prompt
-        return json.dumps({
-            "outcome": "complete" if invalid == "complete" else "incomplete",
-            "claim_ids": [item["claim_id"] for item in payload["CLAIMS"]],
-            "missing_aspects": (
-                ["this-is-not-an-original-user-requirement"] if invalid == "invented"
-                else [aspect, aspect] if invalid == "duplicate"
-                else [" " + aspect] if invalid == "whitespace"
-                else [aspect]
-            ),
-        })
+        return json.dumps(
+            {
+                "outcome": "complete" if invalid == "complete" else "incomplete",
+                "claim_ids": [item["claim_id"] for item in payload["CLAIMS"]],
+                "missing_aspects": (
+                    ["this-is-not-an-original-user-requirement"]
+                    if invalid == "invented"
+                    else [aspect, aspect]
+                    if invalid == "duplicate"
+                    else [" " + aspect]
+                    if invalid == "whitespace"
+                    else [aspect]
+                ),
+            }
+        )
 
     completion = Completion(respond(), respond(), coverage)
     result = analyze(request, completion, quality_v1=True, coverage_consumer=feedback.append)
@@ -210,7 +215,10 @@ def test_semantic_coverage_feedback_only_quotes_original_question(request_case, 
         assert len(feedback) == 1 and feedback[0].missing_aspects == (aspect,)
         assert not feedback[0].missing_dimension_ids
     else:
-        assert result.outcome == "failed" and "KNOWLEDGE_ANSWER_COVERAGE_INVALID" in result.reason_codes
+        assert (
+            result.outcome == "failed"
+            and "KNOWLEDGE_ANSWER_COVERAGE_INVALID" in result.reason_codes
+        )
         assert not feedback and not result.verified_claims
 
 
@@ -225,19 +233,30 @@ def test_coverage_feedback_does_not_reclassify_rejected_claims_as_missing_eviden
 
     completion = Completion(respond(), reject)
     result = analyze(
-        rebuild(request_case, dimensions=("price", "quantity", "period")), completion,
-        quality_v1=True, coverage_consumer=feedback.append,
+        rebuild(request_case, dimensions=("price", "quantity", "period")),
+        completion,
+        quality_v1=True,
+        coverage_consumer=feedback.append,
     )
     assert result.outcome == "refused" and not feedback
     assert len(completion.requests) == 2
 
 
-@pytest.mark.parametrize("assessment", [
-    "supported", "missing_in_retained_material", "unknown",
-    "foreign", "unchecked", "unfounded_support", "complete",
-])
+@pytest.mark.parametrize(
+    "assessment",
+    [
+        "supported",
+        "missing_in_retained_material",
+        "unknown",
+        "foreign",
+        "unchecked",
+        "unfounded_support",
+        "complete",
+    ],
+)
 def test_retained_evidence_assessment_is_scoped_and_separate_from_answer_coverage(
-    request_case, assessment,
+    request_case,
+    assessment,
 ):
     request = rebuild(request_case)
     coverage_feedback, evidence_feedback = [], []
@@ -246,27 +265,39 @@ def test_retained_evidence_assessment_is_scoped_and_separate_from_answer_coverag
         payload = json.loads(call.prompt.splitlines()[-1])
         evidence_ids = [item["evidence_id"] for item in payload["RETAINED_EVIDENCE"]]
         assert "not proof about the entire" in call.prompt
-        return json.dumps({
-            "outcome": "complete" if assessment == "complete" else "incomplete",
-            "claim_ids": [item["claim_id"] for item in payload["CLAIMS"]],
-            "missing_aspects": [request.entries[0].directive.resolved_query],
-            "evidence_assessment": {
-                "assessment": assessment if assessment in {
-                    "supported", "missing_in_retained_material", "unknown",
-                } else "unknown",
-                "checked_evidence_ids": (
-                    ["foreign"] if assessment == "foreign" else []
-                    if assessment == "unchecked" else evidence_ids
-                ),
-                "supporting_evidence_ids": (
-                    evidence_ids[:1] if assessment in {"supported", "unfounded_support"} else []
-                ),
-            },
-        })
+        return json.dumps(
+            {
+                "outcome": "complete" if assessment == "complete" else "incomplete",
+                "claim_ids": [item["claim_id"] for item in payload["CLAIMS"]],
+                "missing_aspects": [request.entries[0].directive.resolved_query],
+                "evidence_assessment": {
+                    "assessment": assessment
+                    if assessment
+                    in {
+                        "supported",
+                        "missing_in_retained_material",
+                        "unknown",
+                    }
+                    else "unknown",
+                    "checked_evidence_ids": (
+                        ["foreign"]
+                        if assessment == "foreign"
+                        else []
+                        if assessment == "unchecked"
+                        else evidence_ids
+                    ),
+                    "supporting_evidence_ids": (
+                        evidence_ids[:1] if assessment in {"supported", "unfounded_support"} else []
+                    ),
+                },
+            }
+        )
 
     completion = Completion(respond(), respond(), coverage)
     result = analyze(
-        request, completion, quality_v1=True,
+        request,
+        completion,
+        quality_v1=True,
         coverage_consumer=coverage_feedback.append,
         evidence_gap_consumer=lambda feedback, gap: evidence_feedback.append((feedback, gap)),
     )
@@ -276,7 +307,8 @@ def test_retained_evidence_assessment_is_scoped_and_separate_from_answer_coverag
         feedback, gap = evidence_feedback[0]
         assert feedback == coverage_feedback[0] and gap.assessment == assessment
         assert set(gap.checked_evidence_ids) == {
-            item.evidence_id for item in request.evidence_view.items
+            item.evidence_id
+            for item in request.evidence_view.items
             if item.requirement_id == feedback.requirement_id
         }
         assert "KNOWLEDGE_ANSWER_INCOMPLETE" in result.reason_codes
@@ -287,12 +319,13 @@ def test_retained_evidence_assessment_is_scoped_and_separate_from_answer_coverag
 
 def test_coverage_checks_facts_without_requiring_delivery_citation_markup(request_case):
     def coverage(request):
-        assert 'server-side evidence-reference validation' in request.prompt
-        assert 'their absence from CLAIMS text is not a missing factual aspect' in request.prompt
+        assert "server-side evidence-reference validation" in request.prompt
+        assert "their absence from CLAIMS text is not a missing factual aspect" in request.prompt
         return respond()(request)
-    completion=Completion(respond(),respond(),coverage)
-    result=analyze(request_case,completion,quality_v1=True)
-    assert result.outcome=='verified' and result.verified_claims
+
+    completion = Completion(respond(), respond(), coverage)
+    result = analyze(request_case, completion, quality_v1=True)
+    assert result.outcome == "verified" and result.verified_claims
 
 
 @pytest.mark.parametrize("output", ["not-json", '{"outcome":"complete","claim_ids":["foreign"]}'])

@@ -73,7 +73,9 @@ class EligibleKnowledgeBaseResolver:
                     records[0]
                 )
                 removed = records[0].tombstoned_manifest_documents
-                if removed and (not grant.document_ids or not set(removed).isdisjoint(grant.document_ids)):
+                if removed and (
+                    not grant.document_ids or not set(removed).isdisjoint(grant.document_ids)
+                ):
                     exclusions.append(_exclusion(kb_id, "RELEASE_CONTAINS_DELETED_DOCUMENTS"))
                     continue
             except KnowledgeBaseSnapshotError as exc:

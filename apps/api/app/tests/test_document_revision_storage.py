@@ -282,9 +282,10 @@ def test_windows_deep_revision_storage_keeps_hash_and_scope(tmp_path: Path) -> N
     assert blob.storage_ref == f"sha256/{digest[:2]}/{digest}"
     assert store.save_revision_blob("kb-1", payload) == blob
     reopened = FileStore(root)
-    assert reopened.read_revision_blob(
-        "kb-1", blob.storage_ref, expected_content_hash=digest
-    ) == payload
+    assert (
+        reopened.read_revision_blob("kb-1", blob.storage_ref, expected_content_hash=digest)
+        == payload
+    )
     with pytest.raises(RevisionBlobNotFound):
         reopened.read_revision_blob("kb-2", blob.storage_ref, expected_content_hash=digest)
 

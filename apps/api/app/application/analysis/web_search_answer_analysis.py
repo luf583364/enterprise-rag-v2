@@ -18,7 +18,10 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
 
 from app.domain.agent_run.analysis import AnalysisInputV1
 from app.domain.agent_run.analysis_candidates import (
-    AnalysisBudgetUsageV1, AnalysisCandidateSetV1, AnalysisStrategyRefV1, CandidateClaimV1,
+    AnalysisBudgetUsageV1,
+    AnalysisCandidateSetV1,
+    AnalysisStrategyRefV1,
+    CandidateClaimV1,
 )
 from app.domain.agent_run.claims import ClaimScopeV2
 from app.domain.agent_run.execution_result import ArtifactRef
@@ -63,18 +66,23 @@ class WebSearchAnswerAnalysis:
     def propose(self, analysis_input: AnalysisInputV1) -> AnalysisCandidateSetV1:
         started = monotonic_ns()
         items = {
-            item.evidence_id: item for item in analysis_input.evidence.items
+            item.evidence_id: item
+            for item in analysis_input.evidence.items
             if isinstance(item.candidate.content, PublicWebSupportContentV1)
             and item.candidate.content.fetch_status != "failed"
         }
         if not items:
             return self._result(analysis_input, started, reason="WEB_SEARCH_ANSWER_UNCONFIRMED")
-        evidence = [{
-            "evidence_id": key, "url": item.candidate.content.url,
-            "title": item.candidate.content.title,
-            "content_kind": item.candidate.content.fetch_status,
-            "text": _text(item.candidate.content),
-        } for key, item in items.items()]
+        evidence = [
+            {
+                "evidence_id": key,
+                "url": item.candidate.content.url,
+                "title": item.candidate.content.title,
+                "content_kind": item.candidate.content.fetch_status,
+                "text": _text(item.candidate.content),
+            }
+            for key, item in items.items()
+        ]
         prompt = (
             "Select passages that directly answer USER_QUESTION from EVIDENCE. "
             "Return JSON only: {official_required:boolean,official_domain:string|null,"
@@ -98,16 +106,23 @@ class WebSearchAnswerAnalysis:
             "explicitly identifies publication date. Article titles and original links "
             "are attached separately from governed source metadata. "
             "When information is insufficient, return empty selections.\n"
-            + json.dumps({"USER_QUESTION": analysis_input.directive.resolved_query,
-                          "EVIDENCE": evidence}, ensure_ascii=False)
+            + json.dumps(
+                {"USER_QUESTION": analysis_input.directive.resolved_query, "EVIDENCE": evidence},
+                ensure_ascii=False,
+            )
         )
         try:
-            response = self._completion.complete(WebAnswerCompletionRequest(
-                prompt=prompt, timeout_ms=analysis_input.budget.max_duration_ms,
-                max_output_tokens=analysis_input.budget.max_output_tokens,
-            ))
+            response = self._completion.complete(
+                WebAnswerCompletionRequest(
+                    prompt=prompt,
+                    timeout_ms=analysis_input.budget.max_duration_ms,
+                    max_output_tokens=analysis_input.budget.max_output_tokens,
+                )
+            )
             if estimate_tokens(response) > analysis_input.budget.max_output_tokens:
-                return self._result(analysis_input, started, reason="WEB_SEARCH_ANSWER_OUTPUT_BUDGET")
+                return self._result(
+                    analysis_input, started, reason="WEB_SEARCH_ANSWER_OUTPUT_BUDGET"
+                )
             answer = _Answer.model_validate_json(response)
         except EgressPolicyDenied:
             raise
@@ -123,13 +138,15 @@ class WebSearchAnswerAnalysis:
             return self._result(analysis_input, started, reason="WEB_SEARCH_ANSWER_TIMEOUT")
         if len(answer.selections) > analysis_input.budget.max_claims:
             return self._result(analysis_input, started, reason="WEB_SEARCH_ANSWER_OUTPUT_BUDGET")
-        official_required = answer.official_required or bool(re.search(
-            r"官方|\bofficial\b", analysis_input.directive.resolved_query, re.IGNORECASE,
-        ))
+        official_required = answer.official_required or bool(
+            re.search(
+                r"官方|\bofficial\b",
+                analysis_input.directive.resolved_query,
+                re.IGNORECASE,
+            )
+        )
         domain = (answer.official_domain or "").lower().rstrip(".")
-        if official_required and (
-            "." not in domain or any(char in domain for char in "/:@ ?#")
-        ):
+        if official_required and ("." not in domain or any(char in domain for char in "/:@ ?#")):
             return self._result(analysis_input, started, reason="WEB_SEARCH_ANSWER_UNCONFIRMED")
         claims = []
         seen = set()
@@ -145,40 +162,80 @@ class WebSearchAnswerAnalysis:
                 continue
             seen.add(key)
             candidate = item.candidate
-            claims.append(CandidateClaimV1(
-                claim_id="web-answer-" + canonical_sha256(key)[:24],
-                statement_kind="fact", text=selected.excerpt,
-                scope=ClaimScopeV2(
-                    subject_refs=candidate.subject_refs, entity_refs=candidate.entity_refs,
-                    period_start=candidate.temporal_scope.period_start,
-                    period_end=candidate.temporal_scope.period_end,
-                    data_as_of=candidate.freshness.data_as_of,
-                ), evidence_ids=(item.evidence_id,), verification_mode="exact_excerpt",
-            ))
-        return self._result(analysis_input, started, claims=tuple(claims),
-                            reason="WEB_SEARCH_ANSWER_SELECTED" if claims else "WEB_SEARCH_ANSWER_UNCONFIRMED")
+            claims.append(
+                CandidateClaimV1(
+                    claim_id="web-answer-" + canonical_sha256(key)[:24],
+                    statement_kind="fact",
+                    text=selected.excerpt,
+                    scope=ClaimScopeV2(
+                        subject_refs=candidate.subject_refs,
+                        entity_refs=candidate.entity_refs,
+                        period_start=candidate.temporal_scope.period_start,
+                        period_end=candidate.temporal_scope.period_end,
+                        data_as_of=candidate.freshness.data_as_of,
+                    ),
+                    evidence_ids=(item.evidence_id,),
+                    verification_mode="exact_excerpt",
+                )
+            )
+        return self._result(
+            analysis_input,
+            started,
+            claims=tuple(claims),
+            reason="WEB_SEARCH_ANSWER_SELECTED" if claims else "WEB_SEARCH_ANSWER_UNCONFIRMED",
+        )
 
     def _result(self, source, started, *, claims=(), reason):
-        limitations = tuple(dict.fromkeys((*source.limitations, *(
-            code for item in source.evidence.items
-            if any(item.evidence_id in claim.evidence_ids for claim in claims)
-            for code in (*item.candidate.limitation_codes, *item.admission_limitation_codes)
-        ))))
+        limitations = tuple(
+            dict.fromkeys(
+                (
+                    *source.limitations,
+                    *(
+                        code
+                        for item in source.evidence.items
+                        if any(item.evidence_id in claim.evidence_ids for claim in claims)
+                        for code in (
+                            *item.candidate.limitation_codes,
+                            *item.admission_limitation_codes,
+                        )
+                    ),
+                )
+            )
+        )
         return AnalysisCandidateSetV1(
-            candidate_set_id="web-answer-set-" + canonical_sha256({
-                "input": source.analysis_input_hash, "claims": [c.model_dump(mode="json") for c in claims],
-                "reason": reason,
-            })[:24],
-            analysis_input_ref=ArtifactRef(artifact_id=source.analysis_input_id, revision=1,
-                                          artifact_hash=source.analysis_input_hash),
+            candidate_set_id="web-answer-set-"
+            + canonical_sha256(
+                {
+                    "input": source.analysis_input_hash,
+                    "claims": [c.model_dump(mode="json") for c in claims],
+                    "reason": reason,
+                }
+            )[:24],
+            analysis_input_ref=ArtifactRef(
+                artifact_id=source.analysis_input_id,
+                revision=1,
+                artifact_hash=source.analysis_input_hash,
+            ),
             analysis_input_hash=source.analysis_input_hash,
-            strategy_ref=AnalysisStrategyRefV1(strategy_id=self.strategy_id, strategy_version="v1",
-                                              strategy_kind="evidence_passage_selection", implementation_revision="v1"),
-            outcome=("ready_with_limitations" if limitations else "ready") if claims else "unsupported",
-            claims=claims, limitations=limitations, reason_codes=(reason,),
-            budget_usage=AnalysisBudgetUsageV1(required_claims=len(claims), produced_claims=len(claims),
-                required_comparison_cells=0, produced_comparison_cells=0,
-                elapsed_ms=max(0, (monotonic_ns() - started) // 1_000_000)),
+            strategy_ref=AnalysisStrategyRefV1(
+                strategy_id=self.strategy_id,
+                strategy_version="v1",
+                strategy_kind="evidence_passage_selection",
+                implementation_revision="v1",
+            ),
+            outcome=("ready_with_limitations" if limitations else "ready")
+            if claims
+            else "unsupported",
+            claims=claims,
+            limitations=limitations,
+            reason_codes=(reason,),
+            budget_usage=AnalysisBudgetUsageV1(
+                required_claims=len(claims),
+                produced_claims=len(claims),
+                required_comparison_cells=0,
+                produced_comparison_cells=0,
+                elapsed_ms=max(0, (monotonic_ns() - started) // 1_000_000),
+            ),
         )
 
 

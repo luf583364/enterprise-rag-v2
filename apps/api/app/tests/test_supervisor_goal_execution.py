@@ -70,8 +70,11 @@ async def test_selected_steps_reuse_receipts_and_keep_one_full_batch(tmp_path):
     context = _context(tool)
     store = AgentRunStore(tmp_path / "r")
     state, _ = store.bind("owner", request(), 300, runner_id=SUPERVISOR_RUNNER)
-    control = SupervisorGoalExecution(store=store, run_id=state["run_id"],
-                                      check=lambda: store.require_live(store.read(state["run_id"])))
+    control = SupervisorGoalExecution(
+        store=store,
+        run_id=state["run_id"],
+        check=lambda: store.require_live(store.read(state["run_id"])),
+    )
     batches = []
 
     async def invoke():
@@ -115,8 +118,11 @@ async def test_unpersisted_receipt_window_stops_resume_without_requery(tmp_path)
     context = _context(tool)
     store = AgentRunStore(tmp_path / "r")
     state, _ = store.bind("owner", request(), 300, runner_id=SUPERVISOR_RUNNER)
-    control = SupervisorGoalExecution(store=store, run_id=state["run_id"],
-                                      check=lambda: store.require_live(store.read(state["run_id"])))
+    control = SupervisorGoalExecution(
+        store=store,
+        run_id=state["run_id"],
+        check=lambda: store.require_live(store.read(state["run_id"])),
+    )
 
     async def invoke():
         await executor(tool).execute_goals(context, goal_control=control)
@@ -128,8 +134,11 @@ async def test_unpersisted_receipt_window_stops_resume_without_requery(tmp_path)
     await asyncio.gather(pending, return_exceptions=True)
     saved = store.read(state["run_id"])["supervisor_goal_execution"]
     assert saved["in_flight"] and not saved["results"]
-    restored = SupervisorGoalExecution(store=store, run_id=state["run_id"],
-                                       check=lambda: store.require_live(store.read(state["run_id"])))
+    restored = SupervisorGoalExecution(
+        store=store,
+        run_id=state["run_id"],
+        check=lambda: store.require_live(store.read(state["run_id"])),
+    )
     with pytest.raises(ValueError, match="SUPERVISOR_RESULT_UNKNOWN"):
         await restored.advance([], invoke)
     assert len(tool.calls) == 1

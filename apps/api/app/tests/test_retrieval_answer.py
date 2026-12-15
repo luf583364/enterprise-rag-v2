@@ -521,7 +521,9 @@ def test_partial_coverage_limitation_is_not_treated_as_global_evidence_conflict(
 
 def test_grounded_prompt_forbids_fabrication_and_lists_evidence():
     pack = _planner().plan("新创碳谷生产什么型号", "kb1")
-    prompt = build_grounded_prompt("新创碳谷生产什么型号", pack, current_query="再简短一点，只用文字。")
+    prompt = build_grounded_prompt(
+        "新创碳谷生产什么型号", pack, current_query="再简短一点，只用文字。"
+    )
     assert "不得编造" in prompt
     assert "XC-12" in prompt
     assert "新创碳谷生产什么型号" in prompt

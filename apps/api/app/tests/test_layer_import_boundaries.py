@@ -90,9 +90,7 @@ def _runtime_imports_under(package: str, target_prefixes: tuple[str, ...]) -> se
 
 
 def test_domain_does_not_add_outer_layer_runtime_imports() -> None:
-    edges = _runtime_imports_under(
-        "domain", ("app.api", "app.application", "app.infrastructure")
-    )
+    edges = _runtime_imports_under("domain", ("app.api", "app.application", "app.infrastructure"))
     unexpected = sorted(edges - _LEGACY_DOMAIN_OUTER_EDGES)
     assert not unexpected, (
         "Domain modules must depend on domain ports/contracts rather than outer layers: "

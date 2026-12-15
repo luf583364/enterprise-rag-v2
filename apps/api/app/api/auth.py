@@ -385,7 +385,9 @@ def _check_mcp_key_scope(request: Request, raw_key: str, settings: Settings) -> 
         return False
     request.state.authorization_audit_actor_id = "mcp-readonly"
     if request.method != "GET" or not _MCP_READ_PATH.fullmatch(request.url.path):
-        raise HTTPException(403, detail="MCP credential is restricted to catalog and ChangeJob reads")
+        raise HTTPException(
+            403, detail="MCP credential is restricted to catalog and ChangeJob reads"
+        )
     request.state.mcp_readonly_authenticated = True
     return True
 

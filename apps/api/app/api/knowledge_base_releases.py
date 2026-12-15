@@ -33,7 +33,9 @@ from app.application.knowledge_base.knowledge_base_operations_service import (
     KnowledgeBaseReleaseValidationResult,
 )
 from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.application.knowledge_base.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
+from app.application.knowledge_base.knowledge_base_profile_suggester import (
+    KnowledgeBaseProfileSuggestion,
+)
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.ingestion.parsers.base import XlsxTableBoundaryReview
 from app.domain.ingestion.parsers.text_parser import TEXT_DECODE_FAILED_MESSAGE
@@ -503,12 +505,19 @@ def suggest_document_topics(
     authorization: Authorization,
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> KnowledgeBaseDocumentTopicSuggestions:
-    return _invoke(lambda: service.suggest_topics(
-        KnowledgeBaseCandidateIndexBuildOperationRequest(kb_id=kb_id, **request.model_dump(exclude={"review"})),
-        review=request.review,
-        offset=offset, actor_id=principal.user_id, role=authorization,
-        credential_kind=principal.credential_kind, auth_session_id=_auth_session_id(principal),
-    ))
+    return _invoke(
+        lambda: service.suggest_topics(
+            KnowledgeBaseCandidateIndexBuildOperationRequest(
+                kb_id=kb_id, **request.model_dump(exclude={"review"})
+            ),
+            review=request.review,
+            offset=offset,
+            actor_id=principal.user_id,
+            role=authorization,
+            credential_kind=principal.credential_kind,
+            auth_session_id=_auth_session_id(principal),
+        )
+    )
 
 
 @router.post(
@@ -630,8 +639,11 @@ def _invoke(operation: Callable[[], _T]) -> _T:
         return operation()
     except KnowledgeBaseOperationsError as exc:
         raise _operation_http_error(
-            exc.code, ocr_pages=exc.ocr_pages, xlsx_boundary_review=exc.xlsx_boundary_review,
-            document_name=exc.document_name, document_id=exc.document_id,
+            exc.code,
+            ocr_pages=exc.ocr_pages,
+            xlsx_boundary_review=exc.xlsx_boundary_review,
+            document_name=exc.document_name,
+            document_id=exc.document_id,
         ) from None
     except HTTPException:
         raise
@@ -644,9 +656,12 @@ def _auth_session_id(principal: IdentityPrincipal) -> str | None:
 
 
 def _operation_http_error(
-    code: str, *, ocr_pages: tuple[int, ...] = (),
+    code: str,
+    *,
+    ocr_pages: tuple[int, ...] = (),
     xlsx_boundary_review: XlsxTableBoundaryReview | None = None,
-    document_name: str | None = None, document_id: str | None = None,
+    document_name: str | None = None,
+    document_id: str | None = None,
 ) -> HTTPException:
     safe_code = KnowledgeBaseOperationsError(code).code
     status_code = {
@@ -686,9 +701,14 @@ def _operation_http_error(
         pages = "、".join(map(str, ocr_pages))
         source = f"《{document_name}》" if document_name else "候选文件"
         message = f"{source} 第 {pages} 页的 OCR 未完成，无法构建完整索引。"
-    elif safe_code in {"KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE", "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED"}:
+    elif safe_code in {
+        "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE",
+        "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED",
+    }:
         source = f"《{document_name}》" if document_name else "候选文件"
-        action = "文字识别未完成" if safe_code == "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE" else "索引构建失败"
+        action = (
+            "文字识别未完成" if safe_code == "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE" else "索引构建失败"
+        )
         message = f"{source}{action}，请核对文件的处理状态后重试。"
     elif safe_code == "KNOWLEDGE_BASE_TEXT_DECODE_FAILED":
         message = TEXT_DECODE_FAILED_MESSAGE

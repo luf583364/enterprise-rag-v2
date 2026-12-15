@@ -72,6 +72,7 @@ QUERY_SOURCE_BOUNDARY_RULES = (
     "此分类不授予资料访问权限，也不改变用户明确选择的资源范围。\n"
 )
 
+
 def requests_requirement_explanation(query: str) -> bool:
     """Recognize an explicit explain-only control request, outside quoted material."""
     text = re.sub(r'“[^”]*”|‘[^’]*’|「[^」]*」|"[^"\n]*"|`[^`]*`', "", query)
@@ -82,8 +83,13 @@ def requests_requirement_explanation(query: str) -> bool:
     if hold and not re.search(r"查询|检索|执行|查找|只查|读取|导出|生成", hold[1]):
         return True
     # An export prohibition alone does not prohibit reading/querying facts.
-    prohibition = re.search(r"(?:先|暂时)?(?:不要|别|无需|不必)(?:查询|检索|执行|查找|读取|读文件)", text)
-    explanation = re.search(r"(?:只|仅)(?:告诉我|解释|复述|说明)[^。！？\n]{0,60}(?:需求|理解|怎样|如何|怎么|方案|步骤|流程|方法|思路)", text)
+    prohibition = re.search(
+        r"(?:先|暂时)?(?:不要|别|无需|不必)(?:查询|检索|执行|查找|读取|读文件)", text
+    )
+    explanation = re.search(
+        r"(?:只|仅)(?:告诉我|解释|复述|说明)[^。！？\n]{0,60}(?:需求|理解|怎样|如何|怎么|方案|步骤|流程|方法|思路)",
+        text,
+    )
     affirmative = re.search(r"(?:请直接|现在就|只查|继续查询|同时(?:查询|检索|读取|执行))", text)
     return bool(prohibition and explanation and not affirmative)
 

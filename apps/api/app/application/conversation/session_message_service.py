@@ -5,7 +5,10 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from app.application.access.conversation_knowledge_access import ConversationKnowledgeAccess, conversation_history_turn
+from app.application.access.conversation_knowledge_access import (
+    ConversationKnowledgeAccess,
+    conversation_history_turn,
+)
 
 from app.domain.context.session_store import (
     AppendedConversationMessage,
@@ -61,7 +64,9 @@ class SessionMessageService:
             return {}
         return self._store.first_title_inputs(actor_id=self._actor_id, session_ids=session_ids)
 
-    def rename_session(self, session_id: str, title: str, *, expected_title: str | None = None) -> StoredConversationSession:
+    def rename_session(
+        self, session_id: str, title: str, *, expected_title: str | None = None
+    ) -> StoredConversationSession:
         return self._store.rename_session(
             session_id=session_id,
             actor_id=self._actor_id,
@@ -104,7 +109,9 @@ class SessionMessageService:
         actor_id = self._require_owned_actor()
         if self._knowledge_access is not None:
             messages = self._store.context_history_messages(
-                session_id=session_id, actor_id=actor_id, limit=limit,
+                session_id=session_id,
+                actor_id=actor_id,
+                limit=limit,
             )
             return [
                 conversation_history_turn(item)

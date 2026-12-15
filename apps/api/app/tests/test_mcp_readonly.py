@@ -44,7 +44,9 @@ _CATALOG = {
 def enabled(monkeypatch):
     for name in ("MCP_READONLY_V1", "TABLE_FACTS", "KNOWLEDGE_BASE_RELEASE_PIPELINE"):
         monkeypatch.setenv(f"FF_V2_{name}", "true")
-    return Settings(_env_file=None, api_key="management-key", mcp_readonly_api_key="test-key", api_port=5100)
+    return Settings(
+        _env_file=None, api_key="management-key", mcp_readonly_api_key="test-key", api_port=5100
+    )
 
 
 async def _call(settings, handler, tool, arguments=None):
@@ -351,7 +353,9 @@ async def test_adapter_preserves_real_api_authentication_and_flag_off_compatibil
     async with create_connected_server_and_client_session(server) as client:
         result = await client.call_tool("list_knowledge_bases", {})
         assert not result.isError and len(result.structuredContent["knowledge_bases"]) == 1
-    bad = create_server(Settings(_env_file=None, mcp_readonly_api_key="wrong-key"), transport=transport)
+    bad = create_server(
+        Settings(_env_file=None, mcp_readonly_api_key="wrong-key"), transport=transport
+    )
     async with create_connected_server_and_client_session(bad) as client:
         result = await client.call_tool("list_knowledge_bases", {})
         assert result.isError and "HTTP 401" in result.model_dump_json()

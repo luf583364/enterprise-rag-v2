@@ -50,29 +50,61 @@ def selection(rule="period_sales_volume", grain="day", days=1):
     )
 
 
-@pytest.mark.parametrize(("rule", "start", "end", "grain"), [
-    ("period_sales_volume", "2025-05-26", "2025-06-02", "week"),
-    ("period_logistics_overview", "2024-07-01", "2025-01-01", "month"),
-])
+@pytest.mark.parametrize(
+    ("rule", "start", "end", "grain"),
+    [
+        ("period_sales_volume", "2025-05-26", "2025-06-02", "week"),
+        ("period_logistics_overview", "2024-07-01", "2025-01-01", "month"),
+    ],
+)
 def test_exact_period_grant_does_not_expand_an_existing_window(tmp_path, rule, start, end, grain):
     now = datetime.now(UTC)
     query = selection(rule).model_dump(mode="json")
     query.update(period_start=start, period_end_exclusive=end, granularity=grain)
     selected = dict(query=query, actor_id="owner", source_id=PERIOD_RULES[rule][1])
     scope = publication_scope(selected)
-    common = dict(actor_id="owner", source_id=selected["source_id"], scope_hash=scope,
-                  whole_source_oracle=True, valid_until=(now + timedelta(minutes=5)).isoformat())
-    exact = dict(**common, coverage_start=start, coverage_end_exclusive=end,
-                 exact_selection_hash=canonical_sha256(selected))
+    common = dict(
+        actor_id="owner",
+        source_id=selected["source_id"],
+        scope_hash=scope,
+        whole_source_oracle=True,
+        valid_until=(now + timedelta(minutes=5)).isoformat(),
+    )
+    exact = dict(
+        **common,
+        coverage_start=start,
+        coverage_end_exclusive=end,
+        exact_selection_hash=canonical_sha256(selected),
+    )
     previous = dict(**common, coverage_start="2025-03-03", coverage_end_exclusive="2025-03-04")
     grants = tmp_path / "grants.json"
     grants.write_text(json.dumps([previous, exact]))
     service = BusinessPeriodService(grants, Ed25519PrivateKey.generate().public_key())
-    assert service.authorize(selected, scope, now).exact_selection_hash == exact["exact_selection_hash"]
-    assert service.authorize(dict(selected, query=selection(rule).model_dump(mode="json")), scope, now).exact_selection_hash is None
+    assert (
+        service.authorize(selected, scope, now).exact_selection_hash
+        == exact["exact_selection_hash"]
+    )
+    assert (
+        service.authorize(
+            dict(selected, query=selection(rule).model_dump(mode="json")), scope, now
+        ).exact_selection_hash
+        is None
+    )
     with pytest.raises(SalesProviderError, match="PERIOD_OUTSIDE_COVERAGE"):
-        service.authorize(dict(selected, query=dict(query, granularity="day",
-            period_end_exclusive=(date.fromisoformat(start) + timedelta(days=1)).isoformat())), scope, now)
+        service.authorize(
+            dict(
+                selected,
+                query=dict(
+                    query,
+                    granularity="day",
+                    period_end_exclusive=(
+                        date.fromisoformat(start) + timedelta(days=1)
+                    ).isoformat(),
+                ),
+            ),
+            scope,
+            now,
+        )
     with pytest.raises(SalesProviderError, match="ACCESS_DENIED"):
         service.authorize(selected, scope, now + timedelta(minutes=6))
 
@@ -221,6 +253,7 @@ def test_real_route_signed_business_receipt_snapshot_and_delivery(tmp_path, monk
         (TimeoutError(), "period_source_timeout"),
         (ValueError(), "period_verification_failed"),
     ):
+
         async def unavailable(self, payload):
             raise failure
 

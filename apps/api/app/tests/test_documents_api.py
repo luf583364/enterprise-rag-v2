@@ -212,20 +212,26 @@ def test_upload_blank_pdf_returns_no_text_evidence_without_empty_index(tmp_path:
         app.dependency_overrides.clear()
 
 
-@pytest.mark.parametrize(("name", "media_type"), [("broken.txt", "text/plain"), ("broken.md", "text/markdown")])
+@pytest.mark.parametrize(
+    ("name", "media_type"), [("broken.txt", "text/plain"), ("broken.md", "text/markdown")]
+)
 def test_text_decode_failure_is_returned_and_persisted_by_upload(tmp_path, name, media_type):
     container, _upload_root = _container_with_upload_root(tmp_path)
     _enable(container)
     try:
         container.kb_registry.create("kb1", "KB")
-        response = _post_file(name, b"A readable prefix of a corrupted document.\n\xff\xfe\xff", media_type)
+        response = _post_file(
+            name, b"A readable prefix of a corrupted document.\n\xff\xfe\xff", media_type
+        )
 
         assert response.status_code == 200
         body = response.json()
         assert body["status"] == "failed"
         assert "另存为 UTF-8" in body["error"]
         assert container.jobs[body["job_id"]].error == body["error"]
-        assert container.vector_store.count(container.ingestion_service.collection_for_kb("kb1")) == 0
+        assert (
+            container.vector_store.count(container.ingestion_service.collection_for_kb("kb1")) == 0
+        )
     finally:
         app.dependency_overrides.clear()
 
@@ -251,7 +257,9 @@ def test_ambiguous_xlsx_upload_preserves_review_location_without_indexing(tmp_pa
         assert "review.xlsx" in body["error"] and "台账!A1:E2" in body["error"]
         assert "人工确认" in body["error"]
         assert container.jobs[body["job_id"]].error == body["error"]
-        assert container.vector_store.count(container.ingestion_service.collection_for_kb("kb1")) == 0
+        assert (
+            container.vector_store.count(container.ingestion_service.collection_for_kb("kb1")) == 0
+        )
         assert container.table_fact_repo.all("kb1") == []
     finally:
         app.dependency_overrides.clear()
@@ -274,7 +282,9 @@ def test_upload_rejects_unsupported_type_without_saving(tmp_path: Path):
 
 @pytest.mark.parametrize("release_pipeline", [False, True])
 def test_rtf_renamed_to_markdown_is_rejected_before_ingestion(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, release_pipeline: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    release_pipeline: bool,
 ):
     container, upload_root = _container_with_upload_root(tmp_path)
     container.kb_registry.create("kb1", "KB")

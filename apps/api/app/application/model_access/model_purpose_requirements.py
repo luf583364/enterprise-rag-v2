@@ -8,7 +8,9 @@ from app.core.config import Settings
 from app.domain.model_access.contracts import PurposeId
 
 
-SPECIALIZED_PURPOSES: frozenset[PurposeId] = frozenset({"embedding", "ocr", "document_rerank", "document_topics"})
+SPECIALIZED_PURPOSES: frozenset[PurposeId] = frozenset(
+    {"embedding", "ocr", "document_rerank", "document_topics"}
+)
 
 
 def required_model_purposes(

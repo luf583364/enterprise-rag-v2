@@ -93,7 +93,8 @@ def analyze_goal_documents(
     coverage_consumer: Callable[[KnowledgeCoverageFeedbackV1], None] | None = None,
     evidence_gap_consumer: Callable[
         [KnowledgeCoverageFeedbackV1, RetainedEvidenceAssessmentV1], None
-    ] | None = None,
+    ]
+    | None = None,
 ) -> GoalAnalysisBatchV1 | GoalAnalysisBatchV2 | GoalAnalysisBatchV4:
     """Produce verified per-Goal Claims without Delivery or a second orchestrator."""
     request = require_goal_analysis_request(request)
@@ -129,7 +130,10 @@ def analyze_goal_documents(
         if type(request) is GoalAnalysisRequestV6:
             original_goals = sorted(request.route_plan.goals, key=lambda goal: goal.ordinal)
             allocations = split_goal_analysis_budget(request.budget, len(original_goals))
-            by_goal = {goal.goal_id: budget for goal, budget in zip(original_goals, allocations, strict=True)}
+            by_goal = {
+                goal.goal_id: budget
+                for goal, budget in zip(original_goals, allocations, strict=True)
+            }
             budgets = tuple(by_goal[entry.goal.goal_id] for entry in ready_entries)
         else:
             budgets = split_goal_analysis_budget(request.budget, len(ready_entries))
@@ -452,8 +456,11 @@ def _analyze_goal_entry_impl(
         missing_codes = []
 
         def report_coverage(feedback):
-            missing_codes.extend(point.missing_code for point in entry.goal.overview_points
-                                 if point in feedback.missing_dimension_ids)
+            missing_codes.extend(
+                point.missing_code
+                for point in entry.goal.overview_points
+                if point in feedback.missing_dimension_ids
+            )
             if coverage_consumer is not None:
                 coverage_consumer(feedback)
 
@@ -463,10 +470,17 @@ def _analyze_goal_entry_impl(
             tuple(verified),
             subject_id=subject_id,
             **({"document_synthesis": True} if document_synthesis else {}),
-            **({"feedback_consumer": report_coverage}
-               if entry.goal.overview_points or (coverage_consumer is not None and not rejected) else {}),
-            **({"evidence_gap_consumer": evidence_gap_consumer}
-               if evidence_gap_consumer is not None and (not rejected or entry.goal.overview_points) else {}),
+            **(
+                {"feedback_consumer": report_coverage}
+                if entry.goal.overview_points or (coverage_consumer is not None and not rejected)
+                else {}
+            ),
+            **(
+                {"evidence_gap_consumer": evidence_gap_consumer}
+                if evidence_gap_consumer is not None
+                and (not rejected or entry.goal.overview_points)
+                else {}
+            ),
         )
         if coverage_reason:
             reasons = tuple(dict.fromkeys((*reasons, coverage_reason)))
@@ -661,7 +675,9 @@ def _rejection(claim: CandidateClaimV1, reason: str) -> ClaimRejectionV2:
 
 
 def _result_entry(request, entry, budget, candidate_hash, **values) -> GoalAnalysisResultV1:
-    status = next(item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id)
+    status = next(
+        item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id
+    )
     return GoalAnalysisResultV1(
         ordinal=entry.goal.ordinal,
         goal_id=entry.goal.goal_id,
@@ -700,7 +716,9 @@ def _terminal_entry(
 
 
 def _budget_failed_entry(request, entry) -> GoalAnalysisResultV1:
-    status = next(item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id)
+    status = next(
+        item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id
+    )
     return GoalAnalysisResultV1(
         ordinal=entry.goal.ordinal,
         goal_id=entry.goal.goal_id,
@@ -803,7 +821,11 @@ def _batch(request, entries, *, elapsed_ms, fact_partial_delivery_v1=False) -> G
         outcome=outcome,
         entries=entries,
         elapsed_ms=elapsed_ms,
-        **({"selection_context": request.selection_context} if batch_type is GoalAnalysisBatchV4 else {}),
+        **(
+            {"selection_context": request.selection_context}
+            if batch_type is GoalAnalysisBatchV4
+            else {}
+        ),
     )
 
 

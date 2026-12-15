@@ -134,12 +134,20 @@ class AnalysisDirectiveV2(ContractModel):
             raise ValueError("only comparison Analysis may carry a comparison basis")
         if self.period_comparison is not None:
             try:
-                start, end = (date.fromisoformat(value) for value in (self.time_scope or "").split("/"))
+                start, end = (
+                    date.fromisoformat(value) for value in (self.time_scope or "").split("/")
+                )
             except ValueError as exc:
                 raise ValueError("calendar halves require an explicit calendar-year scope") from exc
-            if (self.analysis_kind != "descriptive_analysis" or len(self.metric_refs) != 1
-                    or start != date(start.year, 1, 1) or end != date(start.year, 12, 31)):
-                raise ValueError("calendar halves require one metric and a complete calendar-year scope")
+            if (
+                self.analysis_kind != "descriptive_analysis"
+                or len(self.metric_refs) != 1
+                or start != date(start.year, 1, 1)
+                or end != date(start.year, 12, 31)
+            ):
+                raise ValueError(
+                    "calendar halves require one metric and a complete calendar-year scope"
+                )
         return self
 
     @model_serializer(mode="wrap")

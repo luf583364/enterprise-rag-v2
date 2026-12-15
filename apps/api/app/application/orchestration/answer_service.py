@@ -743,7 +743,13 @@ class AnswerService:
             else context_assembly_enabled
         )
         if not apply_assembly and not observe_context_assembly:
-            return build_grounded_prompt(resolved_query, pack, current_query=current_query), pack, None, False, ""
+            return (
+                build_grounded_prompt(resolved_query, pack, current_query=current_query),
+                pack,
+                None,
+                False,
+                "",
+            )
 
         try:
             assert self._generation_config is not None
@@ -819,7 +825,13 @@ class AnswerService:
                 "BUDGET_V1_ASSEMBLY_FAILED",
             )
         if not apply_assembly:
-            return build_grounded_prompt(resolved_query, pack, current_query=current_query), pack, plan, False, ""
+            return (
+                build_grounded_prompt(resolved_query, pack, current_query=current_query),
+                pack,
+                plan,
+                False,
+                "",
+            )
         return (
             build_grounded_prompt(resolved_query, selected_pack, current_query=current_query),
             selected_pack,

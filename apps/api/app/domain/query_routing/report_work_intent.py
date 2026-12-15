@@ -47,11 +47,13 @@ _INVESTIGATION = re.compile(
 _NEGATED = re.compile(r"(?:不要|不必|不用|无需|不需要|禁止|别)(?:再|去)?(?:分析|解释|追问)?\s*$")
 
 
-def explicit_report_work_intent(query: str, *, delivery: Literal["report", "inline"]) -> ReportWorkIntentV1:
+def explicit_report_work_intent(
+    query: str, *, delivery: Literal["report", "inline"]
+) -> ReportWorkIntentV1:
     """Recognize explicit directives only. The result cannot grant a tool or data scope."""
     for mode, pattern in (("investigation", _INVESTIGATION), ("focused", _FOCUS)):
         for match in pattern.finditer(query):
-            if not _NEGATED.search(query[:match.start()]):
+            if not _NEGATED.search(query[: match.start()]):
                 return ReportWorkIntentV1(work_mode=mode, delivery=delivery)
     return ReportWorkIntentV1(work_mode="standard", delivery=delivery)
 
@@ -72,7 +74,10 @@ class AttachmentSalesQuestion(BaseModel):
         return ATTACHMENT_SALES_ROUTES[self.mode]
 
 
-ATTACHMENT_SALES_ROUTES = {"focused": "ATTACHMENT_SALES_FOCUSED", "investigation": "ATTACHMENT_SALES_INVESTIGATION"}
+ATTACHMENT_SALES_ROUTES = {
+    "focused": "ATTACHMENT_SALES_FOCUSED",
+    "investigation": "ATTACHMENT_SALES_INVESTIGATION",
+}
 
 
 def attachment_sales_question(query: str, reference_date: date) -> AttachmentSalesQuestion | None:
@@ -81,13 +86,17 @@ def attachment_sales_question(query: str, reference_date: date) -> AttachmentSal
 
     if not re.search(r"销售|营收|区域.*贡献|华[东西南北中].*贡献", query):
         return None
-    if re.search(r"运单|物流|知识库|联网|数据库|导出|下载|工作簿|[Pp][Dd][Ff]|[Xx][Ll][Ss][Xx]", query):
+    if re.search(
+        r"运单|物流|知识库|联网|数据库|导出|下载|工作簿|[Pp][Dd][Ff]|[Xx][Ll][Ss][Xx]", query
+    ):
         return None
     intent = explicit_report_work_intent(query, delivery="inline")
     if intent.work_mode == "standard":
         return None
     try:
-        period = resolve_time_expression(query, reference_date=reference_date, relative_periods=True).time_range
+        period = resolve_time_expression(
+            query, reference_date=reference_date, relative_periods=True
+        ).time_range
         month = period.start if period and period.period_type == "month" else None
         if month:
             named_calendar_month_start(query, reference_date)
@@ -95,14 +104,26 @@ def attachment_sales_question(query: str, reference_date: date) -> AttachmentSal
         month = None
     regions = tuple(dict.fromkeys(re.findall(r"华[东南北中]|西[南北]|东北", query)))
     limitation = None
-    if len(regions) > 1 or re.search(r"产品|品类|毛利|利润|销量|渠道|品种|单价|应付|回款|目标达成|发货地|收货地", query):
-        limitation = "本次销售额分析支持单一客户销售区域和客户贡献，请明确要核对的区域或改用对应指标的数据。"
+    if len(regions) > 1 or re.search(
+        r"产品|品类|毛利|利润|销量|渠道|品种|单价|应付|回款|目标达成|发货地|收货地", query
+    ):
+        limitation = (
+            "本次销售额分析支持单一客户销售区域和客户贡献，请明确要核对的区域或改用对应指标的数据。"
+        )
     elif re.search(r"截至|截止|月初至|上旬|中旬|下旬", query):
         limitation = "这份简报按自然月比较。指定截止日或月内区间需要另行核对同长度的基期。"
     return AttachmentSalesQuestion(
-        mode=intent.work_mode, month=month,
-        regions=regions, focus_only=bool(re.search(r"只看|仅看|限定在", query)),
-        year_basis="同比" in query and "环比" not in query, limitation=limitation,
-        direction=("decrease" if re.search(r"下滑|下降|减少|下跌|降低", query) else
-                   "increase" if re.search(r"增长|增加|上升|上涨|提高", query) else "change"),
+        mode=intent.work_mode,
+        month=month,
+        regions=regions,
+        focus_only=bool(re.search(r"只看|仅看|限定在", query)),
+        year_basis="同比" in query and "环比" not in query,
+        limitation=limitation,
+        direction=(
+            "decrease"
+            if re.search(r"下滑|下降|减少|下跌|降低", query)
+            else "increase"
+            if re.search(r"增长|增加|上升|上涨|提高", query)
+            else "change"
+        ),
     )

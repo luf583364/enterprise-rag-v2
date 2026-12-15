@@ -1,4 +1,5 @@
 """Row and source coordinates for controlled query exports."""
+
 from dataclasses import dataclass
 
 

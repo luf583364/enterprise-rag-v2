@@ -11,7 +11,10 @@ from uuid import uuid4
 import anyio
 from pydantic import SecretStr, ValidationError
 
-from app.application.execution.agent_tools import ReadOnlySkillToolExecutionContextV1, ToolExecutionContextV2
+from app.application.execution.agent_tools import (
+    ReadOnlySkillToolExecutionContextV1,
+    ToolExecutionContextV2,
+)
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.application.access.network_policy_service import NetworkPolicyService, NetworkPolicyError
 from app.application.skills.published_skill_catalog_provider import PublishedSkillCatalogProvider

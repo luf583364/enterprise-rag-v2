@@ -92,10 +92,15 @@ class IngestionEvidenceBuilder:
                     input_budget=input_budget,
                 )
             )
-        native_pdf_pages = frozenset(
-            block.page for block in doc.blocks
-            if block.page is not None and block.kind == "paragraph"
-        ) if parser_family(doc.content_type, doc.file_name) == "pdf" else frozenset()
+        native_pdf_pages = (
+            frozenset(
+                block.page
+                for block in doc.blocks
+                if block.page is not None and block.kind == "paragraph"
+            )
+            if parser_family(doc.content_type, doc.file_name) == "pdf"
+            else frozenset()
+        )
         kept_records, quality_stats = filter_low_quality(records, native_pdf_pages=native_pdf_pages)
         kept_records = split_records_for_embedding(kept_records, input_budget=input_budget)
         _attach_artifact_identity(

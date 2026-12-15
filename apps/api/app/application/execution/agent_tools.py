@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from app.application.execution.read_only_skill_execution_control import ReadOnlySkillExecutionControlV1
+from app.application.execution.read_only_skill_execution_control import (
+    ReadOnlySkillExecutionControlV1,
+)
 
 import inspect
 import logging
@@ -784,7 +786,9 @@ class KnowledgeSearchTool:
         scope.require_current(self._clock())
         sources = scope.sources
         if product_identity is not None:
-            if not product_identity.enabled or not set(product_identity.knowledge_base_ids) <= {s.kb_id for s in sources}:
+            if not product_identity.enabled or not set(product_identity.knowledge_base_ids) <= {
+                s.kb_id for s in sources
+            }:
                 raise ExecutionScopeViolation("PRODUCT_KNOWLEDGE_SCOPE_DENIED")
             sources = tuple(s for s in sources if s.kb_id in product_identity.knowledge_base_ids)
         if document_selection is not None:
@@ -809,7 +813,10 @@ class KnowledgeSearchTool:
                 raise ExecutionScopeViolation("PRODUCT_SECTION_VERSION_CHANGED")
             if source.document_ids and section.document_id not in source.document_ids:
                 raise ExecutionScopeViolation("PRODUCT_KNOWLEDGE_SCOPE_DENIED")
-            if document_selection is not None and document_selection.get(source.kb_id) != section.document_id:
+            if (
+                document_selection is not None
+                and document_selection.get(source.kb_id) != section.document_id
+            ):
                 raise ExecutionScopeViolation("PRODUCT_KNOWLEDGE_SCOPE_DENIED")
         snapshot_refs = tuple(refs[source.kb_id] for source in sources)
         bindings = tuple(KnowledgeBaseSourceBinding(**source.model_dump()) for source in sources)
@@ -852,8 +859,15 @@ class KnowledgeSearchTool:
             completed_at=self._clock(),
             duration_ms=max(0, int((time.monotonic() - embedding_started) * 1000)),
         )
-        reads = tuple((ordinal, section) for ordinal, source in enumerate(sources)
-            for section in (tuple(section for section in sections if section.kb_id == source.kb_id) if sections else (None,)))
+        reads = tuple(
+            (ordinal, section)
+            for ordinal, source in enumerate(sources)
+            for section in (
+                tuple(section for section in sections if section.kb_id == source.kb_id)
+                if sections
+                else (None,)
+            )
+        )
         results: list[Any] = [None] * len(reads)
         subject_options = {"required_subjects": required_subjects} if required_subjects else {}
 
@@ -874,8 +888,10 @@ class KnowledgeSearchTool:
                 kwargs["metadata_filter"] = {"file_id": document_selection[source.kb_id]}
             if section is not None:
                 kwargs.setdefault("metadata_filter", {}).update(
-                    file_id=section.document_id, revision_id=section.revision_id,
-                    revision_content_hash=section.content_hash, source_span_in=section.source_spans,
+                    file_id=section.document_id,
+                    revision_id=section.revision_id,
+                    revision_content_hash=section.content_hash,
+                    source_span_in=section.source_spans,
                 )
             elif product_identity is not None:
                 kwargs.setdefault("metadata_filter", {}).update(
@@ -901,7 +917,8 @@ class KnowledgeSearchTool:
                 pack = result.pack if stage == "retrieval_finalized" else result
                 require_pack_matches_snapshot(pack, snapshot_ref)
                 if section is not None and any(
-                    item.file_id != section.document_id or item.source_span not in section.source_spans
+                    item.file_id != section.document_id
+                    or item.source_span not in section.source_spans
                     or item.knowledge_base_lineage is None
                     or item.knowledge_base_lineage.document_revision_id != section.revision_id
                     or item.knowledge_base_lineage.content_hash != section.content_hash
@@ -910,8 +927,15 @@ class KnowledgeSearchTool:
                     raise ExecutionScopeViolation("PRODUCT_SECTION_RESULT_OUTSIDE_SCOPE")
                 logging.getLogger(__name__).info(
                     "knowledge retrieval stage=%s trace_id=%s kb_id=%s release_id=%s chunks=%s",
-                    stage, trace_id, source.kb_id, snapshot_ref.release_id,
-                    [i.knowledge_base_lineage.chunk_id for i in pack.items if i.knowledge_base_lineage],
+                    stage,
+                    trace_id,
+                    source.kb_id,
+                    snapshot_ref.release_id,
+                    [
+                        i.knowledge_base_lineage.chunk_id
+                        for i in pack.items
+                        if i.knowledge_base_lineage
+                    ],
                 )
                 if document_selection is not None and any(
                     item.kb_id != source.kb_id or item.file_id != document_selection[source.kb_id]
@@ -1033,10 +1057,13 @@ class KnowledgeSearchTool:
             by_document = {(section.kb_id, section.document_id): section for section in sections}
             for item in pack.items:
                 section = by_document.get((item.kb_id, item.file_id))
-                if (section is None or item.source_span not in section.source_spans
+                if (
+                    section is None
+                    or item.source_span not in section.source_spans
                     or item.knowledge_base_lineage is None
                     or item.knowledge_base_lineage.document_revision_id != section.revision_id
-                    or item.knowledge_base_lineage.content_hash != section.content_hash):
+                    or item.knowledge_base_lineage.content_hash != section.content_hash
+                ):
                     raise ExecutionScopeViolation("PRODUCT_SECTION_RESULT_OUTSIDE_SCOPE")
         if pack.items:
             if self._membership_verifier is None:
@@ -1058,7 +1085,9 @@ class KnowledgeSearchTool:
         return pack
 
     async def revalidate_retained_excerpts(
-        self, scope: KnowledgeSkillScopeV1, payload: DocumentExcerptsPayload,
+        self,
+        scope: KnowledgeSkillScopeV1,
+        payload: DocumentExcerptsPayload,
     ) -> None:
         refs = {ref.kb_id: ref for ref in scope.snapshot.knowledge_bases}
         sources = {source.kb_id: source for source in scope.sources}
@@ -1069,8 +1098,13 @@ class KnowledgeSearchTool:
             lineage = excerpt.knowledge_base_lineage
             source = sources.get(excerpt.knowledge_base_id)
             ref = refs.get(excerpt.knowledge_base_id)
-            if (lineage is None or source is None or ref is None
-                    or source.document_ids and excerpt.file_id not in source.document_ids):
+            if (
+                lineage is None
+                or source is None
+                or ref is None
+                or source.document_ids
+                and excerpt.file_id not in source.document_ids
+            ):
                 raise ExecutionScopeViolation("GOAL_RETRIEVAL_RESULT_OUTSIDE_SCOPE")
             require_lineage_matches_snapshot(lineage, ref)
             lineages.append(lineage)

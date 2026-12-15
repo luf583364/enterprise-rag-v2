@@ -63,7 +63,12 @@ def writable(monkeypatch, tmp_path):
     ):
         monkeypatch.setenv("FF_V2_" + name, "true")
     (tmp_path / "source.txt").write_bytes(b"hello")
-    return Settings(_env_file=None, api_key="test-key", mcp_readonly_api_key="test-read-key", mcp_upload_root=tmp_path)
+    return Settings(
+        _env_file=None,
+        api_key="test-key",
+        mcp_readonly_api_key="test-read-key",
+        mcp_upload_root=tmp_path,
+    )
 
 
 def _job(tool):
@@ -120,7 +125,9 @@ async def test_four_writes_use_fixed_api_idempotency_and_verified_job(writable, 
 
     def handler(request):
         seen.append(request)
-        assert request.headers["X-API-Key"] == ("test-read-key" if request.method == "GET" else "test-key")
+        assert request.headers["X-API-Key"] == (
+            "test-read-key" if request.method == "GET" else "test-key"
+        )
         assert request.url.host == "127.0.0.1"
         if request.method == "GET":
             return httpx.Response(
@@ -351,7 +358,9 @@ async def test_upload_real_api_auth_and_idempotent_replay(writable, monkeypatch)
     )
     from app.application.bootstrap.container import get_container
     from app.application.access.effective_capability_service import AuthorizationContext
-    from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseDocumentCatalog
+    from app.application.knowledge_base.knowledge_base_operations_service import (
+        KnowledgeBaseDocumentCatalog,
+    )
     from app.core.config import get_settings
     from app.domain.identity.models import UserStatus
     from app.domain.knowledge_base.change_jobs import AddDocumentChange, KnowledgeBaseChangeJob
@@ -434,8 +443,15 @@ async def test_upload_real_api_auth_and_idempotent_replay(writable, monkeypatch)
         assert first.structuredContent == replay.structuredContent
         assert first.structuredContent["activation_performed"] is False
     assert calls == [_ID]
-    bad = create_server(Settings(_env_file=None, api_key="wrong-key", mcp_readonly_api_key="wrong-read-key",
-                                 mcp_upload_root=writable.mcp_upload_root), transport=transport)
+    bad = create_server(
+        Settings(
+            _env_file=None,
+            api_key="wrong-key",
+            mcp_readonly_api_key="wrong-read-key",
+            mcp_upload_root=writable.mcp_upload_root,
+        ),
+        transport=transport,
+    )
     async with create_connected_server_and_client_session(bad) as client:
         result = await client.call_tool("upload_document", args)
         assert result.isError and "HTTP 401" in result.model_dump_json()

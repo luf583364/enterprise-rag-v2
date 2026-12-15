@@ -18,11 +18,16 @@ def test_preview_reuses_only_the_live_local_reranker(monkeypatch, tmp_path, loca
     from app.infrastructure.storage.file_store import FileStore
     from app.infrastructure.llm.model_runtime_scope import PurposeRerankProxy
 
-    configured = wiring.get_app_config().model_copy(update={
-        "retrieval": {"reranker": {"enabled": True, "shadow": False}},
-    })
-    reranker = (CrossEncoderReranker(CrossEncoderConfig(model_path="unused"), scorer=lambda _: [])
-                if local else PurposeRerankProxy())
+    configured = wiring.get_app_config().model_copy(
+        update={
+            "retrieval": {"reranker": {"enabled": True, "shadow": False}},
+        }
+    )
+    reranker = (
+        CrossEncoderReranker(CrossEncoderConfig(model_path="unused"), scorer=lambda _: [])
+        if local
+        else PurposeRerankProxy()
+    )
     monkeypatch.setattr(wiring, "get_app_config", lambda: configured)
     monkeypatch.setattr(wiring, "build_reranker", lambda *_: reranker)
     monkeypatch.setattr(wiring, "FileStore", lambda: FileStore(tmp_path / "raw"))

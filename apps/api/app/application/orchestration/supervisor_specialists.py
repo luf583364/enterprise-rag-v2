@@ -21,11 +21,16 @@ class _SpecialistState(TypedDict):
 
 class SupervisorSpecialists:
     def __init__(
-        self, *, goals: list[dict], state: Callable[[], dict],
-        ready: Callable[[], dict], check: Callable[[], None],
+        self,
+        *,
+        goals: list[dict],
+        state: Callable[[], dict],
+        ready: Callable[[], dict],
+        check: Callable[[], None],
         execute: Callable[[str, list[str]], Awaitable[str]],
         run_rag: Callable[[dict], Awaitable[str]] | None,
-        record: Callable[[str, str, str], None], action_scope=lambda name, reference: nullcontext(),
+        record: Callable[[str, str, str], None],
+        action_scope=lambda name, reference: nullcontext(),
     ):
         self._goals = {goal["goal_id"]: deepcopy(goal) for goal in goals}
         if len(self._goals) != len(goals):
@@ -36,10 +41,12 @@ class SupervisorSpecialists:
 
     def _resolve(self, args):
         self._check()
-        if (not isinstance(args, dict)
-                or set(args) - {"subagent_type", "description", "runtime"}
-                or not isinstance(args.get("subagent_type"), str)
-                or not isinstance(args.get("description"), str)):
+        if (
+            not isinstance(args, dict)
+            or set(args) - {"subagent_type", "description", "runtime"}
+            or not isinstance(args.get("subagent_type"), str)
+            or not isinstance(args.get("description"), str)
+        ):
             return None
         name, reference = args["subagent_type"], args["description"]
         if name not in _GOAL_TYPES or not reference:
@@ -47,22 +54,26 @@ class SupervisorSpecialists:
         state = self._state()
         if name == "rag":
             snapshot = state.get("knowledge_material")
-            if (self._run_rag is None or state.get("delegation")
-                    or not any(goal["goal_type"] == _GOAL_TYPES[name] for goal in self._goals.values())
-                    or not isinstance(snapshot, dict)
-                    or reference != snapshot.get("content_hash")):
+            if (
+                self._run_rag is None
+                or state.get("delegation")
+                or not any(goal["goal_type"] == _GOAL_TYPES[name] for goal in self._goals.values())
+                or not isinstance(snapshot, dict)
+                or reference != snapshot.get("content_hash")
+            ):
                 return None
             return name, reference, deepcopy(snapshot)
         goal = self._goals.get(reference)
         if goal is None or goal["goal_type"] != _GOAL_TYPES[name]:
             return None
         saved = state.get("supervisor_goal_execution")
-        if (not isinstance(saved, dict)
-                or saved.get("schema_version") != "supervisor-goal-execution.v1"):
+        if (
+            not isinstance(saved, dict)
+            or saved.get("schema_version") != "supervisor-goal-execution.v1"
+        ):
             return None
         completed = any(
-            result.get("goal_id") == reference
-            for result in saved.get("results", {}).values()
+            result.get("goal_id") == reference for result in saved.get("results", {}).values()
         )
         ready = self._ready().get("ready_goals", ())
         if not completed and not any(item.get("goal_id") == reference for item in ready):
@@ -71,7 +82,9 @@ class SupervisorSpecialists:
 
     def _denied(self, args):
         name = args.get("subagent_type") if isinstance(args, dict) else None
-        self._record(name if isinstance(name, str) and name in _GOAL_TYPES else "unknown", "", "refused")
+        self._record(
+            name if isinstance(name, str) and name in _GOAL_TYPES else "unknown", "", "refused"
+        )
 
     def admit(self, args) -> bool:
         try:

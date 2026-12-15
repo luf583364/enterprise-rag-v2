@@ -1,11 +1,18 @@
 """Private LF detail catalog. Its entries must not be added to legacy text lookup."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
 
-from app.domain.db.catalog import (LF_LOGISTICS_FACT_CTES, LF_SALES_FACT_CTES, LF_SALES_SOURCE_ID,
-                                   LF_LOGISTICS_SOURCE_ID, QueryCatalog, QueryCatalogItem)
+from app.domain.db.catalog import (
+    LF_LOGISTICS_FACT_CTES,
+    LF_SALES_FACT_CTES,
+    LF_SALES_SOURCE_ID,
+    LF_LOGISTICS_SOURCE_ID,
+    QueryCatalog,
+    QueryCatalogItem,
+)
 from app.domain.db.sql_builder import SqlQuery, compile_lookup_parameters
 
 SALES_DETAIL = "lf_customer_order_detail_v1"
@@ -21,16 +28,25 @@ DETAIL_GOAL_RULES = {
     ORDER_GRADE_GOAL: GRADE_DETAIL,
     PRODUCT_TREND_GOAL: PRODUCT_TREND,
 }
-DETAIL_SOURCES = {SALES_DETAIL: LF_SALES_SOURCE_ID, SHIPMENT_DETAIL: LF_LOGISTICS_SOURCE_ID, GRADE_DETAIL: LF_SALES_SOURCE_ID}
+DETAIL_SOURCES = {
+    SALES_DETAIL: LF_SALES_SOURCE_ID,
+    SHIPMENT_DETAIL: LF_LOGISTICS_SOURCE_ID,
+    GRADE_DETAIL: LF_SALES_SOURCE_ID,
+}
 DETAIL_SOURCES[PRODUCT_TREND] = LF_SALES_SOURCE_ID
 from app.domain.db.driver_contact import DRIVER_CONTACT
+
 PROTECTED_DETAIL_RULES = frozenset(DETAIL_SOURCES) | {DRIVER_CONTACT}
 
 
 def enabled_detail_rules(flags):
     if not flags.lf_order_shipment_detail_v1:
         return ()
-    rules = (SALES_DETAIL, SHIPMENT_DETAIL, GRADE_DETAIL) if flags.lf_order_grade_detail_v1 else (SALES_DETAIL, SHIPMENT_DETAIL)
+    rules = (
+        (SALES_DETAIL, SHIPMENT_DETAIL, GRADE_DETAIL)
+        if flags.lf_order_grade_detail_v1
+        else (SALES_DETAIL, SHIPMENT_DETAIL)
+    )
     return rules + ((PRODUCT_TREND,) if getattr(flags, "product_linkage_v1", False) else ())
 
 
@@ -127,23 +143,70 @@ FROM quality q LEFT JOIN monthly m ON 1=1 ORDER BY m.month"""
 
 def detail_catalog() -> QueryCatalog:
     specs = (
-        (SALES_DETAIL, "sales_db", SALES_SQL, ("customer", "start_day", "end_day"),
-         ("order_num", "order_day", "state_name", "bad_count")),
-        (SHIPMENT_DETAIL, "express_db", SHIPMENT_SQL, _ORDER_PARAMS,
-         ("express_num", "order_num", "state_name", "bad_count")),
-        (GRADE_DETAIL, "sales_db", GRADE_SQL, ("order_num",), ("order_num", "product_name", "bad_count")),
-        (PRODUCT_TREND, "sales_db", PRODUCT_TREND_SQL, ("product_name", "start_day", "end_day", "data_as_of"),
-         ("month", "product_name", "order_count", "sales_tonnes", "period_start", "period_end", "data_as_of", "bad_count")),
+        (
+            SALES_DETAIL,
+            "sales_db",
+            SALES_SQL,
+            ("customer", "start_day", "end_day"),
+            ("order_num", "order_day", "state_name", "bad_count"),
+        ),
+        (
+            SHIPMENT_DETAIL,
+            "express_db",
+            SHIPMENT_SQL,
+            _ORDER_PARAMS,
+            ("express_num", "order_num", "state_name", "bad_count"),
+        ),
+        (
+            GRADE_DETAIL,
+            "sales_db",
+            GRADE_SQL,
+            ("order_num",),
+            ("order_num", "product_name", "bad_count"),
+        ),
+        (
+            PRODUCT_TREND,
+            "sales_db",
+            PRODUCT_TREND_SQL,
+            ("product_name", "start_day", "end_day", "data_as_of"),
+            (
+                "month",
+                "product_name",
+                "order_count",
+                "sales_tonnes",
+                "period_start",
+                "period_end",
+                "data_as_of",
+                "bad_count",
+            ),
+        ),
     )
-    return QueryCatalog([
-        QueryCatalogItem(id=rule, query_type="unknown", description=rule, db_slot=slot,
-                         sql=sql, roles=("super_admin",),
-                         required_slots=params if rule in {GRADE_DETAIL, PRODUCT_TREND} else (*params, "first_page", "after_key"),
-                         optional_slots=(), max_rows=PAGE_SIZE + 1, result_fields=columns,
-                         sensitive_fields=(), row_filters={}, role_fields={}, enum_labels={},
-                         presentation_title="", field_labels={}, field_formats={})
-        for rule, slot, sql, params, columns in specs
-    ])
+    return QueryCatalog(
+        [
+            QueryCatalogItem(
+                id=rule,
+                query_type="unknown",
+                description=rule,
+                db_slot=slot,
+                sql=sql,
+                roles=("super_admin",),
+                required_slots=params
+                if rule in {GRADE_DETAIL, PRODUCT_TREND}
+                else (*params, "first_page", "after_key"),
+                optional_slots=(),
+                max_rows=PAGE_SIZE + 1,
+                result_fields=columns,
+                sensitive_fields=(),
+                row_filters={},
+                role_fields={},
+                enum_labels={},
+                presentation_title="",
+                field_labels={},
+                field_formats={},
+            )
+            for rule, slot, sql, params, columns in specs
+        ]
+    )
 
 
 def _page_query(catalog, rule, params, after):
@@ -155,35 +218,58 @@ def _page_query(catalog, rule, params, after):
     return query
 
 
-def customer_orders_query(catalog: QueryCatalog, customer: str, start: date, end: date,
-                          *, after: str | None = None) -> SqlQuery:
+def customer_orders_query(
+    catalog: QueryCatalog, customer: str, start: date, end: date, *, after: str | None = None
+) -> SqlQuery:
     if not customer.strip() or len(customer) > 500 or end <= start:
         raise ValueError("LF_DETAIL_PARAMETER_INVALID")
-    return _page_query(catalog, SALES_DETAIL,
-                       {"customer": customer.strip(), "start_day": start.isoformat(), "end_day": end.isoformat()}, after)
+    return _page_query(
+        catalog,
+        SALES_DETAIL,
+        {"customer": customer.strip(), "start_day": start.isoformat(), "end_day": end.isoformat()},
+        after,
+    )
 
 
-def order_shipments_query(catalog: QueryCatalog, orders: tuple[str, ...], *, after: str | None = None) -> SqlQuery:
+def order_shipments_query(
+    catalog: QueryCatalog, orders: tuple[str, ...], *, after: str | None = None
+) -> SqlQuery:
     keys = tuple(dict.fromkeys(orders))
-    if not 1 <= len(keys) <= ORDER_BATCH_SIZE or any(not key.strip() or len(key) > 100 for key in keys):
+    if not 1 <= len(keys) <= ORDER_BATCH_SIZE or any(
+        not key.strip() or len(key) > 100 for key in keys
+    ):
         raise ValueError("LF_DETAIL_ORDER_SET_INVALID")
     # Repeating a bound key keeps a single approved SQL shape and does not expand the set.
     padded = keys + (keys[-1],) * (ORDER_BATCH_SIZE - len(keys))
-    return _page_query(catalog, SHIPMENT_DETAIL, dict(zip(_ORDER_PARAMS, padded, strict=True)), after)
+    return _page_query(
+        catalog, SHIPMENT_DETAIL, dict(zip(_ORDER_PARAMS, padded, strict=True)), after
+    )
 
 
 def order_grade_query(catalog: QueryCatalog, order: str) -> SqlQuery:
-    query = compile_lookup_parameters(catalog.resolve(GRADE_DETAIL), {"order_num": order}, role="super_admin")
+    query = compile_lookup_parameters(
+        catalog.resolve(GRADE_DETAIL), {"order_num": order}, role="super_admin"
+    )
     if query is None:
         raise ValueError("LF_DETAIL_PARAMETER_INVALID")
     return query
 
 
-def product_trend_query(catalog: QueryCatalog, grade: str, start: date, end: date, *, data_as_of: str | None = None) -> SqlQuery:
+def product_trend_query(
+    catalog: QueryCatalog, grade: str, start: date, end: date, *, data_as_of: str | None = None
+) -> SqlQuery:
     if not grade.strip() or len(grade) > 200 or end <= start or (end - start).days > 3660:
         raise ValueError("PRODUCT_TREND_SCOPE_INVALID")
-    query = compile_lookup_parameters(catalog.resolve(PRODUCT_TREND),
-        {"product_name": grade, "start_day": start.isoformat(), "end_day": end.isoformat(), "data_as_of": data_as_of or "unknown"}, role="super_admin")
+    query = compile_lookup_parameters(
+        catalog.resolve(PRODUCT_TREND),
+        {
+            "product_name": grade,
+            "start_day": start.isoformat(),
+            "end_day": end.isoformat(),
+            "data_as_of": data_as_of or "unknown",
+        },
+        role="super_admin",
+    )
     if query is None:
         raise ValueError("LF_DETAIL_PARAMETER_INVALID")
     return query
@@ -197,7 +283,11 @@ class DetailPage:
 
 def read_detail_page(rows: list[list], *, width: int = 4) -> DetailPage:
     # Even a legitimate zero result has one quality sentinel in the registered query.
-    if not rows or len(rows) > PAGE_SIZE + 1 or any(len(row) != width or row[-1] != 0 for row in rows):
+    if (
+        not rows
+        or len(rows) > PAGE_SIZE + 1
+        or any(len(row) != width or row[-1] != 0 for row in rows)
+    ):
         raise ValueError("LF_DETAIL_QUALITY_UNVERIFIED")
     if rows[0][0] is None:
         if len(rows) != 1 or any(cell is not None for cell in rows[0][:-1]):

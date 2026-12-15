@@ -14,9 +14,14 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
-from app.application.orchestration.artifact_resolver import ArtifactResolverError, BoundArtifactResolverV3
+from app.application.orchestration.artifact_resolver import (
+    ArtifactResolverError,
+    BoundArtifactResolverV3,
+)
 from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
-from app.application.execution.governed_analytics_execution_input_v2 import GovernedAnalyticsExecutionInputV2
+from app.application.execution.governed_analytics_execution_input_v2 import (
+    GovernedAnalyticsExecutionInputV2,
+)
 from app.application.model_access.model_request_runtime import ModelCallSources
 from app.application.access.network_policy_service import NetworkPolicyError
 from app.application.execution.synthetic_planning_producer import BuiltinSyntheticSalesProducer
@@ -65,7 +70,9 @@ _active: ContextVar[_ActivePlanningInput | None] = ContextVar(
 )
 
 
-def current_execution_planning_scope() -> ExecutionPlanningModelScope | BusinessPlanningModelScope | None:
+def current_execution_planning_scope() -> (
+    ExecutionPlanningModelScope | BusinessPlanningModelScope | None
+):
     current = _active.get()
     return current.scope if current is not None else None
 
@@ -510,7 +517,9 @@ class ExecutionPlanningRequestBinding:
         self.require_current_authorization()
         if business:
             return scope, runtime
-        from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+        from app.application.orchestration.current_orchestration_runtime import (
+            CurrentOrchestrationRuntime,
+        )
         from app.application.execution.plan_executor import PlanExecutor
 
         runtime = CurrentOrchestrationRuntime(

@@ -13,7 +13,10 @@ from app.application.execution.execution_progress import observe_phase
 from app.application.delivery.verified_section_delivery import verified_section_consumer
 from app.application.analysis.attachment_semantic_failures import attachment_failure_reason_codes
 from app.application.analysis.attachment_draft_strategy import AttachmentDraftStrategy
-from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1, AttachmentDraftReviewV1
+from app.domain.agent_run.attachment_analysis_draft import (
+    AttachmentAnalysisDraftV1,
+    AttachmentDraftReviewV1,
+)
 from app.application.analysis.attachment_draft_review import attachment_draft_review
 
 import asyncio
@@ -150,7 +153,9 @@ class AttachmentFullTextPrimaryRuntime:
         self._execution_compiler = execution_compiler
         self._execution_evidence = execution_evidence
         self._execution_evidence_factory = execution_evidence_factory
-        self._analysis = analysis or AttachmentFullTextAnalysisCoordinator(section_consumer_factory=verified_section_consumer)
+        self._analysis = analysis or AttachmentFullTextAnalysisCoordinator(
+            section_consumer_factory=verified_section_consumer
+        )
         self._delivery = delivery or AttachmentFullTextDeliveryCoordinator()
         self._directives = directive_service or AnalysisDirectiveService()
         self._analysis_budget = analysis_budget
@@ -280,15 +285,30 @@ class AttachmentFullTextPrimaryRuntime:
                 handoff_at=observed_at,
             )
             from app.domain.query_routing.report_work_intent import ATTACHMENT_SALES_ROUTES
-            options = {'strategy': AttachmentDraftStrategy(analysis_draft)} if analysis_draft is not None else {}
-            if set(ATTACHMENT_SALES_ROUTES.values()).intersection(route_plan.policy_summary.authorization_reason_codes):
-                from app.application.analysis.attachment_sales_report import AttachmentSalesReportStrategy
+
+            options = (
+                {"strategy": AttachmentDraftStrategy(analysis_draft)}
+                if analysis_draft is not None
+                else {}
+            )
+            if set(ATTACHMENT_SALES_ROUTES.values()).intersection(
+                route_plan.policy_summary.authorization_reason_codes
+            ):
+                from app.application.analysis.attachment_sales_report import (
+                    AttachmentSalesReportStrategy,
+                )
+
                 question = route_plan.goals[0].attachment_sales_question
-                if (not self._sales_report_specialist_enabled or options or question is None
-                        or question.route_code not in route_plan.policy_summary.authorization_reason_codes):
+                if (
+                    not self._sales_report_specialist_enabled
+                    or options
+                    or question is None
+                    or question.route_code
+                    not in route_plan.policy_summary.authorization_reason_codes
+                ):
                     raise ValueError("ATTACHMENT_SALES_ASSIGNMENT_CHANGED")
                 sales_strategy = AttachmentSalesReportStrategy(question)
-                options = {'strategy': sales_strategy, 'calculation_verifier': sales_strategy}
+                options = {"strategy": sales_strategy, "calculation_verifier": sales_strategy}
             with model_evidence_scope(evidence):
                 analysis_result = await asyncio.to_thread(
                     self._analysis.analyze,
@@ -369,8 +389,10 @@ class AttachmentFullTextPrimaryRuntime:
                     attachment_draft_review_consumer(review)
             except Exception as exc:
                 raise AttachmentFullTextPrimaryError(
-                    'ATTACHMENT_DRAFT_REVIEW_FAILED', terminal_stage='analysis',
-                    execution_invoked=True, retrieval_invoked=True,
+                    "ATTACHMENT_DRAFT_REVIEW_FAILED",
+                    terminal_stage="analysis",
+                    execution_invoked=True,
+                    retrieval_invoked=True,
                 ) from exc
         return AttachmentFullTextPrimaryResult(
             outcome=delivery_result.outcome,

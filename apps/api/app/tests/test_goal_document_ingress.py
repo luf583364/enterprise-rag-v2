@@ -6,7 +6,10 @@ import pytest
 
 from app.application.evidence.evidence_assembler import EvidenceAssembler, EvidenceIngressError
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.conversation.goal_continuation_service import goal_semantics_hash, restore_completed_goals
+from app.application.conversation.goal_continuation_service import (
+    goal_semantics_hash,
+    restore_completed_goals,
+)
 from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )

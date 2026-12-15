@@ -11,7 +11,12 @@ from io import BytesIO
 from urllib.parse import urlencode, urlsplit
 from pydantic import ValidationError
 
-from app.domain.model_access.catalog import STRUCTURED_PURPOSES, documented_model_defaults, provider_for, supports_catalog
+from app.domain.model_access.catalog import (
+    STRUCTURED_PURPOSES,
+    documented_model_defaults,
+    provider_for,
+    supports_catalog,
+)
 from app.domain.model_access.contracts import CatalogEntryV1, ModelCapabilitiesV1
 from app.domain.network_policy.targets import DestinationPolicy
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
@@ -20,7 +25,9 @@ from app.infrastructure.llm.cloud_model_metadata import enrich_cloud_catalog
 
 
 class ModelAccessProbe:
-    def __init__(self, client: GovernedHttpClient | None = None, *, cloud_catalog_metadata: bool = False) -> None:
+    def __init__(
+        self, client: GovernedHttpClient | None = None, *, cloud_catalog_metadata: bool = False
+    ) -> None:
         self.client = client or GovernedHttpClient()
         self.cloud_catalog_metadata = cloud_catalog_metadata
 
@@ -80,7 +87,11 @@ class ModelAccessProbe:
             from app.infrastructure.web_search.browser_common import BrowserSearchBlocked
             from app.infrastructure.web_search.so_browser import SoBrowserSearchProvider
 
-            provider = BingBrowserSearchProvider() if adapter == "bing_browser" else SoBrowserSearchProvider()
+            provider = (
+                BingBrowserSearchProvider()
+                if adapter == "bing_browser"
+                else SoBrowserSearchProvider()
+            )
             try:
                 result = provider.search(
                     WebSearchQueryV1(query="Python official documentation", limit=1),
@@ -240,7 +251,9 @@ class ModelAccessProbe:
             return None
         ollama = connection["adapter_id"] == "ollama"
         deadline = time.monotonic() + 10
-        endpoint = {"ollama": "/api/tags", "openrouter": "/models/user"}.get(provider.provider_key, "/models")
+        endpoint = {"ollama": "/api/tags", "openrouter": "/models/user"}.get(
+            provider.provider_key, "/models"
+        )
         catalog_url = connection["base_url"].rstrip("/") + endpoint
         response = self.client.request_json(
             policy,
@@ -254,8 +267,10 @@ class ModelAccessProbe:
             rows = response["models"]
         if not ollama and "data" not in response and isinstance(response.get("models"), dict):
             mapping = response["models"]
-            if len(mapping) > 1000 or any(not isinstance(item, dict) or item.get("id", key) != key
-                                          for key, item in mapping.items()):
+            if len(mapping) > 1000 or any(
+                not isinstance(item, dict) or item.get("id", key) != key
+                for key, item in mapping.items()
+            ):
                 raise ProviderRequestFailed()
             rows = [dict(item, id=key) for key, item in mapping.items()]
         if not isinstance(rows, list) or len(rows) > 1000:
@@ -271,39 +286,70 @@ class ModelAccessProbe:
             if not ollama and (label is None or isinstance(label, str) and not label.strip()):
                 label = row.get("name")
             if label is not None and (
-                not isinstance(label, str) or len(label) > 120
+                not isinstance(label, str)
+                or len(label) > 120
                 or any(ord(char) < 32 or ord(char) == 127 for char in label)
             ):
                 raise ProviderRequestFailed()
             if name not in entries:
                 defaults = documented_model_defaults(connection["provider_key"], name)
-                if provider.provider_key == "doubao" and row.get("domain") in ("LLM", "VLM", "Embedding"):
+                if provider.provider_key == "doubao" and row.get("domain") in (
+                    "LLM",
+                    "VLM",
+                    "Embedding",
+                ):
                     defaults["model_kind"] = "embedding" if row["domain"] == "Embedding" else "chat"
                 metadata = dict(defaults.pop("metadata", {}))
                 fields = {} if ollama else _catalog_fields(row, provider.provider_key)
                 if fields:
                     metadata.update(fields)
-                    defaults["metadata_source_ref"] = "; ".join(filter(None, (catalog_url, defaults.get("metadata_source_ref"))))
+                    defaults["metadata_source_ref"] = "; ".join(
+                        filter(None, (catalog_url, defaults.get("metadata_source_ref")))
+                    )
                 if len(defaults.get("metadata_source_ref", "")) > 2048:
                     raise ProviderRequestFailed()
                 try:
-                    capabilities = ModelCapabilitiesV1.model_validate(metadata) if metadata else None
+                    capabilities = (
+                        ModelCapabilitiesV1.model_validate(metadata) if metadata else None
+                    )
                 except ValidationError:
                     raise ProviderRequestFailed() from None
-                if capabilities and capabilities.context_tokens and capabilities.max_output_tokens and capabilities.max_output_tokens >= capabilities.context_tokens:
+                if (
+                    capabilities
+                    and capabilities.context_tokens
+                    and capabilities.max_output_tokens
+                    and capabilities.max_output_tokens >= capabilities.context_tokens
+                ):
                     if provider.provider_key == "deepseek":
                         raise ProviderRequestFailed()
                     # Some catalogs allow the full window for output; publication needs room for input.
                     capabilities = capabilities.model_copy(update={"max_output_tokens": None})
-                version = next((value.strip() for value in (row.get("model_version"), row.get("version"))
-                                if isinstance(value, str) and len(value) <= 120 and value.isprintable() and value.strip()), None)
+                version = next(
+                    (
+                        value.strip()
+                        for value in (row.get("model_version"), row.get("version"))
+                        if isinstance(value, str)
+                        and len(value) <= 120
+                        and value.isprintable()
+                        and value.strip()
+                    ),
+                    None,
+                )
                 entries[name] = CatalogEntryV1(
-                    provider_key=connection["provider_key"], model_id=name,
-                    model_version=version, version_source="account" if version else None,
+                    provider_key=connection["provider_key"],
+                    model_id=name,
+                    model_version=version,
+                    version_source="account" if version else None,
                     display_name=(label.strip() if label else "") or name[:120],
-                    source="discovered", account_listed=True,
-                    needs_review=not bool(capabilities and capabilities.context_tokens and capabilities.max_output_tokens),
-                    metadata=capabilities, **defaults,
+                    source="discovered",
+                    account_listed=True,
+                    needs_review=not bool(
+                        capabilities
+                        and capabilities.context_tokens
+                        and capabilities.max_output_tokens
+                    ),
+                    metadata=capabilities,
+                    **defaults,
                 )
         if self.cloud_catalog_metadata and policy.network_mode == "connected":
             enrich_cloud_catalog(entries, connection, self.client, authorize, deadline)
@@ -338,18 +384,30 @@ def _catalog_fields(row: dict, provider: str) -> dict:
     modalities = row.get("architecture") or row.get("modalities") or row
     if isinstance(modalities, dict) and "input_modalities" in modalities:
         inputs = modalities["input_modalities"]
-        if not isinstance(inputs, list) or not inputs or not all(isinstance(value, str) for value in inputs):
+        if (
+            not isinstance(inputs, list)
+            or not inputs
+            or not all(isinstance(value, str) for value in inputs)
+        ):
             raise ProviderRequestFailed()
-        if provider == "deepseek" and (len(inputs) > 2 or any(value not in ("text", "image") for value in inputs)):
+        if provider == "deepseek" and (
+            len(inputs) > 2 or any(value not in ("text", "image") for value in inputs)
+        ):
             raise ProviderRequestFailed()
         fields["vision"] = "image" in inputs
     params = row.get("supported_parameters")
-    if provider == "openrouter" and isinstance(params, list) and all(isinstance(p, str) for p in params):
+    if (
+        provider == "openrouter"
+        and isinstance(params, list)
+        and all(isinstance(p, str) for p in params)
+    ):
         fields.update(tool_calls="tools" in params, structured_output="response_format" in params)
     features = row.get("features")
     if provider == "doubao" and isinstance(features, dict):
-        for group, key, target in (("tools", "function_calling", "tool_calls"),
-                                   ("structured_outputs", "json_object", "structured_output")):
+        for group, key, target in (
+            ("tools", "function_calling", "tool_calls"),
+            ("structured_outputs", "json_object", "structured_output"),
+        ):
             options = features.get(group)
             if isinstance(options, dict) and type(options.get(key)) is bool:
                 fields[target] = options[key]

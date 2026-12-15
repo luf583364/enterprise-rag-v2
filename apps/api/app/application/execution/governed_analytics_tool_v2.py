@@ -18,7 +18,10 @@ from app.application.execution.agent_tools import ToolExecutionContextV2
 from app.application.execution.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
 )
-from app.application.data_services.lf_runtime_closure import ExactLfRuntimeClosureProvider, LfRuntimeClosureError
+from app.application.data_services.lf_runtime_closure import (
+    ExactLfRuntimeClosureProvider,
+    LfRuntimeClosureError,
+)
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_plan import ExecutionNode
 from app.domain.agent_run.execution_result import (
@@ -46,7 +49,12 @@ from app.domain.db.catalog import (
     QueryCatalog,
 )
 from app.domain.db.executor import SqlExecutor, has_precise_datetime_support
-from app.domain.analytics.sales_provider import ADAPTER_ID as SALES_PROVIDER_ID, QUERY_ID, SalesProviderError, SalesReceipt
+from app.domain.analytics.sales_provider import (
+    ADAPTER_ID as SALES_PROVIDER_ID,
+    QUERY_ID,
+    SalesProviderError,
+    SalesReceipt,
+)
 from app.domain.db.sql_builder import compile_analytics_query, require_catalog_compiled_query
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
@@ -69,8 +77,14 @@ class GovernedAnalyticsToolError(RuntimeError):
 
 class MonthlySalesProvider(Protocol):
     def query(
-        self, *, resolved: GovernedAnalyticsExecutionInputV2, node_id: str,
-        start: date, end: date, definition_hash: str, cancellation: ExecutionCancellation,
+        self,
+        *,
+        resolved: GovernedAnalyticsExecutionInputV2,
+        node_id: str,
+        start: date,
+        end: date,
+        definition_hash: str,
+        cancellation: ExecutionCancellation,
     ) -> SalesReceipt: ...
 
 
@@ -164,7 +178,9 @@ class GovernedAnalyticsToolV2:
                 runtime_lineage_ref=runtime_lineage_ref,
                 now=started_at,
             )
-            provider_call = self._sales_provider is not None and resolved.query_spec.query_id == QUERY_ID
+            provider_call = (
+                self._sales_provider is not None and resolved.query_spec.query_id == QUERY_ID
+            )
             query, item = self._compile(resolved)
             if not provider_call:
                 _require_precise_time_support(self._executor, resolved, db_slot=query.db_slot)
@@ -180,15 +196,28 @@ class GovernedAnalyticsToolV2:
         try:
             receipt = None
             if provider_call:
-                from app.application.data_services.data_platform_runtime import published_sales_query_rules
-                rule = next(r for r in published_sales_query_rules(resolved.data_profile, provider=True)
-                            if r.query_id == QUERY_ID)
+                from app.application.data_services.data_platform_runtime import (
+                    published_sales_query_rules,
+                )
+
+                rule = next(
+                    r
+                    for r in published_sales_query_rules(resolved.data_profile, provider=True)
+                    if r.query_id == QUERY_ID
+                )
                 params = _parameters(resolved)
-                receipt = await anyio.to_thread.run_sync(partial(
-                    self._sales_provider.query, resolved=resolved, node_id=node.node_id,
-                    start=params["period_start"], end=params["period_end_exclusive"],
-                    definition_hash=rule.definition_hash, cancellation=cancellation,
-                ), abandon_on_cancel=True)
+                receipt = await anyio.to_thread.run_sync(
+                    partial(
+                        self._sales_provider.query,
+                        resolved=resolved,
+                        node_id=node.node_id,
+                        start=params["period_start"],
+                        end=params["period_end_exclusive"],
+                        definition_hash=rule.definition_hash,
+                        cancellation=cancellation,
+                    ),
+                    abandon_on_cancel=True,
+                )
                 raw_rows = [(m.month, m.value) for m in receipt.months]
             else:
                 raw_rows = await anyio.to_thread.run_sync(
@@ -360,8 +389,11 @@ class GovernedAnalyticsToolV2:
             request_id=resolved.scope_grant.request_id,
             now=now,
         )
-        if (closure.provider_data_version != resolved.provider_data_version
-                or resolved.provider_data_version is not None and self._sales_provider is None):
+        if (
+            closure.provider_data_version != resolved.provider_data_version
+            or resolved.provider_data_version is not None
+            and self._sales_provider is None
+        ):
             raise GovernedAnalyticsToolError("SALES_PROVIDER_DATA_VERSION_UNAVAILABLE")
         if (
             closure.source_id != spec.source_id

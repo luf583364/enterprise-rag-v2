@@ -140,16 +140,25 @@ class ExecutionBudgetController:
         self._state = "active"
         self._reason_code: str | None = None
         prior = dict(initial_calls_by_tool or {})
-        if (any(type(count) is not int or count < 0 for count in prior.values())
-                or sum(prior.values()) > budget.max_calls
-                or any(count > budget.max_calls_by_tool.get(tool, budget.max_calls)
-                       for tool, count in prior.items())):
+        if (
+            any(type(count) is not int or count < 0 for count in prior.values())
+            or sum(prior.values()) > budget.max_calls
+            or any(
+                count > budget.max_calls_by_tool.get(tool, budget.max_calls)
+                for tool, count in prior.items()
+            )
+        ):
             raise ValueError("invalid prior execution calls")
         if prior:
-            ExecutionBudgetSnapshot.model_validate({
-                "total_calls": sum(prior.values()), "calls_by_tool": prior,
-                "elapsed_ms": 0, "state": "active",
-            }, strict=True)
+            ExecutionBudgetSnapshot.model_validate(
+                {
+                    "total_calls": sum(prior.values()),
+                    "calls_by_tool": prior,
+                    "elapsed_ms": 0,
+                    "state": "active",
+                },
+                strict=True,
+            )
         self._calls_by_tool: dict[ToolName, int] = prior
         self._reservations: set[str] = set()
         self._completed: set[str] = set()

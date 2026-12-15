@@ -41,10 +41,19 @@ def loop_artifact(current_parts):
 
 
 def test_legacy_historical_payload_shape_hash_and_restore_are_unchanged(legacy_artifact):
-    assert legacy_artifact.content_hash == "cb3393da312d4ca165203cde403ae11385b716545486c165917f8a821892b322"
-    assert canonical_sha256(legacy_artifact) == "6138a5602153a8972ab2b1e62ee107dfd46f05082e7ea99089f8c44c601db085"
+    assert (
+        legacy_artifact.content_hash
+        == "cb3393da312d4ca165203cde403ae11385b716545486c165917f8a821892b322"
+    )
+    assert (
+        canonical_sha256(legacy_artifact)
+        == "6138a5602153a8972ab2b1e62ee107dfd46f05082e7ea99089f8c44c601db085"
+    )
     assert len(legacy_artifact.model_dump()) == 9
-    assert HistoricalAnalysisArtifactV1.model_validate_json(legacy_artifact.model_dump_json()) == legacy_artifact
+    assert (
+        HistoricalAnalysisArtifactV1.model_validate_json(legacy_artifact.model_dump_json())
+        == legacy_artifact
+    )
 
 
 def test_existing_historical_contract_accepts_closed_v3_catalog_and_keeps_sources(loop_artifact):
@@ -57,28 +66,41 @@ def test_existing_historical_contract_accepts_closed_v3_catalog_and_keeps_source
     assert loop_artifact.delivery_plan.content_inventory.evidence_bundle_ref == bundle.to_ref()
     assert len(bundle.execution_batches) == 2
     assert all(batch.plan_ref != snapshot.plan_ref for batch in bundle.execution_batches)
-    assert HistoricalAnalysisArtifactV1.model_validate_json(loop_artifact.model_dump_json()) == loop_artifact
+    assert (
+        HistoricalAnalysisArtifactV1.model_validate_json(loop_artifact.model_dump_json())
+        == loop_artifact
+    )
     summary = HistoricalAnalysisSummaryV1.from_artifact(loop_artifact)
     assert summary.artifact_hash == loop_artifact.analysis_output.content_hash
     assert summary.metric_ids == ("sales_order_count",)
 
 
-@pytest.mark.parametrize("schema", ["evidence-citation-catalog.v2", "evidence-citation-catalog.v99"])
+@pytest.mark.parametrize(
+    "schema", ["evidence-citation-catalog.v2", "evidence-citation-catalog.v99"]
+)
 def test_historical_input_rejects_unknown_or_mixed_catalog_schema(current_parts, schema):
     catalog = current_parts["citation_catalog"]
     with pytest.raises(ValueError):
-        HistoricalAnalysisArtifactV1.create(**(current_parts | {
-            "citation_catalog": catalog.model_dump() | {"schema_version": schema}
-        }))
+        HistoricalAnalysisArtifactV1.create(
+            **(
+                current_parts
+                | {"citation_catalog": catalog.model_dump() | {"schema_version": schema}}
+            )
+        )
 
 
 def test_two_independently_valid_catalog_versions_cannot_be_swapped(current_parts, legacy_artifact):
     with pytest.raises(ValueError):
-        HistoricalAnalysisArtifactV1.create(**(current_parts | {"citation_catalog": legacy_artifact.citation_catalog}))
+        HistoricalAnalysisArtifactV1.create(
+            **(current_parts | {"citation_catalog": legacy_artifact.citation_catalog})
+        )
     with pytest.raises(ValueError):
-        HistoricalAnalysisArtifactV1.create(**(legacy_artifact.model_dump() | {
-            "citation_catalog": current_parts["citation_catalog"]
-        }))
+        HistoricalAnalysisArtifactV1.create(
+            **(
+                legacy_artifact.model_dump()
+                | {"citation_catalog": current_parts["citation_catalog"]}
+            )
+        )
 
 
 def test_another_valid_v3_catalog_cannot_replace_the_exact_analysis_bundle(current_parts):
@@ -87,8 +109,10 @@ def test_another_valid_v3_catalog_cannot_replace_the_exact_analysis_bundle(curre
         original.bundle.model_dump() | {"bundle_id": "another:valid-bundle"}
     )
     other_catalog = EvidenceCitationCatalogV3.create(
-        catalog_id="another:valid-catalog", bundle_ref=other_bundle.to_ref(),
-        bundle=other_bundle, citations=original.citations,
+        catalog_id="another:valid-catalog",
+        bundle_ref=other_bundle.to_ref(),
+        bundle=other_bundle,
+        citations=original.citations,
     )
     assert other_catalog.bundle_ref != original.bundle_ref
     with pytest.raises(ValueError, match="Catalog"):
@@ -106,7 +130,9 @@ def test_model_copy_cannot_bypass_catalog_and_nested_source_validation(current_p
         bundle = catalog.bundle
         coverage = bundle.requirement_coverage[0]
         coverage = coverage.model_copy(update={"source_query_refs": coverage.source_query_refs[:1]})
-        bad = catalog.model_copy(update={"bundle": bundle.model_copy(update={"requirement_coverage": (coverage,)})})
+        bad = catalog.model_copy(
+            update={"bundle": bundle.model_copy(update={"requirement_coverage": (coverage,)})}
+        )
     with pytest.raises(ValueError):
         HistoricalAnalysisArtifactV1.create(**(current_parts | {"citation_catalog": bad}))
 

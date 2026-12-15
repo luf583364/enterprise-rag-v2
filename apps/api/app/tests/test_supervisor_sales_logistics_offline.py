@@ -89,9 +89,7 @@ def _scenario(tmp_path, monkeypatch, facts):
     monkeypatch.setattr(entry, "_GOAL_REGISTRY", registry)
     routing, plans, _, _, _, _ = entry._runtime(tmp_path, enabled=True)
     plans._multi_goal_execution_enabled = True
-    runtime, reader, calls = synthetic_detail_runtime(
-        facts, routing, monkeypatch, NOW, "matched"
-    )
+    runtime, reader, calls = synthetic_detail_runtime(facts, routing, monkeypatch, NOW, "matched")
     planned = plans.plan(envelope=envelope, packet=packet)
     assert planned.status == "planned"
     handoff = planned.multi_goal_handoff
@@ -108,9 +106,7 @@ def _scenario(tmp_path, monkeypatch, facts):
     )
     context = GoalToolExecutionContext(compilation, handoff.route, handoff.grant)
     nodes = {node.capability_id: node for node in compilation.plan.nodes}
-    registered = {
-        tool.capability_id: tool for tool in runtime._executor.published_goal_tools
-    }
+    registered = {tool.capability_id: tool for tool in runtime._executor.published_goal_tools}
     assert set(nodes) <= set(registered)
     return envelope, handoff, plan, compilation, context, nodes, reader, calls
 
@@ -186,9 +182,7 @@ def _write_receipt(case, receipt):
     )
 
 
-def test_sales_receipt_drives_logistics_and_delivers_sync_mainline(
-    tmp_path, monkeypatch, facts
-):
+def test_sales_receipt_drives_logistics_and_delivers_sync_mainline(tmp_path, monkeypatch, facts):
     (
         envelope,
         handoff,
@@ -286,7 +280,7 @@ def test_sales_receipt_drives_logistics_and_delivers_sync_mainline(
                 "delivery_contains_sales_and_logistics": True,
                 "no_unbound_logistics_keys": True,
             },
-        }
+        },
     )
 
 
@@ -411,5 +405,5 @@ def test_partial_cancelled_and_late_states_never_claim_completed(tmp_path, monke
                 "final_status": final["status"],
                 "done_claimed": False,
             },
-        }
+        },
     )

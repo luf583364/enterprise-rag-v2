@@ -34,34 +34,63 @@ from app.domain.query_routing.hashing import canonical_sha256
 
 def test_time_model_supports_two_digit_years_and_relative_comparisons() -> None:
     ref = date(2026, 12, 7)
-    r1 = resolve_time_expression("东华能源24年的销售额有多少啊", reference_date=ref, compact_same_year_ranges=True, relative_periods=True)
+    r1 = resolve_time_expression(
+        "东华能源24年的销售额有多少啊",
+        reference_date=ref,
+        compact_same_year_ranges=True,
+        relative_periods=True,
+    )
     assert r1.time_range is not None
     assert (r1.time_range.start, r1.time_range.end) == (date(2024, 1, 1), date(2024, 12, 31))
 
-    r2 = resolve_time_expression("24年", reference_date=ref, compact_same_year_ranges=True, relative_periods=True)
+    r2 = resolve_time_expression(
+        "24年", reference_date=ref, compact_same_year_ranges=True, relative_periods=True
+    )
     assert r2.time_range is not None
     assert (r2.time_range.start, r2.time_range.end) == (date(2024, 1, 1), date(2024, 12, 31))
 
-    r3 = resolve_time_expression("24年上半年", reference_date=ref, compact_same_year_ranges=True, relative_periods=True)
+    r3 = resolve_time_expression(
+        "24年上半年", reference_date=ref, compact_same_year_ranges=True, relative_periods=True
+    )
     assert r3.time_range is not None
     assert (r3.time_range.start, r3.time_range.end) == (date(2024, 1, 1), date(2024, 6, 30))
 
-    r4 = resolve_time_expression("24年Q1", reference_date=ref, compact_same_year_ranges=True, relative_periods=True)
+    r4 = resolve_time_expression(
+        "24年Q1", reference_date=ref, compact_same_year_ranges=True, relative_periods=True
+    )
     assert r4.time_range is not None
     assert (r4.time_range.start, r4.time_range.end) == (date(2024, 1, 1), date(2024, 3, 31))
 
-    r5 = resolve_time_expression("去年和前年销售额对比", reference_date=ref, compact_same_year_ranges=True, relative_periods=True)
+    r5 = resolve_time_expression(
+        "去年和前年销售额对比",
+        reference_date=ref,
+        compact_same_year_ranges=True,
+        relative_periods=True,
+    )
     assert r5.time_range is not None and r5.comparison_time_range is not None
     assert (r5.time_range.start, r5.time_range.end) == (date(2025, 1, 1), date(2025, 12, 31))
-    assert (r5.comparison_time_range.start, r5.comparison_time_range.end) == (date(2024, 1, 1), date(2024, 12, 31))
+    assert (r5.comparison_time_range.start, r5.comparison_time_range.end) == (
+        date(2024, 1, 1),
+        date(2024, 12, 31),
+    )
 
-    r6 = resolve_time_expression("24年和25年销售额对比", reference_date=ref, compact_same_year_ranges=True, relative_periods=True)
+    r6 = resolve_time_expression(
+        "24年和25年销售额对比",
+        reference_date=ref,
+        compact_same_year_ranges=True,
+        relative_periods=True,
+    )
     assert r6.time_range is not None and r6.comparison_time_range is not None
     assert (r6.time_range.start, r6.time_range.end) == (date(2025, 1, 1), date(2025, 12, 31))
-    assert (r6.comparison_time_range.start, r6.comparison_time_range.end) == (date(2024, 1, 1), date(2024, 12, 31))
+    assert (r6.comparison_time_range.start, r6.comparison_time_range.end) == (
+        date(2024, 1, 1),
+        date(2024, 12, 31),
+    )
 
     # Duration expressions should not be misread as 2-digit calendar years (近12年 -> 2015..2026, not 2012年).
-    r7 = resolve_time_expression("近12年销售额", reference_date=ref, compact_same_year_ranges=True, relative_periods=True)
+    r7 = resolve_time_expression(
+        "近12年销售额", reference_date=ref, compact_same_year_ranges=True, relative_periods=True
+    )
     assert r7.time_range is not None
     assert (r7.time_range.start, r7.time_range.end) == (date(2015, 1, 1), date(2026, 12, 7))
 
@@ -119,6 +148,7 @@ def test_goal_descriptive_analytics_tool_denies_when_rule_guard_rejects() -> Non
             authorized_entity_ids=(),
         ),
     )
+
     async def _run() -> None:
         binding = await adapter.bind_request(context, handoff)
         invocation = SimpleNamespace(
@@ -254,7 +284,11 @@ def _analytics_handoff(query="24年和25年销售额对比", *, now=None):
         candidate=UnderstandingCandidateV2(
             workspace_candidate="business",
             task_candidate=goal_type,
-            intent_families=(IntentFamily.COMPARATIVE_ANALYSIS if output == "comparison" else IntentFamily.DESCRIPTIVE_ANALYSIS,),
+            intent_families=(
+                IntentFamily.COMPARATIVE_ANALYSIS
+                if output == "comparison"
+                else IntentFamily.DESCRIPTIVE_ANALYSIS,
+            ),
             confidence=0.95,
             deliverable_spec=DeliverableSpec(response_mode="answer_only"),
             goal_candidates=(cand,),
@@ -263,7 +297,9 @@ def _analytics_handoff(query="24年和25年销售额对比", *, now=None):
             ResolvedGoalV1(
                 candidate_id="cmp-1",
                 entity_refs=(),
-                source_binding=SourceBindingReference(binding_id="sales_lf_2024_2025", status="enabled"),
+                source_binding=SourceBindingReference(
+                    binding_id="sales_lf_2024_2025", status="enabled"
+                ),
                 resolved_slot_refs=(),
                 missing_requirements=(),
                 conflicts=(),
@@ -443,15 +479,22 @@ def _analytics_handoff(query="24年和25年销售额对比", *, now=None):
     return handoff, compilation, node
 
 
-@pytest.mark.parametrize("query,expected", [
-    ("24年和25年销售额对比", "ok"),
-    ("2024年销售额", "ok"),
-    ("2019年销售额", "LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE"),
-])
-def test_analytics_node_binds_exact_authority_and_checks_coverage(monkeypatch, tmp_path, query, expected):
+@pytest.mark.parametrize(
+    "query,expected",
+    [
+        ("24年和25年销售额对比", "ok"),
+        ("2024年销售额", "ok"),
+        ("2019年销售额", "LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE"),
+    ],
+)
+def test_analytics_node_binds_exact_authority_and_checks_coverage(
+    monkeypatch, tmp_path, query, expected
+):
     from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
     from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-    from app.application.orchestration.governed_analytics_chat_primary import request_catalog_for_execution_input
+    from app.application.orchestration.governed_analytics_chat_primary import (
+        request_catalog_for_execution_input,
+    )
     from app.tests.test_lf_runtime_closure import _install_test_policy, _provider
 
     handoff, compilation, node = _analytics_handoff(query)
@@ -463,59 +506,83 @@ def test_analytics_node_binds_exact_authority_and_checks_coverage(monkeypatch, t
     )
     provider = _provider(profiles=profiles, bindings=bindings, gates=gates, rows=rows, calls=calls)
     from app.application.data_services.lf_runtime_closure import LfRuntimeClosureError
-    with pytest.raises(LfRuntimeClosureError, match="LF_RUNTIME_SCOPE_CONTRACT_INVALID") as original:
+
+    with pytest.raises(
+        LfRuntimeClosureError, match="LF_RUNTIME_SCOPE_CONTRACT_INVALID"
+    ) as original:
         provider.resolve(
-            query_id="sales_amount_total_by_month", scope_grant=handoff.grant,
-            request_id=context.request_id, now=now,
+            query_id="sales_amount_total_by_month",
+            scope_grant=handoff.grant,
+            request_id=context.request_id,
+            now=now,
         )
     assert {"schema_version", "grant_version", "goal_grants"}.issubset(
         {e["loc"][0] for e in original.value.__cause__.errors()}
     )
     assert calls == []
+
     def execute(compiled, *, cancellation_token):
         start, _end = compiled.params
         return [(str(start)[:7], Decimal("17.50"))]
+
     tool = GovernedAnalyticsToolV2(
         request_catalog_factory=request_catalog_for_execution_input,
-        executor=SimpleNamespace(execute=execute), runtime_closure_provider=provider, clock=lambda: now,
+        executor=SimpleNamespace(execute=execute),
+        runtime_closure_provider=provider,
+        clock=lambda: now,
     )
     adapter = GoalDescriptiveAnalyticsTool(tool, closure_provider=provider, clock=lambda: now)
+
     async def run():
         binding = await adapter.bind_request(context, handoff)
         from app.application.execution.plan_executor import PlanExecutor
         from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
         from app.application.conversation.chat_service import _goal_terminal_status_message
 
-        executor = PlanExecutor((), goal_tools=(adapter,), goal_execution_enabled=True, clock=lambda: now)
+        executor = PlanExecutor(
+            (), goal_tools=(adapter,), goal_execution_enabled=True, clock=lambda: now
+        )
         batch = await executor.execute_goals(context, bound_tools=(binding.tool,))
-        response, = batch.results
+        (response,) = batch.results
         if expected == "ok":
             assert response.status == "ok", response.error_code
             assert "period_coverage" not in response.model_dump(mode="json")
             assert response.typed_payload.metrics[0].value == 17.5
-            assert response.typed_payload.metrics[0].previous_value == (17.5 if "对比" in query else None)
+            assert response.typed_payload.metrics[0].previous_value == (
+                17.5 if "对比" in query else None
+            )
             assert calls == ["sales_lf_2024_2025"]
         else:
             assert response.error_code == expected
             assert calls == []
-            status = build_goal_evidence_status_batch(handoff.route, compilation, batch, handoff.grant, assessed_at=now)
+            status = build_goal_evidence_status_batch(
+                handoff.route, compilation, batch, handoff.grant, assessed_at=now
+            )
             assert status.entries[0].period_coverage == response.period_coverage
             message = _goal_terminal_status_message(status)
             assert "2019年01月至2019年12月" in message
             assert "2024年01月至2025年12月" in message
             with pytest.raises(ValueError, match="only a governed analytics"):
-                GoalToolResultV1.build(**{
-                    **response.model_dump(exclude={"content_hash"}), "capability_id": "knowledge_search"
-                })
+                GoalToolResultV1.build(
+                    **{
+                        **response.model_dump(exclude={"content_hash"}),
+                        "capability_id": "knowledge_search",
+                    }
+                )
             with pytest.raises(ValueError, match="content hash mismatch"):
-                GoalToolResultV1.model_validate({
-                    **response.model_dump(), "period_coverage": None,
-                })
+                GoalToolResultV1.model_validate(
+                    {
+                        **response.model_dump(),
+                        "period_coverage": None,
+                    }
+                )
+
     anyio.run(run)
 
 
 def test_aggregate_metrics_evidence_analysis_delivery_roundtrip() -> None:
     from datetime import timedelta
+
     handoff, compilation, node = _analytics_handoff()
     route, grant = handoff.route, handoff.grant
     now = grant.issued_at

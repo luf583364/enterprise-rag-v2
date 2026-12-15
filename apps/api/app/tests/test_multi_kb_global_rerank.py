@@ -34,11 +34,19 @@ class _CountingEmbedding:
         return [1.0, 0.0]
 
 
-@pytest.mark.parametrize("scores", [[], [0.1], [0.1, 0.2, 0.3], [float("nan"), 0.2], [0.1, float("inf")]])
+@pytest.mark.parametrize(
+    "scores", [[], [0.1], [0.1, 0.2, 0.3], [float("nan"), 0.2], [0.1, float("inf")]]
+)
 def test_invalid_reranker_scores_preserve_authorized_candidates(scores, caplog):
-    items = [EvidenceItem(text=f"evidence {n}", source_type="chunk", kb_id="kb", file_id=f"f{n}", score=0.5)
-             for n in range(2)]
-    reranker = CrossEncoderReranker(CrossEncoderConfig(model_path="unused"), scorer=lambda _: scores)
+    items = [
+        EvidenceItem(
+            text=f"evidence {n}", source_type="chunk", kb_id="kb", file_id=f"f{n}", score=0.5
+        )
+        for n in range(2)
+    ]
+    reranker = CrossEncoderReranker(
+        CrossEncoderConfig(model_path="unused"), scorer=lambda _: scores
+    )
     result = reranker.rerank_candidates_with_trace("question", items)
     assert result.items is items
     assert result.invocation_count == 1
@@ -62,7 +70,10 @@ class _CountingReranker:
 
 
 def _services(
-    *, strategy: str = "global", enabled: bool = True, reranker=None,
+    *,
+    strategy: str = "global",
+    enabled: bool = True,
+    reranker=None,
 ) -> tuple[AnswerService, RetrievalService, _CountingEmbedding, _CountingReranker]:
     embedder = _CountingEmbedding()
     store = InMemoryVectorStore(embedder)
@@ -231,7 +242,9 @@ class CrossEncoder:
         allow_recovery.set()
         reranker.warmup()  # Wait for background warmup to release the worker lock.
         monkeypatch.setattr(cross_encoder, "_REQUEST_TIMEOUT_SECONDS", 6.0)
-        next_result = retrieval.finalize_multi_kb(next_query, next_raw, searched_resource_ids=kb_ids)
+        next_result = retrieval.finalize_multi_kb(
+            next_query, next_raw, searched_resource_ids=kb_ids
+        )
         assert next_result.reranked and next_result.items
         replacement = reranker._worker._process
         assert replacement is not None and replacement is not worker
@@ -271,7 +284,10 @@ def test_required_subject_survives_global_fusion_and_context_budgets() -> None:
     raw.pack.items[-1] = anchor.model_copy(update={"text": "样本企业的法人为张某。"})
     original = retrieval.finalize_multi_kb(query, (raw,), searched_resource_ids=("kb-a",))
     covered = retrieval.finalize_multi_kb(
-        query, (raw,), searched_resource_ids=("kb-a",), required_subjects=("样本企业",),
+        query,
+        (raw,),
+        searched_resource_ids=("kb-a",),
+        required_subjects=("样本企业",),
     )
     assert all("样本企业" not in item.text for item in original.items)
     assert any("样本企业" in item.text for item in covered.items)

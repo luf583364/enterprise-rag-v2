@@ -55,7 +55,9 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
     route_plan: RoutePlanV3 | RoutePlanV4 | RoutePlanV5
     grant: AuthorizedScopeGrantV3
     status: GoalEvidenceStatusBatchV1
-    knowledge_request: GoalDeliveryRequestV6 | GoalDeliveryRequestV4 | GoalDeliveryRequestV2 | None = None
+    knowledge_request: (
+        GoalDeliveryRequestV6 | GoalDeliveryRequestV4 | GoalDeliveryRequestV2 | None
+    ) = None
     catalog: GoalCatalogDeliveryProjectionV2 | None = None
     business: GoalBusinessDeliveryProjectionV1 | GoalBusinessDeliveryProjectionV2 | None = None
     report_enabled: bool = False
@@ -66,7 +68,9 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
     @classmethod
-    @observe_result("delivery.goal_composite", lambda result: stage_result("delivery", result.outcome))
+    @observe_result(
+        "delivery.goal_composite", lambda result: stage_result("delivery", result.outcome)
+    )
     def build(cls, **values):
         payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
         draft = cls.model_construct(**payload)
@@ -110,7 +114,9 @@ def project_goal_composite_answer_view(
 ) -> AnswerViewModelV1:
     """Expose the sealed composite Delivery through the existing AnswerView boundary."""
 
-    _, body, catalog, knowledge_entries = _compose(projection, document_narrative=document_narrative)
+    _, body, catalog, knowledge_entries = _compose(
+        projection, document_narrative=document_narrative
+    )
     business_evidence_ids = {
         citation.citation_id: evidence_id
         for entry in (projection.business.analysis.entries if projection.business else ())
@@ -149,7 +155,9 @@ def project_goal_composite_answer_view(
             ),
         )
     else:
-        blocks = knowledge_answer_blocks(body, knowledge_entries, citations, projection.content_hash)
+        blocks = knowledge_answer_blocks(
+            body, knowledge_entries, citations, projection.content_hash
+        )
     status = (
         "ready"
         if projection.outcome == "ready"
@@ -242,7 +250,8 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
     ):
         raise ValueError("GOAL_COMPOSITE_DELIVERY_CATALOG_PROOF_MISMATCH")
     if type(request.knowledge_request) is GoalDeliveryRequestV6 and (
-        request.business is None or request.business.analysis.evidence_hash
+        request.business is None
+        or request.business.analysis.evidence_hash
         != request.knowledge_request.analysis_request.evidence_view.product_evidence.content_hash
     ):
         raise ValueError("GOAL_COMPOSITE_DELIVERY_PRODUCT_PROOF_MISMATCH")
@@ -355,14 +364,15 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
                 continue
             if (
                 goal is None
-                or goal.goal_type != goal_type and not (
-                    projection is request.business and goal.goal_type in DETAIL_GOAL_RULES
-                )
+                or goal.goal_type != goal_type
+                and not (projection is request.business and goal.goal_type in DETAIL_GOAL_RULES)
                 or intent
                 and goal.output_intent != intent
-                or goal.depends_on_goal_ids and not (
+                or goal.depends_on_goal_ids
+                and not (
                     projection is request.business
-                    and set(goal.depends_on_goal_ids) == {proof.source_goal_id for proof in entry.relation_proofs}
+                    and set(goal.depends_on_goal_ids)
+                    == {proof.source_goal_id for proof in entry.relation_proofs}
                 )
                 or by_status[entry.goal_id].execution_disposition != "scheduled"
                 or by_status[entry.goal_id].outcome != "unsupported"
@@ -397,7 +407,15 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             )
             if projection is request.business and goal.goal_type == "business.order_shipments":
                 from app.domain.agent_run.goal_business_delivery import render_order_shipments
-                parent = next((p for p in projection.analysis.entries if p.goal_id in goal.depends_on_goal_ids), None)
+
+                parent = next(
+                    (
+                        p
+                        for p in projection.analysis.entries
+                        if p.goal_id in goal.depends_on_goal_ids
+                    ),
+                    None,
+                )
                 rendered[entry.goal_id] = render_order_shipments(parent, entry, numbers)
             if projection is request.business and entry.has_known_gaps:
                 limited.add(entry.goal_id)
@@ -441,10 +459,20 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             sections.append(rendered[item.goal_id])
             continue
         goal = goals.get(item.goal_id)
-        if (goal and goal.goal_type == "business.order_shipments" and item.reason_code == "GOAL_DEPENDENCY_INPUT_EMPTY"
-                and request.business and len(goal.depends_on_goal_ids) == 1
-                and any(e.goal_id == goal.depends_on_goal_ids[0] and e.outcome == "empty" for e in request.business.analysis.entries)):
-            sections.append(f"### {item.ordinal}. 关联运单\n\n没有符合条件的销售订单，无须查询运单。")
+        if (
+            goal
+            and goal.goal_type == "business.order_shipments"
+            and item.reason_code == "GOAL_DEPENDENCY_INPUT_EMPTY"
+            and request.business
+            and len(goal.depends_on_goal_ids) == 1
+            and any(
+                e.goal_id == goal.depends_on_goal_ids[0] and e.outcome == "empty"
+                for e in request.business.analysis.entries
+            )
+        ):
+            sections.append(
+                f"### {item.ordinal}. 关联运单\n\n没有符合条件的销售订单，无须查询运单。"
+            )
             completed.add(item.goal_id)
             continue
         title = goal.standalone_query if goal else "未支持的需求"

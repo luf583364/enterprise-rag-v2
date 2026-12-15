@@ -258,7 +258,8 @@ class SQLiteModelAccessStore:
                 raise ModelAccessStoreError("MODEL_NOT_CONFIGURED")
             snapshot = (
                 intranet_embedding_candidate(row.draft_payload)
-                if intranet_embedding_only else row.draft_payload
+                if intranet_embedding_only
+                else row.draft_payload
             )
             return self._insert_release(
                 session,

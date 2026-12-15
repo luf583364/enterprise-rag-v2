@@ -136,7 +136,11 @@ def canonical_citations_from_business_records(
             source_type="db_row",
             source_span=f"row:{index}",
             preview_text=_db_preview(columns, item.values),
-            shipment_number=(str(item.values["express_num"]) if tuple(columns) == ("express_num", "order_num", "state_name") else None),
+            shipment_number=(
+                str(item.values["express_num"])
+                if tuple(columns) == ("express_num", "order_num", "state_name")
+                else None
+            ),
         )
         for index, (columns, item) in enumerate(rows, start=1)
     ]

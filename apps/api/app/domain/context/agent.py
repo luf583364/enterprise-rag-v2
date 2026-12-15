@@ -6,7 +6,11 @@ import re
 from typing import Any, Callable
 
 from app.domain.context.query_plan import (
-    EXPLICIT_CONDITION_EDIT, QueryPlan, has_explicit_referent, history_recall_plan, preserves_rewrite_query,
+    EXPLICIT_CONDITION_EDIT,
+    QueryPlan,
+    has_explicit_referent,
+    history_recall_plan,
+    preserves_rewrite_query,
 )
 from app.domain.context.resolver import (
     _referenced_export_query,
@@ -72,19 +76,29 @@ class ConversationQueryAgent:
             query,
         ):
             return ConversationQueryAgent._clarify(query, rule_hit="ambiguous_pronoun")
-        if is_presentation_followup(query) or _condition_edit(query, None)[0] or _replacement_query(query, None)[0]:
+        if (
+            is_presentation_followup(query)
+            or _condition_edit(query, None)[0]
+            or _replacement_query(query, None)[0]
+        ):
             resolved = resolve_context(query, history)
             if resolved.inherited_context is None:
-                return ConversationQueryAgent._clarify(query, rule_hit="unresolved_context_replacement")
+                return ConversationQueryAgent._clarify(
+                    query, rule_hit="unresolved_context_replacement"
+                )
             effective = resolved.standalone_query
         else:
             effective = _referenced_export_query(query, _last_substantive_user_message(history))
             if effective is None:
                 return None
         return QueryPlan(
-            raw_query=query, action="rewrite", relation_type="recent_context_followup",
-            effective_query=effective, history_scope="full",
-            rule_hit=EXPLICIT_CONDITION_EDIT, reason_tags=["follow_up"],
+            raw_query=query,
+            action="rewrite",
+            relation_type="recent_context_followup",
+            effective_query=effective,
+            history_scope="full",
+            rule_hit=EXPLICIT_CONDITION_EDIT,
+            reason_tags=["follow_up"],
         )
 
     def plan(
@@ -160,9 +174,13 @@ class ConversationQueryAgent:
                 rule_hit="resolver_context",
                 reason_tags=[resolution.dialogue_act],
             )
-        if resolution.dialogue_act == "new_question" and has_independent_subject_after_cue(raw_query):
+        if resolution.dialogue_act == "new_question" and has_independent_subject_after_cue(
+            raw_query
+        ):
             return self._pass_through(raw_query, rule_hit="explicit_new_subject")
-        context_dependent = has_explicit_referent(raw_query) or bool(_CONTEXT_DEPENDENT_RE.search(raw_query))
+        context_dependent = has_explicit_referent(raw_query) or bool(
+            _CONTEXT_DEPENDENT_RE.search(raw_query)
+        )
         if (
             resolution.dialogue_act == "new_question"
             and slots.query_type != "unknown"
@@ -221,7 +239,9 @@ class ConversationQueryAgent:
                     if (
                         plan.action == "rewrite"
                         and plan.conversation_action == "continue_topic"
-                        and not preserves_rewrite_query(query, plan.effective_query or "", history=history)
+                        and not preserves_rewrite_query(
+                            query, plan.effective_query or "", history=history
+                        )
                     ):
                         return None
                     tags = list(dict.fromkeys([*plan.reason_tags, "llm_called"]))

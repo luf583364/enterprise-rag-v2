@@ -266,7 +266,9 @@ def test_complete_multi_document_goal_uses_existing_v2_authorization(tmp_path) -
 
 
 def _ordinary_synthesis(tmp_path, intent, *, enabled=True, kb_wide=False):
-    from app.application.query_routing.query_envelope_service import _ordinary_chat_requested_resources
+    from app.application.query_routing.query_envelope_service import (
+        _ordinary_chat_requested_resources,
+    )
     from app.schemas.chat_ingress import ChatIngressRequest
     from app.tests.test_multi_goal_document_identity import _with_document_subjects
 
@@ -575,7 +577,10 @@ def test_multiple_theme_mentions_without_selected_documents_do_not_claim_v2_iden
 
 def test_two_independent_goals_one_kb_use_instance_authorization(tmp_path) -> None:
     candidate, envelope, packet = _query_context(
-        (("介绍差旅报销", "knowledge.question_answer"), ("介绍费用审批", "knowledge.question_answer"))
+        (
+            ("介绍差旅报销", "knowledge.question_answer"),
+            ("介绍费用审批", "knowledge.question_answer"),
+        )
     )
     _, service, model, _, _, _ = _runtime(tmp_path, enabled=True)
     model.response = candidate.model_dump(mode="json")

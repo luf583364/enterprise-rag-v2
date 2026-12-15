@@ -5,7 +5,9 @@ import json
 import pytest
 
 from app.application.access.authorized_scope_service import AuthorizedScopeService
-from app.application.query_routing.multi_goal_route_plan_validator import validate_unmapped_rejection
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    validate_unmapped_rejection,
+)
 from app.domain.agent_run.understanding import parse_understanding_candidate_v2
 from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV3
 from app.schemas.chat import ChatRequest

@@ -43,9 +43,14 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
     calls = []
     now = CLARIFICATION_NOW + timedelta(seconds=2)
     contract = relation(
-        relation_id="test.orders.shipments", entity_namespace="test.order",
-        source_capability="descriptive_analytics", target_capability="descriptive_analytics",
-        source_fields=("id",), target_fields=("id",), source_grain=("id",), target_grain=("id", "waybill"),
+        relation_id="test.orders.shipments",
+        entity_namespace="test.order",
+        source_capability="descriptive_analytics",
+        target_capability="descriptive_analytics",
+        source_fields=("id",),
+        target_fields=("id",),
+        source_grain=("id",),
+        target_grain=("id", "waybill"),
     )
 
     class SyntheticRecordLookup:
@@ -66,10 +71,19 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
                 ).fetchall()
                 columns = ("id", "amount")
             else:
-                node = next(node for node in context.compilation.plan.nodes if node.node_id == invocation.node_id)
+                node = next(
+                    node
+                    for node in context.compilation.plan.nodes
+                    if node.node_id == invocation.node_id
+                )
                 _, keys = bind_result_relation(
-                    context, None, node, dependencies, relations=self.result_relations,
-                    current_versions=lambda *_: versions, now=now,
+                    context,
+                    None,
+                    node,
+                    dependencies,
+                    relations=self.result_relations,
+                    current_versions=lambda *_: versions,
+                    now=now,
                 )
                 ids = tuple(order_id for (order_id,) in keys)
                 calls.append(ids)

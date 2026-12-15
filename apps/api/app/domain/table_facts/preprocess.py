@@ -66,34 +66,44 @@ def _preprocess_declared_xlsx_tables(table: ParsedTable) -> list[ParsedTable]:
         whole_sheet = len(areas) == 1 and (top, bottom, left, right) == (0, height, 0, width)
         table_id = table.table_id if whole_sheet else f"{table.table_id}:row{top + 1}:col{left + 1}"
         region = _slice_xlsx_region(table, top, bottom, left, right, table_id=table_id)
-        tables.append(_preprocess_matrix(
-            region, _prepare_matrix(region), row_offset=top,
-            column_offset=None if whole_sheet else left, declared_header=area.has_header,
-        ))
+        tables.append(
+            _preprocess_matrix(
+                region,
+                _prepare_matrix(region),
+                row_offset=top,
+                column_offset=None if whole_sheet else left,
+                declared_header=area.has_header,
+            )
+        )
 
     remaining = [
         ["" if taken else cell for taken, cell in zip(mask, row, strict=True)]
         for mask, row in zip(covered, table.raw_matrix, strict=True)
     ]
     if any(cell.strip() for row in remaining for cell in row):
-        unclaimed = table.model_copy(update={
-            "table_id": f"{table.table_id}:outside-tables",
-            "raw_matrix": remaining,
-            "xlsx_table_ranges": [],
-            "merged_ranges": [
-                merge for merge in table.merged_ranges
-                if not any(
-                    any(mask[merge.col_start:merge.col_end + 1])
-                    for mask in covered[merge.row_start:merge.row_end + 1]
-                )
-            ],
-        })
+        unclaimed = table.model_copy(
+            update={
+                "table_id": f"{table.table_id}:outside-tables",
+                "raw_matrix": remaining,
+                "xlsx_table_ranges": [],
+                "merged_ranges": [
+                    merge
+                    for merge in table.merged_ranges
+                    if not any(
+                        any(mask[merge.col_start : merge.col_end + 1])
+                        for mask in covered[merge.row_start : merge.row_end + 1]
+                    )
+                ],
+            }
+        )
         tables.extend(_preprocess_ordinary_xlsx_sheet(unclaimed, outside_declared=True))
     return tables
 
 
 def _preprocess_ordinary_xlsx_sheet(
-    table: ParsedTable, *, outside_declared: bool = False,
+    table: ParsedTable,
+    *,
+    outside_declared: bool = False,
 ) -> list[ParsedTable]:
     matrix = _prepare_matrix(table)
     starts = _worksheet_table_starts(table, matrix)
@@ -104,10 +114,14 @@ def _preprocess_ordinary_xlsx_sheet(
     for merged in table.merged_ranges:
         region_index = bisect_right(starts, merged.row_start) - 1
         start = starts[region_index]
-        region_merges[region_index].append(merged.model_copy(update={
-            "row_start": merged.row_start - start,
-            "row_end": merged.row_end - start,
-        }))
+        region_merges[region_index].append(
+            merged.model_copy(
+                update={
+                    "row_start": merged.row_start - start,
+                    "row_end": merged.row_end - start,
+                }
+            )
+        )
     tables: list[ParsedTable] = []
     for start, stop, merges in zip(starts, [*starts[1:], len(matrix)], region_merges, strict=True):
         rows = matrix[start:stop]
@@ -115,20 +129,31 @@ def _preprocess_ordinary_xlsx_sheet(
             max((col for row in rows for col, cell in enumerate(row, 1) if cell), default=0),
             max((merged.col_end + 1 for merged in merges), default=0),
         )
-        region = table.model_copy(update={
-            "table_id": f"{table.table_id}:row{start + 1}" if start else table.table_id,
-            "raw_matrix": [row[:width] for row in table.raw_matrix[start:stop]],
-            "merged_ranges": merges,
-            "xlsx_bold_columns": _slice_bold_columns(table, start, stop, 0, width),
-        })
-        tables.extend(_preprocess_xlsx_row_band(
-            region, [row[:width] for row in rows], start, outside_declared=outside_declared,
-        ))
+        region = table.model_copy(
+            update={
+                "table_id": f"{table.table_id}:row{start + 1}" if start else table.table_id,
+                "raw_matrix": [row[:width] for row in table.raw_matrix[start:stop]],
+                "merged_ranges": merges,
+                "xlsx_bold_columns": _slice_bold_columns(table, start, stop, 0, width),
+            }
+        )
+        tables.extend(
+            _preprocess_xlsx_row_band(
+                region,
+                [row[:width] for row in rows],
+                start,
+                outside_declared=outside_declared,
+            )
+        )
     return tables
 
 
 def _preprocess_xlsx_row_band(
-    table: ParsedTable, matrix: list[list[str]], row_offset: int, *, outside_declared: bool,
+    table: ParsedTable,
+    matrix: list[list[str]],
+    row_offset: int,
+    *,
+    outside_declared: bool,
 ) -> list[ParsedTable]:
     runs = _occupied_column_runs(matrix)
     regions: list[tuple[int, ParsedTable, list[list[str]]]] = []
@@ -136,12 +161,18 @@ def _preprocess_xlsx_row_band(
     if len(runs) > 1:
         for left, right in runs:
             crosses_merge = any(
-                merge.col_start < right and merge.col_end >= left
+                merge.col_start < right
+                and merge.col_end >= left
                 and (merge.col_start < left or merge.col_end >= right)
                 for merge in table.merged_ranges
             )
             region = _slice_xlsx_region(
-                table, 0, len(matrix), left, right, table_id=f"{table.table_id}:col{left + 1}",
+                table,
+                0,
+                len(matrix),
+                left,
+                right,
+                table_id=f"{table.table_id}:col{left + 1}",
             )
             rows = [row[left:right] for row in matrix]
             evidence = _xlsx_band_evidence(region, rows)
@@ -156,9 +187,15 @@ def _preprocess_xlsx_row_band(
             ]
         if suspected >= 2:
             top = next(index for index, row in enumerate(matrix) if any(row))
-            bottom = len(matrix) - next(index for index, row in enumerate(reversed(matrix)) if any(row))
+            bottom = len(matrix) - next(
+                index for index, row in enumerate(reversed(matrix)) if any(row)
+            )
             _require_xlsx_boundary_review(
-                table, row_offset + top, row_offset + bottom, runs[0][0], runs[-1][1],
+                table,
+                row_offset + top,
+                row_offset + bottom,
+                runs[0][0],
+                runs[-1][1],
             )
 
     if not outside_declared:
@@ -179,38 +216,58 @@ def _preprocess_xlsx_row_band(
     if not parsed.rows:
         # Cells outside the declared rectangles can be notes without a header.
         parsed = _preprocess_matrix(
-            region, rows, row_offset=row_offset, column_offset=left, declared_header=False,
+            region,
+            rows,
+            row_offset=row_offset,
+            column_offset=left,
+            declared_header=False,
         )
     return [parsed]
 
 
 def _slice_xlsx_region(
-    table: ParsedTable, top: int, bottom: int, left: int, right: int, *, table_id: str,
+    table: ParsedTable,
+    top: int,
+    bottom: int,
+    left: int,
+    right: int,
+    *,
+    table_id: str,
 ) -> ParsedTable:
-    return table.model_copy(update={
-        "table_id": table_id,
-        "raw_matrix": [row[left:right] for row in table.raw_matrix[top:bottom]],
-        "xlsx_table_ranges": [],
-        "xlsx_bold_columns": _slice_bold_columns(table, top, bottom, left, right),
-        "merged_ranges": [
-            MergedRange(
-                row_start=merge.row_start - top, row_end=merge.row_end - top,
-                col_start=merge.col_start - left, col_end=merge.col_end - left,
-            )
-            for merge in table.merged_ranges
-            if top <= merge.row_start <= merge.row_end < bottom
-            and left <= merge.col_start <= merge.col_end < right
-        ],
-    })
+    return table.model_copy(
+        update={
+            "table_id": table_id,
+            "raw_matrix": [row[left:right] for row in table.raw_matrix[top:bottom]],
+            "xlsx_table_ranges": [],
+            "xlsx_bold_columns": _slice_bold_columns(table, top, bottom, left, right),
+            "merged_ranges": [
+                MergedRange(
+                    row_start=merge.row_start - top,
+                    row_end=merge.row_end - top,
+                    col_start=merge.col_start - left,
+                    col_end=merge.col_end - left,
+                )
+                for merge in table.merged_ranges
+                if top <= merge.row_start <= merge.row_end < bottom
+                and left <= merge.col_start <= merge.col_end < right
+            ],
+        }
+    )
 
 
 def _slice_bold_columns(
-    table: ParsedTable, top: int, bottom: int, left: int, right: int,
+    table: ParsedTable,
+    top: int,
+    bottom: int,
+    left: int,
+    right: int,
 ) -> dict[int, frozenset[int]]:
     if not table.xlsx_bold_columns:
         return {}
     return {
-        row - top: frozenset(col - left for col in table.xlsx_bold_columns[row] if left <= col < right)
+        row - top: frozenset(
+            col - left for col in table.xlsx_bold_columns[row] if left <= col < right
+        )
         for row in range(top, bottom)
         if row in table.xlsx_bold_columns
     }
@@ -234,7 +291,8 @@ def _occupied_column_runs(matrix: list[list[str]]) -> list[tuple[int, int]]:
 
 
 def _xlsx_band_evidence(
-    table: ParsedTable, matrix: list[list[str]],
+    table: ParsedTable,
+    matrix: list[list[str]],
 ) -> Literal["confirmed", "suspected"] | None:
     titles, _ = _detect_title_rows(matrix, table.merged_ranges, len(matrix[0]))
     first = _detect_header_row(matrix, titles)
@@ -307,10 +365,13 @@ def _worksheet_table_starts(table: ParsedTable, matrix: list[list[str]]) -> list
             continue
         numeric_body = any(_NUMBER_CELL.fullmatch(value) for value in aligned)
         changed_header = candidate != current_header
-        if caption or (changed_header and (
-            (len(aligned) >= 2 and numeric_body)
-            or _is_styled_xlsx_header(table, matrix, header, end + 1)
-        )):
+        if caption or (
+            changed_header
+            and (
+                (len(aligned) >= 2 and numeric_body)
+                or _is_styled_xlsx_header(table, matrix, header, end + 1)
+            )
+        ):
             starts.append(index)
             current_header = candidate
             current_region_start = index
@@ -318,7 +379,8 @@ def _worksheet_table_starts(table: ParsedTable, matrix: list[list[str]]) -> list
             current_has_numeric_data = False
             continue
         wider_header = any(
-            label and not original for label, original in zip(candidate, current_header, strict=True)
+            label and not original
+            for label, original in zip(candidate, current_header, strict=True)
         )
         if numeric_body or (current_has_numeric_data and not wider_header):
             continue
@@ -326,17 +388,24 @@ def _worksheet_table_starts(table: ParsedTable, matrix: list[list[str]]) -> list
         if changed_header and row == matrix[previous]:
             continue
         bottom = next(
-            (r for r in range(end + 2, len(matrix)) if not any(matrix[r])), len(matrix),
+            (r for r in range(end + 2, len(matrix)) if not any(matrix[r])),
+            len(matrix),
         )
         runs = _occupied_column_runs(matrix[current_region_start:bottom])
         _require_xlsx_boundary_review(
-            table, current_region_start, bottom, runs[0][0], runs[-1][1],
+            table,
+            current_region_start,
+            bottom,
+            runs[0][0],
+            runs[-1][1],
         )
     return starts
 
 
 def _has_xlsx_section_caption(
-    matrix: list[list[str]], row: int, merge: MergedRange | None,
+    matrix: list[list[str]],
+    row: int,
+    merge: MergedRange | None,
 ) -> bool:
     if merge is None or row + 1 >= len(matrix):
         return False
@@ -344,9 +413,11 @@ def _has_xlsx_section_caption(
     title, header = matrix[row], matrix[row + 1]
     return bool(
         0 <= left < right < len(title)
-        and title[left] and header[left] and header[right]
-        and not any(title[:left] + title[right + 1:])
-        and not any(header[:left] + header[right + 1:])
+        and title[left]
+        and header[left]
+        and header[right]
+        and not any(title[:left] + title[right + 1 :])
+        and not any(header[:left] + header[right + 1 :])
     )
 
 
@@ -362,16 +433,23 @@ def _looks_like_xlsx_header(row: list[str]) -> bool:
 
 
 def _aligned_xlsx_values(
-    matrix: list[list[str]], first: int, end: int, data: Sequence[str],
+    matrix: list[list[str]],
+    first: int,
+    end: int,
+    data: Sequence[str],
 ) -> list[str]:
     return [
-        value for column, value in enumerate(data)
+        value
+        for column, value in enumerate(data)
         if value and any(matrix[r][column] for r in range(first, end + 1))
     ]
 
 
 def _is_styled_xlsx_header(
-    table: ParsedTable, matrix: list[list[str]], header: int, body: int,
+    table: ParsedTable,
+    matrix: list[list[str]],
+    header: int,
+    body: int,
 ) -> bool:
     header_bold = table.xlsx_bold_columns.get(header)
     if not header_bold or any(
@@ -383,14 +461,20 @@ def _is_styled_xlsx_header(
 
 
 def _require_xlsx_boundary_review(
-    table: ParsedTable, top: int, bottom: int, left: int, right: int,
+    table: ParsedTable,
+    top: int,
+    bottom: int,
+    left: int,
+    right: int,
 ) -> None:
     context = table.context
-    raise XlsxTableBoundaryError(XlsxTableBoundaryReview(
-        file_name=context.file_name if context else table.table_id,
-        sheet_name=context.sheet_name if context and context.sheet_name else "工作表",
-        cell_range=f"{get_column_letter(left + 1)}{top + 1}:{get_column_letter(right)}{bottom}",
-    ))
+    raise XlsxTableBoundaryError(
+        XlsxTableBoundaryReview(
+            file_name=context.file_name if context else table.table_id,
+            sheet_name=context.sheet_name if context and context.sheet_name else "工作表",
+            cell_range=f"{get_column_letter(left + 1)}{top + 1}:{get_column_letter(right)}{bottom}",
+        )
+    )
 
 
 def _prepare_matrix(table: ParsedTable) -> list[list[str]]:
@@ -404,8 +488,12 @@ def _prepare_matrix(table: ParsedTable) -> list[list[str]]:
 
 
 def _preprocess_matrix(
-    table: ParsedTable, matrix: list[list[str]], *, row_offset: int = 0,
-    column_offset: int | None = None, declared_header: bool | None = None,
+    table: ParsedTable,
+    matrix: list[list[str]],
+    *,
+    row_offset: int = 0,
+    column_offset: int | None = None,
+    declared_header: bool | None = None,
 ) -> ParsedTable:
     ncols = len(matrix[0])
     if declared_header is None:

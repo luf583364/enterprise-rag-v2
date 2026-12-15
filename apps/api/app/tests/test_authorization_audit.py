@@ -3,7 +3,11 @@ from fastapi.testclient import TestClient
 import pytest
 from types import SimpleNamespace
 
-from app.api.authorization_audit import AuthorizationAuditMiddleware, mark_authorization_denied, stream_authorization_audit
+from app.api.authorization_audit import (
+    AuthorizationAuditMiddleware,
+    mark_authorization_denied,
+    stream_authorization_audit,
+)
 from app.application.observability.outbox_worker import drain_startup
 from app.application.orchestration.bounded_agent_online import response
 from app.infrastructure.observability.jsonl_sink import JsonlSink
@@ -54,7 +58,9 @@ def test_authorization_denial_retains_same_request_when_audit_file_is_unavailabl
     sink = JsonlSink(directory)
     path = directory / "audit.jsonl"
     path.mkdir()  # The JSONL sink cannot open a directory as an append file.
-    container = SimpleNamespace(observability_sink=sink, outbox=outbox, release_id="release-fixture")
+    container = SimpleNamespace(
+        observability_sink=sink, outbox=outbox, release_id="release-fixture"
+    )
     app = FastAPI()
     app.add_middleware(AuthorizationAuditMiddleware)
     app.state.authorization_audit_sink = sink
@@ -65,15 +71,21 @@ def test_authorization_denial_retains_same_request_when_audit_file_is_unavailabl
         if not stream:
             raise HTTPException(403, detail="forbidden")
 
-        state = {"events": [{"type": "start", "request_id": "original-chat"},
-                            {"type": "answer_delta", "content": "private result"}]}
+        state = {
+            "events": [
+                {"type": "start", "request_id": "original-chat"},
+                {"type": "answer_delta", "content": "private result"},
+            ]
+        }
 
         def authorize(snapshot=None):
             if snapshot is not None:
                 raise PermissionError("revoked before result")
             return state
 
-        return response(None, "synthetic", authorize, **stream_authorization_audit(request, container, "owner"))
+        return response(
+            None, "synthetic", authorize, **stream_authorization_audit(request, container, "owner")
+        )
 
     try:
         with TestClient(app) as client:
@@ -83,13 +95,16 @@ def test_authorization_denial_retains_same_request_when_audit_file_is_unavailabl
         if stream:
             assert "agent_scope_changed" in receipt.text and "event: done" not in receipt.text
         request_id = receipt.headers["X-Request-ID"]
-        retained, = outbox.pending()
+        (retained,) = outbox.pending()
         assert retained["kind"] == "audit" and retained["attempts"] == 1
-        assert retained["payload"]["request_id"] == request_id and retained["payload"]["outcome"] == "denied"
+        assert (
+            retained["payload"]["request_id"] == request_id
+            and retained["payload"]["outcome"] == "denied"
+        )
         path.rmdir()
         drain_startup(outbox, sink)
         assert not outbox.pending()
-        record, = sink.read_request_audit(request_id)
+        (record,) = sink.read_request_audit(request_id)
         assert record.reason == ("agent_scope_changed" if stream else "forbidden")
         drain_startup(outbox, sink)
         assert sink.read_request_audit(request_id) == [record]

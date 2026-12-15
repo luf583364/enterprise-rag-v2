@@ -14,7 +14,9 @@ from app.application.execution.goal_knowledge_search_tool import (
     GoalKnowledgeCatalogTool,
 )
 from app.application.execution.multi_goal_execution_context import BoundGoalDependency
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
 from app.domain.agent_run.goal_execution_result import GoalResultRefV1, GoalToolResultV1

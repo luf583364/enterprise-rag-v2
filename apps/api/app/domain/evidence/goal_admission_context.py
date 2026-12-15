@@ -114,15 +114,20 @@ class GoalDocumentAdmissionContextV1(ContractModel):
         self,
         processing: GoalDocumentProcessingV1,
         *,
-        batch: GoalExecutionBatchV1 | GoalExecutionSelectionBatchV1 | GoalKnowledgeSupplementBatchV1,
+        batch: GoalExecutionBatchV1
+        | GoalExecutionSelectionBatchV1
+        | GoalKnowledgeSupplementBatchV1,
         grant: AuthorizedScopeGrantV3,
         route: RoutePlanV3,
         scopes: tuple[GoalKnowledgeScopeV1, ...],
     ) -> None:
         # A canonical hash alone cannot attest that a verifier ran. The trusted
         # Execution producer must additionally supply the actual receipt.
-        if type(batch) not in {GoalExecutionBatchV1, GoalExecutionSelectionBatchV1,
-                               GoalKnowledgeSupplementBatchV1}:
+        if type(batch) not in {
+            GoalExecutionBatchV1,
+            GoalExecutionSelectionBatchV1,
+            GoalKnowledgeSupplementBatchV1,
+        }:
             raise ValueError("GOAL_ADMISSION_ORIGINAL_MEMBERSHIP_UNAVAILABLE")
         self._require_processing(processing, batch=batch, grant=grant, route=route, scopes=scopes)
 
@@ -554,9 +559,8 @@ class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
                     or source.node_id != candidate.node_id
                     or source.goal_id != candidate.goal_id
                     or source.requirement_id != candidate.requirement_id
-                    or subject.display_label not in (
-                        spreadsheet_section_for_row(source.content, candidate.content) or ""
-                    )
+                    or subject.display_label
+                    not in (spreadsheet_section_for_row(source.content, candidate.content) or "")
                 ):
                     raise ValueError("GOAL_CONTENT_TOPIC_EXCERPT_MISMATCH")
             if (
@@ -566,8 +570,7 @@ class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
                 or match.char_end > len(source.content.text)
                 or match.char_end - match.char_start != len(subject.display_label)
                 or canonical_sha256(source.content.text) != match.excerpt_hash
-                or source.content.text[match.char_start : match.char_end]
-                != subject.display_label
+                or source.content.text[match.char_start : match.char_end] != subject.display_label
             ):
                 raise ValueError("GOAL_CONTENT_TOPIC_EXCERPT_MISMATCH")
         super().require_processing(processing, batch=batch, grant=grant, route=route, scopes=scopes)

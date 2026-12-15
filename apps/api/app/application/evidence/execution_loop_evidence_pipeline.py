@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.application.orchestration.artifact_resolver import BoundArtifactResolverV3
-from app.application.execution.governed_analytics_execution_input_v2 import GovernedAnalyticsExecutionInputV2
+from app.application.execution.governed_analytics_execution_input_v2 import (
+    GovernedAnalyticsExecutionInputV2,
+)
 from app.application.evidence.governed_sales_evidence_pipeline import (
     _admit_candidate,
     _expected_observation_limitations,

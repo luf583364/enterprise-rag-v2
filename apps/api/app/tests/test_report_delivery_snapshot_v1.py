@@ -11,7 +11,11 @@ from app.application.delivery.report_delivery_snapshot_v1 import (
     ReportDeliverySnapshotProjectorV1,
 )
 from app.application.reporting.report_service import ReportService
-from app.domain.agent_run.answer_view_model import AnswerViewModelV1, FindingItemV1, KeyFindingsBlockV1
+from app.domain.agent_run.answer_view_model import (
+    AnswerViewModelV1,
+    FindingItemV1,
+    KeyFindingsBlockV1,
+)
 from app.domain.agent_run.delivery_ports import ReportDeliverySnapshotProjectorPort
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.reporting.snapshot import ReportNarrativeSnapshotV1, ReportSnapshot
@@ -65,20 +69,29 @@ def test_report_snapshot_projector_is_replaceable_deterministic_and_actor_bound(
 
 
 @pytest.mark.parametrize("with_finding", [False, True])
-def test_governed_report_narratives_project_existing_claim_and_evidence_bindings(with_finding) -> None:
+def test_governed_report_narratives_project_existing_claim_and_evidence_bindings(
+    with_finding,
+) -> None:
     view = _answer_view("analytics")
     summary = next(block for block in view.blocks if block.kind == "summary")
-    claim_id, = summary.binding.claim_ids
+    (claim_id,) = summary.binding.claim_ids
     expected_text = summary.body
     if with_finding:
         expected_text = f"核验结论：{summary.body}"
         finding = FindingItemV1(
-            finding_id="report-finding", text=expected_text, statement_kind="fact",
-            claim_id=claim_id, citation_ids=summary.citation_ids, evidence_ids=summary.binding.evidence_ids,
+            finding_id="report-finding",
+            text=expected_text,
+            statement_kind="fact",
+            claim_id=claim_id,
+            citation_ids=summary.citation_ids,
+            evidence_ids=summary.binding.evidence_ids,
         )
         block = KeyFindingsBlockV1(
-            block_id="report-findings", order=view.blocks[-1].order + 1,
-            binding=summary.binding, citation_ids=summary.citation_ids, items=(finding,),
+            block_id="report-findings",
+            order=view.blocks[-1].order + 1,
+            binding=summary.binding,
+            citation_ids=summary.citation_ids,
+            items=(finding,),
         )
         view = _rebuild(view, blocks=(*view.blocks, block))
     report = ReportDeliverySnapshotProjectorV1(governed_narratives_enabled=True).project(
@@ -88,7 +101,7 @@ def test_governed_report_narratives_project_existing_claim_and_evidence_bindings
     )
 
     assert report.source_snapshot["projection_schema_version"] == REPORT_DELIVERY_SNAPSHOT_V2
-    item, = report.narratives_snapshot
+    (item,) = report.narratives_snapshot
     assert item.body == expected_text
     assert item.claim_ids == (claim_id,)
     assert item.citation_ids == summary.citation_ids

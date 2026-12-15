@@ -56,7 +56,9 @@ class StoredRevisionBlobLike(Protocol):
 
 
 class RevisionBlobStore(Protocol):
-    def read_revision_blob(self, kb_id: str, storage_ref: str, *, expected_content_hash: str) -> bytes: ...
+    def read_revision_blob(
+        self, kb_id: str, storage_ref: str, *, expected_content_hash: str
+    ) -> bytes: ...
 
     def save_revision_blob(
         self,
@@ -499,13 +501,22 @@ class KnowledgeBaseChangeService:
                 ),
             )
 
-    def list_deleted_files(self, kb_id: str, *, offset: int, limit: int) -> tuple[DeletedKnowledgeBaseFile, ...]:
+    def list_deleted_files(
+        self, kb_id: str, *, offset: int, limit: int
+    ) -> tuple[DeletedKnowledgeBaseFile, ...]:
         return self._store.list_deleted_files(kb_id, offset=offset, limit=limit)
 
     def restore_document(
-        self, kb_id: str, document_id: str, *, source_content_version_id: str, idempotency_key: str,
+        self,
+        kb_id: str,
+        document_id: str,
+        *,
+        source_content_version_id: str,
+        idempotency_key: str,
     ) -> KnowledgeBaseChangeJob:
-        change = RestoreDocumentChange(document_id=document_id, source_content_version_id=source_content_version_id)
+        change = RestoreDocumentChange(
+            document_id=document_id, source_content_version_id=source_content_version_id
+        )
         fingerprint = canonical_sha256(change)
         with _lock_for(kb_id):
             job = self._store.get_by_idempotency_key(kb_id, idempotency_key)
@@ -514,20 +525,36 @@ class KnowledgeBaseChangeService:
                 deleted = self._store.get_deleted_file(kb_id, document_id)
                 if deleted is None:
                     raise KnowledgeBaseDocumentNotFoundError()
-                if head.content_version is None or deleted.source_content_version_id != source_content_version_id:
+                if (
+                    head.content_version is None
+                    or deleted.source_content_version_id != source_content_version_id
+                ):
                     raise KnowledgeBaseChangeConflict()
                 now = self._now()
-                job = self._store.create_bound(kb_id, KnowledgeBaseChangeJob(
-                    change_job_id=self._new_id(), kb_id=kb_id, idempotency_key=idempotency_key,
-                    status="queued", change=change, attempt_count=0, max_attempts=3,
-                    base_content_version_id=head.content_version.content_version_id, created_at=now, updated_at=now,
-                ), request_fingerprint=fingerprint)
+                job = self._store.create_bound(
+                    kb_id,
+                    KnowledgeBaseChangeJob(
+                        change_job_id=self._new_id(),
+                        kb_id=kb_id,
+                        idempotency_key=idempotency_key,
+                        status="queued",
+                        change=change,
+                        attempt_count=0,
+                        max_attempts=3,
+                        base_content_version_id=head.content_version.content_version_id,
+                        created_at=now,
+                        updated_at=now,
+                    ),
+                    request_fingerprint=fingerprint,
+                )
             self._require_request_fingerprint(job, fingerprint)
             if _terminal(job):
                 return job
             return self._run_attempt(job, self._prepare_restore)
 
-    def _prepare_restore(self, job: KnowledgeBaseChangeJob, now: datetime) -> KnowledgeBaseChangeCommit:
+    def _prepare_restore(
+        self, job: KnowledgeBaseChangeJob, now: datetime
+    ) -> KnowledgeBaseChangeCommit:
         change = job.change
         assert isinstance(change, RestoreDocumentChange)
         base = self._base_for_existing(job)
@@ -538,15 +565,29 @@ class KnowledgeBaseChangeService:
         head = self._head_from_base(job.kb_id, base)
         self._require_unique_content_hash(head, item.content_hash)
         revision = self._store.get_revision(job.kb_id, item.revision_id)
-        if (revision is None or revision.document_id != item.document_id or revision.kb_id != job.kb_id
-                or revision.content_hash != item.content_hash or revision.revision_number != item.revision_number):
+        if (
+            revision is None
+            or revision.document_id != item.document_id
+            or revision.kb_id != job.kb_id
+            or revision.content_hash != item.content_hash
+            or revision.revision_number != item.revision_number
+        ):
             raise KnowledgeBaseChangeConflict()
-        original = self._blobs.read_revision_blob(job.kb_id, revision.storage_ref, expected_content_hash=item.content_hash)
-        if len(original) != revision.byte_size or hashlib.sha256(original).hexdigest() != item.content_hash:
+        original = self._blobs.read_revision_blob(
+            job.kb_id, revision.storage_ref, expected_content_hash=item.content_hash
+        )
+        if (
+            len(original) != revision.byte_size
+            or hashlib.sha256(original).hexdigest() != item.content_hash
+        ):
             raise KnowledgeBaseChangeConflict()
         return KnowledgeBaseChangeCommit(
-            kb_id=job.kb_id, change_job_id=job.change_job_id, expected_attempt_count=job.attempt_count,
-            expected_head_content_version_id=base.content_version_id, document=None, revision=None,
+            kb_id=job.kb_id,
+            change_job_id=job.change_job_id,
+            expected_attempt_count=job.attempt_count,
+            expected_head_content_version_id=base.content_version_id,
+            document=None,
+            revision=None,
             content_version=self._new_content_version(head, [*base.manifest, item], now),
         )
 

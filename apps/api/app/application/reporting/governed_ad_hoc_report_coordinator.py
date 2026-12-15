@@ -7,7 +7,9 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Callable, Literal
 from zoneinfo import ZoneInfo
 
-from app.application.orchestration.governed_sales_artifact_codecs import context_packet_artifact_revision
+from app.application.orchestration.governed_sales_artifact_codecs import (
+    context_packet_artifact_revision,
+)
 from app.application.access.current_historical_analysis_scope import historical_sales_query_rule_ids
 from app.application.delivery.governed_sales_delivery import project_governed_answer_blocks_v2
 from app.application.reporting.report_service import ReportService
@@ -305,8 +307,11 @@ def _reporting_period(
             for item in evidence.items
         }
     if len(windows) != 1:
-        anchors = tuple(item for item in output.verified_snapshot.calculations
-                        if item.calculation_kind == "period_sum")
+        anchors = tuple(
+            item
+            for item in output.verified_snapshot.calculations
+            if item.calculation_kind == "period_sum"
+        )
         if len(anchors) != 1 or not any(
             view.title_key == "analysis.summary." + anchors[0].formula_id
             and view.source_calculation_ids == (anchors[0].calculation_id,)
@@ -315,11 +320,17 @@ def _reporting_period(
             raise GovernedAdHocReportError("AD_HOC_REPORT_PERIOD_UNAVAILABLE")
         # The aggregate's sealed monthly coverage supplies the reporting window, never a new query.
         items = {item.evidence_id: item for item in evidence.items}
-        observations = tuple(items[key].candidate.content.observation for key in anchors[0].input_evidence_ids)
-        windows = {(
-            _as_local(min(item.period_start for item in observations), timezone),
-            _as_local(max(item.period_end for item in observations) + timedelta(days=1), timezone),
-        )}
+        observations = tuple(
+            items[key].candidate.content.observation for key in anchors[0].input_evidence_ids
+        )
+        windows = {
+            (
+                _as_local(min(item.period_start for item in observations), timezone),
+                _as_local(
+                    max(item.period_end for item in observations) + timedelta(days=1), timezone
+                ),
+            )
+        }
     start, end = windows.pop()
     granularity = _granularity(start, end)
     if output.data_as_of is None or output.data_as_of < end:
@@ -406,9 +417,8 @@ def _answer_view(
         output,
         delivery_request=request,
         citation_catalog=artifact.citation_catalog,
-        compose_chat=plan.surface == "chat" and any(
-            section.label_key == "一句话结论" for section in plan.sections
-        ),
+        compose_chat=plan.surface == "chat"
+        and any(section.label_key == "一句话结论" for section in plan.sections),
     )
     if sections != plan.sections:
         raise GovernedAdHocReportError("AD_HOC_DELIVERY_PROJECTION_CHANGED")

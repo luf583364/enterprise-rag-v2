@@ -95,13 +95,22 @@ class GovernedHttpClient:
         self.request_id = request_id
 
     def _log_failure(
-        self, error: ProviderRequestFailed, *, stage: str, started: float, response_bytes: int,
+        self,
+        error: ProviderRequestFailed,
+        *,
+        stage: str,
+        started: float,
+        response_bytes: int,
     ) -> None:
         # Never log URL, headers, payload, response content or raw exception text.
         logger.warning(
             "governed HTTP failed stage=%s elapsed_ms=%d response_bytes=%d code=%s http_status=%s",
-            stage, max(0, int((time.monotonic() - started) * 1000)), response_bytes,
-            error.code, error.http_status, extra={"request_id": self.request_id},
+            stage,
+            max(0, int((time.monotonic() - started) * 1000)),
+            response_bytes,
+            error.code,
+            error.http_status,
+            extra={"request_id": self.request_id},
         )
 
     def request_bytes(self, policy: DestinationPolicy, url: str, **kwargs) -> bytes:
@@ -165,7 +174,9 @@ class GovernedHttpClient:
                         continue
                     if time.monotonic() >= deadline:
                         failure = ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
-                        self._log_failure(failure, stage="decode", started=started, response_bytes=response_bytes)
+                        self._log_failure(
+                            failure, stage="decode", started=started, response_bytes=response_bytes
+                        )
                         raise failure
                     value = json.loads(line)
                     if not isinstance(value, dict):
@@ -175,7 +186,9 @@ class GovernedHttpClient:
                 # A dropped stream is not a completed answer, even if earlier
                 # text was valid. The caller must not silently retry that text.
                 failure = ProviderRequestFailed("MODEL_STREAM_INCOMPLETE")
-                self._log_failure(failure, stage="decode", started=started, response_bytes=response_bytes)
+                self._log_failure(
+                    failure, stage="decode", started=started, response_bytes=response_bytes
+                )
                 raise failure
             if pending.strip():
                 value = json.loads(pending)
@@ -186,7 +199,9 @@ class GovernedHttpClient:
             if isinstance(exc, DestinationDenied):
                 raise
             failure = ProviderRequestFailed()
-            self._log_failure(failure, stage="decode", started=started, response_bytes=response_bytes)
+            self._log_failure(
+                failure, stage="decode", started=started, response_bytes=response_bytes
+            )
             raise failure from None
         finally:
             chunks.close()

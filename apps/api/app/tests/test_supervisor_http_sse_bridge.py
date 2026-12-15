@@ -35,9 +35,7 @@ def _events(body: str) -> list[dict]:
     parsed = []
     for block in body.split("\n\n"):
         data = "\n".join(
-            line.removeprefix("data: ")
-            for line in block.splitlines()
-            if line.startswith("data: ")
+            line.removeprefix("data: ") for line in block.splitlines() if line.startswith("data: ")
         )
         if data:
             parsed.append(json.loads(data))
@@ -61,22 +59,24 @@ def test_supervisor_http_sse_bridge_persists_one_run_and_one_event_tail(tmp_path
     )
     principal = SimpleNamespace(user_id="supervisor-http-actor", session_id="auth-session")
     flags = FeatureFlags.model_construct()
-    flags = flags.model_copy(update={
-        "bounded_chat_agent_v1": True,
-        "bounded_supervisor_v1": True,
-        "shared_context_tool": True,
-        "conversation_memory_actions": True,
-        "server_session_memory": True,
-        "resource_authorization_runtime_mode": "legacy",
-    })
+    flags = flags.model_copy(
+        update={
+            "bounded_chat_agent_v1": True,
+            "bounded_supervisor_v1": True,
+            "shared_context_tool": True,
+            "conversation_memory_actions": True,
+            "server_session_memory": True,
+            "resource_authorization_runtime_mode": "legacy",
+        }
+    )
     settings = SimpleNamespace(
-            canonical_organization_id="test-org",
+        canonical_organization_id="test-org",
         office_artifact_root=tmp_path / "office",
-            session_memory_max_tokens=4096,
+        session_memory_max_tokens=4096,
         session_memory_turn_lease_seconds=300,
         session_memory_max_turns=20,
         server_session_memory_mode="primary",
-            normalized_chat_response_mode="stream",
+        normalized_chat_response_mode="stream",
         flags=flags,
     )
     container = SimpleNamespace(

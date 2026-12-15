@@ -11,17 +11,26 @@ from app.domain.reporting.snapshot_v4 import ReportSnapshotV4
 
 Snapshot = ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4
 _PERIOD_NAMES = {
-    "day": "日报", "week": "周报", "month": "月报", "quarter": "季报",
-    "half_year": "半年报", "year": "年报", "custom": "报告",
+    "day": "日报",
+    "week": "周报",
+    "month": "月报",
+    "quarter": "季报",
+    "half_year": "半年报",
+    "year": "年报",
+    "custom": "报告",
 }
 _SUBJECTS = {
-    "sales_standard_v1": "销售经营", "logistics_standard_v1": "物流经营",
-    "sales_summary": "销售经营", "fixed_sales_monthly": "销售经营",
+    "sales_standard_v1": "销售经营",
+    "logistics_standard_v1": "物流经营",
+    "sales_summary": "销售经营",
+    "fixed_sales_monthly": "销售经营",
     "fixed_sales_logistics_parallel": "销售与物流",
 }
 _LEGACY_METRIC_LABELS = {
-    "sales_amount_total": "销售额", "order_count": "订单数",
-    "sales_quantity_total": "销售数量", "avg_order_value": "平均订单金额",
+    "sales_amount_total": "销售额",
+    "order_count": "订单数",
+    "sales_quantity_total": "销售数量",
+    "avg_order_value": "平均订单金额",
 }
 
 
@@ -50,7 +59,8 @@ def _analysis_labels(snapshot: ReportSnapshot) -> list[str]:
             metric = item["metric_id"]
             label = item.get("label")
             labels[metric] = (
-                label.strip() if isinstance(label, str) and label.strip()
+                label.strip()
+                if isinstance(label, str) and label.strip()
                 else _LEGACY_METRIC_LABELS.get(metric, metric)
             )
     # Table-only analyses may retain metric IDs only in the frozen plan.
@@ -79,7 +89,9 @@ def report_title(snapshot: Snapshot) -> str:
         else:
             prefix = _period_prefix(start, end, granularity)
     else:
-        family = snapshot.report_kind if isinstance(snapshot, ReportSnapshotV3) else snapshot.report_type
+        family = (
+            snapshot.report_kind if isinstance(snapshot, ReportSnapshotV3) else snapshot.report_type
+        )
         granularity = snapshot.period_type
         prefix = _period_prefix(snapshot.period_start, snapshot.period_end, granularity)
         if isinstance(snapshot, ReportSnapshot) and family == "analysis_result":
@@ -94,7 +106,9 @@ def report_filename(snapshot: Snapshot, export_format: str) -> str:
     title = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "_", report_title(snapshot))
     # Leave room for the storage artifact ID and the public version/format suffix.
     stem = title.encode("utf-8")[:150].decode("utf-8", errors="ignore").rstrip(" .")
-    revision = snapshot.revision if isinstance(snapshot, (ReportSnapshotV3, ReportSnapshotV4)) else 1
+    revision = (
+        snapshot.revision if isinstance(snapshot, (ReportSnapshotV3, ReportSnapshotV4)) else 1
+    )
     audit = "_审计快照" if export_format == "csv" and isinstance(snapshot, ReportSnapshot) else ""
     extension = "md" if export_format == "markdown" else export_format
     return f"{stem}_r{revision}{audit}.{extension}"

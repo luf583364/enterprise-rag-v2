@@ -1,4 +1,5 @@
 """Sales amount contract shared by the DHE client and the business-side service."""
+
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -73,7 +74,12 @@ class SalesMonth(Contract):
 
     @model_validator(mode="after")
     def validate_value(self):
-        if self.state == "value" and self.value is None or self.state == "empty" and "value" in self.model_fields_set:
+        if (
+            self.state == "value"
+            and self.value is None
+            or self.state == "empty"
+            and "value" in self.model_fields_set
+        ):
             raise ValueError("invalid monthly value")
         return self
 
@@ -96,6 +102,7 @@ class SalesReceipt(Contract):
 
 class SalesPublication(Contract):
     """One immutable whole-source Oracle publication, accessible only with its exact policy."""
+
     source_id: Identifier
     binding_version: Identifier
     definition_hash: Digest
@@ -112,8 +119,14 @@ class SalesPublication(Contract):
 
 
 def sales_scope_ref(source, row_policies, field_policies, entities=()):
-    return canonical_sha256({"source_id": source, "row": sorted(row_policies),
-                             "field": sorted(field_policies), "entities": sorted(entities)})
+    return canonical_sha256(
+        {
+            "source_id": source,
+            "row": sorted(row_policies),
+            "field": sorted(field_policies),
+            "entities": sorted(entities),
+        }
+    )
 
 
 class SalesDelegation(Contract):
@@ -157,4 +170,3 @@ class SalesProviderError(RuntimeError):
     def __init__(self, code: str, *, status: int = 503, details: dict | None = None):
         super().__init__(code)
         self.code, self.status, self.details = code, status, details or {}
-

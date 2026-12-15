@@ -32,12 +32,19 @@ from app.tests.test_sqlite_knowledge_base_version_store import (
 from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
-@pytest.mark.parametrize("term, start, usable", [
-    (None, date(2026, 8, 1), True), ("one_year", date(2000, 1, 1), False),
-    ("two_years", date(2000, 1, 1), False), ("permanent", date(2000, 1, 1), True),
-    ("permanent", date(9999, 1, 1), False),
-])
-def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp_path, term, start, usable):
+@pytest.mark.parametrize(
+    "term, start, usable",
+    [
+        (None, date(2026, 8, 1), True),
+        ("one_year", date(2000, 1, 1), False),
+        ("two_years", date(2000, 1, 1), False),
+        ("permanent", date(2000, 1, 1), True),
+        ("permanent", date(9999, 1, 1), False),
+    ],
+)
+def test_business_date_review_requires_exact_active_release_and_is_immutable(
+    tmp_path, term, start, usable
+):
     versions, sessions, _ = _store(tmp_path)
     SqliteKnowledgeRegistry(sessions).create("kb-1", "Knowledge One")
     objects = _lineage("kb-1")
@@ -74,7 +81,9 @@ def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp
         ),
     )
     if term:
-        review = ReleaseDocumentReviewV3(**review.model_dump(exclude={"schema_version"}), validity_terms={"doc-1": term})
+        review = ReleaseDocumentReviewV3(
+            **review.model_dump(exclude={"schema_version"}), validity_terms={"doc-1": term}
+        )
     with pytest.raises(ValueError, match="BUSINESS_DATE_REVIEW_RELEASE_MISMATCH"):
         store.save(review.model_copy(update={"release_manifest_hash": "0" * 64}))
     with pytest.raises(ValueError, match="BUSINESS_DATE_REVIEW_DOCUMENT_MISMATCH"):
@@ -97,7 +106,9 @@ def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp
             )
         )
     assert store.active_date_for(proof) == (start if usable else None)
-    saved = store.publication_dates("kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash)
+    saved = store.publication_dates(
+        "kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash
+    )
     assert saved == {("doc-1", "revision-1", "1" * 64): (start, term)}
     if term in {"one_year", "two_years"}:
         leap_start = review.entries[0].model_copy(update={"effective_date": date(2024, 2, 29)})
@@ -237,7 +248,9 @@ def test_reviewed_topics_require_active_exact_document_revision(tmp_path):
         )
     assert store.active_topics_for(proof) == ("碳纤维", "聚丙烯")
     assert store.active_topic_review_for(proof) == (review.topic_entries[0], review.review_hash)
-    assert store.publication_topics("kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash) == {
+    assert store.publication_topics(
+        "kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash
+    ) == {
         ("doc-1", "revision-1", "1" * 64): ("碳纤维", "聚丙烯"),
     }
     ref = KnowledgeBaseSnapshotRef(

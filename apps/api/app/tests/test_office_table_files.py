@@ -1,4 +1,5 @@
 """Keep XLSX output checks used by governed query exports."""
+
 import io
 
 import pytest
@@ -20,7 +21,9 @@ def test_text_formula_injection_stays_text_in_actual_output():
 
 def test_large_numeric_identifier_is_not_silently_rounded_on_write():
     with pytest.raises(ValueError, match="roundtrip_changed_value"):
-        write_table_candidate({"结果": Table(("id",), (SourceRow({"id": 1234567890123456789}, "src", "CSV", 2),))})
+        write_table_candidate(
+            {"结果": Table(("id",), (SourceRow({"id": 1234567890123456789}, "src", "CSV", 2),))}
+        )
 
 
 def test_float_to_integer_drift_is_rejected_without_an_approved_normalization():
@@ -31,6 +34,7 @@ def test_float_to_integer_drift_is_rejected_without_an_approved_normalization():
 def test_output_resource_budget_is_checked_before_workbook_allocation(monkeypatch):
     def must_not_allocate():
         pytest.fail("Allocated before checking output budget")
+
     monkeypatch.setattr("app.infrastructure.office_table_files.Workbook", must_not_allocate)
     row = SourceRow({"v": "x" * 32767}, "src", "CSV", 2)
     with pytest.raises(ValueError, match="text_budget"):

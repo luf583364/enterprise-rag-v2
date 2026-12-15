@@ -688,7 +688,9 @@ class LlmQueryRewriter:
 
 
 def _requirement_span_repair_hint(
-    query: str, *, offer_partition: bool,
+    query: str,
+    *,
+    offer_partition: bool,
 ) -> tuple[str, tuple[int, ...]]:
     hint = (
         "\n按原文顺序重新核对各需求的区间。没有独立共享条件时，首项从0开始，"
@@ -702,7 +704,7 @@ def _requirement_span_repair_hint(
     boundaries = [0]
     separators = (
         r'《[^》]*》|“[^”]*”|「[^」]*」|『[^』]*』|"[^"\r\n]*"'
-        r'|(?P<cut>[，,；;。！？!?：:\r\n]+[ \t]*)'
+        r"|(?P<cut>[，,；;。！？!?：:\r\n]+[ \t]*)"
     )
     for match in re.finditer(separators, query):
         if match.group("cut") and match.end() < len(query):
@@ -719,10 +721,7 @@ def _requirement_span_repair_hint(
                 "存在共享条件或需调整目标时，仍用原schema的显式span。"
             )
         boundaries.append(len(query))
-        chunks = [
-            (start, end, query[start:end])
-            for start, end in zip(boundaries, boundaries[1:])
-        ]
+        chunks = [(start, end, query[start:end]) for start, end in zip(boundaries, boundaries[1:])]
         hint += (
             "\n原文位置参考（每块为[start,end,原文]）。"
             "这些位置只供定位，按实际语义合并或选用其他精确边界。"
@@ -732,7 +731,10 @@ def _requirement_span_repair_hint(
 
 
 def _expand_requirement_partition(
-    raw: str, query: str, cut_ids: tuple[int, ...], goal_types: tuple[str, ...],
+    raw: str,
+    query: str,
+    cut_ids: tuple[int, ...],
+    goal_types: tuple[str, ...],
 ) -> str:
     from app.domain.query_routing.semantic_task_context import TaskRequirementV1
 
@@ -762,7 +764,7 @@ def _expand_requirement_partition(
             if (
                 span is None
                 or not start <= span.start < span.end <= end
-                or query[span.start:span.end] != subject.label
+                or query[span.start : span.end] != subject.label
             ):
                 raise ValueError("semantic partition subject is outside its source")
     return json.dumps(payload, ensure_ascii=False)
@@ -812,8 +814,11 @@ class LlmSemanticUnderstander:
 
             history = _history_text(memory)
             prompt = task_prompt(
-                query, history, semantic_goals,
-                attachment_context=attachment_context, knowledge_context=knowledge_context,
+                query,
+                history,
+                semantic_goals,
+                attachment_context=attachment_context,
+                knowledge_context=knowledge_context,
             )
             unavailable = None
             uncertain = False
@@ -828,16 +833,21 @@ class LlmSemanticUnderstander:
                 ) as diagnosis:
                     try:
                         if cut_ids:
-                            raw = _expand_requirement_partition(raw, query, cut_ids, partition_goals)
+                            raw = _expand_requirement_partition(
+                                raw, query, cut_ids, partition_goals
+                            )
                         candidate = adapt_task_candidate(raw, query, semantic_goals)
                     except (ValueError, ValidationError) as exc:
                         if (
                             isinstance(exc, MultiGoalUnderstandingError)
                             and exc.code == "SEMANTIC_UNCERTAIN"
                         ):
-                            requirements = SemanticTaskCandidateV1.model_validate_json(raw).requirements
+                            requirements = SemanticTaskCandidateV1.model_validate_json(
+                                raw
+                            ).requirements
                             if (
-                                knowledge_context and not attempt
+                                knowledge_context
+                                and not attempt
                                 and len(requirements) == 1
                                 and requirements[0].goal_type == "knowledge.question_answer"
                                 and requirements[0].output_intent in {"answer", "list"}
@@ -855,7 +865,11 @@ class LlmSemanticUnderstander:
                         issues = []
                         if isinstance(exc, ValidationError):
                             for error in exc.errors(include_input=False, include_context=True)[:8]:
-                                issue = {"loc": list(error["loc"]), "type": error["type"], "message": error["msg"]}
+                                issue = {
+                                    "loc": list(error["loc"]),
+                                    "type": error["type"],
+                                    "message": error["msg"],
+                                }
                                 if error["type"] == "literal_error":
                                     issue["expected"] = error["ctx"]["expected"]
                                 issues.append(issue)
@@ -870,15 +884,29 @@ class LlmSemanticUnderstander:
                                         f"若只有一个需求，span应为start=0,end={len(query)}。"
                                     )
                                 elif exc.code == "AMBIGUOUS_REQUIREMENT_SPANS":
-                                    issues[0].update(loc=["requirements", "span"],
-                                        message="需求片段不能重叠；原文每个位置归属一个需求，共享条件使用shared_constraints。")
+                                    issues[0].update(
+                                        loc=["requirements", "span"],
+                                        message="需求片段不能重叠；原文每个位置归属一个需求，共享条件使用shared_constraints。",
+                                    )
                                 elif exc.code == "NAMED_DOCUMENT_IDENTITY_REQUIRED":
-                                    from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE
-                                    issues[0].update(loc=["requirements", "subjects"],
+                                    from app.domain.query_routing.intent_taxonomy import (
+                                        NAMED_FILE_REFERENCE_RE,
+                                    )
+
+                                    issues[0].update(
+                                        loc=["requirements", "subjects"],
                                         message="知识问答须在对应需求的subjects保留原文指定的文件名及精确span；主题不能代替文件身份。",
-                                        named_documents=[{'label': m.group('name'),
-                                            'span': {'start': m.start('name'), 'end': m.end('name')}}
-                                            for m in NAMED_FILE_REFERENCE_RE.finditer(query)])
+                                        named_documents=[
+                                            {
+                                                "label": m.group("name"),
+                                                "span": {
+                                                    "start": m.start("name"),
+                                                    "end": m.end("name"),
+                                                },
+                                            }
+                                            for m in NAMED_FILE_REFERENCE_RE.finditer(query)
+                                        ],
+                                    )
                         diagnosis["reason_code"] = "SEMANTIC_TASK_CANDIDATE_INVALID"
                         diagnosis["schema_issues"] = "|".join(
                             str(
@@ -888,7 +916,8 @@ class LlmSemanticUnderstander:
                                 else "candidate"
                             )
                             + ":"
-                            + issue["type"] + (":" + issue["reason"] if "reason" in issue else "")
+                            + issue["type"]
+                            + (":" + issue["reason"] if "reason" in issue else "")
                             for issue in issues
                         )
                         if attempt:
@@ -910,7 +939,9 @@ class LlmSemanticUnderstander:
                         }:
                             proposal = SemanticTaskCandidateV1.model_validate_json(raw)
                             partition_goals = tuple(
-                                item.goal_type for item in proposal.requirements if item.goal_type is not None
+                                item.goal_type
+                                for item in proposal.requirements
+                                if item.goal_type is not None
                             )
                             hint, cut_ids = _requirement_span_repair_hint(
                                 query,
@@ -927,7 +958,8 @@ class LlmSemanticUnderstander:
                             recovered = (
                                 len(candidate.goal_candidates) == 1
                                 and not candidate.unmapped_requirements
-                                and candidate.goal_candidates[0].goal_type == "knowledge.question_answer"
+                                and candidate.goal_candidates[0].goal_type
+                                == "knowledge.question_answer"
                                 and candidate.goal_candidates[0].output_intent in {"answer", "list"}
                                 and candidate.desired_output == "answer"
                                 and candidate.deliverable_spec.response_mode == "answer_only"
@@ -940,11 +972,13 @@ class LlmSemanticUnderstander:
                                 return unavailable.model_dump_json()
                             raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
                         if (
-                            not attempt and knowledge_context
+                            not attempt
+                            and knowledge_context
                             and "knowledge.question_answer" in semantic_goals
                             and not candidate.goal_candidates
                             and len(candidate.unmapped_requirements) == 1
-                            and candidate.unmapped_requirements[0].safe_reason_code == "CAPABILITY_NOT_AVAILABLE"
+                            and candidate.unmapped_requirements[0].safe_reason_code
+                            == "CAPABILITY_NOT_AVAILABLE"
                             and candidate.desired_output == "answer"
                             and candidate.deliverable_spec.response_mode == "answer_only"
                             and not candidate.deliverable_spec.export_formats

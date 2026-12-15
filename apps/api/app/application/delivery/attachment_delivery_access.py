@@ -125,17 +125,24 @@ async def revalidate_attachment_replay(events, *, access, view, request_id) -> A
 async def revalidate_verified_sections(events, *, access, request_id) -> AsyncIterator:
     """Revalidate immediately before a partial result crosses the API boundary."""
     from contextlib import aclosing
+
     try:
         async with aclosing(events):
             async for event in events:
                 if isinstance(event, VerifiedSectionEvent):
                     if event.request_id != request_id:
                         raise AttachmentDeliveryAccessDenied("VERIFIED_SECTION_REQUEST_MISMATCH")
-                    if any(item.source_type == "temporary_attachment" for item in event.section.citations):
+                    if any(
+                        item.source_type == "temporary_attachment"
+                        for item in event.section.citations
+                    ):
                         if access is None:
                             raise AttachmentDeliveryAccessDenied()
                         access.require_current(event.section)
                 yield event
     except PermissionError:
-        yield ErrorEvent(code="verified_section_access_changed", message="访问权限或来源状态已变化，已停止交付。请重新发起请求。")
+        yield ErrorEvent(
+            code="verified_section_access_changed",
+            message="访问权限或来源状态已变化，已停止交付。请重新发起请求。",
+        )
         yield DoneEvent(request_id=request_id, latency_ms=0)

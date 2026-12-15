@@ -49,9 +49,7 @@ SSE_REPLAY_PATH = (
 )
 
 
-def test_supervisor_mainline_acceptance_emits_one_bound_receipt(
-    tmp_path, monkeypatch, facts
-):
+def test_supervisor_mainline_acceptance_emits_one_bound_receipt(tmp_path, monkeypatch, facts):
     (
         envelope,
         handoff,

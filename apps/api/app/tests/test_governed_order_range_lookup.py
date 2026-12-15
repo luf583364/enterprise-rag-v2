@@ -282,9 +282,13 @@ async def test_range_evidence_rejects_tampering_after_execution(fault):
 
 def test_range_chat_uses_existing_delivery_and_citation_events(monkeypatch):
     from datetime import datetime
-    from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+    from app.application.orchestration.current_orchestration_runtime import (
+        CurrentOrchestrationRuntime,
+    )
     from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-    from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+    from app.application.query_routing.multi_goal_route_plan_validator import (
+        MultiGoalRoutePlanValidator,
+    )
     from app.application.query_routing.route_plan_service import RoutePlanningResult
     from app.domain.query_routing.route_plan_validator import RoutePlanValidator
     from app.schemas.chat import ChatRequest

@@ -22,7 +22,9 @@ from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.application.evidence.evidence_bundle_reader import EvidenceBundleReader
 from app.application.evidence.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.application.execution.execution_control_context import build_execution_control_context
-from app.application.orchestration.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
+from app.application.orchestration.execution_evidence_orchestrator import (
+    ExecutionEvidenceOrchestrator,
+)
 from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
@@ -273,7 +275,8 @@ class WebSearchPrimary:
         if self._analysis_factory is None:
             raise WebSearchPrimaryError(
                 "WEB_SEARCH_ANSWER_PROVIDER_UNAVAILABLE",
-                terminal_stage="analysis", execution_invoked=True,
+                terminal_stage="analysis",
+                execution_invoked=True,
             )
         deadline_ns = monotonic_ns() + self._analysis_budget.max_duration_ms * 1_000_000
         # Selection is model work in Analysis, followed by the existing exact-support verifier.
@@ -282,8 +285,10 @@ class WebSearchPrimary:
         )
         if not candidates.claims:
             raise WebSearchPrimaryError(
-                candidates.reason_codes[0], reason_codes=candidates.reason_codes,
-                terminal_stage="analysis", execution_invoked=True,
+                candidates.reason_codes[0],
+                reason_codes=candidates.reason_codes,
+                terminal_stage="analysis",
+                execution_invoked=True,
             )
         verification = ClaimVerifierV2().verify(
             handoff.analysis_input,

@@ -42,7 +42,11 @@ from app.application.execution.multi_goal_execution_context import (
 from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
 from app.domain.agent_run.budget import ExecutionCancellation
-from app.domain.agent_run.execution_result import AggregateMetric, AggregateMetricsPayload, RequestRef
+from app.domain.agent_run.execution_result import (
+    AggregateMetric,
+    AggregateMetricsPayload,
+    RequestRef,
+)
 from app.domain.agent_run.execution_result_v2 import AnalyticsDataViewPayloadV1
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
@@ -148,7 +152,9 @@ def _resolve_goal_periods(
     return primary_bounds, comparison_bounds
 
 
-def _sum_observations(payload: AnalyticsDataViewPayloadV1) -> tuple[Decimal | None, str | None, dict[str, Decimal]]:
+def _sum_observations(
+    payload: AnalyticsDataViewPayloadV1,
+) -> tuple[Decimal | None, str | None, dict[str, Decimal]]:
     # A period can contain 120 monthly amounts with up to 38 integral and 4 fractional digits.
     arithmetic = Context(prec=50)
     total = Decimal("0")
@@ -185,7 +191,11 @@ def _lf_node_execution_grant(
     try:
         context.assert_node_authorized(node, at=now)
     except ExecutionScopeViolation as exc:
-        code = "LF_RUNTIME_SCOPE_EXPIRED" if exc.code == "SCOPE_GRANT_EXPIRED" else "LF_RUNTIME_SCOPE_CONTRACT_INVALID"
+        code = (
+            "LF_RUNTIME_SCOPE_EXPIRED"
+            if exc.code == "SCOPE_GRANT_EXPIRED"
+            else "LF_RUNTIME_SCOPE_CONTRACT_INVALID"
+        )
         raise LfRuntimeClosureError(code) from exc
     scope = context.scope_for(node.node_id)
     instance = scope.goal_grant
@@ -278,6 +288,7 @@ class GoalDescriptiveAnalyticsTool:
             from app.application.execution.governed_analytics_execution_input_v2 import (
                 ResolvedGovernedAnalyticsPoliciesV1,
             )
+
             runtime_lineage = RuntimeLineageRefV1.build(
                 release_id=handoff.envelope.runtime_snapshot.release_id,
                 runtime_data_profile_refs=(closure.data_profile.to_ref(),),
@@ -445,7 +456,9 @@ class GoalDescriptiveAnalyticsTool:
                         scope_grant=grant,
                         request_id=context.request_id,
                         now=now,
-                        period_bounds=(primary_bounds, comparison_bounds) if comparison_bounds else (primary_bounds,),
+                        period_bounds=(primary_bounds, comparison_bounds)
+                        if comparison_bounds
+                        else (primary_bounds,),
                     )
                     primary_compiled = _compile_period(
                         goal=goal,
@@ -476,7 +489,9 @@ class GoalDescriptiveAnalyticsTool:
                         selection=selection,
                         failed_code=exc.code,
                         period_coverage=(
-                            exc.period_coverage if isinstance(exc, LfAnalyticsPeriodOutsideCoverageError) else None
+                            exc.period_coverage
+                            if isinstance(exc, LfAnalyticsPeriodOutsideCoverageError)
+                            else None
                         ),
                     )
                     continue
@@ -532,7 +547,11 @@ class GoalDescriptiveAnalyticsTool:
             return GoalToolResponseV1(status="failed", error_code="EXECUTION_CANCELLED")
         if bound.denied_code is not None:
             return GoalToolResponseV1(status="denied", error_code=bound.denied_code)
-        if bound.failed_code is not None or bound.primary_compiled is None or bound.selection is None:
+        if (
+            bound.failed_code is not None
+            or bound.primary_compiled is None
+            or bound.selection is None
+        ):
             return GoalToolResponseV1(
                 status="failed",
                 error_code=bound.failed_code or "LF_ANALYTICS_EXECUTION_NOT_BOUND",
@@ -564,7 +583,11 @@ class GoalDescriptiveAnalyticsTool:
                     superstep=2,
                 )
         except GovernedAnalyticsToolError as exc:
-            if exc.code in {"DATA_QUERY_ACCESS_DENIED", "SALES_PROVIDER_ACCESS_DENIED", "SALES_PROVIDER_SCOPE_UNSUPPORTED"}:
+            if exc.code in {
+                "DATA_QUERY_ACCESS_DENIED",
+                "SALES_PROVIDER_ACCESS_DENIED",
+                "SALES_PROVIDER_SCOPE_UNSUPPORTED",
+            }:
                 return GoalToolResponseV1(status="denied", error_code=exc.code)
             return GoalToolResponseV1(status="failed", error_code=exc.code)
         except Exception:
@@ -575,12 +598,16 @@ class GoalDescriptiveAnalyticsTool:
 
         p_payload = primary_env.payload
         if not isinstance(p_payload, AnalyticsDataViewPayloadV1):
-            return GoalToolResponseV1(status="failed", error_code="GOVERNED_ANALYTICS_RESULT_REJECTED")
+            return GoalToolResponseV1(
+                status="failed", error_code="GOVERNED_ANALYTICS_RESULT_REJECTED"
+            )
         p_total, unit, p_months = _sum_observations(p_payload)
         c_total: Decimal | None = None
         c_months: dict[str, Decimal] = {}
         c_row_count = 0
-        if comparison_env is not None and isinstance(comparison_env.payload, AnalyticsDataViewPayloadV1):
+        if comparison_env is not None and isinstance(
+            comparison_env.payload, AnalyticsDataViewPayloadV1
+        ):
             c_total, c_unit, c_months = _sum_observations(comparison_env.payload)
             unit = unit or c_unit
             c_row_count = comparison_env.payload.row_count
@@ -636,8 +663,10 @@ class GoalDescriptiveAnalyticsTool:
             source_query_refs=(bound.selection.query_id,),
             provider_receipt_ids=tuple(
                 p.provider_receipt_id
-                for env in (primary_env, comparison_env) if env is not None
-                for p in env.provenance if p.provider_receipt_id
+                for env in (primary_env, comparison_env)
+                if env is not None
+                for p in env.provenance
+                if p.provider_receipt_id
             ),
             row_count=p_payload.row_count + c_row_count,
         )

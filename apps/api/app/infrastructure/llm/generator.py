@@ -16,7 +16,11 @@ from typing import Any
 
 from app.domain.generation.generator import Generator
 from app.domain.model_access.catalog import BUILTIN_MODELS
-from app.domain.model_access.reasoning import GLM_THINKING_ONLY_MODELS, ReasoningEffort, apply_reasoning
+from app.domain.model_access.reasoning import (
+    GLM_THINKING_ONLY_MODELS,
+    ReasoningEffort,
+    apply_reasoning,
+)
 from app.domain.retrieval.evidence import EvidencePack
 
 logger = logging.getLogger(__name__)
@@ -544,9 +548,11 @@ def _apply_chat_protocol(
         # Leave thinking at the provider default on unrecognized model IDs.
         if body.get("model") in BUILTIN_MODELS["glm"]:
             _apply_thinking(body, "disabled")
-    elif (provider_key == "deepseek"
-          and body.get("model") in {"deepseek-flash", "deepseek-v4-pro"}
-          and (body.get("response_format") == {"type": "json_object"} or body.get("tools"))):
+    elif (
+        provider_key == "deepseek"
+        and body.get("model") in {"deepseek-flash", "deepseek-v4-pro"}
+        and (body.get("response_format") == {"type": "json_object"} or body.get("tools"))
+    ):
         # JSON reserves the output budget; our public tool history omits the
         # reasoning_content required by DeepSeek thinking-mode continuation.
         body["thinking"] = {"type": "disabled"}

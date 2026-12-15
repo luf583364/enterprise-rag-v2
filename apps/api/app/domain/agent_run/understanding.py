@@ -71,8 +71,9 @@ def requested_export_formats(query: str) -> tuple[str, ...]:
     return tuple(formats)
 
 
-def resolved_candidate_delivery(candidate: UnderstandingCandidateV2, preference: DeliveryPreference,
-                                query: str) -> DeliveryPreference:
+def resolved_candidate_delivery(
+    candidate: UnderstandingCandidateV2, preference: DeliveryPreference, query: str
+) -> DeliveryPreference:
     """Bind candidate delivery to verified request text; this grants no execution capability."""
     if file_generation_forbidden(query):
         preference = preference.model_copy(update={"export_formats": ()})
@@ -82,11 +83,18 @@ def resolved_candidate_delivery(candidate: UnderstandingCandidateV2, preference:
     if not set(formats).issubset({*requested_export_formats(query), *preference.export_formats}):
         raise MultiGoalUnderstandingError("DELIVERY_INTENT_SOURCE_MISMATCH")
     report = any(g.goal_type == "delivery.report_request" for g in candidate.goal_candidates)
-    mode = "report" if report else (candidate.desired_output if preference.mode == "answer" else preference.mode)
+    mode = (
+        "report"
+        if report
+        else (candidate.desired_output if preference.mode == "answer" else preference.mode)
+    )
     if mode == "report" and not report:
         mode = "analysis" if candidate.desired_output == "analysis" else "answer"
-    return DeliveryPreference(mode=mode, stream=preference.stream,
-                              export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))))
+    return DeliveryPreference(
+        mode=mode,
+        stream=preference.stream,
+        export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))),
+    )
 
 
 class SlotCandidate(BaseModel):
@@ -433,7 +441,11 @@ class SemanticUnderstanding:
             return UnderstandingCandidate.empty()
         try:
             # The resolved user text already includes the active conditions. Older edits are provenance.
-            memory = [] if packet.query_plan.rule_hit == EXPLICIT_CONDITION_EDIT else packet.selected_turns
+            memory = (
+                []
+                if packet.query_plan.rule_hit == EXPLICIT_CONDITION_EDIT
+                else packet.selected_turns
+            )
             raw = (
                 self._understander.generate(
                     packet.effective_query,
@@ -666,9 +678,15 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
         target = normalized["goal_candidates"][index]
         target["requirement_span"]["text_sha256"] = verified_hash(goal.requirement_span)
         question = effective_query[goal.requirement_span.start : goal.requirement_span.end]
-        if (goal.goal_type == "knowledge.question_answer" and goal.output_intent in {"answer", "summary"}
-                and is_subject_overview(question, tuple(s.label for s in goal.subject_mentions))):
-            target["overview_points"] = tuple(dict.fromkeys(goal.overview_points)) or ("主体定位", "主要内容")
+        if (
+            goal.goal_type == "knowledge.question_answer"
+            and goal.output_intent in {"answer", "summary"}
+            and is_subject_overview(question, tuple(s.label for s in goal.subject_mentions))
+        ):
+            target["overview_points"] = tuple(dict.fromkeys(goal.overview_points)) or (
+                "主体定位",
+                "主要内容",
+            )
         else:
             target.pop("overview_points", None)
         for field, values in (

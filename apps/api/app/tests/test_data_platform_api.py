@@ -120,6 +120,7 @@ def test_new_routes_require_session_and_flag():
 def test_sales_publication_admin_entry_points():
     from dataclasses import replace
     from app.api.data_platform import publication_actor
+
     url = "/api/admin/sales/publication"
     unauth, *_ = client(authenticate=False)
     assert unauth.get(url).status_code == 401
@@ -128,19 +129,32 @@ def test_sales_publication_admin_entry_points():
     api.app.dependency_overrides[publication_actor] = lambda: admin
     assert api.get(url).json()["enabled"] is False
     assert api.post(url + "/refresh").status_code == 503
-    api.app.dependency_overrides[get_settings] = lambda: SimpleNamespace(flags=SimpleNamespace(sales_publication_refresh_v1=True))
-    session = SimpleNamespace(user_id=admin.actor_id, revoked_at=None, expires_at=datetime.now(UTC) + timedelta(minutes=5))
+    api.app.dependency_overrides[get_settings] = lambda: SimpleNamespace(
+        flags=SimpleNamespace(sales_publication_refresh_v1=True)
+    )
+    session = SimpleNamespace(
+        user_id=admin.actor_id, revoked_at=None, expires_at=datetime.now(UTC) + timedelta(minutes=5)
+    )
     api.app.dependency_overrides[get_identity_service] = lambda: SimpleNamespace(
-        store=SimpleNamespace(get_session=lambda _: session), authorization=SimpleNamespace(resolve=lambda _: admin))
+        store=SimpleNamespace(get_session=lambda _: session),
+        authorization=SimpleNamespace(resolve=lambda _: admin),
+    )
     active = []
+
     def refresh(**args):
         args["authorize"]()
-        version = SimpleNamespace(data_version="b"*64, refreshed_at=datetime.now(UTC))
+        version = SimpleNamespace(data_version="b" * 64, refreshed_at=datetime.now(UTC))
         active.append(version)
         return version
-    container.sales_provider_client = SimpleNamespace(active_publication=lambda: active[-1] if active else None,
-        binding=SimpleNamespace(data_version=None), refresh=refresh)
-    container.governed_analytics_closure = SimpleNamespace(published_profile=lambda _: SimpleNamespace(source_binding_version="v1"))
+
+    container.sales_provider_client = SimpleNamespace(
+        active_publication=lambda: active[-1] if active else None,
+        binding=SimpleNamespace(data_version=None),
+        refresh=refresh,
+    )
+    container.governed_analytics_closure = SimpleNamespace(
+        published_profile=lambda _: SimpleNamespace(source_binding_version="v1")
+    )
     audits = []
     container.data_query_audit = lambda **kw: audits.append(kw)
     assert api.get(url).json() == {"enabled": True, "data_version": None, "refreshed_at": None}
@@ -152,19 +166,30 @@ def test_sales_publication_admin_entry_points():
     assert len(active) == 1 and audits[-1]["outcome"] == "denied"
 
 
-@pytest.mark.parametrize("code,status,words", [
-    ("SALES_PROVIDER_SNAPSHOT_NOT_READY", 409, "尚未发布"),
-    ("SALES_PROVIDER_RESPONSE_TIMEOUT", 504, "等待查询结果超时"),
-    ("LF_RUNTIME_SCOPE_FIELD_POLICY_INVALID", 403, "字段访问规则"),
-    ("LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE", 422, "2025年01月至2025年12月"),
-])
+@pytest.mark.parametrize(
+    "code,status,words",
+    [
+        ("SALES_PROVIDER_SNAPSHOT_NOT_READY", 409, "尚未发布"),
+        ("SALES_PROVIDER_RESPONSE_TIMEOUT", 504, "等待查询结果超时"),
+        ("LF_RUNTIME_SCOPE_FIELD_POLICY_INVALID", 403, "字段访问规则"),
+        ("LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE", 422, "2025年01月至2025年12月"),
+    ],
+)
 def test_sales_query_returns_specific_public_failure(code, status, words):
     from datetime import date
-    from app.application.data_services.lf_runtime_closure import LfAnalyticsPeriodOutsideCoverageError, LfRuntimeClosureError
-    from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimaryError
+    from app.application.data_services.lf_runtime_closure import (
+        LfAnalyticsPeriodOutsideCoverageError,
+        LfRuntimeClosureError,
+    )
+    from app.application.orchestration.governed_analytics_chat_primary import (
+        GovernedAnalyticsChatPrimaryError,
+    )
 
     api, container, context, _ = client()
-    rule = container.data_query_rule_service.require_query(actor=context, rule_id="sales_amount_total")
+    rule = container.data_query_rule_service.require_query(
+        actor=context, rule_id="sales_amount_total"
+    )
+
     async def fail(*args, **kwargs):
         if code == "LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE":
             raise LfAnalyticsPeriodOutsideCoverageError(
@@ -173,11 +198,18 @@ def test_sales_query_returns_specific_public_failure(code, status, words):
         if code == "SALES_PROVIDER_RESPONSE_TIMEOUT":
             raise GovernedAnalyticsChatPrimaryError(code)
         raise LfRuntimeClosureError(code)
+
     container.controlled_data_query_service.query = fail
-    response = api.post("/api/data/sales/query", json={
-        "schema_version": "sales-data-query.v1", "rule_id": rule.rule_id, "definition_hash": rule.definition_hash,
-        "period_start": "2024-01-01", "period_end_exclusive": "2025-01-01",
-    })
+    response = api.post(
+        "/api/data/sales/query",
+        json={
+            "schema_version": "sales-data-query.v1",
+            "rule_id": rule.rule_id,
+            "definition_hash": rule.definition_hash,
+            "period_start": "2024-01-01",
+            "period_end_exclusive": "2025-01-01",
+        },
+    )
     detail = response.json()["detail"]
     assert response.status_code == status
     assert detail["code"] == code and words in detail["message"] and detail["request_id"]

@@ -138,18 +138,26 @@ class GoalBusinessEvidenceBatchV1(ContractModel):
             raise ValueError("business Evidence batch seal mismatch")
         by_goal = {entry.goal_id: entry for entry in self.entries}
         for entry in self.entries:
-            if len({proof.source_goal_id for proof in entry.relation_proofs}) != len(entry.relation_proofs):
+            if len({proof.source_goal_id for proof in entry.relation_proofs}) != len(
+                entry.relation_proofs
+            ):
                 raise ValueError("RELATION_PROOF_DUPLICATE")
             for proof in entry.relation_proofs:
                 parent = by_goal.get(proof.source_goal_id)
-                if (parent is None or parent.ordinal >= entry.ordinal or parent.payload is None
-                        or parent.result_hash != proof.source_result_hash
-                        or parent.query_id != proof.relation.source_capability
-                        or entry.query_id != proof.relation.target_capability):
+                if (
+                    parent is None
+                    or parent.ordinal >= entry.ordinal
+                    or parent.payload is None
+                    or parent.result_hash != proof.source_result_hash
+                    or parent.query_id != proof.relation.source_capability
+                    or entry.query_id != proof.relation.target_capability
+                ):
                     raise ValueError("RELATION_PROOF_LINEAGE_MISMATCH")
-                expected = (verify_relation_result(proof.relation, parent.payload, entry.payload)
-                            if entry.payload is not None else
-                            tuple((row.record_id, ()) for row in parent.payload.records))
+                expected = (
+                    verify_relation_result(proof.relation, parent.payload, entry.payload)
+                    if entry.payload is not None
+                    else tuple((row.record_id, ()) for row in parent.payload.records)
+                )
                 if proof.relation.status != "approved" or proof.record_links != expected:
                     raise ValueError("RELATION_PROOF_LINKS_MISMATCH")
         return self

@@ -16,7 +16,9 @@ from app.domain.query_routing.scope_registry_provider import (
     capability_registry_version,
     source_binding_version,
 )
-from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
 
 STANDARD_BUSINESS_MODEL_VERSION = "standard-business-model.v1"
 

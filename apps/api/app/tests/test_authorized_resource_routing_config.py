@@ -4,7 +4,10 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from app.application.bootstrap.container import Container, validate_query_routing_runtime_dependencies
+from app.application.bootstrap.container import (
+    Container,
+    validate_query_routing_runtime_dependencies,
+)
 from app.core.config import FeatureFlags, Settings
 from app.tests._configuration_surface_fixtures import (
     environment_surfaces,

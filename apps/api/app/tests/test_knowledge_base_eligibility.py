@@ -72,10 +72,14 @@ def test_published_tombstone_is_excluded_before_automatic_kb_selection():
     records = (removed, ready)
     artifacts = _Artifacts()
     result = EligibleKnowledgeBaseResolver(
-        knowledge_bases=_Catalog(records), snapshot_source=_Source(records), artifact_resolver=artifacts,
+        knowledge_bases=_Catalog(records),
+        snapshot_source=_Source(records),
+        artifact_resolver=artifacts,
     ).resolve(grant=_grant(("kb-a", "kb-b")))
     assert result.knowledge_base_ids == ("kb-b",)
-    assert [item.reason_code for item in result.exclusions] == ["RELEASE_CONTAINS_DELETED_DOCUMENTS"]
+    assert [item.reason_code for item in result.exclusions] == [
+        "RELEASE_CONTAINS_DELETED_DOCUMENTS"
+    ]
     assert artifacts.calls == ["kb-b"]
 
 

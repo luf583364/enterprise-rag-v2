@@ -42,7 +42,10 @@ from app.domain.query_routing.query_envelope import (
     QUERY_ENVELOPE_SCHEMA_VERSION,
     QUERY_ENVELOPE_V3_SCHEMA_VERSION,
 )
-from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION, ROUTE_PLAN_V3_SCHEMA_VERSION
+from app.domain.query_routing.route_plan import (
+    ROUTE_PLAN_SCHEMA_VERSION,
+    ROUTE_PLAN_V3_SCHEMA_VERSION,
+)
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
 

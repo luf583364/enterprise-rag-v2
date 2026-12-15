@@ -23,31 +23,37 @@ XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def test_attachment_formula_projection_preserves_types_without_changing_kb_values(tmp_path):
-    path = tmp_path / 'expressions.xlsx'
+    path = tmp_path / "expressions.xlsx"
     book = Workbook()
     sheet = book.active
-    sheet.append(['Uncached', 'Cached', 'Literal', 'Number'])
-    sheet.append(['=SUM(1,2)', '=1-1', '=1+1', 7])
-    sheet['C2'].data_type = 's'
+    sheet.append(["Uncached", "Cached", "Literal", "Number"])
+    sheet.append(["=SUM(1,2)", "=1-1", "=1+1", 7])
+    sheet["C2"].data_type = "s"
     book.save(path)
     book.close()
     # Supply a real zero cache in OOXML, without evaluating any formula.
     with ZipFile(path) as source:
         members = {name: source.read(name) for name in source.namelist()}
-    members['xl/worksheets/sheet1.xml'] = members['xl/worksheets/sheet1.xml'].replace(
-        b'<f>1-1</f><v></v>', b'<f>1-1</f><v>0</v>')
-    with ZipFile(path, 'w', ZIP_DEFLATED) as target:
+    members["xl/worksheets/sheet1.xml"] = members["xl/worksheets/sheet1.xml"].replace(
+        b"<f>1-1</f><v></v>", b"<f>1-1</f><v>0</v>"
+    )
+    with ZipFile(path, "w", ZIP_DEFLATED) as target:
         for name, value in members.items():
             target.writestr(name, value)
-    args = dict(file_id='f', file_name=path.name, content_type=XLSX_TYPE)
+    args = dict(file_id="f", file_name=path.name, content_type=XLSX_TYPE)
     parser = XlsxParser()
     kb_before = parser.parse(str(path), **args)
     attachment = parser.parse(str(path), **args, preserve_formulas=True)
-    assert kb_before.tables[0].raw_matrix[1] == ['', '0', '=1+1', '7']
+    assert kb_before.tables[0].raw_matrix[1] == ["", "0", "=1+1", "7"]
     assert attachment.tables[0].raw_matrix[1] == [
-        '[公式：=SUM(1,2)；缓存缺失，未计算]', '[公式：=1-1；缓存值：0]', '[文本：=1+1]', '7']
+        "[公式：=SUM(1,2)；缓存缺失，未计算]",
+        "[公式：=1-1；缓存值：0]",
+        "[文本：=1+1]",
+        "7",
+    ]
     from app.domain.ingestion.parsers.full_revision import candidate_topic_full_text
     from app.domain.ingestion.parsers.router import ParserRouter
+
     body = candidate_topic_full_text(path.read_bytes(), **args, local_router=ParserRouter([parser]))
     assert "\t".join(attachment.tables[0].raw_matrix[1]) in body
     assert parser.parse(str(path), **args) == kb_before

@@ -62,13 +62,19 @@ def build_sql_executor(
     return RoutingSqlExecutor(executors)
 
 
-def build_sales_publication_executor(config: AppConfig, *, slot_name: str = "sales_db") -> OracleSqlExecutor:
+def build_sales_publication_executor(
+    config: AppConfig, *, slot_name: str = "sales_db"
+) -> OracleSqlExecutor:
     if slot_name not in {"sales_db", "express_db"}:
         raise ValueError("unknown business publication slot")
     slot = config.databases[slot_name]
-    if slot.driver != "oracle+oracledb" or not (slot.enabled and slot.is_complete and slot.readonly):
+    if slot.driver != "oracle+oracledb" or not (
+        slot.enabled and slot.is_complete and slot.readonly
+    ):
         raise ValueError("business publication requires a configured read-only Oracle source")
-    return _build_oracle_executor(_resolve_database_password(slot, EnvSecretProvider()), build_query_catalog(config))
+    return _build_oracle_executor(
+        _resolve_database_password(slot, EnvSecretProvider()), build_query_catalog(config)
+    )
 
 
 def _resolve_database_password(

@@ -122,11 +122,15 @@ _SAFE_QUESTIONS = {
     "report_scope": "请明确报告需要覆盖的范围。",
 }
 _GENERIC_SAFE_QUESTION = "请补充完成本次请求所需的关键信息。"
+
+
 def analytics_metric_question(time_scope: TimeRange | None) -> str:
     question = "请确认要分析的指标，例如销售额或销售订单数。"
     if time_scope is None:
         return question
     return f"已记下时间范围 {time_scope.start} 至 {time_scope.end}。{question}"
+
+
 _DocumentStateT = TypeVar("_DocumentStateT", bound=PendingRouteStateV3)
 
 
@@ -214,16 +218,31 @@ def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
     return next(item for item in state.goal_states if item.status == "needs_clarification")
 
 
-def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = None,
-                       resolved: ResolvedGoalsV1 | None = None) -> str:
+def goal_slot_question(
+    state: PendingRouteStateV2,
+    *,
+    time_reply: str | None = None,
+    resolved: ResolvedGoalsV1 | None = None,
+) -> str:
     target = slot_clarification_target(state)
     focus = clarification_focus(target.missing_requirements)
     prefix = f"第 {target.ordinal} 项：" if len(state.goal_states) > 1 else ""
     if focus.requirement == "objective" and target.goal_type in {
-        "business.descriptive_analysis", "business.comparison"
+        "business.descriptive_analysis",
+        "business.comparison",
     }:
-        time_scope = next((local.time_scope for local in resolved.goal_resolutions
-                           if local.candidate_id == target.candidate_id), None) if resolved else None
+        time_scope = (
+            next(
+                (
+                    local.time_scope
+                    for local in resolved.goal_resolutions
+                    if local.candidate_id == target.candidate_id
+                ),
+                None,
+            )
+            if resolved
+            else None
+        )
         return prefix + analytics_metric_question(time_scope)
     if focus.requirement in {"time_scope", "time_range"}:
         date_basis = (
@@ -590,59 +609,105 @@ class RouteClarificationService:
             state, status="closed", expected_state_hash=state.state_hash, closed_at=now
         )
 
-    def open_shipment_after_attachment(self, envelope, selection, manifest, view_hash, plan_id, *, now):
+    def open_shipment_after_attachment(
+        self, envelope, selection, manifest, view_hash, plan_id, *, now
+    ):
         from app.domain.query_routing.pending_state import PendingAttachmentShipmentV7
 
         token = self._token_factory()
         state = PendingAttachmentShipmentV7(
-            pending_state_id=self._state_id_factory(), actor_id=envelope.actor_context.actor_id,
+            pending_state_id=self._state_id_factory(),
+            actor_id=envelope.actor_context.actor_id,
             conversation_session_id=envelope.conversation_context.conversation_session_id,
-            original_request_id=envelope.request_context.request_id, original_trace_id=envelope.request_context.trace_id,
-            route_plan_id=plan_id, route_plan_revision=1, unresolved_goal_types=("business.order_shipments",),
-            missing_requirements=("business_identifier",), attempt=1, max_attempts=self._max_attempts,
-            root_query_hash=selection.original_query_hash, attachment_requirement_id=selection.attachment_requirement_id,
-            shipment_requirement_id=selection.shipment_requirement_id, attachment_manifest_hash=manifest,
-            attachment_delivery_hash=view_hash, runtime_snapshot_hash=canonical_sha256(envelope.runtime_snapshot),
+            original_request_id=envelope.request_context.request_id,
+            original_trace_id=envelope.request_context.trace_id,
+            route_plan_id=plan_id,
+            route_plan_revision=1,
+            unresolved_goal_types=("business.order_shipments",),
+            missing_requirements=("business_identifier",),
+            attempt=1,
+            max_attempts=self._max_attempts,
+            root_query_hash=selection.original_query_hash,
+            attachment_requirement_id=selection.attachment_requirement_id,
+            shipment_requirement_id=selection.shipment_requirement_id,
+            attachment_manifest_hash=manifest,
+            attachment_delivery_hash=view_hash,
+            runtime_snapshot_hash=canonical_sha256(envelope.runtime_snapshot),
             authorization_revision=envelope.actor_context.authorization_revision,
-            scope_intent=ScopeIntent(requested_resource_refs=envelope.requested_resources, derivation="explicit_user_selection"),
-            created_at=now, expires_at=now + timedelta(seconds=self._ttl_seconds), resume_token_hash=hash_resume_token(token))
+            scope_intent=ScopeIntent(
+                requested_resource_refs=envelope.requested_resources,
+                derivation="explicit_user_selection",
+            ),
+            created_at=now,
+            expires_at=now + timedelta(seconds=self._ttl_seconds),
+            resume_token_hash=hash_resume_token(token),
+        )
         self._store.create(state)
-        return ClarificationRequest(clarification_id=f"clarify:{state.pending_state_id}", pending_route_state_ref=state.pending_state_id,
-            missing_requirements=state.missing_requirements, safe_question="请补充要查运单的销售订单号（RD 开头）。",
-            attempt=1, max_attempts=state.max_attempts, expires_at=state.expires_at, resume_token=token)
+        return ClarificationRequest(
+            clarification_id=f"clarify:{state.pending_state_id}",
+            pending_route_state_ref=state.pending_state_id,
+            missing_requirements=state.missing_requirements,
+            safe_question="请补充要查运单的销售订单号（RD 开头）。",
+            attempt=1,
+            max_attempts=state.max_attempts,
+            expires_at=state.expires_at,
+            resume_token=token,
+        )
 
     def shipment_continuation(self, envelope, continuation, *, now):
         from app.domain.query_routing.pending_state import PendingAttachmentShipmentV7
 
-        state = self._store.get_for_resume(pending_state_id=continuation.pending_route_state_id,
-            actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=now)
+        state = self._store.get_for_resume(
+            pending_state_id=continuation.pending_route_state_id,
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
         if type(state) is not PendingAttachmentShipmentV7:
             return None
-        if (not state.token_matches(continuation.resume_token) or continuation.selected_option_id is not None
-                or state.runtime_snapshot_hash != canonical_sha256(envelope.runtime_snapshot)
-                or state.authorization_revision != envelope.actor_context.authorization_revision):
+        if (
+            not state.token_matches(continuation.resume_token)
+            or continuation.selected_option_id is not None
+            or state.runtime_snapshot_hash != canonical_sha256(envelope.runtime_snapshot)
+            or state.authorization_revision != envelope.actor_context.authorization_revision
+        ):
             raise PendingRouteStateUnavailable("MIXED_TASK_CONTINUATION_CHANGED")
         return state
 
     def consume_shipment_continuation(self, state, now):
-        self._store.mark_terminal(state, status="closed", expected_state_hash=state.state_hash, closed_at=now)
+        self._store.mark_terminal(
+            state, status="closed", expected_state_hash=state.state_hash, closed_at=now
+        )
 
     def repeat_shipment(self, state, envelope, now):
         if state.attempt >= state.max_attempts:
             self.consume_shipment_continuation(state, now)
             raise PendingRouteStateUnavailable("MIXED_TASK_ATTEMPTS_EXHAUSTED")
         token = self._token_factory()
-        successor = type(state).model_validate(state.model_copy(update={
-            "pending_state_id": self._state_id_factory(), "previous_pending_state_id": state.pending_state_id,
-            "route_plan_revision": state.route_plan_revision + 1, "attempt": state.attempt + 1,
-            "resume_token_hash": hash_resume_token(token), "current_request_id": envelope.request_context.request_id,
-            "current_trace_id": envelope.request_context.trace_id,
-        }).model_dump())
+        successor = type(state).model_validate(
+            state.model_copy(
+                update={
+                    "pending_state_id": self._state_id_factory(),
+                    "previous_pending_state_id": state.pending_state_id,
+                    "route_plan_revision": state.route_plan_revision + 1,
+                    "attempt": state.attempt + 1,
+                    "resume_token_hash": hash_resume_token(token),
+                    "current_request_id": envelope.request_context.request_id,
+                    "current_trace_id": envelope.request_context.trace_id,
+                }
+            ).model_dump()
+        )
         self._store.supersede(state, successor, expected_state_hash=state.state_hash)
-        return ClarificationRequest(clarification_id="clarify:" + successor.pending_state_id,
-            pending_route_state_ref=successor.pending_state_id, missing_requirements=successor.missing_requirements,
-            safe_question="请只补充 RD 开头的销售订单号。", attempt=successor.attempt, max_attempts=successor.max_attempts,
-            expires_at=successor.expires_at, resume_token=token)
+        return ClarificationRequest(
+            clarification_id="clarify:" + successor.pending_state_id,
+            pending_route_state_ref=successor.pending_state_id,
+            missing_requirements=successor.missing_requirements,
+            safe_question="请只补充 RD 开头的销售订单号。",
+            attempt=successor.attempt,
+            max_attempts=successor.max_attempts,
+            expires_at=successor.expires_at,
+            resume_token=token,
+        )
 
     def open(
         self,
@@ -1233,10 +1298,14 @@ class RouteClarificationService:
         if state is None:
             return None
         from app.domain.query_routing.pending_state import PendingAttachmentShipmentV7
+
         if type(state) is PendingAttachmentShipmentV7:
             guard = getattr(self, "shipment_pending_access", None)
-            if (not guard or state.authorization_revision != envelope.actor_context.authorization_revision
-                    or canonical_sha256(envelope.runtime_snapshot) != state.runtime_snapshot_hash):
+            if (
+                not guard
+                or state.authorization_revision != envelope.actor_context.authorization_revision
+                or canonical_sha256(envelope.runtime_snapshot) != state.runtime_snapshot_hash
+            ):
                 raise PendingRouteStateUnavailable("mixed task scope changed")
             try:
                 guard(envelope, state)
@@ -1255,6 +1324,7 @@ class RouteClarificationService:
     @staticmethod
     def _recovery_question(state: PendingRouteStateV2) -> str:
         from app.domain.query_routing.pending_state import PendingAttachmentShipmentV7
+
         if type(state) is PendingAttachmentShipmentV7:
             return "请补充要查运单的销售订单号（RD 开头）。"
         if type(state) is PendingRouteStateV6:
@@ -1281,8 +1351,15 @@ class RouteClarificationService:
             task=PendingTaskSummaryV1(
                 pending_route_state_id=state.pending_state_id,
                 revision=state.state_hash,
-                goals=(PendingTaskGoalV1(ordinal=2, goal_type="business.order_shipments",
-                    missing_requirements=("business_identifier",)),) if state.schema_version == "pending-route-state.v7" else tuple(
+                goals=(
+                    PendingTaskGoalV1(
+                        ordinal=2,
+                        goal_type="business.order_shipments",
+                        missing_requirements=("business_identifier",),
+                    ),
+                )
+                if state.schema_version == "pending-route-state.v7"
+                else tuple(
                     PendingTaskGoalV1(
                         ordinal=g.ordinal,
                         goal_type=g.goal_type,

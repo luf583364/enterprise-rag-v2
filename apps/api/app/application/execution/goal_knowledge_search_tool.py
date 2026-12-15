@@ -17,7 +17,9 @@ from app.application.access.authorized_scope_service import (
 )
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.application.access.knowledge_base_access_guard import KnowledgeBaseRealtimeAccessDenied
-from app.application.evidence.knowledge_base_evidence_membership import KnowledgeBaseEvidenceMembershipDenied
+from app.application.evidence.knowledge_base_evidence_membership import (
+    KnowledgeBaseEvidenceMembershipDenied,
+)
 from app.application.execution.multi_goal_execution_context import (
     BoundGoalDependency,
     GoalNodeInvocation,
@@ -25,7 +27,9 @@ from app.application.execution.multi_goal_execution_context import (
     GoalToolExecutionContext,
 )
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.execution.tool_payload_adapters import evidence_pack_to_multi_kb_document_excerpts
+from app.application.execution.tool_payload_adapters import (
+    evidence_pack_to_multi_kb_document_excerpts,
+)
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.resolver import GoalDocumentBindingV1
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
@@ -89,6 +93,7 @@ class GoalKnowledgeSearchTool:
         self._product_registry = product_registry
         self._product_dependency_reader = product_dependency_reader
         from app.domain.db.result_relations import APPROVED_RESULT_RELATIONS
+
         self._relation_provider = relation_provider or (lambda: APPROVED_RESULT_RELATIONS)
         self._product_context = None
         self._topic_review_reader = topic_review_reader
@@ -104,7 +109,11 @@ class GoalKnowledgeSearchTool:
         self.dependency_input_types = (
             ("document_catalog.v1",) if self.supports_goal_dependencies else ()
         )
-        if self.supports_goal_dependencies and product_registry is not None and product_dependency_reader is not None:
+        if (
+            self.supports_goal_dependencies
+            and product_registry is not None
+            and product_dependency_reader is not None
+        ):
             self.dependency_input_types += ("business_records.v1",)
         self._record_nodes: set[str] = set()
         self._scopes: dict[str, GoalKnowledgeScopeV1] = {}
@@ -115,8 +124,11 @@ class GoalKnowledgeSearchTool:
 
     @property
     def result_relations(self):
-        return tuple(r for r in self._relation_provider() if r.target_capability == self.capability_id
-                     ) if self._product_registry is not None else ()
+        return (
+            tuple(r for r in self._relation_provider() if r.target_capability == self.capability_id)
+            if self._product_registry is not None
+            else ()
+        )
 
     async def bind_request(
         self, context: GoalToolExecutionContext, handoff: MultiGoalRouteHandoffV1
@@ -172,22 +184,30 @@ class GoalKnowledgeSearchTool:
         )
 
     async def readmit_result(
-        self, result: GoalToolResultV1, receipt: GoalMembershipReceiptV1,
+        self,
+        result: GoalToolResultV1,
+        receipt: GoalMembershipReceiptV1,
     ) -> None:
         scope = self._scopes.get(result.node_id)
         payload = result.typed_payload
-        if (scope is None or result.status != "ok" or self.capability_id != "knowledge_search"
-                or not isinstance(payload, DocumentExcerptsPayload)
-                or receipt.node_id != result.node_id or receipt.result_hash != result.content_hash
-                or not result.started_at <= receipt.verified_at <= result.completed_at
-                or result.source_versions != {
-                    f"kb:{ref.kb_id}": ref.ref_hash for ref in scope.snapshot.knowledge_bases
-                }):
+        if (
+            scope is None
+            or result.status != "ok"
+            or self.capability_id != "knowledge_search"
+            or not isinstance(payload, DocumentExcerptsPayload)
+            or receipt.node_id != result.node_id
+            or receipt.result_hash != result.content_hash
+            or not result.started_at <= receipt.verified_at <= result.completed_at
+            or result.source_versions
+            != {f"kb:{ref.kb_id}": ref.ref_hash for ref in scope.snapshot.knowledge_bases}
+        ):
             raise ExecutionScopeViolation("GOAL_READMISSION_BINDING_CHANGED")
         lineages = tuple(excerpt.knowledge_base_lineage for excerpt in payload.excerpts)
-        if (any(lineage is None for lineage in lineages)
-                or receipt.lineages_hash != canonical_sha256(
-                    [lineage.model_dump(mode="json") for lineage in lineages])):
+        if any(
+            lineage is None for lineage in lineages
+        ) or receipt.lineages_hash != canonical_sha256(
+            [lineage.model_dump(mode="json") for lineage in lineages]
+        ):
             raise ExecutionScopeViolation("GOAL_MEMBERSHIP_RECEIPT_MISMATCH")
         try:
             await self._tool.revalidate_retained_excerpts(scope, payload)
@@ -201,7 +221,10 @@ class GoalKnowledgeSearchTool:
         self._membership_checks[result.node_id] = (receipt.lineages_hash, receipt.verified_at)
         logging.getLogger(__name__).info(
             "knowledge receipt readmitted request_id=%s node_id=%s result_hash=%s checked_at=%s",
-            result.request_id, result.node_id, result.content_hash, self._clock().isoformat(),
+            result.request_id,
+            result.node_id,
+            result.content_hash,
+            self._clock().isoformat(),
         )
 
     def _bind(self, context: GoalToolExecutionContext, handoff: MultiGoalRouteHandoffV1):
@@ -432,12 +455,17 @@ class GoalKnowledgeSearchTool:
             self._periods[node.node_id] = period
             goal = goals[scope.goal_id]
             if (
-                not instance.document_ids and not instance.authorized_entity_ids
-                and allows_undated_content(goal, query=handoff.packet.effective_query,
-                                           enabled=self._content_topic_match_enabled)
+                not instance.document_ids
+                and not instance.authorized_entity_ids
+                and allows_undated_content(
+                    goal,
+                    query=handoff.packet.effective_query,
+                    enabled=self._content_topic_match_enabled,
+                )
             ):
                 self._required_subjects[node.node_id] = tuple(
-                    subject.display_label for subject in goal.subjects
+                    subject.display_label
+                    for subject in goal.subjects
                     if subject.resolved_entity_ref is None
                     and len(subject.display_label.strip()) >= 2
                     and subject.display_label in handoff.packet.effective_query
@@ -491,22 +519,38 @@ class GoalKnowledgeSearchTool:
             options["serial_resources"] = True
             options["cancellation"] = cancellation
         product_identity = None
-        if dependencies and any(d.typed_payload.payload_kind == "business_records.v1" for d in dependencies.values()):
-            if self._product_registry is None or self._product_dependency_reader is None or self._product_context is None:
+        if dependencies and any(
+            d.typed_payload.payload_kind == "business_records.v1" for d in dependencies.values()
+        ):
+            if (
+                self._product_registry is None
+                or self._product_dependency_reader is None
+                or self._product_context is None
+            ):
                 return GoalToolResponseV1(status="failed", error_code="PRODUCT_LINKAGE_DISABLED")
             from app.application.execution.product_result_binding import bound_order_grade
+
             context, handoff = self._product_context
-            node = next(n for n in context.compilation.plan.nodes if n.node_id == invocation.node_id)
+            node = next(
+                n for n in context.compilation.plan.nodes if n.node_id == invocation.node_id
+            )
             try:
                 grade = await anyio.to_thread.run_sync(
-                    lambda: bound_order_grade(context, handoff, node, dependencies, self._product_dependency_reader()))
+                    lambda: bound_order_grade(
+                        context, handoff, node, dependencies, self._product_dependency_reader()
+                    )
+                )
                 product_identity = self._product_registry.resolve_source_exact(grade)
             except ExecutionScopeViolation:
                 raise
             except ValueError as exc:
                 return GoalToolResponseV1(status="failed", error_code=str(exc))
-            if not set(product_identity.knowledge_base_ids) <= set(invocation.scope.goal_grant.knowledge_base_ids):
-                return GoalToolResponseV1(status="failed", error_code="PRODUCT_KNOWLEDGE_SCOPE_DENIED")
+            if not set(product_identity.knowledge_base_ids) <= set(
+                invocation.scope.goal_grant.knowledge_base_ids
+            ):
+                return GoalToolResponseV1(
+                    status="failed", error_code="PRODUCT_KNOWLEDGE_SCOPE_DENIED"
+                )
             options["product_identity"] = product_identity
         elif dependencies:
             try:
@@ -518,7 +562,11 @@ class GoalKnowledgeSearchTool:
         try:
             pack = await self._tool.retrieve_scoped(
                 scope=scope,
-                query=(f"{product_identity.canonical_name}：{invocation.query}" if product_identity else invocation.query),
+                query=(
+                    f"{product_identity.canonical_name}：{invocation.query}"
+                    if product_identity
+                    else invocation.query
+                ),
                 period_start=None if record_goal else start,
                 period_end=None if record_goal else end,
                 trace_id=scope.grant.trace_id,
@@ -561,20 +609,29 @@ class GoalKnowledgeSearchTool:
             or (allowed[item.kb_id] and item.file_id not in allowed[item.kb_id])
             or "document_selection" in options
             and options["document_selection"].get(item.kb_id) != item.file_id
-            or product_identity is not None and item.kb_id not in product_identity.knowledge_base_ids
+            or product_identity is not None
+            and item.kb_id not in product_identity.knowledge_base_ids
             for item in pack.items
         ):
             raise ExecutionScopeViolation("GOAL_RETRIEVAL_RESULT_OUTSIDE_SCOPE")
         if product_identity is not None:
             # Revalidate the predecessor as well as the independently authorized KB after the read.
             await anyio.to_thread.run_sync(
-                lambda: bound_order_grade(context, handoff, node, dependencies, self._product_dependency_reader()))
+                lambda: bound_order_grade(
+                    context, handoff, node, dependencies, self._product_dependency_reader()
+                )
+            )
         # retrieve_scoped has just completed the exact membership check. Keep
         # its verified lineage set only on this request-bound adapter instance.
         logging.getLogger(__name__).info(
             "knowledge recall request_id=%s kb_ids=%s selected_chunks=%s",
-            scope.grant.request_id, tuple(allowed),
-            [(item.file_id, item.knowledge_base_lineage.chunk_id) for item in pack.items if item.knowledge_base_lineage],
+            scope.grant.request_id,
+            tuple(allowed),
+            [
+                (item.file_id, item.knowledge_base_lineage.chunk_id)
+                for item in pack.items
+                if item.knowledge_base_lineage
+            ],
         )
         if pack.items:
             lineages = tuple(item.knowledge_base_lineage for item in pack.items)

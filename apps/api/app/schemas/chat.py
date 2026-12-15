@@ -20,6 +20,7 @@ from app.domain.skill_runtime.workbook import OfficeWorkbookPlanV1
 
 class OfficeSkillSelectionV1(ContractModel):
     """Legacy request shape retained so the retired feature can return an explicit rejection."""
+
     pin: SkillPinV1
     output_format: OfficeFormat = "docx"
     title: str = Field(default="会议纪要", min_length=1, max_length=200)
@@ -101,11 +102,17 @@ class ChatRequest(BaseModel):
     @model_validator(mode="after")
     def _validate_resource_scope(self) -> "ChatRequest":
         if self.instruction_skill_selection is not None and (
-            self.skill_selection is not None or self.attachment_refs or self.resource_ids
-            or self.kb_id or self.collection_name or self.resource_scope_mode == "scoped"
+            self.skill_selection is not None
+            or self.attachment_refs
+            or self.resource_ids
+            or self.kb_id
+            or self.collection_name
+            or self.resource_scope_mode == "scoped"
             or self.requested_analysis_output_ref is not None
-            or self.delivery_preference != "answer" or self.workspace_mode == "business"
-            or self.answer_method == "web_search" or self.clarification_resume is not None
+            or self.delivery_preference != "answer"
+            or self.workspace_mode == "business"
+            or self.answer_method == "web_search"
+            or self.clarification_resume is not None
         ):
             raise ValueError("instruction skills accept current chat text only")
         if (

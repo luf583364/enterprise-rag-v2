@@ -2,7 +2,10 @@
 
 import pytest
 
-from app.application.model_access.model_access_runtime import ModelAccessRuntime, PurposeModelUnavailable
+from app.application.model_access.model_access_runtime import (
+    ModelAccessRuntime,
+    PurposeModelUnavailable,
+)
 from app.infrastructure.persistence.sqlite_model_access_store import ModelAccessScope
 from app.tests.test_model_access_api import (
     PREFIX,
@@ -109,10 +112,20 @@ def test_answer_model_selection_changes_only_the_answer_binding(harness):
     default = default.model_copy(
         update={"capabilities": default.capabilities.model_copy(update={"structured_output": True})}
     )
-    connection = snapshot.release.connections[0].model_copy(update={"connection_id":"alternate-connection",
-        "destination_id":"alternate-destination", "provider_key":"deepseek"})
-    alternate = default.model_copy(update={"model_entry_id": "alternate-answer", "model_id": "alternate-model",
-        "connection_id":connection.connection_id})
+    connection = snapshot.release.connections[0].model_copy(
+        update={
+            "connection_id": "alternate-connection",
+            "destination_id": "alternate-destination",
+            "provider_key": "deepseek",
+        }
+    )
+    alternate = default.model_copy(
+        update={
+            "model_entry_id": "alternate-answer",
+            "model_id": "alternate-model",
+            "connection_id": connection.connection_id,
+        }
+    )
     other_purposes = ("attachment_analysis", "query_rewrite")
     bindings = snapshot.release.purpose_bindings
     snapshot = snapshot.__class__(

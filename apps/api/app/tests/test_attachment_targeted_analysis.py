@@ -5,10 +5,16 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.analysis.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
+from app.application.analysis.attachment_targeted_analysis import (
+    AttachmentTargetedAnalysisCoordinator,
+)
 from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
-from app.application.analysis.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
-from app.application.analysis.attachment_semantic_entailment_verifier import AttachmentSemanticEntailmentVerifier
+from app.application.analysis.attachment_targeted_analysis_strategy import (
+    AttachmentTargetedAnalysisStrategy,
+)
+from app.application.analysis.attachment_semantic_entailment_verifier import (
+    AttachmentSemanticEntailmentVerifier,
+)
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.agent_run.analysis import AnalysisBudget
@@ -46,6 +52,7 @@ class _Completion:
         self.requests.append(request)
         if request.operation == "verification_reduce":
             from app.tests.test_attachment_semantic_entailment_verifier import checklist_response
+
             return checklist_response(json.dumps(self._response), request)
         return json.dumps(self._response)
 
@@ -280,12 +287,17 @@ def test_targeted_semantic_answer_is_strictly_bound_to_selected_evidence() -> No
 
 
 @pytest.mark.parametrize("supported", (True, False))
-def test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_reason(supported) -> None:
+def test_targeted_answer_uses_real_attachment_verifier_and_preserves_refusal_reason(
+    supported,
+) -> None:
     request = _request()
     evidence_id = request.evidence.items[0].evidence_id
-    answer = _Completion({"claims": [{"text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]})
-    check = _Completion({"outcome": "supported" if supported else "unsupported",
-                         "evidence_scope": "supplied_group"})
+    answer = _Completion(
+        {"claims": [{"text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]}
+    )
+    check = _Completion(
+        {"outcome": "supported" if supported else "unsupported", "evidence_scope": "supplied_group"}
+    )
     outcome = AttachmentTargetedAnalysisCoordinator(
         strategy=AttachmentTargetedAnalysisStrategy(answer),
         verifier=ClaimVerifierV2(semantic_verifier=AttachmentSemanticEntailmentVerifier(check)),
@@ -309,15 +321,35 @@ def test_targeted_semantic_verifier_rejects_scope_drift_before_completion(tamper
     analysis_input = AnalysisHandoffServiceV2().prepare(_request()).analysis_input
     assert analysis_input is not None
     evidence_id = analysis_input.evidence.items[0].evidence_id
-    candidate = AttachmentTargetedAnalysisStrategy(_Completion({"claims": [{
-        "text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]})).propose(analysis_input).claims[0]
+    candidate = (
+        AttachmentTargetedAnalysisStrategy(
+            _Completion(
+                {"claims": [{"text": "双方另行书面约定违约责任。", "evidence_ids": [evidence_id]}]}
+            )
+        )
+        .propose(analysis_input)
+        .claims[0]
+    )
     evidence = analysis_input.evidence
     if tamper == "claim_source":
-        candidate = candidate.model_copy(update={"scope": candidate.scope.model_copy(update={"subject_refs": (ATTACHMENT_B,)})})
+        candidate = candidate.model_copy(
+            update={"scope": candidate.scope.model_copy(update={"subject_refs": (ATTACHMENT_B,)})}
+        )
     elif tamper == "retrieval_universe":
         item = evidence.items[0]
-        evidence = evidence.model_copy(update={"items": (item.model_copy(update={"candidate":
-            item.candidate.model_copy(update={"subject_refs": (ATTACHMENT_A,)})}),)})
+        evidence = evidence.model_copy(
+            update={
+                "items": (
+                    item.model_copy(
+                        update={
+                            "candidate": item.candidate.model_copy(
+                                update={"subject_refs": (ATTACHMENT_A,)}
+                            )
+                        }
+                    ),
+                )
+            }
+        )
     else:
         candidate = candidate.model_copy(update={"evidence_ids": ("evidence-outside-bundle",)})
     completion = _Completion({"outcome": "supported", "evidence_ids": [evidence_id]})
@@ -361,9 +393,7 @@ def test_targeted_handoff_rejects_changed_directive_or_foreign_plan(binding: str
     request = _request()
     values = request.model_dump(exclude={"schema_version", "content_hash"})
     if binding == "directive":
-        values["directive"] = request.directive.model_copy(
-            update={"goal_refs": ("goal-foreign",)}
-        )
+        values["directive"] = request.directive.model_copy(update={"goal_refs": ("goal-foreign",)})
         expected = "Routing Directive ref"
     else:
         values["directive_decision"] = request.directive_decision.model_copy(
@@ -399,7 +429,9 @@ def test_targeted_no_hit_is_a_refusal_not_a_negative_document_fact() -> None:
         {"goal_refs": ("goal-targeted-instance", "goal-foreign")},
     ),
 )
-def test_targeted_analysis_rejects_wrong_kind_or_non_singleton_goal(update: dict[str, object]) -> None:
+def test_targeted_analysis_rejects_wrong_kind_or_non_singleton_goal(
+    update: dict[str, object],
+) -> None:
     request = _request()
     directive = request.directive.model_copy(update=update)
     changed = AnalysisHandoffRequestV2.create(

@@ -12,17 +12,26 @@ from app.schemas.chat import ChatRequest
 @pytest.fixture
 def bound(tmp_path):
     store = AgentRunStore(tmp_path / "runs")
-    state, _ = store.bind("owner", ChatRequest(
-        message="synthetic request", session_id="session",
-        client_correlation_id="attempt-test", expected_session_revision=0,
-    ), 300)
+    state, _ = store.bind(
+        "owner",
+        ChatRequest(
+            message="synthetic request",
+            session_id="session",
+            client_correlation_id="attempt-test",
+            expected_session_revision=0,
+        ),
+        300,
+    )
     return store, state["run_id"]
 
 
 def operation(identity, status="running"):
     return {
-        "operation_id": "op-" + identity * 16, "kind": "analyze", "label": "模型调用",
-        "status": status, "started_at": datetime.now(UTC).isoformat(),
+        "operation_id": "op-" + identity * 16,
+        "kind": "analyze",
+        "label": "模型调用",
+        "status": status,
+        "started_at": datetime.now(UTC).isoformat(),
     }
 
 
@@ -64,10 +73,17 @@ def test_stale_progress_before_any_snapshot_is_ignored(bound):
     store, run_id = bound
     store.update(run_id, attempt=1, status="recovering")
     before = store.read(run_id)
-    assert publish_progress(
-        store, run_id, "old-request", "analysis", operation=operation("a"),
-        expected_attempt=0,
-    ) is None
+    assert (
+        publish_progress(
+            store,
+            run_id,
+            "old-request",
+            "analysis",
+            operation=operation("a"),
+            expected_attempt=0,
+        )
+        is None
+    )
     after = store.read(run_id)
     assert "execution_progress" not in after and "progress_attempt" not in after
     assert "progress_operation_ids" not in after
@@ -77,19 +93,34 @@ def test_stale_progress_before_any_snapshot_is_ignored(bound):
 def test_late_old_operation_cannot_change_new_attempt_progress_or_events(bound):
     store, run_id = bound
     publish_progress(
-        store, run_id, "old-request", "analysis", operation=operation("a"),
+        store,
+        run_id,
+        "old-request",
+        "analysis",
+        operation=operation("a"),
         expected_attempt=0,
     )
     store.update(run_id, attempt=1, status="recovering")
     current = publish_progress(
-        store, run_id, "new-request", "analysis", operation=operation("b"),
+        store,
+        run_id,
+        "new-request",
+        "analysis",
+        operation=operation("b"),
         expected_attempt=1,
     )
     before = store.read(run_id)
-    assert publish_progress(
-        store, run_id, "old-request", "analysis", operation=operation("a", "completed"),
-        expected_attempt=0,
-    ) is None
+    assert (
+        publish_progress(
+            store,
+            run_id,
+            "old-request",
+            "analysis",
+            operation=operation("a", "completed"),
+            expected_attempt=0,
+        )
+        is None
+    )
     after = store.read(run_id)
     for key in ("execution_progress", "events", "progress_attempt", "progress_operation_ids"):
         assert after[key] == before[key]
@@ -98,22 +129,39 @@ def test_late_old_operation_cannot_change_new_attempt_progress_or_events(bound):
 
 
 @pytest.mark.parametrize("expected_attempt", [None, 0])
-def test_cancelled_terminal_progress_rejects_late_operation_without_new_event(bound, expected_attempt):
+def test_cancelled_terminal_progress_rejects_late_operation_without_new_event(
+    bound, expected_attempt
+):
     store, run_id = bound
     publish_progress(
-        store, run_id, "request", "analysis", operation=operation("a"),
+        store,
+        run_id,
+        "request",
+        "analysis",
+        operation=operation("a"),
         expected_attempt=expected_attempt,
     )
     store.update(run_id, status="cancelled")
     terminal = publish_progress(
-        store, run_id, "request", "execution", "cancelled",
+        store,
+        run_id,
+        "request",
+        "execution",
+        "cancelled",
         expected_attempt=expected_attempt,
     )
     before = store.read(run_id)
-    assert publish_progress(
-        store, run_id, "request", "analysis", operation=operation("a", "completed"),
-        expected_attempt=expected_attempt,
-    ) == terminal
+    assert (
+        publish_progress(
+            store,
+            run_id,
+            "request",
+            "analysis",
+            operation=operation("a", "completed"),
+            expected_attempt=expected_attempt,
+        )
+        == terminal
+    )
     after = store.read(run_id)
     assert after["events"] == before["events"]
     assert after["execution_progress"] == before["execution_progress"]
@@ -131,7 +179,11 @@ def test_real_old_worker_callback_cannot_publish_into_resumed_attempt(bound):
         if not release.wait(timeout=5):
             raise TimeoutError("old callback was not released")
         result = publish_progress(
-            store, run_id, "old-request", "analysis", operation=operation("a", "completed"),
+            store,
+            run_id,
+            "old-request",
+            "analysis",
+            operation=operation("a", "completed"),
             expected_attempt=0,
         )
         with pytest.raises(RuntimeError, match="^AGENT_ATTEMPT_CHANGED$"):
@@ -145,7 +197,11 @@ def test_real_old_worker_callback_cannot_publish_into_resumed_attempt(bound):
             store.update(run_id, attempt=1, status="recovering")
             store.reserve_model(run_id, expected_attempt=1)
             publish_progress(
-                store, run_id, "new-request", "analysis", operation=operation("b"),
+                store,
+                run_id,
+                "new-request",
+                "analysis",
+                operation=operation("b"),
                 expected_attempt=1,
             )
             before = store.read(run_id)

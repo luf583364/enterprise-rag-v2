@@ -9,9 +9,13 @@ from app.infrastructure.llm.model_runtime_scope import published_model_scope
 
 
 def test_published_understanding_passes_a_bounded_output_request():
-    settings = SimpleNamespace(flags=SimpleNamespace(
-        network_modes_v1=True, record_range_lookup_v1=False, lf_order_shipment_detail_v1=False,
-    ))
+    settings = SimpleNamespace(
+        flags=SimpleNamespace(
+            network_modes_v1=True,
+            record_range_lookup_v1=False,
+            lf_order_shipment_detail_v1=False,
+        )
+    )
     requests = []
 
     class Published:
@@ -19,7 +23,9 @@ def test_published_understanding_passes_a_bounded_output_request():
             requests.append((evidence.query, max_tokens))
             return "{}"
 
-    with published_model_scope(lambda purpose, _: Published() if purpose == "query_understanding" else None):
+    with published_model_scope(
+        lambda purpose, _: Published() if purpose == "query_understanding" else None
+    ):
         build_semantic_understander(settings).generate("把前面的结果改成表格。", [])
     assert requests == [("把前面的结果改成表格。", 8192)]
 

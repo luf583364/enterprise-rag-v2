@@ -151,8 +151,10 @@ class CrossEncoderReranker:
         )
 
     def _score(self, pairs: list[tuple[str, str]], *, timeout: float) -> list[float]:
-        raw = self._scorer(pairs) if self._scorer is not None else self._worker.score(
-            pairs, timeout=timeout
+        raw = (
+            self._scorer(pairs)
+            if self._scorer is not None
+            else self._worker.score(pairs, timeout=timeout)
         )
         scores = [float(score) for score in raw]
         if len(scores) != len(pairs) or not all(math.isfinite(score) for score in scores):

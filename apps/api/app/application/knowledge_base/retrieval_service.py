@@ -186,7 +186,9 @@ class RetrievalService:
             _guard_rerank_input()
             retrieved_count = len(pack.items)
             rerank_result = self._rerank_with_trace(query, pack.items, policy_bounded=False)
-            reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, effective_top_k)
+            reranked = _prioritize_subject_evidence(
+                rerank_result.items, required_subjects, effective_top_k
+            )
             if self._identifier_hybrid_enabled:
                 reranked = prioritize_identifier_matches(
                     query,
@@ -249,7 +251,9 @@ class RetrievalService:
         )
         retrieved = list(pack.items)
         rerank_input = self._selector.for_rerank(
-            _prioritize_subject_evidence(retrieved, required_subjects, min(budget.rerank_top_n, budget.context_top_n)),
+            _prioritize_subject_evidence(
+                retrieved, required_subjects, min(budget.rerank_top_n, budget.context_top_n)
+            ),
             budget,
         )
         identifier_context_tokens = max(
@@ -266,7 +270,9 @@ class RetrievalService:
             )
         _guard_rerank_input()
         rerank_result = self._rerank_with_trace(query, rerank_input.items)
-        reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, budget.context_top_n)
+        reranked = _prioritize_subject_evidence(
+            rerank_result.items, required_subjects, budget.context_top_n
+        )
         if self._identifier_hybrid_enabled:
             reranked = prioritize_identifier_matches(
                 query,
@@ -490,11 +496,13 @@ class RetrievalService:
         if required_subjects:
             # Preserve evidence of each required subject from the authorized recall pool.
             anchors = _subject_evidence(
-                list(unique_candidates.values()), required_subjects,
+                list(unique_candidates.values()),
+                required_subjects,
                 min(budget.context_top_n, global_top_n - len(protected)),
             )
             protected.update(
-                evidence_identity_key(item, require_lineage=require_knowledge_base_lineage) for item in anchors
+                evidence_identity_key(item, require_lineage=require_knowledge_base_lineage)
+                for item in anchors
             )
         rrf_started = time.monotonic()
         fused = reciprocal_rank_fusion(
@@ -518,7 +526,9 @@ class RetrievalService:
         dedup_latency_ms = max(0, int((time.monotonic() - dedup_started) * 1000))
 
         rerank_result = self._rerank_with_trace(query, deduped)
-        reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, budget.context_top_n)
+        reranked = _prioritize_subject_evidence(
+            rerank_result.items, required_subjects, budget.context_top_n
+        )
         if self._identifier_hybrid_enabled:
             reranked = prioritize_identifier_matches(
                 query,
@@ -975,7 +985,9 @@ class RetrievalService:
         return artifacts
 
 
-def _subject_evidence(items: list[EvidenceItem], subjects: tuple[str, ...], limit: int) -> list[EvidenceItem]:
+def _subject_evidence(
+    items: list[EvidenceItem], subjects: tuple[str, ...], limit: int
+) -> list[EvidenceItem]:
     missing = set(subjects)
     matches = []
     for item in items:
@@ -988,7 +1000,9 @@ def _subject_evidence(items: list[EvidenceItem], subjects: tuple[str, ...], limi
     return matches
 
 
-def _prioritize_subject_evidence(items: list[EvidenceItem], subjects: tuple[str, ...], limit: int) -> list[EvidenceItem]:
+def _prioritize_subject_evidence(
+    items: list[EvidenceItem], subjects: tuple[str, ...], limit: int
+) -> list[EvidenceItem]:
     anchors = _subject_evidence(items, subjects, limit)
     if not anchors:
         return items

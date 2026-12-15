@@ -96,5 +96,7 @@ def test_repeated_ingest_same_file_is_idempotent_for_vectors_and_table_facts():
     service.ingest(_job(), path="")
 
     assert len(first_ids) == vector_store.count(COLLECTION) == 5
-    assert {record.id for record in vector_store.list_by_file(COLLECTION, first.job.file_id)} == first_ids
+    assert {
+        record.id for record in vector_store.list_by_file(COLLECTION, first.job.file_id)
+    } == first_ids
     assert len(table_repo.all("kb1")) == 4

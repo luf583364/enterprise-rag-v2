@@ -43,8 +43,14 @@ class SupervisorChatModel(BoundedAgentModel):
 
 
 def create_supervisor_graph(
-    model, *, tools=(), system_prompt=None, checkpointer=None, middleware=(),
-    subagents=(), admit_task=lambda _: False,
+    model,
+    *,
+    tools=(),
+    system_prompt=None,
+    checkpointer=None,
+    middleware=(),
+    subagents=(),
+    admit_task=lambda _: False,
 ):
     for package, expected in _VERSIONS.items():
         if version(package) != expected:
@@ -56,22 +62,36 @@ def create_supervisor_graph(
     @wrap_tool_call
     async def enforce_supervisor_catalog(request, handler):
         call = request.tool_call
-        if call["name"] not in available and (call["name"] != "task" or not admit_task(call["args"])):
+        if call["name"] not in available and (
+            call["name"] != "task" or not admit_task(call["args"])
+        ):
             return ToolMessage(
-                content="SUPERVISOR_SCOPE_DENIED", status="error",
-                tool_call_id=call["id"], name=call["name"],
+                content="SUPERVISOR_SCOPE_DENIED",
+                status="error",
+                tool_call_id=call["id"],
+                name=call["name"],
             )
         return await handler(request)
 
     backend = StateBackend()
-    deny_files = [FilesystemPermission(operations=["read", "write"], paths=["/", "/**"], mode="deny")]
+    deny_files = [
+        FilesystemPermission(operations=["read", "write"], paths=["/", "/**"], mode="deny")
+    ]
     filesystem = FilesystemMiddleware(
-        backend=backend, tools=["read_file"], permissions=deny_files,
-        offload_binary_content=False, tool_token_limit_before_evict=None,
+        backend=backend,
+        tools=["read_file"],
+        permissions=deny_files,
+        offload_binary_content=False,
+        tool_token_limit_before_evict=None,
         human_message_token_limit_before_evict=None,
     )
     return create_deep_agent(
-        model, tools=tools, system_prompt=system_prompt, checkpointer=checkpointer,
-        permissions=deny_files, backend=backend, subagents=subagents,
+        model,
+        tools=tools,
+        system_prompt=system_prompt,
+        checkpointer=checkpointer,
+        permissions=deny_files,
+        backend=backend,
+        subagents=subagents,
         middleware=[filesystem, enforce_supervisor_catalog, *middleware],
     )

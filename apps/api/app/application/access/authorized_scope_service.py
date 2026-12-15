@@ -86,7 +86,9 @@ from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryProvider,
     SourceBindingVersionedScopeRegistryProvider,
 )
-from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
 from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID, LF_SALES_SOURCE_ID
 from app.domain.db.slots import DbQueryType
 
@@ -683,7 +685,9 @@ class AuthorizedScopeService:
         _registry_snapshot: AgentRunRegistry | None = None,
     ) -> AuthorizedScopeGrant:
         if lf_subject_ref is not None:
-            from app.application.data_services.lf_runtime_closure import lf_runtime_versions_for_source
+            from app.application.data_services.lf_runtime_closure import (
+                lf_runtime_versions_for_source,
+            )
 
             source_id = lf_authorization_source(lf_subject_ref)
             assert source_id is not None
@@ -707,7 +711,13 @@ class AuthorizedScopeService:
         authorized_entities: set[str] = set()
         entity_limited = False
         uses_policy_refs = False
-        from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, DETAIL_SOURCES, DETAIL_ROW_POLICY, detail_field_policy
+        from app.domain.db.lf_order_detail import (
+            DETAIL_GOAL_RULES,
+            DETAIL_SOURCES,
+            DETAIL_ROW_POLICY,
+            detail_field_policy,
+        )
+
         detail_fields = set()
         structured_file_lookup_authorized = False
         temporary_attachment_scope = None
@@ -831,9 +841,18 @@ class AuthorizedScopeService:
 
                     authorized_capabilities.add(ORDER_RANGE_CAPABILITY)
             elif goal_type in DETAIL_GOAL_RULES:
-                if (not self._lf_detail_rule_access or requested_resource_scope
-                        or not set(requested_goals).issubset(set(DETAIL_GOAL_RULES) | (
-                            {"knowledge.question_answer"} if self._product_linkage_enabled else set()))):
+                if (
+                    not self._lf_detail_rule_access
+                    or requested_resource_scope
+                    or not set(requested_goals).issubset(
+                        set(DETAIL_GOAL_RULES)
+                        | (
+                            {"knowledge.question_answer"}
+                            if self._product_linkage_enabled
+                            else set()
+                        )
+                    )
+                ):
                     continue
                 rule_id = DETAIL_GOAL_RULES[goal_type]
                 try:
@@ -923,7 +942,10 @@ class AuthorizedScopeService:
                 else ()
             )
             if detail_fields:
-                row_policy_refs, field_policy_refs = (DETAIL_ROW_POLICY,), tuple(sorted(detail_fields))
+                row_policy_refs, field_policy_refs = (
+                    (DETAIL_ROW_POLICY,),
+                    tuple(sorted(detail_fields)),
+                )
             limitation_codes = tuple(sorted(limitations))
             denied_reason_codes = ()
 
@@ -1743,11 +1765,18 @@ class AuthorizedScopeService:
             if item.source_binding is not None
         }
         from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, DETAIL_SOURCES
+
         detail_pair = bool(self._lf_detail_rule_access) and all(
-            (self._product_linkage_enabled and goal.goal_type == "knowledge.question_answer"
-             and by_id[goal.candidate_id].source_binding is None) or
-            (goal.goal_type in DETAIL_GOAL_RULES and by_id[goal.candidate_id].source_binding is not None
-            and by_id[goal.candidate_id].source_binding.binding_id == DETAIL_SOURCES[DETAIL_GOAL_RULES[goal.goal_type]]
+            (
+                self._product_linkage_enabled
+                and goal.goal_type == "knowledge.question_answer"
+                and by_id[goal.candidate_id].source_binding is None
+            )
+            or (
+                goal.goal_type in DETAIL_GOAL_RULES
+                and by_id[goal.candidate_id].source_binding is not None
+                and by_id[goal.candidate_id].source_binding.binding_id
+                == DETAIL_SOURCES[DETAIL_GOAL_RULES[goal.goal_type]]
             )
             for goal in goals
         )

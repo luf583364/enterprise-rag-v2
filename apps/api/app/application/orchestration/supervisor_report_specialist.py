@@ -19,14 +19,23 @@ class ReportAssignment(TypedDict):
 
 
 async def stream_standard_report(
-    assignment: ReportAssignment, *, plan: SupervisorTaskPlanV1, envelope, request,
-    execute: Callable[[], AsyncIterator], check: Callable, record: Callable[[str], None],
+    assignment: ReportAssignment,
+    *,
+    plan: SupervisorTaskPlanV1,
+    envelope,
+    request,
+    execute: Callable[[], AsyncIterator],
+    check: Callable,
+    record: Callable[[str], None],
 ):
     async def generate(state: ReportAssignment):
         check()
         plan.require_current(envelope, request)
-        if (state["plan_hash"] != plan.content_hash or not state["goal_id"]
-                or state["goal_id"] != plan.report_specialist_goal):
+        if (
+            state["plan_hash"] != plan.content_hash
+            or not state["goal_id"]
+            or state["goal_id"] != plan.report_specialist_goal
+        ):
             raise PermissionError("SUPERVISOR_REPORT_ASSIGNMENT_CHANGED")
         writer = get_stream_writer()
         record("entered")
@@ -36,14 +45,21 @@ async def stream_standard_report(
                 check()
                 if done:
                     raise ValueError("SUPERVISOR_REPORT_EVENT_AFTER_DONE")
-                if (isinstance(event, (AnswerViewEvent, ReportSummaryEvent))
-                        and event.view_model.request_id != envelope.request_context.request_id):
+                if (
+                    isinstance(event, (AnswerViewEvent, ReportSummaryEvent))
+                    and event.view_model.request_id != envelope.request_context.request_id
+                ):
                     raise ValueError("SUPERVISOR_REPORT_REQUEST_CHANGED")
                 if isinstance(event, AnswerViewEvent):
                     artifacts = event.view_model.artifacts
-                    ready = any(item.kind == "report" and item.status == "ready" for item in artifacts)
-                    failed = failed or event.view_model.status == "failed" or any(
-                        item.status == "failed" for item in artifacts)
+                    ready = any(
+                        item.kind == "report" and item.status == "ready" for item in artifacts
+                    )
+                    failed = (
+                        failed
+                        or event.view_model.status == "failed"
+                        or any(item.status == "failed" for item in artifacts)
+                    )
                     refused = refused or event.view_model.status == "refused"
                 elif isinstance(event, ErrorEvent):
                     failed = True

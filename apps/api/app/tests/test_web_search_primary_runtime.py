@@ -129,10 +129,16 @@ def test_web_search_primary_delivers_public_web_answer_and_citations(history_rev
         network_context=network_context,
         enabled=lambda: True,
         runtime_data_profile_id="public-web-v1",
-        analysis_factory=lambda evidence: WebSearchAnswerAnalysis(Completion([{
-            "evidence_id": evidence.evidence.items[0].evidence_id,
-            "excerpt": "Official Python documentation",
-        }])),
+        analysis_factory=lambda evidence: WebSearchAnswerAnalysis(
+            Completion(
+                [
+                    {
+                        "evidence_id": evidence.evidence.items[0].evidence_id,
+                        "excerpt": "Official Python documentation",
+                    }
+                ]
+            )
+        ),
         clock=lambda: NOW,
     )
 
@@ -181,22 +187,34 @@ def test_web_search_primary_preserves_browser_execution_failure() -> None:
     assert captured.value.terminal_stage == "execution"
 
 
-@pytest.mark.parametrize("configured, code", [
-    (False, "WEB_SEARCH_ANSWER_PROVIDER_UNAVAILABLE"),
-    (True, "WEB_SEARCH_ANSWER_UNCONFIRMED"),
-])
+@pytest.mark.parametrize(
+    "configured, code",
+    [
+        (False, "WEB_SEARCH_ANSWER_PROVIDER_UNAVAILABLE"),
+        (True, "WEB_SEARCH_ANSWER_UNCONFIRMED"),
+    ],
+)
 def test_web_search_primary_never_returns_first_hit_when_analysis_is_unavailable(configured, code):
     envelope, packet, route, grant, network_context, session = _runtime_inputs()
     primary = WebSearchPrimary(
-        registry=_registry(), evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
-        provider=_FixedBingProvider(session=session), network=_Network(),
-        network_context=network_context, enabled=lambda: True,
-        runtime_data_profile_id="public-web-v1", clock=lambda: NOW,
-        analysis_factory=(lambda evidence: WebSearchAnswerAnalysis(Completion([]))) if configured else None,
+        registry=_registry(),
+        evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
+        provider=_FixedBingProvider(session=session),
+        network=_Network(),
+        network_context=network_context,
+        enabled=lambda: True,
+        runtime_data_profile_id="public-web-v1",
+        clock=lambda: NOW,
+        analysis_factory=(lambda evidence: WebSearchAnswerAnalysis(Completion([])))
+        if configured
+        else None,
     )
     with pytest.raises(WebSearchPrimaryError) as captured:
-        asyncio.run(primary.run(query_envelope=envelope, context_packet=packet,
-                                route_plan=route, grant=grant))
+        asyncio.run(
+            primary.run(
+                query_envelope=envelope, context_packet=packet, route_plan=route, grant=grant
+            )
+        )
     assert captured.value.code == code
     assert captured.value.terminal_stage == "analysis"
     assert captured.value.execution_invoked is True
@@ -253,7 +271,9 @@ def test_chat_web_search_runtime_missing_fails_closed_and_projects_chat_route(
         def resolve(self, **_kwargs):
             return resolution
 
-    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
+    monkeypatch.setattr(
+        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
+    )
     monkeypatch.setattr(
         "app.application.conversation.chat_service._conversation_memory_actions_enabled",
         lambda: True,

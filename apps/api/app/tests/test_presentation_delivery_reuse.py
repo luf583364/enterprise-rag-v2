@@ -23,12 +23,12 @@ def test_presentation_reuse_flag_defaults_off_and_is_mirrored():
 
     root = Path(__file__).resolve().parents[4]
     assert FeatureFlags(_env_file=None).presentation_delivery_reuse_v1 is False
-    assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in (
-        root / ".env.example"
-    ).read_text(encoding="utf8")
-    assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in (
-        root / ".env"
-    ).read_text(encoding="utf8")
+    assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in (root / ".env.example").read_text(
+        encoding="utf8"
+    )
+    assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in (root / ".env").read_text(
+        encoding="utf8"
+    )
     for filename in ("application.local.yaml", "application.example.yaml"):
         assert "presentation_delivery_reuse_v1: false" in (
             root / "apps/api/config" / filename
@@ -54,13 +54,28 @@ def test_history_filters_internal_presentation_binding_without_changing_saved_re
     from app.domain.context.session_store import StoredConversationMessage
 
     view = _view()
-    binding = {"schema_version": "presentation-access-binding.v1", "actor_context": {"actor_id": "owner"}}
-    saved = {"version": "message-structured-result.v2",
-             "answer_view_model": view.model_dump(mode="json"), "presentation_access_binding": binding}
+    binding = {
+        "schema_version": "presentation-access-binding.v1",
+        "actor_context": {"actor_id": "owner"},
+    }
+    saved = {
+        "version": "message-structured-result.v2",
+        "answer_view_model": view.model_dump(mode="json"),
+        "presentation_access_binding": binding,
+    }
     record = StoredConversationMessage(
-        message_id="message-1", session_id="session-1", role="assistant", content="Answer",
-        citations=[], structured_result=saved, request_id=view.request_id, ordinal=1,
-        actor_id="owner", idempotency_key=None, delivery_status="complete", error_code=None,
+        message_id="message-1",
+        session_id="session-1",
+        role="assistant",
+        content="Answer",
+        citations=[],
+        structured_result=saved,
+        request_id=view.request_id,
+        ordinal=1,
+        actor_id="owner",
+        idempotency_key=None,
+        delivery_status="complete",
+        error_code=None,
         created_at="2026-12-03T00:00:00Z",
     )
     public = _to_message_dto(record).model_dump(mode="json")
@@ -71,10 +86,14 @@ def test_history_filters_internal_presentation_binding_without_changing_saved_re
 
 @pytest.mark.parametrize("layout", ["intro", "leading", "trailing"])
 @pytest.mark.parametrize("delivery_status", ["complete", "failed"])
-def test_goal_history_moves_only_its_own_legacy_notice_without_rewriting_storage(layout, delivery_status):
+def test_goal_history_moves_only_its_own_legacy_notice_without_rewriting_storage(
+    layout, delivery_status
+):
     from app.api.sessions import _to_message_dto
     from app.application.delivery.goal_delivery_projection import (
-        DOCUMENT_DATE_NOTICE, LEGACY_DATE_ONLY_INTRO, LEGACY_DOCUMENT_DATE_NOTICE,
+        DOCUMENT_DATE_NOTICE,
+        LEGACY_DATE_ONLY_INTRO,
+        LEGACY_DOCUMENT_DATE_NOTICE,
         reflow_goal_delivery_history,
     )
     from app.domain.agent_run.answer_view_model import AnswerViewModelV1, SummaryBlockV1
@@ -83,19 +102,37 @@ def test_goal_history_moves_only_its_own_legacy_notice_without_rewriting_storage
 
     original = _view()
     summary = next(block for block in original.blocks if isinstance(block, SummaryBlockV1))
-    body = (LEGACY_DATE_ONLY_INTRO + "\n\n" if layout == "intro" else "") + LEGACY_DOCUMENT_DATE_NOTICE + "\n\n" + summary.body
+    body = (
+        (LEGACY_DATE_ONLY_INTRO + "\n\n" if layout == "intro" else "")
+        + LEGACY_DOCUMENT_DATE_NOTICE
+        + "\n\n"
+        + summary.body
+    )
     if layout == "trailing":
         body = summary.body + "\n\n> " + DOCUMENT_DATE_NOTICE
     view = AnswerViewModelV1.create(
         **original.model_dump(exclude={"blocks", "view_model_id", "status"}),
-        view_model_id="goal-answer-synthetic", status="partial",
+        view_model_id="goal-answer-synthetic",
+        status="partial",
         blocks=(summary.model_copy(update={"body": body}),),
     )
-    saved = {"version": "message-structured-result.v2", "answer_view_model": view.model_dump(mode="json")}
+    saved = {
+        "version": "message-structured-result.v2",
+        "answer_view_model": view.model_dump(mode="json"),
+    }
     record = StoredConversationMessage(
-        message_id="message-1", session_id="session-1", role="assistant", content=body,
-        citations=[], structured_result=saved, request_id=view.request_id, ordinal=1,
-        actor_id="owner", idempotency_key=None, delivery_status=delivery_status, error_code=None,
+        message_id="message-1",
+        session_id="session-1",
+        role="assistant",
+        content=body,
+        citations=[],
+        structured_result=saved,
+        request_id=view.request_id,
+        ordinal=1,
+        actor_id="owner",
+        idempotency_key=None,
+        delivery_status=delivery_status,
+        error_code=None,
         created_at="2026-12-03T00:00:00Z",
     )
     before = view.model_dump_json()
@@ -152,9 +189,7 @@ def test_presentation_reuse_rebinds_delivery_identity_without_changing_citations
     assert projection.text
 
 
-def test_chat_presentation_followup_requires_persisted_access_binding(
-    tmp_path, monkeypatch
-):
+def test_chat_presentation_followup_requires_persisted_access_binding(tmp_path, monkeypatch):
     service = _service(tmp_path)
     service.create_session(session_type="qa", title="QA", session_id="session-1")
     view = _view()

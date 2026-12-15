@@ -76,7 +76,9 @@ def test_rank_prefers_direct_description_of_explicit_short_name():
         == "星远装备股份有限公司成立于1996年。"
     )
     assert rank_preview_candidates("介绍一下星远（南城）设备厂。", [child, parent])[0][0] == child
-    assert rank_preview_candidates("介绍一下星远装备股份有限公司。", [child, parent])[0][0] == parent
+    assert (
+        rank_preview_candidates("介绍一下星远装备股份有限公司。", [child, parent])[0][0] == parent
+    )
     assert rank_preview_candidates("介绍一下星远？", [child, parent, competing]) == (
         [child, parent, competing],
         None,
@@ -90,17 +92,27 @@ def test_rank_prefers_direct_description_of_explicit_short_name():
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
 def test_identifier_preview_reserves_room_for_other_authorized_files(tmp_path, backend):
     store = (
-        InMemoryVectorStore() if backend == "memory"
+        InMemoryVectorStore()
+        if backend == "memory"
         else SqliteVectorStore(_session_factory(tmp_path / "records.db"))
     )
-    store.upsert("c", [
-        VectorRecord(id=key, text="试样规格 12K", metadata={"kb_id": kb, "file_id": file_id})
-        for key, file_id, kb in (
-            ("a1", "a", "kb"), ("a2", "a", "kb"), ("b1", "b", "kb"), ("0", "c", "other"),
-        )
-    ])
+    store.upsert(
+        "c",
+        [
+            VectorRecord(id=key, text="试样规格 12K", metadata={"kb_id": kb, "file_id": file_id})
+            for key, file_id, kb in (
+                ("a1", "a", "kb"),
+                ("a2", "a", "kb"),
+                ("b1", "b", "kb"),
+                ("0", "c", "other"),
+            )
+        ],
+    )
     where = {"kb_id": "kb"}
-    assert [hit.record.id for hit in store.query_identifiers("c", "12K", top_k=2, where=where)] == ["a1", "a2"]
+    assert [hit.record.id for hit in store.query_identifiers("c", "12K", top_k=2, where=where)] == [
+        "a1",
+        "a2",
+    ]
     hits = store.query_identifiers("c", "12K", top_k=2, where=where, diversify_sources=True)
     assert [hit.record.id for hit in hits] == ["a1", "b1"]
 
@@ -108,25 +120,40 @@ def test_identifier_preview_reserves_room_for_other_authorized_files(tmp_path, b
 def test_preview_prefers_fields_that_support_the_requested_correspondence():
     row = EvidenceItem(
         text="headers: 型号 / 规格\nrow: 型号=样品A; 规格=12K",
-        source_type="chunk", kb_id="kb", file_id="first", table_id="t", row_id="r1",
+        source_type="chunk",
+        kb_id="kb",
+        file_id="first",
+        table_id="t",
+        row_id="r1",
     )
-    comparison = row.model_copy(update={
-        "text": "headers: 样品甲 / 样品乙\nrow: 样品甲=12K; 样品乙=12K",
-        "file_id": "second",
-    })
-    mention = row.model_copy(update={"text": "目录：表中标有 12K 的那一行及其对应型号。", "row_id": None})
-    ranked, _ = rank_preview_candidates("表中标有 12K 的那一行，对应型号是什么？", [mention, row, comparison])
+    comparison = row.model_copy(
+        update={
+            "text": "headers: 样品甲 / 样品乙\nrow: 样品甲=12K; 样品乙=12K",
+            "file_id": "second",
+        }
+    )
+    mention = row.model_copy(
+        update={"text": "目录：表中标有 12K 的那一行及其对应型号。", "row_id": None}
+    )
+    ranked, _ = rank_preview_candidates(
+        "表中标有 12K 的那一行，对应型号是什么？", [mention, row, comparison]
+    )
     assert ranked == [comparison, row, mention]
 
 
 def test_direct_preview_uses_subject_description_after_report_title():
     item = EvidenceItem(
         text="星远设备有限公司扩建项目\n报告编号：01\n单位情况：星远设备有限公司，成立于2023年。母公司成立于1996年。",
-        source_type="chunk", kb_id="kb", file_id="report",
+        source_type="chunk",
+        kb_id="kb",
+        file_id="report",
     )
     query = "介绍一下星远设备有限公司。"
     ranked, subject = rank_preview_candidates(query, [item])
-    assert _citations(query, ranked, subject)[0].focus_text == "单位情况：星远设备有限公司，成立于2023年。"
+    assert (
+        _citations(query, ranked, subject)[0].focus_text
+        == "单位情况：星远设备有限公司，成立于2023年。"
+    )
 
 
 @pytest.mark.parametrize("read", ["inspect", "lexical", "identifier"])

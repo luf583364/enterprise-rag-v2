@@ -10,10 +10,13 @@ from app.tests.test_delivery_planner_v1 import _delivery_case
 
 
 def test_attachment_projection_preserves_explicit_steps_and_unordered_facts():
-    steps = AttachmentDocumentContentV2(slot="finding", items=[
-        {"text": "3. 核对批次", "children": ["缺单则暂停"]},
-        "4. 登记实收数量",
-    ])
+    steps = AttachmentDocumentContentV2(
+        slot="finding",
+        items=[
+            {"text": "3. 核对批次", "children": ["缺单则暂停"]},
+            "4. 登记实收数量",
+        ],
+    )
     assert _document_text(steps.claim_text) == "3. 核对批次\n   - 缺单则暂停\n4. 登记实收数量"
     facts = AttachmentDocumentContentV2(slot="finding", items=["室内试用", "先检查外观"])
     assert _document_text(facts.claim_text) == "- 室内试用\n- 先检查外观"

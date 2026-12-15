@@ -27,7 +27,11 @@ NOW = datetime(2026, 8, 28, tzinfo=UTC)
 def test_full_text_topics_include_entire_revision_and_use_model_result():
     source = "# 总则\n" + "业务范围\n" * 6000 + "附录：受理流程"
     body = candidate_topic_full_text(
-        source.encode(), file_id="candidate", file_name="rules.md", content_type="text/markdown", local_router=None,
+        source.encode(),
+        file_id="candidate",
+        file_name="rules.md",
+        content_type="text/markdown",
+        local_router=None,
     )
 
     class CheckingGenerator:
@@ -111,21 +115,34 @@ class _Evidence:
 def test_topic_excerpts_can_reuse_only_the_same_revision_from_active_index() -> None:
     active = _content("考勤.png", "出差.png")
     first, second = active.manifest
-    pending = active.model_copy(update={
-        "content_version_id": "candidate-2",
-        "manifest": (first, second.model_copy(update={"revision_id": "replaced", "revision_number": 2})),
-    })
+    pending = active.model_copy(
+        update={
+            "content_version_id": "candidate-2",
+            "manifest": (
+                first,
+                second.model_copy(update={"revision_id": "replaced", "revision_number": 2}),
+            ),
+        }
+    )
 
     class ActiveVectors:
         def list_by_file(self, collection, document_id, *, kb_id):
-            return _Evidence(active).records_for_document(kb_id, document_id) if collection == "sealed" else ()
+            return (
+                _Evidence(active).records_for_document(kb_id, document_id)
+                if collection == "sealed"
+                else ()
+            )
 
     reader = VectorStoreProfileEvidenceReader(
-        ActiveVectors(), ingestion_collection_for_kb=lambda _: "ingestion",
+        ActiveVectors(),
+        ingestion_collection_for_kb=lambda _: "ingestion",
         query_collection_for_kb=lambda _: "legacy",
     )
     excerpts = reader.topic_excerpts(
-        pending, pending.manifest, active_content=active, release_collection="sealed",
+        pending,
+        pending.manifest,
+        active_content=active,
+        release_collection="sealed",
     )
     assert tuple(excerpts) == (first.document_id,)
     assert excerpts[first.document_id]
@@ -139,11 +156,16 @@ def test_topic_excerpts_can_reuse_only_the_same_revision_from_active_index() -> 
         return (VectorRecord(id="stale", text="旧版资料", metadata=stale[0].metadata), *current)
 
     reader = VectorStoreProfileEvidenceReader(
-        ActiveVectors(), ingestion_collection_for_kb=lambda _: "ingestion",
-        query_collection_for_kb=lambda _: "legacy", local_candidate_records=local_records,
+        ActiveVectors(),
+        ingestion_collection_for_kb=lambda _: "ingestion",
+        query_collection_for_kb=lambda _: "legacy",
+        local_candidate_records=local_records,
     )
     excerpts = reader.topic_excerpts(
-        pending, pending.manifest, active_content=active, release_collection="sealed",
+        pending,
+        pending.manifest,
+        active_content=active,
+        release_collection="sealed",
     )
     assert calls == ["replaced"]
     assert tuple(excerpts) == (first.document_id, second.document_id)

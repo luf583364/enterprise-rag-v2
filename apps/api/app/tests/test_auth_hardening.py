@@ -21,8 +21,13 @@ def test_activity_ip_uses_server_resolved_peer_instead_of_raw_forwarded_header()
     from starlette.requests import Request
     from app.api.identity import _client_ip
 
-    request = Request({"type": "http", "client": ("192.0.2.10", 12345),
-                       "headers": [(b"x-forwarded-for", b"203.0.113.7")]})
+    request = Request(
+        {
+            "type": "http",
+            "client": ("192.0.2.10", 12345),
+            "headers": [(b"x-forwarded-for", b"203.0.113.7")],
+        }
+    )
     assert _client_ip(request) == "192.0.2.10"
 
 
@@ -234,8 +239,12 @@ def test_staging_login_and_cookie_writes_require_https_from_trusted_proxy(tmp_pa
     from app.core.config import Settings, get_settings
 
     identity, _ = service(tmp_path)
-    settings = Settings(_env_file=None, app_env="staging", auth_cookie_secure=True,
-                        cors_origins="https://testserver")
+    settings = Settings(
+        _env_file=None,
+        app_env="staging",
+        auth_cookie_secure=True,
+        cors_origins="https://testserver",
+    )
     app = FastAPI()
     app.include_router(routes.router)
     app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="192.0.2.1")
@@ -249,10 +258,16 @@ def test_staging_login_and_cookie_writes_require_https_from_trusted_proxy(tmp_pa
 
     credentials = {"username": "admin", "password": PASSWORD}
     with TestClient(app, client=("192.0.2.2", 1234)) as direct:
-        for headers in ({"Origin": "http://testserver"}, {},
-                        {"Origin": "https://testserver", "X-Forwarded-Proto": "https"}):
+        for headers in (
+            {"Origin": "http://testserver"},
+            {},
+            {"Origin": "https://testserver", "X-Forwarded-Proto": "https"},
+        ):
             response = direct.post("/api/auth/login", json=credentials, headers=headers)
-            assert response.status_code == 403 and response.json()["detail"]["code"] == "https_required"
+            assert (
+                response.status_code == 403
+                and response.json()["detail"]["code"] == "https_required"
+            )
             assert "set-cookie" not in response.headers
         with identity.store._sessions() as db:
             assert db.scalar(select(func.count()).select_from(AuthSessionRow)) == 0
@@ -263,7 +278,10 @@ def test_staging_login_and_cookie_writes_require_https_from_trusted_proxy(tmp_pa
         assert login.status_code == 200 and login.cookies.get("v2_session")
         cookie = {"Cookie": f"v2_session={login.cookies['v2_session']}"}
         assert proxy.post("/write", json={}, headers=forwarded | cookie).status_code == 200
-        assert proxy.post("/write", json={}, headers=cookie).json()["detail"]["code"] == "https_required"
+        assert (
+            proxy.post("/write", json={}, headers=cookie).json()["detail"]["code"]
+            == "https_required"
+        )
         response = proxy.post("/api/auth/logout", headers=cookie)
         assert response.status_code == 403 and "set-cookie" not in response.headers
         assert proxy.post("/api/auth/logout", headers=forwarded | cookie).status_code == 200

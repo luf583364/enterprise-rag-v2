@@ -7,7 +7,9 @@ from collections import Counter
 _HAN_RUN = re.compile(r"[\u3400-\u9fff]+")
 _WORDS = re.compile(r"[a-z0-9]+(?:[-./][a-z0-9]+)*", re.I)
 # Remove request framing only from lexical scoring; never rewrite the execution query.
-_REQUEST_PREFIX = re.compile(r"^(?:(?:请问|请帮我|帮我|麻烦你|麻烦|我想了解|我想知道|介绍一下|介绍下|了解一下|简单说说|请介绍|请说明)\s*)+")
+_REQUEST_PREFIX = re.compile(
+    r"^(?:(?:请问|请帮我|帮我|麻烦你|麻烦|我想了解|我想知道|介绍一下|介绍下|了解一下|简单说说|请介绍|请说明)\s*)+"
+)
 
 
 def lexical_query_text(query: str) -> str:
@@ -17,7 +19,9 @@ def lexical_query_text(query: str) -> str:
 def _terms(text: str) -> list[str]:
     words = _WORDS.findall(text.lower())
     for run in _HAN_RUN.findall(text):
-        words.extend([run] if len(run) == 1 else [left + right for left, right in zip(run, run[1:])])
+        words.extend(
+            [run] if len(run) == 1 else [left + right for left, right in zip(run, run[1:])]
+        )
     return words
 
 
@@ -30,17 +34,23 @@ def lexical_scores(query: str, texts: list[str]) -> list[float]:
     lengths = [sum(document.values()) for document in documents]
     average = sum(lengths) / len(lengths) or 1.0
     frequencies = Counter(term for document in documents for term in terms & document.keys())
-    idf = {term: math.log(1 + (len(texts) - count + 0.5) / (count + 0.5))
-           for term, count in frequencies.items()}
+    idf = {
+        term: math.log(1 + (len(texts) - count + 0.5) / (count + 0.5))
+        for term, count in frequencies.items()
+    }
     scores = []
     for document, length in zip(documents, lengths, strict=True):
         matched = terms & document.keys()
         if _HAN_RUN.search(query) and len(terms) > 2 and len(matched) < 2:
             scores.append(0.0)
             continue
-        score = sum(idf[term] * document[term] * 2.2 /
-                    (document[term] + 1.2 * (0.25 + 0.75 * length / average))
-                    for term in sorted(matched))
+        score = sum(
+            idf[term]
+            * document[term]
+            * 2.2
+            / (document[term] + 1.2 * (0.25 + 0.75 * length / average))
+            for term in sorted(matched)
+        )
         scores.append(score / (1 + score))
     return scores
 

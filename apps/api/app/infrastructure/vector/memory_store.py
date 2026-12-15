@@ -175,8 +175,11 @@ class InMemoryVectorStore(VectorStore):
         )
 
     def query_terms(self, collection, query, terms, *, top_k, where):
-        records = (record for record in self._collections.get(collection, {}).values()
-                   if _matches(record.metadata, where))
+        records = (
+            record
+            for record in self._collections.get(collection, {}).values()
+            if _matches(record.metadata, where)
+        )
         return term_candidates(records, query, terms, top_k)
 
     def query_identifiers(
@@ -275,7 +278,9 @@ class InMemoryVectorStore(VectorStore):
         self, collection: str, record_ids: tuple[str, ...], *, kb_id: str
     ) -> list[VectorRecord]:
         records = self._collections.get(collection, {})
-        return [records[(kb_id, record_id)] for record_id in record_ids if (kb_id, record_id) in records]
+        return [
+            records[(kb_id, record_id)] for record_id in record_ids if (kb_id, record_id) in records
+        ]
 
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
         embeddings = self._embeddings.get(collection, {})
@@ -323,9 +328,14 @@ class InMemoryVectorStore(VectorStore):
     ) -> list[ScoredRecord]:
         bucket = self._collections.get(collection, {})
         records = [record for record in bucket.values() if _matches(record.metadata, where)]
-        scored = [ScoredRecord(record=record, score=score) for record, score in zip(
-            records, lexical_scores(text, [record.text for record in records]), strict=True,
-        )]
+        scored = [
+            ScoredRecord(record=record, score=score)
+            for record, score in zip(
+                records,
+                lexical_scores(text, [record.text for record in records]),
+                strict=True,
+            )
+        ]
         scored = [item for item in scored if item.score > 0]
         scored.sort(key=lambda item: item.score, reverse=True)
         return scored[:top_k]

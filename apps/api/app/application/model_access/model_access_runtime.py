@@ -74,10 +74,7 @@ class PublishedModelSnapshot:
                 ),
                 None,
             )
-            if (
-                selected is None
-                or default_model is None
-            ):
+            if selected is None or default_model is None:
                 raise PurposeModelUnavailable()
             binding = binding.model_copy(
                 update={
@@ -123,12 +120,18 @@ class PublishedModelSnapshot:
         return connection, model, binding
 
     def policy_bindings(
-        self, method: AnswerMethod, answer_model_entry_id: str | None = None, *, include_document_topics: bool = False
+        self,
+        method: AnswerMethod,
+        answer_model_entry_id: str | None = None,
+        *,
+        include_document_topics: bool = False,
     ) -> tuple[PurposeDestinationBindingV1, ...]:
         mode = "intranet" if method == "intranet" else "connected"
         result = []
         for item in self.release.purpose_bindings:
-            if item.network_mode != mode or (item.purpose_id == "document_topics" and not include_document_topics):
+            if item.network_mode != mode or (
+                item.purpose_id == "document_topics" and not include_document_topics
+            ):
                 continue
             connection, model, binding = self.model_binding(
                 item.purpose_id, method, answer_model_entry_id

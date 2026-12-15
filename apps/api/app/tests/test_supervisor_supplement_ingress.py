@@ -27,11 +27,14 @@ from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.application.orchestration.knowledge_agent_exchange import KnowledgeAgentExchange
 from app.application.orchestration import knowledge_agent_exchange as exchange_module
 from app.application.orchestration.supervisor_goal_execution import SupervisorGoalExecution
-from app.application.orchestration.supervisor_knowledge_supplement import SupervisorKnowledgeSupplement
+from app.application.orchestration.supervisor_knowledge_supplement import (
+    SupervisorKnowledgeSupplement,
+)
 from app.domain.agent_run.knowledge_coverage_feedback import KnowledgeCoverageFeedbackV1
 from app.domain.agent_run.knowledge_evidence_gap import KnowledgeEvidenceGapV1
 from app.domain.agent_run.knowledge_supplement import (
-    GoalKnowledgeSupplementBatchV1, KnowledgeSupplementRequestV1,
+    GoalKnowledgeSupplementBatchV1,
+    KnowledgeSupplementRequestV1,
 )
 from app.domain.agent_run import knowledge_supplement as knowledge_supplement_module
 from app.domain.agent_run.planning import MAX_EXECUTION_ELAPSED_MS
@@ -216,9 +219,7 @@ async def prepared(tmp_path, monkeypatch, *, source_backed_pair=None):
                     "document_ids": frozenset(),
                 }
             )
-            return registry.model_copy(
-                update={"sources": (knowledge_source, *knowledge_sources)}
-            )
+            return registry.model_copy(update={"sources": (knowledge_source, *knowledge_sources)})
 
         monkeypatch.setattr(runtime_fixtures, "_source", lambda **_: source)
         monkeypatch.setattr(route_entry_fixtures, "_source", lambda **_: source)
@@ -229,7 +230,10 @@ async def prepared(tmp_path, monkeypatch, *, source_backed_pair=None):
             lambda _question, _feedback: source_backed_pair["supplement"]["query"],
         )
     handoff, runtime, retrieval = _setup(
-        tmp_path, monkeypatch, question, source_text,
+        tmp_path,
+        monkeypatch,
+        question,
+        source_text,
     )
     if source_backed_pair is not None:
         source_scope = source_backed_pair["scope"]
@@ -241,9 +245,7 @@ async def prepared(tmp_path, monkeypatch, *, source_backed_pair=None):
             )
         )
         assert database_path.exists(), database_path
-        actual_engine = make_engine(
-            f"sqlite:///{database_path.as_posix()}"
-        )
+        actual_engine = make_engine(f"sqlite:///{database_path.as_posix()}")
         actual_store = SqliteVectorStore(make_session_factory(actual_engine))
         actual_retrieval = RetrievalService(
             RetrievalPlanner(
@@ -293,7 +295,10 @@ async def prepared(tmp_path, monkeypatch, *, source_backed_pair=None):
                 f"query={current_query!r} record={indexed_record.id!r} "
                 f"expected={expected_source['record_id']!r}"
             )
-            assert hashlib.sha256(indexed_record.text.encode()).hexdigest() == expected_source["text_hash"]
+            assert (
+                hashlib.sha256(indexed_record.text.encode()).hexdigest()
+                == expected_source["text_hash"]
+            )
             actual_retrieval_trace.append(
                 {
                     "query": current_query,
@@ -335,53 +340,81 @@ async def prepared(tmp_path, monkeypatch, *, source_backed_pair=None):
     monkeypatch.setattr(chat_service, "LineageProjection", lambda **kwargs: None)
     monkeypatch.setattr(chat_service, "_record_lineage", lambda *args, **kwargs: None)
     request = ChatRequest(
-        message=question, session_id=handoff.envelope.conversation_context.conversation_session_id,
-        client_correlation_id="supplement-ingress", expected_session_revision=0,
+        message=question,
+        session_id=handoff.envelope.conversation_context.conversation_session_id,
+        client_correlation_id="supplement-ingress",
+        expected_session_revision=0,
     )
     store = AgentRunStore(tmp_path / "r")
     state, _ = store.bind(handoff.grant.actor_id, request, 300, runner_id=SUPERVISOR_RUNNER)
     control = SupervisorGoalExecution(
-        store=store, run_id=state["run_id"],
+        store=store,
+        run_id=state["run_id"],
         check=lambda: store.require_live(store.read(state["run_id"])),
     )
 
     async def invoke():
         return await runtime.execute_goal_handoff(
-            handoff, max_calls=2, max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS, goal_control=control,
+            handoff,
+            max_calls=2,
+            max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
+            goal_control=control,
         )
 
     ready = await control.advance([], invoke)
     original = await control.advance([item["goal_id"] for item in ready["ready_goals"]], invoke)
     await control.close()
     capture = KnowledgeAgentExchange()
-    events = [event async for event in _chat(
-        handoff, runtime, _Completion("unused"), request=request, entry=chat_service.run_chat_stream,
-        knowledge_agent_exchange=capture,
-    )]
+    events = [
+        event
+        async for event in _chat(
+            handoff,
+            runtime,
+            _Completion("unused"),
+            request=request,
+            entry=chat_service.run_chat_stream,
+            knowledge_agent_exchange=capture,
+        )
+    ]
     assert capture.snapshot is not None, [event.model_dump(mode="json") for event in events]
     entry = capture.analysis_request.entries[0]
-    feedback = KnowledgeCoverageFeedbackV1(**seal(dict(
-        schema_version="knowledge-coverage-feedback.v1", kind="answer_coverage",
-        request_id=handoff.grant.request_id, actor_id=handoff.grant.actor_id,
-        release_id=handoff.grant.release_id, route_hash=canonical_sha256(handoff.route),
-        grant_hash=handoff.grant.grant_hash, analysis_request_hash=capture.analysis_request.content_hash,
-        goal_id=entry.goal.goal_id, requirement_id=entry.goal.requirement_id, subject_id=None,
-        directive_ref=entry.directive.to_ref().model_dump(mode="json"),
-        missing_dimension_ids=(), missing_aspects=(
-            "落地验证案例"
-            if source_backed_pair is not None
-            else "例外条件",
-        ),
-        evidence_ids=(capture.snapshot["material"]["evidence"][0]["evidence_id"],),
-        verified_claims_hash=canonical_sha256([]), reason_code="KNOWLEDGE_ANSWER_INCOMPLETE",
-    )))
+    feedback = KnowledgeCoverageFeedbackV1(
+        **seal(
+            dict(
+                schema_version="knowledge-coverage-feedback.v1",
+                kind="answer_coverage",
+                request_id=handoff.grant.request_id,
+                actor_id=handoff.grant.actor_id,
+                release_id=handoff.grant.release_id,
+                route_hash=canonical_sha256(handoff.route),
+                grant_hash=handoff.grant.grant_hash,
+                analysis_request_hash=capture.analysis_request.content_hash,
+                goal_id=entry.goal.goal_id,
+                requirement_id=entry.goal.requirement_id,
+                subject_id=None,
+                directive_ref=entry.directive.to_ref().model_dump(mode="json"),
+                missing_dimension_ids=(),
+                missing_aspects=("落地验证案例" if source_backed_pair is not None else "例外条件",),
+                evidence_ids=(capture.snapshot["material"]["evidence"][0]["evidence_id"],),
+                verified_claims_hash=canonical_sha256([]),
+                reason_code="KNOWLEDGE_ANSWER_INCOMPLETE",
+            )
+        )
+    )
     feedback.require_request(capture.analysis_request)
     gap = KnowledgeEvidenceGapV1.build(
-        feedback, capture.snapshot, assessment="missing_in_retained_material",
-        checked_evidence_ids=tuple(item["evidence_id"] for item in capture.snapshot["material"]["evidence"]),
+        feedback,
+        capture.snapshot,
+        assessment="missing_in_retained_material",
+        checked_evidence_ids=tuple(
+            item["evidence_id"] for item in capture.snapshot["material"]["evidence"]
+        ),
     )
     action = KnowledgeSupplementRequestV1.from_material(
-        feedback, gap, capture.snapshot, original.compilation,
+        feedback,
+        gap,
+        capture.snapshot,
+        original.compilation,
     )
     original_retrieve = retrieval.retrieve_raw
     focused = []
@@ -401,63 +434,69 @@ async def prepared(tmp_path, monkeypatch, *, source_backed_pair=None):
                 pack=response.pack.model_copy(update={"query": query}),
             )
         items = [
-            item.model_copy(update={
-                "text": (
-                    source_backed_pair["supplement"]["source"]["text"]
-                    if source_backed_pair is not None
-                    else "样本设备公司的例外条件是维护期间暂停服务。"
-                ),
-                "knowledge_base_lineage": item.knowledge_base_lineage.model_copy(update={
-                    "kb_id": (
-                        source_backed_pair["scope"]["kb_id"]
+            item.model_copy(
+                update={
+                    "text": (
+                        source_backed_pair["supplement"]["source"]["text"]
                         if source_backed_pair is not None
-                        else item.knowledge_base_lineage.kb_id
+                        else "样本设备公司的例外条件是维护期间暂停服务。"
                     ),
-                    "kb_release_id": (
-                        source_backed_pair["scope"]["release_id"]
-                        if source_backed_pair is not None
-                        else item.knowledge_base_lineage.kb_release_id
+                    "knowledge_base_lineage": item.knowledge_base_lineage.model_copy(
+                        update={
+                            "kb_id": (
+                                source_backed_pair["scope"]["kb_id"]
+                                if source_backed_pair is not None
+                                else item.knowledge_base_lineage.kb_id
+                            ),
+                            "kb_release_id": (
+                                source_backed_pair["scope"]["release_id"]
+                                if source_backed_pair is not None
+                                else item.knowledge_base_lineage.kb_release_id
+                            ),
+                            "content_version_id": (
+                                source_backed_pair["scope"]["content_version_id"]
+                                if source_backed_pair is not None
+                                else item.knowledge_base_lineage.content_version_id
+                            ),
+                            "document_index_version_id": (
+                                source_backed_pair["scope"]["document_index_version_id"]
+                                if source_backed_pair is not None
+                                else item.knowledge_base_lineage.document_index_version_id
+                            ),
+                            "document_id": (
+                                source_backed_pair["scope"]["document_id"]
+                                if source_backed_pair is not None
+                                else item.knowledge_base_lineage.document_id
+                            ),
+                            "document_revision_id": (
+                                source_backed_pair["scope"]["revision_id"]
+                                if source_backed_pair is not None
+                                else item.knowledge_base_lineage.document_revision_id
+                            ),
+                            "content_hash": (
+                                source_backed_pair["scope"]["content_hash"]
+                                if source_backed_pair is not None
+                                else item.knowledge_base_lineage.content_hash
+                            ),
+                            "chunk_id": (
+                                source_backed_pair["supplement"]["source"]["record_id"]
+                                if source_backed_pair is not None
+                                else item.knowledge_base_lineage.chunk_id + "-exception"
+                            ),
+                        }
                     ),
-                    "content_version_id": (
-                        source_backed_pair["scope"]["content_version_id"]
-                        if source_backed_pair is not None
-                        else item.knowledge_base_lineage.content_version_id
-                    ),
-                    "document_index_version_id": (
-                        source_backed_pair["scope"]["document_index_version_id"]
-                        if source_backed_pair is not None
-                        else item.knowledge_base_lineage.document_index_version_id
-                    ),
-                    "document_id": (
+                    "file_id": (
                         source_backed_pair["scope"]["document_id"]
                         if source_backed_pair is not None
-                        else item.knowledge_base_lineage.document_id
+                        else item.file_id
                     ),
-                    "document_revision_id": (
-                        source_backed_pair["scope"]["revision_id"]
-                        if source_backed_pair is not None
-                        else item.knowledge_base_lineage.document_revision_id
-                    ),
-                    "content_hash": (
-                        source_backed_pair["scope"]["content_hash"]
-                        if source_backed_pair is not None
-                        else item.knowledge_base_lineage.content_hash
-                    ),
-                    "chunk_id": (
-                        source_backed_pair["supplement"]["source"]["record_id"]
-                        if source_backed_pair is not None
-                        else item.knowledge_base_lineage.chunk_id + "-exception"
-                    ),
-                }),
-                "file_id": (
-                    source_backed_pair["scope"]["document_id"]
-                    if source_backed_pair is not None
-                    else item.file_id
-                ),
-            })
+                }
+            )
             for item in response.pack.items
         ]
-        return SimpleNamespace(kb_id=kb, pack=response.pack.model_copy(update={"query": query, "items": items}))
+        return SimpleNamespace(
+            kb_id=kb, pack=response.pack.model_copy(update={"query": query, "items": items})
+        )
 
     retrieval.retrieve_raw = retrieve
     return handoff, runtime, retrieval, store, control, original, action, focused, capture
@@ -469,11 +508,25 @@ async def prepared(tmp_path, monkeypatch, *, source_backed_pair=None):
     [None, pytest.param("receipt", id="source-backed")],
 )
 async def test_registered_supplement_keeps_each_receipt_and_reenters_original_evidence_ingress(
-    tmp_path, monkeypatch, source_backed_pair,
+    tmp_path,
+    monkeypatch,
+    source_backed_pair,
 ):
     source_pair = _load_source_backed_pair() if source_backed_pair else None
-    handoff, runtime, retrieval, store, control, original, action, focused, capture = await prepared(
-        tmp_path, monkeypatch, source_backed_pair=source_pair,
+    (
+        handoff,
+        runtime,
+        retrieval,
+        store,
+        control,
+        original,
+        action,
+        focused,
+        capture,
+    ) = await prepared(
+        tmp_path,
+        monkeypatch,
+        source_backed_pair=source_pair,
     )
     retained = store.read(control.run_id)["supervisor_goal_execution"]
     before = json.loads(json.dumps(retained))
@@ -481,8 +534,11 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
 
     async def invoke():
         return await runtime.execute_goal_handoff(
-            handoff, max_calls=2, max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
-            goal_control=SupervisorKnowledgeSupplement(control, action), supplement=action,
+            handoff,
+            max_calls=2,
+            max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
+            goal_control=SupervisorKnowledgeSupplement(control, action),
+            supplement=action,
         )
 
     outcome = await invoke()
@@ -511,24 +567,40 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
     assert saved["membership_receipts"] == before["membership_receipts"]
     receipt = saved["supplements"][action.feedback.goal_id]["membership_receipt"]
     assert receipt["result_hash"] == outcome.batch.results[0].content_hash
-    assert receipt["lineages_hash"] != before["membership_receipts"][action.node_id]["lineages_hash"]
+    assert (
+        receipt["lineages_hash"] != before["membership_receipts"][action.node_id]["lineages_hash"]
+    )
     assert outcome.admission_context is not None
     assembler = EvidenceAssembler(default_normalizer_registry())
     processing = assembler.ingest_goal_documents(
-        outcome.batch, compilation=outcome.compilation, grant=handoff.grant,
-        scopes=outcome.knowledge_scopes, assessed_at=NOW + timedelta(seconds=4),
-        admission_context=outcome.admission_context, route=handoff.route,
+        outcome.batch,
+        compilation=outcome.compilation,
+        grant=handoff.grant,
+        scopes=outcome.knowledge_scopes,
+        assessed_at=NOW + timedelta(seconds=4),
+        admission_context=outcome.admission_context,
+        route=handoff.route,
     )
-    admission = EvidenceAdmissionGate(default_admission_policy(
-        policy_snapshot_version=outcome.admission_context.runtime_ref.policy_snapshot_version,
-    )).admit_goal_documents(
-        processing, admission_context=outcome.admission_context, batch=outcome.batch,
-        grant=handoff.grant, route=handoff.route, scopes=outcome.knowledge_scopes,
+    admission = EvidenceAdmissionGate(
+        default_admission_policy(
+            policy_snapshot_version=outcome.admission_context.runtime_ref.policy_snapshot_version,
+        )
+    ).admit_goal_documents(
+        processing,
+        admission_context=outcome.admission_context,
+        batch=outcome.batch,
+        grant=handoff.grant,
+        route=handoff.route,
+        scopes=outcome.knowledge_scopes,
         assessed_at=NOW + timedelta(seconds=4),
     )
     assert processing.candidates and admission.decisions
-    assert all(item.outcome in {"accepted", "accepted_with_limitation"} for item in admission.decisions)
-    assert all(item.result_hash == outcome.batch.results[0].content_hash for item in processing.candidates)
+    assert all(
+        item.outcome in {"accepted", "accepted_with_limitation"} for item in admission.decisions
+    )
+    assert all(
+        item.result_hash == outcome.batch.results[0].content_hash for item in processing.candidates
+    )
     governance = assembler.assemble_goal_governance(
         processing,
         admission,
@@ -557,12 +629,8 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
     assert tuple(merged.parent_evidence_ids) == tuple(
         item.evidence_id for item in parent_view.items
     )
-    assert set(merged.attempt_evidence_ids) == {
-        item.evidence_id for item in supplement_view.items
-    }
-    assert set(merged.parent_evidence_ids) <= {
-        item.evidence_id for item in merged.items
-    }
+    assert set(merged.attempt_evidence_ids) == {item.evidence_id for item in supplement_view.items}
+    assert set(merged.parent_evidence_ids) <= {item.evidence_id for item in merged.items}
     assert parent_view == capture.analysis_request.evidence_view
     with pytest.raises(ValueError, match="GOAL_SUPPLEMENT_EVIDENCE_NO_INCREMENT"):
         assembler.merge_goal_document_supplement_view(
@@ -576,6 +644,7 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
         message=handoff.envelope.query_input.raw_query,
         session_id=handoff.envelope.conversation_context.conversation_session_id,
     )
+
     class FixtureDateTime(exchange_module.datetime):
         @classmethod
         def now(cls, tz=None):
@@ -604,7 +673,8 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
     )
     del retrieval.retrieve_raw
     integrated_events = [
-        event async for event in _chat(
+        event
+        async for event in _chat(
             handoff,
             runtime,
             _Completion("integrated supplemented answer"),
@@ -661,9 +731,7 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
                     "delivery_projection_hash": delivery.content_hash,
                     "finalization_hash": canonical_sha256(integrated.finalization),
                 },
-                "events": [
-                    event.model_dump(mode="json") for event in integrated_events
-                ],
+                "events": [event.model_dump(mode="json") for event in integrated_events],
             },
             ensure_ascii=False,
             indent=2,
@@ -690,9 +758,7 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
     receipt = {
         "schema_version": "supervisor-rag-supplement-pair.v1",
         "execution_mode": (
-            "offline_source_backed_contract"
-            if source_pair is not None
-            else "offline_synthetic"
+            "offline_source_backed_contract" if source_pair is not None else "offline_synthetic"
         ),
         "source_backed_pair": source_pair is not None,
         "source_scope": source_pair["scope"] if source_pair is not None else None,
@@ -700,12 +766,8 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
         "requirement_id": action.feedback.requirement_id,
         "missing_aspects": list(action.feedback.missing_aspects),
         "new_source_fact": new_source_fact,
-        "actual_retrieval_backend": (
-            "SqliteVectorStore" if source_pair is not None else None
-        ),
-        "retrieval_trace": (
-            retrieval.source_backed_trace if source_pair is not None else None
-        ),
+        "actual_retrieval_backend": ("SqliteVectorStore" if source_pair is not None else None),
+        "retrieval_trace": (retrieval.source_backed_trace if source_pair is not None else None),
         "parent_evidence_view_hash": parent_view.content_hash,
         "supplement_evidence_view_hash": supplement_view.content_hash,
         "cumulative_evidence_view_hash": merged.content_hash,
@@ -799,7 +861,8 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
     assert restored.finalized_delivery() == delivery
     replay_completion = _Completion("replayed answer must not regenerate")
     replay_events = [
-        event async for event in _chat(
+        event
+        async for event in _chat(
             handoff,
             runtime,
             replay_completion,
@@ -846,15 +909,21 @@ async def test_registered_supplement_keeps_each_receipt_and_reenters_original_ev
 
 
 @pytest.mark.anyio
-async def test_current_access_revocation_blocks_supplement_before_any_new_retrieval(tmp_path, monkeypatch):
+async def test_current_access_revocation_blocks_supplement_before_any_new_retrieval(
+    tmp_path, monkeypatch
+):
     handoff, runtime, retrieval, store, control, original, action, focused, _ = await prepared(
-        tmp_path, monkeypatch,
+        tmp_path,
+        monkeypatch,
     )
     retrieval.denied = True
     with pytest.raises(PermissionError):
         await runtime.execute_goal_handoff(
-            handoff, max_calls=2, max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
-            goal_control=SupervisorKnowledgeSupplement(control, action), supplement=action,
+            handoff,
+            max_calls=2,
+            max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
+            goal_control=SupervisorKnowledgeSupplement(control, action),
+            supplement=action,
         )
     assert not focused
     saved = store.read(control.run_id)["supervisor_goal_execution"]

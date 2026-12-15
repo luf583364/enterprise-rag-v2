@@ -17,7 +17,14 @@ _ORDER_TOPIC = re.compile(
 
 
 def _last_user_query(history) -> str:
-    return next((turn.content for turn in reversed(history) if turn.role == "user" and turn.content.strip()), "")
+    return next(
+        (
+            turn.content
+            for turn in reversed(history)
+            if turn.role == "user" and turn.content.strip()
+        ),
+        "",
+    )
 
 
 def is_order_grade_request(query: str, history=()) -> bool:
@@ -25,16 +32,23 @@ def is_order_grade_request(query: str, history=()) -> bool:
     if not match:
         return False
     subject = match.group("subject") or ""
-    return bool(extract_order_identifiers(query) or "订单" in subject
-                or extract_order_identifiers(_last_user_query(history)))
+    return bool(
+        extract_order_identifiers(query)
+        or "订单" in subject
+        or extract_order_identifiers(_last_user_query(history))
+    )
 
 
 def order_grade_identifiers(query: str, history=()) -> tuple[str, ...]:
     explicit = extract_order_identifiers(query)
     previous = _last_user_query(history)
-    prior_orders = extract_order_identifiers(previous) if (
-        _ORDER_TOPIC.fullmatch(re.sub(r"\s+", "", mask_order_identifiers(previous)))
-        or is_order_grade_request(previous)
-    ) else ()
+    prior_orders = (
+        extract_order_identifiers(previous)
+        if (
+            _ORDER_TOPIC.fullmatch(re.sub(r"\s+", "", mask_order_identifiers(previous)))
+            or is_order_grade_request(previous)
+        )
+        else ()
+    )
     candidates = explicit or prior_orders
     return candidates if all(key.startswith("RD") for key in candidates) else ()

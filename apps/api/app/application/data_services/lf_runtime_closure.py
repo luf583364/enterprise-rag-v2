@@ -433,12 +433,18 @@ class ExactLfRuntimeClosureProvider:
             policy=policy,
             now=now,
         )
-        provider_backed = self._sales_fingerprint is not None and policy.source_id == LF_SALES_SOURCE_ID
+        provider_backed = (
+            self._sales_fingerprint is not None and policy.source_id == LF_SALES_SOURCE_ID
+        )
         if provider_backed and scope_grant.authorized_entity_ids:
             raise LfRuntimeClosureError("SALES_PROVIDER_SCOPE_UNSUPPORTED")
         profile, binding, gate = self._load_published_artifacts(policy)
         if period_bounds:
-            time_role = "sales_order_period" if policy.source_id == LF_SALES_SOURCE_ID else "shipment_leave_out_period"
+            time_role = (
+                "sales_order_period"
+                if policy.source_id == LF_SALES_SOURCE_ID
+                else "shipment_leave_out_period"
+            )
             coverage = next((r for r in profile.date_ranges if r.time_role_id == time_role), None)
             if coverage is None or not coverage.non_null_row_count:
                 raise LfRuntimeClosureError("LF_RUNTIME_ARTIFACT_INVALID")
@@ -447,17 +453,22 @@ class ExactLfRuntimeClosureProvider:
             for start, end in period_bounds:
                 if start >= end:
                     raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_CONTRACT_INVALID")
-                if start.replace(day=1) < first_month or (end - timedelta(days=1)).replace(day=1) > last_month:
+                if (
+                    start.replace(day=1) < first_month
+                    or (end - timedelta(days=1)).replace(day=1) > last_month
+                ):
                     raise LfAnalyticsPeriodOutsideCoverageError(start, end, first_month, last_month)
         data_version = self._sales_data_version if policy.source_id == LF_SALES_SOURCE_ID else None
         if provider_backed:
             from app.domain.analytics.sales_provider import QUERY_ID
+
             if query_id != QUERY_ID:
                 raise LfRuntimeClosureError("SALES_PROVIDER_SCOPE_UNSUPPORTED")
             if not self._sales_fingerprint:
                 raise LfRuntimeClosureError("SALES_PROVIDER_SERVICE_UNAVAILABLE")
             if self._current_sales_version:
                 from app.domain.analytics.sales_provider import SalesProviderError
+
                 try:
                     data_version = self._current_sales_version()
                 except SalesProviderError as exc:
@@ -494,9 +505,12 @@ class ExactLfRuntimeClosureProvider:
             raise ValueError("LF_DETAIL_SOURCE_UNAVAILABLE")
         policy = _policy_for_query(source_queries[source_id])
         profile, binding, gate = self._load_published_artifacts(policy)
-        return {"profile": profile.content_hash, "binding": binding.content_hash,
-                "quality_gate": gate.content_hash, "schema": self._preflight.verify(
-                    request_id=request_id, source_id=source_id)}
+        return {
+            "profile": profile.content_hash,
+            "binding": binding.content_hash,
+            "quality_gate": gate.content_hash,
+            "schema": self._preflight.verify(request_id=request_id, source_id=source_id),
+        }
 
     def _load_published_artifacts(
         self,
@@ -567,7 +581,11 @@ def _require_scope(
         raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_CONTRACT_INVALID")
     if not request_id.strip() or resolved.request_id != request_id:
         raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_REQUEST_MISMATCH")
-    if not resolved.issued_at <= now < min(resolved.expires_at, resolved.authorization_revalidate_at or resolved.expires_at):
+    if (
+        not resolved.issued_at
+        <= now
+        < min(resolved.expires_at, resolved.authorization_revalidate_at or resolved.expires_at)
+    ):
         raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_EXPIRED")
     if (
         resolved.scope_outcome == "denied"

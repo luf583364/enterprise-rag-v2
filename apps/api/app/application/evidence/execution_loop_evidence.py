@@ -7,8 +7,12 @@ from datetime import datetime
 from app.application.orchestration.artifact_resolver import BoundArtifactResolverV3
 from app.application.orchestration.dynamic_analysis_execution_loop import DynamicExecutionOutcomeV1
 from app.application.execution.execution_control_context import ExecutionControlContextV2
-from app.application.execution.governed_analytics_execution_input_v2 import GovernedAnalyticsExecutionInputV2
-from app.application.execution.governed_analytics_execution_v2 import governed_analytics_query_fingerprint_v1
+from app.application.execution.governed_analytics_execution_input_v2 import (
+    GovernedAnalyticsExecutionInputV2,
+)
+from app.application.execution.governed_analytics_execution_v2 import (
+    governed_analytics_query_fingerprint_v1,
+)
 from app.domain.agent_run.execution_loop import (
     ExecutionLoopAnchorV1,
     ExecutionLoopReceiptV1,

@@ -10,7 +10,9 @@ import pytest
 
 from app.application.orchestration.artifact_resolver import ArtifactResolverError
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.orchestration.dynamic_analysis_execution_loop import DynamicAnalysisExecutionLoopV1
+from app.application.orchestration.dynamic_analysis_execution_loop import (
+    DynamicAnalysisExecutionLoopV1,
+)
 from app.application.execution.execution_control_context import ExecutionControlContextV2
 from app.application.evidence.execution_loop_evidence import build_execution_loop_evidence_input_v1
 from app.application.execution.governed_analytics_execution_v2 import (

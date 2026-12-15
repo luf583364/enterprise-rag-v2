@@ -127,11 +127,14 @@ class BusinessPeriodService:
         key = canonical_sha256(selection)
         query = selection["query"]
         eligible = [
-            g for g in matches
+            g
+            for g in matches
             if g.exact_selection_hash in (None, key)
-            and (not g.whole_source_oracle or
-                 g.coverage_start.isoformat() <= query["period_start"]
-                 and query["period_end_exclusive"] <= g.coverage_end_exclusive.isoformat())
+            and (
+                not g.whole_source_oracle
+                or g.coverage_start.isoformat() <= query["period_start"]
+                and query["period_end_exclusive"] <= g.coverage_end_exclusive.isoformat()
+            )
         ]
         if not eligible:
             raise SalesProviderError("PERIOD_OUTSIDE_COVERAGE", status=422)
@@ -175,7 +178,9 @@ class BusinessPeriodService:
                 # Keep bind values, connection strings and driver messages out of logs.
                 logging.getLogger(__name__).warning(
                     "Period Oracle read failed: rule=%s request_id=%s error_type=%s",
-                    query.rule_id, payload["request_id"], type(exc).__name__,
+                    query.rule_id,
+                    payload["request_id"],
+                    type(exc).__name__,
                 )
                 raise SalesProviderError("SERVICE_UNAVAILABLE", status=503) from None
         else:

@@ -10,15 +10,22 @@ from app.api import chat
 from app.application.orchestration import bounded_agent_online as online
 from app.application.orchestration.bounded_agent_online import require_runner_execution
 from app.infrastructure.storage.bounded_agent_runs import (
-    AgentRunStore, LEGACY_RUNNER, SUPERVISOR_RUNNER, run_runner,
+    AgentRunStore,
+    LEGACY_RUNNER,
+    SUPERVISOR_RUNNER,
+    run_runner,
 )
 from app.tests.test_bounded_agent_online import harness, request as online_request
 from app.tests.test_bounded_chat_agent import request
 
 
-@pytest.mark.parametrize("initial,subsequent", [
-    (LEGACY_RUNNER, SUPERVISOR_RUNNER), (SUPERVISOR_RUNNER, LEGACY_RUNNER),
-])
+@pytest.mark.parametrize(
+    "initial,subsequent",
+    [
+        (LEGACY_RUNNER, SUPERVISOR_RUNNER),
+        (SUPERVISOR_RUNNER, LEGACY_RUNNER),
+    ],
+)
 def test_run_retains_runner_across_toggle_and_store_reopen(tmp_path, initial, subsequent):
     store = AgentRunStore(tmp_path / "runs")
     state, fresh = store.bind("owner", request(), 300, runner_id=initial)
@@ -26,7 +33,10 @@ def test_run_retains_runner_across_toggle_and_store_reopen(tmp_path, initial, su
     reopened = AgentRunStore(store.root)
     rebound, fresh = reopened.bind("owner", request(), 300, runner_id=subsequent)
     assert not fresh and run_runner(rebound) == initial
-    assert reopened.find_for_turn("owner", request().session_id, request().client_correlation_id) == rebound
+    assert (
+        reopened.find_for_turn("owner", request().session_id, request().client_correlation_id)
+        == rebound
+    )
     with pytest.raises(ValueError, match="agent_runner_binding_changed"):
         reopened.update(state["run_id"], runner_id=subsequent)
     assert run_runner(reopened.read(state["run_id"])) == initial
@@ -71,8 +81,12 @@ async def test_submit_binds_runner_once_and_replays_after_flag_change(harness):
         calls.append("execute")
 
         async def events():
-            yield 'data: ' + json.dumps({'type': 'start', 'request_id': 'supervised'}) + '\n\n'
-            yield 'data: ' + json.dumps({'type': 'done', 'request_id': 'supervised', 'latency_ms': 1}) + '\n\n'
+            yield "data: " + json.dumps({"type": "start", "request_id": "supervised"}) + "\n\n"
+            yield (
+                "data: "
+                + json.dumps({"type": "done", "request_id": "supervised", "latency_ms": 1})
+                + "\n\n"
+            )
 
         return StreamingResponse(events())
 
@@ -116,7 +130,9 @@ async def test_emergency_stop_blocks_new_run_and_resume_but_preserves_read(harne
     state, _ = store.bind(principal.user_id, online_request(), 300, runner_id=SUPERVISOR_RUNNER)
     store.update(state["run_id"], status="failed", error="agent_interrupted")
     run_id = state["run_id"]
-    monkeypatch.setattr(api, "owned", lambda *args: (store, lambda: store.read(run_id), store.read(run_id)))
+    monkeypatch.setattr(
+        api, "owned", lambda *args: (store, lambda: store.read(run_id), store.read(run_id))
+    )
     monkeypatch.setattr(api, "get_container", lambda: None)
     monkeypatch.setattr(api, "get_settings", lambda: settings)
     monkeypatch.setattr(api, "sessions", lambda *args: service)
@@ -130,9 +146,13 @@ async def test_emergency_stop_blocks_new_run_and_resume_but_preserves_read(harne
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("runner_id,enabled", [(SUPERVISOR_RUNNER, False), (LEGACY_RUNNER, True)])
-async def test_resume_uses_pinned_runner_after_normal_toggle(harness, monkeypatch, runner_id, enabled):
+async def test_resume_uses_pinned_runner_after_normal_toggle(
+    harness, monkeypatch, runner_id, enabled
+):
     settings, principal, service = harness
-    settings.flags = SimpleNamespace(bounded_supervisor_v1=enabled, bounded_supervisor_stop_v1=False)
+    settings.flags = SimpleNamespace(
+        bounded_supervisor_v1=enabled, bounded_supervisor_stop_v1=False
+    )
     principal.role = SimpleNamespace(value="employee")
     store = online.store_for(settings)
     state, _ = store.bind(principal.user_id, online_request(), 300, runner_id=runner_id)
@@ -144,12 +164,18 @@ async def test_resume_uses_pinned_runner_after_normal_toggle(harness, monkeypatc
         observed.append(run_runner(store.read(run_id)))
 
         async def events():
-            yield 'data: ' + json.dumps({'type': 'start', 'request_id': 'resumed'}) + '\n\n'
-            yield 'data: ' + json.dumps({'type': 'done', 'request_id': 'resumed', 'latency_ms': 1}) + '\n\n'
+            yield "data: " + json.dumps({"type": "start", "request_id": "resumed"}) + "\n\n"
+            yield (
+                "data: "
+                + json.dumps({"type": "done", "request_id": "resumed", "latency_ms": 1})
+                + "\n\n"
+            )
 
         return StreamingResponse(events())
 
-    monkeypatch.setattr(api, "owned", lambda *args: (store, lambda: store.read(run_id), store.read(run_id)))
+    monkeypatch.setattr(
+        api, "owned", lambda *args: (store, lambda: store.read(run_id), store.read(run_id))
+    )
     monkeypatch.setattr(api, "get_container", lambda: None)
     monkeypatch.setattr(api, "get_settings", lambda: settings)
     monkeypatch.setattr(api, "sessions", lambda *args: service)

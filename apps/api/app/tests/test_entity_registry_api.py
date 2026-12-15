@@ -10,7 +10,9 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.auth import require_admin
 from app.application.bootstrap.container import get_container
-from app.application.data_services.entity_registry_approval_catalog import ApprovedEntityRegistryField
+from app.application.data_services.entity_registry_approval_catalog import (
+    ApprovedEntityRegistryField,
+)
 from app.application.data_services.entity_registry_service import EntityRegistryService
 from app.core.config import FeatureFlags, Settings, get_settings
 from app.core.flags import require_flag

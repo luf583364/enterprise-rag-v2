@@ -478,7 +478,10 @@ class BusinessService:
             except EgressPolicyDenied:
                 raise
             except Exception:
-                yield ErrorEvent(code="BUSINESS_CHAT_GENERATION_FAILED", message="本次回答未生成完整，请稍后再试。")
+                yield ErrorEvent(
+                    code="BUSINESS_CHAT_GENERATION_FAILED",
+                    message="本次回答未生成完整，请稍后再试。",
+                )
 
         yield DoneEvent(request_id=request_id, latency_ms=_elapsed_ms(started))
 
@@ -1215,8 +1218,7 @@ class BusinessService:
             return
         prompt = (
             "你是企业智能助手的业务工作区通用对话模式。不要查询知识库或数据库。"
-            "不要编造业务事实、数据、引用或无依据建议。\n"
-            + CHAT_PRESENTATION_GUIDANCE + "\n"
+            "不要编造业务事实、数据、引用或无依据建议。\n" + CHAT_PRESENTATION_GUIDANCE + "\n"
             f"user: {request.message}"
         )
         evidence = EvidencePack(query=request.message, items=[])

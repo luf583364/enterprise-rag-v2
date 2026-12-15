@@ -14,8 +14,12 @@ from app.application.access.authorized_scope_service import (
     MultiGoalAuthorizationUnavailable,
     MultiGoalDocumentSubjectsUnresolved,
 )
-from app.application.evidence.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.evidence.goal_revision_full_text_evidence import (
+    build_goal_revision_full_text_evidence,
+)
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.domain.query_routing.route_plan_validator import RoutePlanValidationError

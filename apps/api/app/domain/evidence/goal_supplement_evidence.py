@@ -40,19 +40,13 @@ class GoalKnowledgeSupplementAttemptRefV1(ContractModel):
     ) -> "GoalKnowledgeSupplementAttemptRefV1":
         from app.domain.agent_run.knowledge_supplement import GoalKnowledgeSupplementBatchV1
 
-        batch = GoalKnowledgeSupplementBatchV1.model_validate(
-            batch.model_dump(mode="json")
-        )
+        batch = GoalKnowledgeSupplementBatchV1.model_validate(batch.model_dump(mode="json"))
         if len(batch.results) != 1:
             raise ValueError("GOAL_SUPPLEMENT_ATTEMPT_RESULT_CARDINALITY")
         action = batch.supplement
         result = batch.results[0]
         parent_result = next(
-            (
-                item
-                for item in action.parent_batch.results
-                if item.node_id == action.node_id
-            ),
+            (item for item in action.parent_batch.results if item.node_id == action.node_id),
             None,
         )
         if (
@@ -88,9 +82,7 @@ class GoalKnowledgeSupplementAttemptRefV1(ContractModel):
         }
         return cls(
             **values,
-            content_hash=canonical_sha256(
-                cls.model_construct(**values).model_dump(mode="json")
-            ),
+            content_hash=canonical_sha256(cls.model_construct(**values).model_dump(mode="json")),
         )
 
     @model_validator(mode="after")
@@ -105,9 +97,7 @@ class GoalKnowledgeSupplementAttemptRefV1(ContractModel):
 class GoalDocumentEvidenceViewV8(GoalDocumentEvidenceViewV3):
     """A cumulative Goal Evidence view after one bounded supplement."""
 
-    schema_version: Literal["goal-document-evidence-view.v8"] = (
-        "goal-document-evidence-view.v8"
-    )
+    schema_version: Literal["goal-document-evidence-view.v8"] = "goal-document-evidence-view.v8"
     revision: int = Field(ge=2)
     parent_ref: ArtifactRef
     attempt_ref: GoalKnowledgeSupplementAttemptRefV1

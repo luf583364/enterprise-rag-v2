@@ -578,37 +578,52 @@ def _release_file_chunks(
 
 
 def _candidate_file_chunks(
-    container: Container, kb_id: str, file_id: str, revision_id: str,
+    container: Container,
+    kb_id: str,
+    file_id: str,
+    revision_id: str,
 ) -> FileChunksResponse:
     item, revision = _current_release_document(container, kb_id, file_id)
     if item.revision_id != revision_id:
         raise _release_document_not_found()
     content = _read_release_revision(container, kb_id, revision)
     job = IngestionJob(
-        job_id=revision_id, kb_id=kb_id, file_id=file_id,
-        file_name=item.display_name, content_type=revision.media_type,
+        job_id=revision_id,
+        kb_id=kb_id,
+        file_id=file_id,
+        file_name=item.display_name,
+        content_type=revision.media_type,
         content_hash=revision.content_hash,
     )
     try:
         evidence = container.ingestion_service.preview_chunks(
-            job, content, local_parser_router=container.candidate_chunk_preview_parser,
+            job,
+            content,
+            local_parser_router=container.candidate_chunk_preview_parser,
         )
     except NeedsOcrError as exc:
-        raise HTTPException(409, detail={
-            "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_REQUIRES_OCR",
-            "message": "文件需要完成 OCR 后才能查看切片。预览仅处理可在本地解析的内容。",
-            "pages": exc.pages,
-        }) from None
+        raise HTTPException(
+            409,
+            detail={
+                "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_REQUIRES_OCR",
+                "message": "文件需要完成 OCR 后才能查看切片。预览仅处理可在本地解析的内容。",
+                "pages": exc.pages,
+            },
+        ) from None
     except Exception:
-        raise HTTPException(422, detail={
-            "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_FAILED",
-            "message": "当前文件无法生成切片预览，请检查原文件后重试。",
-        }) from None
+        raise HTTPException(
+            422,
+            detail={
+                "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_FAILED",
+                "message": "当前文件无法生成切片预览，请检查原文件后重试。",
+            },
+        ) from None
     current, _ = _current_release_document(container, kb_id, file_id)
     if current != item:
         raise _release_document_not_found()
     return FileChunksResponse(
-        file_id=file_id, chunks=_admin_chunks(evidence.records, full_text=True),
+        file_id=file_id,
+        chunks=_admin_chunks(evidence.records, full_text=True),
         quality_stats=evidence.quality_stats,
     )
 

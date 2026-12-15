@@ -138,18 +138,32 @@ def test_private_execution_fields_are_not_projected_to_the_public_sse_event():
     assert "PRIVATE_" not in json.dumps(payload)
 
 
-@pytest.mark.parametrize("patch", [{"unresolved_count": -1}, {"matched_count": True}, {"output_rows": "3"}])
+@pytest.mark.parametrize(
+    "patch", [{"unresolved_count": -1}, {"matched_count": True}, {"output_rows": "3"}]
+)
 def test_workbook_summary_rejects_untrusted_counts(patch):
-    summary = dict(input_rows=7, output_rows=3, matched_count=2, changed_count=2, unresolved_count=1)
+    summary = dict(
+        input_rows=7, output_rows=3, matched_count=2, changed_count=2, unresolved_count=1
+    )
     with pytest.raises(ValidationError):
-        OfficeSkillRunEventV1(**event_payload(status="succeeded", artifacts=[verified_artifact()],
-                                            workbook_summary={**summary, **patch}))
+        OfficeSkillRunEventV1(
+            **event_payload(
+                status="succeeded",
+                artifacts=[verified_artifact()],
+                workbook_summary={**summary, **patch},
+            )
+        )
 
 
 def test_workbook_summary_only_after_verification():
-    summary = dict(input_rows=7, output_rows=3, matched_count=2, changed_count=2, unresolved_count=1)
+    summary = dict(
+        input_rows=7, output_rows=3, matched_count=2, changed_count=2, unresolved_count=1
+    )
     with pytest.raises(ValidationError, match="unverified workbook"):
         OfficeSkillRunEventV1(**event_payload(workbook_summary=summary))
-    event = OfficeSkillRunEventV1(**event_payload(status="succeeded", artifacts=[verified_artifact()],
-                                                workbook_summary=summary))
+    event = OfficeSkillRunEventV1(
+        **event_payload(
+            status="succeeded", artifacts=[verified_artifact()], workbook_summary=summary
+        )
+    )
     assert serialized_payload(event)["workbook_summary"] == summary

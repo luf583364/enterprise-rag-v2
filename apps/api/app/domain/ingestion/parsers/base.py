@@ -166,8 +166,10 @@ class NeedsOcrError(RuntimeError):
     code = "NEEDS_OCR"
 
     def __init__(
-        self, message: str = "NEEDS_OCR: no usable embedded text; OCR is required",
-        *, pages: set[int] | frozenset[int] = frozenset(),
+        self,
+        message: str = "NEEDS_OCR: no usable embedded text; OCR is required",
+        *,
+        pages: set[int] | frozenset[int] = frozenset(),
     ) -> None:
         self.pages = tuple(sorted(pages))
         if self.pages:

@@ -15,7 +15,9 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from app.api.upload_security import MAX_UPLOAD_BYTES, UploadRejected, validate_upload
-from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseDocumentCatalog
+from app.application.knowledge_base.knowledge_base_operations_service import (
+    KnowledgeBaseDocumentCatalog,
+)
 from app.core.config import Settings
 from app.schemas.admin import ActionResult
 from app.schemas.documents import DocumentWriteResponse, RenameFileRequest

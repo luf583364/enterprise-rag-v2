@@ -45,9 +45,16 @@ class SqliteOutboxStore:
 
     def latest_pending_id(self) -> int:
         with self._sessions() as session:
-            return session.scalar(select(func.max(OutboxRow.id)).where(OutboxRow.delivered_at.is_(None))) or 0
+            return (
+                session.scalar(
+                    select(func.max(OutboxRow.id)).where(OutboxRow.delivered_at.is_(None))
+                )
+                or 0
+            )
 
-    def pending(self, *, limit: int = 100, after_id: int = 0, least_attempted_first: bool = False) -> list[dict[str, Any]]:
+    def pending(
+        self, *, limit: int = 100, after_id: int = 0, least_attempted_first: bool = False
+    ) -> list[dict[str, Any]]:
         """Return undelivered rows by ID, or by fewest attempts then ID."""
         order = (OutboxRow.attempts, OutboxRow.id) if least_attempted_first else (OutboxRow.id,)
         with self._sessions() as session:

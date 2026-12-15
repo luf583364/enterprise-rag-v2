@@ -27,10 +27,16 @@ def allows_undated_content(goal: GoalSpecV2, *, query: str, enabled: bool) -> bo
         lambda match: "" if match.group("name") in source_names else match.group(), text
     )
     constraints = tuple(ref for ref in goal.constraint_refs if ref.kind != "entity")
-    model_refs = {
-        resolved_slot_ref("business_identifier", identifier)
-        for identifier in set(extract_brand_identifiers(query)).intersection(extract_brand_identifiers(goal.standalone_query))
-    } if constraints else set()
+    model_refs = (
+        {
+            resolved_slot_ref("business_identifier", identifier)
+            for identifier in set(extract_brand_identifiers(query)).intersection(
+                extract_brand_identifiers(goal.standalone_query)
+            )
+        }
+        if constraints
+        else set()
+    )
     return (
         enabled
         and goal.goal_type == "knowledge.question_answer"
@@ -38,7 +44,8 @@ def allows_undated_content(goal: GoalSpecV2, *, query: str, enabled: bool) -> bo
         and goal.document_answer_purpose != "business_validity"
         and not goal.depends_on_goal_ids
         and all(
-            ref.kind == "business_identifier" and ref.resolved_ref in model_refs
+            ref.kind == "business_identifier"
+            and ref.resolved_ref in model_refs
             and ref.origin_requirement_id == goal.requirement_id
             for ref in constraints
         )

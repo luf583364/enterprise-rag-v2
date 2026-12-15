@@ -45,7 +45,12 @@ def test_presentation_capabilities_are_version_negotiated_without_changing_v1_wi
     assert "capabilities" not in legacy.model_dump(mode="json")["payload"]
     assert current.schema_version == "delivery-stream.v2"
     assert current.payload.capabilities == view.capabilities
-    assert ChatRequest(message="synthetic", delivery_stream_version="delivery-stream.v2").delivery_stream_version == current.schema_version
+    assert (
+        ChatRequest(
+            message="synthetic", delivery_stream_version="delivery-stream.v2"
+        ).delivery_stream_version
+        == current.schema_version
+    )
     assert current.payload.expected_content_hash == legacy.payload.expected_content_hash
 
 
@@ -144,7 +149,9 @@ def test_failed_or_unsealed_input_never_becomes_draft(options):
 
 
 def test_budget_degrades_explicitly_to_original_final_view(monkeypatch):
-    monkeypatch.setattr("app.application.delivery.delivery_incremental_stream_v1.MAX_DELIVERY_CHUNKS", 1)
+    monkeypatch.setattr(
+        "app.application.delivery.delivery_incremental_stream_v1.MAX_DELIVERY_CHUNKS", 1
+    )
     events = collect(fixture_views()[0])
     assert not any(isinstance(e, DeliveryChunkEvent) for e in events)
     assert any(getattr(e, "code", None) == "delivery_incremental_budget_exceeded" for e in events)
@@ -200,8 +207,12 @@ def test_flag_contract_and_negotiation(monkeypatch):
 
 @pytest.mark.parametrize(
     "enabled,negotiated,stream",
-    [(e, n, s) for e in (False, True) for n in (None, "delivery-stream.v1", "delivery-stream.v2")
-     for s in (False, True)],
+    [
+        (e, n, s)
+        for e in (False, True)
+        for n in (None, "delivery-stream.v1", "delivery-stream.v2")
+        for s in (False, True)
+    ],
 )
 def test_actual_chat_route_requires_switch_stream_and_version(
     monkeypatch, enabled, negotiated, stream
@@ -259,13 +270,19 @@ def test_actual_chat_route_requires_switch_stream_and_version(
         body = "".join([part async for part in response.body_iterator])
         assert ("event: delivery_chunk" in body) is bool(enabled and negotiated)
         if enabled and negotiated:
-            chunks = [json.loads(line[6:]) for event in body.split("\n\n")
-                      if event.startswith("event: delivery_chunk\n")
-                      for line in event.splitlines() if line.startswith("data: ")]
+            chunks = [
+                json.loads(line[6:])
+                for event in body.split("\n\n")
+                if event.startswith("event: delivery_chunk\n")
+                for line in event.splitlines()
+                if line.startswith("data: ")
+            ]
             assert chunks and all(chunk["schema_version"] == negotiated for chunk in chunks)
             begin = chunks[0]["payload"]
             if negotiated == "delivery-stream.v2":
-                assert begin["capabilities"] == [item.model_dump(mode="json") for item in view.capabilities]
+                assert begin["capabilities"] == [
+                    item.model_dump(mode="json") for item in view.capabilities
+                ]
             else:
                 assert "capabilities" not in begin
         assert body.count("event: answer_view\n") == 1

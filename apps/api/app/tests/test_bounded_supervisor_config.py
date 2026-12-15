@@ -9,13 +9,27 @@ from app.core.config import FeatureFlags
 
 
 ROOT = Path(__file__).resolve().parents[4]
-REQUIRED_FLAGS = ("bounded_chat_agent_v1", "multi_goal_execution_v1", "knowledge_semantic_analysis_v1")
-ENABLED_PROFILE = dict.fromkeys((
-    *REQUIRED_FLAGS, "multi_goal_route_entry_v1", "goal_execution_resolution_v1",
-    "query_envelope_v1", "goal_routing_v1", "authorized_scope_grant",
-    "route_plan_v1", "pending_route_state", "knowledge_base_snapshot_pinning",
-    "document_rag_primary_v1", "analysis_directive_v1",
-), True)
+REQUIRED_FLAGS = (
+    "bounded_chat_agent_v1",
+    "multi_goal_execution_v1",
+    "knowledge_semantic_analysis_v1",
+)
+ENABLED_PROFILE = dict.fromkeys(
+    (
+        *REQUIRED_FLAGS,
+        "multi_goal_route_entry_v1",
+        "goal_execution_resolution_v1",
+        "query_envelope_v1",
+        "goal_routing_v1",
+        "authorized_scope_grant",
+        "route_plan_v1",
+        "pending_route_state",
+        "knowledge_base_snapshot_pinning",
+        "document_rag_primary_v1",
+        "analysis_directive_v1",
+    ),
+    True,
+)
 
 
 @pytest.mark.parametrize("name", ("bounded_supervisor_v1", "bounded_supervisor_stop_v1"))

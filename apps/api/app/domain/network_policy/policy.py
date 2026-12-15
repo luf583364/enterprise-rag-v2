@@ -53,20 +53,31 @@ def attachment_preauthorization(
 ) -> AttachmentModelPreauthorizationRuleV1 | None:
     """Match only a currently resolved original; all common gates still apply."""
     if (
-        source.source.kind != "attachment" or source.parents
-        or not source.in_request_scope or not source.currently_readable or not source.lineage_resolved
+        source.source.kind != "attachment"
+        or source.parents
+        or not source.in_request_scope
+        or not source.currently_readable
+        or not source.lineage_resolved
         or not source.source.source_id.startswith(ORIGINAL_ATTACHMENT_SOURCE_PREFIX)
         or source.source.version != "sha256:" + source.source.content_hash
-        or context.answer_method != "cloud" or binding.network_mode != "connected"
+        or context.answer_method != "cloud"
+        or binding.network_mode != "connected"
     ):
         return None
-    return next((rule for rule in rules if (
-        rule.workspace_id == context.workspace_id
-        and rule.data_profile_version == context.data_profile_version
-        and rule.destination_id == binding.destination_id
-        and rule.destination_revision == binding.destination_revision
-        and binding.purpose in rule.purposes
-    )), None)
+    return next(
+        (
+            rule
+            for rule in rules
+            if (
+                rule.workspace_id == context.workspace_id
+                and rule.data_profile_version == context.data_profile_version
+                and rule.destination_id == binding.destination_id
+                and rule.destination_revision == binding.destination_revision
+                and binding.purpose in rule.purposes
+            )
+        ),
+        None,
+    )
 
 
 def authorize_egress(
@@ -159,20 +170,32 @@ def authorize_egress(
         except (ValueError, DestinationDenied):
             return decision("egress_source_denied")
         if (
-            binding.purpose != "analysis_planning" or context.answer_method != "intranet"
-            or binding.network_mode != "intranet" or approval.binding != binding
-            or approval.context != context or call.analytics_summary is not None
-            or call.synthetic_planning is not None or call.media is not None
+            binding.purpose != "analysis_planning"
+            or context.answer_method != "intranet"
+            or binding.network_mode != "intranet"
+            or approval.binding != binding
+            or approval.context != context
+            or call.analytics_summary is not None
+            or call.synthetic_planning is not None
+            or call.media is not None
             or call.input_sources != (projection.source,)
             or business_sources != (projection.source,)
             or projection.approval_hash != canonical_sha256(approval)
-            or projection.prompt_hash != sha256(call.input_text.get_secret_value().encode()).hexdigest()
-            or not approval.issued_at <= now < projection.authorized_until <= min(call.deadline, approval.expires_at)
+            or projection.prompt_hash
+            != sha256(call.input_text.get_secret_value().encode()).hexdigest()
+            or not approval.issued_at
+            <= now
+            < projection.authorized_until
+            <= min(call.deadline, approval.expires_at)
             or source_map.get((projection.source.kind, projection.source.source_id)) is None
             or source_map[(projection.source.kind, projection.source.source_id)].parents
         ):
             return decision("egress_source_denied")
-    if planning is not None or synthetic_sources or (binding.purpose == "analysis_planning" and business is None):
+    if (
+        planning is not None
+        or synthetic_sources
+        or (binding.purpose == "analysis_planning" and business is None)
+    ):
         if planning is None:
             return decision("egress_source_denied")
         try:
@@ -185,7 +208,8 @@ def authorize_egress(
         )
         if (
             binding.purpose != "analysis_planning"
-            or planning.context != context or planning.binding != binding
+            or planning.context != context
+            or planning.binding != binding
             or call.analytics_summary is not None
             or synthetic_sources != (projection.source,)
             or len(turn_sources) > 1
@@ -199,12 +223,15 @@ def authorize_egress(
             or projection.source_binding_version != context.source_binding_version
             or projection.authorization_revision != context.authorization_revision
             or projection.grant_issued_at > now
-            or not now < projection.authorized_until <= min(call.deadline, projection.grant_expires_at)
+            or not now
+            < projection.authorized_until
+            <= min(call.deadline, projection.grant_expires_at)
             or (
                 projection.grant_revalidate_at is not None
                 and projection.authorized_until > projection.grant_revalidate_at
             )
-            or projection.prompt_hash != sha256(call.input_text.get_secret_value().encode()).hexdigest()
+            or projection.prompt_hash
+            != sha256(call.input_text.get_secret_value().encode()).hexdigest()
             or any(
                 source_map.get((source.kind, source.source_id)) is None
                 or source_map[(source.kind, source.source_id)].parents
@@ -233,11 +260,15 @@ def authorize_egress(
     summary_sources = tuple(item for item in call.input_sources if item.kind == "analytics_summary")
     if permit is not None or summary_sources:
         if (
-            permit is None or summary_sources != (permit.summary.source,)
-            or permit.context != context or permit.binding != binding
-            or binding.purpose != "answer" or context.answer_method != "cloud"
+            permit is None
+            or summary_sources != (permit.summary.source,)
+            or permit.context != context
+            or permit.binding != binding
+            or binding.purpose != "answer"
+            or context.answer_method != "cloud"
             or permit.summary.authorized_until <= now
-            or permit.summary.prompt_hash != sha256(call.input_text.get_secret_value().encode()).hexdigest()
+            or permit.summary.prompt_hash
+            != sha256(call.input_text.get_secret_value().encode()).hexdigest()
             or source_map.get((permit.summary.source.kind, permit.summary.source.source_id)) is None
             or source_map[(permit.summary.source.kind, permit.summary.source.source_id)].parents
         ):
@@ -288,14 +319,18 @@ def authorize_egress(
             or len(approved) != len(skill_permit.sources)
             or approved != set(skill_sources)
             or any(
-                not item.in_request_scope or not item.currently_readable
+                not item.in_request_scope
+                or not item.currently_readable
                 or not item.lineage_resolved
                 or source_map[(item.source.kind, item.source.source_id)].parents
                 for item in skill_permit.sources
             )
-            or (binding.network_mode == "connected" and any(
-                item.model_use_scope != "configured_models" for item in skill_permit.sources
-            ))
+            or (
+                binding.network_mode == "connected"
+                and any(
+                    item.model_use_scope != "configured_models" for item in skill_permit.sources
+                )
+            )
         ):
             return decision("egress_source_denied")
 
@@ -364,10 +399,15 @@ def authorize_egress(
                 # exact original file. Every parent was traversed above and
                 # still requires its own current version/destination grant.
                 continue
-            if attachment_preauthorization(
-                source_map[(source.kind, source.source_id)], context, binding,
-                facts.attachment_preauthorizations,
-            ) is not None:
+            if (
+                attachment_preauthorization(
+                    source_map[(source.kind, source.source_id)],
+                    context,
+                    binding,
+                    facts.attachment_preauthorizations,
+                )
+                is not None
+            ):
                 continue
             if source.kind == "conversation_turn":
                 if source_map[(source.kind, source.source_id)].parents:

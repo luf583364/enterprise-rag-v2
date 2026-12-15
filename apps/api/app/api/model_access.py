@@ -24,7 +24,9 @@ from app.api.auth import (
 )
 from app.application.bootstrap.container import Container, get_container
 from app.application.access.network_policy_service import NetworkPolicyError
-from app.application.model_access.model_purpose_requirements import required_model_publication_purposes
+from app.application.model_access.model_purpose_requirements import (
+    required_model_publication_purposes,
+)
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.model_access.model_access_service import (
     ModelAccessError,

@@ -28,7 +28,17 @@ from app.domain.network_policy.targets import DestinationPolicy
 
 AnswerMethod = Literal["intranet", "cloud", "web_search"]
 EgressPurpose = PurposeId | Literal["web_search"]
-SourceKind = Literal["document", "attachment", "conversation_turn", "public_web", "database_record", "analytics_summary", "synthetic_tool_observation", "business_tool_observation", "skill_package"]
+SourceKind = Literal[
+    "document",
+    "attachment",
+    "conversation_turn",
+    "public_web",
+    "database_record",
+    "analytics_summary",
+    "synthetic_tool_observation",
+    "business_tool_observation",
+    "skill_package",
+]
 ContentHash = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 MAX_EGRESS_WIRE_BYTES = 5_242_880
 MAX_OCR_SOURCE_BYTES = 50 * 1024 * 1024
@@ -36,7 +46,13 @@ MAX_OCR_SOURCE_BYTES = 50 * 1024 * 1024
 MAX_OCR_IMAGE_PIXELS = 89_478_485
 ORIGINAL_ATTACHMENT_SOURCE_PREFIX = "original:"
 AttachmentModelPurpose = Literal[
-    "answer", "attachment_analysis", "ocr", "query_understanding", "query_rewrite", "question_decompose", "embedding"
+    "answer",
+    "attachment_analysis",
+    "ocr",
+    "query_understanding",
+    "query_rewrite",
+    "question_decompose",
+    "embedding",
 ]
 
 
@@ -76,9 +92,13 @@ class AttachmentPreauthorizationRecipientV1(ModelAccessDTO):
 class AttachmentModelPreauthorizationV1(ModelAccessDTO):
     """Read-only preparation hint; never an authorization token."""
 
-    schema_version: Literal["attachment-model-preauthorization.v1"] = "attachment-model-preauthorization.v1"
+    schema_version: Literal["attachment-model-preauthorization.v1"] = (
+        "attachment-model-preauthorization.v1"
+    )
     policy_hash: ContentHash
-    recipients: tuple[AttachmentPreauthorizationRecipientV1, ...] = Field(min_length=1, max_length=100)
+    recipients: tuple[AttachmentPreauthorizationRecipientV1, ...] = Field(
+        min_length=1, max_length=100
+    )
 
 
 def original_attachment_source_id(attachment_ref: str) -> str:
@@ -307,12 +327,14 @@ class _SyntheticPlanningPayloadV1(ModelAccessDTO):
     @model_validator(mode="after")
     def exact_artifact_shapes(self) -> Self:
         # The producer resolves whole typed refs; hashes avoid a control-plane/runtime cycle.
-        if any(len(set(refs)) != len(refs) for refs in (self.result_ref_hashes, self.observation_ref_hashes)):
-            raise ValueError("synthetic planning requires unique complete-ref hashes")
-        if (
-            len(self.result_ref_hashes) != len(self.observation_ref_hashes)
-            or (self.step_index == 1) != (not self.result_ref_hashes)
+        if any(
+            len(set(refs)) != len(refs)
+            for refs in (self.result_ref_hashes, self.observation_ref_hashes)
         ):
+            raise ValueError("synthetic planning requires unique complete-ref hashes")
+        if len(self.result_ref_hashes) != len(self.observation_ref_hashes) or (
+            self.step_index == 1
+        ) != (not self.result_ref_hashes):
             raise ValueError("only the initial planning step has no result/observation pairs")
         if self.grant_issued_at >= self.grant_expires_at:
             raise ValueError("synthetic planning grant timestamps must be ordered")
@@ -415,10 +437,15 @@ class BusinessPlanningInputV1(_BusinessPlanningInputPayloadV1):
         from app.domain.query_routing.hashing import canonical_sha256
 
         payload = _BusinessPlanningInputPayloadV1.model_validate(fields)
-        return cls(**payload.model_dump(), source=SourceVersionRefV1(
-            kind="business_tool_observation", source_id=source_id,
-            version=payload.planner_request_hash, content_hash=canonical_sha256(payload),
-        ))
+        return cls(
+            **payload.model_dump(),
+            source=SourceVersionRefV1(
+                kind="business_tool_observation",
+                source_id=source_id,
+                version=payload.planner_request_hash,
+                content_hash=canonical_sha256(payload),
+            ),
+        )
 
     @model_validator(mode="after")
     def exact_source(self) -> Self:
@@ -476,7 +503,9 @@ class NetworkPolicyFactsV1(ModelAccessDTO):
     disabled_connection_ids: tuple[ObjectId, ...] = Field(default=(), max_length=1000)
     sources: tuple[SourceAuthorizationV1, ...] = Field(max_length=1000)
     grants: tuple[ScopedEgressGrantV1, ...] = Field(default=(), max_length=1000)
-    attachment_preauthorizations: tuple[AttachmentModelPreauthorizationRuleV1, ...] = Field(default=(), max_length=100)
+    attachment_preauthorizations: tuple[AttachmentModelPreauthorizationRuleV1, ...] = Field(
+        default=(), max_length=100
+    )
     turn_admissions: tuple[TurnAdmissionV1, ...] = Field(default=(), max_length=1000)
     original_purpose_authorized: bool
     audit_available: bool

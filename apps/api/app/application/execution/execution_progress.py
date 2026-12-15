@@ -152,7 +152,13 @@ def observe_phase(request_id: str, phase: ProgressPhase) -> None:
 
 def current_section_observer(request_id: str) -> ExecutionProgress | None:
     observer = _observer.get()
-    return observer if observer is not None and observer.sections_enabled and observer.snapshot.request_id == request_id else None
+    return (
+        observer
+        if observer is not None
+        and observer.sections_enabled
+        and observer.snapshot.request_id == request_id
+        else None
+    )
 
 
 @dataclass(frozen=True)
@@ -202,7 +208,9 @@ async def stream_execution_progress(
     heartbeat_seconds: float = 10.0,
     progress: ExecutionProgress | None = None,
     sections_enabled: bool = False,
-) -> AsyncIterator[ExecutionTaskProgressV2 | ReportSummaryReadyV1 | VerifiedSectionReadyV1 | ObservedResult[_T]]:
+) -> AsyncIterator[
+    ExecutionTaskProgressV2 | ReportSummaryReadyV1 | VerifiedSectionReadyV1 | ObservedResult[_T]
+]:
     """Coalesce intermediate snapshots in one slot; never block the executor.
 
     The caller seals completion only after its existing delivery consumer accepts

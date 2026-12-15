@@ -148,8 +148,10 @@ def _parse_reusable_view(raw: object) -> AnswerViewModelV1 | AnswerViewModelV2 |
     if not isinstance(raw, dict) or raw.get("status") not in {"ready", "partial"}:
         return None
     schema_version = raw.get("schema_version")
-    model = AnswerViewModelV1 if schema_version == "answer-view-model.v1" else (
-        AnswerViewModelV2 if schema_version == "answer-view-model.v2" else None
+    model = (
+        AnswerViewModelV1
+        if schema_version == "answer-view-model.v1"
+        else (AnswerViewModelV2 if schema_version == "answer-view-model.v2" else None)
     )
     if model is None:
         return None

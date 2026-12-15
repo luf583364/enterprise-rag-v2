@@ -15,8 +15,14 @@ from app.domain.query_routing.query_envelope import (
 from app.tests.test_answer_view_model_contract_v1 import _view
 
 
-def _message(view, *, message_id="assistant-1", session_id="session-1",
-             actor_id="actor-1", delivery_status="complete"):
+def _message(
+    view,
+    *,
+    message_id="assistant-1",
+    session_id="session-1",
+    actor_id="actor-1",
+    delivery_status="complete",
+):
     return StoredConversationMessage(
         message_id=message_id,
         session_id=session_id,
@@ -144,7 +150,10 @@ def test_presentation_reuse_rejects_missing_or_changed_runtime_binding():
         actor_id="actor-1",
     )
     changed = dict(binding)
-    changed["runtime_snapshot"] = {**binding["runtime_snapshot"], "source_binding_version": "sources-2"}
+    changed["runtime_snapshot"] = {
+        **binding["runtime_snapshot"],
+        "source_binding_version": "sources-2",
+    }
     assert not revalidate_presentation_access_binding(
         changed,
         envelope,

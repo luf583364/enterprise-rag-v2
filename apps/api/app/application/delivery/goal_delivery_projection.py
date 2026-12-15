@@ -1,7 +1,10 @@
 """Deterministic Delivery projection for verified Goal Analysis results."""
 
 from datetime import datetime
-from app.domain.agent_run.goal_product_analysis_request import GoalAnalysisRequestV7, GoalDeliveryRequestV6
+from app.domain.agent_run.goal_product_analysis_request import (
+    GoalAnalysisRequestV7,
+    GoalDeliveryRequestV6,
+)
 from app.domain.observability.sink import observe_result
 from app.domain.observability.operation_result_projection import goal_delivery
 
@@ -37,7 +40,10 @@ from app.domain.agent_run.goal_catalog_analysis_request import (
     GoalDeliveryRequestV4,
 )
 from app.domain.agent_run.goal_selection_analysis import (
-    GoalAnalysisRequestV6, GoalAnalysisBatchV4, GoalDeliveryRequestV5, GoalDeliveryProjectionV4,
+    GoalAnalysisRequestV6,
+    GoalAnalysisBatchV4,
+    GoalDeliveryRequestV5,
+    GoalDeliveryProjectionV4,
 )
 from app.domain.agent_run.goal_supplement_analysis import GoalDeliveryRequestV7
 from app.domain.agent_run.answer_view_model import (
@@ -47,7 +53,10 @@ from app.domain.agent_run.answer_view_model import (
     RefusalBlockV1,
     SummaryBlockV1,
 )
-from app.application.delivery.knowledge_answer_blocks import claim_with_references, knowledge_answer_blocks
+from app.application.delivery.knowledge_answer_blocks import (
+    claim_with_references,
+    knowledge_answer_blocks,
+)
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.analytics.data_profile import LfPeriodCoverageV1
 from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
@@ -55,6 +64,7 @@ from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
 DOCUMENT_DATE_NOTICE = "业务日期未审核：仅描述所引文档内容，不代表当前状态或政策有效性。"
 LEGACY_DOCUMENT_DATE_NOTICE = "业务日期未审核：以下仅描述所引文档内容，不代表当前状态或政策有效性。"
 LEGACY_DATE_ONLY_INTRO = "以下内容已按所引资料核验，资料时效性限制见正文。"
+
 
 def lf_period_coverage_message(coverage: LfPeriodCoverageV1) -> str:
     return (
@@ -65,8 +75,12 @@ def lf_period_coverage_message(coverage: LfPeriodCoverageV1) -> str:
 
 
 def build_goal_delivery_request_v6(analysis_request, analysis_batch, grant, *, requested_at):
-    analysis_request = GoalAnalysisRequestV6.model_validate(analysis_request.model_dump(mode="json"))
-    return _build_goal_delivery_request(analysis_request, analysis_batch, grant, requested_at=requested_at)
+    analysis_request = GoalAnalysisRequestV6.model_validate(
+        analysis_request.model_dump(mode="json")
+    )
+    return _build_goal_delivery_request(
+        analysis_request, analysis_batch, grant, requested_at=requested_at
+    )
 
 
 def build_goal_delivery_request(
@@ -143,6 +157,7 @@ def build_goal_delivery_request_v5(
         analysis_request, analysis_batch, grant, requested_at=requested_at
     )
 
+
 def build_goal_delivery_request_v7(
     analysis_request: GoalAnalysisRequestV7,
     analysis_batch: GoalAnalysisBatchV2,
@@ -156,7 +171,6 @@ def build_goal_delivery_request_v7(
     return _build_goal_delivery_request(
         analysis_request, analysis_batch, grant, requested_at=requested_at
     )
-
 
 
 def _build_goal_delivery_request(
@@ -318,7 +332,11 @@ def _build_goal_delivery_request(
         analysis_batch=analysis_batch,
         citation_catalog=catalog,
         requested_at=requested_at,
-        **({"analysis_request": analysis_request} if request_type in {GoalDeliveryRequestV4, GoalDeliveryRequestV5, GoalDeliveryRequestV6} else {}),
+        **(
+            {"analysis_request": analysis_request}
+            if request_type in {GoalDeliveryRequestV4, GoalDeliveryRequestV5, GoalDeliveryRequestV6}
+            else {}
+        ),
     )
 
 
@@ -349,8 +367,9 @@ def project_goal_delivery(
     if type(request) is GoalDeliveryRequestV5:
         context = request.analysis_batch.selection_context
         dependency_ids = {ref.source_goal_id for ref in context.dependency_result_refs}
-        catalog_dependencies = {entry.goal_id: tuple(dependency_ids)
-                                for entry in request.analysis_batch.entries}
+        catalog_dependencies = {
+            entry.goal_id: tuple(dependency_ids) for entry in request.analysis_batch.entries
+        }
 
     def outcome(goal_id: str) -> str:
         if goal_id in resolved:
@@ -381,11 +400,19 @@ def project_goal_delivery(
         claims = ()
         if status in {"ready", "partial"}:
             verified = source.verified_claims
-            if len(request.analysis_batch.entries) > 1 or len(source.subject_ids) > 1 or source.output_intent == "comparison":
+            if (
+                len(request.analysis_batch.entries) > 1
+                or len(source.subject_ids) > 1
+                or source.output_intent == "comparison"
+            ):
                 order = {subject_id: index for index, subject_id in enumerate(source.subject_ids)}
-                verified = sorted(verified, key=lambda claim: min(
-                    (order[item] for item in claim.scope.subject_refs if item in order), default=len(order),
-                ))
+                verified = sorted(
+                    verified,
+                    key=lambda claim: min(
+                        (order[item] for item in claim.scope.subject_refs if item in order),
+                        default=len(order),
+                    ),
+                )
             claims = tuple(
                 GoalDeliveryClaimV1(
                     claim_id=claim.claim_id,
@@ -478,8 +505,11 @@ def project_goal_delivery(
         citation_catalog=tuple(by_citation[item] for item in used_ids),
         projected_at=request.requested_at,
         reason_codes=(f"GOAL_DELIVERY_{overall.upper()}",),
-        **({"selection_context": request.analysis_batch.selection_context}
-           if projection_type is GoalDeliveryProjectionV4 else {}),
+        **(
+            {"selection_context": request.analysis_batch.selection_context}
+            if projection_type is GoalDeliveryProjectionV4
+            else {}
+        ),
     )
 
 
@@ -529,7 +559,11 @@ def render_goal_delivery_text(
         summary = f"已找到 {verified} 项有资料支持的答案"
         if missing:
             summary += f"，{missing} 项资料不足"
-        prefix = "部分完成：" if projection.outcome == "partial" and not _only_document_date_limited(projection) else ""
+        prefix = (
+            "部分完成："
+            if projection.outcome == "partial" and not _only_document_date_limited(projection)
+            else ""
+        )
         title = (
             "查询结果"
             if len(projection.entries) > 1
@@ -543,10 +577,14 @@ def render_goal_delivery_text(
     single_ready = len(projection.entries) == 1 and projection.entries[0].outcome == "ready"
     return (
         "部分完成：已核实内容与资料缺口分别列出。\n\n"
-        if projection.outcome == "partial" and not _only_document_date_limited(projection) else ""
+        if projection.outcome == "partial" and not _only_document_date_limited(projection)
+        else ""
     ) + "\n\n".join(
         render_goal_delivery_entry(
-            entry, citation_numbers, document_narrative=document_narrative, include_heading=not single_ready,
+            entry,
+            citation_numbers,
+            document_narrative=document_narrative,
+            include_heading=not single_ready,
         )
         for entry in projection.entries
     )
@@ -554,10 +592,13 @@ def render_goal_delivery_text(
 
 def reflow_goal_delivery_history(view: object, content: str) -> AnswerViewModelV1 | None:
     """Re-present this Delivery's legacy preface without rewriting its saved result."""
-    if (type(view) is not AnswerViewModelV1
-            or not view.view_model_id.startswith("goal-answer-")
-            or len(view.blocks) != 1 or not isinstance(view.blocks[0], SummaryBlockV1)
-            or content != view.blocks[0].body):
+    if (
+        type(view) is not AnswerViewModelV1
+        or not view.view_model_id.startswith("goal-answer-")
+        or len(view.blocks) != 1
+        or not isinstance(view.blocks[0], SummaryBlockV1)
+        or content != view.blocks[0].body
+    ):
         return None
     paragraphs = content.split("\n\n")
     if paragraphs[0] == LEGACY_DATE_ONLY_INTRO:
@@ -714,7 +755,10 @@ def render_goal_delivery_entry(
         if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes:
             lines.append("> " + DOCUMENT_DATE_NOTICE)
         if "KNOWLEDGE_ANSWER_INCOMPLETE" in entry.limitation_codes:
-            lines.append(_overview_gap_notice(entry.limitation_codes) or "以下仅为已核验的部分回答，尚未覆盖本次问题的全部必要内容。")
+            lines.append(
+                _overview_gap_notice(entry.limitation_codes)
+                or "以下仅为已核验的部分回答，尚未覆盖本次问题的全部必要内容。"
+            )
         if "RECORD_RETRIEVAL_COVERAGE_LIMITED" in entry.limitation_codes:
             lines.append("以下为本次检索并核验的记录，不代表该时间范围内的全部记录。")
         if "RECORD_SOURCE_UPDATE_TIME_UNKNOWN" in entry.limitation_codes:
@@ -723,12 +767,18 @@ def render_goal_delivery_entry(
         if narrative and include_heading:
             groups: dict[tuple[str, str], list[GoalDeliveryClaimV1]] = {}
             for claim in claims:
-                key = ("dimension", claim.dimension_id) if claim.dimension_id else ("claim", claim.claim_id)
+                key = (
+                    ("dimension", claim.dimension_id)
+                    if claim.dimension_id
+                    else ("claim", claim.claim_id)
+                )
                 groups.setdefault(key, []).append(claim)
             claims = tuple(claim for group in groups.values() for claim in group)
         for claim in claims:
             text = claim_with_references(claim, citation_numbers)
-            lines.append(text if narrative or not include_heading or "\n" in claim.text else f"- {text}")
+            lines.append(
+                text if narrative or not include_heading or "\n" in claim.text else f"- {text}"
+            )
     else:
         reason = next(
             (
@@ -788,7 +838,9 @@ def render_goal_delivery_entry(
             )
         )
         lines.append(f"- {reason}，暂无可交付的事实回答。")
-    return ("\n\n" if narrative or not include_heading or any("\n" in line for line in lines) else "\n").join(lines)
+    return (
+        "\n\n" if narrative or not include_heading or any("\n" in line for line in lines) else "\n"
+    ).join(lines)
 
 
 def _single_subject_narrative(entries: tuple[GoalDeliveryEntryV3, ...]) -> bool:
@@ -824,7 +876,8 @@ def _render_subject_narrative(entry: GoalDeliveryEntryV3, citation_numbers: dict
     allowed = set(subject.verified_claim_ids)
     lines = [
         claim_with_references(claim, citation_numbers)
-        for claim in entry.claims if claim.claim_id in allowed
+        for claim in entry.claims
+        if claim.claim_id in allowed
     ]
     if not lines:
         lines.append(f"{subject.display_label}：暂无可核验答案。")
@@ -892,9 +945,7 @@ def project_goal_delivery_answer_view(
     Supervisor ``limited``/``ready`` terminal progress still emits a final result event.
     """
     citations = tuple(
-        CitationItemV2.model_validate(
-            item.model_dump(mode="json", exclude={"shipment_number"})
-        )
+        CitationItemV2.model_validate(item.model_dump(mode="json", exclude={"shipment_number"}))
         for item in projection.citation_catalog
     )
     delivery_ref = ArtifactRef(
@@ -912,8 +963,7 @@ def project_goal_delivery_answer_view(
                 citation_ids=(),
                 title="当前结果无法交付",
                 message="\n\n".join(
-                    render_goal_delivery_entry(entry, {})
-                    for entry in projection.entries
+                    render_goal_delivery_entry(entry, {}) for entry in projection.entries
                 ),
                 reason_code=projection.reason_codes[0],
                 recoverable=True,
@@ -922,7 +972,9 @@ def project_goal_delivery_answer_view(
     else:
         blocks = knowledge_answer_blocks(
             render_goal_delivery_text(projection, document_narrative=document_narrative),
-            projection.entries, citations, projection.content_hash,
+            projection.entries,
+            citations,
+            projection.content_hash,
         )
     status = (
         "ready"
@@ -944,6 +996,7 @@ def project_goal_delivery_answer_view(
         blocks=blocks,
         citations=citations,
         reason_codes=(*projection.reason_codes, "GOAL_DELIVERY_DOCUMENT_DATE_ONLY")
-        if _only_document_date_limited(projection) else projection.reason_codes,
+        if _only_document_date_limited(projection)
+        else projection.reason_codes,
         created_at=projection.projected_at,
     )

@@ -15,9 +15,13 @@ from app.application.execution.execution_result_validator import (
     ExecutionResultValidationError,
     ExecutionResultValidator,
 )
-from app.application.orchestration.orchestration_runtime import ExecutionRunOptions, GoalExecutionOutcomeV1
+from app.application.orchestration.orchestration_runtime import (
+    ExecutionRunOptions,
+    GoalExecutionOutcomeV1,
+)
 from app.domain.agent_run.knowledge_supplement import (
-    GoalKnowledgeSupplementBatchV1, KnowledgeSupplementRequestV1,
+    GoalKnowledgeSupplementBatchV1,
+    KnowledgeSupplementRequestV1,
 )
 from app.application.query_routing.multi_goal_route_handoff import (
     MultiGoalRouteHandoffV1,
@@ -27,8 +31,12 @@ from app.application.execution.multi_goal_execution_context import (
     GoalToolExecutionContext,
     RequestBoundGoalTool,
 )
-from app.application.execution.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.execution.multi_goal_execution_plan_compiler import (
+    MultiGoalExecutionPlanCompiler,
+)
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.application.conversation.goal_continuation_service import capture_completed_goals
 from app.application.evidence.goal_document_admission_context import (
@@ -53,7 +61,10 @@ from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.agent_run.goal_execution_result import GoalToolResultV1, GoalResultRefV1
 from app.domain.agent_run.goal_selection import (
-    GoalSelectionRequestV1, GoalSelectionResultV1, SelectionCoverageContextV1, GoalExecutionSelectionBatchV1,
+    GoalSelectionRequestV1,
+    GoalSelectionResultV1,
+    SelectionCoverageContextV1,
+    GoalExecutionSelectionBatchV1,
 )
 
 
@@ -148,8 +159,13 @@ class CurrentOrchestrationRuntime:
             timeout_ms = max_elapsed_ms
             if selection_deadline is not None:
                 if selection_deadline.utcoffset() != timedelta(0):
-                    raise ExecutionScopeViolation('GOAL_SELECTION_BUDGET_INVALID')
-                timeout_ms = min(timeout_ms, max(0, int((selection_deadline - _aware(self._clock())).total_seconds() * 1000)))
+                    raise ExecutionScopeViolation("GOAL_SELECTION_BUDGET_INVALID")
+                timeout_ms = min(
+                    timeout_ms,
+                    max(
+                        0, int((selection_deadline - _aware(self._clock())).total_seconds() * 1000)
+                    ),
+                )
             with anyio.fail_after(timeout_ms / 1000):
                 return await self._execute_goal_handoff(
                     handoff,
@@ -187,19 +203,28 @@ class CurrentOrchestrationRuntime:
     ) -> GoalExecutionOutcomeV1:
         """P4 proof -> compiler -> the same scheduler; no Evidence/Analysis shortcut."""
         self._executor.require_goal_execution_enabled()
-        if supplement is not None and (goal_control is None or selection is not None
-                or handoff.pending_state is not None or handoff.previous_pending_state is not None
-                or handoff.checkpoint_ref is not None):
+        if supplement is not None and (
+            goal_control is None
+            or selection is not None
+            or handoff.pending_state is not None
+            or handoff.previous_pending_state is not None
+            or handoff.checkpoint_ref is not None
+        ):
             raise ExecutionScopeViolation("KNOWLEDGE_SUPPLEMENT_CONTROL_REQUIRED")
         if selection is not None and not self._goal_selection_enabled:
-            raise ExecutionScopeViolation('GOAL_SELECTION_DISABLED')
-        if selection is not None and (handoff.pending_state is not None
-                or handoff.previous_pending_state is not None or handoff.checkpoint_ref is not None):
-            raise ExecutionScopeViolation('GOAL_SELECTION_CONTINUATION_UNSUPPORTED')
+            raise ExecutionScopeViolation("GOAL_SELECTION_DISABLED")
+        if selection is not None and (
+            handoff.pending_state is not None
+            or handoff.previous_pending_state is not None
+            or handoff.checkpoint_ref is not None
+        ):
+            raise ExecutionScopeViolation("GOAL_SELECTION_CONTINUATION_UNSUPPORTED")
         if self._goal_compiler is None:
             raise ExecutionScopeViolation("GOAL_COMPILER_UNAVAILABLE")
         # Validate before any source/checkpoint read, including idempotent retries.
-        compilation = self.compile_goal_handoff(handoff, max_calls=max_calls, max_elapsed_ms=max_elapsed_ms)
+        compilation = self.compile_goal_handoff(
+            handoff, max_calls=max_calls, max_elapsed_ms=max_elapsed_ms
+        )
         selection_context = None
         if selection is not None:
             try:
@@ -211,15 +236,27 @@ class CurrentOrchestrationRuntime:
         durable_budget = selection_remaining_calls is not None or selection_deadline is not None
         if durable_budget:
             plan = compilation.plan
-            if (selection is None or plan is None or type(selection_remaining_calls) is not int
-                    or selection_remaining_calls < 0 or selection_remaining_calls > plan.max_calls
-                    or selection_deadline is None
-                    or selection_deadline > min(filter(None, (
-                        handoff.grant.expires_at, handoff.grant.authorization_revalidate_at)))
-                    or selection_deadline > now + timedelta(milliseconds=plan.max_elapsed_ms)):
-                raise ExecutionScopeViolation('GOAL_SELECTION_BUDGET_INVALID')
-            if selection_remaining_calls == 0 or int((selection_deadline - now).total_seconds() * 1000) < 100:
-                raise ExecutionScopeViolation('GOAL_SELECTION_BUDGET_EXHAUSTED')
+            if (
+                selection is None
+                or plan is None
+                or type(selection_remaining_calls) is not int
+                or selection_remaining_calls < 0
+                or selection_remaining_calls > plan.max_calls
+                or selection_deadline is None
+                or selection_deadline
+                > min(
+                    filter(
+                        None, (handoff.grant.expires_at, handoff.grant.authorization_revalidate_at)
+                    )
+                )
+                or selection_deadline > now + timedelta(milliseconds=plan.max_elapsed_ms)
+            ):
+                raise ExecutionScopeViolation("GOAL_SELECTION_BUDGET_INVALID")
+            if (
+                selection_remaining_calls == 0
+                or int((selection_deadline - now).total_seconds() * 1000) < 100
+            ):
+                raise ExecutionScopeViolation("GOAL_SELECTION_BUDGET_EXHAUSTED")
         for key, (_, expiry, _) in tuple(self._goal_replay.items()):
             if now >= expiry:
                 self._goal_replay.pop(key, None)
@@ -227,7 +264,9 @@ class CurrentOrchestrationRuntime:
             if now >= expiry:
                 self._goal_selection_budgets.pop(key, None)
         request_id = handoff.grant.request_id
-        cache_key = request_id if selection is None else request_id + ':selection:' + selection.content_hash
+        cache_key = (
+            request_id if selection is None else request_id + ":selection:" + selection.content_hash
+        )
         if supplement is not None:
             cache_key = request_id + ":supplement:" + supplement.content_hash
         closure_hash = canonical_sha256(
@@ -241,18 +280,23 @@ class CurrentOrchestrationRuntime:
             if supplement is not None:
                 cached = None
             if selection is not None and request_id in self._goal_replay:
-                raise ExecutionScopeViolation('GOAL_SELECTION_FULL_RUN_ALREADY_COMPLETED')
+                raise ExecutionScopeViolation("GOAL_SELECTION_FULL_RUN_ALREADY_COMPLETED")
             if selection is None and request_id in self._goal_selection_budgets:
-                raise ExecutionScopeViolation('GOAL_SELECTION_FULL_REPLAY_FORBIDDEN')
+                raise ExecutionScopeViolation("GOAL_SELECTION_FULL_REPLAY_FORBIDDEN")
             token = cancellation or ExecutionCancellation()
             if token.is_cancelled:
                 raise ExecutionScopeViolation("GOAL_EXECUTION_CANCELLED")
             if compilation.plan is None:
                 if handoff.checkpoint_ref is not None:
                     raise ExecutionScopeViolation("GOAL_CONTINUATION_PLAN_MISSING")
-                return GoalExecutionOutcomeV1(compilation, None,
+                return GoalExecutionOutcomeV1(
+                    compilation,
+                    None,
                     selection_context=selection_context,
-                    selection=self._selection_receipt(selection, handoff, None) if selection else None)
+                    selection=self._selection_receipt(selection, handoff, None)
+                    if selection
+                    else None,
+                )
             context = GoalToolExecutionContext(compilation, handoff.route, handoff.grant)
             chain = handoff.pending_state or handoff.previous_pending_state
             store = self._goal_continuations
@@ -262,12 +306,21 @@ class CurrentOrchestrationRuntime:
             revision_bindings = []
             try:
                 self._assert_goal_active(context, token)
-                needed_goals = None if selection is None else set(selection.selected_goal_ids) | {
-                    ref.source_goal_id for ref in selection.dependency_result_refs}
-                needed_capabilities = {scope.capability_id for scope in compilation.node_scopes
-                    if needed_goals is None or scope.goal_id in needed_goals}
+                needed_goals = (
+                    None
+                    if selection is None
+                    else set(selection.selected_goal_ids)
+                    | {ref.source_goal_id for ref in selection.dependency_result_refs}
+                )
+                needed_capabilities = {
+                    scope.capability_id
+                    for scope in compilation.node_scopes
+                    if needed_goals is None or scope.goal_id in needed_goals
+                }
                 for tool in self._executor.published_goal_tools:
-                    if isinstance(tool, RequestBoundGoalTool) and (selection is None or tool.capability_id in needed_capabilities):
+                    if isinstance(tool, RequestBoundGoalTool) and (
+                        selection is None or tool.capability_id in needed_capabilities
+                    ):
                         binding = await tool.bind_request(context, handoff)
                         tools.append(binding.tool)
                         if set(versions) & set(binding.source_versions):
@@ -282,8 +335,11 @@ class CurrentOrchestrationRuntime:
                         tools.append(tool)
                 self._assert_goal_active(context, token)
                 if selection is not None:
-                    knowledge_scopes = [scope for scope in knowledge_scopes
-                        if scope.node_scope.goal_id in selection.selected_goal_ids]
+                    knowledge_scopes = [
+                        scope
+                        for scope in knowledge_scopes
+                        if scope.node_scope.goal_id in selection.selected_goal_ids
+                    ]
                 # Re-read source identity on a retry before releasing cached payloads.
                 if cached is not None:
                     if cached[2].batch is not None and any(
@@ -311,25 +367,40 @@ class CurrentOrchestrationRuntime:
                 if selection is not None:
                     shared = self._goal_selection_budgets.get(request_id)
                     if shared is not None and shared[0] != compilation.content_hash:
-                        raise ExecutionScopeViolation('GOAL_SELECTION_BUDGET_PARENT_CHANGED')
+                        raise ExecutionScopeViolation("GOAL_SELECTION_BUDGET_PARENT_CHANGED")
                     if durable_budget:
                         if shared is not None and shared[2] != selection_deadline:
-                            raise ExecutionScopeViolation('GOAL_SELECTION_BUDGET_DEADLINE_CHANGED')
-                        if shared is None and len(self._goal_selection_budgets) >= self._replay_max_entries:
-                            raise ExecutionScopeViolation('GOAL_SELECTION_CAPACITY_EXHAUSTED')
-                        self._goal_selection_budgets[request_id] = (compilation.content_hash, handoff.grant.expires_at, selection_deadline)
-                        remaining_ms = int((selection_deadline - _aware(self._clock())).total_seconds() * 1000)
+                            raise ExecutionScopeViolation("GOAL_SELECTION_BUDGET_DEADLINE_CHANGED")
+                        if (
+                            shared is None
+                            and len(self._goal_selection_budgets) >= self._replay_max_entries
+                        ):
+                            raise ExecutionScopeViolation("GOAL_SELECTION_CAPACITY_EXHAUSTED")
+                        self._goal_selection_budgets[request_id] = (
+                            compilation.content_hash,
+                            handoff.grant.expires_at,
+                            selection_deadline,
+                        )
+                        remaining_ms = int(
+                            (selection_deadline - _aware(self._clock())).total_seconds() * 1000
+                        )
                         if remaining_ms < 100:
-                            raise ExecutionScopeViolation('GOAL_SELECTION_BUDGET_EXHAUSTED')
-                        selection_budget = self._executor.goal_selection_budget(compilation,
-                            max_calls=selection_remaining_calls, max_elapsed_ms=remaining_ms)
+                            raise ExecutionScopeViolation("GOAL_SELECTION_BUDGET_EXHAUSTED")
+                        selection_budget = self._executor.goal_selection_budget(
+                            compilation,
+                            max_calls=selection_remaining_calls,
+                            max_elapsed_ms=remaining_ms,
+                        )
                     elif shared is not None and isinstance(shared[2], datetime):
-                        raise ExecutionScopeViolation('GOAL_SELECTION_DURABLE_BUDGET_REQUIRED')
+                        raise ExecutionScopeViolation("GOAL_SELECTION_DURABLE_BUDGET_REQUIRED")
                     elif shared is None:
-                        shared = (compilation.content_hash, handoff.grant.expires_at,
-                            self._executor.goal_selection_budget(compilation))
+                        shared = (
+                            compilation.content_hash,
+                            handoff.grant.expires_at,
+                            self._executor.goal_selection_budget(compilation),
+                        )
                         if len(self._goal_selection_budgets) >= self._replay_max_entries:
-                            raise ExecutionScopeViolation('GOAL_SELECTION_CAPACITY_EXHAUSTED')
+                            raise ExecutionScopeViolation("GOAL_SELECTION_CAPACITY_EXHAUSTED")
                         self._goal_selection_budgets[request_id] = shared
                     if not durable_budget:
                         selection_budget = shared[2]
@@ -341,18 +412,33 @@ class CurrentOrchestrationRuntime:
                     current_source_versions=versions,
                     original_request_id=chain.original_request_id if chain else "",
                     conversation_session_id=chain.conversation_session_id if chain else "",
-                    **({'selection': selection, 'dependency_results': dependency_results,
-                        'selection_budget': selection_budget} if selection is not None else {}),
-                    **({'goal_control': goal_control} if goal_control is not None else {}),
-                    **({'supplement': supplement} if supplement is not None else {}),
+                    **(
+                        {
+                            "selection": selection,
+                            "dependency_results": dependency_results,
+                            "selection_budget": selection_budget,
+                        }
+                        if selection is not None
+                        else {}
+                    ),
+                    **({"goal_control": goal_control} if goal_control is not None else {}),
+                    **({"supplement": supplement} if supplement is not None else {}),
                 )
                 if supplement is not None:
-                    knowledge_scopes = [scope for scope in knowledge_scopes
-                                        if scope.node_scope.node_id == supplement.node_id]
+                    knowledge_scopes = [
+                        scope
+                        for scope in knowledge_scopes
+                        if scope.node_scope.node_id == supplement.node_id
+                    ]
                 self._assert_goal_active(context, token)
                 if batch is None:
-                    return GoalExecutionOutcomeV1(compilation, None, knowledge_scopes=tuple(knowledge_scopes),
-                        selection_context=selection_context, selection=self._selection_receipt(selection, handoff, None))
+                    return GoalExecutionOutcomeV1(
+                        compilation,
+                        None,
+                        knowledge_scopes=tuple(knowledge_scopes),
+                        selection_context=selection_context,
+                        selection=self._selection_receipt(selection, handoff, None),
+                    )
                 if batch.disposition == "denied":
                     raise ExecutionScopeViolation("GOAL_EXECUTION_PERMISSION_DENIED")
                 admission_context = None
@@ -403,8 +489,13 @@ class CurrentOrchestrationRuntime:
                         and item.goal_id not in continued_goals
                     }
                 if (
-                    type(batch) in {GoalExecutionBatchV1, GoalExecutionBatchV2, GoalExecutionSelectionBatchV1,
-                                    GoalKnowledgeSupplementBatchV1}
+                    type(batch)
+                    in {
+                        GoalExecutionBatchV1,
+                        GoalExecutionBatchV2,
+                        GoalExecutionSelectionBatchV1,
+                        GoalKnowledgeSupplementBatchV1,
+                    }
                     and knowledge_goals
                     and knowledge_goals <= formal_requirements
                     and admission_bindings
@@ -425,7 +516,11 @@ class CurrentOrchestrationRuntime:
                         record_range_lookup_v1=self._record_range_lookup_v1,
                         knowledge_content_topic_match_v1=self._knowledge_content_topic_match_v1,
                         subject_clarification_v1=self._subject_clarification_v1,
-                        **({'selection_context': selection_context} if selection_context is not None else {}),
+                        **(
+                            {"selection_context": selection_context}
+                            if selection_context is not None
+                            else {}
+                        ),
                         **(
                             {"original_checkpoint": checkpoint}
                             if isinstance(batch, GoalExecutionBatchV2)
@@ -463,7 +558,9 @@ class CurrentOrchestrationRuntime:
                     tuple(revision_receipts),
                     propose_subject_names(batch) if self._subject_clarification_v1 else (),
                     selection_context,
-                    self._selection_receipt(selection, handoff, batch) if selection is not None else None,
+                    self._selection_receipt(selection, handoff, batch)
+                    if selection is not None
+                    else None,
                 )
                 if len(self._goal_replay) >= self._replay_max_entries:
                     self._goal_replay.pop(
@@ -516,19 +613,40 @@ class CurrentOrchestrationRuntime:
     def _selection_receipt(selection, handoff, batch):
         results = () if batch is None else batch.results
         by_goal = {result.goal_id: result for result in results}
-        blocked = tuple(identity for identity in selection.selected_goal_ids
-            if identity not in by_goal or by_goal[identity].status in {'blocked', 'cancelled'})
-        executed = tuple(result.goal_id for result in results if result.status not in {'blocked', 'cancelled'})
-        good = sum(result.status in {'ok', 'empty'} for result in results)
-        expiry = min(filter(None, (handoff.grant.expires_at, handoff.grant.authorization_revalidate_at)))
-        receipt = GoalSelectionResultV1(selection_ref=selection.selection_ref,
+        blocked = tuple(
+            identity
+            for identity in selection.selected_goal_ids
+            if identity not in by_goal or by_goal[identity].status in {"blocked", "cancelled"}
+        )
+        executed = tuple(
+            result.goal_id for result in results if result.status not in {"blocked", "cancelled"}
+        )
+        good = sum(result.status in {"ok", "empty"} for result in results)
+        expiry = min(
+            filter(None, (handoff.grant.expires_at, handoff.grant.authorization_revalidate_at))
+        )
+        receipt = GoalSelectionResultV1(
+            selection_ref=selection.selection_ref,
             executed_goal_ids=executed,
-            deferred_goal_ids=tuple(goal.goal_id for goal in handoff.route.goals
-                if goal.goal_id not in selection.selected_goal_ids), blocked_goal_ids=blocked,
-            tool_result_refs=tuple(GoalResultRefV1.from_result(result, expires_at=expiry)
-                for result in results if result.status == 'ok'),
-            outcome='ready' if good == len(selection.selected_goal_ids) else
-                'partial' if good else 'insufficient' if blocked else 'failed')
+            deferred_goal_ids=tuple(
+                goal.goal_id
+                for goal in handoff.route.goals
+                if goal.goal_id not in selection.selected_goal_ids
+            ),
+            blocked_goal_ids=blocked,
+            tool_result_refs=tuple(
+                GoalResultRefV1.from_result(result, expires_at=expiry)
+                for result in results
+                if result.status == "ok"
+            ),
+            outcome="ready"
+            if good == len(selection.selected_goal_ids)
+            else "partial"
+            if good
+            else "insufficient"
+            if blocked
+            else "failed",
+        )
         return receipt.require_matches(selection, handoff.route, batch=batch)
 
     def _assert_goal_active(
@@ -596,8 +714,12 @@ class CurrentOrchestrationRuntime:
         if options.expected_plan_revision != plan.revision:
             raise ExecutionResultValidationError("STALE_PLAN_REVISION")
         contexts = _require_node_contexts(
-            plan, node_contexts, context=context, node_inputs=node_inputs,
-            runtime_lineage_ref=runtime_lineage_ref, at=_aware(self._clock()),
+            plan,
+            node_contexts,
+            context=context,
+            node_inputs=node_inputs,
+            runtime_lineage_ref=runtime_lineage_ref,
+            at=_aware(self._clock()),
         )
         closure_hash = _v2_closure_hash(
             plan,
@@ -617,8 +739,12 @@ class CurrentOrchestrationRuntime:
                 if cached.closure_hash != closure_hash:
                     raise ExecutionResultValidationError("IDEMPOTENCY_CONFLICT")
                 _require_node_contexts(
-                    plan, contexts, context=context, node_inputs=node_inputs,
-                    runtime_lineage_ref=runtime_lineage_ref, at=now,
+                    plan,
+                    contexts,
+                    context=context,
+                    node_inputs=node_inputs,
+                    runtime_lineage_ref=runtime_lineage_ref,
+                    at=now,
                 )
                 if loop_budget is not None:
                     for node in plan.nodes:
@@ -662,7 +788,7 @@ class CurrentOrchestrationRuntime:
 
     def release(self, agent_run_id: str) -> None:
         for key in tuple(self._goal_replay):
-            if key == agent_run_id or key.startswith(agent_run_id + ':selection:'):
+            if key == agent_run_id or key.startswith(agent_run_id + ":selection:"):
                 self._goal_replay.pop(key, None)
         self._goal_selection_budgets.pop(agent_run_id, None)
         keys = [
@@ -761,9 +887,16 @@ def _v2_closure_hash(
             "plan_hash": canonical_sha256(plan),
             "context_hash": canonical_sha256(context),
             "node_inputs": input_closure,
-            **({"node_contexts": {
-                node_id: canonical_sha256(value) for node_id, value in sorted(node_contexts.items())
-            }} if node_contexts is not None else {}),
+            **(
+                {
+                    "node_contexts": {
+                        node_id: canonical_sha256(value)
+                        for node_id, value in sorted(node_contexts.items())
+                    }
+                }
+                if node_contexts is not None
+                else {}
+            ),
         }
     )
 

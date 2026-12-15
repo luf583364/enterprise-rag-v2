@@ -40,10 +40,18 @@ _DOCUMENT_SUMMARY = re.compile(
 )
 
 
-def requests_document_summary(query: str, *, multiple_sources: bool = False, include_brief: bool = True) -> bool:
+def requests_document_summary(
+    query: str, *, multiple_sources: bool = False, include_brief: bool = True
+) -> bool:
     match = _DOCUMENT_SUMMARY.fullmatch(query.strip().rstrip("。.!！").rstrip())
-    return bool(match and (include_brief or not match['brief']) and (not multiple_sources or
-        (not match['filename'] and (match['all_sources'] or match['all_english']))))
+    return bool(
+        match
+        and (include_brief or not match["brief"])
+        and (
+            not multiple_sources
+            or (not match["filename"] and (match["all_sources"] or match["all_english"]))
+        )
+    )
 
 
 @dataclass(frozen=True, slots=True)

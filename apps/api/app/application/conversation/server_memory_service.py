@@ -111,6 +111,7 @@ class ServerMemoryService:
                 "primary memory requires client_correlation_id and expected_session_revision"
             )
         from app.domain.context.chat_request_binding import chat_request_binding
+
         binding = chat_request_binding(request)
         binding_digest = hashlib.sha256(
             json.dumps(binding, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -134,7 +135,9 @@ class ServerMemoryService:
                         },
                     }
                 ],
-            } if request.attachment_refs else {"_request_binding_digest": binding_digest},
+            }
+            if request.attachment_refs
+            else {"_request_binding_digest": binding_digest},
         )
         return PreparedServerMemory(
             mode="primary",
@@ -202,7 +205,10 @@ class ServerMemoryService:
                         conversation_reason_codes = tuple(
                             str(item) for item in raw_reasons if str(item).strip()
                         )
-                elif isinstance(event, WarningEvent) and event.code in {"MIXED_TASK_ORDER_REQUIRED", "MIXED_TASK_SHIPMENT_UNDELIVERED"}:
+                elif isinstance(event, WarningEvent) and event.code in {
+                    "MIXED_TASK_ORDER_REQUIRED",
+                    "MIXED_TASK_SHIPMENT_UNDELIVERED",
+                }:
                     mixed_note = event.message
                     conversation_outcome = "partial"
                 elif isinstance(event, AnswerDeltaEvent):
@@ -218,20 +224,32 @@ class ServerMemoryService:
                     answer_view_model = event.view_model.model_dump(mode="json")
                     conversation_reason_codes = tuple(event.view_model.reason_codes)
                 elif isinstance(event, OfficeSkillRunEventV1):
-                    if event.session_id != prepared.request.session_id or event.request_id != request_id:
+                    if (
+                        event.session_id != prepared.request.session_id
+                        or event.request_id != request_id
+                    ):
                         raise ValueError("office task history binding mismatch")
                     office_skill_run = event.model_dump(mode="json")
                 elif isinstance(event, ErrorEvent):
-                    self._fail(prepared, error_code=event.code, execution_progress=execution_progress)
+                    self._fail(
+                        prepared, error_code=event.code, execution_progress=execution_progress
+                    )
                     closed = True
                 elif isinstance(event, TaskProgressEvent):
                     if event.progress.request_id != request_id:
                         raise ValueError("execution progress request binding mismatch")
-                    execution_progress = self._progress(prepared, event.progress.model_dump(mode="json"))
+                    execution_progress = self._progress(
+                        prepared, event.progress.model_dump(mode="json")
+                    )
                 elif isinstance(event, AgentFilesEvent):
                     from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+
                     active_run = CURRENT_RUN.get()
-                    if event.session_id != prepared.request.session_id or active_run is None or event.run_id != active_run[1]:
+                    if (
+                        event.session_id != prepared.request.session_id
+                        or active_run is None
+                        or event.run_id != active_run[1]
+                    ):
                         raise ValueError("agent files history binding mismatch")
                     value = event.model_dump(mode="json")
                     if agent_files is not None and agent_files != value:
@@ -278,18 +296,26 @@ class ServerMemoryService:
                             else:
                                 answer = note
                         if office_skill_run is not None:
-                            structured_result = {"version": "message-structured-result.v1",
-                                                 "blocks": structured_blocks,
-                                                 "office_skill_run": office_skill_run}
+                            structured_result = {
+                                "version": "message-structured-result.v1",
+                                "blocks": structured_blocks,
+                                "office_skill_run": office_skill_run,
+                            }
                         if agent_files is not None:
                             structured_result = {
-                                **(structured_result or {"version": "message-structured-result.v1", "blocks": []}),
+                                **(
+                                    structured_result
+                                    or {"version": "message-structured-result.v1", "blocks": []}
+                                ),
                                 "agent_files": agent_files,
                             }
                         execution_progress = self._progress(prepared, execution_progress)
                         if execution_progress is not None:
                             structured_result = {
-                                **(structured_result or {"version": "message-structured-result.v1", "blocks": []}),
+                                **(
+                                    structured_result
+                                    or {"version": "message-structured-result.v1", "blocks": []}
+                                ),
                                 "execution_progress": execution_progress,
                             }
                             if execution_progress.get("supervisor_plan") is not None:
@@ -306,12 +332,18 @@ class ServerMemoryService:
                         )
                         if supervisor_plan is not None:
                             structured_result = {
-                                **(structured_result or {"version": "message-structured-result.v1", "blocks": []}),
+                                **(
+                                    structured_result
+                                    or {"version": "message-structured-result.v1", "blocks": []}
+                                ),
                                 "supervisor_plan": supervisor_plan,
                             }
                         if supervisor_state is not None:
                             structured_result = {
-                                **(structured_result or {"version": "message-structured-result.v1", "blocks": []}),
+                                **(
+                                    structured_result
+                                    or {"version": "message-structured-result.v1", "blocks": []}
+                                ),
                                 "supervisor_state": supervisor_state,
                             }
                         if model_sources is not None:
@@ -319,8 +351,15 @@ class ServerMemoryService:
                                 **(structured_result or {}),
                                 "_network_model_sources": model_sources(answer),
                             }
-                        if history_recalled and self._settings.flags.resource_authorization_runtime_mode == "enforce":
-                            structured_result = {**(structured_result or {}), HISTORY_RECALL_VALIDATED_KEY: True}
+                        if (
+                            history_recalled
+                            and self._settings.flags.resource_authorization_runtime_mode
+                            == "enforce"
+                        ):
+                            structured_result = {
+                                **(structured_result or {}),
+                                HISTORY_RECALL_VALIDATED_KEY: True,
+                            }
                         if conversation_outcome is not None:
                             structured_result = {
                                 **(structured_result or {}),
@@ -339,9 +378,15 @@ class ServerMemoryService:
                             expected_revision=prepared.user_revision or 0,
                         )
                         if saved.message.delivery_status == "complete":
-                            event = event.model_copy(update={"message_id": saved.message.message_id})
+                            event = event.model_copy(
+                                update={"message_id": saved.message.message_id}
+                            )
                     except Exception:
-                        self._fail(prepared, error_code="assistant_persist_failed", execution_progress=execution_progress)
+                        self._fail(
+                            prepared,
+                            error_code="assistant_persist_failed",
+                            execution_progress=execution_progress,
+                        )
                         closed = True
                         yield ErrorEvent(
                             code="server_memory_write_failed",
@@ -358,7 +403,11 @@ class ServerMemoryService:
                         await close()
             finally:
                 if not closed:
-                    self._fail(prepared, error_code="stream_interrupted", execution_progress=execution_progress)
+                    self._fail(
+                        prepared,
+                        error_code="stream_interrupted",
+                        execution_progress=execution_progress,
+                    )
 
     def _progress(self, prepared: PreparedServerMemory, observed: dict | None) -> dict | None:
         from app.application.orchestration.bounded_agent_online import CURRENT_RUN
@@ -369,9 +418,15 @@ class ServerMemoryService:
             if state["session_id"] != prepared.request.session_id:
                 raise ValueError("execution progress session binding mismatch")
             saved = state.get("execution_progress")
-            if saved is not None and observed is not None and saved["request_id"] != observed["request_id"]:
+            if (
+                saved is not None
+                and observed is not None
+                and saved["request_id"] != observed["request_id"]
+            ):
                 raise ValueError("execution progress request binding mismatch")
-            if saved is not None and (observed is None or saved["sequence"] >= observed["sequence"]):
+            if saved is not None and (
+                observed is None or saved["sequence"] >= observed["sequence"]
+            ):
                 observed = saved
         if observed is None:
             return None
@@ -425,7 +480,13 @@ class ServerMemoryService:
             projection.model_dump(mode="json") if projection is not None else None,
         )
 
-    def _fail(self, prepared: PreparedServerMemory, *, error_code: str, execution_progress: dict | None = None) -> None:
+    def _fail(
+        self,
+        prepared: PreparedServerMemory,
+        *,
+        error_code: str,
+        execution_progress: dict | None = None,
+    ) -> None:
         try:
             execution_progress = self._progress(prepared, execution_progress)
         except (ValueError, KeyError):

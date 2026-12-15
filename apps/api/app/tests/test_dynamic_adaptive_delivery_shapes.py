@@ -102,17 +102,24 @@ def test_v3_calendar_halves_compare_selected_original_months_once(monkeypatch):
     assert answer.citations == catalog.citations
 
 
-@pytest.mark.parametrize("question", [
-    "分析2024年全年销售订单数情况",
-    "分析2024年全年销售订单数情况，但不要图表",
-])
+@pytest.mark.parametrize(
+    "question",
+    [
+        "分析2024年全年销售订单数情况",
+        "分析2024年全年销售订单数情况，但不要图表",
+    ],
+)
 def test_verified_monthly_and_quarter_text_accompanies_its_data(monkeypatch, question):
     output, _, plan, answer = _question(monkeypatch, question)
     blocks = answer.blocks
-    supplementary_index = next(i for i, block in enumerate(blocks) if block.label == "delivery.metrics.supplementary")
+    supplementary_index = next(
+        i for i, block in enumerate(blocks) if block.label == "delivery.metrics.supplementary"
+    )
     assert blocks[supplementary_index + 1].label == "补充指标说明"
     assert "末月相对上月的变化率为 9.09%" in blocks[supplementary_index + 1].body
-    quarter_index = next(i for i, block in enumerate(blocks) if block.label == "delivery.metrics.quarters")
+    quarter_index = next(
+        i for i, block in enumerate(blocks) if block.label == "delivery.metrics.quarters"
+    )
     quarter_text = blocks[quarter_index + 1]
     assert quarter_text.label == "季度对照说明"
     assert "2024-Q1 合计 6 单" in quarter_text.body
@@ -124,9 +131,14 @@ def test_verified_monthly_and_quarter_text_accompanies_its_data(monkeypatch, que
     assert monthly_text.label == "月度走势说明"
     assert "2024年12月最高" in monthly_text.body
     assert "后 6 个月合计较前 6 个月增加" in monthly_text.body
-    assert all(block.kind == "summary" and block.visibility == "primary"
-               and block.binding.calculation_ids and block.binding.evidence_ids and block.citation_ids
-               for block in (quarter_text, monthly_text))
+    assert all(
+        block.kind == "summary"
+        and block.visibility == "primary"
+        and block.binding.calculation_ids
+        and block.binding.evidence_ids
+        and block.citation_ids
+        for block in (quarter_text, monthly_text)
+    )
     assert [block.order for block in blocks] == list(range(len(blocks)))
     assert [section.order for section in plan.sections] == list(range(len(blocks)))
     assert output.verified_snapshot is not None

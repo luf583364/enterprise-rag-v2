@@ -153,7 +153,10 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
 ):
     from app.tests import test_multi_goal_route_entry_v1 as routing
     from app.tests import test_multi_goal_runtime_handoff as runtime_module
-    from app.tests.test_multi_goal_document_identity import _record_with_documents, _with_document_subjects
+    from app.tests.test_multi_goal_document_identity import (
+        _record_with_documents,
+        _with_document_subjects,
+    )
     from app.tests.test_authorized_knowledge_base_snapshot import FakeSnapshotSource
     from app.tests.test_knowledge_revision_full_text import GOALS
 
@@ -161,21 +164,28 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
 
     def case():
         candidate, envelope, packet = _query_context(
-            ((f"仅根据《{title}》介绍公司{condition}，不使用其他文件", "knowledge.question_answer"),)
+            (
+                (
+                    f"仅根据《{title}》介绍公司{condition}，不使用其他文件",
+                    "knowledge.question_answer",
+                ),
+            )
         )
         candidate = _with_document_subjects(candidate, packet.effective_query, (title,))
         goal = candidate.goal_candidates[0].model_copy(
             update={"output_intent": "answer", "document_answer_purpose": "document_content"}
         )
-        envelope = envelope.model_copy(update={
-            "requested_resources": RequestedResources(selection_mode="all_authorized")
-        })
+        envelope = envelope.model_copy(
+            update={"requested_resources": RequestedResources(selection_mode="all_authorized")}
+        )
         return candidate.model_copy(update={"goal_candidates": (goal,)}), envelope, packet
 
-    source = FakeSnapshotSource((
-        _record_with_documents("kb-a", (("doc-a", title, True),)),
-        _record_with_documents("kb-b", (("doc-b", "其他资料.pdf", True),)),
-    ))
+    source = FakeSnapshotSource(
+        (
+            _record_with_documents("kb-a", (("doc-a", title, True),)),
+            _record_with_documents("kb-b", (("doc-b", "其他资料.pdf", True),)),
+        )
+    )
     source.read_authorized_release_records = lambda ids: tuple(
         record for record in source.records if record.knowledge_base.kb_id in ids
     )
@@ -204,15 +214,25 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
     )
     assembler = EvidenceAssembler(default_normalizer_registry())
     processing = assembler.ingest_goal_documents(
-        outcome.batch, compilation=outcome.compilation, grant=handoff.grant,
-        scopes=outcome.knowledge_scopes, assessed_at=NOW + timedelta(seconds=2),
-        admission_context=context, route=handoff.route,
+        outcome.batch,
+        compilation=outcome.compilation,
+        grant=handoff.grant,
+        scopes=outcome.knowledge_scopes,
+        assessed_at=NOW + timedelta(seconds=2),
+        admission_context=context,
+        route=handoff.route,
     )
-    admission = EvidenceAdmissionGate(default_admission_policy(
-        policy_snapshot_version=context.runtime_ref.policy_snapshot_version
-    )).admit_goal_documents(
-        processing, admission_context=context, batch=outcome.batch, grant=handoff.grant,
-        route=handoff.route, scopes=outcome.knowledge_scopes,
+    admission = EvidenceAdmissionGate(
+        default_admission_policy(
+            policy_snapshot_version=context.runtime_ref.policy_snapshot_version
+        )
+    ).admit_goal_documents(
+        processing,
+        admission_context=context,
+        batch=outcome.batch,
+        grant=handoff.grant,
+        route=handoff.route,
+        scopes=outcome.knowledge_scopes,
         assessed_at=NOW + timedelta(seconds=2),
     )
     governance = assembler.assemble_goal_governance(processing, admission, context, handoff.route)
