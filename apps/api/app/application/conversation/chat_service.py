@@ -5335,7 +5335,9 @@ def _project_business_handoff(
 ):
     from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
 
-    now = lambda: datetime.now(timezone.utc)
+    def now():
+        return datetime.now(timezone.utc)
+
     observe_phase(handoff.grant.request_id, "evidence")
     evidence = build_goal_business_evidence(
         handoff,

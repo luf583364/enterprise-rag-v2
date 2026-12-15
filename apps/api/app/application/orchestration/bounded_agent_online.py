@@ -724,9 +724,10 @@ async def submit(
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from None
         run_id = state["run_id"]
-        authorize = lambda snapshot=None: guard(
-            store, run_id, principal, container, identities, knowledge, snapshot
-        )
+
+        def authorize(snapshot=None):
+            return guard(store, run_id, principal, container, identities, knowledge, snapshot)
+
         authorize()
         if fresh:
             JOBS[run_id] = asyncio.create_task(

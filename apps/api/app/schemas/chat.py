@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
+from app.domain.model_access.reasoning import ReasoningEffort
 from app.domain.workspace.models import WorkspaceMode
 from app.domain.network_policy.contracts import AnswerMethod
 from app.domain.query_routing.pending_state import PendingRouteResume
@@ -38,9 +39,6 @@ class ChatTurn(BaseModel):
     role: str
     content: str
     _knowledge_citations: tuple[dict, ...] = PrivateAttr(default=())
-
-
-from app.domain.model_access.reasoning import ReasoningEffort
 
 
 class ChatRequest(BaseModel):

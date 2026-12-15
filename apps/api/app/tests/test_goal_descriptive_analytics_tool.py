@@ -109,7 +109,6 @@ def test_goal_descriptive_analytics_tool_denies_when_rule_guard_rejects() -> Non
         closure_provider=closure_provider,
         query_access_guard=deny_guard,
     )
-    now = datetime(2026, 12, 7, 8, 0, tzinfo=UTC)
     goal = SimpleNamespace(
         goal_id="goal-1",
         requirement_id="req-1",

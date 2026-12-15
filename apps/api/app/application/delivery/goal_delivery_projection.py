@@ -1,6 +1,7 @@
 """Deterministic Delivery projection for verified Goal Analysis results."""
 
 from datetime import datetime
+from app.domain.analytics.sales_provider import PROVIDER_ERROR_MESSAGES
 from app.domain.agent_run.goal_product_analysis_request import (
     GoalAnalysisRequestV7,
     GoalDeliveryRequestV6,
@@ -625,8 +626,6 @@ def unmapped_requirement_message(reason: str) -> str:
         "SEMANTIC_UNCERTAIN": "该需求尚未明确，未执行",
     }.get(reason, "该需求的能力尚未就绪")
 
-
-from app.domain.analytics.sales_provider import PROVIDER_ERROR_MESSAGES
 
 LF_ANALYTICS_FAILURE_MESSAGES = {
     **PROVIDER_ERROR_MESSAGES,

@@ -311,15 +311,18 @@ def owned(run_id, principal):
     settings = get_settings()
     container = get_container()
     store = store_for(settings)
-    authorize = lambda snapshot=None: guard(
-        store,
-        run_id,
-        principal,
-        container,
-        get_identity_service(settings),
-        lambda actor: knowledge_scope(settings, actor),
-        snapshot,
-    )
+
+    def authorize(snapshot=None):
+        return guard(
+            store,
+            run_id,
+            principal,
+            container,
+            get_identity_service(settings),
+            lambda actor: knowledge_scope(settings, actor),
+            snapshot,
+        )
+
     return store, authorize, authorize()
 
 

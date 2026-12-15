@@ -283,7 +283,9 @@ async def test_client_sees_planning_while_supervisor_is_waiting_for_route(tmp_pa
             )
         )
 
-    authorize = lambda snapshot=None: store.read(run_id) if snapshot is None else snapshot
+    def authorize(snapshot=None):
+        return store.read(run_id) if snapshot is None else snapshot
+
     sessions = SimpleNamespace(current_revision=lambda _: 0, fail_turn=lambda *args, **kwargs: None)
     task = online.JOBS[run_id] = asyncio.create_task(
         online.execute(store, run_id, invoke, authorize, sessions, False)

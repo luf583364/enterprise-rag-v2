@@ -13,6 +13,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.domain.model_access.reasoning import ReasoningEffort
 from app.domain.model_access.contracts import (
     InitialRevision,
     ModelAccessDTO,
@@ -533,9 +534,6 @@ class NetworkModelSummaryV1(ModelAccessDTO):
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     model_id: ObjectId
     model_kind: ModelKind
-
-
-from app.domain.model_access.reasoning import ReasoningEffort
 
 
 class AnswerModelOptionV1(ModelAccessDTO):
